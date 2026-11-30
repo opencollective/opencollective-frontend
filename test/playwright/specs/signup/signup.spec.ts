@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test, visitorTest } from '../../fixtures';
 import { attemptTag } from '../../helpers/attempt';
+import { submitSignInEmail } from '../../helpers/auth';
 import { emailedSignupCode, type Mailbox } from '../../helpers/mail';
 import { toast } from '../../helpers/notifications';
 import {
@@ -91,6 +92,12 @@ async function verifyEmail(
   await enterCode(page, await emailedSignupCode(mail, { to: email }));
   await expect(page).toHaveURL(url => url.pathname === '/signup/profile');
   await expectSignupStepTracked(redis, 'verifyEmail');
+}
+
+/** Forgets the browser's session (auth cookies and the stored token), as signing out on another device would. */
+async function forgetSession(page: Page) {
+  await page.context().clearCookies();
+  await page.evaluate(() => window.localStorage.clear());
 }
 
 async function completeProfile(page: Page, name: string) {
@@ -370,6 +377,33 @@ visitorTest.describe('Signup failures and redirections', () => {
         url => url.pathname === '/signup/profile' && url.searchParams.get('next') === destination,
       );
       await completeProfile(page, `Redirected ${attemptTag(recipes.attempt)}`);
+      await expect(page).toHaveURL(url => `${url.pathname}${url.search}` === destination);
+    },
+  );
+
+  visitorTest(
+    'signing in through the sign-in link with an unfinished profile leads to the page asked for once completed',
+    async ({ page, mail, recipes, redis }) => {
+      const tag = attemptTag(recipes.attempt);
+      const destination = `/home?source=${tag}`;
+      const email = mail.address('signin-next');
+
+      // A user who verified their email but left before completing the profile.
+      await verifyEmail({ page, mail, redis }, { path: '/signup', email });
+      await forgetSession(page);
+
+      // The API answers test accounts with the sign-in link itself, which the page then opens.
+      await page.goto(`/signin?next=${encodeURIComponent(destination)}`);
+      const openedLink = page.waitForRequest(
+        request => request.isNavigationRequest() && /^\/signin\/[^/]+$/.test(new URL(request.url()).pathname),
+      );
+      await submitSignInEmail(page, email);
+      expect(new URL((await openedLink).url()).searchParams.get('next')).toBe(destination);
+
+      await expect(page).toHaveURL(
+        url => url.pathname === '/signup/profile' && url.searchParams.get('next') === destination,
+      );
+      await completeProfile(page, `Signed in ${tag}`);
       await expect(page).toHaveURL(url => `${url.pathname}${url.search}` === destination);
     },
   );
