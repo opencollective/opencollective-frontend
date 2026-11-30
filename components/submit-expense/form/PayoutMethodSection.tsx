@@ -171,8 +171,8 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
       {isVendor && props.payee && props.payee.slug === props.payeeSlug && !props.payee['hasPayoutMethod'] && (
         <MessageBox type="warning" mb={3} fontSize="12px">
           <FormattedMessage
-            defaultMessage="This vendor doesn't have a saved payout method. Add one below and save it before submitting the expense."
-            id="ubxQF3"
+            defaultMessage="This vendor doesn't have a saved payout method. Add one below and save it before submitting."
+            id="cAq31L"
           />
         </MessageBox>
       )}
