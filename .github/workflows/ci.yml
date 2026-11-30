@@ -167,7 +167,7 @@ jobs:
           # public/static/ (gitignored). Production builds and serves from the same directory (server/index.ts
           # starts Next from the project root), so it serves them from there. The e2e jobs don't build: they
           # start from a fresh checkout and get only what this artifact carries, so these generated files must
-          # travel with .next/ (restored in e2e.yml), or the e2e server answers 404 for the worker.
+          # travel with .next/ (restored in e2e-playwright.yml), or the e2e server answers 404 for the worker.
           mkdir -p /tmp/frontend-next/_generated-public/static/scripts
           cp public/static/scripts/pdf.worker.min.mjs /tmp/frontend-next/_generated-public/static/scripts/
           rsync -a public/static/cmaps /tmp/frontend-next/_generated-public/static/
@@ -356,18 +356,8 @@ jobs:
     uses: ./.github/workflows/e2e-prepare.yml
     secrets: inherit
 
-  e2e:
-    needs: [build, e2e-prepare]
-    uses: ./.github/workflows/e2e.yml
-    with:
-      api-ref: ${{ needs.e2e-prepare.outputs.api-ref }}
-      images-ref: ${{ needs.e2e-prepare.outputs.images-ref }}
-      pdf-ref: ${{ needs.e2e-prepare.outputs.pdf-ref }}
-    secrets: inherit
-
   # Playwright E2E (check `e2e-playwright / playwright`): all specs under
-  # test/playwright/specs, with original-attempt evidence. Intended to be a
-  # required check; see the header of e2e-playwright.yml for the rollback order.
+  # test/playwright/specs, with original-attempt evidence. Required check.
   e2e-playwright:
     needs: [build, e2e-prepare]
     uses: ./.github/workflows/e2e-playwright.yml

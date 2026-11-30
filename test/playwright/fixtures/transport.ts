@@ -61,6 +61,11 @@ const contributionScenario = graphScenario.extend({
   contribution: z.object({ legacyId: z.number(), id: z.string() }),
 });
 
+/** `stripe-contribution`: the multi-party shape, plus the tiers it arranged (possibly none). */
+const stripeContributionScenario = graphScenario.extend({
+  tiers: z.record(z.object({ legacyId: z.number(), name: z.string(), slug: z.string() })),
+});
+
 /** `contribution-flow`: the multi-party shape, plus the tiers it arranged (possibly none). */
 const contributionFlowScenario = graphScenario.extend({
   tiers: z.record(z.object({ legacyId: z.number(), name: z.string() })),
@@ -72,11 +77,10 @@ const collectiveScenario = graphScenario.extend({
 });
 
 /**
- * `individual`: the multi-party shape, plus the credentials the journey asked for. Neither field is copied
+ * `individual`: the multi-party shape, plus the credentials the journey asked for. They are not copied
  * into evidence (`scenarioEvidence` only copies named fields).
  */
 const individualScenario = graphScenario.extend({
-  application: z.object({ name: z.string(), clientId: z.string(), clientSecret: z.string() }).optional(),
   loginTokens: z.object({ valid: z.string(), expired: z.string() }).optional(),
 });
 
@@ -105,6 +109,10 @@ export type ContributionScenario = GraphScenario & {
   contribution: { legacyId: number; id: string };
 };
 
+export type StripeContributionScenario = GraphScenario & {
+  tiers: Partial<Record<'sponsors', { legacyId: number; name: string; slug: string }>>;
+};
+
 export type ContributionFlowScenario = GraphScenario & {
   tiers: Partial<Record<'open' | 'ticket', { legacyId: number; name: string }>>;
 };
@@ -114,8 +122,6 @@ export type CollectiveScenario = GraphScenario & {
 };
 
 export type IndividualScenario = GraphScenario & {
-  /** The OAuth application the user owns, with its credentials. */
-  application?: { name: string; clientId: string; clientSecret: string };
   /** Tokens of sign-in links (`/signin/<token>`) for the user: one valid, one expired. */
   loginTokens?: { valid: string; expired: string };
 };
@@ -191,6 +197,8 @@ type Contracts = {
       amount?: number;
       /** The contributor already moved to `gold`, waiting for the next payment. */
       pendingGoldTier?: boolean;
+      /** The contribution adds a 15% platform tip to `amount`, which the contributor may change. */
+      platformTip?: boolean;
     };
     scenario: ContributionScenario;
   };
@@ -213,12 +221,23 @@ type Contracts = {
   };
   /**
    * Actors `contributor` (no payment method yet), `collectiveAdmin`. Accounts `host` (a seeded host whose
-   * Stripe test connection journeys share: `e2e-host`, USD, unless stated, or `e2e-eur-host`, EUR) and
-   * `collective`, hosted by it. URLs `donate`, `transactions`, `orders`. For `@stripe` journeys.
+   * Stripe test connection journeys share: `e2e-host`, USD, unless stated, `e2e-eur-host`, EUR, or `opensource`,
+   * USD, which shows Stripe's card element instead of the Payment Element) and `collective`, hosted by it;
+   * optional `organization` (administered by `contributor`), `event` (in a week, no tickets). Tiers: optional
+   * `sponsors`. URLs `collective`, `donate`, `contribute`, `transactions`, `orders`, optional `event`,
+   * `eventTickets` (dashboard). For `@stripe` journeys.
    */
   'stripe-contribution': {
-    inputs: { host?: 'e2e-host' | 'e2e-eur-host' };
-    scenario: GraphScenario;
+    inputs: {
+      host?: 'e2e-host' | 'e2e-eur-host' | 'opensource';
+      /** A monthly `Sponsors` tier from $100, with $100, $250 and $500 presets. */
+      sponsorsTier?: boolean;
+      contributorOrganization?: boolean;
+      event?: boolean;
+      /** The Collective is in Belgium and charges its own VAT. */
+      vat?: boolean;
+    };
+    scenario: StripeContributionScenario;
   };
   /**
    * Actor `hostAdmin`. Accounts `host` and `payee` (the seeded `ofitech`, paid through its shared Stripe
@@ -268,8 +287,7 @@ type Contracts = {
   };
   /**
    * Actors `user` (no membership), optional `other` (an unrelated user). URLs `profile`, `info`, `advanced`,
-   * `userSecurity`, `forDevelopers`, `authorizedApps` (of `user`). Optional credentials: `application`,
-   * `loginTokens`.
+   * `userSecurity`, `forDevelopers`, `authorizedApps` (of `user`). Optional credentials: `loginTokens`.
    */
   individual: {
     inputs: {
@@ -278,8 +296,6 @@ type Contracts = {
       /** Two-factor authentication with an authenticator app, from this base32 secret (the journey computes codes). */
       twoFactorSecret?: string;
       otherUser?: boolean;
-      /** An OAuth application owned by the user. */
-      oauthApplication?: { name: string; redirectUri: string };
       loginTokens?: boolean;
     };
     scenario: IndividualScenario;
@@ -326,8 +342,8 @@ const schemas: Record<Recipe, z.ZodTypeAny> = {
   'vendor-host': graphScenario,
   'fiscal-host': graphScenario,
   'recurring-contribution': contributionScenario,
+  'stripe-contribution': stripeContributionScenario,
   'contribution-flow': contributionFlowScenario,
-  'stripe-contribution': graphScenario,
   'stripe-settlement-expense': graphScenario,
   'collective-admin': collectiveScenario,
   individual: individualScenario,

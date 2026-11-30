@@ -5625,7 +5625,6 @@ type TransactionCollection implements Collection {
 
 enum PaymentMethodType {
   default @deprecated(reason: "Please use uppercase values")
-  alipay @deprecated(reason: "Please use uppercase values")
   creditcard @deprecated(reason: "Please use uppercase values")
   prepaid @deprecated(reason: "Please use uppercase values")
   payment @deprecated(reason: "Please use uppercase values")
@@ -5647,7 +5646,6 @@ enum PaymentMethodType {
   virtual_card @deprecated(reason: "Please use uppercase values")
   swish @deprecated(reason: "Please use uppercase values")
   DEFAULT
-  ALIPAY
   CREDITCARD
   PREPAID
   PAYMENT
@@ -5853,6 +5851,11 @@ input PaymentMethodReferenceInput {
   The id assigned to the payment method (ie: pm_xxxxxxxx)
   """
   id: String
+
+  """
+  The internal id of the payment method (ie: 4242)
+  """
+  legacyId: Int
 }
 
 input PayoutMethodReferenceInput {
@@ -6871,7 +6874,6 @@ type PaymentMethod {
 }
 
 enum PaymentMethodLegacyType {
-  ALIPAY
   CREDIT_CARD
   GIFT_CARD
   PREPAID_BUDGET
@@ -7723,7 +7725,6 @@ type CollectiveFeatures {
   PAYPAL_DONATIONS: CollectiveFeatureStatus
   HOST_DASHBOARD: CollectiveFeatureStatus
   CONNECTED_ACCOUNTS: CollectiveFeatureStatus
-  ALIPAY: CollectiveFeatureStatus
   STRIPE_PAYMENT_INTENT: CollectiveFeatureStatus
   USE_PAYMENT_METHODS: CollectiveFeatureStatus
   EMAIL_NOTIFICATIONS_PANEL: CollectiveFeatureStatus
@@ -21826,6 +21827,16 @@ type Query {
   ): [OffPlatformTransactionsInstitution!]!
   loggedInAccount: Individual
   me: Individual
+
+  """
+  Get a payment method by reference. Returns null if it does not exist or if the logged in user is not an admin of the account that owns it. Scope: "orders".
+  """
+  paymentMethod(
+    """
+    Identifiers to retrieve the payment method
+    """
+    paymentMethod: PaymentMethodReferenceInput!
+  ): PaymentMethod
   platformSubscriptionTiers: [PlatformSubscriptionTier]
 }
 
@@ -26443,11 +26454,6 @@ type Mutation {
     Further information about collective applying to host
     """
     applicationData: JSON
-
-    """
-    Additional data for the collective creation. This argument has no effect in production
-    """
-    testPayload: JSON
 
     """
     Create a Collective without a default admin (authenticated user or user)

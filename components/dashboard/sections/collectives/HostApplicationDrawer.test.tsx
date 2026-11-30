@@ -333,7 +333,7 @@ describe('HostApplicationDrawer', () => {
     expect(screen.queryByTestId('accept-reject-buttons')).not.toBeInTheDocument();
   });
 
-  it('keeps the legacy close-drawer hook used by Cypress', () => {
+  it('keeps the close-drawer test hook', () => {
     renderDrawer();
 
     expect(document.querySelector('[data-cy="close-drawer"]')).toBeInTheDocument();

@@ -1,18 +1,17 @@
 # E2E (end-to-end) tests
 
-This is the canonical reproduction guide. Runner READMEs link here:
-
-- Playwright (Chromium): [`test/playwright/README.md`](../test/playwright/README.md)
-- Cypress (legacy): [`test/cypress/README.md`](../test/cypress/README.md)
+This is the canonical reproduction guide. The runner README links here:
+[`test/playwright/README.md`](../test/playwright/README.md) (Playwright,
+Chromium).
 
 Write new E2E tests with Playwright, under `test/playwright/specs/`, with
 mutable prerequisites arranged through
 [fixtures](#authoring-independent-playwright-fixtures). The expense and vendor
 pilots are the reference examples: `specs/expenses/` (submission, invitations
 with owned mail, management, PDF download) and `specs/vendors/` (multi-party
-visibility, settings). Cypress is legacy: do not add Cypress specs; its
-remaining specs are migrated suite by suite
-(opencollective/opencollective#8948).
+visibility, settings). The former Cypress suite was migrated to Playwright
+(opencollective/opencollective#8948) and removed
+(opencollective/opencollective#9180).
 
 ## Run a spec
 
@@ -58,8 +57,8 @@ npm run e2e -- --fresh test/playwright/specs/smoke.spec.ts
 npm run e2e:stop
 ```
 
-`npm run test:playwright` and `npm run playwright:test` are aliases of
-`npm run e2e`. `npm run test:e2e` still runs Cypress.
+`npm run test:e2e`, `npm run test:playwright` and `npm run playwright:test`
+are aliases of `npm run e2e`.
 
 Postgres, Mailpit and an S3-compatible store (RustFS or MinIO) must already be
 running. When one is missing, the run prints the `docker compose` command that
@@ -169,6 +168,26 @@ contract that CI uses: it checks that every service is already built, restores
 the database, starts the services, runs the spec and stops everything it
 started. Replay (`--replay <manifest>`) always runs fresh. Both are described
 below.
+
+### On macOS
+
+The launcher runs natively on macOS with the system `/bin/bash` (3.2) and BSD
+tools: where `setsid` and `timeout` are missing it falls back to `perl`, which
+macOS ships. Checked on macOS 26 (Apple silicon): first run, iteration,
+`--rebuild` and `npm run e2e:stop`. Postgres, Mailpit and the object store run
+in Docker as on Linux.
+
+Limits:
+
+- Services need different Node majors (images: 26, the others: 24) with
+  `engine-strict`, and the launcher runs them all with the `node` on the PATH.
+  Use Node 24 and `npm_config_engine_strict=false npm run e2e -- <spec>`, as
+  CI does for images.
+- `--replay` refuses a manifest recorded on another OS (CI runs on Linux).
+  Replay those on Linux.
+- Full native macOS support (declared versions, replay of Linux runs) is
+  tracked in
+  [opencollective#8959](https://github.com/opencollective/opencollective/issues/8959).
 
 ## Playwright fresh reproduction (Linux pilot)
 
@@ -298,37 +317,15 @@ count, so adding specs or tuning workers does not change branch protection.
 - Later pilot journeys reuse the same job via its `spec`/`grep` inputs; no
   new scheduling framework is needed.
 - Live Stripe journeys (`@stripe`) run in the same job, with the
-  `STRIPE_WEBHOOK_KEY` secret the Cypress job uses. Trusted runs (pushes,
-  same-repository PRs) always run them: missing or broken credentials fail the
-  job. Fork PRs get no secrets and run with `--without-stripe`, which excludes
-  them and logs `STRIPE COVERAGE UNAVAILABLE`; reviewed trusted coverage on
-  the same revision is required before adoption or Cypress retirement. The
-  outcome step prints the Stripe mode, the probe and the Stripe journeys'
+  `STRIPE_WEBHOOK_KEY` secret. Trusted runs (pushes, same-repository PRs)
+  always run them: missing or broken credentials fail the job. Fork PRs get no
+  secrets and run with `--without-stripe`, which excludes them and logs
+  `STRIPE COVERAGE UNAVAILABLE`; reviewed trusted coverage on the same
+  revision is required before merging. The outcome step prints the Stripe
+  mode, the probe and the Stripe journeys'
   results.
 
-### Required checks and rollback
-
-The Playwright check is meant to be required next to the Cypress shards
-(`e2e / e2e (N*.(js|ts))`). The Cypress shards stay required while they cover
-unmigrated specs; a shard's check is retired only once its last spec is
-migrated, by a maintainer, in branch protection.
-
-The pilot's Cypress specs (`test/cypress/integration/27-expenses.test.ts`,
-`41-vendor-visibility.test.ts`) and the support code only they used were
-deleted at adoption (opencollective/opencollective#8970). Baseline: the last
-main commit that has them is
-`c2ff077b9d938544f082cf8a62ecc9e70381338d`. To roll back, in this order:
-
-1. Re-require any Cypress shard checks that were removed.
-2. Restore the deleted Cypress coverage: revert the adoption commit, or check
-   out from the baseline the two specs, `test/cypress/fixtures/pdf/preview.pdf`
-   and the removed support commands (`createProject`,
-   `draftExpenseAndInviteUser`, `uploadFile`). Confirm the restored specs pass
-   in CI.
-3. Only then remove `e2e-playwright / playwright` from the required checks.
-
-Migrations that delete further Cypress specs record their own baseline the
-same way in their PR.
+`e2e-playwright / playwright` is the only required E2E check.
 
 ## Authoring independent Playwright fixtures
 
@@ -404,19 +401,20 @@ test.describe('paying Collective subject to VAT', () => {
 });
 ```
 
-| Recipe                      | Options (all default to off)                                                                                                                                                        | Actors                                                                                                  | Accounts, expenses, URLs                                                                                                                                                                                                                                                                                                                                                                          |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `expense-submission`        | `collective: { country, vat }`, `secondCollective`, `payeeOrganization`, `priorExpense`, `priorExpenseType`, `invitee`, `inviteeOrganization`                                       | `hostAdmin`, `submitter` (administers nothing unless `payeeOrganization`), `invitee`, `inviteeAdmin`    | `host`, `collective`, `collective2`, `organization`, `inviteeOrganization` (administered by `inviteeAdmin` only); expense `prior` (pending, by the submitter on `collective`, with a saved payout method: an invoice, or with `priorExpenseType: 'RECEIPT'` a reimbursement whose item has a stored receipt); URLs `collective`, `newExpense`, `submittedExpenses`                                |
-| `expense-draft-invite`      | `description`, `currency`, `items` (required)                                                                                                                                       | `hostAdmin`, `drafter` (Collective admin), `payeeAdmin`                                                 | `host`, `collective`, `payee` (Organization); expense `draft`; URL `draft` (the invitation link)                                                                                                                                                                                                                                                                                                  |
-| `expense-management`        | `expense: { description, items, attachedPdf }`, `project`                                                                                                                           | `hostAdmin`, `admin` (Collective admin; submitter and payee of the expense)                             | `host`, `collective` (no expense policy), `project` (under `collective`, same host); expense `pending` (invoice by `admin` on `collective`, with a saved payout method); URLs `expenses`, `policies`, `projectNewExpense`                                                                                                                                                                         |
-| `vendor-host`               | `useVendorPolicy`, `grants`, `secondCollective`, `project`, `outsider`, `otherHost: { admin, collective }`, `vendors: [{ label, host, usableWith, useVendorPolicy, payoutMethod }]` | `hostAdmin`, `collectiveAdmin`, `outsider` (no role anywhere), `otherHostAdmin`, `otherCollectiveAdmin` | `host` (no vendor policy unless `useVendorPolicy`), `collective` (admin `collectiveAdmin`), `collective2` (admin `hostAdmin`), `project` (under `collective`), `otherHost` (unrelated host, administered by `hostAdmin` or `otherHostAdmin`), `otherCollective` (on `otherHost`); vendors by `label` in `scenario.vendors`; URLs `hostedCollectives`, `vendors`, `expectedFunds` (host dashboard) |
-| `fiscal-host`               | `openToApplications`, `collectiveBalance` (cents), `secondCollective`, `pendingExpense`, `contributor`, `applicant`, `applicantCollective`                                          | `hostAdmin`, `collectiveAdmin`, `contributor`, `applicant` (no role anywhere)                           | `host` (open to applications if asked), `collective` (admin `collectiveAdmin`, with `collectiveBalance`), `collective2` (admin `hostAdmin`), `applicantCollective` (no host, admin `applicant`); expense `pending` ($10 invoice); URLs `hostProfile`, `hostedCollectives`, `hostApplications`, `expectedFunds`, `chartOfAccounts`, `agreements`, `payDisbursements`                               |
-| `collective-admin`          | `currency` (`USD`, `EUR`), `socialLinks: [{ type, url }]`, `organization`, `history: { contribution, expense }` (cents)                                                             | `admin`, `hostAdmin`                                                                                    | `host`, `collective` (short slug, admin `admin`, tiers `backer`, `sponsor` in `scenario.tiers`), `organization` (unhosted, admin `admin`; `history`: it got an expense paid by `collective`, then contributed to it); URLs `collective`, `dashboard`, `info`, `tiers`, `advanced`, `newEvent`, `backerTier`, `userSecurity`, `organization`, `organizationAdvanced`                               |
-| `individual`                | `password`, `twoFactorSecret` (base32; the journey computes codes with `totpCode` from `helpers/auth.ts`), `otherUser`, `oauthApplication: { name, redirectUri }`, `loginTokens`    | `user` (no membership), `other`                                                                         | URLs `profile`, `info`, `advanced`, `userSecurity`, `forDevelopers`, `authorizedApps` of `user`; `scenario.application` (client credentials) and `scenario.loginTokens` (`valid`, `expired` sign-in link tokens) when asked                                                                                                                                                                       |
-| `user-profile`              | `adminSince`, `contributions` (EUR cents), `expenses` (descriptions) (all required)                                                                                                 | `user`, `hostAdmin`                                                                                     | `host`, `adminOf` (administered by `user` since `adminSince`), `backed` (contributed to and submitted expenses to by `user`); URL `profile`                                                                                                                                                                                                                                                       |
-| `stripe-contribution`       | `host`: `'e2e-host'` (USD, default) or `'e2e-eur-host'` (EUR)                                                                                                                       | `contributor` (no payment method), `collectiveAdmin`                                                    | `host` (the seeded host, shared Stripe connection), `collective` (new, hosted by it); URLs `donate`, `transactions`, `orders`. See [Live Stripe journeys](#live-stripe-journeys)                                                                                                                                                                                                                  |
-| `stripe-settlement-expense` | none                                                                                                                                                                                | `hostAdmin`                                                                                             | `host` (new), `payee` (the seeded `ofitech`, paid through its shared Stripe connection); expense `settlement` ($10, pending, owed by `host`); URL `expense`                                                                                                                                                                                                                                       |
-| `contribution-flow`         | `platformTips`, `openTier`, `contributorOrganization`, `event: 'upcoming' \| 'past'`                                                                                                | `hostAdmin`, `admin` (Collective admin), `contributor` (administers `organization` only)                | `host` (accepts bank transfers, no Stripe), `collective`, `organization`, `event` (under `collective`); `scenario.tiers`: `open` (one-time, $5 by default, from $0), `ticket` ($10, on a past `event`); URLs `donate`, `contribute`, `event`, `eventTickets` (dashboard)                                                                                                                          |
+| Recipe                      | Options (all default to off)                                                                                                                                                                         | Actors                                                                                                  | Accounts, expenses, URLs                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `expense-submission`        | `collective: { country, vat }`, `secondCollective`, `payeeOrganization`, `priorExpense`, `priorExpenseType`, `invitee`, `inviteeOrganization`                                                        | `hostAdmin`, `submitter` (administers nothing unless `payeeOrganization`), `invitee`, `inviteeAdmin`    | `host`, `collective`, `collective2`, `organization`, `inviteeOrganization` (administered by `inviteeAdmin` only); expense `prior` (pending, by the submitter on `collective`, with a saved payout method: an invoice, or with `priorExpenseType: 'RECEIPT'` a reimbursement whose item has a stored receipt); URLs `collective`, `newExpense`, `submittedExpenses`                                                                               |
+| `expense-draft-invite`      | `description`, `currency`, `items` (required)                                                                                                                                                        | `hostAdmin`, `drafter` (Collective admin), `payeeAdmin`                                                 | `host`, `collective`, `payee` (Organization); expense `draft`; URL `draft` (the invitation link)                                                                                                                                                                                                                                                                                                                                                 |
+| `expense-management`        | `expense: { description, items, attachedPdf }`, `project`                                                                                                                                            | `hostAdmin`, `admin` (Collective admin; submitter and payee of the expense)                             | `host`, `collective` (no expense policy), `project` (under `collective`, same host); expense `pending` (invoice by `admin` on `collective`, with a saved payout method); URLs `expenses`, `policies`, `projectNewExpense`                                                                                                                                                                                                                        |
+| `vendor-host`               | `useVendorPolicy`, `grants`, `secondCollective`, `project`, `outsider`, `otherHost: { admin, collective }`, `vendors: [{ label, host, usableWith, useVendorPolicy, payoutMethod }]`                  | `hostAdmin`, `collectiveAdmin`, `outsider` (no role anywhere), `otherHostAdmin`, `otherCollectiveAdmin` | `host` (no vendor policy unless `useVendorPolicy`), `collective` (admin `collectiveAdmin`), `collective2` (admin `hostAdmin`), `project` (under `collective`), `otherHost` (unrelated host, administered by `hostAdmin` or `otherHostAdmin`), `otherCollective` (on `otherHost`); vendors by `label` in `scenario.vendors`; URLs `hostedCollectives`, `vendors`, `expectedFunds` (host dashboard)                                                |
+| `fiscal-host`               | `openToApplications`, `collectiveBalance` (cents), `secondCollective`, `pendingExpense`, `contributor`, `applicant`, `applicantCollective`                                                           | `hostAdmin`, `collectiveAdmin`, `contributor`, `applicant` (no role anywhere)                           | `host` (open to applications if asked), `collective` (admin `collectiveAdmin`, with `collectiveBalance`), `collective2` (admin `hostAdmin`), `applicantCollective` (no host, admin `applicant`); expense `pending` ($10 invoice); URLs `hostProfile`, `hostedCollectives`, `hostApplications`, `expectedFunds`, `chartOfAccounts`, `agreements`, `payDisbursements`                                                                              |
+| `collective-admin`          | `currency` (`USD`, `EUR`), `socialLinks: [{ type, url }]`, `organization`, `history: { contribution, expense }` (cents)                                                                              | `admin`, `hostAdmin`                                                                                    | `host`, `collective` (short slug, admin `admin`, tiers `backer`, `sponsor` in `scenario.tiers`), `organization` (unhosted, admin `admin`; `history`: it got an expense paid by `collective`, then contributed to it); URLs `collective`, `dashboard`, `info`, `tiers`, `advanced`, `newEvent`, `backerTier`, `userSecurity`, `organization`, `organizationAdvanced`                                                                              |
+| `individual`                | `password`, `twoFactorSecret` (base32; the journey computes codes with `totpCode` from `helpers/auth.ts`), `otherUser`, `oauthApplication: { name, redirectUri }`, `loginTokens`                     | `user` (no membership), `other`                                                                         | URLs `profile`, `info`, `advanced`, `userSecurity`, `forDevelopers`, `authorizedApps` of `user`; `scenario.application` (client credentials) and `scenario.loginTokens` (`valid`, `expired` sign-in link tokens) when asked                                                                                                                                                                                                                      |
+| `user-profile`              | `adminSince`, `contributions` (EUR cents), `expenses` (descriptions) (all required)                                                                                                                  | `user`, `hostAdmin`                                                                                     | `host`, `adminOf` (administered by `user` since `adminSince`), `backed` (contributed to and submitted expenses to by `user`); URL `profile`                                                                                                                                                                                                                                                                                                      |
+| `stripe-contribution`       | `host`: `'e2e-host'` (USD, default), `'e2e-eur-host'` (EUR) or `'opensource'` (USD, Stripe's card element instead of the Payment Element); `sponsorsTier`, `contributorOrganization`, `event`, `vat` | `contributor` (no payment method), `collectiveAdmin`                                                    | `host` (the seeded host, shared Stripe connection), `collective` (new, hosted by it; in Belgium with its own VAT if `vat`), `organization` (administered by `contributor`), `event` (in a week, no tickets); `scenario.tiers.sponsors` (monthly, from $100, presets $100/$250/$500); URLs `collective`, `donate`, `contribute`, `transactions`, `orders`, `event`, `eventTickets` (dashboard). See [Live Stripe journeys](#live-stripe-journeys) |
+| `stripe-settlement-expense` | none                                                                                                                                                                                                 | `hostAdmin`                                                                                             | `host` (new), `payee` (the seeded `ofitech`, paid through its shared Stripe connection); expense `settlement` ($10, pending, owed by `host`); URL `expense`                                                                                                                                                                                                                                                                                      |
+| `contribution-flow`         | `platformTips`, `openTier`, `contributorOrganization`, `event: 'upcoming' \| 'past'`                                                                                                                 | `hostAdmin`, `admin` (Collective admin), `contributor` (administers `organization` only)                | `host` (accepts bank transfers, no Stripe), `collective`, `organization`, `event` (under `collective`); `scenario.tiers`: `open` (one-time, $5 by default, from $0), `ticket` ($10, on a past `event`); URLs `donate`, `contribute`, `event`, `eventTickets` (dashboard)                                                                                                                                                                         |
+| `recurring-contribution`    | `amount` (cents, $1 by default), `pendingGoldTier`, `platformTip` (15% of `amount`, changeable)                                                                                                      | `contributor`, `hostAdmin`                                                                              | `host`, `collective` (renamed `Example Collective`; tiers `gold`: fixed $1,000/month, `silver`: from $100/month, presets $100/$250); a monthly contribution of `contributor`, charged once with a saved card that never reaches Stripe; URLs `outgoingContributions`, `contribution`, `collectiveContributors`                                                                                                                                   |
 
 Each request owns a new active fiscal host, so no journey adds Collectives or
 expenses to a seeded host, except the Stripe recipes: live payments need a
@@ -556,6 +554,19 @@ uploaded evidence; `redaction-status.json` identifies it. Other artifacts still
 get scrubbed, and an existing failure/cancellation exit code is preserved. Do not
 attach authentication handles or raw fixture responses to evidence.
 
+### Redis
+
+Some product limits live in the API's Redis rather than the database, and a
+running E2E environment keeps them between runs. Journeys reach that Redis
+through the `redis` fixture of `visitorTest`
+(`test/playwright/helpers/redis.ts`), connected to the `REDIS_URL` the
+launcher exports (restored from the environment record on `--reuse` and
+iteration). That Redis may be supplied infrastructure shared with a local
+development API, so a helper only reads, writes or deletes keys it names; it never
+scans for keys to delete and never flushes. Each reset is paired with a check
+that the product really counted the call under the key it clears, so a renamed
+key fails the journey instead of turning the reset into a silent no-op.
+
 ### What an attempt attaches
 
 - `scenario`: the references the recipe returned, assembled from named fields
@@ -651,7 +662,7 @@ rejection checks run normally with `npm run test -- test/server/routes/e2e-fixtu
 Journeys that pay through Stripe run against Stripe's test mode, live: the
 Payment Element, Financial Connections and redirect pages load from Stripe, and
 the API receives Stripe's genuine, signed webhooks. Nothing is mocked. Every E2E
-environment (yours, each CI job, the Cypress shards) receives the same test
+environment (yours, each CI job) receives the same test
 account's events, so the API of an E2E environment only lets an event reach its
 handlers when the event is about a Stripe object one of its own test attempts
 created. Stripe records are never deleted.
@@ -708,8 +719,11 @@ identities per attempt:
 
 - `stripe-contribution` gives a new Collective hosted by a seeded host whose
   Stripe test connection the journeys share (`e2e-host`, USD, or
-  `e2e-eur-host`, EUR), a `contributor` with no payment method yet and a
-  `collectiveAdmin`, who may read the contributions' status.
+  `e2e-eur-host`, EUR, both showing the Payment Element; or `opensource`, USD,
+  which did not opt in to it and shows Stripe's card element, like most hosts),
+  a `contributor` with no payment method yet and a `collectiveAdmin`, who may
+  read the contributions' status. Options add a monthly tier, an Organization
+  of the contributor, an Event and VAT, all local.
 - `stripe-settlement-expense` gives a new host owing a settlement expense to
   the seeded `ofitech`, paid through its shared Stripe connection.
 
@@ -748,12 +762,12 @@ the attempt's share of it is attached to the test as `stripe-ownership`. After
 the run, the launcher prints the count of each verdict and records it in the
 replay manifest (`stripe.gateVerdicts`): `unowned` counts the other stacks'
 events this one dropped.
-Outside an owned E2E environment the gate does not exist: Cypress, development
-and production servers handle events as before.
+Outside an owned E2E environment the gate does not exist: development and
+production servers handle events as before.
 
 ### Prerequisites
 
-The same as the Cypress CI job:
+The same as the Playwright CI job:
 
 - `STRIPE_WEBHOOK_KEY`: a test-mode restricted key with "Debugging tools" write
   access (https://dashboard.stripe.com/test/apikeys), or another test key of
@@ -812,27 +826,48 @@ to the payment step, as a guest or signed in), `contribute` and
 `stripeElement` (the Payment Element as a frame locator),
 `choosePaymentMethodType` (tab or "more" menu, whichever Stripe shows),
 `fillTestCard`, `stripeOverlayFrame` (Stripe-hosted overlays such as Financial
-Connections), `contributionOnSuccessPage` and `expectContributionStatus`.
+Connections), `contributionOnSuccessPage` and `expectContributionStatus`. For
+Stripe's card element (host `opensource`, and the payment methods dashboard):
+`newCardElement`, `fillCardElement` (any of `TEST_CARDS`: valid, declined, 3D
+Secure) and `completeThreeDSecure` (answers Stripe's test challenge).
 
 ### Stripe journeys
 
-| Spec                                | Journeys                                                                                                                                                                                                          |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `stripe/card.spec.ts`               | Guest pays by card, contribution paid and listed as a completed transaction; user pays by new card then by the saved card (two paid contributions, two transactions); trusted and untrusted redirect after paying |
-| `stripe/ach.spec.ts`                | Guest links a US bank account (Financial Connections), contribution processing or paid; user links one, then pays again with the account saved by the attachment webhook                                          |
-| `stripe/sepa.spec.ts`               | Guest pays by SEPA debit, contribution paid and listed; user pays by SEPA debit, then again with the saved mandate                                                                                                |
-| `stripe/bancontact.spec.ts`         | Guest and user authorize a Bancontact payment on Stripe's test page, contribution paid and listed                                                                                                                 |
-| `stripe/expense-settlement.spec.ts` | Host admin approves a settlement expense owed to `ofitech` and pays it by card; it becomes paid (webhook)                                                                                                         |
+| Spec                                             | Journeys                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stripe/card.spec.ts`                            | Guest pays by card, contribution paid and listed as a completed transaction; user pays by new card then by the saved card (two paid contributions, two transactions); trusted and untrusted redirect after paying                                                                                                                              |
+| `stripe/ach.spec.ts`                             | Guest links a US bank account (Financial Connections), contribution processing or paid; user links one, then pays again with the account saved by the attachment webhook                                                                                                                                                                       |
+| `stripe/sepa.spec.ts`                            | Guest pays by SEPA debit, contribution paid and listed; user pays by SEPA debit, then again with the saved mandate                                                                                                                                                                                                                             |
+| `stripe/bancontact.spec.ts`                      | Guest and user authorize a Bancontact payment on Stripe's test page, contribution paid and listed                                                                                                                                                                                                                                              |
+| `stripe/expense-settlement.spec.ts`              | Host admin approves a settlement expense owed to `ofitech` and pays it by card; it becomes paid (webhook)                                                                                                                                                                                                                                      |
+| `contributions/card-contribution.spec.ts`        | Card element (`opensource`): new user pays a custom yearly amount, then again with the saved card; contributes as an Organization created in the flow; declined card; 3D Secure failed then completed; 3D Secure completed on the confirmation page; monthly tier with address; Organization card saved in the dashboard, then used for a tier |
+| `contributions/guest-card-contribution.spec.ts`  | Guest with an existing user's address (thank-you email); guest who then joins (emailed code); one guest session with $10, $500 and $5,000 contributions and the details each needs                                                                                                                                                             |
+| `contributions/event-ticket-payment.spec.ts`     | Event admin creates a fixed, a flexible and a VAT-charged ticket and pays for them; VAT by country and VAT number                                                                                                                                                                                                                              |
+| `contributions/public-message.spec.ts`           | Public message posted on the success page, then edited from the Collective page                                                                                                                                                                                                                                                                |
+| `contributions/recurring-payment-method.spec.ts` | Monthly contribution by card, whose card is then replaced through the Payment Element of the dashboard                                                                                                                                                                                                                                         |
 
-They replace the Cypress files `40-stripe-element-card.test.js`,
+They replaced the former Cypress files `40-stripe-element-card.test.js`,
 `40-stripe-element-ach.test.js`, `40-stripe-element-sepa.test.js`,
 `40-stripe-element-sepa.bancontact.test.js` and
 `40-stripe-element-expense-settlement.test.js`, one journey per Cypress test.
-Two Cypress details are not carried: the interception that rewrote
-`window.top.location.href` in Stripe.js (Cypress runs the site in a frame;
+Two Cypress details were not carried: the interception that rewrote
+`window.top.location.href` in Stripe.js (Cypress ran the site in a frame;
 Playwright does not) and the fixed waits. The redirect journeys answer
 `https://opencollective.com` and `https://google.com` locally instead of
 loading the real sites; they assert where the browser goes.
+
+The `contributions/` journeys replaced the Stripe parts of the former Cypress
+contribution flow files (`12-contributionFlow.donate`,
+`13-contributionFlow.contribute`, `14-contributionFlow.success`,
+`39-recurring-contributions`, `40-stripe-contribution-guest`,
+`40-stripe-contribution-event-tickets` and
+`40-stripe-collective-contribution`). Their steps without a payment run
+untagged: `contributions/contribution-details.spec.ts` (amounts, intervals and
+next charge dates on a fixed clock, the profile step, tier routes) and
+`contributions/recurring-contribution-update.spec.ts` (tier, amount, platform
+tip and cancellation of a monthly contribution arranged by
+`recurring-contribution`). The card element journeys are synchronous: the
+success page, not a webhook, decides their outcome.
 
 ### Migrating another Stripe journey
 
@@ -848,9 +883,14 @@ loading the real sites; they assert where the browser goes.
 
 ## Expense submission journeys (Playwright pilot)
 
+This and the following pilot sections record how the former Cypress specs were
+migrated: which Cypress test maps to which journey, and where the journeys
+differ from the Cypress source. The Cypress specs they name no longer exist
+(opencollective/opencollective#9180); the tables are a migration record.
+
 `test/playwright/specs/expenses/` carries the submission part of the Cypress
 expense pilot (`test/cypress/integration/27-expenses.test.ts`, deleted at
-adoption, see [rollback](#required-checks-and-rollback)). Nine Cypress tests map to nine journeys:
+adoption). Nine Cypress tests map to nine journeys:
 
 | Cypress test                                                                                                                        | Playwright journey (`specs/expenses/`)                                                                                                     |
 | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -1582,16 +1622,119 @@ roughly 55 s of launcher startup on a fresh stack. The Cypress timing supplied
 for the pilot (01:57) covers all 23 tests of the original file; the picker
 journeys cover 16 of them and these journeys the other 7.
 
+## Signup journeys (Playwright pilot)
+
+`specs/signup/signup.spec.ts` carries all 29 tests of
+`test/cypress/integration/01-signup.test.ts` (deleted with the Cypress suite)
+in 18 journeys. The three Cypress suites chain their steps across `it` blocks with
+`testIsolation: false`; here each signup is one journey from the email step to
+the dashboard, so the 18 tests of the `/signup` block map to six journeys:
+
+| Cypress tests (`/signup` ›)                                                                                                                                                                                  | Playwright journey (`specs/signup/signup.spec.ts`)                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Create a new Individual Profile › all five tests                                                                                                                                                             | Signup of a new user › visitor signs up, is held on profile completion until done, then reaches the dashboard |
+| Create a new Individual and Organization Profile › completes individual profile, should send OTP through email, should complete profile, should create organization, should allow user to invite more admins | Signup of a new user › visitor signs up with a new Organization and invites an admin to it                    |
+| Create a new Individual and Collective Profile › completes individual profile, should send OTP through email, should complete profile, should create collective, should allow user to invite more admins     | Signup of a new user › visitor signs up with a new Collective and invites an admin to it                      |
+| Create a new Individual and Organization Profile › should create active organization                                                                                                                         | Signup flows of a signed-in user › signed-in user creates an Organization managing money from the signup flow |
+| Create a new Individual and Organization Profile › should create active fiscal host                                                                                                                          | Signup flows of a signed-in user › signed-in user creates a fiscal host from the signup flow                  |
+| Create a new Individual and Collective Profile › should create collective while logged-in                                                                                                                    | Signup flows of a signed-in user › signed-in user creates a Collective from the signup flow                   |
+
+The other eleven tests map to twelve journeys, all in `Signup failures and redirections ›`:
+
+| Cypress test                                                                                                         | Playwright journey                                                                                        | Real API state the journey sets up                                       |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| profile completion redirects › preserves a requested path and query after completing a profile                       | completing the profile leads to the page asked for before signing up                                      | A real signup from `/signup?next=…`                                      |
+| … › the same test, through the API's sign-in link carrying `next`                                                    | signing in through the sign-in link with an unfinished profile leads to the page asked for once completed | A verified email without a completed profile, then `/signin?next=…`      |
+| signup OTP failure and redirection flows › shows a retryable error and stays on the code step when the code is wrong | a wrong code shows a retryable error and keeps the code step                                              | A real wrong code                                                        |
+| … › returns to the email step when the verification session expired or is unknown                                    | an expired verification session sends the user back to the email step                                     | The session deleted from Redis (`expireSignupSession`)                   |
+| … › invalidates the session after three wrong codes and lets the user start over                                     | three wrong codes end the session and the same email can start over                                       | Three real wrong codes; the API ends the session                         |
+| … › returns to the email step when resending a code for a dead session                                               | resending a code for an expired session sends the user back to the email step                             | The session deleted from Redis; `page.clock` skips the 30 s countdown    |
+| … › shows an error and stays on the email step when the account already exists                                       | an email that already has an account is refused on the email step                                         | The `account-profile` recipe's user                                      |
+| … › shows an error and stays on the email step when signup is rate limited                                           | a rate-limited signup is refused on the email step                                                        | The signup budget filled in Redis (`exhaustSignupRateLimit`), then reset |
+| … › shows an error and stays on the email step when an OTP challenge is already open                                 | requesting a second code while one is open is refused on the email step                                   | A real open challenge, then Go Back and the same email                   |
+| … › goes back to the email step from the code step and drops the session                                             | going back from the code step returns to the email step and drops the session                             | A real open challenge                                                    |
+| … › restores the code step when a verification URL is loaded directly                                                | a verification link loaded directly opens the code step                                                   | None: the page reads the step from the URL                               |
+| … › keeps the organization flow when the verification session dies                                                   | an expired verification session keeps the Organization flow                                               | A real challenge from `/signup/organization`, its session deleted        |
+
+The visitor journeys use `visitorTest` (logged out, no recipe): the attempt's
+`mail.address()` mints the new user's and the invitee's addresses, the code is
+read from the real "Email Confirmation" message (`emailedSignupCode` in
+`helpers/mail.ts`) and the invitation from the real "Invitation to join"
+message. The signed-in journeys start as the user of the `account-profile`
+recipe, the "logged-in user" the Cypress tests reached by chaining. Slugs are
+`signup-org-<attempt tag>` and `signup-collective-<attempt tag>`.
+
+Differences from Cypress:
+
+- **No reCAPTCHA mock.** Captcha is disabled outside production in both the
+  API config and the frontend (`CAPTCHA_ENABLED`), so the Cypress
+  `mockRecaptcha` is not ported.
+- **OTP rate limits are reset, not raised.** The API allows 5 signups, 5
+  code verifications and 5 resends per client IP per 15 minutes
+  (`signup_ip_*`, `verifyEmail_ip_*`, `resendOTP_ip_*`), and every journey
+  comes from the loopback address. Each journey that requests a code calls
+  `resetSignupRateLimits` first, and checks after each step that the call was
+  counted under a key it clears (`expectSignupStepTracked`). Re-runs, retries
+  and `--reuse` against a running environment are then never refused, and the
+  product limits stay in force.
+- **Failure paths hit the real API.** Cypress stubs the OTP endpoints with
+  `cy.intercept` for these, because real wrong-code sequences would spend the
+  shared per-IP budget; the stubs restate the API's responses by hand. Here
+  the budget is reset instead, wrong codes and duplicate challenges are real,
+  and expiry is reproduced in the API's own session store, so the journeys
+  check the API contract and the form together.
+- **One file, one worker.** The rate-limit journey fills the shared loopback
+  budget, which would refuse a signup running at the same time. Every signup
+  journey stays in `signup.spec.ts`, which Playwright runs in a single worker
+  (`fullyParallel: false`); the journey gives the budget back even when it
+  fails. Runs joined to the same environment (`--reuse`, `npm run e2e`) share
+  its Redis, and so the budget: each journey using the `redis` fixture holds
+  a lock in that Redis (`lockSignupBudget`, key `playwright_e2e_signup_lock`),
+  so signup journeys of concurrent runs take turns instead of refusing or
+  resetting each other's signups. The lock expires after 90 s, so a killed
+  run frees it on its own.
+- **Each code waits for its answer.** `enterCode` waits for the
+  `verify-email` response, and each wrong-code toast is dismissed before the
+  next code (`dismissToast`): an earlier identical toast still on screen does
+  not prove the next code was handled, and waiting for it to close on its own
+  would depend on its lifetime.
+  Without this, a third code overlaps the second and the API answers the
+  overlapping request without counting it.
+
+Focused reproduction:
+
+```bash
+# The eighteen journeys, fresh (the CI contract: the environment stops afterwards)
+./test/playwright/run-local.sh --spec test/playwright/specs/signup
+
+# Start or join an environment that stays running, then run again against it
+# (exercises the rate-limit reset)
+npm run e2e -- test/playwright/specs/signup/signup.spec.ts
+./test/playwright/run-local.sh --reuse --spec test/playwright/specs/signup
+```
+
+The seventeen journeys (before the sign-in link journey was added) took about 18 s of Playwright time with one worker,
+repeatedly against the same running environment; the six happy paths alone
+took 10-12 s.
+
 ## Pilot coverage reconciliation
 
-Every `describe` and `it` of the two pilot Cypress files is accounted for by
+Every `describe` and `it` of the three pilot Cypress files is accounted for by
 the journey tables above. "Actions on expense › Previews a PDF attachment",
 added to Cypress (opencollective/opencollective-frontend#12558) before the
-pilot merged, was first missed and is now carried. Both files were deleted at
-adoption; `node test/playwright/evaluation/cli.ts inventory` checks this
-inventory against their sources at the
-[rollback baseline](#required-checks-and-rollback) and the current Playwright
-specs (see `test/playwright/evaluation/README.md`).
+pilot merged, was first missed and is now carried. The expenses and vendor files
+were deleted at adoption, `01-signup.test.ts` with the rest of the Cypress
+suite (opencollective/opencollective#9180).
+
+`01-signup.test.ts` (29 tests):
+
+| Cypress block                                 | Tests | Journeys | Section               |
+| --------------------------------------------- | ----- | -------- | --------------------- |
+| /signup › Create a new Individual Profile     | 5     | 1        | Signup (consolidated) |
+| /signup › Individual and Organization Profile | 7     | 3        | Signup (consolidated) |
+| /signup › Individual and Collective Profile   | 6     | 2        | Signup (consolidated) |
+| profile completion redirects                  | 1     | 2        | Signup                |
+| signup OTP failure and redirection flows      | 10    | 10       | Signup                |
 
 `27-expenses.test.ts` (29 tests):
 
@@ -1627,7 +1770,8 @@ specs (see `test/playwright/evaluation/README.md`).
 | Expense management           | 14            | 14                  |
 | Vendor picker                | 16            | 15                  |
 | Vendor creation and settings | 7             | 7                   |
-| Total                        | 52            | 51                  |
+| Signup                       | 29            | 18                  |
+| Total                        | 81            | 69                  |
 
 One consolidation and one partial mapping are recorded, each explained in its
 section:
@@ -1648,109 +1792,8 @@ journeys check the saved recurrence.
 
 Nothing else is left out. Steps the journeys do not repeat because the source
 does not test them (no expense is paid, no funds are added, no expected funds
-are recorded) are listed in the sections. With the six tests of the fixture,
-account and smoke specs, the Playwright selection holds 57 tests. When it held
-56, on the 8-CPU Linux VM used throughout, with retries disabled, it took 110-123 s of
+are recorded) are listed in the sections. When the signup journeys were added,
+the Playwright selection held 76 tests: the 68 pilot journeys of then, plus the
+fixture, account, smoke and contribution specs. When it held 56, before the signup journeys, on the 8-CPU Linux VM used throughout, with retries disabled, it took 110-123 s of
 Playwright time with three workers, 133 s with two and 217 s with one, after
 roughly 55 s of launcher startup on a fresh stack.
-
-## Cypress (legacy suite)
-
-[Cypress](https://www.cypress.io/) runs the E2E specs not yet migrated to
-Playwright. Its shards remain required while they cover unmigrated behavior.
-Do not add new Cypress specs; write them with Playwright.
-
-## Running the E2E tests in development environment
-
-In dev environment, to execute the E2E tests, you will need to open 4 different terminals in 2 different projects.
-
-### 1. API: Server
-
-To make sure tests are properly reproducible, you will need to setup the Open Collective API locally.
-
-We recommend to run a build and not the development environment.
-
-First:
-
-- clone and install [opencollective-api](https://github.com/opencollective/opencollective-api)
-
-Then, simply start it for E2E with:
-
-- `npm run start:e2e`
-
-Behind the scenes it will do the following (so you don't have to do it):
-
-- set environment variables: `TZ=UTC NODE_ENV=e2e E2E_TEST=1`
-- reset a dedicated database (opencollective_e2e): `npm run db:restore:e2e`
-- migrate the database: `npm run db:migrate`
-- build the API server: `npm run build`
-- start the API server: `npm run start`
-
-### 2. Mail Server
-
-For E2E tests we need to start the [Mailpit](https://mailpit.axllent.org/) mail server to capture test emails. On a separate terminal navigate to the `opencollective-api` project and run:
-
-- `docker-compose -f docker-compose/mail.yml up`
-
-### 3. Frontend: Server
-
-If it's not already setup, look at the "Install" instructions in the [README.md](../README.md).
-
-Make sure the Frontend is talking to the local API:
-
-In your `.env`, paste the following content:
-
-```
-API_URL=http://localhost:3060
-API_KEY=dvl-1510egmf4a23d80342403fb599qd
-```
-
-You can simply start a local server by running `npm run dev`. This is useful to quickly iterate
-when developing, but if you're looking for stable and reproducible results we recommend to run a build of the Frontend. It will be faster and more reliable. To do so:
-
-- `npm run build:e2e`
-
-Start from the build:
-
-- `npm run start:e2e`
-
-When investigating a specific test, feel free to switch to the development environment:
-
-- `TZ=UTC npm run dev`
-
-### 4. Frontend: Cypress
-
-You can run all the Cypress tests in CLI mode with the following command:
-
-- `npm run test:e2e`
-
-Cypress tests are split in 4 different groups. You can run these groups individually in CLI mode with:
-
-- `npm run test:e2e:0`
-- `npm run test:e2e:1`
-- `npm run test:e2e:2`
-- `npm run test:e2e:3`
-
-To inspect tests, you can open the Cypress application with the following command:
-
-- `npm run cypress:open`
-
-#### Troubleshooting
-
-- To launch with Chrome, use `npm run cypress:open -- --browser chrome` (double check Chrome is selected in the UI before running)
-- On Mac OS, to force Chrome to use the English language: `defaults write com.google.Chrome AppleLanguages '(en, en-US)'`
-
-## Testing Stripe payment elements
-
-To run `test/cypress/integration/13-contributeFlow-stripePaymentElement.test.js`, you'll need to run some additional setup steps:
-
-1. Login to https://dashboard.stripe.com/test/apikeys and create a new restricted key with "Debugging tools
-   " permission set to "Write". Copy the key to your `STRIPE_WEBHOOK_KEY` env variable.
-2. Run the local Stripe cli to redirect webhook events to your local server:
-
-```
-docker run --network host --rm -it stripe/stripe-cli:latest --api-key $STRIPE_WEBHOOK_KEY listen --forward-connect-to localhost:3060/webhooks/stripe
-```
-
-3. When the command starts, it says something like "Your webhook signing secret is whsec\_...". Copy this value to your `STRIPE_WEBHOOK_SIGNING_SECRET` env variable in the API and restart it.
-4. You're good to go!
