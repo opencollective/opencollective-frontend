@@ -30,7 +30,7 @@ steps:
       node-version-file: package.json
       cache: npm
   - name: Install dependencies
-    run: CYPRESS_INSTALL_BINARY=0 npm ci --prefer-offline --no-audit
+    run: npm ci --prefer-offline --no-audit
   - name: Prefetch untranslated ${{ github.aw.import-inputs.language }} strings
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

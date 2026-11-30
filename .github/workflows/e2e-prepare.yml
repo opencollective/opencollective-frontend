@@ -1,7 +1,7 @@
 name: E2E prepare
 
 # Called from ci.yml in parallel with the frontend build. Uploads API/images/PDF
-# dist artifacts so Cypress shards do not rebuild the stack.
+# dist artifacts so the Playwright job does not rebuild the stack.
 
 on:
   workflow_call:
