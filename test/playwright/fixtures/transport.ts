@@ -77,11 +77,10 @@ const collectiveScenario = graphScenario.extend({
 });
 
 /**
- * `individual`: the multi-party shape, plus the credentials the journey asked for. Neither field is copied
+ * `individual`: the multi-party shape, plus the credentials the journey asked for. They are not copied
  * into evidence (`scenarioEvidence` only copies named fields).
  */
 const individualScenario = graphScenario.extend({
-  application: z.object({ name: z.string(), clientId: z.string(), clientSecret: z.string() }).optional(),
   loginTokens: z.object({ valid: z.string(), expired: z.string() }).optional(),
 });
 
@@ -123,8 +122,6 @@ export type CollectiveScenario = GraphScenario & {
 };
 
 export type IndividualScenario = GraphScenario & {
-  /** The OAuth application the user owns, with its credentials. */
-  application?: { name: string; clientId: string; clientSecret: string };
   /** Tokens of sign-in links (`/signin/<token>`) for the user: one valid, one expired. */
   loginTokens?: { valid: string; expired: string };
 };
@@ -290,8 +287,7 @@ type Contracts = {
   };
   /**
    * Actors `user` (no membership), optional `other` (an unrelated user). URLs `profile`, `info`, `advanced`,
-   * `userSecurity`, `forDevelopers`, `authorizedApps` (of `user`). Optional credentials: `application`,
-   * `loginTokens`.
+   * `userSecurity`, `forDevelopers`, `authorizedApps` (of `user`). Optional credentials: `loginTokens`.
    */
   individual: {
     inputs: {
@@ -300,8 +296,6 @@ type Contracts = {
       /** Two-factor authentication with an authenticator app, from this base32 secret (the journey computes codes). */
       twoFactorSecret?: string;
       otherUser?: boolean;
-      /** An OAuth application owned by the user. */
-      oauthApplication?: { name: string; redirectUri: string };
       loginTokens?: boolean;
     };
     scenario: IndividualScenario;

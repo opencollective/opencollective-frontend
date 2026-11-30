@@ -577,7 +577,7 @@ jobs:
           cache: npm
           node-version-file: package.json
       - name: Install dependencies
-        run: CYPRESS_INSTALL_BINARY=0 npm ci --prefer-offline --no-audit
+        run: npm ci --prefer-offline --no-audit
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         name: Prefetch untranslated Spanish strings

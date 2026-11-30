@@ -100,10 +100,9 @@ use fixtures fail ("Fixtures require an owned stack").
 `test/playwright/specs` through this launcher with prepared same-revision
 builds (2 workers, at most 1 retry). Fork runs are credential-free and report
 full live coverage unavailable. Failure/recovery evidence is kept 14 days,
-successful evidence 7 days. Required checks and rollback: see `docs/e2e.md`.
+successful evidence 7 days. It is the only required E2E check.
 
-Focused non-Stripe runs require no Stripe credentials. Live-integration
-boundaries are unchanged (live Stripe stays in Cypress).
+Focused non-Stripe runs require no Stripe credentials.
 
 ## Signup journeys
 
@@ -145,8 +144,8 @@ Typed recipes and independent mutable journeys live under `fixtures/` and
 `./test/playwright/run-local.sh --spec test/playwright/specs --workers 2`.
 Fixture authoring, safe reuse, intentional failure/retry checks and API
 interruption checks are documented in the canonical [guide](../../docs/e2e.md#authoring-independent-playwright-fixtures).
-The companion API branch is required; ordinary Cypress startup does not enable
-the fixture endpoint. Credentials stay outside uploaded evidence and are
+The companion API branch is required; an API started outside the launcher does
+not enable the fixture endpoint. Credentials stay outside uploaded evidence and are
 redacted from traces and textual artifacts by the launcher.
 
 ## Expense submission journeys
@@ -162,7 +161,7 @@ legal entity, invoice VAT and a draft that keeps its currency.
 
 They use `scenarioTest` with the `expense-submission` and `expense-draft-invite`
 recipes, `helpers/expense-form.ts` and `helpers/uploads.ts`. Coverage mapping
-against the Cypress suite, differences, and setup versus execution timings are
+against the former Cypress suite, differences, and setup versus execution timings are
 in the canonical [guide](../../docs/e2e.md#expense-submission-journeys-playwright-pilot).
 
 ## Expense invitation journeys
@@ -200,7 +199,7 @@ They use the `expense-management` recipe (Collective admin, optional pending
 expense and Project) or `expense-submission`, `helpers/downloads.ts`
 (`downloadPdf`: attempt-owned download path, text of the PDF rendered by the
 local PDF service) and `helpers/api.ts` (`queryAs`, for the saved recurrence
-that no page shows). Coverage mapping, differences from Cypress and timings are
+that no page shows). Coverage mapping, differences from the former Cypress specs and timings are
 in the canonical [guide](../../docs/e2e.md#expense-management-journeys-playwright-pilot).
 
 ## Vendor picker journeys
@@ -219,7 +218,7 @@ They use the `vendor-host` recipe (an attempt-owned host with its policy,
 Collectives, a Project, a second host, and named vendors in
 `scenario.vendors`) and `helpers/vendor-picker.ts`, whose `expectVendorChoices`
 only reports a vendor as withheld after seeing one that must be offered.
-Coverage mapping, differences from Cypress, product behavior the journeys
+Coverage mapping, differences from the former Cypress specs, product behavior the journeys
 deliberately do not assert, and timings are in the canonical
 [guide](../../docs/e2e.md#vendor-picker-journeys-playwright-pilot).
 
@@ -241,7 +240,7 @@ They use the `vendor-host` recipe (which also returns the host dashboard URLs
 `vendors` and `expectedFunds`), `createVendorInline` in
 `helpers/vendor-picker.ts`, `helpers/vendor-dashboard.ts` for the vendor's
 settings form, and `openBrowserAs` to show the outcome in the Collective
-admin's own picker. Coverage mapping, differences from Cypress, timings, and
+admin's own picker. Coverage mapping, differences from the former Cypress specs, timings, and
 the reconciliation of both pilot Cypress files with all Playwright journeys are
 in the canonical
 [guide](../../docs/e2e.md#vendor-creation-and-settings-journeys-playwright-pilot).
@@ -262,8 +261,8 @@ npm run e2e -- test/playwright/specs/host --workers 4
 
 They use the `fiscal-host` recipe (a host with its admin and one hosted
 Collective, plus options for what each journey starts from) and `vendor-host`
-for grants. No journey uses a seeded Account. Two Cypress failures on `main`
-shaped them: "Create vendor" in the Add Funds source picker is disabled while
+for grants. No journey uses a seeded Account. Two failures of the former
+Cypress specs on `main` shaped them: "Create vendor" in the Add Funds source picker is disabled while
 the search runs (`createVendorInline` waits for it), and the expected funds
 confirmation can lose what was typed in "Amount received", so each confirmation
 value is checked, and the resulting amounts read in the dialog, before
@@ -276,8 +275,8 @@ public page (hero images and color, updates, rich description, contributors
 and budget), its tiers (from the tier page and the dashboard), team
 invitations (the invitee signs up from the emailed link), info, VAT,
 events and tickets, archiving and unarchiving, creating a Collective (from
-the form, or from a GitHub repository with the GitHub routes stubbed as in
-Cypress), an Organization's public page, and adding an authenticator app.
+the form, or from a GitHub repository with the GitHub routes stubbed), an
+Organization's public page, and adding an authenticator app.
 
 ```bash
 npm run e2e -- test/playwright/specs/collectives --workers 4
@@ -286,17 +285,16 @@ npm run e2e -- test/playwright/specs/collectives --workers 4
 They use the `collective-admin` recipe: a Collective hosted by a host of its
 own, with the default tiers, optional social links, an optional Organization
 run by the same admin, and optional money moved between the two. Two
-boundaries stay live, as in Cypress: Google's address autocomplete (event
-location, Collective country) and the `opensource` host of the dev database,
-which the GitHub application flow is built for. Contributing with a card
-before editing one's public message stays in Cypress
-(`test/cypress/integration/40-stripe-collective-contribution.test.js`) until
-the live Stripe journeys migrate.
+boundaries stay live: Google's address autocomplete (event location,
+Collective country) and the `opensource` host of the dev database, which the
+GitHub application flow is built for. Contributing with a card before editing
+one's public message is covered by `contributions/public-message.spec.ts`
+(see [Live Stripe journeys](../../docs/e2e.md#live-stripe-journeys)).
 
 ## Public pages and content journeys
 
 `specs/public/` holds the public pages: the docs search of the help page (the
-`/api/docs/search` route stays stubbed in the browser, as in Cypress), the
+`/api/docs/search` route stays stubbed in the browser), the
 not-found page, the search page, a Collective's transactions (indexing and the
 receipt PDF) and expenses list, and the contact form (its message is read from
 Mailpit). `specs/content/` holds what Collective admins and members write:

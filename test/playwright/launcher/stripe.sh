@@ -10,7 +10,7 @@
 # - Selections without @stripe tests need nothing; when credentials are
 #   present the listener still starts, so a later Stripe run can join.
 #
-# Same delivery as the Cypress CI job (scripts/run_e2e_tests.sh): one
+# Delivery: one
 # `stripe listen --forward-connect-to <api>/webhooks/stripe` per E2E
 # environment, its signing secret given to the API. The key is passed through
 # STRIPE_API_KEY, never on a command line, and evidence is redacted.

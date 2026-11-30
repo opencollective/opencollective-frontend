@@ -3,18 +3,12 @@ name: E2E Playwright
 # Playwright E2E: one Chromium job running every spec under
 # test/playwright/specs through the local launcher contract
 # (test/playwright/run-local.sh). The check is `e2e-playwright / playwright`;
-# its name does not depend on the spec selection or the worker count, so it can
-# become a required check (opencollective/opencollective#8970). The Cypress
-# shards (`e2e / e2e (...)`) stay required while they cover unmigrated specs.
-#
-# Rollback, in this order: re-require the Cypress shards, restore the deleted
-# Cypress specs from the baseline commit recorded in docs/e2e.md ("Rollback"),
-# and only then remove `e2e-playwright / playwright` from the required checks.
+# its name does not depend on the spec selection or the worker count, so it is
+# the required E2E check.
 #
 # Security: Do not switch this workflow to `pull_request_target` to run on fork PRs with secrets.
 # Use `pull_request` (secrets blocked for forks by default) or trusted push/workflow_dispatch instead.
-# Live Stripe: journeys tagged @stripe use STRIPE_WEBHOOK_KEY (as the Cypress
-# job does) to forward the test account's webhooks to this job's API. Fork PRs
+# Live Stripe: journeys tagged @stripe use STRIPE_WEBHOOK_KEY to forward the test account's webhooks to this job's API. Fork PRs
 # get no secrets: they run with --without-stripe, which excludes those tests
 # and reports Stripe coverage unavailable. Trusted runs never exclude them, so
 # missing or broken credentials fail the job instead of skipping coverage.
@@ -172,7 +166,7 @@ jobs:
           aws --endpoint-url http://127.0.0.1:9000 s3api head-bucket --bucket opencollective-e2e 2>/dev/null ||
             aws --endpoint-url http://127.0.0.1:9000 s3api create-bucket --bucket opencollective-e2e
           # Like the production bucket, let the website read stored files from the browser (the PDF viewer
-          # fetches attachments). Cypress hides a missing rule by disabling web security; Playwright does not.
+          # fetches attachments).
           aws --endpoint-url http://127.0.0.1:9000 s3api put-bucket-cors --bucket opencollective-e2e \
             --cors-configuration '{"CORSRules":[{"AllowedOrigins":["http://localhost:3000"],"AllowedMethods":["GET","HEAD"],"AllowedHeaders":["*"],"MaxAgeSeconds":3600}]}'
 
@@ -270,7 +264,7 @@ jobs:
 
       - name: Install dependencies (frontend)
         if: steps.node-modules.outputs.cache-hit != 'true'
-        run: CYPRESS_INSTALL_BINARY=0 npm ci --prefer-offline --no-audit --no-fund
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       - name: Restore Playwright browser
         uses: actions/cache@v6
