@@ -10075,7 +10075,6 @@ export type MutationCreateCollectiveArgs = {
   privateNote?: InputMaybe<Scalars['String']['input']>;
   skipApprovalTestOnly?: InputMaybe<Scalars['Boolean']['input']>;
   skipDefaultAdmin?: InputMaybe<Scalars['Boolean']['input']>;
-  testPayload?: InputMaybe<Scalars['JSON']['input']>;
   user?: InputMaybe<IndividualCreateInput>;
 };
 

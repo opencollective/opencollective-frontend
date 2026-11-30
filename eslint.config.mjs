@@ -3,7 +3,6 @@ import graphqlPlugin from '@graphql-eslint/eslint-plugin'; // eslint-disable-lin
 import tsParser from '@typescript-eslint/parser'; // eslint-disable-line import/no-unresolved
 import { defineConfig, globalIgnores } from 'eslint/config'; // eslint-disable-line import/no-unresolved
 import openCollectiveConfig from 'eslint-config-opencollective/eslint-react.config.cjs';
-import pluginCypress from 'eslint-plugin-cypress';
 import formatjs from 'eslint-plugin-formatjs';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -19,7 +18,6 @@ const gitignorePath = fileURLToPath(new URL('.gitignore', import.meta.url));
 // ts-unused-exports:disable-next-line
 export default defineConfig([
   ...fixupConfigRules(openCollectiveConfig),
-  pluginCypress.configs.recommended,
   jsxA11y.flatConfigs.recommended,
   styledA11y.flatConfigs.recommended,
   {
@@ -234,15 +232,5 @@ export default defineConfig([
   {
     files: ['server/*.js', '**/*.config.js', '**/env.{js,ts}'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
-  },
-
-  // Cypress tests
-  {
-    files: ['test/cypress/**/*.js', 'test/cypress/**/*.ts'],
-    rules: {
-      'cypress/no-unnecessary-waiting': 'warn',
-      'cypress/unsafe-to-chain-command': 'warn',
-      'cypress/no-assigning-return-values': 'warn',
-    },
   },
 ]);

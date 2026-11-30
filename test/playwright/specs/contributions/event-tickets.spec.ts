@@ -2,8 +2,8 @@ import { expect, scenarioTest } from '../../fixtures';
 import { toast } from '../../helpers/notifications';
 
 /**
- * Ordering tickets of an Event without a payment: paying tickets need a card and stay in Cypress
- * (`40-stripe-contribution-event-tickets.test.js`) until live Stripe journeys exist in Playwright.
+ * Ordering tickets of an Event without a payment. Paying tickets need a card: see
+ * `event-ticket-payment.spec.ts`.
  */
 const test = scenarioTest('contribution-flow', { inputs: { event: 'upcoming' }, actor: 'admin' });
 
