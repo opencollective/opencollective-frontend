@@ -7,13 +7,14 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import { CollectiveType } from '../lib/constants/collectives';
 import roles from '../lib/constants/roles';
-import { i18nGraphqlException } from '../lib/errors';
+import { getErrorFromGraphqlException, i18nGraphqlException } from '../lib/errors';
 import { API_V1_CONTEXT, gqlV1 } from '../lib/graphql/helpers';
 import { isValidEmail } from '../lib/utils';
 import type LoggedInUser from '@/lib/LoggedInUser';
 
 import { Button } from './ui/Button';
 import { createVendorFromMiniFormMutation } from './vendors/queries';
+import { createIndividualFromMiniFormMutation } from './CreateCollectiveMiniFormMutations';
 import InputTypeCountry from './InputTypeCountry';
 import MessageBox from './MessageBox';
 import StyledInput from './StyledInput';
@@ -83,6 +84,7 @@ const msg = defineMessages<{
   readonly invalidEmail: NoMessageValues;
   readonly invalidWebsite: NoMessageValues;
   readonly invalidName: NoMessageValues;
+  readonly emailAlreadyExists: NoMessageValues;
   readonly examples: { readonly examples: MessageValue };
 }>({
   emailTitle: {
@@ -137,6 +139,10 @@ const msg = defineMessages<{
     id: 'error.name.invalid',
     defaultMessage: 'Name is required',
   },
+  emailAlreadyExists: {
+    id: 'CreateCollectiveMiniForm.EmailAlreadyExists',
+    defaultMessage: 'An account already exists for this email: search for it instead.',
+  },
   examples: {
     id: 'examples',
     defaultMessage: 'e.g., {examples}',
@@ -160,7 +166,7 @@ const prepareMutationVariables = collective => {
   const locationFields = includeLocation ? ['location.address', 'location.country'] : [];
 
   if (collective.type === CollectiveType.USER) {
-    return { user: pick(collective, ['name', 'legalName', 'email', ...locationFields]) };
+    return { individual: pick(collective, ['name', 'legalName', 'email']) };
   } else if (collective.type === CollectiveType.ORGANIZATION) {
     collective.members.forEach(member => (member.role = roles.ADMIN));
     return { collective: pick(collective, ['name', 'legalName', 'type', 'website', 'members', ...locationFields]) };
@@ -194,32 +200,6 @@ const createCollectiveMutation = gqlV1 /* GraphQL */ `
           id
           slug
           name
-        }
-      }
-    }
-  }
-`;
-
-const createUserMutation = gqlV1 /* GraphQL */ `
-  mutation CreateUser($user: UserInputType!) {
-    createUser(user: $user, throwIfExists: false, sendSignInLink: false) {
-      user {
-        id
-        collective {
-          id
-          name
-          legalName
-          slug
-          type
-          location {
-            id
-            address
-            country
-          }
-          imageUrl(height: 64)
-          ... on User {
-            email
-          }
         }
       }
     }
@@ -279,10 +259,10 @@ const CreateCollectiveMiniForm = ({
   const mutation = useV2VendorMutation
     ? createVendorFromMiniFormMutation
     : isUser
-      ? createUserMutation
+      ? createIndividualFromMiniFormMutation
       : createCollectiveMutation;
   const [createCollective, { error: submitError }] = useMutation(mutation, {
-    context: useV2VendorMutation ? undefined : API_V1_CONTEXT,
+    context: useV2VendorMutation || isUser ? undefined : API_V1_CONTEXT,
   });
   const intl = useIntl();
   const { formatMessage } = intl;
@@ -352,7 +332,12 @@ const CreateCollectiveMiniForm = ({
         refetchLoggedInUser();
       }
 
-      return onSuccess(isUser ? data.createUser.user.collective : data.createCollective);
+      if (isUser) {
+        // Pickers and their callers expect the v1 account shape: numeric `id` and type `USER`
+        const { legacyId, ...individual } = data.createIndividual;
+        return onSuccess({ ...individual, id: legacyId, type: CollectiveType.USER });
+      }
+      return onSuccess(data.createCollective);
     });
   };
 
@@ -552,7 +537,9 @@ const CreateCollectiveMiniForm = ({
             </div>
             {submitError && (
               <MessageBox type="error" withIcon mt={2}>
-                {i18nGraphqlException(intl, submitError)}
+                {isUser && getErrorFromGraphqlException(submitError).payload?.code === 'EMAIL_ALREADY_EXISTS'
+                  ? formatMessage(msg.emailAlreadyExists)
+                  : i18nGraphqlException(intl, submitError)}
               </MessageBox>
             )}
             <div className="flex w-full justify-stretch gap-4 pt-4">

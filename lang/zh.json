@@ -1253,6 +1253,7 @@
   "CreateCollective.PrivateNote.Label": "Private note to invited admins",
   "createCollective.subtitle.introduce": "向社区介绍你的 Collective。",
   "createcollective.tos.label": "我同意 Open Collective 的 {toslink}。",
+  "CreateCollectiveMiniForm.EmailAlreadyExists": "An account already exists for this email: search for it instead.",
   "CreateConversation.Body.Placeholder": "你可以在这里添加文本、链接、列表、代码片段等。",
   "CreateConversation.Title.Placeholder": "Start with a title for your conversation here",
   "CreateConversationFAQ.moderation": "谁在管理？",

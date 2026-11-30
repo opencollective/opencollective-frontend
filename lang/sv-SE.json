@@ -1253,6 +1253,7 @@
   "CreateCollective.PrivateNote.Label": "Private note to invited admins",
   "createCollective.subtitle.introduce": "Introducera ditt kollektiv för potentiella bidragsgivare.",
   "createcollective.tos.label": "Jag accepterar {toslink} för Open Collective.",
+  "CreateCollectiveMiniForm.EmailAlreadyExists": "An account already exists for this email: search for it instead.",
   "CreateConversation.Body.Placeholder": "Du kan lägga till text, länkar, listor, kod, och mer här.",
   "CreateConversation.Title.Placeholder": "Börja med en titel för din konversation här",
   "CreateConversationFAQ.moderation": "Vem modererar?",
