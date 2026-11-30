@@ -223,6 +223,10 @@ export const pilotInventory: InventoryEntry[] = [
   entry(SIGNUP_GROUP, SIGNUP, 'preserves a requested path and query after completing a profile', [
     [
       'signup/signup.spec.ts',
+      'Signup failures and redirections › signing in through the sign-in link with an unfinished profile leads to the page asked for once completed',
+    ],
+    [
+      'signup/signup.spec.ts',
       'Signup failures and redirections › completing the profile leads to the page asked for before signing up',
     ],
   ]),
