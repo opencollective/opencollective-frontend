@@ -796,6 +796,7 @@
   "CancelInvitation.title": "¿Cancelar la invitación para {name}?",
   "Captcha.Button.Verified": "Humano verificado.",
   "Captcha.Button.Verify": "No soy un Robot.",
+  "cAq31L": "This vendor doesn't have a saved payout method. Add one below and save it before submitting.",
   "Carousel.NextSlide": "Siguiente diapositiva",
   "Carousel.PreviousSlide": "Diapositiva anterior",
   "CategorizationRule.addCondition": "Añadir condición",
