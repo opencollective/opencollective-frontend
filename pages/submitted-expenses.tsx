@@ -12,12 +12,13 @@ import { PayoutMethodType } from '../lib/constants/payout-method';
 import { generateNotFoundError } from '../lib/errors';
 import { ExpenseStatus } from '../lib/graphql/types/v2/graphql';
 import { getCollectivePageCanonicalURL } from '../lib/url-helpers';
-import type { ExpensesPageQuery } from '@/lib/graphql/types/v2/graphql';
+import type { ExpensesPageQuery, HostDashboardExpensesQueryVariables } from '@/lib/graphql/types/v2/graphql';
 import { getSSRVariablesFromQuery } from '@/lib/hooks/useQueryFilter';
 
 import CollectiveNavbar from '../components/collective-navbar';
 import { NAVBAR_CATEGORIES } from '../components/collective-navbar/constants';
 import ErrorPage from '../components/ErrorPage';
+import type { FilterMeta } from '../components/expenses/ExpensesPage';
 import Expenses, { expensesPageQuery, schema, toVariables } from '../components/expenses/ExpensesPage';
 import Page from '../components/Page';
 import PageFeatureNotSupported from '../components/PageFeatureNotSupported';
@@ -75,7 +76,7 @@ const expensePageQueryHelpers = getSSRQueryHelpers<z.infer<typeof schema>, Expen
   getPropsFromContext: ctx => getPropsFromQuery(ctx.query),
   getVariablesFromContext: ctx => ({
     account: { slug: ctx.query.collectiveSlug },
-    ...getSSRVariablesFromQuery({
+    ...getSSRVariablesFromQuery<typeof schema, HostDashboardExpensesQueryVariables, FilterMeta>({
       query: ctx.query,
       schema,
       toVariables,

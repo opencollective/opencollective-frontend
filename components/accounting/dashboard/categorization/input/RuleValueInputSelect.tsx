@@ -11,10 +11,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover
 
 type RuleValueInputSelectProps = {
   className?: string;
-  value: string | number | string[] | number[];
+  value: string | number | string[];
   isMulti?: boolean;
-  options?: { label: React.ReactNode; value: string | number | string[] | number[]; keywords?: string[] }[];
-  onChange: (value: string | number | string[] | number[]) => void;
+  options?: { label: React.ReactNode; value: string | number | string[]; keywords?: string[] }[];
+  onChange: (value: string | number | string[]) => void;
   shouldFilter?: boolean;
   error?: boolean;
 };

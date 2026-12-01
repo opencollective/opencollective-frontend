@@ -190,7 +190,7 @@ export const OffPlatformConnections = ({
         <MessageBoxGraphqlError error={error} />
       ) : (
         <div>
-          <DataTable<TransactionsImport, unknown>
+          <DataTable<TransactionsImport>
             loading={loading}
             data={data?.host?.transactionsImports?.nodes}
             columns={[

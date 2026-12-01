@@ -64,7 +64,7 @@ class OnboardingContentBox extends React.Component<OnboardingContentBoxProps, On
     });
   }
 
-  removeAdmin = (collective: { id: number }) => {
+  removeAdmin = (collective: { id?: number | string }) => {
     const filteredAdmins = this.state.admins.filter(admin => admin.member.id !== collective.id);
     this.setState(
       {

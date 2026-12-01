@@ -119,6 +119,22 @@ function getSelectItems({ input, selected, options, creatable, isCreatableOrAsyn
 }
 
 type SelectValue = string | number | string[] | number[] | boolean;
+type OptionValue<V> = V extends Array<infer U> ? U : V;
+
+type ComboSelectFilterProps<V extends SelectValue> = {
+  value: V;
+  isMulti?: boolean;
+  selected?: string[];
+  options?: { label: React.ReactNode; value: OptionValue<SelectValue>; keywords?: string[] }[];
+  groupedOptions?: { label: string; options: { label: React.ReactNode; value: OptionValue<SelectValue> }[] }[];
+  onChange: (value: V) => void;
+  labelMsg?: MessageDescriptor;
+  loading?: boolean;
+  creatable?: boolean;
+  searchFunc?: (term?: string) => void;
+  valueRenderer?: ({ value }: { value: OptionValue<V> }) => React.ReactNode;
+  onInputChange?: (value: string) => void;
+};
 
 function ComboSelectFilter({
   value,
@@ -132,20 +148,7 @@ function ComboSelectFilter({
   searchFunc,
   valueRenderer,
   onInputChange,
-}: {
-  value: SelectValue;
-  isMulti?: boolean;
-  selected?: string[];
-  options?: { label: React.ReactNode; value: SelectValue; keywords?: string[] }[];
-  groupedOptions?: { label: string; options: { label: React.ReactNode; value: SelectValue }[] }[];
-  onChange: (value: SelectValue) => void;
-  labelMsg?: MessageDescriptor;
-  loading?: boolean;
-  creatable?: boolean;
-  searchFunc?: (term?: string) => void;
-  valueRenderer?: ({ value }: { value: SelectValue }) => React.ReactNode;
-  onInputChange?: (value: string) => void;
-}) {
+}: ComboSelectFilterProps<SelectValue>) {
   const intl = useIntl();
   const [input, setInput] = React.useState('');
 
@@ -236,7 +239,13 @@ function ComboSelectFilter({
   );
 }
 
-export default React.memo(ComboSelectFilter) as typeof ComboSelectFilter;
+// The implementation handles any `SelectValue`: expose it as generic so that callers keep their own value type
+// (`onChange` gets single values or arrays depending on `isMulti`, which callers match with their value type)
+const TypedComboSelectFilter = ComboSelectFilter as <V extends SelectValue>(
+  props: ComboSelectFilterProps<V>,
+) => React.JSX.Element;
+
+export default React.memo(ComboSelectFilter) as typeof TypedComboSelectFilter;
 
 type ZodDefaultOrOptional<T extends z.ZodTypeAny> = z.ZodDefault<T> | z.ZodOptional<T>;
 
@@ -258,7 +267,7 @@ export function buildComboSelectFilter<
     filter: {
       labelMsg,
       Component: ({ intl, ...props }) => (
-        <ComboSelectFilter
+        <TypedComboSelectFilter
           isMulti={isMulti}
           options={schemaEnum.options
             .map(value => {

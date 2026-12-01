@@ -1,5 +1,5 @@
 import React from 'react';
-import { type IntlShape, useIntl } from 'react-intl';
+import { useIntl } from 'react-intl';
 
 type InjectIntlConfig = {
   intlPropName?: string;
@@ -15,10 +15,7 @@ const STATIC_HOIST_KEYS = [
   'propTypes',
 ];
 
-function hoistNonReactStatics<T extends React.ComponentType<unknown>>(
-  targetComponent: T,
-  sourceComponent: React.ComponentType<unknown>,
-): T {
+function hoistNonReactStatics<T extends object>(targetComponent: T, sourceComponent: object): T {
   for (const key of STATIC_HOIST_KEYS) {
     const descriptor = Object.getOwnPropertyDescriptor(sourceComponent, key);
     if (descriptor) {
@@ -33,8 +30,8 @@ function hoistNonReactStatics<T extends React.ComponentType<unknown>>(
  * Compatibility layer for react-intl's removed injectIntl HOC.
  * @see https://formatjs.github.io/docs/react-intl/upgrade-guide-10.x
  */
-function injectIntl(
-  WrappedComponent: React.ComponentType<{ intl?: IntlShape }>,
+function injectIntl<P extends object>(
+  WrappedComponent: React.ComponentType<P>,
   options: InjectIntlConfig = {},
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): React.ComponentType<any> {
@@ -50,7 +47,7 @@ function injectIntl(
       return <WrappedComponent {...(injectedProps as any)} ref={ref} />;
     }
 
-    return <WrappedComponent {...injectedProps} />;
+    return <WrappedComponent {...(injectedProps as P)} />;
   };
 
   InjectIntl.displayName = `injectIntl(${displayName})`;

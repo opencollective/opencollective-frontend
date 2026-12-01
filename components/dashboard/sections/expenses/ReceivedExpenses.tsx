@@ -123,7 +123,7 @@ const ReceivedExpenses = ({ accountSlug }: DashboardSectionProps) => {
     accountingCategoryKinds: ExpenseAccountingCategoryKinds,
   };
 
-  const queryFilter = useQueryFilter<typeof schema | typeof schemaWithoutHost, ExpensesPageQueryVariables>({
+  const queryFilter = useQueryFilter<typeof schema | typeof schemaWithoutHost, ExpensesPageQueryVariables, FilterMeta>({
     schema: hostSlug ? schema : schemaWithoutHost,
     toVariables,
     meta: filterMeta,

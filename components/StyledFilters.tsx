@@ -52,9 +52,9 @@ const ButtonContainer = styled.span<{ flexGrow: FlexGrowProps['flexGrow'] }>`
     `}
 `;
 
-type StyledFiltersProps = {
-  filters: string[];
-  getLabel?: (filter: string) => React.ReactNode;
+type StyledFiltersProps<F extends string> = {
+  filters: F[];
+  getLabel?: (filter: F) => React.ReactNode;
   disabled?: boolean;
   buttonGrow?: FlexGrowProps['flexGrow'];
   minButtonWidth?: number | string;
@@ -70,20 +70,20 @@ type StyledFiltersProps = {
 } & (
   | {
       multiSelect?: false;
-      onChange: (value: string) => void;
-      selected: string;
+      onChange: (value: F) => void;
+      selected: F;
     }
   | {
       multiSelect: true;
-      onChange: (value: string[]) => void;
-      selected: string[];
+      onChange: (value: F[]) => void;
+      selected: F[];
     }
 );
 
 /**
  * A controlled component to display a list of filters.
  */
-export default function StyledFilters(props: StyledFiltersProps) {
+export default function StyledFilters<F extends string>(props: StyledFiltersProps<F>) {
   const {
     minButtonWidth,
     buttonPadding,
@@ -98,7 +98,7 @@ export default function StyledFilters(props: StyledFiltersProps) {
   } = props;
 
   const onFilterClick = React.useCallback(
-    (clickedFilter: string) => {
+    (clickedFilter: F) => {
       if (multiSelect === true) {
         const idx = selected.indexOf(clickedFilter);
 
@@ -117,7 +117,7 @@ export default function StyledFilters(props: StyledFiltersProps) {
   );
 
   const isSelected = React.useCallback(
-    (filter: string) => {
+    (filter: F) => {
       if (multiSelect === true) {
         return selected.includes(filter);
       } else {

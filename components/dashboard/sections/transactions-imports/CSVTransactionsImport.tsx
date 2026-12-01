@@ -541,7 +541,7 @@ export const CSVTransactionsImport = ({ accountSlug, importId }) => {
                       <Lottie animationData={SyncAnimation} loop autoPlay className="max-w-[600px]" />
                     </div>
                   )}
-                  <DataTable<TransactionsImportQuery['transactionsImport']['rows']['nodes'][number], unknown>
+                  <DataTable<TransactionsImportQuery['transactionsImport']['rows']['nodes'][number]>
                     loading={loading || isInitialSync}
                     getRowClassName={row =>
                       row.original.status === TransactionsImportRowStatus.IGNORED

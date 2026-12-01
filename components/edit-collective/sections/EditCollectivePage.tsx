@@ -143,7 +143,7 @@ const CollectiveSectionEntry = ({
   version?: number;
   restrictedTo?: string[];
   section: string;
-  onSectionToggle: (section: string, options: unknown) => void;
+  onSectionToggle: (section: string, options: { isEnabled: boolean; restrictedTo: string[]; version: number }) => void;
   collectiveType?: string;
   isSubSection?: boolean;
   hasData?: boolean;
@@ -337,7 +337,7 @@ type ItemProps = {
   isDragOverlay?: boolean;
   style?: React.CSSProperties;
   setSubSections?: (sections: SectionNode[]) => void;
-  onSectionToggle?: (section: string, options: unknown) => void;
+  onSectionToggle?: (section: string, options: { isEnabled: boolean; restrictedTo: string[]; version: number }) => void;
   collective?: { type: string; slug: string; [key: string]: unknown };
   item?: SectionNode;
   isSubSection?: boolean;

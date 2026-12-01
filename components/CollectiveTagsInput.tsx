@@ -70,11 +70,11 @@ const MultiValue = (props: MultiValueProps<TagOption>) => {
   );
 };
 
-const Input = (props: InputProps) => {
+const Input = (props: InputProps<TagOption, true>) => {
   return <ReactSelectComponents.Input {...props} data-cy={'tags-select-input'} />;
 };
 
-const Option = ({ innerProps, ...props }: OptionProps) => {
+const Option = ({ innerProps, ...props }: OptionProps<TagOption, true>) => {
   return (
     <ReactSelectComponents.Option
       {...props}
@@ -88,7 +88,7 @@ const Option = ({ innerProps, ...props }: OptionProps) => {
   );
 };
 
-const SelectContainer = ({ innerProps, ...props }: ContainerProps) => (
+const SelectContainer = ({ innerProps, ...props }: ContainerProps<TagOption, true>) => (
   <ReactSelectComponents.SelectContainer
     {...props}
     innerProps={{ ...innerProps, 'data-cy': 'tags-select' } as React.HTMLProps<HTMLDivElement>}
@@ -214,7 +214,8 @@ function CollectiveTagsInput({
             onInputChange={value => setInput(value)}
             options={options}
             isLoading={loading}
-            onChange={(selectedOptions: TagOption[]) => setSelected(selectedOptions)}
+            // react-select passes a new (mutable) array, typed as readonly
+            onChange={selectedOptions => setSelected(selectedOptions as TagOption[])}
             styles={{
               menuPortal: styles => ({ ...styles, zIndex: 9999, pointerEvents: 'auto' }),
               menu: styles => ({ ...styles, fontSize: '14px' }),

@@ -27,15 +27,17 @@ export type FilterComponentProps<FilterValue, Meta = Record<string, any>, Filter
   labelMsg?: MessageDescriptor;
   highlighted?: boolean;
   locked?: boolean;
-  valueRenderer?: ValueRenderer<FilterValue, Meta>;
+  // Filter components call it without `meta`, so their props don't depend on the meta type the renderer accepts
+  valueRenderer?: (props: ValueRendererProps<FilterValue>) => React.ReactNode;
   values?: FilterValues;
 };
 
-type ValueRenderer<FilterValue, Meta> = (props: {
+type ValueRendererProps<FilterValue> = {
   value: IfArrayThenElement<FilterValue>;
-  meta?: Meta;
   intl?: IntlShape;
-}) => React.ReactNode;
+};
+
+type ValueRenderer<FilterValue, Meta> = (props: ValueRendererProps<FilterValue> & { meta?: Meta }) => React.ReactNode;
 
 type IfArrayThenElement<T> = T extends Array<infer U> ? U : T;
 

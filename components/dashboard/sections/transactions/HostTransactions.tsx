@@ -32,7 +32,7 @@ export const schema = commonSchema.extend({
 
 export type FilterValues = z.infer<typeof schema>;
 
-type FilterMeta = CommonFilterMeta & {
+export type FilterMeta = CommonFilterMeta & {
   hostSlug: string;
 };
 

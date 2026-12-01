@@ -1,6 +1,5 @@
 import React from 'react';
 import { isEmpty, orderBy, partition, round, toNumber } from 'lodash-es';
-import type { GetServerSideProps } from 'next';
 import type { MessageValue } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
@@ -202,7 +201,7 @@ const contributionPageQueryHelper = getSSRQueryHelpers<{ legacyId: number; colle
 
 // next.js export
 // ts-unused-exports:disable-next-line
-export const getServerSideProps: GetServerSideProps = contributionPageQueryHelper.getServerSideProps;
+export const getServerSideProps = contributionPageQueryHelper.getServerSideProps;
 
 const messages = defineMessages<{ readonly title: { readonly id: MessageValue; readonly title: MessageValue } }>({
   title: {

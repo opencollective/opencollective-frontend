@@ -4,7 +4,7 @@ import { Formik, useFormik } from 'formik';
 import { defaultsDeep, get, isNil, mapValues, max, merge, set, xor } from 'lodash-es';
 import type { IntlShape } from 'react-intl';
 import { useIntl } from 'react-intl';
-import type { ZodEffects, ZodIssue, ZodNullable, ZodOptional, ZodTypeAny } from 'zod';
+import type { ZodEffects, ZodIssueOptionalMessage, ZodNullable, ZodOptional, ZodTypeAny } from 'zod';
 import { z } from 'zod';
 
 import { RICH_ERROR_MESSAGES } from '../lib/form-utils';
@@ -45,7 +45,7 @@ type FormikZodConfig = {
  */
 export const getCustomZodErrorMap =
   (intl: IntlShape) =>
-  (error: ZodIssue, ctx: { defaultError: string; data: any }): { message: string } => {
+  (error: ZodIssueOptionalMessage, ctx: { defaultError: string; data: any }): { message: string } => {
     if (error.message && error.message !== ctx.defaultError) {
       return { message: error.message }; // If a custom message was provided, use it
     }

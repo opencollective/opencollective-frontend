@@ -182,7 +182,7 @@ export const schema = commonSchema.extend({ direction: expenseDirectionFilter.sc
 
 type FilterValues = z.infer<typeof schema>;
 
-type FilterMeta = CommonFilterMeta & {
+export type FilterMeta = CommonFilterMeta & {
   includeUncategorized?: boolean;
   accountSlug: string;
 };
@@ -214,7 +214,7 @@ const Expenses = ({ account, expenses: _expenses, direction }: ExpensesProps) =>
     isPublicExpensesView: true,
   };
 
-  const queryFilter = useQueryFilter<typeof schema, ExpensesPageQueryVariables>({
+  const queryFilter = useQueryFilter<typeof schema, ExpensesPageQueryVariables, FilterMeta>({
     schema,
     toVariables,
     filters: isSubmitted ? omit(filters, ['direction']) : filters,

@@ -1,4 +1,5 @@
 import React from 'react';
+import type { MutationFunction } from '@apollo/client';
 import { useQuery } from '@apollo/client';
 import { graphql, withApollo } from '@apollo/client/react/hoc';
 import { cloneDeep } from 'lodash-es';
@@ -12,7 +13,12 @@ import { WebsiteName } from '../I18nFormatters';
 import { withNewsAndUpdates } from '../NewsAndUpdatesProvider';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/Tooltip';
 
-const ChangelogTrigger = ({ setShowNewsAndUpdates, setChangelogViewDate }) => {
+type ChangelogTriggerProps = {
+  setShowNewsAndUpdates: (show: boolean) => void;
+  setChangelogViewDate: MutationFunction;
+};
+
+const ChangelogTrigger = ({ setShowNewsAndUpdates, setChangelogViewDate }: ChangelogTriggerProps) => {
   const { data } = useQuery(changelogTriggerLoggedInUserQuery, { fetchPolicy: 'cache-only', context: API_V1_CONTEXT });
   const LoggedInUser = data?.LoggedInUser;
   const hasSeenNewUpdates = LoggedInUser?.hasSeenLatestChangelogEntry;
@@ -22,7 +28,11 @@ const ChangelogTrigger = ({ setShowNewsAndUpdates, setChangelogViewDate }) => {
     setChangelogViewDate({
       variables: { changelogViewDate: new Date() },
       update: store => {
-        const data = cloneDeep(store.readQuery({ query: changelogTriggerLoggedInUserQuery }));
+        const data = cloneDeep(
+          store.readQuery<{ LoggedInUser: { hasSeenLatestChangelogEntry: boolean } }>({
+            query: changelogTriggerLoggedInUserQuery,
+          }),
+        );
         data.LoggedInUser.hasSeenLatestChangelogEntry = true;
         store.writeQuery({ query: changelogTriggerLoggedInUserQuery, data });
       },
@@ -62,8 +72,13 @@ const setChangelogViewDateMutation = gql`
   }
 `;
 
-const addSetChangelogViewDateMutation = graphql(setChangelogViewDateMutation, {
+const addSetChangelogViewDateMutation = graphql<
+  Omit<ChangelogTriggerProps, 'setChangelogViewDate'>,
+  object,
+  object,
+  Pick<ChangelogTriggerProps, 'setChangelogViewDate'>
+>(setChangelogViewDateMutation, {
   name: 'setChangelogViewDate',
 });
 
-export default withNewsAndUpdates(addSetChangelogViewDateMutation(withApollo(ChangelogTrigger)));
+export default withNewsAndUpdates(addSetChangelogViewDateMutation(withApollo<ChangelogTriggerProps>(ChangelogTrigger)));

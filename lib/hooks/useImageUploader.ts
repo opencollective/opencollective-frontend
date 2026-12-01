@@ -21,11 +21,17 @@ type RejectedFile = {
   errors: readonly { code: string; message: string }[];
 };
 
+type UploadedImage = UploadedFileInfo & { url: string };
+
+type FailedImageUpload = UploadedFileInfo & { message: string };
+
 type ImageUploaderOptions = {
   isMulti?: boolean;
   mockImageGenerator?: (index: number) => string | boolean;
-  onSuccess?: (files: unknown, rejectedFiles?: unknown) => void;
-  onReject?: (files: unknown, rejectedFiles?: unknown) => void;
+  /** Called with the uploaded file, or with the list of uploaded files when `isMulti` is set */
+  onSuccess?: ((file: UploadedImage) => void) | ((files: UploadedImage[]) => void);
+  /** Called with the failed upload, or with the list of failed uploads when `isMulti` is set */
+  onReject?: ((failure: FailedImageUpload) => void) | ((failures: FailedImageUpload[]) => void);
   kind?: string;
   accept?: Record<string, readonly string[]>;
   minSize?: number;

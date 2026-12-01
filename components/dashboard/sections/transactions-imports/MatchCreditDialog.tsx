@@ -353,7 +353,8 @@ const useMatchCreditDialogQueryFilter = (
 
   const queryFilter = useQueryFilter<
     typeof schema,
-    FindExpenseMatchForOffPlatformCreditQueryVariables | FindOrderMatchForOffPlatformCreditQueryVariables
+    FindExpenseMatchForOffPlatformCreditQueryVariables | FindOrderMatchForOffPlatformCreditQueryVariables,
+    FiltersMeta
   >({
     schema,
     skipRouter: true,
@@ -482,10 +483,12 @@ export const MatchCreditDialog = ({
               });
 
               // Update transactions import stats
-              client.cache.modify({
+              client.cache.modify<{ stats: TransactionsImportStats }>({
                 id: client.cache.identify(transactionsImport),
                 fields: {
-                  stats: (stats: TransactionsImportStats): TransactionsImportStats => {
+                  stats: (value): TransactionsImportStats => {
+                    // The stats are embedded in their parent (not normalized), so the cache never stores a reference here
+                    const stats = value as TransactionsImportStats;
                     return {
                       ...stats,
                       imported: stats.imported + 1,

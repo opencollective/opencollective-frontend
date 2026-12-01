@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ContributionField } from './contributions';
 import { Op } from './rules';
 
-function opInValidator(predicate: { operator: Op; value: string | number | string[] }) {
+function opInValidator(predicate: { operator?: Op; value?: string | number | string[] }) {
   if (predicate.operator !== Op.in) {
     return true;
   }
@@ -13,11 +13,12 @@ function opInValidator(predicate: { operator: Op; value: string | number | strin
   return predicate.value.length > 0;
 }
 
-function opContainsValidator(predicate: { operator: Op; value: string }) {
+function opContainsValidator(predicate: { operator?: Op; value?: string | number | string[] }) {
   if (predicate.operator !== Op.contains) {
     return true;
   }
-  return predicate.value.length > 0;
+  // The `contains` operator is used with text values
+  return (predicate.value as string).length > 0;
 }
 
 export const contributionRulesSchema = z.object({

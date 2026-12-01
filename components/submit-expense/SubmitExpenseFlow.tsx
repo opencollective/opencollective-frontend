@@ -1,4 +1,5 @@
 import React from 'react';
+import type { FormikContextType } from 'formik';
 import { FormikProvider } from 'formik';
 import { X } from 'lucide-react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
@@ -14,6 +15,7 @@ import { useToast } from '../ui/useToast';
 import { SubmitExpenseFlowForm } from './form/SubmitExpenseFlowForm';
 import { Step, SubmitExpenseFlowSteps } from './SubmitExpenseFlowSteps';
 import { SubmittedExpense } from './SubmittedExpense';
+import type { ExpenseFormValues } from './useExpenseForm';
 import { InviteeAccountType, RecurrenceFrequencyOption, useExpenseForm, YesNoOption } from './useExpenseForm';
 
 type SubmitExpenseFlowProps = {
@@ -315,7 +317,7 @@ function ExpenseFormikContainer(props: {
   });
 
   return (
-    <FormikProvider value={expenseForm}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
       <SubmitExpenseFlowSteps className="sticky top-0 hidden w-64 min-w-44 sm:block" activeStep={activeStep} />
 
       <div className="h-max w-full pb-4 sm:max-w-3xl sm:overflow-x-hidden">

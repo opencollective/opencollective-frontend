@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ColumnVisibilityState, OnChangeFn, SortingState } from '@tanstack/react-table';
+import type { ColumnVisibilityState, OnChangeFn, RowSelectionState, SortingState } from '@tanstack/react-table';
 import { flexRender, useTable } from '@tanstack/react-table';
 import { cva } from 'class-variance-authority';
 import { clsx } from 'clsx';
@@ -18,8 +18,8 @@ import { RowActionsMenu } from './RowActionsMenu';
 import type { CellContext as TanCellContext, ColumnDef, Row, TableMeta } from './tableFeatures';
 import { dataTableFeatures } from './tableFeatures';
 
-interface DataTableProps<TData, TValue> {
-  columns: ColumnDef<TData, TValue>[];
+interface DataTableProps<TData> {
+  columns: ColumnDef<TData>[];
   data: TData[];
   loading?: boolean;
   meta?: TableMeta<TData>;
@@ -50,15 +50,15 @@ interface DataTableProps<TData, TValue> {
   defaultColumnVisibility?: ColumnVisibilityState;
   queryFilter?: useQueryFilterReturnType<any, any>;
   getActions?: GetActions<TData>;
-  rowSelection?: Record<string, boolean>;
-  setRowSelection?: OnChangeFn<Record<string, boolean>>;
+  rowSelection?: RowSelectionState;
+  setRowSelection?: OnChangeFn<RowSelectionState>;
   enableMultiRowSelection?: boolean;
   showQuickActions?: boolean;
 }
 
 const defaultGetRowId = (data: any) => data.id;
 
-export function DataTable<TData, TValue>({
+export function DataTable<TData>({
   columns,
   data,
   loading,
@@ -87,7 +87,7 @@ export function DataTable<TData, TValue>({
   showQuickActions,
   meta, // TODO: Possibly remove this prop once the getActions pattern is implemented fully
   ...tableProps
-}: DataTableProps<TData, TValue>) {
+}: DataTableProps<TData>) {
   const intl = useIntl();
   const [sorting, setSorting] = React.useState<SortingState>(initialSort ?? []);
   const [rowSelection, setRowSelection] = React.useState({});

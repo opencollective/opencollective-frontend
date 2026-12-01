@@ -7,7 +7,11 @@ import { z } from 'zod';
 import type { FiltersToVariables } from '@/lib/filters/filter-types';
 import { limit, offset } from '@/lib/filters/schemas';
 import { gql } from '@/lib/graphql/helpers';
-import type { CommunityAccountDetailQuery, HostDashboardExpensesQueryVariables } from '@/lib/graphql/types/v2/graphql';
+import type {
+  CommunityAccountDetailQuery,
+  CommunityAccountDetailQueryVariables,
+  HostDashboardExpensesQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 
 import MessageBoxGraphqlError from '@/components/MessageBoxGraphqlError';
@@ -166,7 +170,7 @@ export const ManagedDisbursements = ({
   openExpenseLegacyId,
   setOpenExpenseLegacyId,
 }: {
-  query: QueryResult<CommunityAccountDetailQuery>;
+  query: QueryResult<CommunityAccountDetailQuery, CommunityAccountDetailQueryVariables>;
   openExpenseLegacyId?: number;
   setOpenExpenseLegacyId?: (id: number | null) => void;
 }) => {

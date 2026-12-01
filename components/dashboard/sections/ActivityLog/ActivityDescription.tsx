@@ -125,7 +125,8 @@ export const getActivityVariables = (
           collective={activity.expense.account}
           expense={activity.expense}
           title={activity.expense.description}
-          onClick={options?.onClickExpense}
+          // `LinkExpense` passes `legacyId` (a number) when the expense has one, which activity expenses do
+          onClick={options?.onClickExpense as (expenseId: string | number) => void}
         >
           {msg || `#${activity.expense.legacyId}`}
         </LinkExpense>

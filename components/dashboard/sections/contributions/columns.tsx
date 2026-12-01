@@ -25,7 +25,7 @@ import { createColumnHelper } from '../../../table/tableFeatures';
 
 const columnHelper = createColumnHelper<ManagedOrderFieldsFragment>();
 
-export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = [
+export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = columnHelper.columns([
   columnHelper.accessor('legacyId', {
     meta: { labelMsg: defineMessage({ defaultMessage: '#', id: 'contributions.id' }) },
     header: ctx => <ColumnHeader {...ctx} />,
@@ -328,4 +328,4 @@ export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = [
     },
   }),
   actionsColumn,
-];
+]);

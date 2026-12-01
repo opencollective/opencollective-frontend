@@ -9,7 +9,7 @@ import type { Action, GetActions } from '@/lib/actions/types';
 import dayjs from '@/lib/dayjs';
 import { i18nGraphqlException } from '@/lib/errors';
 import { formatFileSize } from '@/lib/file-utils';
-import type { FilterComponentConfigs, Views } from '@/lib/filters/filter-types';
+import type { FilterComponentConfigs, FilterConfig, Views } from '@/lib/filters/filter-types';
 import { integer } from '@/lib/filters/schemas';
 import type { ExportRequestsQuery, ExportRequestsQueryVariables } from '@/lib/graphql/types/v2/graphql';
 import { ExportRequestStatus, ExportRequestType } from '@/lib/graphql/types/v2/graphql';
@@ -195,7 +195,7 @@ const getColumns = ({ intl }) => {
 
 const PAGE_SIZE = 20;
 
-const typeFilter = {
+const typeFilter: FilterConfig<ExportRequestType> = {
   schema: z.nativeEnum(ExportRequestType).optional(),
   filter: {
     labelMsg: defineMessage({ defaultMessage: 'Type', id: 'expense.type' }),
@@ -214,7 +214,7 @@ const typeFilter = {
   },
 };
 
-const statusFilter = {
+const statusFilter: FilterConfig<ExportRequestStatus> = {
   schema: z.nativeEnum(ExportRequestStatus).optional(),
   filter: {
     labelMsg: defineMessage({ defaultMessage: 'Status', id: 'expense.status' }),

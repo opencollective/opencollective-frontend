@@ -494,7 +494,7 @@ export const OffPlatformTransactions = ({ accountSlug }) => {
                   <Lottie animationData={SyncAnimation} loop autoPlay className="max-w-[600px]" />
                 </div>
               )}
-              <DataTable<OffPlatformTransactionsQuery['host']['offPlatformTransactions']['nodes'][number], unknown>
+              <DataTable<OffPlatformTransactionsQuery['host']['offPlatformTransactions']['nodes'][number]>
                 loading={loading || isInitialSync}
                 getRowClassName={row =>
                   row.original.status === TransactionsImportRowStatus.IGNORED

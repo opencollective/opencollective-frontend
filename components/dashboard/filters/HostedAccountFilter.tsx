@@ -108,11 +108,10 @@ export type HostedAccountFilterMeta = {
   disableHostedAccountsSearch?: boolean;
 };
 
-function HostedAccountFilter({
+function HostedAccountFilter<V extends z.infer<typeof schema | typeof multiSchema>>({
   meta,
   ...props
-}: FilterComponentProps<z.infer<typeof schema | typeof multiSchema>, HostedAccountFilterMeta> &
-  React.ComponentProps<typeof ComboSelectFilter>) {
+}: FilterComponentProps<V, HostedAccountFilterMeta> & { isMulti?: boolean }) {
   const defaultAccounts = React.useMemo(
     () => meta.hostedAccounts?.map(resultNodeToOption) || [],
     [meta.hostedAccounts],

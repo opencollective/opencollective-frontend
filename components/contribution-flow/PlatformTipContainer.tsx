@@ -121,7 +121,7 @@ function PlatformTipInput(props: PlatformTipInputProps) {
         selected={selectedOption}
         onChange={onOptionChange}
       >
-        {({ item }) => options[item as number].label}
+        {({ item }) => options[item].label}
       </StyledButtonSet>
       {selectedOption === PlatformTipOption.OTHER && (
         <Flex mt={3} justifyContent="flex-end">

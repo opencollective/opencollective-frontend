@@ -270,7 +270,7 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
     toolbarOffsetY: -62, // Default Trix toolbar height
     inputName: 'content',
     toolbarBackgroundColor: 'var(--color-white)',
-    version: 'default',
+    version: 'default' as const,
     'data-cy': 'RichTextEditor',
     videoEmbedEnabled: false,
   };

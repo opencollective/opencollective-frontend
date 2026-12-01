@@ -6,7 +6,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { CollectiveType } from '@/lib/constants/collectives';
 import useProcessExpense from '@/lib/expenses/useProcessExpense';
-import { type Expense, ExpenseStatus } from '@/lib/graphql/types/v2/graphql';
+import { type Amount, type Expense, ExpenseStatus } from '@/lib/graphql/types/v2/graphql';
 import formatCollectiveType from '@/lib/i18n/collective-type';
 import { getDashboardRoute } from '@/lib/url-helpers';
 
@@ -34,7 +34,7 @@ import { TableActionsButton } from '@/components/ui/Table';
 import type { ColumnDef, TableMeta } from '../../../table/tableFeatures';
 import { DashboardContext } from '../../DashboardContext';
 
-export const grantColumns: Record<string, ColumnDef<any, any>> = {
+export const grantColumns: Record<string, ColumnDef<Expense, any>> = {
   account: {
     accessorKey: 'account',
     header: () => <FormattedMessage defaultMessage="Fund" id="Tags.FUND" />,
@@ -61,7 +61,8 @@ export const grantColumns: Record<string, ColumnDef<any, any>> = {
     accessorKey: 'amount',
     header: () => <FormattedMessage defaultMessage="Amount" id="Fields.amount" />,
     cell: ({ row }) => {
-      const grant = row.original;
+      // `amountInAccountCurrency` is an alias of `amountV2` in the grants queries
+      const grant: Expense & { amountInAccountCurrency?: Amount } = row.original;
       const hasExchangeRate =
         grant.amountInAccountCurrency && grant.amountInAccountCurrency?.currency !== grant.currency;
       return (
@@ -122,7 +123,7 @@ export const grantColumns: Record<string, ColumnDef<any, any>> = {
   },
 };
 
-export type GrantsTableMeta = TableMeta<any> & {
+export type GrantsTableMeta = TableMeta<Expense> & {
   onViewDetailsClick: (grant: Expense) => void;
   enableViewGrantsByBeneficiary?: boolean;
   refetch: () => void;

@@ -157,7 +157,7 @@ export function KYCVerificationRequestsTable(props: KYCVerificationRequestsTable
 
   return (
     <React.Fragment>
-      <DataTable<KYCVerificationRow, KYCVerificationRow>
+      <DataTable<KYCVerificationRow>
         loading={props.loading}
         columns={columns}
         data={props.data}
