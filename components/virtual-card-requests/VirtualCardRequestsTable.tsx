@@ -19,6 +19,7 @@ import Loading from '../Loading';
 import StyledTag from '../StyledTag';
 import { DataTable } from '../table/DataTable';
 import type { CellContext, ColumnDef } from '../table/tableFeatures';
+import { createColumnHelper } from '../table/tableFeatures';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -119,7 +120,9 @@ type VirtualCardRequestsTableMeta = {
   intl: IntlShape;
 };
 
-const tableColumns: ColumnDef<VirtualCardRequest>[] = [
+const columnHelper = createColumnHelper<VirtualCardRequest>();
+
+const tableColumns: ColumnDef<VirtualCardRequest>[] = columnHelper.columns([
   {
     accessorKey: 'account',
     header: () => <FormattedMessage defaultMessage="Account" id="TwyMau" />,
@@ -186,7 +189,7 @@ const tableColumns: ColumnDef<VirtualCardRequest>[] = [
     accessorKey: 'spendingLimitAmount',
     meta: { className: 'w-32' },
     header: () => <FormattedMessage id="VirtualCards.SpendingLimit" defaultMessage="Spending Limit" />,
-    cell: ({ row, table }) => {
+    cell: ({ row, table }: CellContext<VirtualCardRequest>) => {
       const vcr = row.original;
       const meta = table.options.meta as VirtualCardRequestsTableMeta;
       return getSpendingLimitShortString(meta.intl, vcr.currency, vcr.spendingLimitAmount, vcr.spendingLimitInterval, {
@@ -225,7 +228,7 @@ const tableColumns: ColumnDef<VirtualCardRequest>[] = [
     header: () => '',
     meta: { className: 'w-14' },
 
-    cell: ({ row, table }: CellContext<VirtualCardRequest, string>) => {
+    cell: ({ row, table }: CellContext<VirtualCardRequest>) => {
       const { onSelectedVirtualCardRequest } = table.options.meta as VirtualCardRequestsTableMeta;
       return (
         // Stop click propagation to prevent the row from being clicked
@@ -239,7 +242,7 @@ const tableColumns: ColumnDef<VirtualCardRequest>[] = [
       );
     },
   },
-];
+]);
 
 type VirtualCardRequestsTableProps = {
   virtualCardRequests: VirtualCardRequest[];

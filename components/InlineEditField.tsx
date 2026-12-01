@@ -294,5 +294,4 @@ class InlineEditField extends Component<InlineEditFieldProps, InlineEditFieldSta
   }
 }
 
-// `injectIntl` only types the injected `intl` prop; the class' own props (and `defaultProps`) are kept as-is
-export default injectIntl(InlineEditField as React.ComponentType<{ intl?: IntlShape }>);
+export default injectIntl(InlineEditField);

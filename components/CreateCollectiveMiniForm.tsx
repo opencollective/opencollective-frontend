@@ -267,7 +267,14 @@ const CreateCollectiveMiniForm = ({
   const intl = useIntl();
   const { formatMessage } = intl;
 
-  const initialValues = {
+  const initialValues: {
+    members: { member: { email: string; name: string } }[];
+    email: string;
+    name: string;
+    website: string;
+    legalName?: string;
+    vendorInfo?: { contact?: { name?: string; email?: string } };
+  } = {
     ...otherInitialValues,
     members: [{ member: { email, name } }],
     email,

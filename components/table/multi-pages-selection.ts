@@ -1,5 +1,7 @@
+import type { RowSelectionState } from '@tanstack/react-table';
+
 type MultiPagesRowSelectionState = {
-  rows: Record<string, boolean>;
+  rows: RowSelectionState;
   includeAllPages: boolean;
 };
 
@@ -14,7 +16,7 @@ export const MultiPagesRowSelectionInitialState: MultiPagesRowSelectionState = {
  */
 export const multiPagesRowSelectionReducer = (
   state: MultiPagesRowSelectionState,
-  action: { type: 'SELECT_ALL_PAGES' } | { type: 'CLEAR' } | { type: 'SET'; rows: Record<string, boolean> },
+  action: { type: 'SELECT_ALL_PAGES' } | { type: 'CLEAR' } | { type: 'SET'; rows: RowSelectionState },
 ) => {
   switch (action.type) {
     case 'SET':

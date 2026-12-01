@@ -25,7 +25,7 @@ export const SuggestedContributionsTable = ({
 }) => {
   return (
     <RadioGroup value={selectedContribution?.id}>
-      <DataTable<Order, unknown>
+      <DataTable<Order>
         loading={loading}
         nbPlaceholders={3}
         onClickRow={({ original }) => setSelectedContribution(original)}

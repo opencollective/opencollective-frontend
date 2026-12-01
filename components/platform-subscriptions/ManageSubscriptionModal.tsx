@@ -175,7 +175,7 @@ export function ManageSubscriptionModal(props: ManageSubscriptionModalProps) {
 type PlatformSubscriptionFormProps = {
   availablePlans: PlatformSubscriptionFormQuery['platformSubscriptionTiers'];
   loading?: boolean;
-  form: ReturnType<typeof useFormik<{ planId: string; tier: string }>>;
+  form: ReturnType<typeof useFormik<{ planId: string; tier: PlatformSubscriptionTierType }>>;
   currentPlan?: PlatformSubscriptionFieldsFragment['plan'];
   billing?: PlatformBillingFieldsFragment;
   accountSlug: string;

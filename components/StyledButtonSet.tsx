@@ -71,7 +71,7 @@ type StyledButtonItemProps<T> = {
   customBorderRadius: string;
 };
 
-const StyledButtonItem = ({
+const StyledButtonItem = <T extends string | number>({
   index,
   size,
   item,
@@ -82,7 +82,7 @@ const StyledButtonItem = ({
   onChange,
   disabled,
   customBorderRadius,
-}: StyledButtonItemProps<string | number>) => {
+}: StyledButtonItemProps<T>) => {
   const isSelected = item === selected;
   const [isAlwaysShown, setIsAlwaysShown] = useState(isSelected);
 
@@ -142,7 +142,7 @@ type StyledButtonSetProps<T> = Omit<ContainerProps, 'onChange' | 'size' | 'selec
   customBorderRadius?: string;
 };
 
-const StyledButtonSet = ({
+const StyledButtonSet = <T extends string | number>({
   size = 'medium',
   items,
   children,
@@ -153,7 +153,7 @@ const StyledButtonSet = ({
   disabled,
   customBorderRadius = '4px',
   ...props
-}: StyledButtonSetProps<string | number>) => (
+}: StyledButtonSetProps<T>) => (
   <Container display="flex" {...props} as={undefined}>
     {items.map((item, index) => (
       <StyledButtonItem

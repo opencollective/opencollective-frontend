@@ -195,7 +195,7 @@ export default class Steps extends React.Component<StepsProps, StepsState> {
    * Go to given step. Will be blocked if current step is not validated, unless
    * if `opts.ignoreValidation` is true.
    */
-  goToStep = async (step: BuiltStep, opts: { ignoreValidation?: boolean; action?: string } = {}) => {
+  goToStep = async (step: AnyStep, opts: { ignoreValidation?: boolean; action?: string } = {}) => {
     const currentStep = this.getStepByName(this.props.currentStepName);
     let ignoreValidation = opts.ignoreValidation;
     if (step.index < currentStep?.index) {

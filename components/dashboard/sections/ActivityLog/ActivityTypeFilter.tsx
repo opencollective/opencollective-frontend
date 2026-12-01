@@ -166,7 +166,7 @@ const ActivityTypeFilter = ({ account, onChange, value, ...props }) => {
   const intl = useIntl();
   const options = React.useMemo(() => getOptions(intl, account), [account]);
   return (
-    <StyledSelectFilter
+    <StyledSelectFilter<{ label: string; value?: string }>
       inputId="activity-type-filter"
       onChange={({ value }) => onChange(value)}
       isLoading={!account}

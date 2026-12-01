@@ -119,5 +119,4 @@ class I18nCollectiveTags extends React.Component<I18nCollectiveTagsProps> {
   }
 }
 
-// `injectIntl` only types the injected `intl` prop; the class' own props (and `defaultProps`) are kept as-is
-export default injectIntl(I18nCollectiveTags as React.ComponentType<{ intl?: IntlShape }>);
+export default injectIntl(I18nCollectiveTags);

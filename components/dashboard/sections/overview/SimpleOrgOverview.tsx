@@ -7,7 +7,10 @@ import { z } from 'zod';
 
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import dayjs from '@/lib/dayjs';
-import { type HostOverviewMetricsQueryVariables } from '@/lib/graphql/types/v2/graphql';
+import {
+  type HostOverviewMetricsQueryVariables,
+  type TransactionsTableQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { i18nPeriodFilterType } from '@/lib/i18n/period-compare-filter';
 
 import { columns } from '@/components/dashboard/sections/transactions/TransactionsTable';
@@ -30,6 +33,7 @@ import { Filterbar } from '../../filters/Filterbar';
 import { periodFilter } from '../../filters/PeriodFilter';
 import type { DashboardSectionProps } from '../../types';
 import {
+  type FilterMeta as TransactionsFilterMeta,
   schema as transactionsSchema,
   toVariables as transactionsToVariables,
 } from '../transactions/AccountTransactions';
@@ -64,7 +68,11 @@ export function SimpleOrgOverview({ accountSlug }: DashboardSectionProps) {
     },
   });
 
-  const transactionsQueryFilter = useQueryFilter({
+  const transactionsQueryFilter = useQueryFilter<
+    typeof transactionsSchema,
+    TransactionsTableQueryVariables,
+    TransactionsFilterMeta
+  >({
     schema: transactionsSchema,
     toVariables: transactionsToVariables,
     filters: {},

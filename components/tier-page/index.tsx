@@ -7,7 +7,9 @@ import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
 // Open Collective Frontend imports
+import type { CollectiveType } from '../../lib/constants/collectives';
 import INTERVALS from '../../lib/constants/intervals';
+import type LoggedInUser from '../../lib/LoggedInUser';
 import { isTierExpired } from '../../lib/tier-utils';
 import { getCollectivePageRoute } from '../../lib/url-helpers';
 import { getWebsiteUrl } from '../../lib/utils';
@@ -107,7 +109,7 @@ type TierPageCollective = {
   slug: string;
   name: string;
   currency?: string;
-  type?: string;
+  type: keyof typeof CollectiveType;
   image?: string;
   backgroundImage?: string;
   features: Record<string, string>;
@@ -155,7 +157,7 @@ type TierPageProps = {
   };
   redirect?: string;
   /** The logged in user */
-  LoggedInUser?: { isAdminOfCollective: (collective: { slug?: string }) => boolean };
+  LoggedInUser?: LoggedInUser;
   /** @ignore from `withRouter` */
   router: Router;
 };

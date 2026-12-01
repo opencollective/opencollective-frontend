@@ -63,7 +63,7 @@ function getExpenseColumns(
   intl: IntlShape,
   host: HostDashboardExpensesQuery['host'],
 ): ColumnDef<HostExpensesQueryNode, unknown>[] {
-  return [
+  return columnHelper.columns([
     columnHelper.accessor('createdAt', {
       meta: { className: 'max-w-32', labelMsg: defineMessage({ defaultMessage: 'Date Submitted', id: 'jS+tfC' }) },
       header: ctx => <ColumnHeader {...ctx} filterKey="date" />,
@@ -240,7 +240,7 @@ function getExpenseColumns(
       },
     }),
     actionsColumn,
-  ];
+  ]);
 }
 
 // Scoped variant of the host-wide `hostDashboardExpensesQuery`: the expenses are

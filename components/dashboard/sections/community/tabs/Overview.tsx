@@ -8,7 +8,11 @@ import { z } from 'zod';
 
 import { i18nGraphqlException } from '@/lib/errors';
 import { limit, offset } from '@/lib/filters/schemas';
-import type { CommunityAccountDetailQuery, CommunityAccountOverviewQuery } from '@/lib/graphql/types/v2/graphql';
+import type {
+  CommunityAccountDetailQuery,
+  CommunityAccountDetailQueryVariables,
+  CommunityAccountOverviewQuery,
+} from '@/lib/graphql/types/v2/graphql';
 import { AccountType, CommunityRelationType, TransactionKind, TransactionType } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
@@ -661,7 +665,7 @@ const FinancialSummaryCard = ({
   hostSlug: string;
   expectedAccountType?: AccountType;
   loading: boolean;
-  handleTabChange: (tab: string) => void;
+  handleTabChange: (tab: AccountDetailView) => void;
   handleTransactionTableRowClick: TransactionsTableProps['onClickRow'];
 }) => {
   const intl = useIntl();
@@ -865,9 +869,9 @@ export const Overview = ({
   onEditVendor,
   onEditSettings,
 }: {
-  query: QueryResult<CommunityAccountDetailQuery>;
+  query: QueryResult<CommunityAccountDetailQuery, CommunityAccountDetailQueryVariables>;
   expectedAccountType: AccountType;
-  handleTabChange: (tab: string, moneyMovementsView?: MoneyMovementsView) => void;
+  handleTabChange: (tab: AccountDetailView, moneyMovementsView?: MoneyMovementsView) => void;
   handleTransactionTableRowClick: TransactionsTableProps['onClickRow'];
   onEditVendor?: () => void;
   /** Opens the shared edit-settings modal, mounted by the `AccountDetails` shell. */

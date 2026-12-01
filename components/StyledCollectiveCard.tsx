@@ -229,5 +229,4 @@ const StyledCollectiveCard = ({
   );
 };
 
-// `injectIntl` expects a component declaring the optional `intl` prop; the component reads it as an implicit prop.
-export default injectIntl(StyledCollectiveCard as React.ComponentType<{ intl?: import('react-intl').IntlShape }>);
+export default injectIntl(StyledCollectiveCard);

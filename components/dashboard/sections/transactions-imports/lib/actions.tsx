@@ -8,6 +8,7 @@ import type { GetActions } from '../../../../../lib/actions/types';
 import { i18nGraphqlException } from '../../../../../lib/errors';
 import type {
   TransactionsImportRow,
+  TransactionsImportRowFieldsFragment,
   UpdateTransactionsImportRowMutation,
 } from '../../../../../lib/graphql/types/v2/graphql';
 import { TransactionsImportRowStatus } from '../../../../../lib/graphql/types/v2/graphql';
@@ -68,7 +69,7 @@ export const useTransactionsImportActions = ({
   onUpdateSuccess?: () => void;
   skipOptimisticResponse?: boolean;
 }): {
-  getActions: GetActions<TransactionsImportRow>;
+  getActions: GetActions<TransactionsImportRowFieldsFragment>;
   setRowsStatus: (
     rowIds: string[],
     newStatus: TransactionsImportRowStatus,
@@ -124,11 +125,13 @@ export const useTransactionsImportActions = ({
     }
   };
 
-  const getActions: GetActions<TransactionsImportRow> = (
-    row: TransactionsImportRow,
+  const getActions: GetActions<TransactionsImportRowFieldsFragment> = (
+    rowFields: TransactionsImportRowFieldsFragment,
     onCloseFocusRef: React.MutableRefObject<HTMLElement>,
   ) => {
-    const actions: ReturnType<GetActions<TransactionsImportRow>> = { primary: [], secondary: [] };
+    // The tables pass rows loaded with `TransactionsImportRowFields`, but the dialogs below are typed with the full schema type
+    const row = rowFields as TransactionsImportRow;
+    const actions: ReturnType<GetActions<TransactionsImportRowFieldsFragment>> = { primary: [], secondary: [] };
     const isImported = Boolean(row.expense || row.order);
     const isUpdatingRow = updatingRows.includes(row.id);
     const assignedAccounts = row.assignedAccounts?.length ? row.assignedAccounts : null;

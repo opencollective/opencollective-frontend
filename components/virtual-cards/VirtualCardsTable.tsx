@@ -16,6 +16,7 @@ import { Grid } from '../Grid';
 import StyledTag from '../StyledTag';
 import { DataTable } from '../table/DataTable';
 import type { CellContext, ColumnDef } from '../table/tableFeatures';
+import { createColumnHelper } from '../table/tableFeatures';
 import { P } from '../Text';
 import { TableActionsButton } from '../ui/Table';
 import { toast } from '../ui/useToast';
@@ -31,7 +32,9 @@ type VirtualCardsTableMeta = {
   onDeleteRefetchQuery?: string;
 };
 
-const tableColumns: ColumnDef<GraphQLVirtualCard>[] = [
+const columnHelper = createColumnHelper<GraphQLVirtualCard>();
+
+const tableColumns: ColumnDef<GraphQLVirtualCard>[] = columnHelper.columns([
   {
     accessorKey: 'account',
     header: () => <FormattedMessage defaultMessage="Account" id="TwyMau" />,
@@ -71,7 +74,7 @@ const tableColumns: ColumnDef<GraphQLVirtualCard>[] = [
   {
     accessorKey: 'remainingLimit',
     header: () => <FormattedMessage id="VirtualCards.AvailableBalance" defaultMessage="Available Balance" />,
-    cell: ({ row, table }) => {
+    cell: ({ row, table }: CellContext<GraphQLVirtualCard>) => {
       const vc = row.original;
       const meta = table.options.meta as VirtualCardsTableMeta;
       return (
@@ -134,7 +137,7 @@ const tableColumns: ColumnDef<GraphQLVirtualCard>[] = [
     accessorKey: 'actions',
     meta: { className: 'w-14' },
     header: () => '',
-    cell: ({ row, table }: CellContext<GraphQLVirtualCard, string>) => {
+    cell: ({ row, table }: CellContext<GraphQLVirtualCard>) => {
       const meta = table.options.meta as VirtualCardsTableMeta;
       return (
         // Stop click propagation to prevent the row from being clicked
@@ -154,7 +157,7 @@ const tableColumns: ColumnDef<GraphQLVirtualCard>[] = [
       );
     },
   },
-];
+]);
 
 type VirtualCardsTableProps = {
   host: Host;

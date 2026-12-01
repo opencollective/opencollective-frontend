@@ -34,7 +34,9 @@ export const getSelectFilterStyles = (stylesFromProps = undefined) => ({
  *
  * @deprecated Use `ui/Select` instead
  */
-export const StyledSelectFilter = (props: StyledSelectProps) => {
+export const StyledSelectFilter = <Option = unknown, IsMulti extends boolean = false>(
+  props: StyledSelectProps<Option, IsMulti>,
+) => {
   const styles = React.useMemo(() => getSelectFilterStyles(props.styles), [props.styles]);
   return (
     <StyledSelect minWidth={80} fontSize="12px" lineHeight="14px" isSearchable={false} {...props} styles={styles} />

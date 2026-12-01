@@ -3,6 +3,7 @@ import { compact, concat, isEmpty, throttle } from 'lodash-es';
 import memoizeOne from 'memoize-one';
 
 import { getFilteredSectionsForCollective } from '../../lib/collective-sections';
+import type LoggedInUser from '../../lib/LoggedInUser';
 
 import CollectiveNavbar from '../collective-navbar';
 import Container from '../Container';
@@ -47,10 +48,7 @@ type CollectivePageProps = {
   events?: Array<{ id: number; contributors?: unknown[] }>;
   projects?: Array<{ id: number; isArchived?: boolean; isActive?: boolean; contributors?: object[] }>;
   connectedCollectives?: Array<{ id: number; collective: { id: number } }>;
-  LoggedInUser?: {
-    isAdminOfCollective?: (collective: unknown) => boolean;
-    isHostAdmin?: (collective: unknown) => boolean;
-  };
+  LoggedInUser?: LoggedInUser;
   isAdmin: boolean;
   isHostAdmin: boolean;
   isRoot: boolean;

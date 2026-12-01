@@ -16,7 +16,7 @@ const deleteExpenseMutation = gql`
   }
 `;
 
-const removeExpenseFromCache = (cache, { data: { deleteExpense } }) => {
+const removeExpenseFromCache = (cache, { data: { deleteExpense } }: { data?: { deleteExpense: { id: string } } }) => {
   cache.modify({
     fields: {
       expenses(existingExpenses, { readField }) {

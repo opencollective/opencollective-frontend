@@ -405,8 +405,13 @@ type PaymentMethodFilterOptions = {
   currency?: string;
 };
 
-function paymentMethodFilter(options: PaymentMethodFilterOptions): (pm: PaymentMethod) => boolean {
-  return (pm: PaymentMethod) => {
+type FilterablePaymentMethod = Pick<PaymentMethod, 'service' | 'type'> & {
+  limitedToHosts?: { id: string }[];
+  sourcePaymentMethod?: { limitedToHosts?: { id: string }[] };
+};
+
+function paymentMethodFilter(options: PaymentMethodFilterOptions): (pm: FilterablePaymentMethod) => boolean {
+  return (pm: FilterablePaymentMethod) => {
     const sourcePaymentMethod = pm.sourcePaymentMethod || pm;
     const limitedToHosts = sourcePaymentMethod.limitedToHosts || [];
     const disabledMethodTypes = options.disabledMethodTypes || [];

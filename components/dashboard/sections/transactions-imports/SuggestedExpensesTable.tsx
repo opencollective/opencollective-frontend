@@ -37,7 +37,7 @@ export const SuggestedExpensesTable = <ExpenseType extends ExpenseForRow>({
 }) => {
   return (
     <RadioGroup value={selectedExpense?.id}>
-      <DataTable<ExpenseType, unknown>
+      <DataTable<ExpenseType>
         loading={loading}
         nbPlaceholders={3}
         onClickRow={({ original }) => setSelectedExpense(original)}

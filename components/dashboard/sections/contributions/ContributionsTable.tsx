@@ -120,7 +120,7 @@ export default function ContributionsTable<FilterValues extends Record<string, u
         />
       ) : (
         <div className="flex flex-col gap-4">
-          <DataTable<ManagedOrderFieldsFragment, unknown>
+          <DataTable<ManagedOrderFieldsFragment>
             loading={loading}
             columns={columns}
             data={orders.nodes}

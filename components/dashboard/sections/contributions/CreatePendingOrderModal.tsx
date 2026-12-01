@@ -239,6 +239,15 @@ const validate = values => {
 };
 
 // Build an account reference. Compatible with accounts from V1 and V2.
+/** The edited order fields, plus the fields that only exist in the form */
+type PendingOrderFormValues = Partial<Omit<OrderPageQuery['order'], '__typename' | 'tax'>> &
+  Partial<Omit<OrderPageQuery['order']['pendingContributionData'], '__typename'>> & {
+    tax?: Omit<OrderPageQuery['order']['tax'], 'id'> & { amount?: { valueInCents: number; currency: string } };
+    childAccount?: OrderPageQuery['order']['toAccount'];
+    tier?: { id: string };
+    accountingCategory?: { id: string };
+  };
+
 const buildAccountReference = input => {
   return typeof input.id === 'string' ? { id: input.id } : { legacyId: input.id };
 };
@@ -939,7 +948,7 @@ const CreatePendingContributionModal = ({
   };
 
   const error = createOrderError || editOrderError;
-  const initialValues = edit
+  const initialValues: PendingOrderFormValues = edit
     ? {
         ...edit,
         fromAccountInfo: edit.pendingContributionData?.fromAccountInfo,

@@ -562,7 +562,7 @@ type SSRQueryHelperProps<TVariables, TQueryData> = {
 };
 
 export type Context = GetServerSidePropsContext & {
-  req: GetServerSidePropsContext['res'] & { apolloClient: ApolloClient<unknown> };
+  req: GetServerSidePropsContext['req'] & { apolloClient: ApolloClient<unknown> };
 };
 
 /**
@@ -576,8 +576,8 @@ export function getSSRQueryHelpers<TVariables, TProps = Record<string, unknown>,
   skipClientIfSSRThrows404 = false,
   ...queryOptions
 }: QueryOptions<TVariables> & {
-  getPropsFromContext?: (context: GetServerSidePropsContext) => TProps;
-  getVariablesFromContext?: (context: GetServerSidePropsContext, props: Partial<TProps>) => TVariables;
+  getPropsFromContext?: (context: Context) => TProps;
+  getVariablesFromContext?: (context: Context, props: Partial<TProps>) => TVariables;
   skipClientIfSSRThrows404?: boolean;
   preload?: (client: ApolloClient<unknown>, queryResult: TQueryData) => Promise<void>;
 }) {

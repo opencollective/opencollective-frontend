@@ -21,11 +21,17 @@ type RejectedFile = {
   errors: readonly { code: string; message: string }[];
 };
 
+type UploadedImage = UploadedFileInfo & { url: string };
+
+type FailedImageUpload = UploadedFileInfo & { message: string };
+
 type ImageUploaderOptions = {
   isMulti?: boolean;
   mockImageGenerator?: (index: number) => string | boolean;
-  onSuccess?: (files: unknown, rejectedFiles?: unknown) => void;
-  onReject?: (files: unknown, rejectedFiles?: unknown) => void;
+  /** Called with the uploaded file, or with the list of uploaded files when `isMulti` is set */
+  onSuccess?: ((file: UploadedImage) => void) | ((files: UploadedImage[]) => void);
+  /** Called with the failed upload, or with the list of failed uploads when `isMulti` is set */
+  onReject?: ((failure: FailedImageUpload) => void) | ((failures: FailedImageUpload[]) => void);
   kind?: string;
   accept?: Record<string, readonly string[]>;
   minSize?: number;
@@ -85,7 +91,14 @@ export const useImageUploader = ({
           if (result.status === 'fulfilled') {
             successes.push({ url: result.value, ...fileInfo });
           } else {
-            failures.push({ message: result.reason?.message, ...fileInfo });
+            // The upload can reject with a string or `undefined` (see `uploadImageWithXHR`): fall back to a default message
+            const message =
+              result.reason?.message ||
+              intl.formatMessage({
+                id: 'ImageUpload.Failed',
+                defaultMessage: 'Image upload failed. Please try again later.',
+              });
+            failures.push({ message, ...fileInfo });
           }
         });
 
@@ -96,15 +109,7 @@ export const useImageUploader = ({
           if (onReject) {
             onReject(isMulti ? failures : failures[0]);
           } else {
-            toast({
-              variant: 'error',
-              message:
-                failures[0]?.message ||
-                intl.formatMessage({
-                  id: 'ImageUpload.Failed',
-                  defaultMessage: 'Image upload failed. Please try again later.',
-                }),
-            });
+            toast({ variant: 'error', message: failures[0].message });
           }
         }
 

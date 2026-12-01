@@ -133,7 +133,9 @@ const AgreementForm = ({
 }: AgreementFormProps) => {
   const intl = useIntl();
   const { toast } = useToast();
-  const initialValues = cloneDeep(agreement || { account });
+  const initialValues: Partial<Omit<Agreement, 'account'>> & Pick<AgreementFormProps, 'account'> = cloneDeep(
+    agreement || { account },
+  );
   const drawerActionsContainer = useDrawerActionsContainer();
   const isEditing = Boolean(agreement);
   const mutation = isEditing ? editAgreementMutation : addAgreementMutation;

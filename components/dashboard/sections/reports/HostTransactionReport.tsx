@@ -5,6 +5,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { boolean } from '../../../../lib/filters/schemas';
+import type { TransactionsTableQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 
 import Loading from '../../../Loading';
@@ -21,6 +22,7 @@ import DashboardHeader from '../../DashboardHeader';
 import ExportTransactionsCSVModal from '../../ExportTransactionsCSVModal';
 import type { DashboardSectionProps } from '../../types';
 import {
+  type FilterMeta as HostTransactionsFilterMeta,
   schema as hostTransactionsSchema,
   toVariables as hostTransactionsToVariables,
 } from '../transactions/HostTransactions';
@@ -72,7 +74,11 @@ const HostTransactionReport = ({ accountSlug: hostSlug, subpath }: DashboardSect
   const [displayExportCSVModal, setDisplayExportCSVModal] = React.useState(false);
 
   // Query filter for the export transactions modal and for linking to the host transactions page with filters applied
-  const hostTransactionsQueryFilter = useQueryFilter({
+  const hostTransactionsQueryFilter = useQueryFilter<
+    typeof hostTransactionsSchema,
+    TransactionsTableQueryVariables,
+    HostTransactionsFilterMeta
+  >({
     schema: hostTransactionsSchema,
     toVariables: hostTransactionsToVariables,
     filters: {},

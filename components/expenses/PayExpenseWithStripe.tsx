@@ -266,7 +266,9 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
   );
 }
 
-function allowedPaymentMethodFilter(paymentIntent?: StripePaymentIntent): (pm: PaymentMethod) => boolean {
+function allowedPaymentMethodFilter(
+  paymentIntent?: StripePaymentIntent,
+): (pm: Pick<PaymentMethod, 'service' | 'type' | 'data'>) => boolean {
   if (!paymentIntent) {
     return () => false;
   }

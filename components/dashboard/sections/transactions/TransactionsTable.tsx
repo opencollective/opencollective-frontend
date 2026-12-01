@@ -1,4 +1,5 @@
 import React from 'react';
+import type { ColumnVisibilityState } from '@tanstack/react-table';
 import { clsx } from 'clsx';
 import { AlertTriangle, ArrowLeft, ArrowRight, Undo } from 'lucide-react';
 import { defineMessage, FormattedMessage } from 'react-intl';
@@ -91,7 +92,7 @@ const RefundBadge = ({ transaction }) => {
   );
 };
 
-export const columns: ColumnDef<TransactionsTableQueryNode>[] = [
+export const columns: ColumnDef<TransactionsTableQueryNode>[] = columnHelper.columns([
   columnHelper.accessor('createdAt', {
     id: 'date',
     meta: { className: 'w-48', labelMsg: defineMessage({ defaultMessage: 'Date', id: 'expense.incurredAt' }) },
@@ -294,7 +295,7 @@ export const columns: ColumnDef<TransactionsTableQueryNode>[] = [
     },
   }),
   actionsColumn,
-];
+]);
 
 export type TransactionsTableProps = {
   transactions: { nodes: TransactionsTableQueryNode[]; totalCount: number };
@@ -339,7 +340,10 @@ export default function TransactionsTable({
     debit: false,
     credit: false,
   };
-  const [columnVisibility, setColumnVisibility] = useLocalStorage('transactions-cols', defaultColumnVisibility);
+  const [columnVisibility, setColumnVisibility] = useLocalStorage<ColumnVisibilityState>(
+    'transactions-cols',
+    defaultColumnVisibility,
+  );
   const displayedColumns = React.useMemo(() => {
     if (displayedColumnsIds?.length) {
       return columns.filter(column => displayedColumnsIds.includes(column.id));

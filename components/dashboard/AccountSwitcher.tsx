@@ -58,7 +58,7 @@ const getGroupedAdministratedAccounts = memoizeOne((loggedInUser): Record<string
   let administratedAccounts = loggedInUser?.memberOf.filter(isAdministratedAccount).map(m => m.collective) || [];
 
   // Filter out accounts if the user is also an admin of the parent of that account (since we already show the parent)
-  const childAccountIds = flatten(administratedAccounts.map(a => a.children)).map((a: { id: number }) => a.id);
+  const childAccountIds = flatten<{ id: number }>(administratedAccounts.map(a => a.children)).map(a => a.id);
   administratedAccounts = administratedAccounts
     .filter(a => !childAccountIds.includes(a.id))
     .filter(a => a.type !== 'VENDOR');

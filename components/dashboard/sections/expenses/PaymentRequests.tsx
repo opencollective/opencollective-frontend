@@ -188,7 +188,7 @@ const PaymentRequests = ({ accountSlug }: DashboardSectionProps) => {
     accountingCategoryKinds: ExpenseAccountingCategoryKinds,
   };
 
-  const queryFilter = useQueryFilter<typeof effectiveSchema, ExpensesPageQueryVariables>({
+  const queryFilter = useQueryFilter<typeof effectiveSchema, ExpensesPageQueryVariables, FilterMeta>({
     schema: effectiveSchema,
     toVariables,
     meta: filterMeta,

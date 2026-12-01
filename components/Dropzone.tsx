@@ -134,7 +134,23 @@ const Dropzone = ({
 }: DropzoneProps) => {
   const { toast } = useToast();
   const intl = useIntl();
-  const imgUploaderParams = { isMulti, mockImageGenerator, onSuccess, onReject, kind, accept, minSize, maxSize };
+  // `onReject` takes error messages, while the image uploader reports failed uploads: pass it the messages
+  const onImageUploadReject = React.useCallback(
+    (failures: { message: string } | { message: string }[]) =>
+      onReject?.(Array.isArray(failures) ? failures.map(failure => failure.message) : failures.message),
+    [onReject],
+  );
+  const imgUploaderParams = {
+    isMulti,
+    mockImageGenerator,
+    // With `collectFilesOnly`, `onSuccess` gets the dropped files and the image uploader is not used
+    onSuccess: collectFilesOnly ? undefined : (onSuccess as Parameters<typeof useImageUploader>[0]['onSuccess']),
+    onReject: onReject && onImageUploadReject,
+    kind,
+    accept,
+    minSize,
+    maxSize,
+  };
   const { uploadFiles, isUploading, uploadProgress } = useImageUploader(imgUploaderParams);
   const { isUploading: isUploadingWithGraphQL, uploadFile: uploadFileWithGraphQL } = useGraphQLFileUploader({
     mockImageGenerator,
@@ -440,7 +456,7 @@ type UploadedFile = {
 
 type DropzoneProps = React.HTMLAttributes<HTMLDivElement> & {
   /** Called back with the rejected files */
-  onReject?: (msg: string) => void;
+  onReject?: (msg: string | string[]) => void;
   /** Called when the user drops files */
   onDrop?: (acceptedFiles, rejectedFiles) => void;
   /** Name for the input */

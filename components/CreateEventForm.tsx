@@ -23,7 +23,7 @@ import { FormField } from './FormField';
 import { FormikZod } from './FormikZod';
 
 interface EventFormValues {
-  settings: Record<string, unknown>;
+  settings?: Record<string, unknown>;
   name: string;
   description: string;
   startsAt: string;

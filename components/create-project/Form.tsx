@@ -253,5 +253,4 @@ class CreateProjectForm extends React.Component<CreateProjectFormProps> {
   }
 }
 
-// `injectIntl` only types the injected `intl` prop; the class' own props are kept as-is
-export default injectIntl(withRouter(CreateProjectForm) as React.ComponentType<{ intl?: IntlShape }>);
+export default injectIntl(withRouter(CreateProjectForm));

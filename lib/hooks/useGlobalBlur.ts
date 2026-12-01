@@ -5,7 +5,7 @@ const useGlobalBlur = (
   callback: (isOutside: boolean) => void,
   closingEvents: string[] = ['mousedown'],
 ) => {
-  const wasOutside = (e: MouseEvent) => {
+  const wasOutside = (e: Event) => {
     const currentRef = ref instanceof HTMLElement ? ref : ref?.current;
     callback(!currentRef?.contains(e.target as Node));
   };

@@ -37,20 +37,21 @@ const Count = ({ count, isCapped, selected }: { count?: number; isCapped?: boole
   );
 };
 
-type TabsProps = {
+type TabsProps<Id extends string> = {
   /** `isCountCapped`: the count is a lower bound, displayed unabbreviated with a "+" (e.g. "10,000+") */
-  tabs: readonly { id: string; label: React.ReactNode | string; count?: number; isCountCapped?: boolean }[];
+  tabs: readonly { id: Id; label: React.ReactNode | string; count?: number; isCountCapped?: boolean }[];
   selectedId?: string;
-  onChange?: (value: string) => void;
+  onChange?: (value: Id) => void;
   variant?: 'horizontal' | 'vertical';
 };
 
-const Tabs = ({ tabs, selectedId, onChange, ...props }: TabsProps) => {
+const Tabs = <Id extends string>({ tabs, selectedId, onChange, ...props }: TabsProps<Id>) => {
   const { viewport } = useWindowResize();
   const intl = useIntl();
   if (viewport === VIEWPORTS.XSMALL) {
     return (
-      <Select onValueChange={val => onChange(val)} value={selectedId ?? ''}>
+      // The select items values are the tab ids
+      <Select onValueChange={val => onChange(val as Id)} value={selectedId ?? ''}>
         <SelectTrigger data-cy={`view-${selectedId}`} className={selectedId && 'font-medium text-primary'}>
           <SelectValue
             className="font-bold"
