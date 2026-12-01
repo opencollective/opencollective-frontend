@@ -13,6 +13,7 @@ import type { GetServerSidePropsContext, GetServerSidePropsResult } from 'next';
 import TwoFactorAuthenticationApolloLink from './two-factor-authentication/TwoFactorAuthenticationApolloLink';
 import type { OCError } from './errors';
 import { getErrorFromGraphqlException, isNotFoundGraphQLException } from './errors';
+import { fetchAbortableUntilResponse } from './fetch-abort-until-response';
 import { getFromLocalStorage, LOCAL_STORAGE_KEYS } from './local-storage';
 import { parseToBoolean } from './utils';
 
@@ -189,7 +190,8 @@ function createLink({ twoFactorAuthContext, accessToken = null }) {
     }
   });
 
-  const linkFetch = process.browser ? fetch : serverSideFetch;
+  // In the browser, `apollo-upload-client` aborts every request once it completes: see `fetchAbortableUntilResponse`
+  const linkFetch = process.browser ? fetchAbortableUntilResponse() : serverSideFetch;
 
   const httpHeaders = {
     'oc-application': process.env.OC_APPLICATION,
