@@ -48,7 +48,7 @@ const start = id =>
 
     // Not much documentation on this,
     // but we should ensure this goes to the default Next.js handler
-    app.get('/__nextjs_original-stack-frame', nextApp.getRequestHandler());
+    app.get('/__nextjs_original-stack-frame', (req, res) => nextRequestHandler(req, res));
 
     const hyperwatchMounted = await hyperwatch(app, { server, fallback: forwardUpgradeToNext });
     if (!hyperwatchMounted) {
