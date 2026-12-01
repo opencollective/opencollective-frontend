@@ -20,14 +20,14 @@ import PeriodFilterPresetsSelect from '../../../PeriodFilterPresetsSelect';
 import StyledCard from '../../../StyledCard';
 import { P } from '../../../Text';
 
-const Chart = dynamic(() => import('react-apexcharts'), { ssr: false });
+const BudgetTimeChart = dynamic(() => import('./BudgetCharts').then(m => m.BudgetTimeChart), { ssr: false });
+const BudgetPieChart = dynamic(() => import('./BudgetCharts').then(m => m.BudgetPieChart), { ssr: false });
 
 import {
   BudgetTable,
   COLORS,
   GRAPH_TYPES,
   GraphTypeButton,
-  makeApexOptions,
   makeBudgetTableRow,
   StatsCardContent,
   TagMarker,
@@ -96,8 +96,6 @@ const ExpenseBudget = ({ collective, defaultTimeInterval, ...props }) => {
     group: 'label',
     groupNameTransformer: value => capitalize(value as string),
   });
-
-  const defaultApexOptions = makeApexOptions(collective.currency, timeUnit, intl);
 
   return (
     <Flex {...props}>
@@ -178,56 +176,32 @@ const ExpenseBudget = ({ collective, defaultTimeInterval, ...props }) => {
           )}
           {graphType === GRAPH_TYPES.TIME && (
             <Box mt={4}>
-              <Chart
+              <BudgetTimeChart
                 type="area"
-                width="100%"
-                height="250px"
-                options={{
-                  ...defaultApexOptions,
-                  chart: {
-                    id: 'chart-budget-expenses-time-series',
-                  },
-                }}
                 series={alignSeries(series)}
+                currency={collective.currency}
+                timeUnit={timeUnit}
               />
             </Box>
           )}
           {graphType === GRAPH_TYPES.BAR && (
             <Box mt={4}>
-              <Chart
+              <BudgetTimeChart
                 type="bar"
-                width="100%"
-                height="250px"
-                options={{
-                  ...defaultApexOptions,
-                  chart: {
-                    id: 'chart-budget-expenses-stacked-bars',
-                    stacked: true,
-                  },
-                }}
                 series={alignSeries(series)}
+                currency={collective.currency}
+                timeUnit={timeUnit}
               />
             </Box>
           )}
           {graphType === GRAPH_TYPES.PIE && (
             <Box mt={4}>
-              <Chart
-                type="pie"
-                width="100%"
-                height="300px"
-                options={{
-                  labels: data?.account?.stats.expensesTags.map(expenseTag =>
-                    capitalize(makeLabel(intl, expenseTag.label)),
-                  ),
-                  colors: COLORS,
-                  chart: {
-                    id: 'chart-budget-expenses-pie',
-                  },
-                  legend: { ...defaultApexOptions.legend, position: 'left' },
-                  xaxis: defaultApexOptions.xaxis,
-                  yaxis: defaultApexOptions.yaxis,
-                }}
-                series={data?.account?.stats.expensesTags.map(expenseTag => expenseTag.amount.value)}
+              <BudgetPieChart
+                currency={collective.currency}
+                items={data?.account?.stats.expensesTags.map(expenseTag => ({
+                  label: capitalize(makeLabel(intl, expenseTag.label)),
+                  value: expenseTag.amount.value,
+                }))}
               />
             </Box>
           )}
