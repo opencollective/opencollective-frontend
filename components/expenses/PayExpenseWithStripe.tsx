@@ -145,7 +145,7 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
       setIsConfirmingExpenseStatus(true);
       await onSuccess();
     } catch (err) {
-      toast({ variant: 'error', message: err.message });
+      toast({ variant: 'error', message: (err as Error).message });
     } finally {
       setIsConfirmingPayment(false);
       setIsConfirmingExpenseStatus(false);
@@ -266,7 +266,9 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
   );
 }
 
-function allowedPaymentMethodFilter(paymentIntent?: StripePaymentIntent): (pm: PaymentMethod) => boolean {
+function allowedPaymentMethodFilter(
+  paymentIntent?: StripePaymentIntent,
+): (pm: Pick<PaymentMethod, 'service' | 'type' | 'data'>) => boolean {
   if (!paymentIntent) {
     return () => false;
   }

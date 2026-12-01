@@ -35,9 +35,6 @@ const nextUpgrades = new EventEmitter() as Parameters<typeof next>[0]['httpServe
 const forwardUpgradeToNext = (req, socket, head) => nextUpgrades.emit('upgrade', req, socket, head);
 const nextApp = next({ dev, hostname, port: port ? Number(port) : undefined, webpack: true, httpServer: nextUpgrades });
 const nextRequestHandler = nextApp.getRequestHandler();
-// TODO(finding): Next 16's `getRequestHandler()` takes no arguments and returns the handler,
-// so this call never responds to the request. Preserved behaviour-identically (see PLAN.md).
-const nextHmrRequestHandler: (req, res) => void = nextApp.getRequestHandler.bind(nextApp);
 
 const workers = Number(process.env.WEB_CONCURRENCY) || 1;
 
@@ -49,13 +46,9 @@ const start = id =>
       `Starting with NODE_ENV=${process.env.NODE_ENV} OC_ENV=${process.env.OC_ENV} API_URL=${process.env.API_URL}`,
     );
 
-    app.all('/_next/webpack-hmr', (req, res) => {
-      nextHmrRequestHandler(req, res);
-    });
-
     // Not much documentation on this,
     // but we should ensure this goes to the default Next.js handler
-    app.get('/__nextjs_original-stack-frame', nextApp.getRequestHandler());
+    app.get('/__nextjs_original-stack-frame', (req, res) => nextRequestHandler(req, res));
 
     const hyperwatchMounted = await hyperwatch(app, { server, fallback: forwardUpgradeToNext });
     if (!hyperwatchMounted) {

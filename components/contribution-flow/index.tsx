@@ -542,7 +542,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
       } catch (e) {
         this.setState({
           isSubmitting: false,
-          error: e.message,
+          error: (e as Error).message,
           stepPayment: { ...this.state.stepPayment, chargeAttempt: (this.state.stepPayment?.chargeAttempt || 0) + 1 },
         });
       }
@@ -576,7 +576,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
             email as string,
           );
         } catch (e) {
-          this.handleError(e.message);
+          this.handleError((e as Error).message);
         }
       }
     }
@@ -747,7 +747,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
         await this.props.refetchLoggedInUser();
         this.setState({ stepProfile: createdProfile, isSubmitting: false });
       } catch (error) {
-        this.setState({ error: error.message, isSubmitting: false });
+        this.setState({ error: (error as Error).message, isSubmitting: false });
         window.scrollTo(0, 0);
         return false;
       }

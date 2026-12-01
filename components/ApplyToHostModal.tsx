@@ -170,7 +170,7 @@ const applyToHostMutation = gql`
 `;
 
 const INITIAL_FORM_VALUES = { message: '', areTosChecked: false, collective: null, inviteMembers: [] };
-const STEPS = {
+const STEPS: Record<'INFORMATION' | 'APPLY', { name: string; label?: React.ReactNode }> = {
   INFORMATION: { name: 'Information', label: <FormattedMessage defaultMessage="Information" id="E80WrK" /> },
   APPLY: { name: 'Apply', label: <FormattedMessage id="ApplyToHost" defaultMessage="Apply" /> },
 };

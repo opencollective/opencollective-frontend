@@ -1,7 +1,5 @@
 import React, { useContext, useMemo } from 'react';
 import { useQuery } from '@apollo/client';
-import type { ColumnDef } from '@tanstack/react-table';
-import { createColumnHelper } from '@tanstack/react-table';
 import { get, omit } from 'lodash-es';
 import { useRouter } from 'next/router';
 import type { IntlShape } from 'react-intl';
@@ -37,6 +35,8 @@ import LinkCollective from '../../../LinkCollective';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { ColumnHeader } from '../../../table/ColumnHeader';
 import { actionsColumn, DataTable } from '../../../table/DataTable';
+import type { ColumnDef } from '../../../table/tableFeatures';
+import { createColumnHelper } from '../../../table/tableFeatures';
 import { DashboardContext } from '../../DashboardContext';
 import DashboardHeader from '../../DashboardHeader';
 import { EmptyResults } from '../../EmptyResults';
@@ -67,7 +67,7 @@ function getExpenseColumns(
   intl: IntlShape,
   host: HostDashboardExpensesQuery['host'],
 ): ColumnDef<HostExpensesQueryNode, unknown>[] {
-  return [
+  return columnHelper.columns([
     columnHelper.accessor('createdAt', {
       meta: { className: 'max-w-32', labelMsg: defineMessage({ defaultMessage: 'Date Submitted', id: 'jS+tfC' }) },
       header: ctx => <ColumnHeader {...ctx} filterKey="date" />,
@@ -244,7 +244,7 @@ function getExpenseColumns(
       },
     }),
     actionsColumn,
-  ];
+  ]);
 }
 
 const filterSchema = commonSchema.extend({

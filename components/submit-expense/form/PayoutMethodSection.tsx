@@ -167,6 +167,16 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
 
   return (
     <div>
+      {/* The API only pays a vendor with a saved payout method: host admins must save it before submitting */}
+      {isVendor && props.payee && props.payee.slug === props.payeeSlug && !props.payee['hasPayoutMethod'] && (
+        <MessageBox type="warning" mb={3} fontSize="12px">
+          <FormattedMessage
+            defaultMessage="This vendor doesn't have a saved payout method. Add one below and save it before submitting."
+            id="cAq31L"
+          />
+        </MessageBox>
+      )}
+
       {/* Cross-host scenario messages */}
       {payeeIsCollectiveFamilyType && !payeeIsSameHost && (
         <React.Fragment>
@@ -250,6 +260,7 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
                 payoutMethod={p}
                 payeeSlug={props.payeeSlug}
                 payee={props.payee}
+                host={props.host}
                 isChecked={p.id === props.payoutMethodId}
                 isEditable
                 actions={props.actions}
@@ -762,13 +773,14 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
   return (
     <Formik
       onSubmit={onSaveClick}
+      enableReinitialize // Pick up resynced data for the same payout method
       initialValues={{
         editingPayoutMethod: {
           ...omit(props.payoutMethod, ['__typename']),
         },
       }}
     >
-      {({ setFieldTouched, setFieldValue, values, submitForm }) => (
+      {({ setFieldTouched, setFieldValue, values, submitForm, resetForm }) => (
         <CardComponent
           id={getPayoutMethodHTMLId(props.payoutMethod.id)}
           value={props.payoutMethod.id}
@@ -827,6 +839,7 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
                     disabled={isLoadingEditPayoutMethod || props.isSubmitting}
                     variant="secondary"
                     onClick={() => {
+                      resetForm();
                       setIsEditingPayoutMethod(false);
                     }}
                   >

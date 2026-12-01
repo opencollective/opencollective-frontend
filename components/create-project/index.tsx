@@ -143,7 +143,7 @@ const createProjectMutation = gql`
 `;
 
 const addCreateProjectMutation = graphql<
-  Omit<CreateProjectProps, 'router' | 'LoggedInUser' | 'refetchLoggedInUser'>,
+  Omit<CreateProjectProps, 'createProject'>,
   Record<string, unknown>,
   Record<string, unknown>,
   { createProject?: CreateProjectProps['createProject'] }

@@ -13,13 +13,20 @@ import HTMLContent, { isEmptyHTMLValue } from '../../HTMLContent';
 import InlineEditField from '../../InlineEditField';
 import LoadingPlaceholder from '../../LoadingPlaceholder';
 import MessageBox from '../../MessageBox';
+import type RichTextEditorComponent from '../../RichTextEditor';
 import StyledButton from '../../StyledButton';
 import { Span } from '../../Text';
 import ContainerSectionContent from '../ContainerSectionContent';
 
 // Dynamically load RichTextEditor to download it only if user can edit the page
 const RichTextEditorLoadingPlaceholder = () => <LoadingPlaceholder height={400} />;
-const RichTextEditor = dynamic(() => import('../../RichTextEditor'), {
+// Typed with the props JSX accepts, where `defaultProps` make their keys optional
+const RichTextEditor = dynamic<
+  React.JSX.LibraryManagedAttributes<
+    typeof RichTextEditorComponent,
+    React.ComponentProps<typeof RichTextEditorComponent>
+  >
+>(() => import('../../RichTextEditor'), {
   loading: RichTextEditorLoadingPlaceholder,
   ssr: false, // No need for SSR as user needs to be logged in
 });

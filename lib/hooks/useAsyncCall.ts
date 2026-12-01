@@ -17,7 +17,7 @@ export const useAsyncCall = <T extends (...args: any[]) => Promise<any>>(
 } => {
   const [loading, setLoading] = React.useState(false);
   const [data, setData] = React.useState(defaultData);
-  const [error, setError] = React.useState();
+  const [error, setError] = React.useState<Error>();
   const { toast } = useToast();
   const intl = useIntl();
 
@@ -52,7 +52,7 @@ export const useAsyncCall = <T extends (...args: any[]) => Promise<any>>(
           }
         } catch (e) {
           if (requestId === requestIdRef.current) {
-            setError(e);
+            setError(e as Error);
             // eslint-disable-next-line no-console
             console.error(e);
             if (useErrorToastRef.current) {

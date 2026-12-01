@@ -384,10 +384,7 @@ const PeopleDashboard = ({ accountSlug }: ContributorsProps) => {
         <EmptyResults hasFilters={queryFilter.hasFilters} onResetFilters={() => queryFilter.resetFilters({})} />
       ) : (
         <div className="flex flex-col gap-4">
-          <DataTable<
-            PeopleHostDashboardQuery['community']['nodes'][number],
-            PeopleHostDashboardQuery['community']['nodes'][number]
-          >
+          <DataTable<PeopleHostDashboardQuery['community']['nodes'][number]>
             loading={loading}
             columns={columns}
             data={contributors}

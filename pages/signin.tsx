@@ -154,7 +154,7 @@ class SigninPage extends React.Component<SigninPageProps, SigninPageState> {
           this.setState({ error: 'Token rejected' });
         }
       } catch (err) {
-        this.setState({ error: err.message || err });
+        this.setState({ error: (err as Error).message || (err as string) });
       }
     } else {
       this.props.login();

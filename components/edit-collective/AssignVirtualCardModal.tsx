@@ -82,8 +82,6 @@ const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClo
         cardNumber: values.cardNumber.replace(/\s+/g, ''),
         cvv: values.cvv,
         expiryDate: values.expiryDate,
-        // Should be removed once https://github.com/opencollective/opencollective-api/pull/7307 is deployed to production
-        expireDate: values.expiryDate,
       };
 
       try {
@@ -106,7 +104,7 @@ const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClo
               id="Host.VirtualCards.AssignCard.Error"
               defaultMessage="Error assigning card: {error}"
               values={{
-                error: e.message,
+                error: (e as Error).message,
               }}
             />
           ),

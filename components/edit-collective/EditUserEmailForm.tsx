@@ -113,7 +113,7 @@ class EditUserEmailForm extends React.Component<EditUserEmailFormProps, EditUser
                     isTouched: false,
                   });
                 } catch (e) {
-                  this.setState({ error: e.message, isSubmitting: false });
+                  this.setState({ error: (e as Error).message, isSubmitting: false });
                 }
               }}
             >
@@ -129,7 +129,7 @@ class EditUserEmailForm extends React.Component<EditUserEmailFormProps, EditUser
                     await requestEmailChange({ variables: { email: newEmail } });
                     this.setState({ isResendingConfirmation: false, step: 'already-sent', error: null });
                   } catch (e) {
-                    this.setState({ error: e.message, isResendingConfirmation: false });
+                    this.setState({ error: (e as Error).message, isResendingConfirmation: false });
                   }
                 }}
               >

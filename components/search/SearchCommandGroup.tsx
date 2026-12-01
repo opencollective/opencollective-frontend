@@ -88,7 +88,8 @@ function SearchResultItemInner<E extends SearchCommandGroupEntity>({
   );
 }
 
-const SearchResultItem = React.memo(SearchResultItemInner);
+// `React.memo` drops the generic signature
+const SearchResultItem = React.memo(SearchResultItemInner) as typeof SearchResultItemInner;
 
 type SearchCommandGroupProps<E extends SearchCommandGroupEntity = SearchCommandGroupEntity> = {
   totalCount?: number;

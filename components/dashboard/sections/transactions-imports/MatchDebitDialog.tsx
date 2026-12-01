@@ -341,7 +341,8 @@ const useMatchDebitDialogQueryFilter = (
 
   const queryFilter = useQueryFilter<
     typeof schema,
-    FindExpenseMatchForOffPlatformDebitQueryVariables | FindContributionsMatchForOffPlatformDebitQueryVariables
+    FindExpenseMatchForOffPlatformDebitQueryVariables | FindContributionsMatchForOffPlatformDebitQueryVariables,
+    FiltersMeta
   >({
     schema,
     skipRouter: true,

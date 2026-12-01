@@ -91,7 +91,7 @@ export const CSVTransactionsImportsTable = ({ accountSlug }) => {
         <MessageBoxGraphqlError error={error} />
       ) : (
         <div>
-          <DataTable<TransactionsImport, unknown>
+          <DataTable<TransactionsImport>
             loading={loading}
             data={data?.host?.transactionsImports?.nodes}
             emptyMessage={() => <FormattedMessage defaultMessage="No CSV imported yet" id="5Tw/Vx" />}

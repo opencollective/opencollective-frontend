@@ -8,7 +8,11 @@ import { z } from 'zod';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import { hasAccountMoneyManagement, isHeavyAccount } from '@/lib/collective';
 import dayjs from '@/lib/dayjs';
-import { HostContext, type HostOverviewMetricsQueryVariables } from '@/lib/graphql/types/v2/graphql';
+import {
+  HostContext,
+  type HostOverviewMetricsQueryVariables,
+  type TransactionsTableQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { i18nPeriodFilterType } from '@/lib/i18n/period-compare-filter';
 
 import { columns } from '@/components/dashboard/sections/transactions/TransactionsTable';
@@ -33,6 +37,7 @@ import { hostContextFilter } from '../../filters/HostContextFilter';
 import { periodFilter } from '../../filters/PeriodFilter';
 import type { DashboardSectionProps } from '../../types';
 import {
+  type FilterMeta as HostTransactionsFilterMeta,
   schema as hostTransactionsSchema,
   toVariables as hostTransactionsToVariables,
 } from '../transactions/HostTransactions';
@@ -92,7 +97,11 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
     },
   });
 
-  const hostTransactionsQueryFilter = useQueryFilter({
+  const hostTransactionsQueryFilter = useQueryFilter<
+    typeof hostTransactionsSchema,
+    TransactionsTableQueryVariables,
+    HostTransactionsFilterMeta
+  >({
     schema: hostTransactionsSchema,
     toVariables: hostTransactionsToVariables,
     filters: {},

@@ -10,11 +10,12 @@ const redisProvider = async () => {
   return {
     clear: async () => redisClient?.flushAll(),
     del: async key => redisClient?.del(key),
-    get: async (key, { unserialize = JSON.parse }: { unserialize?: (value: string | Buffer) => unknown } = {}) => {
+    get: async (key, { unserialize = JSON.parse }: { unserialize?: (value: string) => unknown } = {}) => {
       const value = await redisClient?.get(key);
       if (value) {
         try {
-          return unserialize(value);
+          // The client uses the default type mapping, so replies are strings (not buffers)
+          return unserialize(value as string);
         } catch {
           logger.error(`redisProvider: Invalid JSON`);
           logger.error(value);

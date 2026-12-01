@@ -613,5 +613,4 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
   }
 }
 
-// `injectIntl` only types the injected `intl` prop; the class' own props (and `defaultProps`) are kept as-is
-export default injectIntl(CollectivePicker as React.ComponentType<{ intl?: IntlShape }>);
+export default injectIntl(CollectivePicker);

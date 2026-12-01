@@ -42,7 +42,7 @@ const recentTransactionsSchema = z.object({
 type HostedFinancialSummaryCardProps = {
   account?: HostedAccountDetailData;
   hostSlug: string;
-  handleTabChange: (tab: string, view?: MoneyMovementsView) => void;
+  handleTabChange: (tab: AccountDetailView, view?: MoneyMovementsView) => void;
   handleTransactionTableRowClick: TransactionsTableProps['onClickRow'];
 };
 

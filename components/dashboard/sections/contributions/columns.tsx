@@ -1,6 +1,4 @@
 import React from 'react';
-import type { ColumnDef } from '@tanstack/react-table';
-import { createColumnHelper } from '@tanstack/react-table';
 import { Clock } from 'lucide-react';
 import { defineMessage, FormattedMessage } from 'react-intl';
 
@@ -22,9 +20,12 @@ import { ColumnHeader } from '@/components/table/ColumnHeader';
 import { actionsColumn } from '@/components/table/DataTable';
 import { Badge } from '@/components/ui/Badge';
 
+import type { ColumnDef } from '../../../table/tableFeatures';
+import { createColumnHelper } from '../../../table/tableFeatures';
+
 const columnHelper = createColumnHelper<ManagedOrderFieldsFragment>();
 
-export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = [
+export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = columnHelper.columns([
   columnHelper.accessor('legacyId', {
     meta: { labelMsg: defineMessage({ defaultMessage: '#', id: 'contributions.id' }) },
     header: ctx => <ColumnHeader {...ctx} />,
@@ -327,4 +328,4 @@ export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = [
     },
   }),
   actionsColumn,
-];
+]);

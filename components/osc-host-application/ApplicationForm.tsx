@@ -523,7 +523,7 @@ const ApplicationForm = ({
                       (values.message || '').trim() ||
                       (values.collective?.description || '').trim() ||
                       touched.message ||
-                      touched.description ||
+                      touched['description'] || // Not a form field (the field is `collective.description`)
                       formik.submitCount > 0,
                     ),
                     repositoryInfoState,

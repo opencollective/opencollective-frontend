@@ -7,6 +7,7 @@ import Turnstile from 'react-turnstile';
 
 import { getEnvVar } from '../lib/env-utils';
 import useRecaptcha from '../lib/hooks/useRecaptcha';
+import { getTurnstileErrorCode, isVisitorSideTurnstileError } from '../lib/turnstile-errors';
 import { parseToBoolean } from '../lib/utils';
 
 import { useToast } from './ui/useToast';
@@ -54,7 +55,7 @@ const ReCaptcha = ({ onVerify, onError, ...props }) => {
         setVerified(true);
       }
     } catch (e) {
-      toast({ variant: 'error', message: e.message });
+      toast({ variant: 'error', message: (e as Error).message });
       onError?.(e);
     }
     setLoading(false);
@@ -96,8 +97,29 @@ const Captcha = React.forwardRef<HCaptcha, CaptchaProps>(
     const handleVerify = obj => {
       onVerify({ ...obj, provider });
     };
+    const reportedTurnstileErrorCodes = React.useRef(new Set<string>());
     const handleError = err => {
       Sentry.captureException(err);
+    };
+    const handleTurnstileError = err => {
+      // Failed challenges, clock problems and timeouts come from the visitor, and Turnstile retries them
+      // on its own every few seconds: reporting them floods Sentry (see OC-FRONTEND-KZH, OC-FRONTEND-JBF).
+      const code = getTurnstileErrorCode(err);
+      if (isVisitorSideTurnstileError(err)) {
+        Sentry.addBreadcrumb({ category: 'captcha', level: 'warning', message: `Turnstile error ${code}` });
+        return;
+      }
+
+      if (!code) {
+        handleError(err); // e.g. the Turnstile script failed to load
+      } else if (!reportedTurnstileErrorCodes.current.has(code)) {
+        // Turnstile passes a bare code: wrap it so the event is readable, and report each code once per widget
+        reportedTurnstileErrorCodes.current.add(code);
+        Sentry.captureException(new Error(`Turnstile error ${code}`), {
+          tags: { 'turnstile.error_code': code },
+          fingerprint: ['turnstile-error', code],
+        });
+      }
     };
 
     React.useEffect(() => {
@@ -126,7 +148,7 @@ const Captcha = React.forwardRef<HCaptcha, CaptchaProps>(
         <Turnstile
           sitekey={TURNSTILE_SITE_KEY}
           onVerify={token => handleVerify({ provider, token })}
-          onError={handleError}
+          onError={handleTurnstileError}
           appearance="execute"
           refreshExpired="auto"
           theme="light"

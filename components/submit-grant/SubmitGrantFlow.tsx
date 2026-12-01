@@ -1,5 +1,6 @@
 import React from 'react';
 import type { FetchResult } from '@apollo/client';
+import type { FormikContextType } from 'formik';
 import { Field, FormikProvider, useFormikContext } from 'formik';
 import { isEmpty, pick } from 'lodash-es';
 import { X } from 'lucide-react';
@@ -23,7 +24,7 @@ import { PayoutMethodFormContent } from '../submit-expense/form/PayoutMethodSect
 import { SummarySectionContent } from '../submit-expense/form/SummarySection';
 import { WhoIsGettingPaidForm } from '../submit-expense/form/WhoIsGettingPaidSection';
 import { SubmittedExpense } from '../submit-expense/SubmittedExpense';
-import type { ExpenseForm } from '../submit-expense/useExpenseForm';
+import type { ExpenseForm, ExpenseFormValues } from '../submit-expense/useExpenseForm';
 import {
   InviteeAccountType,
   RecurrenceFrequencyOption,
@@ -366,6 +367,8 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
     const errors = await validateForm();
     const stepErrors = pick(errors, steps.activeHeader.formValues);
     if (!isEmpty(stepErrors)) {
+      // `objectKeys` (lib/utils) returns nested leaf paths such as `expenseItems.0.description`, so this marks each
+      // nested field with an error as touched, not only the top-level keys.
       objectKeys(stepErrors).forEach(k => setFieldTouched(k, true));
       setNextClickCount(nextClickCount + 1);
       return;
@@ -401,7 +404,7 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
   }, [firstIncompleteSection, nextClickCount]);
 
   return (
-    <FormikProvider value={expenseForm}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
       <div className="relative flex w-full grow flex-row justify-center overflow-y-scroll pt-10 sm:gap-11 sm:pl-8">
         <div className="hidden w-64 min-w-44 sm:block">
           <SubmitGrantFlowSteps steps={steps.steps} />

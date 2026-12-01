@@ -289,7 +289,7 @@ function FilterTypePicker<FV, FM>({
  * Dropdown for editing an existing filter's value.
  * Shows the current value as a pill and opens a popover to edit it.
  */
-function FilterDropdown<FV, FM>({
+function FilterDropdown<FV extends Record<string, unknown>, FM>({
   filterKey,
   filters,
   setFilter,

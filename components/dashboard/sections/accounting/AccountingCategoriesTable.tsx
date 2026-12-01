@@ -20,7 +20,7 @@ import { AccountingCategoryAppliesToI18n, AccountingCategoryTypeLabel } from './
 
 type AccountingCategoriesTableMeta = {
   disabled?: boolean;
-  onDelete: (category: AccountingCategory) => void;
+  onDelete: (category: Pick<AccountingCategory, 'id'>) => void;
   onRowEdit: (category: AccountingCategory) => void;
 };
 
@@ -129,7 +129,7 @@ type AccountingCategoriesTableProps = {
   loading?: boolean;
   isFiltered?: boolean;
   isAdmin?: boolean;
-  onDelete: (category: AccountingCategory) => void;
+  onDelete: (category: Pick<AccountingCategory, 'id'>) => void;
   onEdit: (category: Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>) => void;
   hasHosting: boolean;
 };

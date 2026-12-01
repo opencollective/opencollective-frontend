@@ -975,7 +975,7 @@ function EditTierForm({ tier, collective, onClose, onUpdate, forcedType, setForm
           ),
         });
       } catch (e) {
-        toast({ variant: 'error', message: i18nGraphqlException(intl, e.message) });
+        toast({ variant: 'error', message: i18nGraphqlException(intl, (e as Error).message) });
       } finally {
         setIsConfirmingDelete(false);
       }

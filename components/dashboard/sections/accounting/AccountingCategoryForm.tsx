@@ -1,5 +1,4 @@
 import React from 'react';
-import type { useFormik } from 'formik';
 import { omit } from 'lodash-es';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
@@ -204,7 +203,7 @@ export function AccountingCategoryTypeLabel({
 }
 
 type AccountingCategoryFormProps = {
-  formik: ReturnType<typeof useFormik<FormValues>>;
+  formik: ReturnType<typeof useAccountingCategoryFormik>;
   hasHosting: boolean;
 };
 
@@ -416,7 +415,7 @@ export function AccountingCategoryForm(props: AccountingCategoryFormProps) {
               isMulti
               width="100%"
               maxWidth={500}
-              onChange={(options: { value: ExpenseType }[]) =>
+              onChange={(options: readonly { value: ExpenseType }[]) =>
                 formik.setFieldValue(
                   'expensesTypes',
                   options.map(({ value }) => expenseTypeOptions.find(c => c.value === value)),

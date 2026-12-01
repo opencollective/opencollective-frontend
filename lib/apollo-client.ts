@@ -13,6 +13,7 @@ import type { GetServerSidePropsContext, GetServerSidePropsResult } from 'next';
 import TwoFactorAuthenticationApolloLink from './two-factor-authentication/TwoFactorAuthenticationApolloLink';
 import type { OCError } from './errors';
 import { getErrorFromGraphqlException, isNotFoundGraphQLException } from './errors';
+import { fetchAbortableUntilResponse } from './fetch-abort-until-response';
 import { getFromLocalStorage, LOCAL_STORAGE_KEYS } from './local-storage';
 import { parseToBoolean } from './utils';
 
@@ -189,7 +190,8 @@ function createLink({ twoFactorAuthContext, accessToken = null }) {
     }
   });
 
-  const linkFetch = process.browser ? fetch : serverSideFetch;
+  // In the browser, `apollo-upload-client` aborts every request once it completes: see `fetchAbortableUntilResponse`
+  const linkFetch = process.browser ? fetchAbortableUntilResponse() : serverSideFetch;
 
   const httpHeaders = {
     'oc-application': process.env.OC_APPLICATION,
@@ -560,7 +562,7 @@ type SSRQueryHelperProps<TVariables, TQueryData> = {
 };
 
 export type Context = GetServerSidePropsContext & {
-  req: GetServerSidePropsContext['res'] & { apolloClient: ApolloClient<unknown> };
+  req: GetServerSidePropsContext['req'] & { apolloClient: ApolloClient<unknown> };
 };
 
 /**
@@ -574,8 +576,8 @@ export function getSSRQueryHelpers<TVariables, TProps = Record<string, unknown>,
   skipClientIfSSRThrows404 = false,
   ...queryOptions
 }: QueryOptions<TVariables> & {
-  getPropsFromContext?: (context: GetServerSidePropsContext) => TProps;
-  getVariablesFromContext?: (context: GetServerSidePropsContext, props: Partial<TProps>) => TVariables;
+  getPropsFromContext?: (context: Context) => TProps;
+  getVariablesFromContext?: (context: Context, props: Partial<TProps>) => TVariables;
   skipClientIfSSRThrows404?: boolean;
   preload?: (client: ApolloClient<unknown>, queryResult: TQueryData) => Promise<void>;
 }) {

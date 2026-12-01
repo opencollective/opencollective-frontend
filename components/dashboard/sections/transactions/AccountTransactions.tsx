@@ -22,7 +22,7 @@ import { filters as commonFilters, schema as commonSchema, toVariables as common
 import { transactionsTableQuery } from './queries';
 import TransactionsTable from './TransactionsTable';
 
-type FilterMeta = CommonFilterMeta & {
+export type FilterMeta = CommonFilterMeta & {
   childrenAccounts: Account[];
   accountSlug: string;
 };

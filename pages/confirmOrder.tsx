@@ -78,7 +78,7 @@ class ConfirmOrderPage extends React.Component<ConfirmOrderPageProps, ConfirmOrd
       }
     } catch (e) {
       const error = get(e, 'graphQLErrors.0') || e;
-      this.setState({ status: ConfirmOrderPage.ERROR, error: error.message });
+      this.setState({ status: ConfirmOrderPage.ERROR, error: (error as Error).message });
     }
   }
 

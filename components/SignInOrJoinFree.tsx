@@ -9,6 +9,7 @@ import { styled } from 'styled-components';
 import { isEmail } from 'validator';
 
 import { resendOTP, signin, signup, verifyEmail } from '../lib/api';
+import type { ApiError } from '../lib/errors';
 import { createError, ERROR, formatErrorMessage, i18nGraphqlException } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
 import { getWebsiteUrl, isTrustedSigninRedirectionUrl } from '../lib/utils';
@@ -214,11 +215,13 @@ class SignInOrJoinFree extends React.Component<SignInOrJoinFreeProps, SignInOrJo
       }
       window.scrollTo(0, 0);
     } catch (e) {
-      if (e.json?.errorCode === 'EMAIL_DOES_NOT_EXIST') {
+      // `lib/api` attaches the JSON response body to the errors it throws
+      const error = e as ApiError & { json?: { errorCode?: string; message?: string } };
+      if (error.json?.errorCode === 'EMAIL_DOES_NOT_EXIST') {
         this.setState({ unknownEmailError: true, submitting: false });
-      } else if (e.json?.errorCode === 'PASSWORD_REQUIRED') {
+      } else if (error.json?.errorCode === 'PASSWORD_REQUIRED') {
         this.setState({ passwordRequired: true, submitting: false });
-      } else if (e.json?.errorCode === 'EMAIL_AWAITING_VERIFICATION') {
+      } else if (error.json?.errorCode === 'EMAIL_AWAITING_VERIFICATION') {
         toast({
           variant: 'error',
           message: (
@@ -231,12 +234,12 @@ class SignInOrJoinFree extends React.Component<SignInOrJoinFreeProps, SignInOrJo
         setTimeout(() => {
           this.props.router.push({ pathname: '/signup', query: { email } });
         }, 1000);
-      } else if (e.message?.includes('Two-factor authentication is enabled')) {
+      } else if (error.message?.includes('Two-factor authentication is enabled')) {
         this.setState({ submitting: false });
       } else {
         toast({
           variant: 'error',
-          message: e.json?.message || e.message || 'Server error',
+          message: error.json?.message || error.message || 'Server error',
         });
         this.setState({ submitting: false });
       }

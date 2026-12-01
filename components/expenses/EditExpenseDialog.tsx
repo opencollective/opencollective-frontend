@@ -1,6 +1,7 @@
 import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { DialogClose } from '@radix-ui/react-dialog';
+import type { FormikContextType } from 'formik';
 import { Form, FormikProvider, useFormikContext } from 'formik';
 import { AlertCircle, Pen } from 'lucide-react';
 import type { IntlShape } from 'react-intl';
@@ -29,6 +30,7 @@ import {
 import { PayoutMethodFormContent } from '../submit-expense/form/PayoutMethodSection';
 import { InvoiceFormOption } from '../submit-expense/form/TypeOfExpenseSection';
 import { WhoIsGettingPaidForm } from '../submit-expense/form/WhoIsGettingPaidSection';
+import type { ExpenseFormValues } from '../submit-expense/useExpenseForm';
 import { InviteeAccountType, useExpenseForm, YesNoOption } from '../submit-expense/useExpenseForm';
 import { Alert, AlertDescription } from '../ui/Alert';
 import { Badge } from '../ui/Badge';
@@ -225,7 +227,7 @@ const EditPayee = ({ expense, onSubmit }) => {
     getPayeeKind(expenseForm.values.payeeSlug) === PayeeKind.ACCOUNT &&
     expenseForm.values.payeeSlug !== expense.payee.slug;
   return (
-    <FormikProvider value={expenseForm}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
       <form className="space-y-6" onSubmit={e => e.preventDefault()}>
         <WhoIsGettingPaidForm {...WhoIsGettingPaidForm.getFormProps(expenseForm)} />
         <Collapsible open={hasChangedPayee}>
@@ -300,7 +302,7 @@ const EditDraftPayoutMethod = ({ expense, onSubmit }) => {
   });
 
   return (
-    <FormikProvider value={expenseForm}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
       <form className="space-y-4" onSubmit={e => e.preventDefault()}>
         <PayoutMethodFormContent {...PayoutMethodFormContent.getFormProps(expenseForm)} />
         <EditExpenseActionButtons
@@ -348,7 +350,7 @@ const EditExpenseDetails = ({ expense, onSubmit }) => {
   });
 
   return (
-    <FormikProvider value={expenseForm}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
       <form className="space-y-4" onSubmit={e => e.preventDefault()}>
         <ExpenseItemsForm {...ExpenseItemsForm.getFormProps(expenseForm)} />
         {expenseForm.values.expenseTypeOption === ExpenseType.INVOICE && (
@@ -401,7 +403,7 @@ const AttachReceipts = ({ expense, onSubmit }) => {
   });
 
   return (
-    <FormikProvider value={expenseForm}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
       <form className="space-y-4" onSubmit={e => e.preventDefault()}>
         {expenseForm.initialLoading ? (
           <Skeleton className="h-42 w-full" />
@@ -481,7 +483,7 @@ const EditExpenseType = ({ expense, onSubmit }) => {
   const steps = React.useMemo(() => getEditExpenseTypeSteps(intl), [intl]);
 
   return (
-    <FormikProvider value={expenseForm}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
       <form className="space-y-4" onSubmit={e => e.preventDefault()}>
         <Stepper initialStep={0} steps={steps} orientation="horizontal" className="mb-4">
           {steps.map(stepProps => {

@@ -92,7 +92,7 @@ const PeriodFilterPresetsSelect = ({
       inputId={inputId}
       value={selectedOption}
       options={options}
-      {...({ selectTheme: periodSelectThemeBuilder } as React.ComponentProps<typeof SelectComponent>)}
+      {...{ selectTheme: periodSelectThemeBuilder }}
       styles={styles}
       onChange={({ value }) => {
         if (value === 'custom') {

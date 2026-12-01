@@ -85,7 +85,7 @@ export default function TwoFactorAuthenticationModal() {
         code: base64AuthenticationResponse,
       });
     } catch (e) {
-      toast({ variant: 'error', message: e.message });
+      toast({ variant: 'error', message: (e as Error).message });
       return;
     } finally {
       setConfirming(false);

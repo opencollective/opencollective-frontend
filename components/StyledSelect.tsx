@@ -5,6 +5,7 @@ import { defineMessages, FormattedMessage } from 'react-intl';
 import type {
   ContainerProps,
   DropdownIndicatorProps,
+  GroupBase,
   GroupHeadingProps,
   OptionProps,
   Props as ReactSelectProps,
@@ -372,12 +373,16 @@ export const makeStyledSelect = (SelectComponent, { alwaysSearchable = false } =
   ${space}
 `;
 
-export type StyledSelectProps = LayoutProps &
+export type StyledSelectProps<
+  Option = unknown,
+  IsMulti extends boolean = boolean,
+  Group extends GroupBase<Option> = GroupBase<Option>,
+> = LayoutProps &
   TypographyProps &
   BorderProps &
   BorderRadiusProps &
   SpaceProps &
-  Omit<ReactSelectProps, 'styles' | 'components'> & {
+  Omit<ReactSelectProps<Option, IsMulti, Group>, 'styles' | 'components'> & {
     styles?: Record<string, unknown>;
     components?: Record<string, React.ReactNode | React.Component | React.FunctionComponent>;
     intl?: IntlShape;
@@ -389,7 +394,10 @@ export type StyledSelectProps = LayoutProps &
     truncationThreshold?: number;
   };
 
-export type StyledSelectCustomComponent = Select & React.ExoticComponent<StyledSelectProps>;
+export type StyledSelectCustomComponent = Select &
+  (<Option = unknown, IsMulti extends boolean = false, Group extends GroupBase<Option> = GroupBase<Option>>(
+    props: StyledSelectProps<Option, IsMulti, Group> & React.RefAttributes<unknown>,
+  ) => React.ReactElement);
 
 // @ts-expect-error theme is not properly typed. No time to spend on this as StyledSelect & styled-components are being deprecated.
 const StyledSelect: StyledSelectCustomComponent = makeStyledSelect(Select);

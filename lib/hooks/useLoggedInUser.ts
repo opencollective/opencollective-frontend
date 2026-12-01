@@ -5,7 +5,7 @@ import { UserContext } from '../../components/UserProvider';
 import type LoggedInUser from '../LoggedInUser';
 
 export type UserContextProps = {
-  errorLoggedInUser?: Error;
+  errorLoggedInUser?: Error | string;
   loadingLoggedInUser: boolean;
   LoggedInUser: LoggedInUser | null;
   login: (token?: string) => Promise<LoggedInUser>;

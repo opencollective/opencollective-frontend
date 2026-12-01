@@ -59,7 +59,8 @@ const getTranslator = (fieldsConfig: FieldsConfig, locale: string) => {
   if (fieldsConfig?.['translations']) {
     return (value: string) => {
       const i18nKey = `${locale}.${value}`;
-      return get(fieldsConfig['translations'], i18nKey, value);
+      // `i18nKey` is `locale.originalString`, which resolves to a translated string
+      return get(fieldsConfig['translations'], i18nKey, value) as string;
     };
   } else {
     return value => value;

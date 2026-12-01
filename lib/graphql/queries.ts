@@ -45,7 +45,6 @@ const collectiveNavbarQuery = gql`
 export const addCollectiveNavbarData = <Props extends { data?: unknown }>(
   component: ComponentType<Props>,
 ): ComponentType<Omit<Props, 'data'>> => {
-  return graphql<Omit<Props, 'data'>, object, OperationVariables, Pick<Props, 'data'>>(collectiveNavbarQuery)(
-    component,
-  );
+  // The wrapped component gets `Omit<Props, 'data'> & Props`, which is `Props`
+  return graphql<Omit<Props, 'data'>, object, OperationVariables, Props>(collectiveNavbarQuery)(component);
 };

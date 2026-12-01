@@ -1,5 +1,4 @@
 import React from 'react';
-import type { IntlShape } from 'react-intl';
 import { FormattedMessage } from 'react-intl';
 
 import { CollectiveType } from '../../lib/constants/collectives';
@@ -145,5 +144,4 @@ const SearchCollectiveCard = ({ collective, ...props }) => {
   );
 };
 
-// `injectIntl` only types the injected `intl` prop; the component's own props are kept as-is
-export default injectIntl(SearchCollectiveCard as React.ComponentType<{ intl?: IntlShape }>);
+export default injectIntl(SearchCollectiveCard);

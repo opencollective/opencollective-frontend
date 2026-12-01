@@ -491,7 +491,7 @@ const contributePageQuery = gqlV1 /* GraphQL */ `
 const addContributePageData = ssrGraphQLQuery({
   query: contributePageQuery,
   context: API_V1_CONTEXT,
-  getVariablesFromProps: (props: ContributePageProps) => ({
+  getVariablesFromProps: (props: Pick<ContributePageProps, 'slug' | 'verb'>) => ({
     slug: props.slug,
     nbContributorsPerContributeCard: MAX_CONTRIBUTORS_PER_CONTRIBUTE_CARD,
     includeTiers: ['contribute', 'tiers'].includes(props.verb),

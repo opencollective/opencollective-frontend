@@ -370,17 +370,15 @@ export function CardDetails({ virtualCard }) {
         <Box mt="19px" mr={4}>
           <P fontSize="18px" fontWeight="700" lineHeight="26px">
             {
-              // expireDate should be removed once https://github.com/opencollective/opencollective-api/pull/7307 is deployed to production
-              virtualCard.privateData.expireDate || virtualCard.privateData.expiryDate
+              // `expireDate` was renamed to `expiryDate` in 2022 (API migration 20220321220618). The migration did not
+              // await its data update, so we can't be sure all cards were rewritten: keep reading both.
+              virtualCard.privateData.expiryDate || virtualCard.privateData.expireDate
             }
 
             <Action
               color="black"
               ml={2}
-              onClick={
-                // expireDate should be removed once https://github.com/opencollective/opencollective-api/pull/7307 is deployed to production
-                handleCopy(virtualCard.privateData.expireDate || virtualCard.privateData.expiryDate)
-              }
+              onClick={handleCopy(virtualCard.privateData.expiryDate || virtualCard.privateData.expireDate)}
             >
               <Copy size="18px" />
             </Action>

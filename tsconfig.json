@@ -6,6 +6,13 @@
     "checkJs": false,
     "skipLibCheck": true,
     "strict": false,
+    // Strict flags enabled one by one while migrating to `strict: true`.
+    "alwaysStrict": true,
+    "strictBindCallApply": true,
+    "strictBuiltinIteratorReturn": true,
+    "noImplicitThis": true,
+    "useUnknownInCatchVariables": true,
+    "strictFunctionTypes": true,
     "forceConsistentCasingInFileNames": true,
     "noEmit": true,
     "incremental": true,

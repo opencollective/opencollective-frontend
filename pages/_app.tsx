@@ -137,7 +137,7 @@ class OpenCollectiveFrontendApp extends App<AppProps> {
         }
       }
     } catch (error) {
-      return { ...props, hasError: true, errorEventId: sentryLib.captureException(error, ctx) };
+      return { ...props, hasError: true, errorEventId: sentryLib.captureException(error as Error, ctx) };
     }
 
     if (typeof window === 'undefined' && ctx.req.cookies.enableAuthSsr) {

@@ -448,7 +448,7 @@ type PayExpenseModalProps = {
   collective: PayExpenseModalCollective | null;
   host: PayExpenseModalHost;
   onClose: () => void;
-  onSubmit: (values: unknown) => Promise<void>;
+  onSubmit: (values: { action: string } & Record<string, unknown>) => Promise<void>;
   error?: Error;
 };
 
@@ -468,7 +468,8 @@ const PayExpenseModal = ({
   const payoutMethodType = expense.payoutMethod?.type || PayoutMethodType.OTHER;
   const blockAutomaticPayment = !canPayWithAutomaticPayment || requiresUpgrade(host, FEATURES.TRANSFERWISE);
   const initialValues = getInitialValues(expense, host, blockAutomaticPayment);
-  const formik = useFormik({
+  // `clearedAt` is only set when the user picks an effective date
+  const formik = useFormik<typeof initialValues & { clearedAt?: Date }>({
     initialValues,
     validate,
     onSubmit: getHandleSubmit(intl, host.currency, onSubmit, expense.payoutMethod?.type || PayoutMethodType.OTHER),
