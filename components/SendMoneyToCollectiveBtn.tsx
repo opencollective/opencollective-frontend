@@ -114,7 +114,7 @@ class SendMoneyToCollectiveBtn extends React.Component<SendMoneyToCollectiveBtnP
       this.setState({ loading: false });
       toast({
         variant: 'error',
-        message: e.message,
+        message: (e as Error).message,
       });
     }
   }

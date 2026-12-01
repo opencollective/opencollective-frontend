@@ -76,7 +76,7 @@ const ActivitySwitch = ({ account, activityType }) => {
             defaultMessage="Error updating activity {activity}: {error}"
             values={{
               activity: activityType,
-              error: e.message,
+              error: (e as Error).message,
             }}
           />
         ),

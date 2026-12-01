@@ -65,7 +65,7 @@ export default function EditTagsModal({ collective, onClose }: EditTagsModalProp
             defaultMessage="Error submiting form: {error}"
             id="FAV3Ng"
             values={{
-              error: e.message,
+              error: (e as Error).message,
             }}
           />
         ),

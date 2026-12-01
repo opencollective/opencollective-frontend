@@ -72,7 +72,7 @@ export default function useSetupIntent({
           setSetupIntent(setupIntentResult.setupIntent as StripeSetupIntent);
         }
       } catch (e) {
-        setError(e);
+        setError(e as Error);
       } finally {
         setLoading(false);
       }

@@ -65,7 +65,7 @@ const TransactionRejectModal = ({
         },
       });
     } catch (error) {
-      toast({ variant: 'error', message: error.message });
+      toast({ variant: 'error', message: (error as Error).message });
       return;
     }
     onMutationSuccess?.();

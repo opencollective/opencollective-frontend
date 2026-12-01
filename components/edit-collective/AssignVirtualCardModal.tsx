@@ -104,7 +104,7 @@ const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClo
               id="Host.VirtualCards.AssignCard.Error"
               defaultMessage="Error assigning card: {error}"
               values={{
-                error: e.message,
+                error: (e as Error).message,
               }}
             />
           ),

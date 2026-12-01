@@ -55,7 +55,7 @@ const ReCaptcha = ({ onVerify, onError, ...props }) => {
         setVerified(true);
       }
     } catch (e) {
-      toast({ variant: 'error', message: e.message });
+      toast({ variant: 'error', message: (e as Error).message });
       onError?.(e);
     }
     setLoading(false);

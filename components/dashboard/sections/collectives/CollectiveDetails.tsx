@@ -119,7 +119,7 @@ const HostFeeStructurePicker = ({ collective, host }: Partial<CollectiveDetailsP
       toast({ variant: 'success', message: <FormattedMessage defaultMessage="Fee structure updated" id="oqXFC+" /> });
     } catch (e) {
       setFeeStructure(previousState);
-      toast({ variant: 'error', message: e.message });
+      toast({ variant: 'error', message: (e as Error).message });
     }
   };
 
@@ -216,7 +216,7 @@ const AdminsCanSeePayoutMethodsSwitch = ({ collective }: Partial<CollectiveDetai
         message: <FormattedMessage defaultMessage="Payout method policy updated" id="payoutMethodPolicyUpdated" />,
       });
     } catch (e) {
-      toast({ variant: 'error', message: e.message });
+      toast({ variant: 'error', message: (e as Error).message });
     }
   };
 
@@ -251,7 +251,7 @@ const ExpenseTypesPicker = ({ collective }: Partial<CollectiveDetailsProps>) => 
       toast({ variant: 'success', message: <FormattedMessage defaultMessage="Expense types updated" id="/ELnaY" /> });
     } catch (e) {
       setExpenseTypes(previousState);
-      toast({ variant: 'error', message: e.message });
+      toast({ variant: 'error', message: (e as Error).message });
     }
   };
   useEffect(() => {
@@ -961,7 +961,7 @@ const CollectiveDetails = ({
                   await refetch();
                   setInvitationToCancel(null);
                 } catch (e) {
-                  e.message = i18nGraphqlException(intl, e);
+                  (e as Error).message = i18nGraphqlException(intl, e);
                   throw e;
                 }
               }}

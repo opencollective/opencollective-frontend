@@ -47,7 +47,7 @@ const DeleteVirtualCardModal = ({ virtualCard, onSuccess, onClose, onDeleteRefet
               defaultMessage="Error deleting virtual card: {error}"
               id="qYxNsK"
               values={{
-                error: e.message,
+                error: (e as Error).message,
               }}
             />
           ),
