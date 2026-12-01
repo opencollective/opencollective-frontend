@@ -91,7 +91,14 @@ export const useImageUploader = ({
           if (result.status === 'fulfilled') {
             successes.push({ url: result.value, ...fileInfo });
           } else {
-            failures.push({ message: result.reason?.message, ...fileInfo });
+            // The upload can reject with a string or `undefined` (see `uploadImageWithXHR`): fall back to a default message
+            const message =
+              result.reason?.message ||
+              intl.formatMessage({
+                id: 'ImageUpload.Failed',
+                defaultMessage: 'Image upload failed. Please try again later.',
+              });
+            failures.push({ message, ...fileInfo });
           }
         });
 
@@ -102,15 +109,7 @@ export const useImageUploader = ({
           if (onReject) {
             onReject(isMulti ? failures : failures[0]);
           } else {
-            toast({
-              variant: 'error',
-              message:
-                failures[0]?.message ||
-                intl.formatMessage({
-                  id: 'ImageUpload.Failed',
-                  defaultMessage: 'Image upload failed. Please try again later.',
-                }),
-            });
+            toast({ variant: 'error', message: failures[0].message });
           }
         }
 
