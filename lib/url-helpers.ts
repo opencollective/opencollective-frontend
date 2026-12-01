@@ -263,8 +263,39 @@ export const isTrustedRedirectURL = (url: URL) => {
   });
 };
 
+/**
+ * Returns true if the URL nests the account under a parent (`/:parentCollectiveSlug/(events|projects)/:slug`)
+ * that is not its actual parent, or if the account is not an event/project at all.
+ */
+export const isNestedUnderWrongParent = (query, account): boolean => {
+  const urlParentSlug = query.parentCollectiveSlug;
+  if (!urlParentSlug || !account) {
+    return false;
+  } else if (![CollectiveType.EVENT, CollectiveType.PROJECT].includes(account.type)) {
+    return true;
+  }
+
+  const parent = account.parentCollective || account.parent;
+  const urlType = query.collectiveType || query.type;
+  const expectedType = account.type === CollectiveType.EVENT ? 'events' : 'projects';
+  return Boolean(
+    (parent?.slug && parent.slug.toLowerCase() !== urlParentSlug.toLowerCase()) ||
+    (urlType && urlType !== expectedType),
+  );
+};
+
 export const addParentToURLIfMissing = (router, account, url = '', queryParams = undefined, options = {}) => {
-  if (
+  if (isNestedUnderWrongParent(router.query, account) && getCollectivePageRoute(account)) {
+    const cleanUrl = url.split('?')[0];
+    const prefix = options?.['prefix'] || '';
+    const pathname = `${prefix}${getCollectivePageRoute(account)}${cleanUrl}`;
+    if (isUndefined(queryParams)) {
+      const search = router.asPath.split('?')[1];
+      router.replace(search ? `${pathname}?${search}` : pathname);
+    } else {
+      router.replace({ pathname, query: queryParams });
+    }
+  } else if (
     [CollectiveType.EVENT, CollectiveType.PROJECT].includes(account?.type) &&
     !router.query.parentCollectiveSlug &&
     !(router.query.eventSlug && router.query.collectiveSlug)

@@ -1,6 +1,7 @@
 import React from 'react';
 import { has, isNil, omitBy } from 'lodash-es';
 import type { InferGetServerSidePropsType } from 'next';
+import { useRouter } from 'next/router';
 import type { MessageValue } from 'react-intl';
 import { defineMessages, useIntl } from 'react-intl';
 import type { z } from 'zod';
@@ -13,7 +14,7 @@ import { PayoutMethodType } from '../lib/constants/payout-method';
 import { generateNotFoundError } from '../lib/errors';
 import { ExpenseStatus } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
-import { getCollectivePageCanonicalURL } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL } from '../lib/url-helpers';
 import type { ExpensesPageQuery } from '@/lib/graphql/types/v2/graphql';
 import { getSSRVariablesFromQuery } from '@/lib/hooks/useQueryFilter';
 
@@ -103,6 +104,11 @@ export default function ExpensesPage(props: InferGetServerSidePropsType<typeof g
   const account = data?.account;
   const expenses = data?.expenses;
   const { LoggedInUser } = useLoggedInUser();
+  const router = useRouter();
+
+  React.useEffect(() => {
+    addParentToURLIfMissing(router, account, '/expenses');
+  }, [router, account]);
 
   const metadata = {
     ...getCollectivePageMetadata(account),

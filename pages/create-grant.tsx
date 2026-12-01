@@ -11,7 +11,7 @@ import { generateNotFoundError } from '@/lib/errors';
 import type { CreateGrantPageQuery } from '@/lib/graphql/types/v2/graphql';
 import { ExpenseType } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
-import { getCollectivePageCanonicalURL, getCollectivePageRoute } from '@/lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getCollectivePageRoute } from '@/lib/url-helpers';
 
 import CollectiveNavbar from '@/components/collective-navbar';
 import { NAVBAR_CATEGORIES } from '@/components/collective-navbar/constants';
@@ -62,6 +62,10 @@ function CreateGrantPage(props: Awaited<ReturnType<typeof CreateGrantPage.getIni
     const collectivePage = getCollectivePageRoute(props.account);
     router.replace(collectivePage);
   }, [props.account, router]);
+
+  React.useEffect(() => {
+    addParentToURLIfMissing(router, props.account, '/grants/new');
+  }, [router, props.account]);
 
   const { queryResult } = props;
 

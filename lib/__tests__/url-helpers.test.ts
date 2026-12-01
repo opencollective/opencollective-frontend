@@ -1,6 +1,7 @@
 import {
   getCollectivePageRoute,
   getProfileCompletionRoute,
+  isNestedUnderWrongParent,
   isRelativeHref,
   isTrustedRedirectURL,
 } from '../url-helpers';
@@ -90,6 +91,44 @@ describe('getCollectivePageRoute', () => {
   it('returns a route for a standard account with a public profile', () => {
     const standardAccountWithPublicProfile = { type: 'ORGANIZATION', slug: 'acme', hasPublicProfile: true };
     expect(getCollectivePageRoute(standardAccountWithPublicProfile)).toBe('/acme');
+  });
+});
+
+describe('isNestedUnderWrongParent', () => {
+  const project = { slug: 'docs', type: 'PROJECT', parent: { slug: 'babel' } };
+
+  it('accepts URLs without a parent or with the right parent', () => {
+    expect(isNestedUnderWrongParent({ collectiveSlug: 'docs' }, project)).toBe(false);
+    expect(isNestedUnderWrongParent({ parentCollectiveSlug: 'babel', collectiveType: 'projects' }, project)).toBe(
+      false,
+    );
+    expect(isNestedUnderWrongParent({ parentCollectiveSlug: 'Babel', type: 'projects' }, project)).toBe(false);
+  });
+
+  it('rejects a wrong parent', () => {
+    expect(isNestedUnderWrongParent({ parentCollectiveSlug: 'opensource', collectiveType: 'projects' }, project)).toBe(
+      true,
+    );
+    const event = { slug: 'meetup', type: 'EVENT', parentCollective: { slug: 'babel' } };
+    expect(isNestedUnderWrongParent({ parentCollectiveSlug: 'opensource' }, event)).toBe(true);
+  });
+
+  it('rejects a wrong events/projects segment', () => {
+    expect(isNestedUnderWrongParent({ parentCollectiveSlug: 'babel', collectiveType: 'events' }, project)).toBe(true);
+  });
+
+  it('rejects accounts that are not events or projects', () => {
+    const organization = { slug: 'stf', type: 'ORGANIZATION' };
+    expect(
+      isNestedUnderWrongParent({ parentCollectiveSlug: 'opensource', collectiveType: 'projects' }, organization),
+    ).toBe(true);
+  });
+
+  it('does not decide without the account or its parent', () => {
+    expect(isNestedUnderWrongParent({ parentCollectiveSlug: 'opensource' }, null)).toBe(false);
+    expect(isNestedUnderWrongParent({ parentCollectiveSlug: 'opensource' }, { slug: 'docs', type: 'PROJECT' })).toBe(
+      false,
+    );
   });
 });
 
