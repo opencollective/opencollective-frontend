@@ -45,6 +45,8 @@ export type StyledInputProps = BackgroundProps &
     overflow?: 'auto' | 'hidden' | 'scroll';
     /** if true, hide spinners for number inputs */
     hideSpinners?: boolean;
+    /** Handled by the styled-components compiler transform */
+    css?: string | object;
   };
 
 /**

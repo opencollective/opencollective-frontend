@@ -172,7 +172,7 @@ export const TaxesFormikFields = ({
             <StyledInputGroup
               {...field}
               value={round(field.value * 100, 2)}
-              onChange={e => dispatchChange(round(e.target.value / 100, 4))}
+              onChange={e => dispatchChange(round(Number(e.target.value) / 100, 4))}
               minWidth={65}
               append="%"
               min={0}

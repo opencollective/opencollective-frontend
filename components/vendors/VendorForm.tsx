@@ -425,6 +425,7 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
                     </label>
                     <Switch
                       {...field}
+                      type="button"
                       checked={field.value}
                       onCheckedChange={checked => {
                         form.setFieldValue(field.name, checked);
@@ -585,6 +586,7 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
                         </label>
                         <Switch
                           {...field}
+                          type="button"
                           checked={field.value}
                           onCheckedChange={checked => {
                             form.setFieldValue(field.name, checked);

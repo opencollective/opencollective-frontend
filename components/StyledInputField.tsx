@@ -4,6 +4,7 @@ import { Question } from '@styled-icons/remix-line/Question';
 import { FormattedMessage } from 'react-intl';
 
 import PrivateInfoIcon from './icons/PrivateInfoIcon';
+import type { FlexProps } from './Grid';
 import { Box, Flex } from './Grid';
 import StyledTooltip from './StyledTooltip';
 import { P, Span } from './Text';
@@ -15,12 +16,63 @@ const PrivateIconWithSpace = () => (
   </React.Fragment>
 );
 
-const QuestionMarkIconWithSpace = ({ helpText, labelFontSize, labelColor }) => (
+const QuestionMarkIconWithSpace = ({
+  helpText,
+  labelFontSize,
+  labelColor,
+}: {
+  helpText: React.ReactNode;
+  labelFontSize?: StyledInputFieldProps['labelFontSize'];
+  labelColor?: string;
+}) => (
   <StyledTooltip content={helpText}>
     &nbsp;
     <Question size={labelFontSize} color={labelColor} />
   </StyledTooltip>
 );
+
+/** The props passed to `children` when it's a render function */
+type StyledInputFieldChildrenProps = {
+  name?: string;
+  id?: string;
+  type?: string;
+  error?: boolean;
+  success?: boolean;
+  disabled?: boolean;
+  required?: boolean;
+  placeholder?: string;
+};
+
+type StyledInputFieldOwnProps = {
+  children?: React.ReactNode | ((props: StyledInputFieldChildrenProps) => React.ReactNode);
+  label?: React.ReactNode;
+  htmlFor?: string;
+  name?: string;
+  /** Any truthy value marks the input as invalid, but only strings are displayed */
+  error?: unknown;
+  hint?: React.ReactNode;
+  hintPosition?: 'above' | 'below';
+  success?: boolean;
+  disabled?: boolean;
+  required?: boolean;
+  inputType?: string;
+  labelFontSize?: string | number;
+  labelFontWeight?: FlexProps['fontWeight'];
+  labelColor?: string;
+  labelProps?: React.ComponentProps<typeof P> & { labelFontSize?: string | number };
+  hideOptionalLabel?: boolean;
+  useRequiredLabel?: boolean;
+  /** `label` displays "(required)" instead of a `*` */
+  requiredIndicator?: '*' | 'label';
+  isPrivate?: boolean;
+  helpText?: React.ReactNode;
+  placeholder?: string;
+};
+
+/** Other props are passed to the container */
+export type StyledInputFieldProps = StyledInputFieldOwnProps &
+  Omit<FlexProps, keyof StyledInputFieldOwnProps> &
+  Omit<React.HTMLAttributes<HTMLDivElement>, keyof StyledInputFieldOwnProps | keyof FlexProps>;
 
 /**
  * Form field to display an input element with a label and errors. Uses [renderProps](https://reactjs.org/docs/render-props.html#using-props-other-than-render) to pass field props like 'name' and 'id' to child input.
@@ -51,7 +103,7 @@ const StyledInputField = ({
   alignItems = undefined,
   placeholder = undefined,
   ...props
-}) => {
+}: StyledInputFieldProps) => {
   const isCheckbox = inputType === 'checkbox';
   htmlFor = htmlFor || (name ? `input-${name}` : undefined);
   const displayOptionalLabel = hideOptionalLabel ? false : required === false;

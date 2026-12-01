@@ -262,7 +262,7 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
                 prepend={this.fields[2].pre}
                 type={this.fields[2].type}
                 placeholder={this.fields[2].placeholder}
-                onChange={event => this.editGoal(index, this.fields[2].name, event.target.value * 100)}
+                onChange={event => this.editGoal(index, this.fields[2].name, Number(event.target.value) * 100)}
                 value={(defaultValues[this.fields[2].name] as number) / 100 || ''}
               />
             </StyledInputField>

@@ -219,7 +219,7 @@ type PoliciesMap = {
     appliesToHostedCollectives?: boolean;
     appliesToSingleAdminCollectives?: boolean;
   };
-  CONTRIBUTOR_INFO_THRESHOLDS?: { legalName?: boolean; address?: boolean };
+  CONTRIBUTOR_INFO_THRESHOLDS?: { legalName?: number; address?: number };
   TAX_FORM_THRESHOLDS?: { US?: number; NON_US?: number; includePayPalExpenses?: boolean };
   COLLECTIVE_MINIMUM_ADMINS?: { numberOfAdmins?: number; applies?: string; freeze?: boolean };
   EXPENSE_CATEGORIZATION?: {

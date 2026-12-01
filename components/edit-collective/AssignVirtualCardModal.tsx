@@ -301,7 +301,6 @@ const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClo
                   onChange={formik.handleChange}
                   value={formik.values.cardName}
                   disabled={isBusy}
-                  guide={false}
                 />
               )}
             </StyledInputField>

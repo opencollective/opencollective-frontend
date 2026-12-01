@@ -142,6 +142,28 @@ const getPlaceholder = (
   }
 };
 
+type PickerCollectives = React.ComponentProps<typeof CollectivePicker>['collectives'];
+
+type CollectivePickerAsyncProps = Omit<React.ComponentProps<typeof CollectivePicker>, 'collectives'> & {
+  limit?: number;
+  /** A single ID works too: GraphQL coerces it to a list */
+  hostCollectiveIds?: number | number[];
+  parentCollectiveIds?: number[];
+  /** Search with an empty term on mount, to display results before the user types */
+  preload?: boolean;
+  filterResults?: (collectives: PickerCollectives) => PickerCollectives;
+  searchQuery?: typeof collectivePickerSearchQuery;
+  /** Options displayed when the search term is empty */
+  emptyCustomOptions?: React.ComponentProps<typeof CollectivePicker>['customOptions'];
+  noCache?: boolean;
+  skipGuests?: boolean;
+  includeArchived?: boolean;
+  includeVendorsForHostId?: number;
+  /** Collectives displayed before the API results, filtered by the search term */
+  defaultCollectives?: PickerCollectives;
+  includeAllVendors?: boolean;
+};
+
 /**
  * A specialization of `CollectivePicker` that fetches the data based on user search.
  */
@@ -166,7 +188,7 @@ const CollectivePickerAsync = ({
   vendorVisibleToAccountIds = undefined,
   useBeneficiaryForVendor = false,
   ...props
-}) => {
+}: CollectivePickerAsyncProps) => {
   const fetchPolicy = noCache ? 'network-only' : undefined;
   const [searchCollectives, { loading, data }] = useLazyQuery(searchQuery, { context: API_V1_CONTEXT, fetchPolicy });
   const [term, setTerm] = React.useState(null);

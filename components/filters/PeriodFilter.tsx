@@ -188,7 +188,6 @@ const PeriodFilterForm = ({
             {...inputProps}
             type="date"
             width="100%"
-            closeOnSelect
             lineHeight={1}
             fontSize="13px"
             value={value.from || ''}
@@ -211,7 +210,6 @@ const PeriodFilterForm = ({
             {...inputProps}
             type="date"
             width="100%"
-            closeOnSelect
             lineHeight={1}
             fontSize="13px"
             value={value.to || ''}

@@ -704,7 +704,7 @@ const CreatePendingContributionForm = ({ organization, onClose, error, edit }: C
               {({ form, field }) => (
                 <StyledInputPercentage
                   id={field.id}
-                  placeholder={hostFeePercent}
+                  placeholder={String(hostFeePercent)}
                   value={field.value}
                   error={field.error}
                   onChange={value => form.setFieldValue(field.name, value)}
