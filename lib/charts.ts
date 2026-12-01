@@ -10,7 +10,7 @@ import dayjs from './dayjs';
 /**
  * If a date doesn't have any data attached, API returns nothing.
  * But we need to make sure all series show 0 in these cases rather than `NaN` which
- * is shown by default by Apex charts.
+ * would otherwise be shown by the charts.
  */
 export const alignSeries = (series, sort = (a, b) => +new Date(a.x) - +new Date(b.x)) => {
   const indexesBySeries = series.map(singleSeries => singleSeries.data.map(d => d.x));
