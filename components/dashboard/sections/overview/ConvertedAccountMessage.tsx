@@ -33,22 +33,25 @@ const accountConversionsQuery = gql`
   }
 `;
 
-const shouldDisplayConvertedAccountMessage = (activity: AccountConversionsQuery['activities']['nodes'][0]) => {
+export const shouldDisplayConvertedAccountMessage = (activity: AccountConversionsQuery['activities']['nodes'][0]) => {
   if (!activity) {
     return false;
   }
 
+  // Time elapsed since the conversion: `now - createdAt`, positive for a past activity
+  const elapsedSinceConversion = (unit: 'hour' | 'month') => dayjs().diff(dayjs(activity.createdAt), unit);
+
   if (activity.type === 'COLLECTIVE_CONVERTED_TO_ORGANIZATION') {
     if (activity.individual) {
-      // Show a message for up to 24 hours after the conversion
-      return dayjs(activity.createdAt).diff(dayjs(), 'hour') < 48;
+      // Show a message for up to 48 hours after the conversion
+      return elapsedSinceConversion('hour') < 48;
     } else {
       // Only show a message for up to 1 month after the auto-conversion.
       // TODO: Remove this after February 2026
-      return dayjs(activity.createdAt).diff(dayjs(), 'month') < 1;
+      return elapsedSinceConversion('month') < 1;
     }
   } else if (activity.type === 'ORGANIZATION_CONVERTED_TO_COLLECTIVE') {
-    return dayjs(activity.createdAt).diff(dayjs(), 'hour') < 48;
+    return elapsedSinceConversion('hour') < 48;
   }
 
   return false;
