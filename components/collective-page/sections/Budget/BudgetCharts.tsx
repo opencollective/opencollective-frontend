@@ -95,18 +95,18 @@ export const BudgetTimeChart = ({
           )}
         />
         <ChartLegend content={<ChartLegendContent className="justify-start text-sm" />} />
-        {series.map((s, i) =>
+        {Object.keys(config).map(key =>
           type === 'bar' ? (
-            <Bar key={s.name} dataKey={`s${i}`} name={`s${i}`} stackId="a" fill={`var(--color-s${i})`} />
+            <Bar key={key} dataKey={key} name={key} stackId="a" fill={`var(--color-${key})`} />
           ) : (
             <Area
-              key={s.name}
-              dataKey={`s${i}`}
-              name={`s${i}`}
+              key={key}
+              dataKey={key}
+              name={key}
               type="linear"
-              stroke={`var(--color-s${i})`}
+              stroke={`var(--color-${key})`}
               strokeWidth={1.5}
-              fill={`var(--color-s${i})`}
+              fill={`var(--color-${key})`}
               fillOpacity={0.25}
             />
           ),
@@ -167,7 +167,7 @@ export const BudgetPieChart = ({
           nameKey="key"
           startAngle={90}
           endAngle={-270}
-          stroke="#fff"
+          stroke="var(--background)"
           strokeWidth={1}
           isAnimationActive={false}
           label={({ percent, cx, cy, midAngle, outerRadius }) => {
