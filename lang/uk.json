@@ -1254,6 +1254,7 @@
   "CreateCollective.PrivateNote.Label": "Private note to invited admins",
   "createCollective.subtitle.introduce": "Представте ваш Колектив спільноті.",
   "createcollective.tos.label": "Я погоджуюсь з {toslink} Open Collective.",
+  "CreateCollectiveMiniForm.EmailAlreadyExists": "An account already exists for this email: search for it instead.",
   "CreateConversation.Body.Placeholder": "Ви можете додавати текст, посилання, списки, фрагменти коду та багато іншого.",
   "CreateConversation.Title.Placeholder": "Почніть із заголовка для вашого обговорення тут",
   "CreateConversationFAQ.moderation": "Хто модерує?",

@@ -1254,6 +1254,7 @@
   "CreateCollective.PrivateNote.Label": "Private Notiz an eingeladene Admins",
   "createCollective.subtitle.introduce": "Stelle dein Kollektiv der Community vor.",
   "createcollective.tos.label": "Ich stimme den {toslink} von Open Collective zu.",
+  "CreateCollectiveMiniForm.EmailAlreadyExists": "An account already exists for this email: search for it instead.",
   "CreateConversation.Body.Placeholder": "Hier kannst du Text, Links, Listen, Code-Snippets und mehr hinzufügen.",
   "CreateConversation.Title.Placeholder": "Beginne die Unterhaltung mit einem Titel hier",
   "CreateConversationFAQ.moderation": "Wer moderiert?",
