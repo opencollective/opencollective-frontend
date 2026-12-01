@@ -10,7 +10,7 @@ import { getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import { generateNotFoundError } from '../lib/errors';
 import { API_V1_CONTEXT } from '../lib/graphql/helpers';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
-import { addParentToURLIfMissing, getCollectivePageCanonicalURL } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getCollectivePageRoute } from '../lib/url-helpers';
 import { FEATURES, getFeatureStatus } from '@/lib/allowed-features';
 import { getRequestIntl } from '@/lib/i18n/request';
 import { getWhitelabelRedirection } from '@/lib/whitelabel';
@@ -84,6 +84,25 @@ export const getServerSideProps = async (context: Context) => {
     return {
       notFound: true,
     };
+  }
+
+  // Redirect to the canonical URL if the parent in the URL doesn't match the account's actual parent
+  // (e.g. /opensource/projects/stf where `stf` is not a project of `opensource`)
+  const urlParentSlug = context.query.parentCollectiveSlug;
+  if (urlParentSlug && data?.Collective) {
+    const account = data.Collective;
+    const isNested = ['EVENT', 'PROJECT'].includes(account.type);
+    const actualParentSlug = isNested ? account.parentCollective?.slug : null;
+    if (!isNested || (actualParentSlug && actualParentSlug !== urlParentSlug)) {
+      const canonicalRoute = getCollectivePageRoute(account);
+      if (canonicalRoute) {
+        const search = context.req?.url?.split('?')[1];
+        context.res?.setHeader('Cache-Control', 'no-cache');
+        return {
+          redirect: { destination: search ? `${canonicalRoute}?${search}` : canonicalRoute, permanent: false },
+        };
+      }
+    }
   }
 
   // Deals with whitelabel redirection from and to the platform
