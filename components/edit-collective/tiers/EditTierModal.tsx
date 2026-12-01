@@ -172,14 +172,13 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
             labelFontWeight="bold"
             mt="3"
           >
-            {({ field, form, loading }) => (
+            {({ field, form }) => (
               <StyledSelect
                 inputId={field.name}
                 data-cy={`select-${field.name}`}
                 error={field.error}
                 onBlur={() => form.setFieldTouched(field.name, true)}
                 onChange={({ value }) => form.setFieldValue(field.name, value)}
-                isLoading={loading}
                 options={tierTypeOptions}
                 value={tierTypeOptions.find(option => option.value === field.value)}
               />
@@ -227,14 +226,13 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
           mt="3"
           required
         >
-          {({ field, form, loading }) => (
+          {({ field, form }) => (
             <StyledSelect
               inputId={field.name}
               data-cy={`select-${field.name}`}
               error={field.error}
               onBlur={() => form.setFieldTouched(field.name, true)}
               onChange={({ value }) => form.setFieldValue(field.name, value)}
-              isLoading={loading}
               options={intervalOptions}
               value={intervalOptions.find(option => option.value === field.value)}
             />
@@ -251,14 +249,13 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
           labelFontWeight="bold"
           mt="3"
         >
-          {({ field, form, loading }) => (
+          {({ field, form }) => (
             <StyledSelect
               inputId={field.name}
               data-cy={field.name}
               error={field.error}
               onBlur={() => form.setFieldTouched(field.name, true)}
               onChange={({ value }) => form.setFieldValue(field.name, value)}
-              isLoading={loading}
               options={amountTypeOptions}
               value={amountTypeOptions.find(option => option.value === field.value)}
             />
@@ -280,7 +277,6 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
               currencyDisplay="CODE"
               error={field.error}
               value={field.value?.valueInCents}
-              maxWidth="100%"
               onChange={value =>
                 form.setFieldValue(
                   field.name,
@@ -330,7 +326,6 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
               currencyDisplay="CODE"
               error={field.error}
               value={field.value?.valueInCents}
-              maxWidth="100%"
               onChange={value =>
                 form.setFieldValue(
                   field.name,
@@ -360,7 +355,6 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
               currencyDisplay="CODE"
               error={field.error}
               value={field.value?.valueInCents}
-              maxWidth="100%"
               onChange={value =>
                 form.setFieldValue(
                   field.name,
@@ -429,7 +423,6 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
             currencyDisplay="CODE"
             error={field.error}
             value={field.value?.valueInCents}
-            maxWidth="100%"
             onChange={value =>
               form.setFieldValue(
                 field.name,
@@ -541,14 +534,13 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
             mt="3"
             required={false}
           >
-            {({ field, form, loading }) => (
+            {({ field, form }) => (
               <StyledSelect
                 inputId={field.name}
                 data-cy={field.name}
                 error={field.error}
                 onBlur={() => form.setFieldTouched(field.name, true)}
                 onChange={({ value }) => form.setFieldValue(field.name, value)}
-                isLoading={loading}
                 options={receiptTemplateOptions}
                 value={receiptTemplateOptions.find(option => option.value === (field.value ?? 'default'))}
               />
