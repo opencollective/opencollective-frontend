@@ -81,7 +81,12 @@ export function SummarySectionContent(props: { form: ExpenseForm }) {
             <PayoutMethodExchangeRateWarning
               expenseCurrency={props.form.options.expenseCurrency}
               payoutMethodCurrency={props.form.options.payoutMethod?.data?.currency}
-              totalInvoicedInExpenseCurrency={props.form.options.totalInvoicedInExpenseCurrency}
+              totalInvoicedInExpenseCurrency={
+                props.form.values.hasTax && props.form.values.tax && isTaxRateValid(props.form.values.tax.rate)
+                  ? props.form.options.totalInvoicedInExpenseCurrency +
+                    getTaxAmount(props.form.options.totalInvoicedInExpenseCurrency, props.form.values.tax)
+                  : props.form.options.totalInvoicedInExpenseCurrency
+              }
             />
           )}
       </div>
@@ -248,7 +253,9 @@ const ExpenseItemsSection = React.memo(function ExpenseItemSection(
                     </span>
                   )}
                 </div>
-                <div className="text-xs">{ei.incurredAt && <DateTime value={ei.incurredAt} dateStyle="medium" />}</div>
+                <div className="text-xs">
+                  {ei.incurredAt && <DateTime value={ei.incurredAt} dateStyle="medium" timeZone="UTC" />}
+                </div>
               </div>
               <div className="text-right">
                 <FormattedMoneyAmount
@@ -517,9 +524,9 @@ const WhoIsGettingPaidSummarySection = React.memo(function WhoIsGettingPaidSumma
             <div className="mt-2 flex items-center gap-2">
               <Mail size={14} /> {props.invitee.email || <Skeleton className="h-3.5 w-full" />}
             </div>
-            {'name' in props.invitee && props.invitee.name && (
+            {'organization' in props.invitee && props.invitee.organization?.name && (
               <div className="mt-2 flex items-center gap-2">
-                <Building size={14} /> {props.invitee.name}
+                <Building size={14} /> {props.invitee.organization.name}
               </div>
             )}
             {'organization' in props.invitee && props.invitee.organization.slug && (

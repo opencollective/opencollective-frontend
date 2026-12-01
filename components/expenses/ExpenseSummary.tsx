@@ -480,7 +480,7 @@ const ExpenseSummary = ({
                           <FormattedMessage id="NoDescription" defaultMessage="No description provided" />
                         </Span>
                       )}
-                      {!isGrant && (
+                      {!isGrant && attachment.incurredAt && (
                         <Span mt={1} fontSize="12px" color="black.700">
                           <FormattedMessage
                             id="withColon"

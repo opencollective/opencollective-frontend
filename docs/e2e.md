@@ -1,18 +1,17 @@
 # E2E (end-to-end) tests
 
-This is the canonical reproduction guide. Runner READMEs link here:
-
-- Playwright (Chromium): [`test/playwright/README.md`](../test/playwright/README.md)
-- Cypress (legacy): [`test/cypress/README.md`](../test/cypress/README.md)
+This is the canonical reproduction guide. The runner README links here:
+[`test/playwright/README.md`](../test/playwright/README.md) (Playwright,
+Chromium).
 
 Write new E2E tests with Playwright, under `test/playwright/specs/`, with
 mutable prerequisites arranged through
 [fixtures](#authoring-independent-playwright-fixtures). The expense and vendor
 pilots are the reference examples: `specs/expenses/` (submission, invitations
 with owned mail, management, PDF download) and `specs/vendors/` (multi-party
-visibility, settings). Cypress is legacy: do not add Cypress specs; its
-remaining specs are migrated suite by suite
-(opencollective/opencollective#8948).
+visibility, settings). The former Cypress suite was migrated to Playwright
+(opencollective/opencollective#8948) and removed
+(opencollective/opencollective#9180).
 
 ## Run a spec
 
@@ -58,8 +57,8 @@ npm run e2e -- --fresh test/playwright/specs/smoke.spec.ts
 npm run e2e:stop
 ```
 
-`npm run test:playwright` and `npm run playwright:test` are aliases of
-`npm run e2e`. `npm run test:e2e` still runs Cypress.
+`npm run test:e2e`, `npm run test:playwright` and `npm run playwright:test`
+are aliases of `npm run e2e`.
 
 Postgres, Mailpit and an S3-compatible store (RustFS or MinIO) must already be
 running. When one is missing, the run prints the `docker compose` command that
@@ -169,6 +168,26 @@ contract that CI uses: it checks that every service is already built, restores
 the database, starts the services, runs the spec and stops everything it
 started. Replay (`--replay <manifest>`) always runs fresh. Both are described
 below.
+
+### On macOS
+
+The launcher runs natively on macOS with the system `/bin/bash` (3.2) and BSD
+tools: where `setsid` and `timeout` are missing it falls back to `perl`, which
+macOS ships. Checked on macOS 26 (Apple silicon): first run, iteration,
+`--rebuild` and `npm run e2e:stop`. Postgres, Mailpit and the object store run
+in Docker as on Linux.
+
+Limits:
+
+- Services need different Node majors (images: 26, the others: 24) with
+  `engine-strict`, and the launcher runs them all with the `node` on the PATH.
+  Use Node 24 and `npm_config_engine_strict=false npm run e2e -- <spec>`, as
+  CI does for images.
+- `--replay` refuses a manifest recorded on another OS (CI runs on Linux).
+  Replay those on Linux.
+- Full native macOS support (declared versions, replay of Linux runs) is
+  tracked in
+  [opencollective#8959](https://github.com/opencollective/opencollective/issues/8959).
 
 ## Playwright fresh reproduction (Linux pilot)
 
@@ -298,37 +317,15 @@ count, so adding specs or tuning workers does not change branch protection.
 - Later pilot journeys reuse the same job via its `spec`/`grep` inputs; no
   new scheduling framework is needed.
 - Live Stripe journeys (`@stripe`) run in the same job, with the
-  `STRIPE_WEBHOOK_KEY` secret the Cypress job uses. Trusted runs (pushes,
-  same-repository PRs) always run them: missing or broken credentials fail the
-  job. Fork PRs get no secrets and run with `--without-stripe`, which excludes
-  them and logs `STRIPE COVERAGE UNAVAILABLE`; reviewed trusted coverage on
-  the same revision is required before adoption or Cypress retirement. The
-  outcome step prints the Stripe mode, the probe and the Stripe journeys'
+  `STRIPE_WEBHOOK_KEY` secret. Trusted runs (pushes, same-repository PRs)
+  always run them: missing or broken credentials fail the job. Fork PRs get no
+  secrets and run with `--without-stripe`, which excludes them and logs
+  `STRIPE COVERAGE UNAVAILABLE`; reviewed trusted coverage on the same
+  revision is required before merging. The outcome step prints the Stripe
+  mode, the probe and the Stripe journeys'
   results.
 
-### Required checks and rollback
-
-The Playwright check is meant to be required next to the Cypress shards
-(`e2e / e2e (N*.(js|ts))`). The Cypress shards stay required while they cover
-unmigrated specs; a shard's check is retired only once its last spec is
-migrated, by a maintainer, in branch protection.
-
-The pilot's Cypress specs (`test/cypress/integration/27-expenses.test.ts`,
-`41-vendor-visibility.test.ts`) and the support code only they used were
-deleted at adoption (opencollective/opencollective#8970). Baseline: the last
-main commit that has them is
-`c2ff077b9d938544f082cf8a62ecc9e70381338d`. To roll back, in this order:
-
-1. Re-require any Cypress shard checks that were removed.
-2. Restore the deleted Cypress coverage: revert the adoption commit, or check
-   out from the baseline the two specs, `test/cypress/fixtures/pdf/preview.pdf`
-   and the removed support commands (`createProject`,
-   `draftExpenseAndInviteUser`, `uploadFile`). Confirm the restored specs pass
-   in CI.
-3. Only then remove `e2e-playwright / playwright` from the required checks.
-
-Migrations that delete further Cypress specs record their own baseline the
-same way in their PR.
+`e2e-playwright / playwright` is the only required E2E check.
 
 ## Authoring independent Playwright fixtures
 
@@ -665,7 +662,7 @@ rejection checks run normally with `npm run test -- test/server/routes/e2e-fixtu
 Journeys that pay through Stripe run against Stripe's test mode, live: the
 Payment Element, Financial Connections and redirect pages load from Stripe, and
 the API receives Stripe's genuine, signed webhooks. Nothing is mocked. Every E2E
-environment (yours, each CI job, the Cypress shards) receives the same test
+environment (yours, each CI job) receives the same test
 account's events, so the API of an E2E environment only lets an event reach its
 handlers when the event is about a Stripe object one of its own test attempts
 created. Stripe records are never deleted.
@@ -765,12 +762,12 @@ the attempt's share of it is attached to the test as `stripe-ownership`. After
 the run, the launcher prints the count of each verdict and records it in the
 replay manifest (`stripe.gateVerdicts`): `unowned` counts the other stacks'
 events this one dropped.
-Outside an owned E2E environment the gate does not exist: Cypress, development
-and production servers handle events as before.
+Outside an owned E2E environment the gate does not exist: development and
+production servers handle events as before.
 
 ### Prerequisites
 
-The same as the Cypress CI job:
+The same as the Playwright CI job:
 
 - `STRIPE_WEBHOOK_KEY`: a test-mode restricted key with "Debugging tools" write
   access (https://dashboard.stripe.com/test/apikeys), or another test key of
@@ -849,17 +846,17 @@ Secure) and `completeThreeDSecure` (answers Stripe's test challenge).
 | `contributions/public-message.spec.ts`           | Public message posted on the success page, then edited from the Collective page                                                                                                                                                                                                                                                                |
 | `contributions/recurring-payment-method.spec.ts` | Monthly contribution by card, whose card is then replaced through the Payment Element of the dashboard                                                                                                                                                                                                                                         |
 
-They replace the Cypress files `40-stripe-element-card.test.js`,
+They replaced the former Cypress files `40-stripe-element-card.test.js`,
 `40-stripe-element-ach.test.js`, `40-stripe-element-sepa.test.js`,
 `40-stripe-element-sepa.bancontact.test.js` and
 `40-stripe-element-expense-settlement.test.js`, one journey per Cypress test.
-Two Cypress details are not carried: the interception that rewrote
-`window.top.location.href` in Stripe.js (Cypress runs the site in a frame;
+Two Cypress details were not carried: the interception that rewrote
+`window.top.location.href` in Stripe.js (Cypress ran the site in a frame;
 Playwright does not) and the fixed waits. The redirect journeys answer
 `https://opencollective.com` and `https://google.com` locally instead of
 loading the real sites; they assert where the browser goes.
 
-The `contributions/` journeys replace the Stripe parts of the Cypress
+The `contributions/` journeys replaced the Stripe parts of the former Cypress
 contribution flow files (`12-contributionFlow.donate`,
 `13-contributionFlow.contribute`, `14-contributionFlow.success`,
 `39-recurring-contributions`, `40-stripe-contribution-guest`,
@@ -886,9 +883,14 @@ success page, not a webhook, decides their outcome.
 
 ## Expense submission journeys (Playwright pilot)
 
+This and the following pilot sections record how the former Cypress specs were
+migrated: which Cypress test maps to which journey, and where the journeys
+differ from the Cypress source. The Cypress specs they name no longer exist
+(opencollective/opencollective#9180); the tables are a migration record.
+
 `test/playwright/specs/expenses/` carries the submission part of the Cypress
 expense pilot (`test/cypress/integration/27-expenses.test.ts`, deleted at
-adoption, see [rollback](#required-checks-and-rollback)). Nine Cypress tests map to nine journeys:
+adoption). Nine Cypress tests map to nine journeys:
 
 | Cypress test                                                                                                                        | Playwright journey (`specs/expenses/`)                                                                                                     |
 | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -1623,8 +1625,8 @@ journeys cover 16 of them and these journeys the other 7.
 ## Signup journeys (Playwright pilot)
 
 `specs/signup/signup.spec.ts` carries all 29 tests of
-`test/cypress/integration/01-signup.test.ts`, which stays unchanged and
-runnable, in 17 journeys. The three Cypress suites chain their steps across `it` blocks with
+`test/cypress/integration/01-signup.test.ts` (deleted with the Cypress suite)
+in 18 journeys. The three Cypress suites chain their steps across `it` blocks with
 `testIsolation: false`; here each signup is one journey from the email step to
 the dashboard, so the 18 tests of the `/signup` block map to six journeys:
 
@@ -1637,21 +1639,22 @@ the dashboard, so the 18 tests of the `/signup` block map to six journeys:
 | Create a new Individual and Organization Profile › should create active fiscal host                                                                                                                          | Signup flows of a signed-in user › signed-in user creates a fiscal host from the signup flow                  |
 | Create a new Individual and Collective Profile › should create collective while logged-in                                                                                                                    | Signup flows of a signed-in user › signed-in user creates a Collective from the signup flow                   |
 
-The other eleven tests map one to one, all to `Signup failures and redirections ›`:
+The other eleven tests map to twelve journeys, all in `Signup failures and redirections ›`:
 
-| Cypress test                                                                                                         | Playwright journey                                                            | Real API state the journey sets up                                       |
-| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| profile completion redirects › preserves a requested path and query after completing a profile                       | completing the profile leads to the page asked for before signing up          | A real signup from `/signup?next=…`                                      |
-| signup OTP failure and redirection flows › shows a retryable error and stays on the code step when the code is wrong | a wrong code shows a retryable error and keeps the code step                  | A real wrong code                                                        |
-| … › returns to the email step when the verification session expired or is unknown                                    | an expired verification session sends the user back to the email step         | The session deleted from Redis (`expireSignupSession`)                   |
-| … › invalidates the session after three wrong codes and lets the user start over                                     | three wrong codes end the session and the same email can start over           | Three real wrong codes; the API ends the session                         |
-| … › returns to the email step when resending a code for a dead session                                               | resending a code for an expired session sends the user back to the email step | The session deleted from Redis; `page.clock` skips the 30 s countdown    |
-| … › shows an error and stays on the email step when the account already exists                                       | an email that already has an account is refused on the email step             | The `account-profile` recipe's user                                      |
-| … › shows an error and stays on the email step when signup is rate limited                                           | a rate-limited signup is refused on the email step                            | The signup budget filled in Redis (`exhaustSignupRateLimit`), then reset |
-| … › shows an error and stays on the email step when an OTP challenge is already open                                 | requesting a second code while one is open is refused on the email step       | A real open challenge, then Go Back and the same email                   |
-| … › goes back to the email step from the code step and drops the session                                             | going back from the code step returns to the email step and drops the session | A real open challenge                                                    |
-| … › restores the code step when a verification URL is loaded directly                                                | a verification link loaded directly opens the code step                       | None: the page reads the step from the URL                               |
-| … › keeps the organization flow when the verification session dies                                                   | an expired verification session keeps the Organization flow                   | A real challenge from `/signup/organization`, its session deleted        |
+| Cypress test                                                                                                         | Playwright journey                                                                                        | Real API state the journey sets up                                       |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| profile completion redirects › preserves a requested path and query after completing a profile                       | completing the profile leads to the page asked for before signing up                                      | A real signup from `/signup?next=…`                                      |
+| … › the same test, through the API's sign-in link carrying `next`                                                    | signing in through the sign-in link with an unfinished profile leads to the page asked for once completed | A verified email without a completed profile, then `/signin?next=…`      |
+| signup OTP failure and redirection flows › shows a retryable error and stays on the code step when the code is wrong | a wrong code shows a retryable error and keeps the code step                                              | A real wrong code                                                        |
+| … › returns to the email step when the verification session expired or is unknown                                    | an expired verification session sends the user back to the email step                                     | The session deleted from Redis (`expireSignupSession`)                   |
+| … › invalidates the session after three wrong codes and lets the user start over                                     | three wrong codes end the session and the same email can start over                                       | Three real wrong codes; the API ends the session                         |
+| … › returns to the email step when resending a code for a dead session                                               | resending a code for an expired session sends the user back to the email step                             | The session deleted from Redis; `page.clock` skips the 30 s countdown    |
+| … › shows an error and stays on the email step when the account already exists                                       | an email that already has an account is refused on the email step                                         | The `account-profile` recipe's user                                      |
+| … › shows an error and stays on the email step when signup is rate limited                                           | a rate-limited signup is refused on the email step                                                        | The signup budget filled in Redis (`exhaustSignupRateLimit`), then reset |
+| … › shows an error and stays on the email step when an OTP challenge is already open                                 | requesting a second code while one is open is refused on the email step                                   | A real open challenge, then Go Back and the same email                   |
+| … › goes back to the email step from the code step and drops the session                                             | going back from the code step returns to the email step and drops the session                             | A real open challenge                                                    |
+| … › restores the code step when a verification URL is loaded directly                                                | a verification link loaded directly opens the code step                                                   | None: the page reads the step from the URL                               |
+| … › keeps the organization flow when the verification session dies                                                   | an expired verification session keeps the Organization flow                                               | A real challenge from `/signup/organization`, its session deleted        |
 
 The visitor journeys use `visitorTest` (logged out, no recipe): the attempt's
 `mail.address()` mints the new user's and the invitee's addresses, the code is
@@ -1701,7 +1704,7 @@ Differences from Cypress:
 Focused reproduction:
 
 ```bash
-# The seventeen journeys, fresh (the CI contract: the environment stops afterwards)
+# The eighteen journeys, fresh (the CI contract: the environment stops afterwards)
 ./test/playwright/run-local.sh --spec test/playwright/specs/signup
 
 # Start or join an environment that stays running, then run again against it
@@ -1710,7 +1713,7 @@ npm run e2e -- test/playwright/specs/signup/signup.spec.ts
 ./test/playwright/run-local.sh --reuse --spec test/playwright/specs/signup
 ```
 
-The seventeen journeys take about 18 s of Playwright time with one worker,
+The seventeen journeys (before the sign-in link journey was added) took about 18 s of Playwright time with one worker,
 repeatedly against the same running environment; the six happy paths alone
 took 10-12 s.
 
@@ -1720,11 +1723,8 @@ Every `describe` and `it` of the three pilot Cypress files is accounted for by
 the journey tables above. "Actions on expense › Previews a PDF attachment",
 added to Cypress (opencollective/opencollective-frontend#12558) before the
 pilot merged, was first missed and is now carried. The expenses and vendor files
-were deleted at adoption; `01-signup.test.ts` stays in Cypress, unchanged since
-then. `node test/playwright/evaluation/cli.ts inventory` checks this
-inventory against the three sources at the
-[rollback baseline](#required-checks-and-rollback) and the current Playwright
-specs (see `test/playwright/evaluation/README.md`).
+were deleted at adoption, `01-signup.test.ts` with the rest of the Cypress
+suite (opencollective/opencollective#9180).
 
 `01-signup.test.ts` (29 tests):
 
@@ -1733,7 +1733,7 @@ specs (see `test/playwright/evaluation/README.md`).
 | /signup › Create a new Individual Profile     | 5     | 1        | Signup (consolidated) |
 | /signup › Individual and Organization Profile | 7     | 3        | Signup (consolidated) |
 | /signup › Individual and Collective Profile   | 6     | 2        | Signup (consolidated) |
-| profile completion redirects                  | 1     | 1        | Signup                |
+| profile completion redirects                  | 1     | 2        | Signup                |
 | signup OTP failure and redirection flows      | 10    | 10       | Signup                |
 
 `27-expenses.test.ts` (29 tests):
@@ -1770,8 +1770,8 @@ specs (see `test/playwright/evaluation/README.md`).
 | Expense management           | 14            | 14                  |
 | Vendor picker                | 16            | 15                  |
 | Vendor creation and settings | 7             | 7                   |
-| Signup                       | 29            | 17                  |
-| Total                        | 81            | 68                  |
+| Signup                       | 29            | 18                  |
+| Total                        | 81            | 69                  |
 
 One consolidation and one partial mapping are recorded, each explained in its
 section:
@@ -1792,109 +1792,8 @@ journeys check the saved recurrence.
 
 Nothing else is left out. Steps the journeys do not repeat because the source
 does not test them (no expense is paid, no funds are added, no expected funds
-are recorded) are listed in the sections. The Playwright selection holds 76
-tests: the 68 pilot journeys, plus the fixture, account, smoke and contribution
-specs. When it held 56, before the signup journeys, on the 8-CPU Linux VM used throughout, with retries disabled, it took 110-123 s of
+are recorded) are listed in the sections. When the signup journeys were added,
+the Playwright selection held 76 tests: the 68 pilot journeys of then, plus the
+fixture, account, smoke and contribution specs. When it held 56, before the signup journeys, on the 8-CPU Linux VM used throughout, with retries disabled, it took 110-123 s of
 Playwright time with three workers, 133 s with two and 217 s with one, after
 roughly 55 s of launcher startup on a fresh stack.
-
-## Cypress (legacy suite)
-
-[Cypress](https://www.cypress.io/) runs the E2E specs not yet migrated to
-Playwright. Its shards remain required while they cover unmigrated behavior.
-Do not add new Cypress specs; write them with Playwright.
-
-## Running the E2E tests in development environment
-
-In dev environment, to execute the E2E tests, you will need to open 4 different terminals in 2 different projects.
-
-### 1. API: Server
-
-To make sure tests are properly reproducible, you will need to setup the Open Collective API locally.
-
-We recommend to run a build and not the development environment.
-
-First:
-
-- clone and install [opencollective-api](https://github.com/opencollective/opencollective-api)
-
-Then, simply start it for E2E with:
-
-- `npm run start:e2e`
-
-Behind the scenes it will do the following (so you don't have to do it):
-
-- set environment variables: `TZ=UTC NODE_ENV=e2e E2E_TEST=1`
-- reset a dedicated database (opencollective_e2e): `npm run db:restore:e2e`
-- migrate the database: `npm run db:migrate`
-- build the API server: `npm run build`
-- start the API server: `npm run start`
-
-### 2. Mail Server
-
-For E2E tests we need to start the [Mailpit](https://mailpit.axllent.org/) mail server to capture test emails. On a separate terminal navigate to the `opencollective-api` project and run:
-
-- `docker-compose -f docker-compose/mail.yml up`
-
-### 3. Frontend: Server
-
-If it's not already setup, look at the "Install" instructions in the [README.md](../README.md).
-
-Make sure the Frontend is talking to the local API:
-
-In your `.env`, paste the following content:
-
-```
-API_URL=http://localhost:3060
-API_KEY=dvl-1510egmf4a23d80342403fb599qd
-```
-
-You can simply start a local server by running `npm run dev`. This is useful to quickly iterate
-when developing, but if you're looking for stable and reproducible results we recommend to run a build of the Frontend. It will be faster and more reliable. To do so:
-
-- `npm run build:e2e`
-
-Start from the build:
-
-- `npm run start:e2e`
-
-When investigating a specific test, feel free to switch to the development environment:
-
-- `TZ=UTC npm run dev`
-
-### 4. Frontend: Cypress
-
-You can run all the Cypress tests in CLI mode with the following command:
-
-- `npm run test:e2e`
-
-Cypress tests are split in 4 different groups. You can run these groups individually in CLI mode with:
-
-- `npm run test:e2e:0`
-- `npm run test:e2e:1`
-- `npm run test:e2e:2`
-- `npm run test:e2e:3`
-
-To inspect tests, you can open the Cypress application with the following command:
-
-- `npm run cypress:open`
-
-#### Troubleshooting
-
-- To launch with Chrome, use `npm run cypress:open -- --browser chrome` (double check Chrome is selected in the UI before running)
-- On Mac OS, to force Chrome to use the English language: `defaults write com.google.Chrome AppleLanguages '(en, en-US)'`
-
-## Testing Stripe payment elements
-
-To run `test/cypress/integration/13-contributeFlow-stripePaymentElement.test.js`, you'll need to run some additional setup steps:
-
-1. Login to https://dashboard.stripe.com/test/apikeys and create a new restricted key with "Debugging tools
-   " permission set to "Write". Copy the key to your `STRIPE_WEBHOOK_KEY` env variable.
-2. Run the local Stripe cli to redirect webhook events to your local server:
-
-```
-docker run --network host --rm -it stripe/stripe-cli:latest --api-key $STRIPE_WEBHOOK_KEY listen --forward-connect-to localhost:3060/webhooks/stripe
-```
-
-3. When the command starts, it says something like "Your webhook signing secret is whsec\_...". Copy this value to your `STRIPE_WEBHOOK_SIGNING_SECRET` env variable in the API and restart it.
-4. You're good to go!

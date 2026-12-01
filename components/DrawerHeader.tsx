@@ -23,7 +23,7 @@ type DrawerHeaderProps = {
   dropdownTriggerRef?: React.Ref<HTMLButtonElement>;
   forceMoreActions?: boolean;
   separateRowForEntityLabel?: boolean;
-  /** Cypress hook for the close button (defaults to `close-drawer-btn`) */
+  /** E2E test hook for the close button (defaults to `close-drawer-btn`) */
   closeButtonDataCy?: string;
 };
 

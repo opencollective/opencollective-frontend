@@ -26,7 +26,6 @@
   "include": [
     ".eslintrc.js",
     "components",
-    "cypress",
     "*.config.*",
     "instrumentation.ts",
     "instrumentation-client.ts",
