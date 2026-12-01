@@ -639,7 +639,7 @@ const AboutCard = ({
               await refetch?.();
               setInvitationToCancel(null);
             } catch (e) {
-              e.message = i18nGraphqlException(intl, e);
+              (e as Error).message = i18nGraphqlException(intl, e);
               throw e;
             }
           }}

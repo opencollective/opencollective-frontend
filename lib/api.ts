@@ -285,7 +285,7 @@ async function postSignupRequest(url: string, body: Record<string, unknown>) {
       body: JSON.stringify(body),
     });
   } catch (e) {
-    return { error: { type: 'NETWORK', message: e?.message as string } };
+    return { error: { type: 'NETWORK', message: (e as Error)?.message as string } };
   }
   try {
     return await response.json();

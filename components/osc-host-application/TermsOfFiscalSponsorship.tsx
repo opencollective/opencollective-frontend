@@ -60,7 +60,7 @@ const TermsOfFiscalSponsorship = ({ checked, onChecked }) => {
         setIsRedirecting(false);
       }
     } catch (error) {
-      setError(error.message);
+      setError((error as Error).message);
       setIsRedirecting(false);
     }
   }, []);

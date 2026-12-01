@@ -294,7 +294,7 @@ const UpdatePaymentMethodPopUp = ({ contribution, onCloseEdit, loadStripe, accou
       } catch (error) {
         toast({
           variant: 'error',
-          message: error.message,
+          message: (error as Error).message,
         });
         setAddingPaymentMethod(false);
         return false;

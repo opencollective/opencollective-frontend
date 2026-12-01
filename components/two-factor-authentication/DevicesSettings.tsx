@@ -96,7 +96,7 @@ export function DevicesSettings(props: DevicesSettingsProps) {
         message: intl.formatMessage(I18nMessages.DEVICE_ADDED),
       });
     } catch (e) {
-      toast({ variant: 'error', message: e.message });
+      toast({ variant: 'error', message: (e as Error).message });
     }
   }, [props.individual.id, intl]);
 

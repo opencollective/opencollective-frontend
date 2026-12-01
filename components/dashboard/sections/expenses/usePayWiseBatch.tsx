@@ -3,6 +3,7 @@ import { create, Mode } from '@transferwise/approve-api-action-helpers';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { addAuthTokenToHeader } from '../../../../lib/api';
+import type { ApiError } from '../../../../lib/errors';
 import { ERROR } from '../../../../lib/errors';
 import { TwoFactorAuthenticationHeader } from '../../../../lib/two-factor-authentication';
 import { useTwoFactorAuthenticationPrompt } from '../../../../lib/two-factor-authentication/TwoFactorAuthenticationContext';
@@ -67,7 +68,10 @@ export function usePayWiseBatch() {
         } catch (e) {
           // Paying a batch goes through the host's payout 2FA: prompt for a code and retry
           const responseBody = await getErrorResponseBody(e);
-          if (e?.response?.status !== 401 || responseBody?.message !== 'Two-factor authentication required') {
+          if (
+            (e as { response?: Response } | undefined)?.response?.status !== 401 ||
+            responseBody?.message !== 'Two-factor authentication required'
+          ) {
             throw e;
           }
 
@@ -93,7 +97,7 @@ export function usePayWiseBatch() {
         });
         return true;
       } catch (e) {
-        if (e?.type === ERROR.TWO_FACTOR_AUTH_CANCELED) {
+        if ((e as ApiError | undefined)?.type === ERROR.TWO_FACTOR_AUTH_CANCELED) {
           return false;
         }
 

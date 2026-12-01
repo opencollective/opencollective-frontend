@@ -246,7 +246,7 @@ class OnboardingModal extends React.Component<OnboardingModalProps, OnboardingMo
         confettiFireworks(5000, { zIndex: 3000 });
       });
     } catch (e) {
-      this.setState({ isSubmitting: false, error: e });
+      this.setState({ isSubmitting: false, error: e as Error });
     }
   };
 

@@ -122,7 +122,7 @@ class UserSecurity extends React.Component<UserSecurityProps, UserSecurityState>
         ),
       });
     } catch (e) {
-      this.setState({ passwordError: e.message, passwordLoading: false });
+      this.setState({ passwordError: (e as Error).message, passwordLoading: false });
     }
   }
 

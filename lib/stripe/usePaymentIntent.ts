@@ -116,8 +116,9 @@ export default function usePaymentIntent({
         }
         setStripe(stripe);
       } catch (e) {
-        if (e.networkError?.name !== 'AbortError') {
-          setError(e);
+        const error = e as Error & { networkError?: Error };
+        if (error.networkError?.name !== 'AbortError') {
+          setError(error);
         }
       } finally {
         if (!abortController.signal.aborted) {

@@ -8,6 +8,7 @@ import Router, { withRouter } from 'next/router';
 import type { IntlShape } from 'react-intl';
 
 import * as auth from '../lib/auth';
+import type { ApiError } from '../lib/errors';
 import { createError, ERROR, formatErrorMessage } from '../lib/errors';
 import { API_V1_CONTEXT } from '../lib/graphql/helpers';
 import { loggedInUserQuery } from '../lib/graphql/v1/queries';
@@ -22,7 +23,7 @@ import { toast } from './ui/useToast';
 
 type UserContextValue = {
   loadingLoggedInUser: boolean;
-  errorLoggedInUser: Error | null;
+  errorLoggedInUser: Error | string | null;
   LoggedInUser: UserClass | null;
   logout: (arg?: { redirect?: string; skipQueryRefetch?: boolean }) => Promise<void>;
   login: (token?: string) => Promise<UserClass | null>;
@@ -58,7 +59,7 @@ type Props = {
 type State = {
   loadingLoggedInUser: boolean;
   LoggedInUser: UserClass | null;
-  errorLoggedInUser: Error | null;
+  errorLoggedInUser: Error | string | null;
 };
 
 class UserProvider extends React.Component<Props, State> {
@@ -151,7 +152,7 @@ class UserProvider extends React.Component<Props, State> {
         return null;
       }
 
-      if (error.message.includes('Two-factor authentication is enabled')) {
+      if ((error as Error).message.includes('Two-factor authentication is enabled')) {
         while (true) {
           try {
             const token = getFromLocalStorage(LOCAL_STORAGE_KEYS.TWO_FACTOR_AUTH_TOKEN);
@@ -195,28 +196,29 @@ class UserProvider extends React.Component<Props, State> {
 
             return LoggedInUser;
           } catch (e) {
-            this.setState({ loadingLoggedInUser: false, errorLoggedInUser: e.message });
+            const apiError = e as ApiError;
+            this.setState({ loadingLoggedInUser: false, errorLoggedInUser: apiError.message });
 
             // Stop loop if user cancelled the prompt
-            if (e.type === 'TWO_FACTOR_AUTH_CANCELED') {
-              throw new Error(formatErrorMessage(intl, e), { cause: e });
+            if (apiError.type === 'TWO_FACTOR_AUTH_CANCELED') {
+              throw new Error(formatErrorMessage(intl, apiError), { cause: e });
             }
 
             // Stop loop if too many requests or token is invalid
             if (
-              e.type === 'too_many_requests' ||
-              (e.type === 'unauthorized' && e.message.includes('Cannot use this token'))
+              apiError.type === 'too_many_requests' ||
+              (apiError.type === 'unauthorized' && apiError.message.includes('Cannot use this token'))
             ) {
-              throw new Error(e.message, { cause: e });
+              throw new Error(apiError.message, { cause: e });
             }
 
             // Otherwise, retry 2fa prompt and show error
-            toast({ variant: 'error', message: e.message });
+            toast({ variant: 'error', message: apiError.message });
           }
         }
       } else {
         // Store the error
-        this.setState({ loadingLoggedInUser: false, errorLoggedInUser: error.message });
+        this.setState({ loadingLoggedInUser: false, errorLoggedInUser: (error as Error).message });
       }
     }
   };
@@ -237,7 +239,7 @@ class UserProvider extends React.Component<Props, State> {
         LoggedInUser,
       });
     } catch (error) {
-      this.setState({ loadingLoggedInUser: false, errorLoggedInUser: error });
+      this.setState({ loadingLoggedInUser: false, errorLoggedInUser: error as Error });
     }
     return true;
   };

@@ -1,7 +1,7 @@
 // This is a quick port of https://github.com/ded/express-limiter to async Redis
 
 function expressLimiter(redisClient) {
-  return function (opts) {
+  return function (this: unknown, opts) {
     let middleware = async function (req, res, next) {
       if (opts.whitelist && opts.whitelist(req)) {
         return next();

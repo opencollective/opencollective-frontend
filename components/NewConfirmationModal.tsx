@@ -119,7 +119,7 @@ const ConfirmationModal = ({
                 await onConfirm(state);
                 handleClose();
               } catch (error) {
-                toast({ variant: 'error', message: error.message });
+                toast({ variant: 'error', message: (error as Error).message });
               } finally {
                 setSubmitting(false);
               }
