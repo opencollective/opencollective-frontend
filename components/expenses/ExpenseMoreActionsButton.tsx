@@ -23,6 +23,7 @@ import { ExpenseStatus, ExpenseType } from '../../lib/graphql/types/v2/graphql';
 import useClipboard from '../../lib/hooks/useClipboard';
 import useKeyboardKey, { H, I } from '../../lib/hooks/useKeyboardKey';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
+import type LoggedInUser from '../../lib/LoggedInUser';
 import { getCollectivePageRoute, getDashboardRoute, getPermalinkUrl } from '../../lib/url-helpers';
 
 import { DashboardContext } from '../dashboard/DashboardContext';
@@ -75,7 +76,18 @@ const Action = styled.button<{ buttonStyle?: string; loading?: boolean }>`
   }
 `;
 
-const getTransactionsUrl = (dashboardAccount, expense) => {
+type AdministeredAccount = Parameters<LoggedInUser['isAdminOfCollective']>[0];
+
+type TransactionsExpense = {
+  legacyId: number;
+  host?: { id?: string; slug?: string };
+  account?: { slug?: string };
+};
+
+const getTransactionsUrl = (
+  dashboardAccount: { id?: string; slug?: string; isHost?: boolean },
+  expense: TransactionsExpense,
+) => {
   if (dashboardAccount?.isHost && expense?.host?.id === dashboardAccount.id) {
     return getDashboardRoute(expense.host, `host-transactions?expenseId=${expense.legacyId}`);
   } else if (dashboardAccount?.slug === expense?.account.slug) {
@@ -84,19 +96,52 @@ const getTransactionsUrl = (dashboardAccount, expense) => {
   return null;
 };
 
-export const shouldShowDuplicateExpenseButton = (LoggedInUser, expense) => {
+type DuplicableExpense = {
+  type?: `${ExpenseType}`;
+  status?: `${ExpenseStatus}`;
+  createdByAccount?: { legacyId?: number };
+  account?: AdministeredAccount;
+  payee?: AdministeredAccount;
+  host?: AdministeredAccount;
+};
+
+export const shouldShowDuplicateExpenseButton = (LoggedInUser: LoggedInUser, expense: DuplicableExpense) => {
   if (!LoggedInUser || !expense) {
     return false;
   }
 
   return (
-    [ExpenseType.INVOICE, ExpenseType.RECEIPT].includes(expense.type) &&
+    ([ExpenseType.INVOICE, ExpenseType.RECEIPT] as string[]).includes(expense.type) &&
     expense.status !== ExpenseStatus.DRAFT &&
     (LoggedInUser.CollectiveId === expense.createdByAccount?.legacyId ||
       LoggedInUser.isAdminOfCollective(expense.account) ||
       LoggedInUser.isAdminOfCollective(expense.payee) ||
       LoggedInUser.isAdminOfCollective(expense.host))
   );
+};
+
+/** The fields read here and by the modals rendered below */
+type MoreActionsExpense = DuplicableExpense &
+  TransactionsExpense &
+  React.ComponentProps<typeof ConfirmProcessExpenseModal>['expense'] & {
+    id: string;
+    publicId?: string;
+    payee?: React.ComponentProps<typeof DownloadLegalDocument>['account'];
+    permissions?: Record<string, boolean>;
+  };
+
+type ExpenseMoreActionsButtonProps = Omit<React.ComponentProps<typeof StyledButton>, 'onError'> & {
+  expense: MoreActionsExpense;
+  onError?: React.ComponentProps<typeof ExpenseInvoiceDownloadHelper>['onError'];
+  isDisabled?: boolean;
+  linkAction?: 'link' | 'copy';
+  onModalToggle?: (isOpen: boolean) => void;
+  onDelete?: React.ComponentProps<typeof ExpenseConfirmDeletion>['onDelete'];
+  onExpenseUpdate?: () => void;
+  isViewingExpenseInHostContext?: boolean;
+  enableKeyboardShortcuts?: boolean;
+  onCloneModalOpenChange?: (isOpen: boolean) => void;
+  hasAttachedInvoiceFile?: boolean;
 };
 
 /**
@@ -115,7 +160,7 @@ const ExpenseMoreActionsButton = ({
   enableKeyboardShortcuts,
   onCloneModalOpenChange,
   ...props
-}) => {
+}: ExpenseMoreActionsButtonProps) => {
   const [processModal, setProcessModal] = React.useState<ConfirmProcessExpenseModalType>();
   const [hasDeleteConfirm, setDeleteConfirm] = React.useState(false);
   const [isExpenseFlowOpen, setIsExpenseFlowOpen] = React.useState(false);
@@ -152,7 +197,7 @@ const ExpenseMoreActionsButton = ({
   });
   const { LoggedInUser } = useLoggedInUser();
 
-  const showDeleteConfirmMoreActions = isOpen => {
+  const showDeleteConfirmMoreActions = (isOpen: boolean) => {
     setDeleteConfirm(isOpen);
     onModalToggle?.(isOpen);
   };
@@ -286,7 +331,7 @@ const ExpenseMoreActionsButton = ({
             )}
             {!props.hasAttachedInvoiceFile &&
               permissions.canSeeInvoiceInfo &&
-              [expenseTypes.INVOICE, expenseTypes.SETTLEMENT, expenseTypes.PLATFORM_BILLING].includes(
+              ([expenseTypes.INVOICE, expenseTypes.SETTLEMENT, expenseTypes.PLATFORM_BILLING] as string[]).includes(
                 expense?.type,
               ) && (
                 <ExpenseInvoiceDownloadHelper expense={expense} collective={expense.account} onError={onError}>
