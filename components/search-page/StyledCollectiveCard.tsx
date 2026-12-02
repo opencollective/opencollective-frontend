@@ -146,8 +146,8 @@ type StyledCollectiveCardProps = {
     type?: string;
     website?: string;
     backgroundImageUrl?: string;
-    parentCollective?: { backgroundImageUrl?: string };
-    parent?: { location?: { country?: string }; backgroundImageUrl?: string };
+    parentCollective?: { slug?: string; backgroundImageUrl?: string };
+    parent?: { slug?: string; location?: { country?: string }; backgroundImageUrl?: string };
     location?: { country?: string };
     settings?: Record<string, unknown>;
     tags?: string[];
