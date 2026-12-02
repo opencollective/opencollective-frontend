@@ -75,12 +75,28 @@ const FileName = styled(P)`
  * To display the preview of a file uploaded on Open Collective.
  * Supports images and PDFs.
  */
+type UploadedFilePreviewProps = Omit<React.ComponentProps<typeof CardContainer>, 'size'> & {
+  isPrivate?: boolean;
+  isLoading?: boolean;
+  isDownloading?: boolean;
+  url?: string;
+  size?: number | number[];
+  maxHeight?: number | string;
+  alt?: string;
+  fileName?: string | null;
+  fileSize?: number | null;
+  fileType?: string;
+  showFileName?: boolean;
+  border?: string;
+  openFileViewer?: (url: string) => void;
+};
+
 const UploadedFilePreview = ({
   isPrivate = false,
   isLoading = false,
   isDownloading = false,
   url,
-  size = 88 as number | number[],
+  size = 88,
   maxHeight = undefined,
   alt = 'Uploaded file preview',
   fileName = undefined,
@@ -90,7 +106,7 @@ const UploadedFilePreview = ({
   border = '1px solid #dcdee0',
   openFileViewer = undefined,
   ...props
-}) => {
+}: UploadedFilePreviewProps) => {
   let content;
   const fileExtension = getFileExtensionFromUrl(url);
   const isText = ['csv', 'txt'].includes(fileExtension) || fileType === 'text/csv' || fileType === 'text/plain';

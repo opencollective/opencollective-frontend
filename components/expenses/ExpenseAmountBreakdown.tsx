@@ -2,6 +2,7 @@ import React from 'react';
 import { round } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import type { Currency } from '../../lib/graphql/types/v2/graphql';
 import { i18nTaxType } from '../../lib/i18n/taxes';
 import { computeExpenseAmounts, getTaxAmount, isTaxRateValid } from './lib/utils';
 
@@ -10,7 +11,19 @@ import FormattedMoneyAmount from '../FormattedMoneyAmount';
 /**
  * Displays the total amount for all the expense items.
  */
-const ExpenseAmountBreakdown = ({ items, currency = undefined, taxes = undefined, expenseTotalAmount = undefined }) => {
+type ExpenseAmountBreakdownProps = {
+  items: Parameters<typeof computeExpenseAmounts>[1];
+  currency?: Currency;
+  taxes?: Array<{ type?: string; rate?: number; isDisabled?: boolean }>;
+  expenseTotalAmount?: number;
+};
+
+const ExpenseAmountBreakdown = ({
+  items,
+  currency = undefined,
+  taxes = undefined,
+  expenseTotalAmount = undefined,
+}: ExpenseAmountBreakdownProps) => {
   const intl = useIntl();
   const { hasTaxes, totalInvoiced, totalAmount } = computeExpenseAmounts(currency, items, taxes);
 

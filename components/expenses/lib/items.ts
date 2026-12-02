@@ -11,7 +11,7 @@ import type { ExpenseItemFormValues } from '../types/FormValues';
  */
 export const getExpenseItemAmountV2FromNewAttrs = (
   attrs,
-  expenseCurrency: string,
+  expenseCurrency: string | undefined,
 ): ExpenseItemFormValues['amountV2'] | undefined => {
   if (attrs['amountV2']) {
     return attrs['amountV2'];

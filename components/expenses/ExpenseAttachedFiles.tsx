@@ -8,7 +8,18 @@ import LocalFilePreview from '../LocalFilePreview';
 import StyledLinkButton from '../StyledLinkButton';
 import UploadedFilePreview from '../UploadedFilePreview';
 
-const ExpenseAttachedFiles = ({ files, onRemove = undefined, openFileViewer = undefined }) => {
+type ExpenseAttachedFilesProps = {
+  /** Uploaded files have a `url`, the others are local ones */
+  files?: Array<{ id?: string; url?: string; name?: string; info?: { size?: number } }>;
+  onRemove?: (index: number) => void;
+  openFileViewer?: (url: string) => void;
+};
+
+const ExpenseAttachedFiles = ({
+  files,
+  onRemove = undefined,
+  openFileViewer = undefined,
+}: ExpenseAttachedFilesProps) => {
   const intl = useIntl();
 
   return (
@@ -27,7 +38,8 @@ const ExpenseAttachedFiles = ({ files, onRemove = undefined, openFileViewer = un
             data-cy="download-expense-invoice-btn"
           />
         ) : (
-          <LocalFilePreview size={88} file={file} />
+          // Without a `url`, it's a local file
+          <LocalFilePreview size={88} file={file as typeof file & File} />
         );
 
         return (

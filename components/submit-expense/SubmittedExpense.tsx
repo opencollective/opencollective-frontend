@@ -41,6 +41,9 @@ export function SubmittedExpense(props: SubmittedExpenseProps) {
   const showTaxFormMsg =
     isFeatureEnabled(expense?.account, 'TAX_FORMS') && includes(expense?.requiredLegalDocuments, 'US_TAX_FORM');
 
+  // The query's result has the fields the summary reads, but not the exact types of the schema
+  type SummaryProps = React.ComponentProps<typeof ExpenseSummary>;
+
   return (
     <div>
       {showTaxFormMsg && <TaxFormMessage expense={expense} refetch={query.refetch} />}
@@ -56,10 +59,10 @@ export function SubmittedExpense(props: SubmittedExpenseProps) {
             canEditTags={false}
             isLoadingLoggedInUser={false}
             showProcessButtons={false}
-            expense={expense}
-            host={expense?.host}
+            expense={expense as typeof expense & SummaryProps['expense']}
+            host={expense?.host as SummaryProps['host']}
             isLoading={!expense}
-            collective={expense?.account}
+            collective={expense?.account as SummaryProps['collective']}
             openedItemId={undefined}
           />
         </div>

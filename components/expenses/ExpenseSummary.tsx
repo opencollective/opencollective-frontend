@@ -6,6 +6,7 @@ import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
 import expenseTypes from '../../lib/constants/expenseTypes';
 import { i18nGraphqlException } from '../../lib/errors';
+import type { Account, Amount, Currency, Expense, Host } from '../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus, ExpenseType } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { cn } from '../../lib/utils';
@@ -46,7 +47,7 @@ import ExpenseSummaryAdditionalInformation from './ExpenseSummaryAdditionalInfor
 import ExpenseTypeTag from './ExpenseTypeTag';
 import ProcessExpenseButtons, { hasProcessButtons } from './ProcessExpenseButtons';
 
-const CreatedByUserLink = ({ account }) => {
+const CreatedByUserLink = ({ account }: { account: SummaryAccount }) => {
   return (
     <LinkCollective collective={account} noTitle>
       <span className="font-medium text-foreground underline hover:text-primary">
@@ -56,17 +57,43 @@ const CreatedByUserLink = ({ account }) => {
   );
 };
 
+type SummaryAccount = React.ComponentProps<typeof AccountHoverCard>['account'];
+
+/** Most children take the generated `Expense`. The expense queries also select some fields under aliases. */
+type SummaryExpense = Expense & {
+  amountInAccountCurrency?: Amount;
+  amountInHostCurrency?: Amount;
+};
+
 const Spacer = () => <Span mx="6px">{'•'}</Span>;
 
-const prepareDraftItems = (items, expenseCurrency) => {
+const prepareDraftItems = (items: Expense['draft']['items'], expenseCurrency: Currency | undefined) => {
   if (!items) {
     return [];
   }
 
-  return items.map(item => {
+  return items.map((item: Expense['items'][number]) => {
     const amountV2 = getExpenseItemAmountV2FromNewAttrs(item, expenseCurrency);
     return { ...item, amountV2 };
   });
+};
+
+type ExpenseSummaryProps = Omit<React.ComponentProps<typeof StyledCard>, 'onClose'> & {
+  expense?: SummaryExpense;
+  collective?: React.ComponentProps<typeof ProcessExpenseButtons>['collective'] & Account & { host?: Host };
+  host?: React.ComponentProps<typeof ProcessExpenseButtons>['host'] & Host;
+  isLoading?: boolean;
+  isLoadingLoggedInUser?: boolean;
+  borderless?: boolean;
+  canEditTags?: boolean;
+  showProcessButtons?: boolean;
+  onClose?: () => void;
+  onDelete?: (expense: { id: string }) => void;
+  drawerActionsContainer?: Element | null;
+  openFileViewer?: (url: string) => void;
+  enableKeyboardShortcuts?: boolean;
+  openedItemId?: string;
+  onCloneModalOpenChange?: (isOpen: boolean) => void;
 };
 
 /**
@@ -90,7 +117,7 @@ const ExpenseSummary = ({
   openedItemId,
   onCloneModalOpenChange = undefined,
   ...props
-}) => {
+}: ExpenseSummaryProps) => {
   const intl = useIntl();
   const { toast } = useToast();
   const isReceipt = expense?.type === expenseTypes.RECEIPT;
@@ -98,17 +125,20 @@ const ExpenseSummary = ({
   const isGrant = expense?.type === expenseTypes.GRANT;
   const isDraft = expense?.status === ExpenseStatus.DRAFT;
   const isPaid = expense?.status === ExpenseStatus.PAID;
-  const existsInAPI = expense && (expense.id || expense.legacyId);
+  const existsInAPI = expense && (expense?.id || expense?.legacyId);
   const createdByAccount =
-    (isDraft ? expense?.requestedByAccount || expense?.createdByAccount : expense?.createdByAccount) || {};
-  const expenseItems =
-    expense?.items?.length > 0 ? expense.items : prepareDraftItems(expense?.draft?.items, expense?.currency);
-  const expenseTaxes = expense?.taxes?.length > 0 ? expense.taxes : expense?.draft?.taxes || [];
+    // An empty object when the account is missing, as when the expense is loading
+    ((isDraft ? expense?.requestedByAccount || expense?.createdByAccount : expense?.createdByAccount) ||
+      {}) as SummaryAccount;
+  const expenseItems = expense?.items?.length
+    ? expense.items
+    : prepareDraftItems(expense?.draft?.items, expense?.currency);
+  const expenseTaxes = expense?.taxes?.length ? expense.taxes : expense?.draft?.taxes || [];
   const isMultiCurrency =
-    expense?.amountInAccountCurrency && expense.amountInAccountCurrency.currency !== expense.currency;
+    expense?.amountInAccountCurrency && expense?.amountInAccountCurrency.currency !== expense?.currency;
   const LoggedInUser = useLoggedInUser().LoggedInUser;
-  const isLoggedInUserExpenseHostAdmin = LoggedInUser?.isHostAdmin(expense?.account);
-  const isLoggedInUserExpenseAdmin = LoggedInUser?.isAdminOfCollective(expense?.account);
+  const isLoggedInUserExpenseHostAdmin = expense?.account && LoggedInUser?.isHostAdmin(expense.account);
+  const isLoggedInUserExpenseAdmin = expense?.account && LoggedInUser?.isAdminOfCollective(expense.account);
   const isViewingExpenseInHostContext = isLoggedInUserExpenseHostAdmin && !isLoggedInUserExpenseAdmin;
   const { canEditTitle, canEditType, canEditItems, canUsePrivateNote, canAttachReceipts } = expense?.permissions || {};
   const invoiceFile = React.useMemo(
@@ -116,7 +146,7 @@ const ExpenseSummary = ({
     [expense?.invoiceFile, expense?.draft?.invoiceFile],
   );
   const attachedFiles = React.useMemo(
-    () => (expense?.attachedFiles?.length ? expense.attachedFiles : (expense?.draft?.attachedFiles ?? [])),
+    () => (expense?.attachedFiles?.length ? expense?.attachedFiles : (expense?.draft?.attachedFiles ?? [])),
     [expense?.attachedFiles, expense?.draft?.attachedFiles],
   );
   const processButtons = (
@@ -128,36 +158,44 @@ const ExpenseSummary = ({
       alignItems={['flex-end', 'center']}
       gridGap={[2, 3]}
     >
-      <ExpenseMoreActionsButton
-        onCloneModalOpenChange={onCloneModalOpenChange}
-        expense={expense}
-        isViewingExpenseInHostContext={isViewingExpenseInHostContext}
-        enableKeyboardShortcuts={enableKeyboardShortcuts}
-        disabled={isLoading}
-        hasAttachedInvoiceFile={Boolean(invoiceFile)}
-        onDelete={() => {
-          onDelete?.(expense);
-          onClose?.();
-        }}
-      />
-      {Boolean(showProcessButtons && existsInAPI && collective && hasProcessButtons(expense?.permissions)) && (
-        <Flex flexWrap="wrap" gridGap={[2, 3]}>
-          <ProcessExpenseButtons
-            expense={expense}
-            isMoreActions
-            isViewingExpenseInHostContext={isViewingExpenseInHostContext}
-            permissions={expense?.permissions}
-            collective={collective}
-            host={host}
-            disabled={isLoading}
-            onDelete={() => {
+      {expense && (
+        <ExpenseMoreActionsButton
+          onCloneModalOpenChange={onCloneModalOpenChange}
+          expense={expense}
+          isViewingExpenseInHostContext={isViewingExpenseInHostContext}
+          enableKeyboardShortcuts={enableKeyboardShortcuts}
+          disabled={isLoading}
+          hasAttachedInvoiceFile={Boolean(invoiceFile)}
+          onDelete={() => {
+            if (expense) {
               onDelete?.(expense);
-              onClose?.();
-            }}
-            enableKeyboardShortcuts={enableKeyboardShortcuts}
-          />
-        </Flex>
+            }
+            onClose?.();
+          }}
+        />
       )}
+      {expense &&
+        collective &&
+        Boolean(showProcessButtons && existsInAPI && hasProcessButtons(expense.permissions)) && (
+          <Flex flexWrap="wrap" gridGap={[2, 3]}>
+            <ProcessExpenseButtons
+              expense={expense}
+              isMoreActions
+              isViewingExpenseInHostContext={isViewingExpenseInHostContext}
+              permissions={expense?.permissions}
+              collective={collective}
+              host={host}
+              disabled={isLoading}
+              onDelete={() => {
+                if (expense) {
+                  onDelete?.(expense);
+                }
+                onClose?.();
+              }}
+              enableKeyboardShortcuts={enableKeyboardShortcuts}
+            />
+          </Flex>
+        )}
     </Flex>
   );
 
@@ -180,10 +218,10 @@ const ExpenseSummary = ({
             {!expense?.description && isLoading ? (
               <LoadingPlaceholder height={32} minWidth={250} />
             ) : (
-              expense.description
+              expense?.description
             )}
           </h4>
-          {canEditTitle && (
+          {expense && canEditTitle && (
             <EditExpenseDialog
               expense={expense}
               field="title"
@@ -197,17 +235,17 @@ const ExpenseSummary = ({
               <ExpenseStatusTag
                 display="block"
                 status={
-                  expense.onHold
+                  expense?.onHold
                     ? 'ON_HOLD'
-                    : expense.type === ExpenseType.PLATFORM_BILLING && expense.status === ExpenseStatus.APPROVED
+                    : expense?.type === ExpenseType.PLATFORM_BILLING && expense?.status === ExpenseStatus.APPROVED
                       ? 'PAYMENT_DUE'
-                      : expense.status
+                      : expense?.status
                 }
                 letterSpacing="0.8px"
                 fontWeight="bold"
                 fontSize="12px"
-                showTaxFormTag={includes(expense.requiredLegalDocuments, 'US_TAX_FORM')}
-                payee={expense.payee}
+                showTaxFormTag={includes(expense?.requiredLegalDocuments, 'US_TAX_FORM')}
+                payee={expense?.payee}
               />
             </Box>
           )}
@@ -215,9 +253,9 @@ const ExpenseSummary = ({
       </Flex>
       {expense?.type && (
         <div className="mb-3 flex items-center gap-1">
-          <ExpenseTypeTag type={expense.type} legacyId={expense.legacyId} isLoading={isLoading} />
+          <ExpenseTypeTag type={expense?.type} legacyId={expense?.legacyId} isLoading={isLoading} />
 
-          {canEditType && (
+          {expense && canEditType && (
             <EditExpenseDialog
               field="type"
               title={intl.formatMessage({ defaultMessage: 'Edit expense type', id: 'expense.editType' })}
@@ -230,15 +268,15 @@ const ExpenseSummary = ({
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-baseline gap-2">
-          {shouldDisplayExpenseCategoryPill(LoggedInUser, expense, collective, collective?.host || host) && (
+          {expense && shouldDisplayExpenseCategoryPill(LoggedInUser, expense, collective, collective?.host || host) && (
             <ExpenseAccountingCategoryPill
               host={host}
-              account={expense.account}
+              account={expense?.account}
               expense={expense}
               canEdit={
-                isFeatureEnabled(host, 'CHART_OF_ACCOUNTS') && Boolean(expense.permissions?.canEditAccountingCategory)
+                isFeatureEnabled(host, 'CHART_OF_ACCOUNTS') && Boolean(expense?.permissions?.canEditAccountingCategory)
               }
-              editPermission={expense.permissions?.editAccountingCategory}
+              editPermission={expense?.permissions?.editAccountingCategory}
               allowNone={!isLoggedInUserExpenseHostAdmin}
               showCodeInSelect={isLoggedInUserExpenseHostAdmin}
             />
@@ -250,7 +288,7 @@ const ExpenseSummary = ({
             expense={expense}
             host={host}
             canEdit={
-              isFeatureEnabled(host, 'CHART_OF_ACCOUNTS') && Boolean(expense.permissions?.canEditAccountingCategory)
+              isFeatureEnabled(host, 'CHART_OF_ACCOUNTS') && Boolean(expense?.permissions?.canEditAccountingCategory)
             }
             label={<FormattedMessage defaultMessage="Paid from" id="jhYP1/" />}
             emptyLabel={<FormattedMessage defaultMessage="Not set" id="p5LNtB" />}
@@ -266,7 +304,7 @@ const ExpenseSummary = ({
               <Avatar collective={createdByAccount} size={24} />
             </LinkCollective>
             <Container ml={2} lineHeight="16px" fontSize="14px" color="black.700" data-cy="expense-author">
-              {isDraft && expense.requestedByAccount ? (
+              {isDraft && expense?.requestedByAccount ? (
                 <FormattedMessage
                   id="Expense.RequestedBy"
                   defaultMessage="Invited by {name}"
@@ -276,7 +314,7 @@ const ExpenseSummary = ({
                         key="name"
                         account={createdByAccount}
                         includeAdminMembership={{
-                          accountSlug: expense.account?.slug,
+                          accountSlug: expense?.account?.slug,
                           hostSlug: host?.slug,
                         }}
                         trigger={
@@ -298,7 +336,7 @@ const ExpenseSummary = ({
                         key="name"
                         account={createdByAccount}
                         includeAdminMembership={{
-                          accountSlug: expense.account?.slug,
+                          accountSlug: expense?.account?.slug,
                           hostSlug: host?.slug,
                         }}
                         trigger={
@@ -311,7 +349,7 @@ const ExpenseSummary = ({
                   }}
                 />
               )}
-              {expense.approvedBy?.length > 0 && (
+              {Boolean(expense?.approvedBy?.length) && (
                 <React.Fragment>
                   <Spacer />
                   <FormattedMessage
@@ -321,14 +359,14 @@ const ExpenseSummary = ({
                       name: (
                         <AccountHoverCard
                           key="name"
-                          account={expense.approvedBy.find(Boolean)}
+                          account={expense?.approvedBy.find(Boolean)}
                           includeAdminMembership={{
-                            accountSlug: expense.account.slug,
+                            accountSlug: expense?.account.slug,
                             hostSlug: host?.slug,
                           }}
                           trigger={
                             <span>
-                              <CreatedByUserLink account={expense.approvedBy.find(Boolean)} />
+                              <CreatedByUserLink account={expense?.approvedBy.find(Boolean)} />
                             </span>
                           }
                         />
@@ -346,18 +384,18 @@ const ExpenseSummary = ({
           <LoadingPlaceholder height={24} width={200} />
         ) : (
           <P fontSize="14px" color="black.700" data-cy="expense-author">
-            <FormattedDate value={expense.createdAt} dateStyle="medium" />
-            {expense.merchantId && (
+            <FormattedDate value={expense?.createdAt} dateStyle="medium" />
+            {expense?.merchantId && (
               <React.Fragment>
                 <Spacer />
                 <FormattedMessage
                   id="Expense.MerchantId"
                   defaultMessage="Merchant ID: {id}"
-                  values={{ id: expense.merchantId }}
+                  values={{ id: expense?.merchantId }}
                 />
               </React.Fragment>
             )}
-            {expense.reference && (
+            {expense?.reference && (
               <React.Fragment>
                 <Spacer />
                 <FormattedMessage
@@ -367,7 +405,7 @@ const ExpenseSummary = ({
                     reference: (
                       <TruncatedTextWithTooltip
                         key="reference"
-                        value={expense.reference}
+                        value={expense?.reference}
                         length={10}
                         truncatePosition="middle"
                       />
@@ -376,18 +414,18 @@ const ExpenseSummary = ({
                 />
               </React.Fragment>
             )}
-            {expense.comments && (
+            {expense?.comments && (
               <React.Fragment>
                 <Spacer />
                 <MessageSquare size="16px" style={{ display: 'inline-block' }} />
                 &nbsp;
-                {expense.comments.totalCount}
+                {expense?.comments.totalCount}
               </React.Fragment>
             )}
           </P>
         )}
       </Flex>
-      {isGrant && expense.longDescription && (
+      {isGrant && expense?.longDescription && (
         <Fragment>
           <Flex alignItems="center" mt={4}>
             <Span fontWeight="bold" fontSize="16px">
@@ -395,7 +433,7 @@ const ExpenseSummary = ({
             </Span>
             <StyledHr flex="1 1" borderColor="black.300" ml={2} />
           </Flex>
-          <P mt={4}>{expense.longDescription}</P>
+          <P mt={4}>{expense?.longDescription}</P>
         </Fragment>
       )}
 
@@ -404,14 +442,14 @@ const ExpenseSummary = ({
           <h3 className="text-lg font-semibold">
             <FormattedMessage defaultMessage="Expense Details" id="+5Kafe" />
           </h3>
-          {canEditItems ? (
+          {expense && canEditItems ? (
             <EditExpenseDialog
               expense={expense}
               dialogContentClassName="sm:max-w-2xl"
               field="expenseDetails"
               title={intl.formatMessage({ defaultMessage: 'Edit expense details', id: 'expense.editDetails' })}
             />
-          ) : canAttachReceipts ? (
+          ) : expense && canAttachReceipts ? (
             <EditExpenseDialog
               expense={expense}
               dialogContentClassName="sm:max-w-2xl"
@@ -440,7 +478,7 @@ const ExpenseSummary = ({
           <LoadingPlaceholder height={68} mb={3} />
         ) : (
           <div data-cy="expense-summary-items">
-            {expenseItems.map((attachment, attachmentIdx) => (
+            {expenseItems.map((attachment: Expense['items'][number], attachmentIdx: number) => (
               <React.Fragment key={attachment.id || attachmentIdx}>
                 <div
                   data-cy="expense-summary-item"
@@ -450,7 +488,7 @@ const ExpenseSummary = ({
                       '-mr-2 -ml-6 rounded-r-lg border-l-blue-500 bg-blue-100 pr-2 pl-6',
                   )}
                 >
-                  {attachment.url && expenseItemsMustHaveFiles(expense.type) && (
+                  {attachment.url && expenseItemsMustHaveFiles(expense?.type) && (
                     <Box mr={3} mb={3} width={['100%', 'auto']}>
                       <UploadedFilePreview
                         url={attachment.url}
@@ -508,7 +546,7 @@ const ExpenseSummary = ({
                             amount={Math.round(
                               attachment.amountV2.valueInCents * attachment.amountV2.exchangeRate.value,
                             )}
-                            currency={expense.currency}
+                            currency={expense?.currency}
                             amountClassName="font-medium text-foreground"
                             precision={2}
                           />
@@ -527,7 +565,7 @@ const ExpenseSummary = ({
                       ) : (
                         <FormattedMoneyAmount
                           amount={attachment.amountV2?.valueInCents || attachment.amount}
-                          currency={attachment.amountV2?.currency || expense.currency}
+                          currency={attachment.amountV2?.currency || expense?.currency}
                           amountClassName="font-medium text-foreground"
                           precision={2}
                         />
@@ -546,10 +584,10 @@ const ExpenseSummary = ({
               <LoadingPlaceholder height={18} width={150} />
             ) : (
               <ExpenseAmountBreakdown
-                currency={expense.currency}
+                currency={expense?.currency}
                 items={expenseItems}
                 taxes={expenseTaxes}
-                expenseTotalAmount={expense.amount}
+                expenseTotalAmount={expense?.amount}
               />
             )}
           </Flex>
@@ -561,25 +599,25 @@ const ExpenseSummary = ({
                   id="4Wdhe4"
                   values={{
                     currency:
-                      isPaid && expense.amountInHostCurrency
-                        ? expense.amountInHostCurrency.currency
-                        : expense.amountInAccountCurrency.currency,
+                      isPaid && expense?.amountInHostCurrency
+                        ? expense?.amountInHostCurrency.currency
+                        : expense?.amountInAccountCurrency.currency,
                   }}
                 />
               </span>
               <span>
                 <AmountWithExchangeRateInfo
                   amount={
-                    isPaid && expense.amountInHostCurrency
-                      ? expense.amountInHostCurrency
-                      : expense.amountInAccountCurrency
+                    isPaid && expense?.amountInHostCurrency
+                      ? expense?.amountInHostCurrency
+                      : expense?.amountInAccountCurrency
                   }
                 />
               </span>
             </div>
           )}
         </Flex>
-        {expense?.type === expenseTypes.INVOICE && expense.permissions?.canSeeInvoiceInfo && (
+        {expense?.type === expenseTypes.INVOICE && expense?.permissions?.canSeeInvoiceInfo && (
           <React.Fragment>
             <Flex my={4} alignItems="center" gridGap={2}>
               {!expense && isLoading ? (
@@ -596,15 +634,15 @@ const ExpenseSummary = ({
             ) : (
               <ExpenseInvoiceDownloadHelper
                 expense={expense}
-                collective={expense.account}
-                onError={e =>
+                collective={expense?.account}
+                onError={(e: Error) =>
                   toast({
                     variant: 'error',
                     message: i18nGraphqlException(intl, e),
                   })
                 }
               >
-                {({ isLoading, downloadInvoice }) => (
+                {({ isLoading, downloadInvoice }: { isLoading: boolean; downloadInvoice: () => void }) => (
                   <Button
                     variant="outline"
                     loading={isLoading}
@@ -674,7 +712,7 @@ const ExpenseSummary = ({
               />
             )}
           </Flex>
-          <HTMLContent content={expense.privateMessage} fontSize="13px" color="black.800" />
+          <HTMLContent content={expense?.privateMessage} fontSize="13px" color="black.800" />
         </Box>
       )}
 
