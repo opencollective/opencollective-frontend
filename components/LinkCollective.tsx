@@ -9,6 +9,31 @@ import { DashboardContext } from './dashboard/DashboardContext';
 import { AccountHoverCard } from './AccountHoverCard';
 import Link from './Link';
 
+/** The account fields read to build the link. Anything fetched with `AccountHoverCardFields` fits. */
+type LinkCollectiveAccount = {
+  id?: string | number;
+  publicId?: string;
+  slug?: string | null;
+  name?: string | null;
+  type?: string | null;
+  isIncognito?: boolean | null;
+  isGuest?: boolean | null;
+  hasPublicProfile?: boolean | null;
+  parent?: { slug?: string } | null;
+  parentCollective?: { slug?: string } | null;
+};
+
+type LinkCollectiveProps = Omit<React.ComponentProps<typeof Link>, 'href' | 'title' | 'children'> & {
+  title?: string;
+  noTitle?: boolean;
+  children?: React.ReactNode;
+  hoverCardProps?: Omit<React.ComponentProps<typeof AccountHoverCard>, 'account' | 'trigger'>;
+  truncateNameLength?: number | null;
+  collective: LinkCollectiveAccount | null | undefined;
+  /** Requires `collective` to have the fields of `AccountHoverCardFields` */
+  withHoverCard?: boolean;
+};
+
 /**
  * Create a `Link` to the collective based on collective type.
  * It properly deals with type `EVENT` and `isIncognito`
@@ -24,10 +49,11 @@ const LinkCollective = ({
   hoverCardProps = undefined,
   truncateNameLength = null,
   ...props
-}) => {
+}: LinkCollectiveProps) => {
   const context = React.useContext(DashboardContext);
   const peoplesDashboardURL = context?.getProfileUrl?.(collective);
-  const formatName = name => (truncateNameLength ? truncate(name, { length: truncateNameLength }) : name);
+  const formatName = (name: string | null | undefined) =>
+    truncateNameLength ? truncate(name ?? undefined, { length: truncateNameLength }) : name;
   const route = peoplesDashboardURL || getCollectivePageRoute(collective);
 
   // We do handle incognito and guest accounts if we have a contextual dashboard profile URL
@@ -52,11 +78,11 @@ const LinkCollective = ({
     }
   }
 
-  const { slug, name } = collective;
+  const { slug, name } = collective || {};
   const link = (
     <Link
       href={route}
-      title={noTitle || withHoverCard ? null : title || name}
+      title={noTitle || withHoverCard ? undefined : title || name || undefined}
       target={target}
       className={cn('hover:underline', className)}
       {...props}
@@ -67,7 +93,12 @@ const LinkCollective = ({
 
   if (withHoverCard) {
     return (
-      <AccountHoverCard {...hoverCardProps} account={collective} trigger={<span className="min-w-0">{link}</span>} />
+      <AccountHoverCard
+        {...hoverCardProps}
+        // Callers that enable the hover card fetch the `AccountHoverCardFields` fragment
+        account={collective as React.ComponentProps<typeof AccountHoverCard>['account']}
+        trigger={<span className="min-w-0">{link}</span>}
+      />
     );
   }
 

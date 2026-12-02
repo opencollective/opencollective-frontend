@@ -188,7 +188,7 @@ const getNotification = (intl, account): React.ComponentProps<typeof Notificatio
 const getProfileUrl = (
   loggedInUser: LoggedInUser,
   contextAccount: DashboardQuery['account'],
-  account: { id: string; slug: string; type: string; publicId?: string },
+  account: { id?: string | number; slug?: string | null; type?: string | null; publicId?: string } | null | undefined,
 ) => {
   if (!contextAccount) {
     return null;

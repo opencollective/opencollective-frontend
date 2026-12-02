@@ -188,12 +188,17 @@ export const getCollectivePageCanonicalURL = account => {
   return getWebsiteUrl() + getCollectivePageRoute(account);
 };
 
-export const getCollectivePageRoute = (account: {
-  slug: string;
-  type?: string;
-  parentCollective?: { slug?: string };
-  parent?: { slug?: string };
-}) => {
+export const getCollectivePageRoute = (
+  account:
+    | {
+        slug?: string | null;
+        type?: string | null;
+        parentCollective?: { slug?: string } | null;
+        parent?: { slug?: string } | null;
+      }
+    | null
+    | undefined,
+) => {
   if (!account || !account.slug || isHiddenAccount(account)) {
     return '';
   } else if (account.type === CollectiveType.EVENT) {

@@ -13,6 +13,7 @@ import { get, pickBy, without } from 'lodash-es';
 import { useRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
 import styled, { createGlobalStyle, css, ThemeProvider } from 'styled-components';
+import type { ColorProps, DisplayProps, FontSizeProps } from 'styled-system';
 import { display } from 'styled-system';
 
 import { expenseSubmissionAllowed, getContributeRoute, isIndividualAccount } from '../../lib/collective';
@@ -159,10 +160,10 @@ const InfosContainer = styled(Container)`
   min-width: 0;
 `;
 
-const CollectiveName = styled(LinkCollective).attrs({
+const CollectiveName = styled(LinkCollective).attrs<FontSizeProps & ColorProps>({
   fontSize: ['16px', '18px'],
   color: 'black.800',
-})`
+})<DisplayProps>`
   ${display}
   letter-spacing: -0.8px;
   margin: 8px;
