@@ -3,6 +3,7 @@ import { FormattedMessage } from 'react-intl';
 import styled, { css } from 'styled-components';
 
 import { DISABLE_ANIMATIONS } from '../../lib/animations';
+import type { Currency } from '../../lib/graphql/types/v2/graphql';
 import useKeyboardKey, { ENTER_KEY, J, K } from '../../lib/hooks/useKeyboardKey';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { PREVIEW_FEATURE_KEYS } from '../../lib/preview-features';
@@ -37,7 +38,45 @@ const FooterLabel = styled.span`
   text-transform: uppercase;
 `;
 
-const ExpensesTotal = ({ collective, host, expenses, expenseFieldForTotalAmount }) => {
+type ExpenseAmountField = 'amountInAccountCurrency' | 'amountInCreatedByAccountCurrency';
+
+type TotalAmount = { valueInCents?: number; currency?: Currency; exchangeRate?: { isApproximate?: boolean } };
+
+/** The fields read by the list itself. The items need more, which the callers' queries select. */
+type ListedExpense = {
+  id: string;
+  legacyId: number;
+  status?: string;
+  amount?: number;
+  host?: object;
+  amountInAccountCurrency?: TotalAmount;
+  amountInCreatedByAccountCurrency?: TotalAmount;
+};
+
+type ExpensesListProps = {
+  collective?: { currency?: Currency };
+  host?: { currency?: Currency };
+  expenses?: ListedExpense[];
+  isLoading?: boolean;
+  nbPlaceholders?: number;
+  isInverted?: boolean;
+  view?: 'public' | 'admin' | 'submitter' | 'submitter-new';
+  onDelete?: (expense: ListedExpense) => void;
+  onProcess?: React.ComponentProps<typeof ExpenseBudgetItem>['onProcess'];
+  expenseFieldForTotalAmount?: ExpenseAmountField;
+  useDrawer?: boolean;
+  setOpenExpenseLegacyId?: (legacyId: number | null, attachmentUrl?: string) => void;
+  openExpenseLegacyId?: number;
+  onDuplicateClick?: React.ComponentProps<typeof SubmittedExpenseListItem>['onDuplicateClick'];
+  displaySummaryFooter?: boolean;
+};
+
+const ExpensesTotal = ({
+  collective,
+  host,
+  expenses,
+  expenseFieldForTotalAmount,
+}: Pick<ExpensesListProps, 'collective' | 'host' | 'expenses' | 'expenseFieldForTotalAmount'>) => {
   const { total, currency, isApproximate } = React.useMemo(() => {
     let isApproximate = false;
     let total = 0;
@@ -78,7 +117,7 @@ const ExpensesList = ({
   openExpenseLegacyId = undefined,
   onDuplicateClick = undefined,
   displaySummaryFooter = true,
-}) => {
+}: ExpensesListProps) => {
   const { LoggedInUser } = useLoggedInUser();
   // Initial values for expense in drawer
   const expenseInDrawer = React.useMemo(() => {
@@ -90,7 +129,7 @@ const ExpensesList = ({
   const hasKeyboardShortcutsEnabled = LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.KEYBOARD_SHORTCUTS);
 
   const [selectedExpenseIndex, setSelectedExpenseIndex] = React.useState<number>();
-  const navigateIndex = dif => event => {
+  const navigateIndex = (dif: number) => (event: KeyboardEvent) => {
     if (hasKeyboardShortcutsEnabled && !openExpenseLegacyId) {
       event.preventDefault();
       let nextIndex = (selectedExpenseIndex ?? -1) + dif;
@@ -160,7 +199,8 @@ const ExpensesList = ({
             >
               {view === 'submitter-new' ? (
                 <SubmittedExpenseListItem
-                  expense={expense}
+                  // The `submitter-new` view's query selects the fields of the page fragment
+                  expense={expense as React.ComponentProps<typeof SubmittedExpenseListItem>['expense']}
                   onDuplicateClick={onDuplicateClick}
                   onClick={() => {
                     setOpenExpenseLegacyId(expense.legacyId);

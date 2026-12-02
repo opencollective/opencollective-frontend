@@ -6,6 +6,7 @@ import { Ban as UnapproveIcon } from '@styled-icons/fa-solid/Ban';
 import { Check as ApproveIcon } from '@styled-icons/fa-solid/Check';
 import { Times as RejectIcon } from '@styled-icons/fa-solid/Times';
 import { pick } from 'lodash-es';
+import type { IntlShape, MessageDescriptor } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 
@@ -14,6 +15,7 @@ import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { collectiveAdminsMustConfirmAccountingCategory } from './lib/accounting-categories';
+import type { ExpenseProcessAction, ProcessExpensePaymentParams } from '@/lib/graphql/types/v2/graphql';
 import { ExpenseStatus } from '@/lib/graphql/types/v2/graphql';
 
 import { ALL_SECTIONS } from '../dashboard/constants';
@@ -56,10 +58,23 @@ const processExpenseButtonsMutation = gql`
 
 export const ButtonLabel = styled.span({ marginLeft: 6 });
 
+type ProcessPermissions = {
+  approve?: { allowed?: boolean; reason?: string; reasonDetails?: Record<string, string | number> };
+  canApprove?: boolean;
+  canUnapprove?: boolean;
+  canReject?: boolean;
+  canPay?: boolean;
+  canMarkAsPaid?: boolean;
+  canMarkAsUnpaid?: boolean;
+  canMarkAsSpam?: boolean;
+  canDelete?: boolean;
+  canUnschedulePayment?: boolean;
+};
+
 /**
  * A small helper to know if expense process buttons should be displayed
  */
-export const hasProcessButtons = permissions => {
+export const hasProcessButtons = (permissions: ProcessPermissions) => {
   if (!permissions) {
     return false;
   }
@@ -84,7 +99,7 @@ const messages = defineMessages({
   },
 });
 
-const getErrorContent = (intl, error, host) => {
+const getErrorContent = (intl: IntlShape, error: Error, host: { slug?: string }) => {
   // TODO: The proper way to check for error types is with error.type, not the message
   const message = error?.message;
   if (message) {
@@ -108,7 +123,17 @@ const getErrorContent = (intl, error, host) => {
   return { message: i18nGraphqlException(intl, error) };
 };
 
-const PermissionButton = ({ icon, label, permission, ...props }) => {
+/** The enum's values, as the buttons pass them */
+type ProcessAction = `${ExpenseProcessAction}`;
+
+type PermissionButtonProps = React.ComponentProps<typeof Button> & {
+  icon: React.ReactNode;
+  label: React.ReactNode;
+  permission: ProcessPermissions['approve'];
+  buttonStyle?: string;
+};
+
+const PermissionButton = ({ icon, label, permission, ...props }: PermissionButtonProps) => {
   const intl = useIntl();
   let button = (
     <Button {...props} disabled={!permission.allowed}>
@@ -116,12 +141,42 @@ const PermissionButton = ({ icon, label, permission, ...props }) => {
       {label}
     </Button>
   );
-  const message = permission.reason && intl.formatMessage(ReasonMessage[permission.reason], permission.reasonDetails);
+  // Widened so that react-intl doesn't expect the values of one specific message
+  const descriptor: MessageDescriptor | undefined = ReasonMessage[permission.reason];
+  const message = permission.reason && intl.formatMessage(descriptor, permission.reasonDetails);
   if (message) {
     button = <StyledTooltip content={message}>{button}</StyledTooltip>;
   }
 
   return button;
+};
+
+type ApproveModalProps = React.ComponentProps<typeof ApproveExpenseModal>;
+
+/** The fields read here and by the buttons and modals rendered below */
+type ProcessedExpense = ApproveModalProps['expense'] &
+  React.ComponentProps<typeof MarkExpenseAsUnpaidButton>['expense'] &
+  React.ComponentProps<typeof ConfirmProcessExpenseModal>['expense'] & {
+    createdByAccount?: { legacyId?: number };
+    securityChecks?: unknown[];
+  };
+
+type ProcessExpenseButtonsProps = {
+  expense: ProcessedExpense;
+  collective: ApproveModalProps['account'] & Parameters<typeof collectiveAdminsMustConfirmAccountingCategory>[0];
+  host: ApproveModalProps['host'] &
+    Parameters<typeof collectiveAdminsMustConfirmAccountingCategory>[1] &
+    Parameters<typeof getExpensePipelineOverviewRefetchQueries>[0] & { slug?: string };
+  permissions: ProcessPermissions;
+  buttonProps?: Record<string, unknown>;
+  onSuccess?: (action: ProcessAction | ConfirmProcessExpenseModalType) => void;
+  enableKeyboardShortcuts?: boolean;
+  onModalToggle?: (isOpen: boolean) => void;
+  onDelete?: (expense: ProcessedExpense) => void;
+  isMoreActions?: boolean;
+  displaySecurityChecks?: boolean;
+  isViewingExpenseInHostContext?: boolean;
+  disabled?: boolean;
 };
 
 /**
@@ -142,7 +197,7 @@ const ProcessExpenseButtons = ({
   displaySecurityChecks = true,
   isViewingExpenseInHostContext = false,
   disabled = undefined,
-}) => {
+}: ProcessExpenseButtonsProps) => {
   const [confirmProcessExpenseAction, setConfirmProcessExpenseAction] =
     React.useState<ConfirmProcessExpenseModalType>();
   const [showApproveExpenseModal, setShowApproveExpenseModal] = React.useState(false);
@@ -200,7 +255,7 @@ const ProcessExpenseButtons = ({
     return () => onModalToggle?.(false);
   }, [confirmProcessExpenseAction, onModalToggle]);
 
-  const triggerAction = async (action, paymentParams = undefined) => {
+  const triggerAction = async (action: ProcessAction, paymentParams?: ProcessExpensePaymentParams) => {
     // Prevent submitting the action if another one is being submitted at the same time
     if (loading) {
       return;
@@ -228,7 +283,7 @@ const ProcessExpenseButtons = ({
         await waitExpenseStatus();
       }
     } catch (e) {
-      toast({ variant: 'error', ...getErrorContent(intl, e, host) });
+      toast({ variant: 'error', ...getErrorContent(intl, e as Error /* Apollo mutations reject with errors */, host) });
       return false;
     }
 
@@ -243,7 +298,7 @@ const ProcessExpenseButtons = ({
     return true;
   };
 
-  const getButtonProps = (action = undefined) => {
+  const getButtonProps = (action?: ProcessAction) => {
     const isSelectedAction = selectedAction === action;
     return {
       ...buttonProps,
