@@ -66,6 +66,22 @@ const Tag = styled(StyledTag).attrs({
   variant: 'rounded-right',
 })``;
 
+type TagsProps = {
+  expense?: { id?: string; legacyId?: number; type?: string; tags?: (string | null)[] } | null;
+  order?: { id?: string; legacyId?: number; tags?: (string | null)[] } | null;
+  limit?: number;
+  getTagProps?: (tag: string) => Record<string, unknown>;
+  children?: (props: {
+    key: string;
+    tag: string;
+    renderedTag: React.ReactElement;
+    props: Record<string, unknown>;
+  }) => React.ReactNode;
+  canEdit?: boolean;
+  suggestedTags?: string[];
+  showUntagged?: boolean;
+};
+
 const Tags = ({
   expense = null,
   order = null,
@@ -75,7 +91,7 @@ const Tags = ({
   canEdit = false,
   suggestedTags = undefined,
   showUntagged = false,
-}) => {
+}: TagsProps) => {
   const intl = useIntl();
   const tagList = expense?.tags || order?.tags;
 

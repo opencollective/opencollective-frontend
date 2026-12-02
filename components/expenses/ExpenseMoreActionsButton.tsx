@@ -19,6 +19,7 @@ import { margin } from 'styled-system';
 
 import expenseTypes from '../../lib/constants/expenseTypes';
 import useProcessExpense from '../../lib/expenses/useProcessExpense';
+import type { ExpensePermissions } from '../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus, ExpenseType } from '../../lib/graphql/types/v2/graphql';
 import useClipboard from '../../lib/hooks/useClipboard';
 import useKeyboardKey, { H, I } from '../../lib/hooks/useKeyboardKey';
@@ -127,7 +128,7 @@ type MoreActionsExpense = DuplicableExpense &
     id: string;
     publicId?: string;
     payee?: React.ComponentProps<typeof DownloadLegalDocument>['account'];
-    permissions?: Record<string, boolean>;
+    permissions?: Partial<ExpensePermissions>;
   };
 
 type ExpenseMoreActionsButtonProps = Omit<React.ComponentProps<typeof StyledButton>, 'onError'> & {

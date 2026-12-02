@@ -317,7 +317,7 @@ const AdditionalAttachmentsSection = React.memo(function AdditionalAttachmentsSe
               size={60}
               url={typeof at === 'string' ? at : at.url}
               border="none"
-              showFileName={typeof at === 'string' ? false : at?.name}
+              showFileName={typeof at === 'string' ? false : Boolean(at?.name)}
               fileName={typeof at === 'string' ? null : at?.name}
               fileSize={typeof at === 'string' ? null : at?.size}
             />

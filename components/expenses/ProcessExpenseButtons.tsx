@@ -59,7 +59,7 @@ const processExpenseButtonsMutation = gql`
 export const ButtonLabel = styled.span({ marginLeft: 6 });
 
 type ProcessPermissions = {
-  approve?: { allowed?: boolean; reason?: string; reasonDetails?: Record<string, string | number> };
+  approve?: { allowed?: boolean; reason?: string | null; reasonDetails?: Record<string, string | number> };
   canApprove?: boolean;
   canUnapprove?: boolean;
   canReject?: boolean;
