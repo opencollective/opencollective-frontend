@@ -191,7 +191,6 @@ const Security = ({ collective }) => {
                       {...inputProps}
                       currency={data.account.currency}
                       type="number"
-                      fontSize="14px"
                       value={values.payoutsTwoFactorAuth.rollingLimit}
                       onChange={value => setFieldValue('payoutsTwoFactorAuth.rollingLimit', value)}
                       min={100}

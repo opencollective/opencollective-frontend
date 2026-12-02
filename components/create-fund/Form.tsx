@@ -178,7 +178,6 @@ class CreateFundForm extends React.Component<CreateFundFormProps> {
                       htmlFor="name"
                       error={touched.name && errors.name}
                       label={intl.formatMessage(messages.nameLabel)}
-                      value={values.name}
                       onChange={handleSlugChange}
                       required
                       mt={4}
@@ -192,7 +191,6 @@ class CreateFundForm extends React.Component<CreateFundFormProps> {
                       htmlFor="slug"
                       error={touched.slug && errors.slug}
                       label={intl.formatMessage(messages.slugLabel)}
-                      value={values.slug}
                       required
                       mt={3}
                       mb={2}
@@ -218,7 +216,6 @@ class CreateFundForm extends React.Component<CreateFundFormProps> {
                       htmlFor="description"
                       error={touched.description && errors.description}
                       label={intl.formatMessage(messages.descriptionLabel)}
-                      value={values.description}
                       required
                       mt={3}
                       mb={2}

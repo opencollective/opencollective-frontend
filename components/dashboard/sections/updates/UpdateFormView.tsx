@@ -439,7 +439,6 @@ const FormBody = ({ update, accountSlug }) => {
                             value={formik.values.makePublicOn ? toIsoDateStr(new Date(formik.values.makePublicOn)) : ''}
                             type="date"
                             width="100%"
-                            maxWidth="40em"
                             min={toIsoDateStr(new Date())}
                           />
                         )}

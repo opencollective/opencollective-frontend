@@ -151,7 +151,7 @@ class CreateProjectForm extends React.Component<CreateProjectFormProps> {
           >
             <Formik validate={validate} initialValues={initialValues} onSubmit={submit} validateOnChange={true}>
               {formik => {
-                const { values, handleSubmit, errors, touched, setFieldValue } = formik;
+                const { handleSubmit, errors, touched, setFieldValue } = formik;
 
                 const handleSlugChange = e => {
                   if (!touched.slug) {
@@ -166,7 +166,6 @@ class CreateProjectForm extends React.Component<CreateProjectFormProps> {
                       htmlFor="name"
                       error={touched.name && errors.name}
                       label={intl.formatMessage(messages.nameLabel)}
-                      value={values.name}
                       onChange={handleSlugChange}
                       required
                       mt={4}
@@ -180,7 +179,6 @@ class CreateProjectForm extends React.Component<CreateProjectFormProps> {
                       htmlFor="slug"
                       error={touched.slug && errors.slug}
                       label={intl.formatMessage(messages.slugLabel)}
-                      value={values.slug}
                       required
                       mt={3}
                       mb={2}
@@ -203,7 +201,6 @@ class CreateProjectForm extends React.Component<CreateProjectFormProps> {
                       htmlFor="description"
                       error={touched.description && errors.description}
                       label={intl.formatMessage(messages.descriptionLabel)}
-                      value={values.description}
                       required
                       mt={3}
                       mb={2}

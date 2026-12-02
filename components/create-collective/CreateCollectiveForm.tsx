@@ -288,7 +288,6 @@ class CreateCollectiveForm extends React.Component<CreateCollectiveFormProps> {
                         htmlFor="collective-slug-input"
                         labelProps={LABEL_STYLES}
                         label={intl.formatMessage(messages.slugLabel)}
-                        value={values.slug}
                         required
                         mt={3}
                         mb={2}
@@ -313,7 +312,6 @@ class CreateCollectiveForm extends React.Component<CreateCollectiveFormProps> {
                         htmlFor="description"
                         labelProps={LABEL_STYLES}
                         label={intl.formatMessage(messages.descriptionLabel)}
-                        value={values.description}
                         required
                         mt={3}
                         mb={2}
@@ -407,7 +405,6 @@ class CreateCollectiveForm extends React.Component<CreateCollectiveFormProps> {
                         htmlFor="location"
                         labelProps={LABEL_STYLES}
                         label={intl.formatMessage(messages.locationLabel)}
-                        value={values.location}
                         required
                         mt={3}
                         mb={2}
@@ -427,7 +424,6 @@ class CreateCollectiveForm extends React.Component<CreateCollectiveFormProps> {
                         htmlFor="tags"
                         labelProps={LABEL_STYLES}
                         label={intl.formatMessage(messages.tagsLabel)}
-                        value={values.tags}
                         required
                         mt={3}
                         mb={2}

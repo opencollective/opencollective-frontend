@@ -351,7 +351,7 @@ const CreateCollectiveMiniForm = ({
   return (
     <Formik validate={validate} initialValues={initialValues} onSubmit={submit} validateOnChange={true}>
       {formik => {
-        const { values, errors, touched, isSubmitting } = formik;
+        const { errors, touched, isSubmitting } = formik;
 
         return (
           <Form data-cy="create-collective-mini-form" className="flex h-full flex-col overflow-y-hidden">
@@ -368,7 +368,6 @@ const CreateCollectiveMiniForm = ({
                       : touched.email && errors.email
                   }
                   mt={3}
-                  value={isOrganization ? get(values, 'members[0].member.email') : values.email}
                 >
                   {inputProps => (
                     <Field
@@ -390,7 +389,6 @@ const CreateCollectiveMiniForm = ({
                   label={formatMessage(msg.adminName)}
                   error={get(touched, 'members[0].member.name') && get(errors, 'members[0].member.name')}
                   mt={3}
-                  value={get(values, 'members[0].member.name')}
                 >
                   {inputProps => (
                     <Field as={StyledInput} {...inputProps} width="100%" placeholder="e.g., Jane Doe, Frank Zappa" />
@@ -404,7 +402,6 @@ const CreateCollectiveMiniForm = ({
                 label={formatMessage(msg.displayName)}
                 error={touched.name && errors.name}
                 mt={3}
-                value={values.name}
               >
                 {inputProps => (
                   <Field
@@ -429,7 +426,6 @@ const CreateCollectiveMiniForm = ({
                   required={false}
                   label={formatMessage(msg.legalName)}
                   mt={3}
-                  value={values.legalName}
                   isPrivate={isUser}
                   hint={
                     <FormattedMessage
@@ -459,7 +455,6 @@ const CreateCollectiveMiniForm = ({
                     required={false}
                     label={formatMessage(msg.contactName)}
                     mt={3}
-                    value={values.vendorInfo?.contact?.name}
                   >
                     {inputProps => (
                       <Field
@@ -478,7 +473,6 @@ const CreateCollectiveMiniForm = ({
                     required={false}
                     label={formatMessage(msg.contactEmail)}
                     mt={3}
-                    value={values.vendorInfo?.contact?.email}
                   >
                     {inputProps => (
                       <Field
@@ -500,7 +494,6 @@ const CreateCollectiveMiniForm = ({
                   label={formatMessage(msg.website)}
                   error={errors.website}
                   mt={3}
-                  value={values.website}
                 >
                   {inputProps => (
                     <Field

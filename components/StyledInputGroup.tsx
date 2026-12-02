@@ -3,7 +3,9 @@ import { themeGet } from '@styled-system/theme-get';
 import { get } from 'lodash-es';
 import { styled } from 'styled-components';
 
+import type { ContainerProps } from './Container';
 import Container from './Container';
+import type { StyledInputProps } from './StyledInput';
 import StyledInput from './StyledInput';
 import { Span } from './Text';
 
@@ -27,7 +29,9 @@ const InputContainer = styled(Container)`
   }
 `;
 
-const getColor = ({ error, success }) => {
+type InputState = { error?: unknown; success?: boolean; focused?: boolean };
+
+const getColor = ({ error, success }: InputState) => {
   if (error) {
     return 'red.300';
   }
@@ -39,7 +43,12 @@ const getColor = ({ error, success }) => {
   return 'black.800';
 };
 
-const getBgColor = ({ error, focused, success, defaultBg = 'black.50' }) => {
+const getBgColor = ({
+  error,
+  focused,
+  success,
+  defaultBg = 'black.50',
+}: InputState & { defaultBg?: ContainerProps['bg'] }) => {
   if (focused) {
     return 'primary.100';
   }
@@ -55,7 +64,7 @@ const getBgColor = ({ error, focused, success, defaultBg = 'black.50' }) => {
   return defaultBg;
 };
 
-const getBorderColor = ({ error, focused, success }) => {
+const getBorderColor = ({ error, focused, success }: InputState) => {
   if (focused) {
     return 'primary.300';
   }
@@ -69,6 +78,18 @@ const getBorderColor = ({ error, focused, success }) => {
   }
 
   return 'black.300';
+};
+
+type StyledInputGroupProps = Omit<StyledInputProps, 'error' | 'maxWidth'> & {
+  append?: React.ReactNode;
+  prepend?: React.ReactNode;
+  /** Any truthy value marks the input as invalid, and values other than `true` are displayed below it */
+  error?: React.ReactNode;
+  maxWidth?: ContainerProps['maxWidth'];
+  containerProps?: ContainerProps;
+  prependProps?: ContainerProps;
+  appendProps?: ContainerProps;
+  innerRef?: React.Ref<HTMLInputElement>;
 };
 
 /**
@@ -89,7 +110,7 @@ const StyledInputGroup = ({
   autoFocus = undefined,
   overflow = undefined,
   ...inputProps
-}) => {
+}: StyledInputGroupProps) => {
   const [focused, setFocus] = useState(false);
   return (
     <React.Fragment>
@@ -130,7 +151,7 @@ const StyledInputGroup = ({
           py="0"
           px={2}
           maxHeight="100%"
-          error={error}
+          error={Boolean(error)}
           minWidth="0"
           width="100%"
           ref={innerRef}

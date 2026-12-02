@@ -102,7 +102,7 @@ const StepProfileLoggedInForm = ({ profiles, onChange, collective, tier, data, s
                     value={profileInfo.name}
                     placeholder="Thomas Anderson"
                     onChange={e => onChange({ stepProfile: { ...data, name: e.target.value } })}
-                    maxLength="255"
+                    maxLength={255}
                   />
                 )}
               </StyledInputField>
@@ -150,7 +150,7 @@ const StepProfileLoggedInForm = ({ profiles, onChange, collective, tier, data, s
                   value={profileInfo.legalName}
                   placeholder={profileInfo.name}
                   onChange={e => onChange({ stepProfile: { ...data, legalName: e.target.value } })}
-                  maxLength="255"
+                  maxLength={255}
                 />
               )}
             </StyledInputField>

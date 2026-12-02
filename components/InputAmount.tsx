@@ -163,6 +163,37 @@ const ConvertedAmountInput = ({
 };
 
 const MAX_VALIDATION_LIMIT = 100000000000;
+
+type InputAmountProps = Omit<
+  React.ComponentProps<typeof InputGroup>,
+  'value' | 'defaultValue' | 'onChange' | 'min' | 'max' | 'prepend' | 'append'
+> & {
+  currency?: string;
+  currencyDisplay?: 'SYMBOL' | 'CODE' | 'FULL';
+  /** In cents */
+  min?: number;
+  /** In cents */
+  max?: number;
+  precision?: number;
+  defaultValue?: number | string;
+  /** In cents */
+  value?: number | null;
+  /** Called with the value in cents, `null` when empty and `NaN` when invalid */
+  onChange?: (value: number | null, event: React.ChangeEvent<HTMLInputElement>) => void;
+  /** Displays an empty input, whatever the value */
+  isEmpty?: boolean;
+  hasCurrencyPicker?: boolean;
+  onCurrencyChange?: React.ComponentProps<typeof CurrencyPicker>['onChange'];
+  availableCurrencies?: React.ComponentProps<typeof CurrencyPicker>['availableCurrencies'];
+  exchangeRate?: ConvertedAmountInputProps['exchangeRate'] & { fromCurrency?: string };
+  loadingExchangeRate?: boolean;
+  onExchangeRateChange?: ConvertedAmountInputProps['onChange'];
+  minFxRate?: number;
+  maxFxRate?: number;
+  /** Displayed after the input */
+  suffix?: React.ReactNode;
+};
+
 /**
  * An input for amount inputs.
  */
@@ -172,7 +203,7 @@ const InputAmount = ({
   name = 'amount',
   min = 0,
   max = MAX_VALIDATION_LIMIT,
-  precision = ZERO_DECIMAL_CURRENCIES.includes(currency) ? 0 : 2,
+  precision = (ZERO_DECIMAL_CURRENCIES as readonly string[]).includes(currency) ? 0 : 2,
   defaultValue = undefined,
   value,
   onBlur = undefined,
@@ -189,7 +220,7 @@ const InputAmount = ({
   className = null,
   suffix = null,
   ...props
-}) => {
+}: InputAmountProps) => {
   const [rawValue, setRawValue] = React.useState(value || defaultValue || '');
   const isControlled = !isUndefined(value);
   const curValue = isControlled ? getValue(value, rawValue, isEmpty) : undefined;

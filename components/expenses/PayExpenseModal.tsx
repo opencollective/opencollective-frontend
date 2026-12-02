@@ -723,7 +723,6 @@ const PayExpenseModal = ({
                       name="clearedAt"
                       type="date"
                       data-cy="clearedAt"
-                      defaultValue={formik.values.clearedAt}
                       onChange={e => formik.setFieldValue('clearedAt', new Date(e.target.value))}
                     />
                   )}

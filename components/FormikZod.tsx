@@ -12,7 +12,7 @@ import { RICH_ERROR_MESSAGES } from '../lib/form-utils';
 /**
  * Attributes that can be set on an input element, inferred from a Zod schema.
  */
-type InputAttributesFromZodSchema = {
+export type InputAttributesFromZodSchema = {
   name?: string;
   required?: boolean;
   defaultValue?: string | number | readonly string[];

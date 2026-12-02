@@ -459,7 +459,6 @@ export default function EditVirtualCardModal({
                   onChange={formik.handleChange}
                   value={formik.values.cardName}
                   disabled={isBusy}
-                  guide={false}
                 />
               )}
             </StyledInputField>
@@ -513,7 +512,6 @@ export default function EditVirtualCardModal({
                         id="limitAmount"
                         error={formik.touched.limitAmount && Boolean(formik.errors.limitAmount)}
                         currency={currency}
-                        prepend={currency}
                         onChange={value => formik.setFieldValue('limitAmount', value)}
                         value={formik.values.limitAmount}
                         disabled={isBusy}

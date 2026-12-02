@@ -1226,7 +1226,6 @@ const AddFundsModalContentWithCollective = ({
                 <P fontSize="12px" lineHeight="18px" color="black.700" mt={2}>
                   {isEdit ? (
                     <Field
-                      type="checkbox"
                       id="add-funds-confirm-checkbox"
                       name="add-funds-confirm-checkbox"
                       required
@@ -1250,7 +1249,6 @@ const AddFundsModalContentWithCollective = ({
                     </Field>
                   ) : (
                     <Field
-                      type="checkbox"
                       id="add-funds-confirm-checkbox"
                       name="add-funds-confirm-checkbox"
                       required

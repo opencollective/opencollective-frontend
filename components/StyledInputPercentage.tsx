@@ -3,7 +3,20 @@ import { clamp as lodashClamp, round } from 'lodash-es';
 
 import StyledInputGroup from './StyledInputGroup';
 
-const StyledInputPercentage = ({ value, onChange, onBlur = null, clamp = true, ...props }) => {
+type StyledInputPercentageProps = Omit<React.ComponentProps<typeof StyledInputGroup>, 'value' | 'onChange'> & {
+  value?: number;
+  onChange: (value: number) => void;
+  /** Whether to keep the value between 0 and 100 */
+  clamp?: boolean;
+};
+
+const StyledInputPercentage = ({
+  value,
+  onChange,
+  onBlur = null,
+  clamp = true,
+  ...props
+}: StyledInputPercentageProps) => {
   return (
     <StyledInputGroup
       append="%"
@@ -20,7 +33,7 @@ const StyledInputPercentage = ({ value, onChange, onBlur = null, clamp = true, .
       onWheel={e => {
         // Prevent changing the value when scrolling on the input
         e.preventDefault();
-        e.target.blur();
+        e.currentTarget.blur();
       }}
       onBlur={e => {
         const roundedValue = round(parseFloat(e.target.value), 2);

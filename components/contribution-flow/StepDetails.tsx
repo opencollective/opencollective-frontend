@@ -167,12 +167,13 @@ const StepDetails = ({ onChange, stepDetails, collective, tier, router, showPlat
                 value={stepDetails?.amount}
                 className="w-full"
                 min={minAmount}
-                currencyDisplay="full"
+                currencyDisplay="FULL"
                 required
                 onChange={(value, event) => {
                   // Increase/Decrease the amount by $0.5 instead of $0.01 when using the arrows
                   // inputEvent.inputType is `insertReplacementText` when the value is changed using the arrows
-                  if (event.nativeEvent.inputType === 'insertReplacementText') {
+                  // Typing in a text input fires an `InputEvent`
+                  if ((event.nativeEvent as InputEvent).inputType === 'insertReplacementText') {
                     const previousValue = stepDetails?.amount;
                     const isTopArrowClicked = value - previousValue === 1;
                     const isBottomArrowClicked = value - previousValue === -1;

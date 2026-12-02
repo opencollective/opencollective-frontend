@@ -42,7 +42,8 @@ type RequestFormValues = {
   agreement: boolean;
   notes?: string;
   purpose?: string;
-  spendingLimitAmount?: { valueInCents?: number; currency?: string };
+  /** In cents */
+  spendingLimitAmount?: number;
   spendingLimitInterval: VirtualCardLimitInterval;
   collective: { id?: number | string; slug?: string; [key: string]: unknown };
 };
@@ -247,7 +248,6 @@ const RequestVirtualCardModal = props => {
                   id="spendingLimitAmount"
                   error={formik.touched.spendingLimitAmount && Boolean(formik.errors.spendingLimitAmount)}
                   currency={currency}
-                  prepend={currency}
                   onChange={value => formik.setFieldValue('spendingLimitAmount', value)}
                   value={formik.values.spendingLimitAmount}
                   disabled={isCreating}

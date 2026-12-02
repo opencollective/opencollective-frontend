@@ -66,10 +66,10 @@ function FieldGroup({ label, help, pre, post, after, button, className, isPrivat
           <StyledInputGroup
             prepend={pre}
             append={post}
-            success={validationState}
+            error={validationState === 'error'}
             onWheel={e => {
               e.preventDefault();
-              e.target.blur();
+              e.currentTarget.blur();
             }}
             {...inputProps}
             key={inputProps.key as React.Key}
@@ -92,10 +92,10 @@ function FieldGroup({ label, help, pre, post, after, button, className, isPrivat
           <StyledInputGroup
             prepend={pre}
             append={post}
-            success={validationState}
+            error={validationState === 'error'}
             onWheel={e => {
               e.preventDefault();
-              e.target.blur();
+              e.currentTarget.blur();
             }}
             {...inputProps}
             key={inputProps.key as React.Key}

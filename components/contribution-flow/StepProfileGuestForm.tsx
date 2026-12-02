@@ -98,7 +98,6 @@ const StepProfileGuestForm = ({ stepDetails, onChange, data, isEmbed, onSignInCl
         label={<FormattedMessage defaultMessage="Your email" id="nONnTw" />}
         labelFontSize="16px"
         labelFontWeight="700"
-        maxLength="254"
         required
         hint={
           !isEmbed && (
@@ -126,6 +125,7 @@ const StepProfileGuestForm = ({ stepDetails, onChange, data, isEmbed, onSignInCl
             {...inputProps}
             value={data?.email || ''}
             placeholder="tanderson@thematrix.com"
+            maxLength={254}
             type="email"
             onChange={dispatchGenericEvent}
           />
@@ -152,7 +152,7 @@ const StepProfileGuestForm = ({ stepDetails, onChange, data, isEmbed, onSignInCl
             data-cy="input-name"
             placeholder="Thomas Anderson"
             onChange={dispatchGenericEvent}
-            maxLength="255"
+            maxLength={255}
           />
         )}
       </StyledInputField>
@@ -201,7 +201,7 @@ const StepProfileGuestForm = ({ stepDetails, onChange, data, isEmbed, onSignInCl
             data-cy="input-legalName"
             placeholder="Thomas A. Anderson"
             onChange={dispatchGenericEvent}
-            maxLength="255"
+            maxLength={255}
           />
         )}
       </StyledInputField>

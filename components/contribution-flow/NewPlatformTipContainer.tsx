@@ -215,7 +215,7 @@ export function NewPlatformTipSelector(
               data-cy="platform-tip-other-amount"
               disabled={!amount}
               currency={currency}
-              currencyDisplay="full"
+              currencyDisplay="FULL"
               onChange={onOtherChange}
               value={value}
               className="w-full text-sm"
