@@ -319,7 +319,11 @@ const Expenses = ({ account, expenses: _expenses, direction }: ExpensesProps) =>
                       showUntagged
                     >
                       {({ key, tag, renderedTag }) => (
-                        <button key={key} onClick={() => queryFilter.setFilter('tag', tag)} data-cy="expense-tags-link">
+                        <button
+                          key={key}
+                          onClick={() => queryFilter.setFilter('tag', [tag])}
+                          data-cy="expense-tags-link"
+                        >
                           {renderedTag}
                         </button>
                       )}
