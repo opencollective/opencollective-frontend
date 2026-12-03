@@ -14,7 +14,7 @@ import { CollectiveType } from '@/lib/constants/collectives';
 import { canUseAsyncExports } from '@/lib/export-requests';
 import type { DashboardQuery } from '@/lib/graphql/types/v2/graphql';
 import type LoggedInUser from '@/lib/LoggedInUser';
-import { getDashboardRoute, getProfileCompletionRoute } from '@/lib/url-helpers';
+import { getDashboardMeRedirect, getDashboardRoute, getProfileCompletionRoute } from '@/lib/url-helpers';
 import { getWhitelabelProps } from '@/lib/whitelabel';
 
 import {
@@ -304,14 +304,14 @@ const DashboardPage = () => {
 
   const { data, loading, error } = useQuery(adminPanelQuery, {
     variables: { slug: activeSlug },
-    skip: !activeSlug || !LoggedInUser || isRootProfile,
+    skip: !activeSlug || !LoggedInUser || isRootProfile || activeSlug === 'me',
   });
   const account = isRootProfile && isRootUser ? ROOT_PROFILE_ACCOUNT : data?.account;
   const selectedSection = section || getDefaultSectionForAccount(account, LoggedInUser);
 
   // Keep track of last visited workspace account and sections
   React.useEffect(() => {
-    if (activeSlug) {
+    if (activeSlug && activeSlug !== 'me') {
       if (LoggedInUser) {
         const membership = LoggedInUser.memberOf.find(val => val.collective.slug === activeSlug);
         setWorkspace({ slug: activeSlug, isHost: membership?.collective.isHost });
@@ -325,9 +325,10 @@ const DashboardPage = () => {
     else if (!slug && activeSlug && LoggedInUser && activeSlug !== LoggedInUser.collective.slug) {
       router.replace(`/dashboard/${activeSlug}`);
     }
-    // If slug is `me` and there is a LoggedInUser, redirect to the user's dashboard
+    // If slug is `me` and there is a LoggedInUser, redirect to the user's dashboard, keeping the section, subpath
+    // and query (emails link to `/dashboard/me/...` because a user's slug can change after they are sent)
     else if (slug === 'me' && LoggedInUser) {
-      router.replace(`/dashboard/${LoggedInUser.collective.slug}${section ? `/${section}` : ''}`);
+      router.replace(getDashboardMeRedirect(router.asPath, LoggedInUser.collective.slug));
     }
   }, [activeSlug, LoggedInUser]);
 
