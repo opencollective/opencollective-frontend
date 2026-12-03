@@ -120,7 +120,14 @@ describe('getDashboardMeRedirect', () => {
     expect(getDashboardMeRedirect('/dashboard/me?foo=bar', 'jane')).toBe('/dashboard/jane?foo=bar');
   });
 
-  it('does not touch slugs that only start with `me`', () => {
-    expect(getDashboardMeRedirect('/dashboard/meow/expenses', 'jane')).toBe('/dashboard/meow/expenses');
+  it('handles the /workspace alias', () => {
+    expect(getDashboardMeRedirect('/workspace/me/outgoing-contributions?status=ACTIVE', 'jane')).toBe(
+      '/dashboard/jane/outgoing-contributions?status=ACTIVE',
+    );
+  });
+
+  it('falls back to the user dashboard for an unexpected path, never to the same URL', () => {
+    expect(getDashboardMeRedirect('/dashboard/meow/expenses', 'jane')).toBe('/dashboard/jane');
+    expect(getDashboardMeRedirect('/other/me', 'jane')).toBe('/dashboard/jane');
   });
 });

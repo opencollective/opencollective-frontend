@@ -341,7 +341,9 @@ const DashboardPage = () => {
 
   const notification = getNotification(intl, account);
   const [expandedSection, setExpandedSection] = React.useState(null);
-  const isLoading = loading || loadingLoggedInUser;
+  // `me` is not an account: wait for the redirect to the user's slug instead of reporting a missing account
+  const isRedirectingFromMe = activeSlug === 'me' && Boolean(LoggedInUser);
+  const isLoading = loading || loadingLoggedInUser || isRedirectingFromMe;
   const blocker = !isLoading && getBlocker(LoggedInUser, account, selectedSection);
   const titleBase = intl.formatMessage({ id: 'Dashboard', defaultMessage: 'Dashboard' });
   const accountIdentifier = account && (account.name || `@${account.slug}`);

@@ -122,10 +122,16 @@ export const mailToURL = (address = '', opts) => {
 };
 
 /**
- * `/dashboard/me/<section>/<subpath>?<query>` → the same URL on the signed-in user's own dashboard.
+ * `/dashboard/me/<section>/<subpath>?<query>` (or the `/workspace/me/...` alias) → the same URL on the signed-in
+ * user's own dashboard.
  */
 export const getDashboardMeRedirect = (asPath: string, userSlug: string): string => {
-  return asPath.replace(/^\/dashboard\/me(?=[/?#]|$)/, `/dashboard/${userSlug}`);
+  const meRoute = /^\/(dashboard|workspace)\/me(?=[/?#]|$)/;
+  if (!meRoute.test(asPath)) {
+    return `/dashboard/${userSlug}`;
+  }
+
+  return asPath.replace(meRoute, `/dashboard/${userSlug}`);
 };
 
 export const getDashboardRoute = (account, section = null, { params }: { params?: URLSearchParams } = {}) => {
