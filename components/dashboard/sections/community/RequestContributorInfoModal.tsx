@@ -120,11 +120,14 @@ export function RequestContributorInfoModal(props: RequestContributorInfoModalPr
       countryFields.some(f => f.name === part.key),
   );
 
+  const isMissingRequiredPart =
+    hasStructuredAddress && addressPartsShown.some(part => isRequiredPart(part.key) && !getPartValue(part.key));
+
   // Preselect what is missing or invalid
   const [fields, setFields] = React.useState<ContributorInfoField[]>(() =>
     [
       !isValidLegalName(account.legalName) && ContributorInfoField.LEGAL_NAME,
-      (!location?.country || !locationHasAddress(location)) && ContributorInfoField.ADDRESS,
+      (!location?.country || !locationHasAddress(location) || isMissingRequiredPart) && ContributorInfoField.ADDRESS,
     ].filter(Boolean),
   );
   const [addressParts, setAddressParts] = React.useState<ContributorInfoAddressField[]>(() =>
