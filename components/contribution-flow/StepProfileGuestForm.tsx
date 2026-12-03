@@ -213,7 +213,8 @@ const StepProfileGuestForm = ({ stepDetails, onChange, data, isEmbed, onSignInCl
             placeholder="Thomas A. Anderson"
             onChange={dispatchGenericEvent}
             maxLength={255}
-            pattern={LEGAL_NAME_PATTERN}
+            // An optional legal name left with only spaces counts as empty
+            pattern={requiredInformation.legalName || data?.legalName?.trim() ? LEGAL_NAME_PATTERN : undefined}
             title={legalNameTitle}
           />
         )}
