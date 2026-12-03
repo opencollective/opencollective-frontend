@@ -1,0 +1,58 @@
+import React from 'react';
+import type { FormikProps } from 'formik';
+
+import { cn } from '../../../../lib/utils';
+
+import StyledInputFormikField from '../../../StyledInputFormikField';
+import { Checkbox } from '../../../ui/Checkbox';
+
+import { HintText } from './HintText';
+
+/**
+ * Foreign tax identifying number (FTIN) input, with the "FTIN not legally required" checkbox
+ * (W-8BEN line 6a/6b, W-8BEN-E line 9b/9c). One of the two must be filled.
+ */
+export const ForeignTaxIdentifyingNumberFields = ({
+  formik,
+  label,
+}: {
+  formik: FormikProps<{ taxpayerIdentificationNumberForeign?: string; ftinNotLegallyRequired?: boolean }>;
+  label: string;
+}) => {
+  const { values, setFieldValue } = formik;
+  return (
+    <React.Fragment>
+      <StyledInputFormikField
+        name="taxpayerIdentificationNumberForeign"
+        label={label}
+        placeholder={values.ftinNotLegallyRequired ? 'Not legally required' : 'The one you use in your country'}
+        required={!values.ftinNotLegallyRequired}
+        disabled={Boolean(values.ftinNotLegallyRequired)}
+      />
+      <StyledInputFormikField name="ftinNotLegallyRequired">
+        {({ field }) => (
+          <div className="flex flex-col gap-1">
+            <label className="cursor-pointer text-sm leading-normal font-normal">
+              <Checkbox
+                className={cn('mr-2 align-text-top', { 'border-red-500': field.error })}
+                name={field.name}
+                checked={Boolean(field.value)}
+                onCheckedChange={checked => {
+                  setFieldValue(field.name, checked === true);
+                  if (checked === true) {
+                    setFieldValue('taxpayerIdentificationNumberForeign', '');
+                  }
+                }}
+              />
+              <div className="inline align-text-bottom">Check if FTIN not legally required</div>
+            </label>
+            <HintText>
+              Only check this box if the jurisdiction of residence does not legally require a foreign tax identifying
+              number (FTIN), including if it does not issue them.
+            </HintText>
+          </div>
+        )}
+      </StyledInputFormikField>
+    </React.Fragment>
+  );
+};
