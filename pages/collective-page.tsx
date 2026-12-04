@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { omit } from 'lodash-es';
 import type { InferGetServerSidePropsType } from 'next';
 import { useRouter } from 'next/router';
 import { useIntl } from 'react-intl';
@@ -93,7 +94,12 @@ export const getServerSideProps = async (context: Context) => {
 
   // Redirect when the URL nests the account under the wrong parent (e.g. /opensource/projects/stf)
   if (isNestedUnderWrongParent(context.query, data.Collective)) {
-    const search = context.req?.url?.split('?')[1];
+    // `context.query` mixes the route params (from the rewrite) with the actual query string: keep only the latter
+    const searchParams = new URLSearchParams();
+    Object.entries(omit(context.query, ['parentCollectiveSlug', 'collectiveType', 'slug'])).forEach(([key, value]) => {
+      [].concat(value).forEach(v => searchParams.append(key, v));
+    });
+    const search = searchParams.toString();
     const destination = getCollectivePageRoute(data.Collective);
     return { redirect: { destination: search ? `${destination}?${search}` : destination, permanent: false } };
   }

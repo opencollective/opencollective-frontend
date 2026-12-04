@@ -1,4 +1,4 @@
-import { find, isEmpty, isUndefined, mapValues, omit, pickBy } from 'lodash-es';
+import { find, isEmpty, isUndefined, mapValues, pickBy } from 'lodash-es';
 
 import type { TaxFormType } from '../components/dashboard/sections/tax-information/common';
 
@@ -284,30 +284,51 @@ export const isNestedUnderWrongParent = (query, account): boolean => {
   );
 };
 
+/**
+ * Returns the query string of a URL (without the leading `?`), minus `parentCollectiveSlug` so that a
+ * stray `?parentCollectiveSlug=` can't make a redirect loop.
+ */
+const getSearchWithoutParent = (url: string): string => {
+  const queryIndex = url.indexOf('?');
+  if (queryIndex === -1) {
+    return '';
+  }
+
+  const searchParams = new URLSearchParams(url.slice(queryIndex + 1));
+  searchParams.delete('parentCollectiveSlug');
+  return searchParams.toString();
+};
+
 export const addParentToURLIfMissing = (router, account, url = '', queryParams = undefined, options = {}) => {
-  if (isNestedUnderWrongParent(router.query, account) && getCollectivePageRoute(account)) {
-    const cleanUrl = url.split('?')[0];
-    const prefix = options?.['prefix'] || '';
-    const pathname = `${prefix}${getCollectivePageRoute(account)}${cleanUrl}`;
-    if (isUndefined(queryParams)) {
-      const search = router.asPath.split('?')[1];
-      router.replace(search ? `${pathname}?${search}` : pathname);
-    } else {
-      router.replace({ pathname, query: queryParams });
-    }
-  } else if (
+  const accountRoute = getCollectivePageRoute(account);
+  if (!accountRoute) {
+    return;
+  }
+
+  const isWrongParent = isNestedUnderWrongParent(router.query, account);
+  const isMissingParent =
     [CollectiveType.EVENT, CollectiveType.PROJECT].includes(account?.type) &&
     !router.query.parentCollectiveSlug &&
-    !(router.query.eventSlug && router.query.collectiveSlug)
-  ) {
-    const cleanUrl = url.split('?')[0];
-    const urlWithParent = getCollectivePageRoute(account) + cleanUrl;
-    const prefix = options?.['prefix'] || '';
-    if (isUndefined(queryParams)) {
-      queryParams = omit(router.query, ['parentCollectiveSlug', 'collectiveSlug', 'eventSlug']);
-    }
+    !(router.query.eventSlug && router.query.collectiveSlug);
 
-    router.push({ pathname: `${prefix}${urlWithParent}`, query: queryParams }, null, { shallow: true });
+  if (!isWrongParent && !isMissingParent) {
+    return;
+  }
+
+  const cleanUrl = url.split('?')[0];
+  const prefix = options?.['prefix'] || '';
+  const pathname = `${prefix}${accountRoute}${cleanUrl}`;
+  const search = isUndefined(queryParams) ? getSearchWithoutParent(router.asPath) : undefined;
+  const target = isUndefined(queryParams)
+    ? search
+      ? `${pathname}?${search}`
+      : pathname
+    : { pathname, query: queryParams };
+  if (isWrongParent) {
+    // Full navigation, so that the page's query (and data) match the corrected URL
+    router.replace(target);
+  } else {
+    router.push(target, undefined, { shallow: true });
   }
 };
 

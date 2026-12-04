@@ -1,4 +1,5 @@
 import {
+  addParentToURLIfMissing,
   getCollectivePageRoute,
   getProfileCompletionRoute,
   isNestedUnderWrongParent,
@@ -129,6 +130,61 @@ describe('isNestedUnderWrongParent', () => {
     expect(isNestedUnderWrongParent({ parentCollectiveSlug: 'opensource' }, { slug: 'docs', type: 'PROJECT' })).toBe(
       false,
     );
+  });
+});
+
+describe('addParentToURLIfMissing', () => {
+  const project = { slug: 'docs', type: 'PROJECT', parent: { slug: 'babel' } };
+  const mockRouter = (query, asPath) => ({ query, asPath, push: jest.fn(), replace: jest.fn() });
+
+  it('replaces a wrong parent, keeping the whole query string', () => {
+    const router = mockRouter(
+      { parentCollectiveSlug: 'opensource', collectiveType: 'projects', collectiveSlug: 'docs', searchTerm: 'why?' },
+      '/opensource/projects/docs/expenses?searchTerm=why?&status=APPROVED',
+    );
+    addParentToURLIfMissing(router, project, '/expenses');
+    expect(router.replace).toHaveBeenCalledWith('/babel/projects/docs/expenses?searchTerm=why%3F&status=APPROVED');
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('sends non-nested accounts to their top-level URL', () => {
+    const router = mockRouter(
+      { parentCollectiveSlug: 'opensource', collectiveType: 'projects', collectiveSlug: 'stf' },
+      '/opensource/projects/stf/transactions',
+    );
+    addParentToURLIfMissing(router, { slug: 'stf', type: 'ORGANIZATION' }, '/transactions');
+    expect(router.replace).toHaveBeenCalledWith('/stf/transactions');
+  });
+
+  it('drops a `parentCollectiveSlug` query param so the redirect cannot loop', () => {
+    const router = mockRouter(
+      { collectiveSlug: 'stf', parentCollectiveSlug: 'x' },
+      '/stf/transactions?parentCollectiveSlug=x',
+    );
+    addParentToURLIfMissing(router, { slug: 'stf', type: 'ORGANIZATION' }, '/transactions');
+    expect(router.replace).toHaveBeenCalledWith('/stf/transactions');
+  });
+
+  it('adds a missing parent with a shallow push, without leaking route params', () => {
+    const router = mockRouter({ collectiveSlug: 'docs', OrderId: '5' }, '/docs/contributions/5?foo=bar');
+    addParentToURLIfMissing(router, project, '/contributions/5');
+    expect(router.push).toHaveBeenCalledWith('/babel/projects/docs/contributions/5?foo=bar', undefined, {
+      shallow: true,
+    });
+  });
+
+  it('does nothing for correct URLs or accounts without a public route', () => {
+    const router = mockRouter(
+      { parentCollectiveSlug: 'babel', collectiveType: 'projects', collectiveSlug: 'docs' },
+      '/babel/projects/docs/transactions',
+    );
+    addParentToURLIfMissing(router, project, '/transactions');
+    const hiddenRouter = mockRouter({ collectiveSlug: 'docs' }, '/docs/contact');
+    addParentToURLIfMissing(hiddenRouter, { ...project, isPrivate: true }, '/contact');
+    [router, hiddenRouter].forEach(r => {
+      expect(r.push).not.toHaveBeenCalled();
+      expect(r.replace).not.toHaveBeenCalled();
+    });
   });
 });
 

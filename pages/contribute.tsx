@@ -64,11 +64,18 @@ class ContributePage extends React.Component<ContributePageProps> {
   }
 
   componentDidMount() {
-    addParentToURLIfMissing(this.props.router, this.props.data?.Collective, `/${this.props.verb}`);
+    this.fixParentInURL();
   }
 
   componentDidUpdate(prevProps: ContributePageProps) {
     if (prevProps.data?.Collective !== this.props.data?.Collective) {
+      this.fixParentInURL();
+    }
+  }
+
+  fixParentInURL() {
+    // There's no nested route for the events/projects lists (e.g. `/:parent/projects/:slug/events`)
+    if (!['events', 'projects'].includes(this.props.verb)) {
       addParentToURLIfMissing(this.props.router, this.props.data?.Collective, `/${this.props.verb}`);
     }
   }
