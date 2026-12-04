@@ -235,7 +235,12 @@ const CommentActions = ({
           type="delete"
           onClose={() => setDeleting(false)}
           continueHandler={async () => {
-            await deleteComment({ variables: { id: comment.id } });
+            try {
+              await deleteComment({ variables: { id: comment.id } });
+            } catch {
+              return; // The error is displayed in the modal through the mutation's `error`
+            }
+
             if (onDelete) {
               await onDelete(comment);
             }

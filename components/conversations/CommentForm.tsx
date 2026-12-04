@@ -140,7 +140,13 @@ const CommentForm = ({
       if (type) {
         comment.type = type;
       }
-      const response = await createComment({ variables: { comment } });
+      let response;
+      try {
+        response = await createComment({ variables: { comment } });
+      } catch {
+        return; // The error is displayed below the form through the mutation's `error`
+      }
+
       setResetValue(response.data.createComment.id);
       if (onSuccess) {
         return onSuccess(response.data.createComment);
