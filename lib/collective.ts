@@ -88,6 +88,18 @@ export const hostIsTaxDeductibleInTheUs = (host): boolean => {
   return get(host, 'settings.taxDeductibleDonations');
 };
 
+/**
+ * Slug fields show `opencollective.com/` as a prefix, so users sometimes type it again or paste a full profile URL.
+ * Removes that prefix to keep only the slug.
+ */
+export const stripPlatformUrlFromSlug = (value: string): string => {
+  if (typeof value !== 'string') {
+    return value;
+  }
+
+  return value.replace(/^\s*(https?:\/\/)?(www\.)?opencollective\.com\//i, '');
+};
+
 export const suggestSlug = (value: string): string => {
   const slugOptions = {
     replacement: '-',
