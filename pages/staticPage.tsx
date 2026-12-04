@@ -1,6 +1,9 @@
 import React from 'react';
 import { get } from 'lodash-es';
 
+import { generateNotFoundError } from '../lib/errors';
+
+import ErrorPage from '../components/ErrorPage';
 import Link from '../components/Link';
 import NewsletterContainer from '../components/NewsletterContainer';
 import Page from '../components/Page';
@@ -22,6 +25,7 @@ type StaticPageProps = {
   LoggedInUser?: unknown;
   data?: unknown;
   query?: unknown;
+  notFound?: boolean;
 };
 
 class StaticPage extends React.Component<StaticPageProps> {
@@ -29,6 +33,14 @@ class StaticPage extends React.Component<StaticPageProps> {
     const { path, pageSlug } = props.query;
 
     const content = getContent(path, pageSlug);
+    if (!content) {
+      // The page is only meant to be reached through the rewrites in `rewrites.ts`, but `/staticPage` can be requested directly
+      if (props.res) {
+        props.res.statusCode = 404;
+      }
+
+      return { path, pageSlug, notFound: true };
+    }
 
     // get the title from the html of the markdown
     // e.g., <h1 id="about-open-collective">About Open Collective</h1> => About Open Collective
@@ -40,6 +52,10 @@ class StaticPage extends React.Component<StaticPageProps> {
 
   render() {
     const { path, pageSlug, title } = this.props;
+    if (this.props.notFound) {
+      return <ErrorPage error={generateNotFoundError()} log={false} />;
+    }
+
     return (
       <Page title={title}>
         <div className="markdown mx-auto mt-10 max-w-(--breakpoint-lg) px-4 py-2 sm:px-6 sm:py-4">
