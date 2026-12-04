@@ -36,7 +36,9 @@ export const proxyGraphqlRequest = async (req: NextApiRequest, res: NextApiRespo
     method: req.method,
     // `pick` widens the header values to `string | string[] | undefined`; `fetch` accepts them as-is.
     headers: pick(req.headers, FORWARDED_HEADERS) as HeadersInit,
-    // Bodies the helper leaves as-is (e.g. a batched array) are still serialized as before.
+    // Bodies the helper leaves as-is are still serialized as before, without the key. For a batched (array) body this
+    // is deliberate: the API does not accept batched requests (Apollo Server's `allowBatchedHttpRequests` is off) and
+    // the frontend does not send them, so there is no request to exempt from rate limiting.
     body: typeof body === 'string' || body === undefined ? body : JSON.stringify(body),
   });
 
