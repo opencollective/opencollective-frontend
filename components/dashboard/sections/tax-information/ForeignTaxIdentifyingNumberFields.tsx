@@ -19,7 +19,7 @@ export const ForeignTaxIdentifyingNumberFields = ({
   formik: FormikProps<{ taxpayerIdentificationNumberForeign?: string; ftinNotLegallyRequired?: boolean }>;
   label: string;
 }) => {
-  const { values, setFieldValue } = formik;
+  const { values } = formik;
   return (
     <React.Fragment>
       <StyledInputFormikField
@@ -39,10 +39,14 @@ export const ForeignTaxIdentifyingNumberFields = ({
                 name={field.name}
                 checked={Boolean(field.value)}
                 onCheckedChange={checked => {
-                  setFieldValue(field.name, checked === true);
-                  if (checked === true) {
-                    setFieldValue('taxpayerIdentificationNumberForeign', '');
-                  }
+                  // Update both fields at once: separate `setFieldValue` calls would each validate
+                  // against stale values, leaving an FTIN error on the (now disabled) input.
+                  const isChecked = checked === true;
+                  formik.setValues({
+                    ...values,
+                    ftinNotLegallyRequired: isChecked,
+                    ...(isChecked ? { taxpayerIdentificationNumberForeign: '' } : {}),
+                  });
                 }}
               />
               <div className="inline align-text-bottom">Check if FTIN not legally required</div>

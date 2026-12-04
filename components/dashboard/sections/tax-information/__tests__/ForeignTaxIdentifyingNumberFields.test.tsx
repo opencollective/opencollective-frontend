@@ -89,6 +89,22 @@ describe('ForeignTaxIdentifyingNumberFields', () => {
     });
   });
 
+  it('clears the FTIN error when the box gets checked after a failed submit', async () => {
+    const { checkbox, submit, onSubmit } = renderFields();
+    submit();
+    const errorMessage = 'Enter your foreign tax identifying number, or check the box below if it is not required';
+    expect(await screen.findByText(errorMessage)).toBeInTheDocument();
+
+    fireEvent.click(checkbox);
+    await waitFor(() => expect(screen.queryByText(errorMessage)).not.toBeInTheDocument());
+    // Let any pending validation settle, then make sure the error did not come back
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(screen.queryByText(errorMessage)).not.toBeInTheDocument();
+
+    submit();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+  });
+
   it('disables the FTIN while the form is submitting', async () => {
     let resolveSubmit: () => void;
     const onSubmit = jest.fn(() => new Promise<void>(resolve => (resolveSubmit = resolve)));
