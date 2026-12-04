@@ -25,6 +25,7 @@ const defaultConfig: BrowserOptions = {
     'ResizeObserver loop completed with undelivered notifications.',
     'globalThis is not defined', // Happens on old browsers, see https://caniuse.com/?search=globalThis
     "Can't find variable: globalThis", // Happens on old browsers, see https://caniuse.com/?search=globalThis
+    /^Invariant: attempted to hard navigate to the same URL/, // Next.js, after a deploy. Handled by `reloadOnFailedSameUrlNavigation`
   ],
   denyUrls: THIRD_PARTY_SCRIPT_URL_PATTERNS,
   tracesSampleRate: process.env.SENTRY_TRACES_SAMPLE_RATE ? parseFloat(process.env.SENTRY_TRACES_SAMPLE_RATE) : 0.01,
