@@ -38,12 +38,15 @@ export default function useSetupIntent({
   const [setupIntent, setSetupIntent] = React.useState<StripeSetupIntent | null>(null);
 
   React.useEffect(() => {
+    let isActive = true; // False once `skip` changes, so a late load failure doesn't overwrite the newer request's state
     async function load() {
       try {
         await loadStripeJs();
       } catch (e) {
-        setError(e as Error);
-        setLoading(false);
+        if (isActive) {
+          setError(e as Error);
+          setLoading(false);
+        }
         return;
       }
 
@@ -91,6 +94,7 @@ export default function useSetupIntent({
     load();
 
     return () => {
+      isActive = false;
       setLoading(false);
       setError(null);
       setSetupIntent(null);
