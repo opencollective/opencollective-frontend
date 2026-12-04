@@ -25,5 +25,12 @@ describe('pages/staticPage', () => {
       const props = await StaticPage.getInitialProps({ query: { pageSlug: 'does-not-exist' } });
       expect(props.notFound).toBe(true);
     });
+
+    it('returns a 404 for slugs matching inherited object properties', async () => {
+      for (const pageSlug of ['constructor', 'toString', '__proto__']) {
+        const props = await StaticPage.getInitialProps({ query: { pageSlug } });
+        expect(props.notFound).toBe(true);
+      }
+    });
   });
 });

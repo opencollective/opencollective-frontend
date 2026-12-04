@@ -33,7 +33,8 @@ class StaticPage extends React.Component<StaticPageProps> {
     const { path, pageSlug } = props.query;
 
     const content = getContent(path, pageSlug);
-    if (!content) {
+    // `typeof` check: slugs like `constructor` resolve to inherited `Object.prototype` properties
+    if (!content || typeof content !== 'string') {
       // The page is only meant to be reached through the rewrites in `rewrites.ts`, but `/staticPage` can be requested directly
       if (props.res) {
         props.res.statusCode = 404;
