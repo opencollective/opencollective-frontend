@@ -274,7 +274,12 @@ class InlineEditField extends Component<InlineEditFieldProps, InlineEditFieldSta
                           ? prepareVariables(values, draft)
                           : { ...pick(values, ['id']), [field]: draft };
 
-                        updateField({ variables }).then(() => this.disableEditor(true));
+                        updateField({ variables })
+                          .then(() => this.disableEditor(true))
+                          .catch(() => {
+                            // The error is displayed above through the `error` returned by `Mutation`. Not catching it
+                            // here would report network errors (e.g. 403/503) as unhandled rejections (OC-FRONTEND-KDH).
+                          });
                       }}
                     >
                       {this.state.uploading ? (

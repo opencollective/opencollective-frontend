@@ -30,9 +30,9 @@ import theme from '../lib/theme';
 import { editCommentMutation } from './conversations/graphql';
 import InlineEditField from './InlineEditField';
 
-const renderField = () =>
+const renderField = ({ mocks = [], prepareVariables = undefined } = {}) =>
   render(
-    <MockedProvider>
+    <MockedProvider mocks={mocks}>
       <IntlProvider locale="en" messages={{}}>
         <ThemeProvider theme={theme}>
           <InlineEditField
@@ -42,7 +42,7 @@ const renderField = () =>
             canEdit
             showEditIcon
             warnIfUnsavedChanges
-            prepareVariables={(values, html) => ({ values: { id: values.id, html } })}
+            prepareVariables={prepareVariables || ((values, html) => ({ values: { id: values.id, html } }))}
           />
         </ThemeProvider>
       </IntlProvider>
@@ -62,5 +62,25 @@ describe('InlineEditField', () => {
     expect(confirmSpy).toHaveBeenCalled();
 
     confirmSpy.mockRestore();
+  });
+
+  it('displays network errors and keeps the editor open, without rejecting', async () => {
+    const unhandledRejection = jest.fn();
+    process.on('unhandledRejection', unhandledRejection);
+    const variables = { comment: { id: '1', html: '<p>Original</p> edited' } };
+    const { container } = renderField({
+      prepareVariables: (values, html) => ({ comment: { id: values.id, html } }),
+      mocks: [{ request: { query: editCommentMutation, variables }, error: new Error('Received status code 403') }],
+    });
+
+    await userEvent.click(container.querySelector('[data-cy="InlineEditField-Trigger-html"]'));
+    await userEvent.type(screen.getByRole('textbox'), ' edited');
+    await userEvent.click(container.querySelector('[data-cy="InlineEditField-Btn-Save"]'));
+
+    expect(await screen.findByText('Received status code 403')).toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toBeInTheDocument();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    process.off('unhandledRejection', unhandledRejection);
+    expect(unhandledRejection).not.toHaveBeenCalled();
   });
 });
