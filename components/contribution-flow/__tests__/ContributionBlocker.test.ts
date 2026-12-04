@@ -1,4 +1,7 @@
+import React from 'react';
+import { render, screen } from '@testing-library/react';
 import { cloneDeep, set } from 'lodash-es';
+import { IntlProvider } from 'react-intl';
 
 import { GQLV2_PAYMENT_METHOD_LEGACY_TYPES } from '../../../lib/constants/payment-methods';
 import { webpackCollective } from '../../../test/mocks/collectives';
@@ -68,5 +71,24 @@ describe('getContributionBlocker', () => {
 
     testPaymentMethod(GQLV2_PAYMENT_METHOD_LEGACY_TYPES.CREDIT_CARD, true);
     testPaymentMethod(GQLV2_PAYMENT_METHOD_LEGACY_TYPES.PAYPAL, true);
+  });
+
+  describe('"Start accepting contributions" link for host admins without payment providers', () => {
+    const hostAdmin = { isHostAdmin: () => true };
+    const renderBlockerContent = account => {
+      const blocker = getContributionBlocker(hostAdmin, set(cloneDeep(account), 'host.supportedPaymentMethods', []));
+      expect(blocker.reason).toBe('NO_PAYMENT_PROVIDER');
+      render(React.createElement(IntlProvider, { locale: 'en' }, blocker.content));
+    };
+
+    it.each(['COLLECTIVE', 'FUND'])('is shown for %s accounts', type => {
+      renderBlockerContent({ ...testAccountData, type });
+      expect(screen.getByText('Start accepting contributions')).toBeInTheDocument();
+    });
+
+    it.each(['ORGANIZATION', 'INDIVIDUAL', 'EVENT', 'PROJECT'])('is hidden for %s accounts', type => {
+      renderBlockerContent({ ...testAccountData, type });
+      expect(screen.queryByText('Start accepting contributions')).not.toBeInTheDocument();
+    });
   });
 });
