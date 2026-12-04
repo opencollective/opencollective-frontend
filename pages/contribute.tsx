@@ -1,6 +1,8 @@
 import React from 'react';
 import { get } from 'lodash-es';
 import memoizeOne from 'memoize-one';
+import type { NextRouter } from 'next/router';
+import { withRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
 import { getCollectivePageMetadata, isHiddenAccount, sortConnectedCollectives, sortProjects } from '../lib/collective';
@@ -11,7 +13,7 @@ import { sortEvents } from '../lib/events';
 import { API_V1_CONTEXT, gqlV1 } from '../lib/graphql/helpers';
 import { ssrGraphQLQuery } from '../lib/graphql/with-ssr-query';
 import { getCollectiveTicketsOrder, sortTickets, sortTiersForCollective } from '../lib/tier-utils';
-import { getCollectivePageRoute } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageRoute } from '../lib/url-helpers';
 import { getWebsiteUrl } from '../lib/utils';
 
 import Body from '../components/Body';
@@ -53,11 +55,29 @@ type ContributePageProps = {
     };
   };
   LoggedInUser?: { isAdminOfCollective?: (account: unknown) => boolean };
+  router: NextRouter;
 };
 
 class ContributePage extends React.Component<ContributePageProps> {
   static getInitialProps({ query: { collectiveSlug, verb } }) {
     return { slug: collectiveSlug, verb };
+  }
+
+  componentDidMount() {
+    this.fixParentInURL();
+  }
+
+  componentDidUpdate(prevProps: ContributePageProps) {
+    if (prevProps.data?.Collective !== this.props.data?.Collective) {
+      this.fixParentInURL();
+    }
+  }
+
+  fixParentInURL() {
+    // There's no nested route for the events/projects lists (e.g. `/:parent/projects/:slug/events`)
+    if (!['events', 'projects'].includes(this.props.verb)) {
+      addParentToURLIfMissing(this.props.router, this.props.data?.Collective, `/${this.props.verb}`);
+    }
   }
 
   getFinancialContributorsWithoutTier = memoizeOne(contributors => {
@@ -478,7 +498,7 @@ const contributePageQuery = gqlV1 /* GraphQL */ `
 const addContributePageData = ssrGraphQLQuery({
   query: contributePageQuery,
   context: API_V1_CONTEXT,
-  getVariablesFromProps: (props: ContributePageProps) => ({
+  getVariablesFromProps: (props: Pick<ContributePageProps, 'slug' | 'verb'>) => ({
     slug: props.slug,
     nbContributorsPerContributeCard: MAX_CONTRIBUTORS_PER_CONTRIBUTE_CARD,
     includeTiers: ['contribute', 'tiers'].includes(props.verb),
@@ -490,4 +510,4 @@ const addContributePageData = ssrGraphQLQuery({
 
 // next.js export
 // ts-unused-exports:disable-next-line
-export default withUser(addContributePageData(ContributePage));
+export default withUser(addContributePageData(withRouter(ContributePage)));

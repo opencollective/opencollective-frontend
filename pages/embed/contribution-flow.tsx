@@ -59,7 +59,8 @@ class EmbedContributionFlowPage extends React.Component<{
     const { router, data } = this.props;
     const account = data?.account;
     const path = router.asPath;
-    const rawPath = path.replace(new RegExp(`^/embed/${account?.slug}/`), '/');
+    // Path after the account, whether or not the URL is nested under a parent (`/embed/:parent/(events|projects)/:slug`)
+    const rawPath = path.replace(new RegExp(`^/embed/(?:[^/]+/(?:events|projects)/)?${account?.slug}/`, 'i'), '/');
     addParentToURLIfMissing(router, account, rawPath, undefined, { prefix: '/embed' });
     this.postMessage('initialized');
     window.addEventListener('resize', this.onResize);

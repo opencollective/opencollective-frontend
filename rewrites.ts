@@ -238,11 +238,11 @@ const REWRITES: Rewrite[] = [
   },
   // Events and Projects using collective page
   {
-    source: '/:parentCollectiveSlug/events/:slug',
+    source: '/:parentCollectiveSlug/:collectiveType(events)/:slug',
     destination: '/collective-page',
   },
   {
-    source: '/:parentCollectiveSlug/projects/:slug',
+    source: '/:parentCollectiveSlug/:collectiveType(projects)/:slug',
     destination: '/collective-page',
   },
   // "Ways to contribute" pages

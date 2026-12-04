@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { useApolloClient } from '@apollo/client';
 import dayjs from 'dayjs';
+import { get } from 'lodash-es';
 import type { InferGetServerSidePropsType } from 'next';
 import { useRouter } from 'next/router';
 import { defineMessages, useIntl } from 'react-intl';
@@ -9,7 +10,7 @@ import { getSSRQueryHelpers } from '../lib/apollo-client';
 import { getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import { generateNotFoundError } from '../lib/errors';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
-import { addParentToURLIfMissing, getCollectivePageCanonicalURL } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
 
 import CollectiveNavbar from '../components/collective-navbar';
 import { NAVBAR_CATEGORIES } from '../components/collective-navbar/constants';
@@ -56,6 +57,8 @@ const expensePageQueryHelper = getSSRQueryHelpers<
   query: expensePageQuery,
   getVariablesFromContext: context => getVariablesFromQuery(context.query),
   getPropsFromContext: context => getPropsFromQuery(context.query),
+  getRedirectFromContext: ({ query }, data) =>
+    getWrongParentRedirect(query, get(data, 'expense.account'), `/expenses/${query.ExpenseId}`, ['ExpenseId']),
 });
 
 // next.js export

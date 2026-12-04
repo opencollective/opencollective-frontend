@@ -1,5 +1,6 @@
 import React from 'react';
 import type { InferGetServerSidePropsType } from 'next';
+import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 import type { z } from 'zod';
@@ -7,7 +8,7 @@ import type { z } from 'zod';
 import { APOLLO_ERROR_PROP_NAME, APOLLO_QUERY_DATA_PROP_NAME, getSSRQueryHelpers } from '../lib/apollo-client';
 import { isHiddenAccount, isIndividualAccount, loggedInUserCanAccessFinancialData } from '../lib/collective';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
-import { getCollectivePageCanonicalURL } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
 import type { TransactionsPageQuery } from '@/lib/graphql/types/v2/graphql';
 import { getSSRVariablesFromQuery } from '@/lib/hooks/useQueryFilter';
 
@@ -53,7 +54,7 @@ const transactionsPageQueryHelper = getSSRQueryHelpers<
     ...getSSRVariablesFromQuery({ query: ctx.query, schema, toVariables, defaultFilterValues }),
     slug: ctx.query.collectiveSlug,
   }),
-
+  getRedirectFromContext: (ctx, data) => getWrongParentRedirect(ctx.query, data.account, '/transactions'),
   skipClientIfSSRThrows404: true,
 });
 
@@ -69,6 +70,11 @@ export default function TransactionsPage(props: InferGetServerSidePropsType<type
   const error = props[APOLLO_ERROR_PROP_NAME];
   const account = data?.account;
   const transactions = data?.transactions;
+  const router = useRouter();
+
+  React.useEffect(() => {
+    addParentToURLIfMissing(router, account, '/transactions');
+  }, [router, account]);
 
   if (!account) {
     return <ErrorPage data={data} error={error || transactionsPageQueryHelper.getSSRErrorFromPageProps(props)} />;

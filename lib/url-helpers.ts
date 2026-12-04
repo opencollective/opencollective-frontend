@@ -1,4 +1,4 @@
-import { find, isEmpty, isUndefined, mapValues, omit, pickBy } from 'lodash-es';
+import { find, isEmpty, isNil, isUndefined, mapValues, omit, pickBy } from 'lodash-es';
 
 import type { TaxFormType } from '../components/dashboard/sections/tax-information/common';
 
@@ -268,20 +268,128 @@ export const isTrustedRedirectURL = (url: URL) => {
   });
 };
 
+const getFirstQueryValue = (value: string | string[] | undefined): string | undefined =>
+  Array.isArray(value) ? value[0] : value;
+
+/**
+ * Returns the parent slug and the account type (`events`/`projects`) that the URL nests the account under, if any.
+ * Supports `/:parentCollectiveSlug/:collectiveType(events|projects)/:slug` and the legacy
+ * `/:collectiveSlug/:verb(events|projects)/:eventSlug` routes.
+ */
+const getParentFromQuery = (query): { parentSlug?: string; type?: string } => {
+  if (query.parentCollectiveSlug) {
+    return {
+      parentSlug: getFirstQueryValue(query.parentCollectiveSlug),
+      type: getFirstQueryValue(query.collectiveType || query.type),
+    };
+  } else if (query.eventSlug && query.collectiveSlug && ['events', 'projects'].includes(query.verb)) {
+    return { parentSlug: getFirstQueryValue(query.collectiveSlug), type: query.verb };
+  } else {
+    return {};
+  }
+};
+
+/**
+ * Returns true if the URL nests the account under a parent (`/:parentCollectiveSlug/(events|projects)/:slug`)
+ * that is not its actual parent, or if the account is not an event/project at all.
+ */
+export const isNestedUnderWrongParent = (query, account): boolean => {
+  const { parentSlug: urlParentSlug, type: urlType } = getParentFromQuery(query);
+  if (!urlParentSlug || !account) {
+    return false;
+  } else if (![CollectiveType.EVENT, CollectiveType.PROJECT].includes(account.type)) {
+    return true;
+  }
+
+  const parent = account.parentCollective || account.parent;
+  const expectedType = account.type === CollectiveType.EVENT ? 'events' : 'projects';
+  return Boolean(
+    (parent?.slug && parent.slug.toLowerCase() !== urlParentSlug.toLowerCase()) ||
+    (urlType && urlType !== expectedType),
+  );
+};
+
+/** Route params that nest an account under its parent, never part of the redirect's query string */
+const NESTED_ROUTE_PARAMS = ['parentCollectiveSlug', 'collectiveType', 'collectiveSlug', 'eventSlug'];
+
+/**
+ * Server-side counterpart of `addParentToURLIfMissing`: returns a (temporary) redirect to `${accountRoute}${subPath}`
+ * when the URL nests the account under the wrong parent.
+ *
+ * @param query `context.query`, which mixes the route params (from the rewrite) with the actual query string
+ * @param routeParams the page's own route params, removed from the query string along with `NESTED_ROUTE_PARAMS`
+ */
+export const getWrongParentRedirect = (
+  query,
+  account,
+  subPath = '',
+  routeParams: string[] = [],
+): { destination: string; permanent: false } | null => {
+  if (!isNestedUnderWrongParent(query, account)) {
+    return null;
+  }
+
+  const accountRoute = getCollectivePageRoute(account);
+  if (!accountRoute) {
+    return null;
+  }
+
+  const searchParams = new URLSearchParams();
+  Object.entries(omit(query, [...NESTED_ROUTE_PARAMS, ...routeParams])).forEach(([key, value]) => {
+    [].concat(value).forEach(v => !isNil(v) && searchParams.append(key, v));
+  });
+
+  const search = searchParams.toString();
+  const pathname = `${accountRoute}${subPath}`;
+  return { destination: search ? `${pathname}?${search}` : pathname, permanent: false };
+};
+
+/**
+ * Splits a URL into its query string (without the leading `?`, minus `parentCollectiveSlug` so that a
+ * stray `?parentCollectiveSlug=` can't make a redirect loop) and its hash (with the leading `#`).
+ */
+const getSearchAndHashWithoutParent = (url: string): { search: string; hash: string } => {
+  const hashIndex = url.indexOf('#');
+  const hash = hashIndex === -1 ? '' : url.slice(hashIndex);
+  const urlWithoutHash = hashIndex === -1 ? url : url.slice(0, hashIndex);
+  const queryIndex = urlWithoutHash.indexOf('?');
+  if (queryIndex === -1) {
+    return { search: '', hash };
+  }
+
+  const searchParams = new URLSearchParams(urlWithoutHash.slice(queryIndex + 1));
+  searchParams.delete('parentCollectiveSlug');
+  return { search: searchParams.toString(), hash };
+};
+
 export const addParentToURLIfMissing = (router, account, url = '', queryParams = undefined, options = {}) => {
-  if (
+  const accountRoute = getCollectivePageRoute(account);
+  if (!accountRoute) {
+    return;
+  }
+
+  const isWrongParent = isNestedUnderWrongParent(router.query, account);
+  const isMissingParent =
     [CollectiveType.EVENT, CollectiveType.PROJECT].includes(account?.type) &&
     !router.query.parentCollectiveSlug &&
-    !(router.query.eventSlug && router.query.collectiveSlug)
-  ) {
-    const cleanUrl = url.split('?')[0];
-    const urlWithParent = getCollectivePageRoute(account) + cleanUrl;
-    const prefix = options?.['prefix'] || '';
-    if (isUndefined(queryParams)) {
-      queryParams = omit(router.query, ['parentCollectiveSlug', 'collectiveSlug', 'eventSlug']);
-    }
+    !(router.query.eventSlug && router.query.collectiveSlug);
 
-    router.push({ pathname: `${prefix}${urlWithParent}`, query: queryParams }, null, { shallow: true });
+  if (!isWrongParent && !isMissingParent) {
+    return;
+  }
+
+  const cleanUrl = url.split('?')[0];
+  const prefix = options?.['prefix'] || '';
+  const pathname = `${prefix}${accountRoute}${cleanUrl}`;
+  const { search, hash } = getSearchAndHashWithoutParent(router.asPath || '');
+  const target = isUndefined(queryParams)
+    ? `${pathname}${search ? `?${search}` : ''}${hash}`
+    : { pathname, query: queryParams, hash };
+  if (isWrongParent) {
+    // Full navigation, so that the page's query (and data) match the corrected URL
+    router.replace(target);
+  } else {
+    router.push(target, undefined, { shallow: true });
   }
 };
 

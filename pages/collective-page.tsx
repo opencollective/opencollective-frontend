@@ -10,7 +10,7 @@ import { getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import { generateNotFoundError } from '../lib/errors';
 import { API_V1_CONTEXT } from '../lib/graphql/helpers';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
-import { addParentToURLIfMissing, getCollectivePageCanonicalURL } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
 import { FEATURES, getFeatureStatus } from '@/lib/allowed-features';
 import { getRequestIntl } from '@/lib/i18n/request';
 import { getWhitelabelRedirection } from '@/lib/whitelabel';
@@ -84,6 +84,14 @@ export const getServerSideProps = async (context: Context) => {
     return {
       notFound: true,
     };
+  }
+
+  // Redirect when the URL nests the account under the wrong parent (e.g. /opensource/projects/stf)
+  // `action`, `mode` and `step` are route params on `/:slug/:action/:mode/:step`, but come from the query string on nested routes
+  const routeParams = context.query.collectiveType ? ['slug'] : ['slug', 'action', 'mode', 'step'];
+  const wrongParentRedirect = getWrongParentRedirect(context.query, data.Collective, '', routeParams);
+  if (wrongParentRedirect) {
+    return { redirect: wrongParentRedirect };
   }
 
   // Deals with whitelabel redirection from and to the platform
