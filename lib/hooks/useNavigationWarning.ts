@@ -2,6 +2,8 @@ import React from 'react';
 import { useRouter } from 'next/router';
 import { useIntl } from 'react-intl';
 
+import { IgnorableError } from '../errors';
+
 type useNavigationWarningOpts = {
   enabled?: boolean;
   confirmationMessage?: any;
@@ -39,8 +41,10 @@ export function useNavigationWarning(opts: useNavigationWarningOpts) {
     function warnOnRouteChangeStart(url, { shallow }) {
       if (opts.enabled && !shallow && !url.startsWith('/signin')) {
         if (!confirm(message)) {
-          router.events.emit('routeChangeError');
-          throw 'abort navigation';
+          router.events.emit('routeChangeError'); // For NProgress to stop the loading indicator
+          // Next.js has no API to cancel a navigation: throwing is the only way. Use an `IgnorableError` so the
+          // resulting unhandled rejection is not reported to Sentry.
+          throw new IgnorableError('Abort page navigation');
         }
       }
     }
