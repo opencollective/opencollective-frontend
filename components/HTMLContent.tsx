@@ -109,8 +109,12 @@ const HTMLContent = styled(
               // Allow some iframes
               if (node.tagName.toLowerCase() === 'iframe') {
                 const src = node.getAttribute('src');
-                const parsedUrl = new URL(src);
-                const hostname = parsedUrl.hostname;
+                let hostname: string;
+                try {
+                  hostname = new URL(src).hostname;
+                } catch {
+                  return null; // Invalid or missing URL (e.g. relative path), drop the iframe
+                }
                 if (['youtube-nocookie.com', 'www.youtube-nocookie.com', 'anchor.fm'].includes(hostname)) {
                   const isYouTube = hostname.includes('youtube');
                   return (
