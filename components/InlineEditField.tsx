@@ -274,7 +274,11 @@ class InlineEditField extends Component<InlineEditFieldProps, InlineEditFieldSta
                           ? prepareVariables(values, draft)
                           : { ...pick(values, ['id']), [field]: draft };
 
-                        updateField({ variables }).then(() => this.disableEditor(true));
+                        updateField({ variables }).then(
+                          () => this.disableEditor(true),
+                          // The error is rendered above (from the mutation's `error`), nothing else to do
+                          () => {},
+                        );
                       }}
                     >
                       {this.state.uploading ? (
