@@ -1,5 +1,5 @@
 import React from 'react';
-import { groupBy, isNil, mapValues, toPairs } from 'lodash-es';
+import { compact, groupBy, isNil, mapValues, toPairs } from 'lodash-es';
 import {
   Banknote,
   Eye,
@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import type { IntlShape } from 'react-intl';
-import { FormattedDate, FormattedMessage } from 'react-intl';
+import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
 import { HOST_FEE_STRUCTURE } from '../../../../lib/constants/host-fee-structure';
 import type {
@@ -29,6 +29,7 @@ import type {
 import { MemberRole } from '../../../../lib/graphql/types/v2/graphql';
 import formatCollectiveType from '../../../../lib/i18n/collective-type';
 import { getDashboardRoute } from '../../../../lib/url-helpers';
+import type { Action } from '@/lib/actions/types';
 import { CollectiveType } from '@/lib/constants/collectives';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 
@@ -43,16 +44,10 @@ import ContactCollectiveModal from '../../../ContactCollectiveModal';
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import type { ColumnDef, TableMeta } from '../../../table/tableFeatures';
 import { Badge } from '../../../ui/Badge';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '../../../ui/DropdownMenu';
 import { TableActionsButton } from '../../../ui/Table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/Tooltip';
 import { DashboardContext } from '../../DashboardContext';
+import { AccountActionsMenu } from '../community/AccountActionsMenu';
 import { HostCreateExpenseModal } from '../expenses/HostCreateExpenseModal';
 
 import AddFundsModal from './AddFundsModal';
@@ -449,14 +444,22 @@ export const MoreActionsMenu = ({
   onEdit,
   onEditSettings,
   openCollectiveDetails,
+  additionalActions = [],
+  mainActionKeys,
 }: {
   collective: NonNullable<CommunityAccountDetailQuery['account']> | NonNullable<HostedCollectiveDetailQuery['account']>;
-  children: React.ReactNode;
+  /** Actions listed along with the hosting ones */
+  additionalActions?: Action[];
+  /** Keys of the actions shown as buttons next to the menu, instead of inside it */
+  mainActionKeys?: string[];
+  /** Replaces the default three dots button */
+  children?: React.ReactNode;
   onEdit?: () => void;
   /** Shows an "Edit" item opening the hosted edit-settings modal (AccountDetails header). */
   onEditSettings?: () => void;
   openCollectiveDetails?: (c: HostedCollectiveFieldsFragment) => void;
 }) => {
+  const intl = useIntl();
   const router = useRouter();
   const { showModal } = useModal();
   const { account } = React.useContext(DashboardContext);
@@ -473,163 +476,123 @@ export const MoreActionsMenu = ({
     adminMembers.length === 0 && LoggedInUser?.isHostAdmin(collective) && !isCollectiveAdmin,
   );
 
+  const isFund = collective.type === CollectiveType.FUND;
+  const actions: Action[] = compact([
+    onEditSettings && {
+      key: 'edit-settings',
+      'data-cy': 'actions-edit-settings',
+      label: intl.formatMessage({ id: 'Edit', defaultMessage: 'Edit' }),
+      Icon: Pencil,
+      onClick: onEditSettings,
+    },
+    openCollectiveDetails && {
+      key: 'view-details',
+      label: intl.formatMessage({ defaultMessage: 'View details', id: 'MnpUD7' }),
+      Icon: Eye,
+      // Only passed by the hosted accounts tables, whose rows are `HostedCollectiveFields`
+      onClick: () => openCollectiveDetails(collective as HostedCollectiveFieldsFragment),
+    },
+    isCollectiveAdmin && {
+      key: 'visit-dashboard',
+      'data-cy': 'actions-visit-dashboard',
+      label: intl.formatMessage({ defaultMessage: 'Visit dashboard', id: 'I7Vl8J' }),
+      Icon: Eye,
+      href: getDashboardRoute(collective),
+    },
+    {
+      key: 'view-transactions',
+      'data-cy': 'actions-view-transactions',
+      label: intl.formatMessage({ defaultMessage: 'View transactions', id: 'DfQJQ6' }),
+      Icon: ReceiptText,
+      onClick: () => router.push(getDashboardRoute(account, `host-transactions?account=${collective.slug}`)),
+    },
+    isFund && {
+      key: 'view-disbursed-grants',
+      'data-cy': 'actions-view-disbursed-grants',
+      label: intl.formatMessage({ defaultMessage: 'View disbursed grants', id: 'P/PQ+i' }),
+      Icon: ReceiptText,
+      onClick: () => router.push(getDashboardRoute(account, `hosted-grants?account=${collective.slug}&status=PAID`)),
+    },
+    isFund && {
+      key: 'view-grant-requests',
+      'data-cy': 'actions-view-grants-requests',
+      label: intl.formatMessage({ defaultMessage: 'View grant requests', id: 'HABa5r' }),
+      Icon: ReceiptText,
+      onClick: () => router.push(getDashboardRoute(account, `hosted-grants?account=${collective.slug}&status=ALL`)),
+    },
+    canInviteAdmin && {
+      key: 'invite-admin',
+      'data-cy': 'invite-admin-btn',
+      label: intl.formatMessage({ defaultMessage: 'Invite admin', id: 'collective.invite.admin' }),
+      Icon: UserPlus,
+      onClick: () => setOpenModal('INVITE_ADMIN'),
+    },
+    {
+      key: 'add-funds',
+      'data-cy': 'actions-add-funds',
+      label: intl.formatMessage({ defaultMessage: 'Add funds', id: 'sx0aSl' }),
+      Icon: Banknote,
+      onClick: () => setOpenModal('ADD_FUNDS'),
+    },
+    isFund && {
+      key: 'create-grant-request',
+      'data-cy': 'actions-create-grant-request',
+      label: intl.formatMessage({ defaultMessage: 'Create grant request', id: 'TnG9DJ' }),
+      Icon: ReceiptText,
+      onClick: () => {
+        showModal(SubmitGrantFlowModal, { account: collective });
+      },
+    },
+    {
+      key: 'add-expense',
+      'data-cy': 'actions-add-expense',
+      label: intl.formatMessage({ defaultMessage: 'Add expense', id: '6/UjBO' }),
+      Icon: Receipt,
+      onClick: () => setOpenModal('ADD_EXPENSE'),
+    },
+    {
+      key: 'add-agreement',
+      'data-cy': 'actions-add-agreement',
+      label: intl.formatMessage({ defaultMessage: 'Add agreement', id: 'aHYj2r' }),
+      Icon: FilePlus2,
+      onClick: () => setOpenModal('ADD_AGREEMENT'),
+    },
+    {
+      key: 'contact',
+      'data-cy': 'actions-contact',
+      label: intl.formatMessage({ id: 'Contact', defaultMessage: 'Contact' }),
+      Icon: Mail,
+      onClick: () => setOpenModal('CONTACT'),
+    },
+    {
+      key: 'freeze',
+      'data-cy': 'actions-freeze',
+      label: collective.isFrozen
+        ? intl.formatMessage(
+            { defaultMessage: 'Unfreeze {collectiveType, select, FUND {fund} other {collective}}', id: '62ZM+e' },
+            { collectiveType: collective.type },
+          )
+        : intl.formatMessage(
+            { defaultMessage: 'Freeze {collectiveType, select, FUND {fund} other {collective}}', id: 'pq79Xh' },
+            { collectiveType: collective.type },
+          ),
+      Icon: collective.isFrozen ? Play : Pause,
+      onClick: () => setOpenModal('FREEZE'),
+    },
+    {
+      key: 'unhost',
+      'data-cy': 'actions-unhost',
+      label: intl.formatMessage({ defaultMessage: 'Unhost', id: '2KTLpo' }),
+      Icon: Unlink,
+      onClick: () => setOpenModal('UNHOST'),
+    },
+  ]);
+
   return (
     <React.Fragment>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-        <DropdownMenuContent className="min-w-[240px]" align="end">
-          {onEditSettings && (
-            <React.Fragment>
-              <DropdownMenuItem className="cursor-pointer" data-cy="actions-edit-settings" onClick={onEditSettings}>
-                <Pencil className="mr-2" size="16" />
-                <FormattedMessage id="Edit" defaultMessage="Edit" />
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </React.Fragment>
-          )}
-          {openCollectiveDetails && (
-            <React.Fragment>
-              <DropdownMenuItem
-                className="cursor-pointer"
-                // Only passed by the hosted accounts tables, whose rows are `HostedCollectiveFields`
-                onClick={() => openCollectiveDetails(collective as HostedCollectiveFieldsFragment)}
-              >
-                <Eye className="mr-2" size="16" />
-                <FormattedMessage defaultMessage="View details" id="MnpUD7" />
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </React.Fragment>
-          )}
-          {isCollectiveAdmin && (
-            <a href={getDashboardRoute(collective)}>
-              <DropdownMenuItem className="cursor-pointer" data-cy="actions-visit-dashboard">
-                <Eye className="mr-2" size="16" />
-                <FormattedMessage defaultMessage="Visit dashboard" id="I7Vl8J" />
-              </DropdownMenuItem>
-            </a>
-          )}
-          <DropdownMenuItem
-            className="cursor-pointer"
-            data-cy="actions-view-transactions"
-            onClick={() => router.push(getDashboardRoute(account, `host-transactions?account=${collective.slug}`))}
-          >
-            <ReceiptText className="mr-2" size="16" />
-            <FormattedMessage defaultMessage="View transactions" id="DfQJQ6" />
-          </DropdownMenuItem>
-          {collective.type === CollectiveType.FUND && (
-            <DropdownMenuItem
-              className="cursor-pointer"
-              data-cy="actions-view-disbursed-grants"
-              onClick={() =>
-                router.push(getDashboardRoute(account, `hosted-grants?account=${collective.slug}&status=PAID`))
-              }
-            >
-              <ReceiptText className="mr-2" size="16" />
-              <FormattedMessage defaultMessage="View disbursed grants" id="P/PQ+i" />
-            </DropdownMenuItem>
-          )}
-          {collective.type === CollectiveType.FUND && (
-            <DropdownMenuItem
-              className="cursor-pointer"
-              data-cy="actions-view-grants-requests"
-              onClick={() =>
-                router.push(getDashboardRoute(account, `hosted-grants?account=${collective.slug}&status=ALL`))
-              }
-            >
-              <ReceiptText className="mr-2" size="16" />
-              <FormattedMessage defaultMessage="View grant requests" id="HABa5r" />
-            </DropdownMenuItem>
-          )}
-          {canInviteAdmin && (
-            <React.Fragment>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="cursor-pointer"
-                data-cy="invite-admin-btn"
-                onClick={() => setOpenModal('INVITE_ADMIN')}
-              >
-                <UserPlus className="mr-2" size="16" />
-                <FormattedMessage defaultMessage="Invite admin" id="collective.invite.admin" />
-              </DropdownMenuItem>
-            </React.Fragment>
-          )}
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className="cursor-pointer"
-            data-cy="actions-add-funds"
-            onClick={() => setOpenModal('ADD_FUNDS')}
-          >
-            <Banknote className="mr-2" size="16" />
-            <FormattedMessage defaultMessage="Add funds" id="sx0aSl" />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          {collective.type === CollectiveType.FUND && (
-            <DropdownMenuItem
-              className="cursor-pointer"
-              data-cy="actions-create-grant-request"
-              onClick={() => {
-                showModal(SubmitGrantFlowModal, { account: collective });
-              }}
-            >
-              <ReceiptText className="mr-2" size="16" />
-              <FormattedMessage defaultMessage="Create grant request" id="TnG9DJ" />
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem
-            className="cursor-pointer"
-            data-cy="actions-add-expense"
-            onClick={() => setOpenModal('ADD_EXPENSE')}
-          >
-            <Receipt className="mr-2" size="16" />
-            <FormattedMessage defaultMessage="Add expense" id="6/UjBO" />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className="cursor-pointer"
-            data-cy="actions-add-agreement"
-            onClick={() => setOpenModal('ADD_AGREEMENT')}
-          >
-            <FilePlus2 className="mr-2" size="16" />
-            <FormattedMessage defaultMessage="Add agreement" id="aHYj2r" />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className="cursor-pointer"
-            data-cy="actions-contact"
-            onClick={() => setOpenModal('CONTACT')}
-          >
-            <Mail className="mr-2" size="16" />
-            <FormattedMessage id="Contact" defaultMessage="Contact" />
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem className="cursor-pointer" data-cy="actions-freeze" onClick={() => setOpenModal('FREEZE')}>
-            {collective.isFrozen ? (
-              <React.Fragment>
-                <Play className="mr-2" size="16" />
-                <FormattedMessage
-                  defaultMessage="Unfreeze {collectiveType, select, FUND {fund} other {collective}}"
-                  id="62ZM+e"
-                  values={{ collectiveType: collective.type }}
-                />
-              </React.Fragment>
-            ) : (
-              <React.Fragment>
-                <Pause className="mr-2" size="16" />
-                <FormattedMessage
-                  defaultMessage="Freeze {collectiveType, select, FUND {fund} other {collective}}"
-                  id="pq79Xh"
-                  values={{ collectiveType: collective.type }}
-                />
-              </React.Fragment>
-            )}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem className="cursor-pointer" data-cy="actions-unhost" onClick={() => setOpenModal('UNHOST')}>
-            <Unlink className="mr-2" size="16" />
-            <FormattedMessage defaultMessage="Unhost" id="2KTLpo" />
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <AccountActionsMenu actions={[...actions, ...additionalActions]} mainActionKeys={mainActionKeys}>
+        {children}
+      </AccountActionsMenu>
       {openModal && (
         <React.Fragment>
           {openModal === 'ADD_FUNDS' && 'host' in collective && (

@@ -21,6 +21,15 @@ export const expensePageQuery = gql`
       id
       ...ExpensePageExpenseFields
       account {
+        hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          isSource
+        }
         fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
           type
           note
@@ -33,6 +42,15 @@ export const expensePageQuery = gql`
         }
       }
       createdByAccount {
+        hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          isSource
+        }
         fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
           type
           note
@@ -47,6 +65,15 @@ export const expensePageQuery = gql`
       payee {
         id
         ...ExpensePayeeFields
+        hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          isSource
+        }
         fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
           type
           note

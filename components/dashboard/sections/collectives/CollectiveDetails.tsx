@@ -958,11 +958,11 @@ const CollectiveDetails = ({
             isHostedCollective &&
             createPortal(
               <div className="flex grow justify-end gap-2">
-                <MoreActionsMenu collective={collective} onEdit={onEdit}>
-                  <Button className="rounded-full" variant="outline">
-                    <FormattedMessage defaultMessage="More Actions" id="A7ugfn" />
-                  </Button>
-                </MoreActionsMenu>
+                <MoreActionsMenu
+                  collective={collective}
+                  onEdit={onEdit}
+                  mainActionKeys={['edit-settings', 'add-funds']}
+                />
               </div>,
               drawerActionsContainer,
             )}

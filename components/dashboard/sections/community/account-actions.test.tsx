@@ -1,0 +1,48 @@
+import React from 'react';
+import { renderHook } from '@testing-library/react';
+
+import { withRequiredProviders } from '../../../../test/providers';
+
+import { useAccountActions } from './account-actions';
+
+// The modal imports an ESM only address library that Jest can't load
+jest.mock('./RequestContributorInfoModal', () => ({ RequestContributorInfoModal: () => null }));
+
+const getKeys = account => {
+  const { result } = renderHook(() => useAccountActions({ hostSlug: 'host' }), {
+    wrapper: ({ children }) => withRequiredProviders(<React.Fragment>{children}</React.Fragment>),
+  });
+  return result.current(account, { url: 'http://localhost/account' }).map(a => `${a.key}:${a.label}`);
+};
+
+const individual = { id: 'acc_1', slug: 'ana', name: 'Ana', type: 'INDIVIDUAL' };
+
+describe('useAccountActions', () => {
+  it('offers all the actions on an individual', () => {
+    expect(getKeys(individual)).toEqual([
+      'fiscal-host-note:Flag account',
+      'host-block:Block',
+      'request-contributor-info:Request information',
+      'view-profile:View Profile',
+      'copy-url:Copy URL',
+    ]);
+  });
+
+  it('offers to unblock the account that was picked', () => {
+    expect(getKeys({ ...individual, hostBlocks: [{ isSource: true }] })).toContain('host-block:Unblock');
+  });
+
+  it('offers no block action on accounts blocked through another, incognito profiles or vendors', () => {
+    for (const account of [
+      { ...individual, hostBlocks: [{ isSource: false }] },
+      { ...individual, isIncognito: true },
+      { ...individual, type: 'VENDOR' },
+    ]) {
+      expect(getKeys(account).join()).not.toContain('host-block');
+    }
+  });
+
+  it('has no profile link for private accounts', () => {
+    expect(getKeys({ ...individual, isPrivate: true }).join()).not.toContain('view-profile');
+  });
+});

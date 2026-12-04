@@ -1,0 +1,240 @@
+import React from 'react';
+import { useMutation } from '@apollo/client';
+import { FormattedMessage, useIntl } from 'react-intl';
+
+import { i18nGraphqlException } from '@/lib/errors';
+import { gql } from '@/lib/graphql/helpers';
+import type { AccountReferenceInput, AccountType } from '@/lib/graphql/types/v2/graphql';
+
+import { Button } from './ui/Button';
+import { Checkbox } from './ui/Checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/Dialog';
+import { Textarea } from './ui/Textarea';
+import { useToast } from './ui/useToast';
+import { HostBlockEffects } from './HostBlockInfo';
+import { type BaseModalProps } from './ModalContext';
+
+export const blockAccountForHostMutation = gql`
+  mutation BlockAccountForHost(
+    $host: AccountReferenceInput!
+    $account: AccountReferenceInput!
+    $reason: String!
+    $dryRun: Boolean
+    $relatedAccounts: [AccountReferenceInput!]
+  ) {
+    blockAccountForHost(
+      host: $host
+      account: $account
+      reason: $reason
+      dryRun: $dryRun
+      relatedAccounts: $relatedAccounts
+    ) {
+      id
+      name
+      slug
+    }
+  }
+`;
+
+export const unblockAccountForHostMutation = gql`
+  mutation UnblockAccountForHost($host: AccountReferenceInput!, $account: AccountReferenceInput!) {
+    unblockAccountForHost(host: $host, account: $account)
+  }
+`;
+
+// A dry run: nothing is changed
+export const previewHostBlockQuery = gql`
+  mutation PreviewHostBlock($host: AccountReferenceInput!, $account: AccountReferenceInput!) {
+    blockAccountForHost(host: $host, account: $account, reason: "", dryRun: true) {
+      id
+      name
+      slug
+    }
+  }
+`;
+
+type HostBlockAccountModalProps = BaseModalProps & {
+  host: AccountReferenceInput;
+  account: { id: string; name?: string | null; type: AccountType | `${AccountType}` };
+  isBlocked: boolean;
+  refetchQueries?: string[];
+};
+
+export function HostBlockAccountModal({
+  host,
+  account,
+  isBlocked,
+  refetchQueries,
+  open,
+  setOpen,
+}: HostBlockAccountModalProps) {
+  const intl = useIntl();
+  const { toast } = useToast();
+  const [reason, setReason] = React.useState('');
+  const [error, setError] = React.useState<string | null>(null);
+  const [uncheckedIds, setUncheckedIds] = React.useState<string[]>([]);
+  const variables = { host, account: { id: account.id } };
+
+  const [preview, { data: previewData, error: previewError }] = useMutation(previewHostBlockQuery);
+  const [block, { loading: isBlocking }] = useMutation(blockAccountForHostMutation, { refetchQueries });
+  const [unblock, { loading: isUnblocking }] = useMutation(unblockAccountForHostMutation, { refetchQueries });
+
+  React.useEffect(() => {
+    if (!isBlocked) {
+      preview({ variables }).catch(() => {}); // Reported through `previewError`
+    }
+  }, []);
+
+  const affected: { id: string; name?: string; slug: string }[] = previewData?.blockAccountForHost ?? [];
+
+  // The picked account is always blocked: only the related ones are listed
+  const related = affected.filter(a => a.id !== account.id);
+
+  const handleConfirm = async () => {
+    setError(null);
+    try {
+      if (isBlocked) {
+        await unblock({ variables });
+      } else {
+        const relatedAccounts = related.filter(a => !uncheckedIds.includes(a.id)).map(a => ({ id: a.id }));
+        await block({
+          variables: { ...variables, reason: reason.trim(), relatedAccounts },
+        });
+      }
+      toast({
+        variant: 'success',
+        message: isBlocked ? (
+          <FormattedMessage defaultMessage="Account unblocked" id="HostBlock.Unblocked" />
+        ) : (
+          <FormattedMessage defaultMessage="Account blocked" id="HostBlock.Blocked" />
+        ),
+      });
+      setOpen(false);
+    } catch (e) {
+      setError(i18nGraphqlException(intl, e));
+    }
+  };
+
+  const errorMessage = error || (previewError && i18nGraphqlException(intl, previewError));
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>
+            {isBlocked ? (
+              <FormattedMessage
+                defaultMessage="Unblock {account}"
+                id="HostBlock.UnblockTitle"
+                values={{ account: account.name }}
+              />
+            ) : (
+              <FormattedMessage
+                defaultMessage="Block {account}"
+                id="HostBlock.BlockTitle"
+                values={{ account: account.name }}
+              />
+            )}
+          </DialogTitle>
+          <DialogDescription>
+            {isBlocked ? (
+              <FormattedMessage
+                defaultMessage="This lifts the block on this account and on the accounts blocked with it."
+                id="HostBlock.UnblockDescription"
+              />
+            ) : (
+              <HostBlockEffects />
+            )}
+          </DialogDescription>
+        </DialogHeader>
+
+        {!isBlocked && (
+          <div className="flex flex-col gap-4 text-sm">
+            {related.length > 0 && (
+              <div data-cy="host-block-related">
+                <p className="font-medium">
+                  <FormattedMessage defaultMessage="Also block related accounts:" id="HostBlock.RelatedAccounts" />
+                </p>
+                <ul className="mt-2 flex flex-col gap-2">
+                  {related.map(a => (
+                    <li key={a.id}>
+                      <label className="flex items-start gap-2">
+                        <Checkbox
+                          className="mt-0.5"
+                          checked={!uncheckedIds.includes(a.id)}
+                          onCheckedChange={checked =>
+                            setUncheckedIds(ids => (checked ? ids.filter(id => id !== a.id) : [...ids, a.id]))
+                          }
+                        />
+                        <span>
+                          {a.name} (@{a.slug})
+                          <span className="block text-xs text-muted-foreground">
+                            {account.type === 'ORGANIZATION' ? (
+                              <FormattedMessage
+                                defaultMessage="Admin of {account}"
+                                id="HostBlock.RelatedAdmin"
+                                values={{ account: account.name }}
+                              />
+                            ) : (
+                              <FormattedMessage
+                                defaultMessage="Organization administered by {account}"
+                                id="HostBlock.RelatedOrganization"
+                                values={{ account: account.name }}
+                              />
+                            )}
+                          </span>
+                        </span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-2 text-muted-foreground">
+                  <FormattedMessage
+                    defaultMessage="Unticked accounts are not blocked, but blocked users still can't act on their behalf."
+                    id="HostBlock.UntickedNotice"
+                  />
+                </p>
+              </div>
+            )}
+            <div className="flex flex-col gap-2">
+              <label htmlFor="host-block-reason" className="font-medium">
+                <FormattedMessage
+                  defaultMessage="Reason (only visible to your fiscal host admins)"
+                  id="HostBlock.Reason"
+                />
+              </label>
+              <Textarea
+                id="host-block-reason"
+                maxLength={1000}
+                value={reason}
+                onChange={e => setReason(e.target.value)}
+              />
+            </div>
+          </div>
+        )}
+
+        {errorMessage && <p className="text-sm text-red-600">{errorMessage}</p>}
+
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            <FormattedMessage defaultMessage="Cancel" id="actions.cancel" />
+          </Button>
+          <Button
+            type="button"
+            variant={isBlocked ? 'default' : 'destructive'}
+            loading={isBlocking || isUnblocking}
+            disabled={!isBlocked && (!reason.trim() || !affected.length)}
+            onClick={handleConfirm}
+            data-cy="confirm-host-block"
+          >
+            {isBlocked ? (
+              <FormattedMessage defaultMessage="Unblock" id="HostBlock.Unblock" />
+            ) : (
+              <FormattedMessage defaultMessage="Block" id="HostBlock.Block" />
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

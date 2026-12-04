@@ -41,6 +41,7 @@ import { CopyID } from '@/components/CopyId';
 import { DashboardContentCard } from '@/components/dashboard/DashboardContentCard';
 import { FiscalHostNoteBlock } from '@/components/FiscalHostNoteBadge';
 import FormattedMoneyAmount from '@/components/FormattedMoneyAmount';
+import { HostBlockSummary } from '@/components/HostBlockInfo';
 import I18nCollectiveTags from '@/components/I18nCollectiveTags';
 import LinkCollective from '@/components/LinkCollective';
 import LocationAddress from '@/components/LocationAddress';
@@ -930,6 +931,9 @@ export const Overview = ({
 
   return (
     <div className="flex flex-col gap-4">
+      {account && 'hostBlocks' in account && account.hostBlocks?.[0] && (
+        <HostBlockSummary block={account.hostBlocks[0]} showEffects />
+      )}
       {account?.fiscalHostNote && <FiscalHostNoteBlock note={account.fiscalHostNote} />}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {isHostedAccount ? (

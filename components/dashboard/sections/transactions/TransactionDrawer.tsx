@@ -125,6 +125,15 @@ const transactionQuery = gql`
             slug
           }
         }
+        hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          isSource
+        }
         fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
           type
           note
@@ -168,6 +177,15 @@ const transactionQuery = gql`
         imageUrl
         isIncognito
         type
+        hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          isSource
+        }
         fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
           type
           note

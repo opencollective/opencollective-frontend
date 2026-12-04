@@ -71,6 +71,15 @@ export const hostApplicationFieldsFragment = gql`
             imageUrl
             ...AccountHoverCardFields
             emails
+            hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+              reason
+              createdAt
+              createdBy {
+                id
+                name
+              }
+              isSource
+            }
             fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
               type
               note
@@ -365,6 +374,25 @@ export const hostedCollectiveFieldsFragment = gql`
         id
         emails
         ...AccountHoverCardFields
+        hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          isSource
+        }
+        fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          type
+          note
+          updatedAt
+          updatedBy {
+            id
+            name
+            slug
+          }
+        }
       }
     }
     members(role: [ADMIN]) {
@@ -375,6 +403,15 @@ export const hostedCollectiveFieldsFragment = gql`
           id
           ...AccountHoverCardFields
           emails
+          hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
             type
             note
@@ -495,6 +532,15 @@ export const hostedCollectivesQuery = gql`
         nodes {
           id
           unhostedAt(host: { slug: $hostSlug })
+          hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
             type
             note
@@ -518,6 +564,15 @@ export const hostedCollectiveDetailQuery = gql`
   query HostedCollectiveDetail($id: String!, $hostSlug: String, $includeFiscalHostNote: Boolean! = false) {
     account(id: $id) {
       id
+      hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+        reason
+        createdAt
+        createdBy {
+          id
+          name
+        }
+        isSource
+      }
       fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
         type
         note

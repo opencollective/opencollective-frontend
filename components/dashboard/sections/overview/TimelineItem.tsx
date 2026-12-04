@@ -33,7 +33,7 @@ const ActivityContent = ({
   contentKey,
 }: {
   activity?: TimelineActivity;
-  contentKey?: 'conversation' | 'update' | 'fiscalHostNote' | 'contributorInfoRequest';
+  contentKey?: 'conversation' | 'update' | 'fiscalHostNote' | 'contributorInfoRequest' | 'hostBlock';
 }) => {
   if (contentKey === 'contributorInfoRequest') {
     // Only manual requests from the host expose their details (`sanitizeActivityData`)
@@ -54,6 +54,11 @@ const ActivityContent = ({
         {message && <p className="whitespace-pre-line text-muted-foreground">{message}</p>}
       </div>
     );
+  }
+  if (contentKey === 'hostBlock') {
+    // The reason is only returned to host admins
+    const reason = activity?.data?.reason as string | undefined;
+    return reason ? <div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm">{reason}</div> : null;
   }
   if (contentKey === 'fiscalHostNote') {
     const note = activity?.data?.note as string | undefined;

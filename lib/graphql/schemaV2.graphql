@@ -1248,6 +1248,16 @@ interface Account {
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
   A host-private note about this account, only visible to admins of the given fiscal host
   """
   fiscalHostNote(
@@ -4207,6 +4217,16 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
   A host-private note about this account, only visible to admins of the given fiscal host
   """
   fiscalHostNote(
@@ -6182,6 +6202,8 @@ enum ActivityType {
   DEACTIVATED_HOSTING
   FISCAL_HOST_NOTE_SET
   FISCAL_HOST_NOTE_REMOVED
+  FISCAL_HOST_ACCOUNT_BLOCKED
+  FISCAL_HOST_ACCOUNT_UNBLOCKED
   AGREEMENT_CREATED
   AGREEMENT_EDITED
   AGREEMENT_DELETED
@@ -8209,6 +8231,29 @@ type TransactionsAmountGroup {
   isRefund: Boolean
   isHost: Boolean
   expenseType: ExpenseType
+}
+
+"""
+A block set by a fiscal host that applies to an account. Only visible to admins of the host.
+"""
+type HostBlock {
+  reason: String!
+  createdAt: DateTime!
+
+  """
+  The host admin who set the block
+  """
+  createdBy: Individual
+
+  """
+  Whether the host picked the account this block is on, rather than a related one
+  """
+  isSource: Boolean!
+
+  """
+  The account the host picked. This is the one to unblock.
+  """
+  sourceAccount: Account!
 }
 
 """
@@ -11973,6 +12018,16 @@ type Bot implements Account {
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
   A host-private note about this account, only visible to admins of the given fiscal host
   """
   fiscalHostNote(
@@ -13085,6 +13140,16 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
 
   """
   A host-private note about this account, only visible to admins of the given fiscal host
@@ -14796,6 +14861,16 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
   A host-private note about this account, only visible to admins of the given fiscal host
   """
   fiscalHostNote(
@@ -16210,6 +16285,16 @@ type Individual implements Account {
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
 
   """
   A host-private note about this account, only visible to admins of the given fiscal host
@@ -17663,6 +17748,16 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
 
   """
   A host-private note about this account, only visible to admins of the given fiscal host
@@ -19188,6 +19283,16 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
   A host-private note about this account, only visible to admins of the given fiscal host
   """
   fiscalHostNote(
@@ -20409,6 +20514,16 @@ type Vendor implements Account & AccountWithContributions {
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
 
   """
   A host-private note about this account, only visible to admins of the given fiscal host
@@ -23517,6 +23632,8 @@ enum ActivityAndClassesType {
   DEACTIVATED_HOSTING
   FISCAL_HOST_NOTE_SET
   FISCAL_HOST_NOTE_REMOVED
+  FISCAL_HOST_ACCOUNT_BLOCKED
+  FISCAL_HOST_ACCOUNT_UNBLOCKED
   AGREEMENT_CREATED
   AGREEMENT_EDITED
   AGREEMENT_DELETED
@@ -24834,6 +24951,16 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
   A host-private note about this account, only visible to admins of the given fiscal host
   """
   fiscalHostNote(
@@ -26108,6 +26235,16 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
 
   """
   A host-private note about this account, only visible to admins of the given fiscal host
@@ -29369,6 +29506,30 @@ type Mutation {
   Remove a host-private note about an account. Scope: "host".
   """
   removeFiscalHostNote(input: RemoveFiscalHostNoteInput!): Boolean!
+
+  """
+  Block an account for a fiscal host, with the related accounts listed. Returns the blocked accounts the user can see, or those that can be blocked on a dry run. Scope: "host".
+  """
+  blockAccountForHost(
+    host: AccountReferenceInput!
+    account: AccountReferenceInput!
+    reason: String!
+
+    """
+    Only return the accounts to be blocked
+    """
+    dryRun: Boolean = false
+
+    """
+    Related accounts to block as well, among those returned by a dry run. Only `account` is blocked by default.
+    """
+    relatedAccounts: [AccountReferenceInput!]
+  ): [Account!]!
+
+  """
+  Lift a block set with `blockAccountForHost`. Scope: "host".
+  """
+  unblockAccountForHost(host: AccountReferenceInput!, account: AccountReferenceInput!): Boolean!
 
   """
   Create a new vendor for given host

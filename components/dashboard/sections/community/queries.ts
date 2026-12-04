@@ -47,13 +47,17 @@ export const peopleHostDashboardQuery = gql`
         type
         imageUrl
         isIncognito
+        isPrivate
+        location {
+          id
+          country
+          address
+          structured
+        }
 
         ... on Individual {
           isGuest
           email
-          location {
-            country
-          }
           kycStatus(requestedByAccount: { slug: $slug }) {
             ...KYCStatusFields
           }
@@ -73,6 +77,15 @@ export const peopleHostDashboardQuery = gql`
             }
             creditCount
           }
+        }
+        hostBlocks(host: { slug: $slug }) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          isSource
         }
         fiscalHostNote(host: { slug: $slug }) {
           type
@@ -234,6 +247,15 @@ export const communityAccountDetailQuery = gql`
         id
         relations
       }
+      hostBlocks(host: { slug: $hostSlug }) {
+        reason
+        createdAt
+        createdBy {
+          id
+          name
+        }
+        isSource
+      }
       fiscalHostNote(host: { slug: $hostSlug }) {
         type
         note
@@ -245,6 +267,7 @@ export const communityAccountDetailQuery = gql`
         }
       }
       ... on Individual {
+        isIncognito
         email
         kycStatus(requestedByAccount: { slug: $hostSlug }) {
           manual {
@@ -256,6 +279,25 @@ export const communityAccountDetailQuery = gql`
             id
             account {
               ...AccountHoverCardFields
+              hostBlocks(host: { slug: $hostSlug }) {
+                reason
+                createdAt
+                createdBy {
+                  id
+                  name
+                }
+                isSource
+              }
+              fiscalHostNote(host: { slug: $hostSlug }) {
+                type
+                note
+                updatedAt
+                updatedBy {
+                  id
+                  name
+                  slug
+                }
+              }
             }
           }
         }

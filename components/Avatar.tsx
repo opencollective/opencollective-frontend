@@ -1,7 +1,7 @@
 import React from 'react';
 import { themeGet } from '@styled-system/theme-get';
 import { isEmpty } from 'lodash-es';
-import { ArrowUp, Calendar, EyeOff, LoaderCircle, Pencil, TestTube2, UserCog } from 'lucide-react';
+import { ArrowUp, Ban, Calendar, EyeOff, LoaderCircle, Pencil, TestTube2, UserCog } from 'lucide-react';
 import type { FileRejection } from 'react-dropzone';
 import { useDropzone } from 'react-dropzone';
 import { styled } from 'styled-components';
@@ -14,10 +14,13 @@ import { UploadedFileKind } from '@/lib/graphql/types/v2/graphql';
 import { useImageUploader } from '@/lib/hooks/useImageUploader';
 import { cn } from '@/lib/utils';
 
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/Tooltip';
+import { HideAvatarFlagsTooltipContext } from './AvatarFlagsTooltipContext';
 import { DROPZONE_ACCEPT_IMAGES } from './Dropzone';
-import { FiscalHostNoteIndicator, FiscalHostNoteTooltip } from './FiscalHostNoteBadge';
+import { FiscalHostNoteIndicator, FiscalHostNoteTooltipContent } from './FiscalHostNoteBadge';
 import type { FlexProps } from './Grid';
 import { Flex } from './Grid';
+import { type HostBlockLike, HostBlockTooltipContent } from './HostBlockInfo';
 
 const getInitials = (name: string) =>
   name.split(' ').reduce((result: string, value: string) => result + value.slice(0, 1).toUpperCase(), '');
@@ -107,6 +110,7 @@ const Avatar = ({
     isIncognito?: boolean | null;
     isGuest?: boolean | null;
     fiscalHostNote?: { type: 'WARNING' | 'INFO' | 'POSITIVE'; note?: string | null } | null;
+    hostBlocks?: HostBlockLike[] | null;
   } | null;
   src?: string;
   type?: string | null;
@@ -121,6 +125,7 @@ const Avatar = ({
   className?: string;
   style?: React.CSSProperties;
 } & Omit<React.ComponentProps<typeof StyledAvatar>, 'type' | 'name'>) => {
+  const hideFlagsTooltip = React.useContext(HideAvatarFlagsTooltipContext);
   let type: string | null | undefined = typeProp;
   let child = children;
   const isIndividual = type === 'INDIVIDUAL' || type === 'USER';
@@ -152,7 +157,8 @@ const Avatar = ({
     }
   }
 
-  const fiscalHostNote = collective?.fiscalHostNote;
+  const fiscalHostNote = collective?.fiscalHostNote?.note ? collective.fiscalHostNote : null;
+  const hostBlock = collective?.hostBlocks?.[0];
   const avatar = (
     <StyledAvatar
       size={radius}
@@ -165,7 +171,7 @@ const Avatar = ({
     </StyledAvatar>
   );
 
-  if (!fiscalHostNote?.note) {
+  if (!fiscalHostNote && !hostBlock) {
     return avatar;
   }
 
@@ -180,26 +186,48 @@ const Avatar = ({
       ? Math.max(12, Math.min(18, Math.round(avatarSize * 0.3)))
       : 12;
 
-  return (
-    <FiscalHostNoteTooltip note={fiscalHostNote}>
-      <span className="relative inline-flex shrink-0">
-        {avatar}
-        <span
-          aria-hidden="true"
-          className={
-            isSmallAvatar
-              ? 'absolute -right-0.5 -bottom-0.5 rounded-full'
-              : 'absolute -right-1 -bottom-1 rounded-full bg-background p-0.5 shadow-sm'
-          }
-        >
+  const flaggedAvatar = (
+    <span className="relative inline-flex shrink-0">
+      {avatar}
+      <span
+        aria-hidden="true"
+        data-cy={hostBlock ? 'avatar-blocked' : 'avatar-note'}
+        className={
+          isSmallAvatar
+            ? cn('absolute -right-0.5 -bottom-0.5 rounded-full', hostBlock && '-right-1 -bottom-1 bg-background')
+            : 'absolute -right-1 -bottom-1 rounded-full bg-background p-0.5 shadow-sm'
+        }
+      >
+        {hostBlock ? (
+          // Always an icon: a red dot would look like a warning note
+          <Ban
+            size={isSmallAvatar ? Math.max(8, Math.round(avatarSize * 0.5)) : indicatorSize}
+            className="block text-red-600"
+          />
+        ) : (
           <FiscalHostNoteIndicator
-            note={fiscalHostNote}
+            note={fiscalHostNote!}
             size={indicatorSize}
             variant={isSmallAvatar ? 'dot' : 'icon'}
           />
-        </span>
+        )}
       </span>
-    </FiscalHostNoteTooltip>
+    </span>
+  );
+
+  if (hideFlagsTooltip) {
+    return flaggedAvatar;
+  }
+
+  return (
+    <Tooltip delayDuration={100}>
+      <TooltipTrigger asChild>{flaggedAvatar}</TooltipTrigger>
+      <TooltipContent className="max-w-sm text-left">
+        {hostBlock && <HostBlockTooltipContent block={hostBlock} />}
+        {hostBlock && fiscalHostNote && <hr className="my-2 border-slate-600" />}
+        {fiscalHostNote && <FiscalHostNoteTooltipContent note={fiscalHostNote} />}
+      </TooltipContent>
+    </Tooltip>
   );
 };
 

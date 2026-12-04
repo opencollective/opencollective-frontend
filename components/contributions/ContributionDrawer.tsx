@@ -86,6 +86,15 @@ const contributionDrawerQuery = gql`
       }
       fromAccount {
         ...ContributionDrawerAccountFields
+        hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          isSource
+        }
         fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
           type
           note
@@ -106,6 +115,15 @@ const contributionDrawerQuery = gql`
       }
       toAccount {
         ...ContributionDrawerAccountFields
+        hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          isSource
+        }
         fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
           type
           note

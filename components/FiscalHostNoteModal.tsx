@@ -1,6 +1,5 @@
 import React from 'react';
 import { useMutation } from '@apollo/client';
-import { AlertTriangle, CircleCheck, Info } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '@/lib/errors';
@@ -12,6 +11,7 @@ import { Button } from './ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/Dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/Select';
 import { useToast } from './ui/useToast';
+import { FiscalHostNoteIcon } from './FiscalHostNoteBadge';
 import { normalizeRichTextContent } from './HTMLContent';
 import { type BaseModalProps, useModal } from './ModalContext';
 import RichTextEditor from './RichTextEditor';
@@ -156,19 +156,19 @@ export function FiscalHostNoteModal(props: FiscalHostNoteModalProps) {
               <SelectContent>
                 <SelectItem value={FiscalHostNoteTypeEnum.WARNING}>
                   <span className="flex items-center gap-2">
-                    <AlertTriangle size={14} className="text-red-600" />
+                    <FiscalHostNoteIcon type="WARNING" size={14} className="text-red-600" />
                     <FormattedMessage defaultMessage="Warning" id="FiscalHostNote.Type.Warning" />
                   </span>
                 </SelectItem>
                 <SelectItem value={FiscalHostNoteTypeEnum.INFO}>
                   <span className="flex items-center gap-2">
-                    <Info size={14} className="text-slate-500" />
+                    <FiscalHostNoteIcon type="INFO" size={14} className="text-slate-500" />
                     <FormattedMessage defaultMessage="Info" id="editCollective.menu.info" />
                   </span>
                 </SelectItem>
                 <SelectItem value={FiscalHostNoteTypeEnum.POSITIVE}>
                   <span className="flex items-center gap-2">
-                    <CircleCheck size={14} className="text-green-600" />
+                    <FiscalHostNoteIcon type="POSITIVE" size={14} className="text-green-600" />
                     <FormattedMessage defaultMessage="Positive" id="FiscalHostNote.Type.Positive" />
                   </span>
                 </SelectItem>

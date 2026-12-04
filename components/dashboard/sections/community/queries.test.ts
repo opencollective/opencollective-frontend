@@ -1,4 +1,4 @@
-import { type FieldNode, Kind, type OperationDefinitionNode, type SelectionSetNode } from 'graphql';
+import { type FieldNode, Kind, type OperationDefinitionNode, type SelectionSetNode, visit } from 'graphql';
 
 import { communityAccountDetailQuery, peopleHostDashboardQuery } from './queries';
 
@@ -53,5 +53,38 @@ describe('peopleHostDashboardQuery', () => {
       kind: Kind.VARIABLE,
       name: { kind: Kind.NAME, value: 'missingInformation' },
     });
+  });
+});
+
+describe('admin lists of communityAccountDetailQuery', () => {
+  // The fields selected on the accounts listed under the fields with this name or alias, at any depth
+  const getListedAccountFields = (listName: string, accountField: string): string[][] => {
+    const results: string[][] = [];
+    visit(communityAccountDetailQuery, {
+      Field(list) {
+        if ((list.alias || list.name).value !== listName) {
+          return;
+        }
+        visit(list, {
+          Field(field) {
+            if (field.name.value === accountField) {
+              results.push(getSelectedFieldNames(field.selectionSet!));
+            }
+          },
+        });
+      },
+    });
+    return results;
+  };
+
+  it.each([
+    ['adminOf', 'account'],
+    ['members', 'account'],
+    ['memberInvitations', 'memberAccount'],
+  ])('fetches the blocks and notes shown on the avatars of %s', (listName, accountField) => {
+    // The same lists are also selected on children accounts, without avatars flags: one of them must have both
+    expect(getListedAccountFields(listName, accountField)).toContainEqual(
+      expect.arrayContaining(['hostBlocks', 'fiscalHostNote']),
+    );
   });
 });

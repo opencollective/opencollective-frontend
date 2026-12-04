@@ -69,6 +69,8 @@ export const ActivityTypes = {
   EXPENSE_COMMENT_CREATED: 'expense.comment.created',
   FISCAL_HOST_NOTE_SET: 'fiscal.host.note.set',
   FISCAL_HOST_NOTE_REMOVED: 'fiscal.host.note.removed',
+  FISCAL_HOST_ACCOUNT_BLOCKED: 'fiscal.host.account.blocked',
+  FISCAL_HOST_ACCOUNT_UNBLOCKED: 'fiscal.host.account.unblocked',
   ORDER_CANCELED_ARCHIVED_COLLECTIVE: 'order.canceled.archived.collective',
   ORDER_PENDING_CONTRIBUTION_NEW: 'order.new.pendingFinancialContribution',
   ORDER_PENDING_CONTRIBUTION_REMINDER: 'order.reminder.pendingFinancialContribution',

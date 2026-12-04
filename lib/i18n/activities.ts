@@ -5,7 +5,7 @@ import type { ActivityTypes } from '../constants/activities';
 
 interface TimelineMessageDescriptor extends MessageDescriptor {
   avatar?: 'fromAccount' | 'account' | 'individual'; // Used to determine which avatar to display (default is Individual)
-  content?: 'update' | 'conversation' | 'fiscalHostNote' | 'contributorInfoRequest'; // Used to determine which content card to display
+  content?: 'update' | 'conversation' | 'fiscalHostNote' | 'contributorInfoRequest' | 'hostBlock'; // Used to determine which content card to display
 }
 
 export const ActivityTimelineMessageI18n = defineMessages<string, TimelineMessageDescriptor>({
@@ -215,6 +215,15 @@ export const ActivityTimelineMessageI18n = defineMessages<string, TimelineMessag
     id: 'St4vQ3',
   },
 
+  FISCAL_HOST_ACCOUNT_BLOCKED: {
+    defaultMessage: '<Individual></Individual> blocked <FromAccount></FromAccount>',
+    id: 'HostBlock.Activity.Message',
+    content: 'hostBlock',
+  },
+  FISCAL_HOST_ACCOUNT_UNBLOCKED: {
+    defaultMessage: '<Individual></Individual> lifted a block on <FromAccount></FromAccount>',
+    id: 'HostBlock.Activity.UnblockedMessage',
+  },
   FISCAL_HOST_NOTE_SET: {
     defaultMessage: '<Individual></Individual> added a fiscal host note on <FromAccount></FromAccount>',
     id: 'FiscalHostNote.Activity.Message',
@@ -245,6 +254,14 @@ export const ActivityDescriptionI18n = defineMessages({
   COLLECTIVE_EDITED: {
     defaultMessage: '<Account></Account> edited',
     id: 'A4+n4H',
+  },
+  FISCAL_HOST_ACCOUNT_BLOCKED: {
+    defaultMessage: '<FromAccount></FromAccount> blocked',
+    id: 'HostBlock.Activity.Description',
+  },
+  FISCAL_HOST_ACCOUNT_UNBLOCKED: {
+    defaultMessage: 'Block lifted on <FromAccount></FromAccount>',
+    id: 'HostBlock.Activity.UnblockedDescription',
   },
   FISCAL_HOST_NOTE_SET: {
     defaultMessage: 'Fiscal host note added on <FromAccount></FromAccount>',
@@ -686,6 +703,14 @@ export const ActivityDescriptionI18n = defineMessages({
 type ActivityTranslations = Partial<Record<keyof typeof ActivityTypes, MessageDescriptor>>;
 
 export const ActivityTypeI18n: ActivityTranslations = defineMessages({
+  FISCAL_HOST_ACCOUNT_BLOCKED: {
+    defaultMessage: 'Account blocked',
+    id: 'HostBlock.Activity.Type',
+  },
+  FISCAL_HOST_ACCOUNT_UNBLOCKED: {
+    defaultMessage: 'Account block lifted',
+    id: 'HostBlock.Activity.UnblockedType',
+  },
   FISCAL_HOST_NOTE_SET: {
     id: 'FiscalHostNote.Activity.TypeSet',
     defaultMessage: 'Fiscal host note added',

@@ -5,7 +5,6 @@ import {
   ArrowRightLeft,
   BookKey,
   Building2,
-  Flag,
   HandCoins,
   HelpCircle,
   Pencil,
@@ -34,7 +33,6 @@ import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import { getCountryDisplayName, getFlagEmoji } from '@/lib/i18n/countries';
 import { i18nLegalDocumentStatus } from '@/lib/i18n/legal-document';
 
-import { FiscalHostNoteModal } from '@/components/FiscalHostNoteModal';
 import { KYCVerificationProviderBadge } from '@/components/kyc/components/KYCVerificationProviderBadge';
 import { i18nKYCVerificationStatus } from '@/components/kyc/intl';
 import { KYCVerificationStatusBadge } from '@/components/kyc/KYCVerificationStatusBadge';
@@ -50,6 +48,8 @@ import { ALL_SECTIONS } from '../../constants';
 import { LegalDocumentServiceBadge } from '../legal-documents/LegalDocumentServiceBadge';
 import { LegalDocumentStatusBadge } from '../legal-documents/LegalDocumentStatusBadge';
 
+import { useAccountActions } from './account-actions';
+import { sortAccountActions } from './AccountActionsMenu';
 import type { AccountDetailData, HostedAccountDetailData } from './queries';
 
 type UsePersonActionsOptions = {
@@ -387,6 +387,7 @@ export function usePersonActions(opts: UsePersonActionsOptions) {
   const { showModal } = useModal();
   const router = useRouter();
   const { LoggedInUser } = useLoggedInUser();
+  const getAccountActions = useAccountActions({ hostSlug: opts.accountSlug });
 
   return useCallback<GetActions<CommunityAccount>>(
     contributor => {
@@ -456,24 +457,13 @@ export function usePersonActions(opts: UsePersonActionsOptions) {
         },
       });
 
-      actions.secondary.push({
-        key: 'fiscal-host-note',
-        label: intl.formatMessage({
-          defaultMessage: 'Flag account',
-          id: 'FiscalHostNote.FlagAccount',
+      const detailsPath = router.asPath.split('?')[0];
+      const { publicId, id } = contributor as unknown as { publicId?: string; id: string };
+      actions.secondary.push(
+        ...getAccountActions(contributor as never, {
+          url: `${window.location.origin}${detailsPath}/${publicId || id}`,
         }),
-        Icon: Flag,
-        onClick: () =>
-          showModal(FiscalHostNoteModal, {
-            host: { slug: opts.accountSlug },
-            account: {
-              id: contributor.id,
-              name: account.name,
-              fiscalHostNote: account.fiscalHostNote,
-            },
-            refetchQueries: ['PeopleHostDashboard', 'DashboardVendors', 'CommunityAccountDetail'],
-          }),
-      });
+      );
 
       if (account.type === CollectiveType.VENDOR) {
         if (opts.editVendor) {
@@ -528,8 +518,10 @@ export function usePersonActions(opts: UsePersonActionsOptions) {
         });
       }
 
+      actions.secondary = sortAccountActions(actions.secondary);
+
       return actions;
     },
-    [intl, showModal, router, opts, LoggedInUser],
+    [intl, showModal, router, opts, LoggedInUser, getAccountActions],
   );
 }

@@ -26,8 +26,10 @@ import { Collapsible, CollapsibleContent } from './ui/Collapsible';
 import { HoverCard, HoverCardContent, HoverCardTrigger } from './ui/HoverCard';
 import { AccountTrustBadge } from './AccountTrustBadge';
 import Avatar from './Avatar';
+import { HideAvatarFlagsTooltipContext } from './AvatarFlagsTooltipContext';
 import { FiscalHostNoteBlock } from './FiscalHostNoteBadge';
 import FormattedMoneyAmount from './FormattedMoneyAmount';
+import { HostBlockSummary } from './HostBlockInfo';
 import Link from './Link';
 import Spinner from './Spinner';
 
@@ -151,6 +153,15 @@ const hostFiscalHostNoteQuery = gql`
   query HostFiscalHostNote($accountSlug: String!, $hostSlug: String!) {
     account(slug: $accountSlug) {
       id
+      hostBlocks(host: { slug: $hostSlug }) {
+        reason
+        createdAt
+        createdBy {
+          id
+          name
+        }
+        isSource
+      }
       fiscalHostNote(host: { slug: $hostSlug }) {
         type
         note
@@ -365,7 +376,7 @@ export const AccountHoverCard = ({
     },
   );
 
-  // Fiscal host notes are host-private: only fetch them when the hover card is used in a host context.
+  // Fiscal host notes and blocks are host-private: only fetch them when the hover card is used in a host context.
   const noteHostSlug = hostSlug || dashboardAccount?.slug;
   const { data: noteData } = useQuery<HostFiscalHostNoteQuery, HostFiscalHostNoteQueryVariables>(
     hostFiscalHostNoteQuery,
@@ -395,91 +406,102 @@ export const AccountHoverCard = ({
   }
 
   const fiscalHostNote = noteData?.account?.fiscalHostNote;
+  const hostBlocks = noteData?.account?.hostBlocks;
+  const hostBlock = hostBlocks?.[0];
+  const flaggedAccount = {
+    ...account,
+    ...(fiscalHostNote && { fiscalHostNote }),
+    ...(hostBlock && { hostBlocks }),
+  };
   const infoItems = getInfoItems(account);
   const asyncInfoItems = getInfoItemsFromMembershipData(data);
   const accountUrl = context?.getProfileUrl?.(account) || getCollectivePageRoute(account);
   const legalName = account.legalName !== account.name && account.legalName;
   return (
-    // HoverCard currently disabled for Vendors (need to fix styling, appropriate links, etc)
-    <HoverCard open={open && !isVendor} onOpenChange={setOpen}>
-      <HoverCardTrigger onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave} asChild>
-        {trigger}
-      </HoverCardTrigger>
-      <HoverCardContent
-        className="w-80 cursor-default text-left text-sm font-normal"
-        onClick={e => e.stopPropagation()} // Prevent click propagation when used inside other elements such as `HostedAccountFilter`
-        {...hoverCardContentProps}
-      >
-        <div className="relative flex flex-col gap-4 text-sm">
-          <div className="absolute top-0 right-0">
-            {open && <AccountKYCStatusBadge account={account} host={dashboardAccount} />}
-          </div>
-          <div className="flex flex-col gap-3 break-words">
-            <div className="flex justify-between">
-              {accountUrl ? (
-                <Link href={accountUrl}>
-                  <Avatar collective={fiscalHostNote ? { ...account, fiscalHostNote } : account} radius={64} />
-                </Link>
-              ) : (
-                <Avatar collective={fiscalHostNote ? { ...account, fiscalHostNote } : account} radius={64} />
-              )}
+    // In a host context the card shows the blocks and notes, which the avatars would repeat in their own tooltip
+    <HideAvatarFlagsTooltipContext.Provider value={Boolean(noteHostSlug) && !isVendor}>
+      {/* HoverCard currently disabled for Vendors (need to fix styling, appropriate links, etc) */}
+      <HoverCard open={open && !isVendor} onOpenChange={setOpen}>
+        <HoverCardTrigger onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave} asChild>
+          {trigger}
+        </HoverCardTrigger>
+        <HoverCardContent
+          className="w-80 cursor-default text-left text-sm font-normal"
+          onClick={e => e.stopPropagation()} // Prevent click propagation when used inside other elements such as `HostedAccountFilter`
+          {...hoverCardContentProps}
+        >
+          <div className="relative flex flex-col gap-4 text-sm">
+            <div className="absolute top-0 right-0">
+              {open && <AccountKYCStatusBadge account={account} host={dashboardAccount} />}
             </div>
-
-            <div className="overflow-hidden">
-              <div className="flex items-start gap-1">
+            <div className="flex flex-col gap-3 break-words">
+              <div className="flex justify-between">
                 {accountUrl ? (
-                  <Link href={accountUrl} className="min-w-0 break-words">
-                    <span className="font-medium hover:underline">
-                      {account.name}
-                      {legalName && <span className="font-normal text-muted-foreground">{` (${legalName})`}</span>}
-                    </span>
+                  <Link href={accountUrl}>
+                    <Avatar collective={flaggedAccount} radius={64} />
                   </Link>
                 ) : (
-                  <span className="min-w-0 break-words">
-                    <span className="font-medium">
-                      {account.name}
-                      {legalName && <span className="font-normal text-muted-foreground">{` (${legalName})`}</span>}
-                    </span>
-                  </span>
+                  <Avatar collective={flaggedAccount} radius={64} />
                 )}
-                <AccountTrustBadge account={account} />
               </div>
-              <span className="truncate text-muted-foreground">@{account.slug}</span>
-            </div>
-          </div>
 
-          {account.description && (
-            <div className="line-clamp-1 text-sm whitespace-pre-wrap text-foreground">{account.description}</div>
-          )}
-
-          {fiscalHostNote && <FiscalHostNoteBlock note={fiscalHostNote} />}
-
-          {(infoItems.length > 0 || asyncInfoItems.length > 0 || loading) && (
-            <div>
-              {infoItems.length > 0 && (
-                <div className="flex flex-col gap-2">
-                  {infoItems.map(({ Icon, info }, i) => (
-                    // eslint-disable-next-line react/no-array-index-key
-                    <InfoItem key={i} Icon={Icon} info={info} />
-                  ))}
+              <div className="overflow-hidden">
+                <div className="flex items-start gap-1">
+                  {accountUrl ? (
+                    <Link href={accountUrl} className="min-w-0 break-words">
+                      <span className="font-medium hover:underline">
+                        {account.name}
+                        {legalName && <span className="font-normal text-muted-foreground">{` (${legalName})`}</span>}
+                      </span>
+                    </Link>
+                  ) : (
+                    <span className="min-w-0 break-words">
+                      <span className="font-medium">
+                        {account.name}
+                        {legalName && <span className="font-normal text-muted-foreground">{` (${legalName})`}</span>}
+                      </span>
+                    </span>
+                  )}
+                  <AccountTrustBadge account={account} />
                 </div>
-              )}
-              <Collapsible open={asyncInfoItems.length > 0}>
-                <CollapsibleContent>
-                  <div className={clsx('flex flex-col gap-2', infoItems.length > 0 && 'mt-2')}>
-                    {asyncInfoItems.map(({ Icon, info }, i) => (
+                <span className="truncate text-muted-foreground">@{account.slug}</span>
+              </div>
+            </div>
+
+            {account.description && (
+              <div className="line-clamp-1 text-sm whitespace-pre-wrap text-foreground">{account.description}</div>
+            )}
+
+            {hostBlock && <HostBlockSummary block={hostBlock} />}
+            {fiscalHostNote && <FiscalHostNoteBlock note={fiscalHostNote} />}
+
+            {(infoItems.length > 0 || asyncInfoItems.length > 0 || loading) && (
+              <div>
+                {infoItems.length > 0 && (
+                  <div className="flex flex-col gap-2">
+                    {infoItems.map(({ Icon, info }, i) => (
                       // eslint-disable-next-line react/no-array-index-key
                       <InfoItem key={i} Icon={Icon} info={info} />
                     ))}
                   </div>
-                </CollapsibleContent>
-              </Collapsible>
-            </div>
-          )}
+                )}
+                <Collapsible open={asyncInfoItems.length > 0}>
+                  <CollapsibleContent>
+                    <div className={clsx('flex flex-col gap-2', infoItems.length > 0 && 'mt-2')}>
+                      {asyncInfoItems.map(({ Icon, info }, i) => (
+                        // eslint-disable-next-line react/no-array-index-key
+                        <InfoItem key={i} Icon={Icon} info={info} />
+                      ))}
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
+              </div>
+            )}
 
-          {loading && <Spinner className="absolute top-0 right-0 text-muted-foreground" />}
-        </div>
-      </HoverCardContent>
-    </HoverCard>
+            {loading && <Spinner className="absolute top-0 right-0 text-muted-foreground" />}
+          </div>
+        </HoverCardContent>
+      </HoverCard>
+    </HideAvatarFlagsTooltipContext.Provider>
   );
 };

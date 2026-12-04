@@ -122,6 +122,23 @@ const dashboardVendorsQuery = gql`
             creditCount
           }
         }
+        isPrivate
+        legalName
+        location {
+          id
+          country
+          address
+          structured
+        }
+        hostBlocks(host: { slug: $slug }) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          isSource
+        }
         fiscalHostNote(host: { slug: $slug }) {
           type
           note
@@ -205,6 +222,22 @@ const dashboardVendorsQuery = gql`
             }
             creditCount
           }
+        }
+        isPrivate
+        location {
+          id
+          country
+          address
+          structured
+        }
+        hostBlocks(host: { slug: $slug }) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          isSource
         }
         fiscalHostNote(host: { slug: $slug }) {
           type
