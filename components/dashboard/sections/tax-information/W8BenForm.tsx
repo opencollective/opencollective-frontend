@@ -20,7 +20,8 @@ import StyledInputPercentage from '../../../StyledInputPercentage';
 import { ButtonSet } from '../../../ui/ButtonSet';
 import { Checkbox } from '../../../ui/Checkbox';
 
-import { BaseFormSchema, TaxFormLocationFields, TaxFormNameFields } from './common';
+import { BaseFormSchema, ForeignTaxIdentifyingNumberSchema, TaxFormLocationFields, TaxFormNameFields } from './common';
+import { ForeignTaxIdentifyingNumberFields } from './ForeignTaxIdentifyingNumberFields';
 import { HintText } from './HintText';
 import type { AccountFromTaxInformationQuery } from './queries';
 import { TaxFormSubQuestion } from './TaxFormSubQuestion';
@@ -30,7 +31,8 @@ export const W8BenTaxFormValuesSchema = BaseFormSchema.merge(
     beneficialOwner: TaxFormNameFields,
     taxpayerIdentificationNumberTypeUS: z.enum(['SSN', 'ITIN']).nullable(),
     taxpayerIdentificationNumberUS: z.string().optional(),
-    taxpayerIdentificationNumberForeign: z.string().max(255),
+    taxpayerIdentificationNumberForeign: z.string().max(255).optional(),
+    ftinNotLegallyRequired: z.boolean(),
     dateOfBirth: z.string().length(10),
     countryOfCitizenship: z.string(),
     residenceAddress: TaxFormLocationFields,
@@ -72,6 +74,7 @@ export const W8BenTaxFormValuesSchema = BaseFormSchema.merge(
         ]),
       ),
   )
+  .and(ForeignTaxIdentifyingNumberSchema)
   .and(
     z.discriminatedUnion('isSignerTheBeneficialOwner', [
       z.object({ isSignerTheBeneficialOwner: z.literal(true) }),
@@ -94,6 +97,7 @@ export const getInitialValuesForW8Ben = (
     signer: nameParts,
     beneficialOwner: nameParts,
     residenceAddress: pick(account.location, ['country', 'structured']),
+    ftinNotLegallyRequired: false,
   });
 };
 
@@ -168,11 +172,7 @@ export const W8BenTaxFormFields = ({ formik }: { formik: FormikProps<W8BenTaxFor
         <p className="text-lg font-bold">Taxpayer Identification Number (TIN)</p>
       </div>
 
-      <StyledInputFormikField
-        name="taxpayerIdentificationNumberForeign"
-        label="Non-U.S. tax ID number"
-        placeholder="The one you use in your country"
-      />
+      <ForeignTaxIdentifyingNumberFields formik={formik} label="Non-U.S. tax ID number" />
       <StyledInputFormikField name="taxpayerIdentificationNumberTypeUS" label="US Tax ID number type">
         {({ field }) => (
           <ButtonSet

@@ -88,3 +88,17 @@ export const BaseFormSchema = z.object({
 });
 
 export type BaseFormValues = z.infer<typeof BaseFormSchema>;
+
+/**
+ * The foreign tax identifying number (FTIN) is required, unless the payee certifies that their jurisdiction
+ * of residence does not legally require one (W-8BEN line 6b, W-8BEN-E line 9c).
+ */
+export const ForeignTaxIdentifyingNumberSchema = z.discriminatedUnion('ftinNotLegallyRequired', [
+  z.object({ ftinNotLegallyRequired: z.literal(true) }),
+  z.object({
+    ftinNotLegallyRequired: z.literal(false),
+    taxpayerIdentificationNumberForeign: z
+      .string()
+      .regex(/\S/, 'Enter your foreign tax identifying number, or check the box below if it is not required'),
+  }),
+]);
