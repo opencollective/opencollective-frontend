@@ -3,7 +3,7 @@ import type { IntlShape, MessageDescriptor } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import { FEATURES } from '../../lib/allowed-features';
-import { canContributeRecurring } from '../../lib/collective';
+import { canApplyToFiscalHost, canContributeRecurring } from '../../lib/collective';
 import { isTierExpired } from '../../lib/tier-utils';
 import { getCollectivePageRoute, getDashboardRoute } from '../../lib/url-helpers';
 
@@ -118,7 +118,7 @@ const paymentMethodUnavailableWarning = (loggedInUser, account, tier) => {
                 }}
               />
             </P>
-          ) : (
+          ) : canApplyToFiscalHost(account) ? (
             <Container textAlign="center">
               <Link href={`/${account.slug}/accept-financial-contributions/host`}>
                 <StyledButton buttonStyle="primary" mt={3}>
@@ -126,7 +126,7 @@ const paymentMethodUnavailableWarning = (loggedInUser, account, tier) => {
                 </StyledButton>
               </Link>
             </Container>
-          )}
+          ) : null}
         </Container>
       )}
     </React.Fragment>

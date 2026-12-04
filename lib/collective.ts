@@ -235,6 +235,13 @@ export const hasAccountMoneyManagement = (account): boolean => {
   }
 };
 
+/**
+ * Returns true if the account type can apply to a fiscal host (mirrors the `applyToHost` mutation check in the API).
+ * Works with GQLV1 (Collectives) & GQLV2 (Accounts).
+ */
+export const canApplyToFiscalHost = (account): boolean =>
+  ([CollectiveType.COLLECTIVE, CollectiveType.FUND] as string[]).includes(account?.type);
+
 /* Returns true if the account is an individual. Works with GQLV1 (Collectives) & GQLV2 (Accounts) */
 export const isIndividualAccount = (account): boolean => ['USER', 'INDIVIDUAL'].includes(account.type);
 
