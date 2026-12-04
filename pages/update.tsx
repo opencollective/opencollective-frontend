@@ -9,7 +9,7 @@ import { ERROR } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 import { stripHTML } from '../lib/html';
-import { addParentToURLIfMissing, getCollectivePageCanonicalURL } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
 import { FEATURES, getFeatureStatus } from '@/lib/allowed-features';
 
 import CollectiveNavbar from '../components/collective-navbar';
@@ -120,6 +120,8 @@ const updatePageSSRQueryHelpers = getSSRQueryHelpers({
   query: updatePageQuery,
   getPropsFromContext: ctx => pick(ctx.query, ['collectiveSlug', 'updateSlug']) as UpdatePageArgs,
   getVariablesFromContext: (ctx, props) => props,
+  getRedirectFromContext: ({ query }, data) =>
+    getWrongParentRedirect(query, data.account, `/updates/${query.updateSlug}`, ['updateSlug']),
 });
 
 // next.js export

@@ -1,5 +1,4 @@
 import React, { useEffect } from 'react';
-import { omit } from 'lodash-es';
 import type { InferGetServerSidePropsType } from 'next';
 import { useRouter } from 'next/router';
 import { useIntl } from 'react-intl';
@@ -11,12 +10,7 @@ import { getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import { generateNotFoundError } from '../lib/errors';
 import { API_V1_CONTEXT } from '../lib/graphql/helpers';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
-import {
-  addParentToURLIfMissing,
-  getCollectivePageCanonicalURL,
-  getCollectivePageRoute,
-  isNestedUnderWrongParent,
-} from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
 import { FEATURES, getFeatureStatus } from '@/lib/allowed-features';
 import { getRequestIntl } from '@/lib/i18n/request';
 import { getWhitelabelRedirection } from '@/lib/whitelabel';
@@ -93,15 +87,14 @@ export const getServerSideProps = async (context: Context) => {
   }
 
   // Redirect when the URL nests the account under the wrong parent (e.g. /opensource/projects/stf)
-  if (isNestedUnderWrongParent(context.query, data.Collective)) {
-    // `context.query` mixes the route params (from the rewrite) with the actual query string: keep only the latter
-    const searchParams = new URLSearchParams();
-    Object.entries(omit(context.query, ['parentCollectiveSlug', 'collectiveType', 'slug'])).forEach(([key, value]) => {
-      [].concat(value).forEach(v => searchParams.append(key, v));
-    });
-    const search = searchParams.toString();
-    const destination = getCollectivePageRoute(data.Collective);
-    return { redirect: { destination: search ? `${destination}?${search}` : destination, permanent: false } };
+  const wrongParentRedirect = getWrongParentRedirect(context.query, data.Collective, '', [
+    'slug',
+    'action',
+    'mode',
+    'step',
+  ]);
+  if (wrongParentRedirect) {
+    return { redirect: wrongParentRedirect };
   }
 
   // Deals with whitelabel redirection from and to the platform

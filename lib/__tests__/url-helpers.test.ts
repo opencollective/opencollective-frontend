@@ -2,6 +2,7 @@ import {
   addParentToURLIfMissing,
   getCollectivePageRoute,
   getProfileCompletionRoute,
+  getWrongParentRedirect,
   isNestedUnderWrongParent,
   isRelativeHref,
   isTrustedRedirectURL,
@@ -125,6 +126,27 @@ describe('isNestedUnderWrongParent', () => {
     ).toBe(true);
   });
 
+  it('handles repeated query params', () => {
+    expect(
+      isNestedUnderWrongParent({ parentCollectiveSlug: ['babel', 'x'], collectiveType: 'projects' }, project),
+    ).toBe(false);
+    expect(
+      isNestedUnderWrongParent({ parentCollectiveSlug: ['x', 'babel'], collectiveType: ['projects'] }, project),
+    ).toBe(true);
+  });
+
+  it('checks the legacy `/:collectiveSlug/:verb(events|projects)/:eventSlug` routes', () => {
+    const event = { slug: 'meetup', type: 'EVENT', parentCollective: { slug: 'babel' } };
+    expect(isNestedUnderWrongParent({ collectiveSlug: 'babel', verb: 'events', eventSlug: 'meetup' }, event)).toBe(
+      false,
+    );
+    expect(isNestedUnderWrongParent({ collectiveSlug: 'x', verb: 'events', eventSlug: 'meetup' }, event)).toBe(true);
+    expect(isNestedUnderWrongParent({ collectiveSlug: 'babel', verb: 'projects', eventSlug: 'meetup' }, event)).toBe(
+      true,
+    );
+    expect(isNestedUnderWrongParent({ collectiveSlug: 'x', verb: 'donate', eventSlug: 'meetup' }, event)).toBe(false);
+  });
+
   it('does not decide without the account or its parent', () => {
     expect(isNestedUnderWrongParent({ parentCollectiveSlug: 'opensource' }, null)).toBe(false);
     expect(isNestedUnderWrongParent({ parentCollectiveSlug: 'opensource' }, { slug: 'docs', type: 'PROJECT' })).toBe(
@@ -145,6 +167,28 @@ describe('addParentToURLIfMissing', () => {
     addParentToURLIfMissing(router, project, '/expenses');
     expect(router.replace).toHaveBeenCalledWith('/babel/projects/docs/expenses?searchTerm=why%3F&status=APPROVED');
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('keeps the hash out of the query string', () => {
+    const router = mockRouter(
+      { parentCollectiveSlug: 'opensource', collectiveType: 'projects', collectiveSlug: 'docs' },
+      '/opensource/projects/docs/expenses?status=APPROVED#history',
+    );
+    addParentToURLIfMissing(router, project, '/expenses');
+    expect(router.replace).toHaveBeenCalledWith('/babel/projects/docs/expenses?status=APPROVED#history');
+  });
+
+  it('keeps the hash with explicit query params', () => {
+    const router = mockRouter(
+      { collectiveSlug: 'x', verb: 'events', eventSlug: 'docs', tierId: '12' },
+      '/x/events/docs/order/12#top',
+    );
+    addParentToURLIfMissing(router, project, '/contribute/tier-12/checkout', { foo: 'bar' });
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: '/babel/projects/docs/contribute/tier-12/checkout',
+      query: { foo: 'bar' },
+      hash: '#top',
+    });
   });
 
   it('sends non-nested accounts to their top-level URL', () => {
@@ -185,6 +229,40 @@ describe('addParentToURLIfMissing', () => {
       expect(r.push).not.toHaveBeenCalled();
       expect(r.replace).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('getWrongParentRedirect', () => {
+  const project = { slug: 'docs', type: 'PROJECT', parent: { slug: 'babel' } };
+
+  it('redirects to the right parent, keeping only the actual query string', () => {
+    const query = {
+      parentCollectiveSlug: 'opensource',
+      collectiveType: 'projects',
+      collectiveSlug: 'docs',
+      ExpenseId: '42',
+      status: ['APPROVED', 'PAID'],
+      searchTerm: 'why?',
+    };
+    expect(getWrongParentRedirect(query, project, '/expenses/42', ['ExpenseId'])).toEqual({
+      destination: '/babel/projects/docs/expenses/42?status=APPROVED&status=PAID&searchTerm=why%3F',
+      permanent: false,
+    });
+  });
+
+  it('sends non-nested accounts to their top-level URL', () => {
+    const query = { parentCollectiveSlug: 'opensource', collectiveType: 'projects', slug: 'stf' };
+    expect(getWrongParentRedirect(query, { slug: 'stf', type: 'ORGANIZATION' }, '', ['slug'])).toEqual({
+      destination: '/stf',
+      permanent: false,
+    });
+  });
+
+  it('does not redirect correct URLs or accounts without a public route', () => {
+    const query = { parentCollectiveSlug: 'babel', collectiveType: 'projects', collectiveSlug: 'docs' };
+    expect(getWrongParentRedirect(query, project, '/transactions')).toBeNull();
+    const wrongQuery = { ...query, parentCollectiveSlug: 'x' };
+    expect(getWrongParentRedirect(wrongQuery, { ...project, isPrivate: true }, '/transactions')).toBeNull();
   });
 });
 

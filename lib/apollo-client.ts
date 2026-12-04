@@ -8,7 +8,7 @@ import { onError } from '@apollo/client/link/error';
 import { mergeDeep } from '@apollo/client/utilities';
 import { createUploadLink } from 'apollo-upload-client';
 import { isUndefined, omitBy, pick } from 'lodash-es';
-import type { GetServerSidePropsContext, GetServerSidePropsResult } from 'next';
+import type { GetServerSidePropsContext, GetServerSidePropsResult, Redirect } from 'next';
 
 import TwoFactorAuthenticationApolloLink from './two-factor-authentication/TwoFactorAuthenticationApolloLink';
 import type { OCError } from './errors';
@@ -574,11 +574,14 @@ export function getSSRQueryHelpers<TVariables, TProps = Record<string, unknown>,
   getVariablesFromContext = undefined,
   getPropsFromContext = undefined,
   skipClientIfSSRThrows404 = false,
+  getRedirectFromContext = undefined,
   ...queryOptions
 }: QueryOptions<TVariables> & {
   getPropsFromContext?: (context: Context) => TProps;
   getVariablesFromContext?: (context: Context, props: Partial<TProps>) => TVariables;
   skipClientIfSSRThrows404?: boolean;
+  /** Called with the query result: return a redirect to send instead of rendering the page */
+  getRedirectFromContext?: (context: Context, queryResult: TQueryData) => Redirect | null;
   preload?: (client: ApolloClient<unknown>, queryResult: TQueryData) => Promise<void>;
 }) {
   type ServerSideProps = TProps & SSRQueryHelperProps<TVariables, TQueryData>;
@@ -596,6 +599,11 @@ export function getSSRQueryHelpers<TVariables, TProps = Record<string, unknown>,
         }
       } catch (e) {
         error = e;
+      }
+
+      const redirect = !error && result?.data && getRedirectFromContext?.(context, result.data);
+      if (redirect) {
+        return { redirect };
       }
 
       return {

@@ -12,7 +12,7 @@ import type { Account, AccountWithHost } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 import { usePrevious } from '../lib/hooks/usePrevious';
 import { i18nTaxType } from '../lib/i18n/taxes';
-import { addParentToURLIfMissing, getCollectivePageCanonicalURL } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
 
 import CollectiveNavbar from '../components/collective-navbar';
 import { NAVBAR_CATEGORIES } from '../components/collective-navbar/constants';
@@ -198,6 +198,8 @@ const contributionPageQueryHelper = getSSRQueryHelpers<{ legacyId: number; colle
     legacyId: toNumber(query.OrderId),
     collectiveSlug: query.collectiveSlug as string,
   }),
+  getRedirectFromContext: ({ query }, data) =>
+    getWrongParentRedirect(query, data.account, `/contributions/${query.OrderId}`, ['OrderId']),
 });
 
 // next.js export

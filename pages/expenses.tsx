@@ -14,7 +14,7 @@ import { PayoutMethodType } from '../lib/constants/payout-method';
 import { generateNotFoundError } from '../lib/errors';
 import { ExpenseStatus } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
-import { addParentToURLIfMissing, getCollectivePageCanonicalURL } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
 import type { ExpensesPageQuery, HostDashboardExpensesQueryVariables } from '@/lib/graphql/types/v2/graphql';
 import { getSSRVariablesFromQuery } from '@/lib/hooks/useQueryFilter';
 
@@ -89,6 +89,7 @@ const expensePageQueryHelpers = getSSRQueryHelpers<z.infer<typeof schema>, Expen
     }),
     accountSlug: ctx.query.collectiveSlug,
   }),
+  getRedirectFromContext: (ctx, data) => getWrongParentRedirect(ctx.query, data.account, '/expenses'),
   skipClientIfSSRThrows404: true,
 });
 

@@ -8,7 +8,7 @@ import { getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import { CollectiveType } from '../lib/constants/collectives';
 import { API_V1_CONTEXT } from '../lib/graphql/helpers';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
-import { addParentToURLIfMissing, getCollectivePageRoute } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageRoute, getWrongParentRedirect } from '../lib/url-helpers';
 import { getWebsiteUrl } from '../lib/utils';
 
 import CollectiveThemeProvider from '../components/CollectiveThemeProvider';
@@ -69,6 +69,13 @@ const tierPageQueryHelpers = getSSRQueryHelpers<{ tierId: number }, TierPageProp
     collectiveType: (collectiveType as string) || null,
     redirect: redirect || null,
   }),
+  getRedirectFromContext: ({ query }, data) =>
+    getWrongParentRedirect(
+      query,
+      get(data, 'Tier.collective'),
+      `/contribute/${query.tierSlug || 'tier'}-${query.tierId}`,
+      ['verb', 'tierSlug', 'tierId'],
+    ),
 });
 
 // next.js export
