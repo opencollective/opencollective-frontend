@@ -124,6 +124,53 @@ describe('RichTextEditor', () => {
     });
   });
 
+  describe('autolink', () => {
+    // Minimal Trix-like editor: like the real one, applying an attribute synchronously dispatches `trix-change`
+    const mockEditor = (text: string, onChange: () => void) => {
+      const hrefs: { range: number[]; href: string }[] = [];
+      let selectedRange = [0, 0];
+      return {
+        hrefs,
+        getDocument: () => ({
+          toString: () => text,
+          getCommonAttributesAtRange: range => ({
+            href: hrefs.find(h => h.range[0] === range[0] && h.range[1] === range[1])?.href,
+          }),
+        }),
+        getSelectedRange: () => selectedRange,
+        setSelectedRange: range => {
+          selectedRange = range;
+        },
+        canActivateAttribute: () => true,
+        activateAttribute: jest.fn((attribute: string, value: string) => {
+          hrefs.push({ range: selectedRange, href: value });
+          onChange();
+        }),
+      };
+    };
+
+    it('links every URL without nesting a call per URL (OC-FRONTEND-JCZ)', () => {
+      const { ref } = renderEditor();
+      const urls = Array.from({ length: 200 }, (_, i) => `https://example.com/pull/${i}`);
+      const text = `${urls.join(' \n')}.\n`;
+      let depth = 0;
+      let maxDepth = 0;
+      const editor = mockEditor(text, () => {
+        depth++;
+        maxDepth = Math.max(maxDepth, depth);
+        ref.current.handleChange({ target: { innerText: text } });
+        depth--;
+      });
+      jest.spyOn(ref.current, 'getEditor').mockReturnValue(editor);
+
+      ref.current.handleChange({ target: { innerText: text } });
+
+      expect(maxDepth).toBe(1);
+      expect(editor.activateAttribute).toHaveBeenCalledTimes(urls.length);
+      expect(editor.hrefs.map(h => h.href)).toEqual(urls);
+    });
+  });
+
   describe('prepareHTML', () => {
     it('preserves referrerpolicy when rebuilding trix attachments for video figures', () => {
       const html = `

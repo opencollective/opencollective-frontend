@@ -634,6 +634,24 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
 
   /** Automatically create anchors with hrefs for links */
   autolink() {
+    // Applying a link synchronously fires another `trix-change`, which calls `autolink` again. Skip these
+    // nested calls: `applyAutolinks` already loops over every URL, and nesting once per URL overflows the stack
+    // when the content has many links.
+    if (this.isAutolinking) {
+      return;
+    }
+
+    this.isAutolinking = true;
+    try {
+      this.applyAutolinks();
+    } finally {
+      this.isAutolinking = false;
+    }
+  }
+
+  private isAutolinking = false;
+
+  private applyAutolinks() {
     const linkRegex = new RegExp(`(https?://\\S+\\.\\S+)\\s`, 'ig');
     const editor = this.getEditor();
     const content = editor.getDocument().toString();
