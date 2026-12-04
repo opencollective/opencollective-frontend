@@ -7,7 +7,7 @@ import { useRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
-import { suggestSlug } from '@/lib/collective';
+import { stripPlatformUrlFromSlug, suggestSlug } from '@/lib/collective';
 import { getCurrencyForCountry } from '@/lib/currency-utils';
 import { formatErrorMessage, getErrorFromGraphqlException } from '@/lib/errors';
 import { CountryIso, Currency } from '@/lib/graphql/types/v2/graphql';
@@ -376,7 +376,14 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
                 name="organization.slug"
                 label={<FormattedMessage id="createCollective.form.slugLabel" defaultMessage="Set your profile URL" />}
               >
-                {({ field }) => <InputGroup className="w-full" prepend="opencollective.com/" {...field} />}
+                {({ field }) => (
+                  <InputGroup
+                    className="w-full"
+                    prepend="opencollective.com/"
+                    {...field}
+                    onChange={e => setFieldValue(field.name, stripPlatformUrlFromSlug(e.target.value))}
+                  />
+                )}
               </FormField>
               <FormField
                 name="organization.description"
