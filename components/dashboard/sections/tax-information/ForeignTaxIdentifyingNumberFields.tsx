@@ -27,7 +27,8 @@ export const ForeignTaxIdentifyingNumberFields = ({
         label={label}
         placeholder={values.ftinNotLegallyRequired ? 'Not legally required' : 'The one you use in your country'}
         required={!values.ftinNotLegallyRequired}
-        disabled={Boolean(values.ftinNotLegallyRequired)}
+        // `undefined` (not `false`) when unchecked, to keep the field disabled while the form is submitting
+        disabled={values.ftinNotLegallyRequired || undefined}
       />
       <StyledInputFormikField name="ftinNotLegallyRequired">
         {({ field }) => (

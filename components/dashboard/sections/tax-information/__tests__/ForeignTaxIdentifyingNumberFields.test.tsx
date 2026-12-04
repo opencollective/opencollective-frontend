@@ -16,8 +16,10 @@ const schema = z
   })
   .and(ForeignTaxIdentifyingNumberSchema);
 
-const renderFields = (initialValues = { taxpayerIdentificationNumberForeign: '', ftinNotLegallyRequired: false }) => {
-  const onSubmit = jest.fn();
+const renderFields = (
+  initialValues = { taxpayerIdentificationNumberForeign: '', ftinNotLegallyRequired: false },
+  onSubmit: jest.Mock = jest.fn(),
+) => {
   render(
     withRequiredProviders(
       <FormikZod schema={schema} initialValues={initialValues} onSubmit={onSubmit}>
@@ -85,6 +87,18 @@ describe('ForeignTaxIdentifyingNumberFields', () => {
       taxpayerIdentificationNumberForeign: '',
       ftinNotLegallyRequired: true,
     });
+  });
+
+  it('disables the FTIN while the form is submitting', async () => {
+    let resolveSubmit: () => void;
+    const onSubmit = jest.fn(() => new Promise<void>(resolve => (resolveSubmit = resolve)));
+    const { input, submit } = renderFields(undefined, onSubmit);
+    fireEvent.change(input, { target: { value: 'FR123456' } });
+    submit();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(input).toBeDisabled();
+    resolveSubmit();
+    await waitFor(() => expect(input).toBeEnabled());
   });
 
   it('enables the FTIN again when the box is unchecked', async () => {

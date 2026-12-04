@@ -338,6 +338,7 @@ describe('Tax forms schemas', () => {
   it('generates initial values for every field of the W-8BEN schema', () => {
     const values = generateInitialValuesFromSchema(W8BenTaxFormValuesSchema);
     expect(values).toHaveProperty('taxpayerIdentificationNumberForeign', '');
-    expect(values).toHaveProperty('ftinNotLegallyRequired');
+    // Discriminated unions have no default: `getInitialValuesForW8Ben` sets the flag to `false`
+    expect(values).toHaveProperty('ftinNotLegallyRequired', null);
   });
 });
