@@ -1,6 +1,6 @@
-import StaticPage from './staticPage';
+import StaticPage from '../../pages/staticPage';
 
-jest.mock('../components/static-pages', () => ({
+jest.mock('../../components/static-pages', () => ({
   __esModule: true,
   default: { about: '<h1 id="about">About</h1><p>Content</p>' },
 }));
