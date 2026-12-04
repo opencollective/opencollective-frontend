@@ -87,12 +87,9 @@ export const getServerSideProps = async (context: Context) => {
   }
 
   // Redirect when the URL nests the account under the wrong parent (e.g. /opensource/projects/stf)
-  const wrongParentRedirect = getWrongParentRedirect(context.query, data.Collective, '', [
-    'slug',
-    'action',
-    'mode',
-    'step',
-  ]);
+  // `action`, `mode` and `step` are route params on `/:slug/:action/:mode/:step`, but come from the query string on nested routes
+  const routeParams = context.query.collectiveType ? ['slug'] : ['slug', 'action', 'mode', 'step'];
+  const wrongParentRedirect = getWrongParentRedirect(context.query, data.Collective, '', routeParams);
   if (wrongParentRedirect) {
     return { redirect: wrongParentRedirect };
   }
