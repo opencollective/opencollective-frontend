@@ -184,7 +184,13 @@ const FormBody = ({ update, accountSlug }) => {
 
   const handlePublish = async formik => {
     const values = formik.values;
-    const id = await handleSubmit(values, null, false);
+    let id;
+    try {
+      id = await handleSubmit(values, null, false);
+    } catch {
+      return; // The error is already displayed in a toast by `handleSubmit`
+    }
+
     const { data } = await getAudienceData({ variables: { id, audience: values.notificationAudience } });
     const audienceStats = data?.update?.audienceStats;
     showConfirmationModal({
