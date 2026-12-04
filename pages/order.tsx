@@ -565,9 +565,14 @@ export default function OrderPage(props) {
                                     currency={transaction.taxAmount.currency}
                                     precision={2}
                                     amount={transaction.taxAmount.valueInCents}
-                                  />{' '}
-                                  ({round(transaction.taxInfo.rate * 100, 2)}%{' '}
-                                  {i18nTaxType(intl, transaction.taxInfo.type, 'long')})
+                                  />
+                                  {transaction.taxInfo && (
+                                    <React.Fragment>
+                                      {' '}
+                                      ({round(transaction.taxInfo.rate * 100, 2)}%{' '}
+                                      {i18nTaxType(intl, transaction.taxInfo.type, 'long')})
+                                    </React.Fragment>
+                                  )}
                                 </span>
                               )}
                               {displayPaymentFees && (
