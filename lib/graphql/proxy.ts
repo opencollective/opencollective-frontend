@@ -2,6 +2,8 @@ import * as Sentry from '@sentry/nextjs';
 import { pick } from 'lodash-es';
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { addInternalApiKeyToBody } from '../internal-api-key';
+
 const FORWARDED_HEADERS = [
   'accept',
   'content-type',
@@ -27,12 +29,15 @@ const parseJson = (text: string): { ok: true; value: unknown } | { ok: false } =
  * page or a 502/503 error page), we return a GraphQL-shaped JSON error with the upstream status instead of crashing.
  */
 export const proxyGraphqlRequest = async (req: NextApiRequest, res: NextApiResponse, apiVersion: 'v1' | 'v2') => {
-  const graphqlUrl = `${process.env.API_URL}/graphql/${apiVersion}?api_key=${process.env.API_KEY}`;
+  // The internal API key goes in the JSON body, not the URL: URLs end up in logs and error reports.
+  const graphqlUrl = `${process.env.API_URL}/graphql/${apiVersion}`;
+  const body = addInternalApiKeyToBody(req.body);
   const result = await fetch(graphqlUrl, {
     method: req.method,
     // `pick` widens the header values to `string | string[] | undefined`; `fetch` accepts them as-is.
     headers: pick(req.headers, FORWARDED_HEADERS) as HeadersInit,
-    body: JSON.stringify(req.body),
+    // Bodies the helper leaves as-is (e.g. a batched array) are still serialized as before.
+    body: typeof body === 'string' || body === undefined ? body : JSON.stringify(body),
   });
 
   const text = await result.text();

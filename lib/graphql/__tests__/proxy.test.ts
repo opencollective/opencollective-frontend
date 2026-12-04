@@ -49,13 +49,31 @@ describe('lib/graphql/proxy', () => {
     const res = makeRes();
     await proxyGraphqlRequest(makeReq(), res as unknown as NextApiResponse, 'v2');
 
-    expect(fetchMock).toHaveBeenCalledWith('http://api.test/graphql/v2?api_key=test-api-key', {
+    expect(fetchMock).toHaveBeenCalledWith('http://api.test/graphql/v2', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: 'Bearer token' },
-      body: '{"query":"{ me { id } }"}',
+      body: '{"query":"{ me { id } }","api_key":"test-api-key"}',
     });
     expect(res.status).not.toHaveBeenCalled();
     expect(res.json).toHaveBeenCalledWith({ data: { me: { id: '1' } } });
+  });
+
+  it('keeps the API key out of the URL and sends it in the body', async () => {
+    const fetchMock = mockFetchResponse(200, '{"data":null}', 'application/json');
+    await proxyGraphqlRequest(makeReq(), makeRes() as unknown as NextApiResponse, 'v1');
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://api.test/graphql/v1');
+    expect(url).not.toContain('test-api-key');
+    expect(JSON.parse(init.body)).toEqual({ query: '{ me { id } }', ['api_key']: 'test-api-key' });
+  });
+
+  it('serializes bodies that cannot carry the key (batched array) as before', async () => {
+    const fetchMock = mockFetchResponse(200, '[]', 'application/json');
+    const req = { ...makeReq(), body: [{ query: '{ a }' }] } as unknown as NextApiRequest;
+    await proxyGraphqlRequest(req, makeRes() as unknown as NextApiResponse, 'v2');
+
+    expect(fetchMock.mock.calls[0][1].body).toBe('[{"query":"{ a }"}]');
   });
 
   it('returns a JSON GraphQL error with the upstream status when the API answers with an HTML error page', async () => {
