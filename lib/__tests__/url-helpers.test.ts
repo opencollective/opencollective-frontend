@@ -1,5 +1,6 @@
 import {
   getCollectivePageRoute,
+  getDashboardMeRedirect,
   getProfileCompletionRoute,
   isRelativeHref,
   isTrustedRedirectURL,
@@ -106,5 +107,27 @@ describe('getProfileCompletionRoute', () => {
 
   it.each(unsafeRelativeHrefs)('does not preserve unsafe URL %j', href => {
     expect(getProfileCompletionRoute(href)).toBe('/signup/profile');
+  });
+});
+
+describe('getDashboardMeRedirect', () => {
+  it('replaces `me` with the user slug and keeps the section, subpath and query', () => {
+    expect(
+      getDashboardMeRedirect('/dashboard/me/outgoing-contributions?status=ACTIVE&status=ERROR&type=RECURRING', 'jane'),
+    ).toBe('/dashboard/jane/outgoing-contributions?status=ACTIVE&status=ERROR&type=RECURRING');
+    expect(getDashboardMeRedirect('/dashboard/me/expenses/123', 'jane')).toBe('/dashboard/jane/expenses/123');
+    expect(getDashboardMeRedirect('/dashboard/me', 'jane')).toBe('/dashboard/jane');
+    expect(getDashboardMeRedirect('/dashboard/me?foo=bar', 'jane')).toBe('/dashboard/jane?foo=bar');
+  });
+
+  it('handles the /workspace alias', () => {
+    expect(getDashboardMeRedirect('/workspace/me/outgoing-contributions?status=ACTIVE', 'jane')).toBe(
+      '/dashboard/jane/outgoing-contributions?status=ACTIVE',
+    );
+  });
+
+  it('falls back to the user dashboard for an unexpected path, never to the same URL', () => {
+    expect(getDashboardMeRedirect('/dashboard/meow/expenses', 'jane')).toBe('/dashboard/jane');
+    expect(getDashboardMeRedirect('/other/me', 'jane')).toBe('/dashboard/jane');
   });
 });
