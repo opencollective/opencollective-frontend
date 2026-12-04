@@ -40,7 +40,7 @@ interface PDFViewerProps {
   onLoadError?: (error: Error) => void;
 }
 
-const PDFViewer = ({
+const PDFViewerContent = ({
   pdfUrl,
   contentWrapperRef,
   errorTextColor = 'white.full',
@@ -115,5 +115,13 @@ const PDFViewer = ({
     </DocumentContainer>
   );
 };
+
+/**
+ * Remount the viewer when the URL changes (e.g. when browsing attachments in `FilesViewerModal`). react-pdf@9's
+ * `<Document>` can otherwise commit a previous document that it has already destroyed when switching files
+ * quickly, making `<Page>` crash with "Cannot read properties of null (reading 'sendWithPromise')". It also
+ * resets the page count and width computed for the previous file.
+ */
+const PDFViewer = (props: PDFViewerProps) => <PDFViewerContent key={props.pdfUrl} {...props} />;
 
 export default PDFViewer;
