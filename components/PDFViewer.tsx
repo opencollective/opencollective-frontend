@@ -7,6 +7,9 @@ import { FormattedMessage } from 'react-intl';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { styled } from 'styled-components';
 
+// pdf.js only calls `Promise.withResolvers` when loading a document, so the polyfill can load after react-pdf
+import '../lib/promise-with-resolvers-polyfill';
+
 import Container from './Container';
 import { getI18nLink } from './I18nFormatters';
 import Loading from './Loading';
