@@ -27,12 +27,28 @@ export const getTurnstileErrorCode = (error: unknown): string | null => {
   return value && /^\d{6}$/.test(value) ? value : null;
 };
 
+/** The string `react-turnstile` passes to `onError` when the Turnstile script (challenges.cloudflare.com) fails to load. */
+const TURNSTILE_SCRIPT_LOAD_ERROR = 'Failed to load Turnstile.';
+
 /**
- * Whether a Turnstile error is expected from visitors (failed challenge, clock problem, timeout...) and
+ * Whether the Turnstile script failed to load in the visitor's browser: blocked by an ad blocker, a privacy
+ * extension, a firewall or a flaky network.
+ */
+const isTurnstileScriptLoadError = (error: unknown): boolean => {
+  const message = error instanceof Error ? error.message : error;
+  return message === TURNSTILE_SCRIPT_LOAD_ERROR;
+};
+
+/**
+ * Whether a Turnstile error is expected from visitors (script blocked, failed challenge, clock problem, timeout...) and
  * should not be reported. Configuration errors (invalid sitekey, domain not authorized...) and unknown
  * codes return false: those point to a problem on our side.
  */
 export const isVisitorSideTurnstileError = (error: unknown): boolean => {
+  if (isTurnstileScriptLoadError(error)) {
+    return true;
+  }
+
   const code = getTurnstileErrorCode(error);
   if (!code) {
     return false;
