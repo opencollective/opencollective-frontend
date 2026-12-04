@@ -1,9 +1,13 @@
+import { markAssetError } from 'next/dist/client/route-loader';
 import Router from 'next/router';
 
 import { IgnorableError } from './errors';
-import { forceFullPageLoad, requiresFullPageLoad } from './full-page-load';
+import { forceFullPageLoad, reloadOnFailedSameUrlNavigation, requiresFullPageLoad } from './full-page-load';
 
-jest.mock('next/router', () => ({ __esModule: true, default: { events: { emit: jest.fn() } } }));
+jest.mock('next/router', () => ({
+  __esModule: true,
+  default: { events: { emit: jest.fn() }, router: { asPath: '/webpack' }, reload: jest.fn() },
+}));
 
 describe('requiresFullPageLoad', () => {
   it('matches listed paths, ignoring query, hash, trailing slash and case', () => {
@@ -37,5 +41,35 @@ describe('forceFullPageLoad', () => {
   it('lets other navigations through', () => {
     expect(() => forceFullPageLoad('/dashboard')).not.toThrow();
     expect(Router.events.emit).not.toHaveBeenCalled();
+  });
+});
+
+describe('reloadOnFailedSameUrlNavigation', () => {
+  const reload = Router.reload as jest.Mock;
+
+  beforeEach(() => {
+    reload.mockClear();
+    window.sessionStorage.clear();
+  });
+
+  const assetError = () => markAssetError(new Error('Failed to load static props'));
+
+  it('reloads the page when the navigation to the current URL failed to load its assets', () => {
+    reloadOnFailedSameUrlNavigation(assetError(), '/webpack');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not reload twice in a row for the same URL', () => {
+    reloadOnFailedSameUrlNavigation(assetError(), '/webpack');
+    reloadOnFailedSameUrlNavigation(assetError(), '/webpack');
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores other URLs, other errors and events emitted without an error', () => {
+    reloadOnFailedSameUrlNavigation(assetError(), '/babel');
+    reloadOnFailedSameUrlNavigation(new Error('Something else'), '/webpack');
+    reloadOnFailedSameUrlNavigation(Object.assign(assetError(), { cancelled: true }), '/webpack');
+    reloadOnFailedSameUrlNavigation(undefined, undefined);
+    expect(reload).not.toHaveBeenCalled();
   });
 });
