@@ -147,7 +147,8 @@ const nextConfig = {
             to: path.join(__dirname, 'public/static/cmaps'),
           },
           {
-            from: path.join(reactPdfPdfjsDir, 'build/pdf.worker.min.mjs'),
+            // The legacy build bundles polyfills (e.g. `Promise.withResolvers`) for browsers like Safari < 17.4
+            from: path.join(reactPdfPdfjsDir, 'legacy/build/pdf.worker.min.mjs'),
             to: path.join(__dirname, 'public/static/scripts/pdf.worker.min.mjs'),
             info: { minimized: true },
           },
