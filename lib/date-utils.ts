@@ -158,3 +158,21 @@ export const getDayjsIsoUnit = (timeUnit: TimeUnit): OpUnitType | 'isoWeek' => {
 export const getDayjsOpUnit = (timeUnit: TimeUnit): UnitType => {
   return timeUnit.toLowerCase() as UnitType;
 };
+
+/**
+ * Returns `timeZone` if it's a valid IANA time zone supported by the runtime, `undefined` otherwise.
+ * Use this before passing user-provided time zones (e.g. `event.timezone`) to `Intl` or `dayjs.tz`,
+ * which throw a `RangeError` for invalid values (e.g. "America/San_Francisco").
+ */
+export const getValidTimeZone = (timeZone: string | null | undefined): string | undefined => {
+  if (!timeZone || typeof timeZone !== 'string') {
+    return undefined;
+  }
+
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone });
+    return timeZone;
+  } catch {
+    return undefined;
+  }
+};
