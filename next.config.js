@@ -399,6 +399,9 @@ if (process.env.SENTRY_AUTH_TOKEN) {
     authToken: process.env.SENTRY_AUTH_TOKEN,
     applicationKey: SENTRY_APPLICATION_KEY,
     silent: true,
+    // By default only `static/chunks/pages/**` and `static/chunks/app/**` are uploaded, so frames in shared
+    // chunks (`static/chunks/<id>-<hash>.js`, `appCommon`, `main`) stay minified in Sentry.
+    widenClientFileUpload: true,
     sourcemaps: {
       deleteSourcemapsAfterUpload: true,
     },

@@ -28,7 +28,9 @@ const defaultConfig: BrowserOptions = {
   ],
   denyUrls: THIRD_PARTY_SCRIPT_URL_PATTERNS,
   tracesSampleRate: process.env.SENTRY_TRACES_SAMPLE_RATE ? parseFloat(process.env.SENTRY_TRACES_SAMPLE_RATE) : 0.01,
-  release: process.env.HEROKU_SLUG_COMMIT?.slice(0, 7),
+  // No `release` here on purpose: `withSentryConfig` resolves it at build time (SOURCE_VERSION on Heroku builds),
+  // uses it for the source map upload and injects it in the client and server bundles. Setting it here, even to
+  // `undefined`, overrides that value in the browser SDK. HEROKU_SLUG_COMMIT only exists at runtime, not during the build.
 };
 
 export default defaultConfig;
