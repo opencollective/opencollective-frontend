@@ -1137,6 +1137,7 @@
   "ContributionFlow.noSupportedPaymentMethods": "There is no payment provider available",
   "ContributionFlow.Payment": "Pagamento",
   "ContributionFlow.PersonalProfile": "Perfil pessoal",
+  "ContributionFlow.StripeLoadError": "We could not load the payment form of our payment processor (Stripe). It may be blocked by a browser extension (like an ad blocker), a firewall or your network. Please disable it or try another network, then reload the page.",
   "ContributionFlow.Success.VerifyMicrodeposits.Description": "Your bank account could not be verified instantly. Stripe will send one or two small deposits to your bank account, which should arrive in 1-2 business days, and email you a link to verify them. Your contribution will be processed once your bank account is verified. If it is not verified within 10 days, the payment will be canceled.",
   "ContributionFlow.Success.VerifyMicrodeposits.Link": "Verify bank account",
   "ContributionFlow.Success.VerifyMicrodeposits.Title": "Check your email to verify your bank account",

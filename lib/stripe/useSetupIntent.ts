@@ -4,7 +4,8 @@ import type { SetupIntent, Stripe } from '@stripe/stripe-js';
 
 import { gql } from '../graphql/helpers';
 import type { AccountReferenceInput, SetupIntent as GraphQLSetupIntent } from '../graphql/types/v2/graphql';
-import { loadScriptAsync } from '../utils';
+
+import { loadStripeJs } from './index';
 
 const createSetupIntentMutation = gql`
   mutation CreateSetupIntent($host: AccountReferenceInput!, $account: AccountReferenceInput!) {
@@ -38,8 +39,12 @@ export default function useSetupIntent({
 
   React.useEffect(() => {
     async function load() {
-      if (typeof window.Stripe === 'undefined') {
-        await loadScriptAsync('https://js.stripe.com/dahlia/stripe.js');
+      try {
+        await loadStripeJs();
+      } catch (e) {
+        setError(e as Error);
+        setLoading(false);
+        return;
       }
 
       const createSetupIntentResp = await apolloClient.mutate<{ createSetupIntent: GraphQLSetupIntent }>({

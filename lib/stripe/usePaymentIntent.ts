@@ -9,7 +9,8 @@ import type {
   ExpenseReferenceInput,
   GuestInfoInput,
 } from '../graphql/types/v2/graphql';
-import { loadScriptAsync } from '../utils';
+
+import { loadStripeJs } from './index';
 
 const createStripePaymentIntentMutation = gql`
   mutation CreateStripePaymentIntent($stripePaymentIntent: StripePaymentIntentInput!, $guestInfo: GuestInfoInput) {
@@ -66,12 +67,9 @@ export default function usePaymentIntent({
 
   React.useEffect(() => {
     async function load() {
-      if (typeof window.Stripe === 'undefined') {
-        await loadScriptAsync('https://js.stripe.com/dahlia/stripe.js');
-      }
-
       const abortController = (abort.current = new AbortController());
       try {
+        await loadStripeJs();
         const createPaymentIntentResp = await apolloClient.mutate({
           mutation: expense ? createExpenseStripePaymentIntentMutation : createStripePaymentIntentMutation,
           context: { fetchOptions: { signal: abort.current.signal } },

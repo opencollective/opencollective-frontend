@@ -1,7 +1,7 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
 import { Elements } from '@stripe/react-stripe-js';
-import type { StripeElementsOptions } from '@stripe/stripe-js';
+import type { Stripe, StripeElementsOptions } from '@stripe/stripe-js';
 import { themeGet } from '@styled-system/theme-get';
 import { get, isEmpty, pick, set } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -12,7 +12,7 @@ import { gql } from '../../lib/graphql/helpers';
 import type { Account, CaptchaInput, Host, Individual } from '../../lib/graphql/types/v2/graphql';
 import { PaymentMethodLegacyType } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
-import { getStripe } from '../../lib/stripe';
+import { getStripe, isStripeLoadError } from '../../lib/stripe';
 import usePaymentIntent from '../../lib/stripe/usePaymentIntent';
 
 import Captcha from '../Captcha';
@@ -145,6 +145,30 @@ export default function PaymentMethodList(props: PaymentMethodListProps) {
     frequency: getGQLV2FrequencyFromInterval(props.stepDetails.interval as any) as any,
   });
 
+  // Stripe.js for the legacy card form, loaded once when the option is selected
+  const [newCardStripeError, setNewCardStripeError] = React.useState<Error | null>(null);
+  const newCardStripePromise = React.useRef<Promise<Stripe | null>>(null);
+  const getNewCardStripe = () => {
+    if (!newCardStripePromise.current) {
+      newCardStripePromise.current = getStripe().catch(e => {
+        setNewCardStripeError(e);
+        return null;
+      });
+    }
+    return newCardStripePromise.current;
+  };
+
+  const stripeLoadError = [paymentIntentCreateError, newCardStripeError].find(isStripeLoadError);
+
+  const stripeLoadErrorMessage = stripeLoadError && (
+    <MessageBox type="warning" withIcon mb={3} data-cy="stripe-load-error">
+      <FormattedMessage
+        id="ContributionFlow.StripeLoadError"
+        defaultMessage="We could not load the payment form of our payment processor (Stripe). It may be blocked by a browser extension (like an ad blocker), a firewall or your network. Please disable it or try another network, then reload the page."
+      />
+    </MessageBox>
+  );
+
   const paymentMethodOptions = React.useMemo(() => {
     return generatePaymentMethodOptions(
       intl,
@@ -244,6 +268,10 @@ export default function PaymentMethodList(props: PaymentMethodListProps) {
   }
 
   if (isEmpty(paymentMethodOptions)) {
+    if (stripeLoadErrorMessage) {
+      return stripeLoadErrorMessage;
+    }
+
     return (
       <MessageBox type="warning" withIcon>
         <FormattedMessage id="NewContribute.noPaymentMethodsAvailable" defaultMessage="No payment methods available." />
@@ -289,7 +317,7 @@ export default function PaymentMethodList(props: PaymentMethodListProps) {
           </Flex>
           {value.key === NEW_CREDIT_CARD_KEY && checked && (
             <Box my={3}>
-              <Elements stripe={getStripe()}>
+              <Elements stripe={getNewCardStripe()}>
                 <NewCreditCardForm
                   name={NEW_CREDIT_CARD_KEY}
                   profileType={props.stepProfile?.type}
@@ -352,5 +380,10 @@ export default function PaymentMethodList(props: PaymentMethodListProps) {
     );
   }
 
-  return list;
+  return (
+    <React.Fragment>
+      {stripeLoadErrorMessage}
+      {list}
+    </React.Fragment>
+  );
 }
