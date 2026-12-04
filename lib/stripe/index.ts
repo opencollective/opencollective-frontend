@@ -5,6 +5,30 @@ import { loadScriptAsync } from '../utils';
 
 const stripeInstances: Record<string, Stripe> = {};
 
+/** Stripe.js could not be downloaded, usually because a browser extension, firewall or network issue blocked it */
+export class StripeLoadError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('Failed to load Stripe.js', options);
+    this.name = 'StripeLoadError';
+  }
+}
+
+export const isStripeLoadError = (error: unknown): error is StripeLoadError =>
+  (error as Error)?.name === 'StripeLoadError';
+
+/**
+ * Loads the Stripe.js script if needed. Throws a `StripeLoadError` if it fails; calling it again retries.
+ */
+export const loadStripeJs = async (): Promise<void> => {
+  if (typeof window.Stripe === 'undefined') {
+    try {
+      await loadScriptAsync('https://js.stripe.com/dahlia/stripe.js');
+    } catch (e) {
+      throw new StripeLoadError({ cause: e });
+    }
+  }
+};
+
 const getStripe = async (token?: string, stripeAccount?: string | string[]): Promise<Stripe> => {
   // Next.js query params can be repeated (`string[]`); Stripe only accepts a single account id.
   const stripeAccountId = Array.isArray(stripeAccount) ? stripeAccount[0] : stripeAccount;
@@ -12,9 +36,7 @@ const getStripe = async (token?: string, stripeAccount?: string | string[]): Pro
   if (!stripeInstances[instanceId]) {
     const stripeKey = token || getEnvVar('STRIPE_KEY');
     if (stripeKey) {
-      if (typeof window.Stripe === 'undefined') {
-        await loadScriptAsync('https://js.stripe.com/dahlia/stripe.js');
-      }
+      await loadStripeJs();
       stripeInstances[instanceId] = window.Stripe(stripeKey, stripeAccountId ? { stripeAccount: stripeAccountId } : {});
     } else {
       throw new Error("'STRIPE_KEY' is undefined.");
