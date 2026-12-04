@@ -97,7 +97,7 @@ export const stripPlatformUrlFromSlug = (value: string): string => {
     return value;
   }
 
-  return value.replace(/^\s*(https?:\/\/)?(www\.)?opencollective\.com\/?/i, '');
+  return value.replace(/^\s*(https?:\/\/)?(www\.)?opencollective\.com\//i, '');
 };
 
 export const suggestSlug = (value: string): string => {

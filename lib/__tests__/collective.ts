@@ -33,6 +33,8 @@ describe('stripPlatformUrlFromSlug', () => {
   it('leaves other values untouched', () => {
     expect(stripPlatformUrlFromSlug('my-collective')).toBe('my-collective');
     expect(stripPlatformUrlFromSlug('my-opencollective.com')).toBe('my-opencollective.com');
+    expect(stripPlatformUrlFromSlug('opencollective.com')).toBe('opencollective.com');
+    expect(stripPlatformUrlFromSlug('opencollective.community')).toBe('opencollective.community');
     expect(stripPlatformUrlFromSlug('')).toBe('');
   });
 });
