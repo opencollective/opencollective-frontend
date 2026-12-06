@@ -14,6 +14,7 @@ import EmojiReactionPicker from './EmojiReactionPicker';
 import CommentReactions from './EmojiReactions';
 import { editCommentMutation } from './graphql';
 import SmallComment from './SmallComment';
+import { getCommentHighlightClassName, useCommentAnchor } from './useCommentAnchor';
 
 /**
  * Render a comment.
@@ -33,11 +34,17 @@ const Comment = ({
 }) => {
   const [isEditing, setEditing] = React.useState(false);
   const hasActions = !isEditing;
-  const anchorHash = `comment-${new Date(comment.createdAt).getTime()}`;
+  const { ref, anchorHash, isHighlighted } = useCommentAnchor(comment);
   const isPrivateNote = comment.type === CommentType.PRIVATE_NOTE;
 
   return (
-    <Container width="100%" data-cy="comment" id={anchorHash}>
+    <Container
+      ref={ref}
+      width="100%"
+      data-cy="comment"
+      id={anchorHash}
+      className={getCommentHighlightClassName(isHighlighted)}
+    >
       <Flex mb={3} justifyContent="space-between">
         <CommentMetadata comment={comment} />
         {hasActions && (
