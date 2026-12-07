@@ -4,7 +4,7 @@ import { defineMessage } from 'react-intl';
 import { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../../lib/filters/filter-types';
-import { boolean, integer, isMulti, limit, offset } from '../../../../lib/filters/schemas';
+import { boolean, integer, isMulti, limitWithMax, offset } from '../../../../lib/filters/schemas';
 import type {
   Currency,
   PaymentMethodType,
@@ -44,7 +44,7 @@ const clearedAtDateFilter = {
 };
 
 export const schema = z.object({
-  limit: limit.default(20),
+  limit: limitWithMax(10_000).default(20), // The API accepts up to 10,000 transactions per page
   offset,
   date: dateFilter.schema,
   clearedAt: clearedAtDateFilter.schema,
