@@ -23,10 +23,15 @@ import { SSRIntlProvider } from '../components/intl/SSRIntlProvider';
 // map of language key to module chunk url
 let languageManifest = {};
 try {
-  const languageManifestPath = path.join(process.cwd(), '.next', 'language-manifest.json');
+  // `next build` writes the manifest to `.next`, `next dev` to `.next/dev`
+  const isDev = process.env.NODE_ENV !== 'production';
+  const languageManifestPath = path.join(process.cwd(), '.next', ...(isDev ? ['dev'] : []), 'language-manifest.json');
   languageManifest = JSON.parse(fs.readFileSync(languageManifestPath, 'utf-8'));
 } catch (e) {
-  Sentry.captureException(e);
+  // In development, the manifest may not be written yet when this module is first loaded: not worth a report
+  if (process.env.NODE_ENV === 'production') {
+    Sentry.captureException(e);
+  }
 }
 
 const cspHeader = getCSPHeader();
