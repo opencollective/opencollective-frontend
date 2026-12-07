@@ -1,6 +1,6 @@
 import { CollectiveCategory, OPENSOURCE_COLLECTIVE_ID } from '../../lib/constants/collectives';
 
-import { getCollectiveMainTag, stripPlatformUrlFromSlug } from '../collective';
+import { getCollectiveMainTag, shouldIndexAccountOnSearchEngines, stripPlatformUrlFromSlug } from '../collective';
 
 const UNKNOWN_HOST_ID = 42;
 
@@ -19,6 +19,22 @@ describe('getCollectiveMainTag', () => {
   it('gets the category based on tags', () => {
     expect(getCollectiveMainTag(UNKNOWN_HOST_ID, ['cat', 'food', 'open source'])).toBe(CollectiveCategory.OPEN_SOURCE);
     expect(getCollectiveMainTag(UNKNOWN_HOST_ID, ['cat', 'Meetup'])).toBe(CollectiveCategory.MEETUP);
+  });
+});
+
+describe('shouldIndexAccountOnSearchEngines', () => {
+  it('returns false when the account is not loaded', () => {
+    expect(shouldIndexAccountOnSearchEngines(undefined)).toBe(false);
+    expect(shouldIndexAccountOnSearchEngines(null)).toBe(false);
+  });
+
+  it('only indexes active collectives', () => {
+    expect(shouldIndexAccountOnSearchEngines({ type: 'COLLECTIVE', isActive: true })).toBe(true);
+    expect(shouldIndexAccountOnSearchEngines({ type: 'COLLECTIVE', isActive: false })).toBe(false);
+  });
+
+  it('never indexes individuals that are not hosts', () => {
+    expect(shouldIndexAccountOnSearchEngines({ type: 'INDIVIDUAL', isHost: false })).toBe(false);
   });
 });
 

@@ -331,7 +331,10 @@ export const isHostExpenseAccount = (host, account): boolean => {
  * Relies on the `account.features` field as populated by `NavbarFieldsFragment`.
  */
 export const shouldIndexAccountOnSearchEngines = (account): boolean => {
-  if (isIndividualAccount(account) && !account.isHost) {
+  if (!account) {
+    // Account not loaded yet (e.g. when SSR failed to fetch it) or not found
+    return false;
+  } else if (isIndividualAccount(account) && !account.isHost) {
     // Never index user profiles
     return false;
   } else if (['COLLECTIVE', 'FUND', 'EVENT', 'PROJECT'].includes(account.type)) {
