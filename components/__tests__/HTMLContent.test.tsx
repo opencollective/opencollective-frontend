@@ -1,7 +1,10 @@
+import '@testing-library/jest-dom';
 import 'jest-styled-components';
 
 import React from 'react';
+import { render } from '@testing-library/react';
 
+import { withRequiredProviders } from '../../test/providers';
 import { snapshot } from '../../test/snapshot-helpers';
 
 import HTMLContent, { isEmptyHTMLValue, normalizeRichTextContent } from '../HTMLContent';
@@ -34,6 +37,21 @@ describe('HTMLContent', () => {
         `}
       />,
     );
+  });
+
+  it('drops iframes with an invalid URL', () => {
+    const { container } = render(
+      withRequiredProviders(
+        <HTMLContent
+          content={`<p>Before</p><iframe src="/relative/path"></iframe><iframe></iframe><iframe src="https://www.youtube-nocookie.com/embed/xxx"></iframe><p>After</p>`}
+        />,
+      ),
+    );
+    expect(container).toHaveTextContent('Before');
+    expect(container).toHaveTextContent('After');
+    const iframes = container.querySelectorAll('iframe');
+    expect(iframes).toHaveLength(1);
+    expect(iframes[0].getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/xxx');
   });
 
   it('handles broken HTML', () => {
