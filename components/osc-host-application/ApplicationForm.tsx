@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation } from '@apollo/client';
+import type { FormikProps } from 'formik';
 import { Form, Formik } from 'formik';
 import { AlertTriangle, ArrowLeft, ArrowRight, Info, Lock, Mail, UserPlus, X, XCircle } from 'lucide-react';
+import type { NextRouter } from 'next/router';
 import { withRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
 import spdxLicenses from 'spdx-license-list';
@@ -20,6 +22,7 @@ import {
 import { gql } from '../../lib/graphql/helpers';
 import { useAsyncCall } from '../../lib/hooks/useAsyncCall';
 import { i18nLabels } from '../../lib/i18n/custom-application-form';
+import type LoggedInUserType from '../../lib/LoggedInUser';
 import { cn, isLocalEmail, isValidEmail } from '@/lib/utils';
 
 import Avatar from '../Avatar';
@@ -39,6 +42,7 @@ import { TagInput } from '../ui/TagInput';
 import { Textarea } from '../ui/Textarea';
 import { UserPicker } from '../UserPicker';
 
+import type { RuleFlag, RuleId } from './applicationRules';
 import {
   CONFIRMATION_MESSAGES,
   evaluateApplication,
@@ -48,6 +52,52 @@ import {
 } from './applicationRules';
 import CollapseSection from './CollapseSection';
 import ProjectTypeSelect from './ProjectTypeSelect';
+
+type InvitedMember = {
+  role?: string;
+  memberAccount?: { id?: string | number; legacyId?: number; name?: string; email?: string; imageUrl?: string };
+  memberInfo?: { name?: string; email?: string };
+};
+
+export type ApplicationFormValues = {
+  user: { name: string; email: string };
+  collective: { name?: string; slug?: string; description?: string; tags?: string[] };
+  applicationData: {
+    typeOfProject?: string | null;
+    repositoryUrl?: string;
+    licenseSpdxId?: string | null;
+    extraLicenseInfo?: string;
+    amountOfMembers?: string;
+    linksToPreviousEvents?: string;
+    hasLegalEntity?: boolean;
+    useGithubValidation?: boolean;
+  };
+  inviteMembers: InvitedMember[];
+  message?: string;
+  termsOfServiceOC?: boolean;
+};
+
+type ApplicationFormProps = {
+  LoggedInUser?: LoggedInUserType | null;
+  loadingLoggedInUser?: boolean;
+  initialValues: ApplicationFormValues;
+  onBack?: (() => void) | null;
+  loadingCollective?: boolean;
+  /** Whether to apply with the existing `collective` rather than creating one */
+  canApplyWithCollective?: boolean;
+  router: NextRouter;
+  collective?: { id: string; slug: string; name?: string; description?: string } | null;
+  host?: {
+    settings?: { hostApplication?: { blockOnErrors?: boolean } };
+    policies?: { COLLECTIVE_MINIMUM_ADMINS?: { numberOfAdmins: number } | null };
+  } | null;
+  refetchLoggedInUser: () => unknown;
+  popularTags?: string[];
+};
+
+type RepositoryInfo = { url: string; info: EcosystemsRepoSummary };
+
+type Committer = NonNullable<NonNullable<EcosystemsRepoSummary['contributors']>['past_year_committers']>[number];
 
 const oscCreateCollectiveMutation = gql`
   mutation OscCreateCollective(
@@ -105,12 +155,12 @@ const oscApplyToHostMutation = gql`
   }
 `;
 
-const useApplicationMutation = canApplyWithCollective =>
+const useApplicationMutation = (canApplyWithCollective?: boolean) =>
   useMutation(canApplyWithCollective ? oscApplyToHostMutation : oscCreateCollectiveMutation);
 
 const REPOSITORY_INFO_DEBOUNCE_MS = 800;
 
-const isValidRepositoryUrl = url => {
+const isValidRepositoryUrl = (url: string) => {
   try {
     const parsed = new URL(url);
     return parsed.protocol === 'https:' || parsed.protocol === 'http:';
@@ -120,20 +170,30 @@ const isValidRepositoryUrl = url => {
 };
 
 /** Cleans up the repository topics (e.g. GitHub topics) for the `collective.tags` field */
-const toRepositoryTags = topics =>
-  (topics || []).reduce((tags, topic) => {
+const toRepositoryTags = (topics?: string[] | null) =>
+  (topics || []).reduce<string[]>((tags, topic) => {
     const tag = (topic ?? '').toString().trim();
     return tag && !tags.includes(tag) ? [...tags, tag] : tags;
   }, []);
 
 /** Stable key for invited admins, whether they were picked by account or invited by email */
-const getInviteKey = invite => invite?.memberAccount?.id || invite?.memberInfo?.email;
+const getInviteKey = (invite: InvitedMember) => invite?.memberAccount?.id || invite?.memberInfo?.email;
 
 /**
  * Application rule notes displayed next to the form field they relate to (warnings and
  * info notes - errors stay in the submission panel).
  */
-const RuleNotes = ({ field, notes, confirmedRuleIds, onToggleConfirmation }) => {
+const RuleNotes = ({
+  field,
+  notes,
+  confirmedRuleIds,
+  onToggleConfirmation,
+}: {
+  field: RuleFlag['field'];
+  notes: RuleFlag[];
+  confirmedRuleIds: RuleId[];
+  onToggleConfirmation: (ruleId: RuleId, checked: boolean) => void;
+}) => {
   if (notes.length === 0) {
     return null;
   }
@@ -175,7 +235,7 @@ const RuleNotes = ({ field, notes, confirmedRuleIds, onToggleConfirmation }) => 
  * disabled. Errors anchored to a field (e.g. `message`) are rendered by that field instead and
  * never reach this panel.
  */
-const RuleErrors = ({ flags }) => {
+const RuleErrors = ({ flags }: { flags: RuleFlag[] }) => {
   const flagIds = flags.map(flag => flag.id).join(',');
 
   useEffect(() => {
@@ -206,7 +266,10 @@ const RuleErrors = ({ flags }) => {
  * Scrolls the applicant to the blocking error: the top panel when it holds non-field errors,
  * otherwise the field that carries the only blocking error (e.g. the application message).
  */
-const scrollToBlockingError = (flags, { needsConfirmation = [] } = {}) => {
+const scrollToBlockingError = (
+  flags: RuleFlag[],
+  { needsConfirmation = [] }: { needsConfirmation?: RuleId[] } = {},
+) => {
   const blockingFlags = flags.filter(flag => flag.severity === 'error');
   if (blockingFlags.length === 0) {
     // Warnings requiring an explicit confirmation (e.g. copyright) are the block: show them
@@ -240,9 +303,10 @@ const ApplicationForm = ({
   host,
   refetchLoggedInUser,
   popularTags,
-}) => {
+}: ApplicationFormProps) => {
   const intl = useIntl();
   const removeLabel = intl.formatMessage({ id: 'Remove', defaultMessage: 'Remove' });
+  const minimumAdmins = host?.policies?.COLLECTIVE_MINIMUM_ADMINS;
   // Hosts can choose to omit blocking rules instead of blocking the submission (default: block)
   const blockOnErrors = host?.settings?.hostApplication?.blockOnErrors !== false;
   const [submitApplication, { loading: submitting, error }] = useApplicationMutation(canApplyWithCollective);
@@ -254,21 +318,21 @@ const ApplicationForm = ({
   // Repositories picked through the GitHub flow are verified and must not be changed in the form
   const isRepositoryUrlLocked = Boolean(initialValues?.applicationData?.useGithubValidation);
   // Latest ecosyste.ms info fetched for the repository URL ({ url, info })
-  const [repositoryInfo, setRepositoryInfo] = useState(null);
+  const [repositoryInfo, setRepositoryInfo] = useState<RepositoryInfo | null>(null);
   const {
     call: fetchRepositoryInfo,
     data: fetchedRepositoryInfo,
     error: repositoryInfoError,
-  } = useAsyncCall((url: string): Promise<{ url: string; info: EcosystemsRepoSummary }> =>
+  } = useAsyncCall((url: string): Promise<RepositoryInfo> =>
     fetchEcosystemsRepositoryInfo(url).then(info => ({ url, info })),
   );
   // Last URL a fetch was started for (to attribute fetch errors to the current URL)
-  const lastFetchUrlRef = useRef(null);
+  const lastFetchUrlRef = useRef<string | null>(null);
   // URL of the last repository info applied to the form (to reset tags when the repository changes)
-  const previousRepositoryUrlRef = useRef(null);
+  const previousRepositoryUrlRef = useRef<string | null>(null);
 
   // Application rules state (see `applicationRules.ts`)
-  const [confirmedRuleIds, setConfirmedRuleIds] = useState([]);
+  const [confirmedRuleIds, setConfirmedRuleIds] = useState<RuleId[]>([]);
 
   const trimmedRepositoryUrl = (repositoryUrl || '').trim();
 
@@ -315,9 +379,9 @@ const ApplicationForm = ({
   const isRepositoryInfoLoading = repositoryInfoState === 'pending';
 
   // A handle on the Formik bag: the field values are only accessible in the render prop below
-  const formikRef = useRef(null);
+  const formikRef = useRef<FormikProps<ApplicationFormValues> | null>(null);
   // Latest rule flags/gate, computed in the render prop alongside the field values
-  const rulesRef = useRef({
+  const rulesRef = useRef<{ flags: RuleFlag[]; gate: ReturnType<typeof getSubmissionGate> }>({
     flags: [],
     gate: { canSubmit: true, hardBlocks: [], needsConfirmation: [] },
   });
@@ -351,7 +415,7 @@ const ApplicationForm = ({
     setCodeSectionExpanded(typeOfProject === 'CODE');
   }, [initialValues?.applicationData?.typeOfProject]);
 
-  const validate = values => {
+  const validate = (values: ApplicationFormValues) => {
     const errors = requireFields(values, [
       'user.name',
       'user.email',
@@ -371,7 +435,7 @@ const ApplicationForm = ({
 
     return errors;
   };
-  const submit = async ({ user, collective, applicationData, inviteMembers, message }) => {
+  const submit = async ({ user, collective, applicationData, inviteMembers, message }: ApplicationFormValues) => {
     // Never submit while the application rules block it (e.g. when submitted with the Enter key)
     const { flags: ruleFlags, gate: submissionGate } = rulesRef.current;
     if (!submissionGate.canSubmit) {
@@ -401,7 +465,8 @@ const ApplicationForm = ({
     const variables = {
       collective: {
         ...(canApplyWithCollective
-          ? { id: collectiveWithSlug.id, slug: collectiveWithSlug.slug }
+          ? // `canApplyWithCollective` is only set once the collective is loaded
+            { id: collectiveWithSlug!.id, slug: collectiveWithSlug!.slug }
           : { ...collective, repositoryUrl: applicationData.repositoryUrl }),
       },
       host: { legacyId: OPENSOURCE_COLLECTIVE_ID },
@@ -523,7 +588,9 @@ const ApplicationForm = ({
                       (values.message || '').trim() ||
                       (values.collective?.description || '').trim() ||
                       touched.message ||
-                      touched['description'] || // Not a form field (the field is `collective.description`)
+                      // Not a form field (the field is `collective.description`), so this is never set.
+                      // See https://github.com/opencollective/opencollective/issues/9196
+                      (touched as { description?: boolean }).description ||
                       formik.submitCount > 0,
                     ),
                     repositoryInfoState,
@@ -540,9 +607,9 @@ const ApplicationForm = ({
                 const errorFlags = ruleFlags.filter(flag => flag.severity === 'error');
                 const messageError = errorFlags.find(flag => flag.field === 'message');
                 const panelErrorFlags = errorFlags.filter(flag => flag.field !== 'message');
-                const toggleRuleConfirmation = (ruleId, checked) =>
+                const toggleRuleConfirmation = (ruleId: RuleId, checked: boolean) =>
                   setConfirmedRuleIds(ids => (checked === true ? [...ids, ruleId] : ids.filter(id => id !== ruleId)));
-                const ruleNotes = (field, fallback = null) => {
+                const ruleNotes = (field: RuleFlag['field'], fallback: React.ReactNode = null) => {
                   const notes = ruleFlags.filter(flag => flag.field === field && flag.severity !== 'error');
                   return notes.length > 0 ? (
                     <RuleNotes
@@ -562,7 +629,7 @@ const ApplicationForm = ({
                     .map(invite => (invite.memberInfo?.email || invite.memberAccount?.email)?.trim().toLowerCase())
                     .filter(Boolean),
                 );
-                const suggestedAdmins = [];
+                const suggestedAdmins: Array<Committer & { email: string }> = [];
                 const suggestedEmails = new Set();
                 for (const committer of repositoryInfo?.info?.contributors?.past_year_committers || []) {
                   const email = committer.email?.trim();
@@ -584,7 +651,7 @@ const ApplicationForm = ({
                     break;
                   }
                 }
-                const addSuggestedAdmin = committer =>
+                const addSuggestedAdmin = (committer: Committer) =>
                   setFieldValue('inviteMembers', [
                     ...values.inviteMembers,
                     {
@@ -596,7 +663,7 @@ const ApplicationForm = ({
                     },
                   ]);
 
-                const handleSlugChange = e => {
+                const handleSlugChange = (e: React.ChangeEvent<HTMLInputElement>) => {
                   if (!(touched.collective as { slug?: boolean })?.slug) {
                     setFieldValue('collective.slug', suggestSlug(e.target.value));
                   }
@@ -758,7 +825,7 @@ const ApplicationForm = ({
                               <ProjectTypeSelect
                                 {...field}
                                 onChange={e => {
-                                  const { value } = e.target;
+                                  const { value } = e.target as HTMLInputElement;
                                   if (value === 'COMMUNITY') {
                                     setCommunitySectionExpanded(true);
                                     if (!values.applicationData.repositoryUrl) {
@@ -962,11 +1029,9 @@ const ApplicationForm = ({
                         <div className="flex flex-col gap-1">
                           <h4 className="text-base leading-6 font-semibold text-foreground">
                             <FormattedMessage id="AddedAdministrators" defaultMessage="Added Administrators" />
-                            {host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins > 1 && (
+                            {minimumAdmins && minimumAdmins.numberOfAdmins > 1 && (
                               <span className="text-xs font-light tracking-wider text-muted-foreground">
-                                {` (${1 + values.inviteMembers?.length}/${
-                                  host.policies.COLLECTIVE_MINIMUM_ADMINS.numberOfAdmins
-                                })`}
+                                {` (${1 + values.inviteMembers?.length}/${minimumAdmins.numberOfAdmins})`}
                               </span>
                             )}
                           </h4>
@@ -1035,10 +1100,12 @@ const ApplicationForm = ({
                             onSelect={selection =>
                               setFieldValue('inviteMembers', [...values.inviteMembers, { role: 'ADMIN', ...selection }])
                             }
-                            excludedIds={values.inviteMembers.map(invite => invite.memberAccount?.id).filter(Boolean)}
+                            excludedIds={values.inviteMembers
+                              .map(invite => invite.memberAccount?.id)
+                              .filter((id): id is string | number => Boolean(id))}
                             excludedEmails={values.inviteMembers
                               .map(invite => invite.memberInfo?.email?.toLowerCase())
-                              .filter(Boolean)}
+                              .filter((email): email is string => Boolean(email))}
                             data-cy="admin-picker"
                           />
 
@@ -1074,13 +1141,13 @@ const ApplicationForm = ({
 
                           {ruleNotes('team')}
                         </div>
-                        {host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins > 1 && (
+                        {minimumAdmins && minimumAdmins.numberOfAdmins > 1 && (
                           <Alert variant="info" className="mt-3">
                             <AlertDescription>
                               <FormattedMessage
                                 defaultMessage="Your selected Fiscal Host requires you to add a minimum of {numberOfAdmins, plural, one {# admin} other {# admins} }. You can manage your admins from the Collective Settings."
                                 id="GTK0Wf"
-                                values={host.policies.COLLECTIVE_MINIMUM_ADMINS}
+                                values={minimumAdmins}
                               />
                             </AlertDescription>
                           </Alert>
@@ -1154,7 +1221,7 @@ const ApplicationForm = ({
                                       id="OC.tos.label"
                                       defaultMessage="I agree with the <TOSLink>terms of service</TOSLink> of Open Collective."
                                       values={{
-                                        TOSLink: chunks => (
+                                        TOSLink: (chunks: React.ReactNode) => (
                                           <Link
                                             href="/tos"
                                             openInNewTab

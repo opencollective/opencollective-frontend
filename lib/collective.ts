@@ -281,7 +281,9 @@ export const loggedInUserCanAccessFinancialData = (user, collective): boolean =>
 };
 
 /** A small helper to get the integer legacy ID for a collective/account. Works with GQLV1 and GQLV2. */
-export const getLegacyIdForCollective = (collective = undefined): number | null => {
+export const getLegacyIdForCollective = (
+  collective?: { id?: number | string; legacyId?: number } | null,
+): number | null => {
   if (!collective) {
     return null;
   } else if (typeof collective.id === 'number') {

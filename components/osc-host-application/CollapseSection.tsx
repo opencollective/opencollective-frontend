@@ -6,7 +6,15 @@ import { FormattedMessage } from 'react-intl';
 
 import { Button } from '../ui/Button';
 
-const CollapseSection = ({ title, isExpanded, toggleExpanded, subtitle, children }) => {
+type CollapseSectionProps = {
+  title: React.ReactNode;
+  isExpanded: boolean;
+  toggleExpanded: () => void;
+  subtitle?: React.ReactNode;
+  children: React.ReactNode;
+};
+
+const CollapseSection = ({ title, isExpanded, toggleExpanded, subtitle, children }: CollapseSectionProps) => {
   const [height, setHeight] = useState(isExpanded ? 'auto' : 0);
 
   useEffect(() => {

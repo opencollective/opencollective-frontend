@@ -393,11 +393,7 @@ export const formatErrorType = (intl: IntlShape = undefined, errorType: string =
  * @param {function} formatMessage react-intl's formatMessage
  * @param {FormError} error - as returned by `createError`
  */
-export const formatErrorMessage = (
-  intl: IntlShape = undefined,
-  error = undefined,
-  fallback = ERROR.UNKNOWN,
-): string | null => {
+export const formatErrorMessage = (intl?: IntlShape, error?: unknown, fallback = ERROR.UNKNOWN): string | null => {
   if (typeof error === 'string') {
     return error;
   }
@@ -412,11 +408,11 @@ export const formatErrorMessage = (
       return error.message;
     } else if (msg[error.type]) {
       // `formatMessage` only reads the keys its message references; `payload`/`cause` are not intl values.
-      return intl.formatMessage(msg[error.type], { ...I18nFormatters, ...error.payload, ...error } as never);
+      return intl!.formatMessage(msg[error.type], { ...I18nFormatters, ...error.payload, ...error } as never);
     }
   } else if (error.payload?.code && msg[error.payload.code]) {
     // If the error has a payload with a code, we can use that to format the message
-    return intl.formatMessage(msg[error.payload.code], { ...I18nFormatters, ...error.payload } as never);
+    return intl!.formatMessage(msg[error.payload.code], { ...I18nFormatters, ...error.payload } as never);
   }
 
   // Won't be translated
@@ -425,7 +421,7 @@ export const formatErrorMessage = (
   }
 
   // Fallback
-  return intl.formatMessage(msg[fallback] || msg[ERROR.UNKNOWN]);
+  return intl!.formatMessage(msg[fallback] || msg[ERROR.UNKNOWN]);
 };
 
 /**

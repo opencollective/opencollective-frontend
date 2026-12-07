@@ -2,12 +2,14 @@ import React from 'react';
 import { pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import type { StructuredAddress } from '../lib/address';
 import { formatFormErrorMessage } from '../lib/form-utils';
 
 import I18nAddressFields, { SimpleLocationFieldRenderer } from './I18nAddressFields';
 import I18nFormatters from './I18nFormatters';
 import InputTypeCountry from './InputTypeCountry';
 import MessageBox from './MessageBox';
+import type { StyledInputFieldProps } from './StyledInputField';
 import StyledInputField from './StyledInputField';
 import StyledTextarea from './StyledTextarea';
 
@@ -15,6 +17,32 @@ const DEFAULT_LOCATION = {
   country: null,
   address: null,
   structured: null,
+};
+
+type InputLocationValue = {
+  country?: string | null;
+  address?: string | null;
+  structured?: StructuredAddress | null;
+};
+
+type StyledInputLocationProps = {
+  /** Name of the raw address field */
+  name?: string;
+  location?: InputLocationValue | null;
+  autoDetectCountry?: boolean;
+  labelFontSize?: StyledInputFieldProps['labelFontSize'];
+  labelFontWeight?: StyledInputFieldProps['labelFontWeight'];
+  onChange: (location: InputLocationValue) => void;
+  /**
+   * Errors keyed like the location. Some callers pass a Formik string or boolean, which displays nothing.
+   * See https://github.com/opencollective/opencollective/issues/9224
+   */
+  errors?: unknown;
+  prefix?: string;
+  required?: boolean;
+  onLoadSuccess?: React.ComponentProps<typeof I18nAddressFields>['onLoadSuccess'];
+  /** Store the raw address as `structured.address1` */
+  useStructuredForFallback?: boolean;
 };
 
 /**
@@ -33,7 +61,8 @@ const StyledInputLocation = ({
   required = true,
   onLoadSuccess = undefined,
   useStructuredForFallback = false,
-}) => {
+}: StyledInputLocationProps) => {
+  const locationErrors = errors as { country?: unknown; structured?: Record<string, string> } | null | undefined;
   const [useFallback, setUseFallback] = React.useState(false);
   const intl = useIntl();
   const forceLegacyFormat = Boolean(!location?.structured && location?.address);
@@ -46,7 +75,7 @@ const StyledInputLocation = ({
         label={<FormattedMessage id="ExpenseForm.ChooseCountry" defaultMessage="Choose country" />}
         labelFontSize={labelFontSize}
         labelFontWeight={labelFontWeight}
-        error={formatFormErrorMessage(intl, errors?.country)}
+        error={formatFormErrorMessage(intl, locationErrors?.country)}
         required={required}
       >
         {({ id, ...inputProps }) => (
@@ -73,7 +102,7 @@ const StyledInputLocation = ({
           Component={SimpleLocationFieldRenderer}
           fieldProps={{ labelFontSize, labelFontWeight }}
           required={required}
-          errors={errors?.structured}
+          errors={locationErrors?.structured}
           onCountryChange={structured =>
             onChange(pick({ ...(location || DEFAULT_LOCATION), structured }, ['country', 'structured']))
           }

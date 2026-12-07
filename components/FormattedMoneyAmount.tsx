@@ -14,9 +14,9 @@ const EMPTY_AMOUNT_PLACEHOLDER = '--.--';
 
 interface FormattedMoneyAmountProps {
   /** The amount to display, in cents */
-  amount?: number;
+  amount?: number | null;
   /** The currency (eg. `USD`, `EUR`...etc) */
-  currency?: GraphQLCurrency | string;
+  currency?: GraphQLCurrency | string | null;
   /** Abbreviate the interval (eg. year => yr.) */
   abbreviateInterval?: boolean;
   /** Whether to show the full currency code (ie. USD) */
@@ -63,7 +63,7 @@ const FormattedMoneyAmount = ({
   }
 
   const formattedAmount =
-    isNaN(amount) || isNil(amount) ? (
+    isNil(amount) || isNaN(amount) ? (
       <span key="amount" className={cn(DEFAULT_AMOUNT_CLASSES, amountClassName)}>
         {EMPTY_AMOUNT_PLACEHOLDER}
       </span>

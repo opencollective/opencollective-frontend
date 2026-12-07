@@ -2,7 +2,16 @@ import React from 'react';
 import { Star } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
-const RepositoryEntry = ({ value }) => {
+export type GithubRepository = {
+  name: string;
+  full_name: string;
+  description?: string | null;
+  stargazers_count?: number;
+  owner: { login: string; type?: string };
+  license?: { spdx_id?: string } | null;
+};
+
+const RepositoryEntry = ({ value }: { value: GithubRepository }) => {
   const { type } = value.owner;
 
   return (

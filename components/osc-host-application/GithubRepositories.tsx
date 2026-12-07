@@ -6,6 +6,7 @@ import { escapeInput } from '../../lib/utils';
 
 import { Input } from '../ui/Input';
 
+import type { GithubRepository } from './GithubRepositoryEntry';
 import GithubRepositoryEntry from './GithubRepositoryEntry';
 
 const messages = defineMessages({
@@ -15,16 +16,24 @@ const messages = defineMessages({
 /**
  * Component for displaying list of public repositories
  */
-const GithubRepositories = ({ repositories, setGithubInfo }) => {
+export type GithubInfo = { handle?: string; licenseSpdxId?: string };
+
+const GithubRepositories = ({
+  repositories,
+  setGithubInfo,
+}: {
+  repositories: GithubRepository[];
+  setGithubInfo: (info: GithubInfo) => void;
+}) => {
   const { formatMessage } = useIntl();
   const [search, setSearch] = useState('');
-  const [selectedFullName, setSelectedFullName] = useState(null);
+  const [selectedFullName, setSelectedFullName] = useState<string | null>(null);
 
   const filteredRepositories = search
     ? repositories.filter(repository => repository.name.match(new RegExp(escapeInput(search), 'i')))
     : repositories;
 
-  const selectRepository = repository => {
+  const selectRepository = (repository: GithubRepository) => {
     setSelectedFullName(repository.full_name);
     setGithubInfo({
       handle: `${repository.owner.login}/${repository.name}`,
