@@ -134,7 +134,11 @@ export const getDashboardMeRedirect = (asPath: string, userSlug: string): string
   return asPath.replace(meRoute, `/dashboard/${userSlug}`);
 };
 
-export const getDashboardRoute = (account, section = null, { params }: { params?: URLSearchParams } = {}) => {
+export const getDashboardRoute = (
+  account: { slug?: string | null } | null | undefined,
+  section: string | null = null,
+  { params }: { params?: URLSearchParams } = {},
+) => {
   if (!account) {
     return '';
   }
