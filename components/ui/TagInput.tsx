@@ -121,7 +121,7 @@ function TagInput({
             </div>
           )
         }
-        prependClassName="flex flex-wrap items-center gap-1.5 bg-transparent p-0"
+        prependClassName="flex shrink flex-wrap items-center gap-1.5 bg-transparent p-0 whitespace-normal"
         value={inputValue}
         onChange={event => setInputValue(event.target.value)}
         onKeyDown={handleKeyDown}
