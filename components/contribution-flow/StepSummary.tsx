@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import type { getApplicableTaxes } from '@opencollective/taxes';
 import {
   checkVATNumberFormat,
   getGstPercentage,
@@ -20,6 +21,35 @@ import StyledInput from '../StyledInput';
 import { Span } from '../Text';
 
 import ContributionSummary from './ContributionSummary';
+import type {
+  ContributionFlowCollective,
+  ContributionFlowOnChange,
+  ContributionFlowStepDetails,
+  ContributionFlowStepPayment,
+  ContributionFlowStepProfile,
+  ContributionFlowStepSummary,
+  ContributionFlowTier,
+} from './types';
+
+type Taxes = ReturnType<typeof getApplicableTaxes>;
+
+type VatTierType = Parameters<typeof getVatPercentage>[0];
+
+type TaxFormState = { isEnabled: boolean; error?: string | boolean };
+
+type TaxInputsProps = {
+  AmountLine: React.ElementType;
+  Amount: React.ElementType;
+  Label: React.ElementType;
+  currency: string;
+  taxInfo: ContributionFlowStepSummary;
+  dispatchChange: (newValues: Partial<ContributionFlowStepSummary> | null, hasForm?: boolean) => void;
+};
+
+type VATInputsProps = TaxInputsProps & {
+  setFormState: (formState: TaxFormState) => void;
+  formState: TaxFormState;
+};
 
 const ClickableLabel = styled(Container).attrs({
   display: 'inline-block',
@@ -32,7 +62,14 @@ const ClickableLabel = styled(Container).attrs({
 })``;
 
 /** Add missing fields to taxInfo and calculate tax amount */
-const prepareTaxInfo = (taxes, userTaxInfo, amount, quantity, taxPercentage, hasForm) => {
+const prepareTaxInfo = (
+  taxes: Taxes,
+  userTaxInfo: Partial<ContributionFlowStepSummary> | null | undefined,
+  amount: number,
+  quantity: number,
+  taxPercentage: number,
+  hasForm: boolean,
+): ContributionFlowStepSummary => {
   return {
     ...userTaxInfo,
     taxType: taxes[0]?.type,
@@ -42,12 +79,27 @@ const prepareTaxInfo = (taxes, userTaxInfo, amount, quantity, taxPercentage, has
   };
 };
 
-const getTaxPercentageForProfile = (taxes, tierType, hostCountry, collectiveCountry, newTaxInfo) => {
+const getTaxPercentageForProfile = (
+  taxes: Taxes,
+  tierType: VatTierType, // Missing without a tier, which is not subject to taxes
+  hostCountry: string | null | undefined,
+  collectiveCountry: string | null | undefined,
+  newTaxInfo: Partial<ContributionFlowStepSummary> | null | undefined,
+) => {
   if (taxes.some(({ type }) => type === TaxType.VAT)) {
-    const originCountry = getVatOriginCountry(tierType, hostCountry, collectiveCountry);
-    return getVatPercentage(tierType, originCountry, get(newTaxInfo, 'countryISO'), get(newTaxInfo, 'number'));
+    const originCountry = getVatOriginCountry(
+      tierType,
+      hostCountry as string | null,
+      collectiveCountry as string | null,
+    );
+    return getVatPercentage(
+      tierType,
+      originCountry,
+      get(newTaxInfo, 'countryISO') as string, // No VAT applies without a country
+      Boolean(get(newTaxInfo, 'number')),
+    );
   } else if (taxes.some(({ type }) => type === TaxType.GST)) {
-    return getGstPercentage(tierType, hostCountry, get(newTaxInfo, 'countryISO'));
+    return getGstPercentage(tierType, hostCountry as string | null, get(newTaxInfo, 'countryISO') as string);
   } else {
     return 0;
   }
@@ -59,7 +111,16 @@ const COUNTRY_SELECT_STYLES = {
   control: { minHeight: '32px' },
 };
 
-const VATInputs = ({ AmountLine, Amount, Label, currency, taxInfo, dispatchChange, setFormState, formState }) => {
+const VATInputs = ({
+  AmountLine,
+  Amount,
+  Label,
+  currency,
+  taxInfo,
+  dispatchChange,
+  setFormState,
+  formState,
+}: VATInputsProps) => {
   const hasConfirmedTaxID = taxInfo.number && taxInfo.isReady;
   const vatShortLabel = <FormattedMessage id="tax.vatShort" defaultMessage="VAT" />;
   return (
@@ -75,7 +136,7 @@ const VATInputs = ({ AmountLine, Amount, Label, currency, taxInfo, dispatchChang
               minWidth={100}
               maxWidth={190}
               maxMenuHeight={150}
-              onChange={code => dispatchChange({ countryISO: code, number: null })}
+              onChange={(code: string) => dispatchChange({ countryISO: code, number: null })}
               value={taxInfo.countryISO}
               error={!taxInfo.countryISO}
               styles={COUNTRY_SELECT_STYLES}
@@ -142,7 +203,7 @@ const VATInputs = ({ AmountLine, Amount, Label, currency, taxInfo, dispatchChang
                     fontSize="13px"
                     required
                     maxWidth={180}
-                    error={formState.error}
+                    error={Boolean(formState.error)}
                     onBlur={e => {
                       const rawNumber = e.target.value;
                       let error: string | false = false;
@@ -169,7 +230,7 @@ const VATInputs = ({ AmountLine, Amount, Label, currency, taxInfo, dispatchChang
                   />
                   <StyledButton
                     buttonSize="tiny"
-                    disabled={formState.error}
+                    disabled={Boolean(formState.error)}
                     onClick={() => {
                       setFormState({ isEnabled: false });
                     }}
@@ -206,7 +267,7 @@ const VATInputs = ({ AmountLine, Amount, Label, currency, taxInfo, dispatchChang
   );
 };
 
-const GSTInputs = ({ AmountLine, Amount, Label, currency, taxInfo, dispatchChange }) => {
+const GSTInputs = ({ AmountLine, Amount, Label, currency, taxInfo, dispatchChange }: TaxInputsProps) => {
   const gstShortLabel = <FormattedMessage id="tax.gstShort" defaultMessage="GST" />;
   return (
     <AmountLine my={3}>
@@ -226,7 +287,7 @@ const GSTInputs = ({ AmountLine, Amount, Label, currency, taxInfo, dispatchChang
               styles={COUNTRY_SELECT_STYLES}
               fontSize="12px"
               autoDetect
-              onChange={code =>
+              onChange={(code: string) =>
                 dispatchChange({
                   countryISO: code,
                   number: null,
@@ -257,19 +318,29 @@ const StepSummary = ({
   data,
   onChange,
   tier,
+}: {
+  stepProfile: ContributionFlowStepProfile | null;
+  stepDetails: ContributionFlowStepDetails;
+  collective: ContributionFlowCollective;
+  stepPayment: ContributionFlowStepPayment | null;
+  applyTaxes?: boolean;
+  taxes: Taxes;
+  data: ContributionFlowStepSummary | null;
+  onChange: ContributionFlowOnChange;
+  tier?: ContributionFlowTier;
 }) => {
   const { amount, quantity } = stepDetails;
-  const tierType = tier?.type;
+  const tierType = tier?.type as VatTierType;
   const hostCountry = get(collective.host, 'location.country');
   const collectiveCountry = collective.location?.country || get(collective.parent, 'location.country');
   const currency = tier?.amount.currency || collective.currency;
 
-  const [formState, setFormState] = useState({ isEnabled: false, error: false });
+  const [formState, setFormState] = useState<TaxFormState>({ isEnabled: false, error: false });
   const taxPercentage = getTaxPercentageForProfile(taxes, tierType, hostCountry, collectiveCountry, data);
   const taxInfo = prepareTaxInfo(taxes, data, amount, quantity, taxPercentage, formState.isEnabled);
 
   // Set a tax renderer component
-  let TaxRenderer = null;
+  let TaxRenderer: React.ComponentType<VATInputsProps> | null = null;
   if (applyTaxes && amount > 0 && taxInfo.taxType) {
     if (taxInfo.taxType === TaxType.VAT) {
       TaxRenderer = VATInputs;
@@ -279,7 +350,10 @@ const StepSummary = ({
   }
 
   // Helper to prepare onChange data
-  const dispatchChange = (newValues, hasFormParam = undefined) => {
+  const dispatchChange = (
+    newValues: Partial<ContributionFlowStepSummary> | null,
+    hasFormParam: boolean | undefined = undefined,
+  ) => {
     if (onChange) {
       const newTaxInfo = { ...taxInfo, ...newValues };
       const percent = getTaxPercentageForProfile(taxes, tierType, hostCountry, collectiveCountry, newTaxInfo);

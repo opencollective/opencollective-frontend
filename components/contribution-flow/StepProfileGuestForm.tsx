@@ -18,6 +18,13 @@ import StyledInputField from '../StyledInputField';
 import StyledInputLocation from '../StyledInputLocation';
 import { P, Span } from '../Text';
 
+import type {
+  ContributionFlowCollective,
+  ContributionFlowOnChange,
+  ContributionFlowStepDetails,
+  ContributionFlowStepProfile,
+  ContributionFlowTier,
+} from './types';
 import {
   getLegalNameMinLengthMessage,
   getRequiredInformation,
@@ -27,10 +34,15 @@ import {
   locationHasAddress,
 } from './utils';
 
-export const validateGuestProfile = (stepProfile, stepDetails, tier, collective) => {
+export const validateGuestProfile = (
+  stepProfile: ContributionFlowStepProfile,
+  stepDetails: Pick<ContributionFlowStepDetails, 'amount' | 'quantity' | 'platformTip'> & { interval?: string | null },
+  tier: ContributionFlowTier | null | undefined,
+  collective: NonNullable<Parameters<typeof getRequiredInformation>[2]>,
+) => {
   const requiredInformation = getRequiredInformation(undefined, stepDetails, collective, undefined, tier);
   if (requiredInformation.address) {
-    const location = stepProfile.location || {};
+    const location: NonNullable<ContributionFlowStepProfile['location']> = stepProfile.location || {};
     if (!location.country || !locationHasAddress(location)) {
       return false;
     }
@@ -54,16 +66,36 @@ export const validateGuestProfile = (stepProfile, stepDetails, tier, collective)
   }
 };
 
-const getSignInLinkQueryParams = email => {
+const getSignInLinkQueryParams = (email: string | null | undefined) => {
   const params = { next: typeof window !== 'undefined' ? window.location.pathname : '' };
   return email ? { ...params, email } : params;
 };
 
-const StepProfileGuestForm = ({ stepDetails, onChange, data, isEmbed, onSignInClick, tier, collective }) => {
+type StepProfileGuestFormProps = {
+  stepDetails: ContributionFlowStepDetails;
+  onChange: ContributionFlowOnChange;
+  data: ContributionFlowStepProfile | null;
+  isEmbed?: boolean;
+  onSignInClick: () => void;
+  tier?: ContributionFlowTier;
+  collective: ContributionFlowCollective;
+};
+
+const StepProfileGuestForm = ({
+  stepDetails,
+  onChange,
+  data,
+  isEmbed,
+  onSignInClick,
+  tier,
+  collective,
+}: StepProfileGuestFormProps) => {
   const intl = useIntl();
   const legalNameTitle = getLegalNameMinLengthMessage(intl);
-  const dispatchChange = (field, value) => onChange({ stepProfile: set({ ...data, isGuest: true }, field, value) });
-  const dispatchGenericEvent = e => dispatchChange(e.target.name, e.target.value);
+  const dispatchChange = (field: keyof ContributionFlowStepProfile, value: unknown) =>
+    onChange({ stepProfile: set({ ...data, isGuest: true }, field, value) });
+  const dispatchGenericEvent = (e: React.ChangeEvent<HTMLInputElement>) =>
+    dispatchChange(e.target.name as keyof ContributionFlowStepProfile, e.target.value);
   const requiredInformation = React.useMemo(
     () => getRequiredInformation(undefined, stepDetails, collective, undefined, tier),
     [stepDetails, collective, tier],
@@ -120,7 +152,7 @@ const StepProfileGuestForm = ({ stepDetails, onChange, data, isEmbed, onSignInCl
                   as: Link,
                   href: { pathname: '/signin', query: getSignInLinkQueryParams(data?.email) },
                   'data-cy': 'cf-profile-signin-btn',
-                  onClick: e => {
+                  onClick: (e: React.MouseEvent) => {
                     e.preventDefault();
                     e.stopPropagation();
                     onSignInClick();
@@ -191,7 +223,11 @@ const StepProfileGuestForm = ({ stepDetails, onChange, data, isEmbed, onSignInCl
               defaultMessage="Required for legal purposes as your total anual contribution is more than {amount}. This information is private but it will be shared with {collectiveName}{isSelfHosted, select, false { and {hostName}} other {}}."
               id="RGpvqu"
               values={{
-                amount: formatCurrency(collective.policies.CONTRIBUTOR_INFO_THRESHOLDS.legalName, collective.currency),
+                amount: formatCurrency(
+                  // Without a threshold, the generic hint is used
+                  collective.policies.CONTRIBUTOR_INFO_THRESHOLDS!.legalName!,
+                  collective.currency,
+                ),
                 hostName: collective.host.name,
                 collectiveName: collective.name,
                 isSelfHosted: collective.id === collective.host.id,
@@ -252,7 +288,8 @@ const StepProfileGuestForm = ({ stepDetails, onChange, data, isEmbed, onSignInCl
                   id="/Lrubf"
                   values={{
                     amount: formatCurrency(
-                      collective.policies.CONTRIBUTOR_INFO_THRESHOLDS.address,
+                      // Without a threshold, the generic hint is used
+                      collective.policies.CONTRIBUTOR_INFO_THRESHOLDS!.address!,
                       collective.currency,
                     ),
                     collectiveName: collective.name,

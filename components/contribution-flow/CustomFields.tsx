@@ -50,24 +50,24 @@ type FieldsConfig = {
 };
 
 type CustomFieldsProps = {
-  data: Record<string, any>;
+  data: Record<string, any> | undefined;
   onChange: (data: Record<string, any>) => void;
   config: FieldsConfig;
 };
 
 const getTranslator = (fieldsConfig: FieldsConfig, locale: string) => {
   if (fieldsConfig?.['translations']) {
-    return (value: string) => {
+    return (value: string | undefined): string | undefined => {
       const i18nKey = `${locale}.${value}`;
       // `i18nKey` is `locale.originalString`, which resolves to a translated string
       return get(fieldsConfig['translations'], i18nKey, value) as string;
     };
   } else {
-    return value => value;
+    return (value: string | undefined) => value;
   }
 };
 
-const normalizeConfig = (config: FieldsConfig | FieldAttributes[] | null): FieldsConfig => {
+const normalizeConfig = (config: FieldsConfig | FieldAttributes[] | null | undefined): FieldsConfig | null => {
   if (!config) {
     return null;
   } else if (Array.isArray(config)) {
@@ -78,7 +78,7 @@ const normalizeConfig = (config: FieldsConfig | FieldAttributes[] | null): Field
 };
 
 export const buildCustomFieldsConfig = (
-  ...fieldsConfig: Array<FieldsConfig | FieldAttributes[] | null>
+  ...fieldsConfig: Array<FieldsConfig | FieldAttributes[] | null | undefined>
 ): FieldsConfig => {
   return merge({}, ...fieldsConfig.map(normalizeConfig));
 };
@@ -93,7 +93,7 @@ const CustomFieldSelect = ({
   fieldProps: Record<string, any>;
   customField: SelectFieldAttributes;
   onChange: (value: any) => void;
-  translate: (value: string) => string;
+  translate: (value: string | undefined) => string | undefined;
   value: any;
 }) => {
   const options = customField.options?.map(option => ({ ...option, label: translate(option.label) })) || [];
@@ -152,7 +152,7 @@ const CustomFields = ({ config, data, onChange }: CustomFieldsProps) => {
               fieldProps={fieldProps}
               customField={customField as SelectFieldAttributes}
               onChange={({ value }) => onChange({ ...data, [customField.name]: value })}
-              value={data?.[fieldProps.name]}
+              value={data?.[fieldProps.name!]}
               translate={translate}
             />
           ) : (

@@ -1,13 +1,11 @@
 import React from 'react';
+import type { Stripe, StripeElements } from '@stripe/stripe-js';
 import dayjs from 'dayjs';
 import { FormattedMessage } from 'react-intl';
 
-import {
-  GQLV2_SUPPORTED_PAYMENT_METHOD_TYPES,
-  PAYMENT_METHOD_SERVICE,
-  PAYMENT_METHOD_TYPE,
-} from '../../lib/constants/payment-methods';
+import { PAYMENT_METHOD_SERVICE, PAYMENT_METHOD_TYPE } from '../../lib/constants/payment-methods';
 import { getIntervalFromContributionFrequency } from '../../lib/date-utils';
+import { PaymentMethodLegacyType } from '../../lib/graphql/types/v2/graphql';
 
 import CreditCard from '../../components/icons/CreditCard';
 
@@ -17,8 +15,10 @@ import PayWithPaypalButton from '../PayWithPaypalButton';
 import StyledButton from '../StyledButton';
 import { useToast } from '../ui/useToast';
 
+import type { RecurringContributionOrder } from './types';
+
 /** Return the next charge date, or `undefined` if subscription is past due */
-export const getSubscriptionStartDate = order => {
+export const getSubscriptionStartDate = (order: { nextChargeDate?: string | null }) => {
   if (order.nextChargeDate && dayjs(order.nextChargeDate).isAfter(dayjs())) {
     return order.nextChargeDate;
   }
@@ -26,10 +26,24 @@ export const getSubscriptionStartDate = order => {
 
 const STRIPE = 'stripe';
 
-const AddPaymentMethod = ({ onStripeReady, onPaypalSuccess, setNewPaymentMethodInfo, order, isSubmitting }) => {
+type AddPaymentMethodProps = {
+  onStripeReady: (data: { stripe: Stripe; stripeElements: StripeElements }) => void;
+  onPaypalSuccess: (paymentMethod: { service: string; type: string; paypalInfo: { subscriptionId?: string } }) => void;
+  setNewPaymentMethodInfo: (info: unknown) => void;
+  order: RecurringContributionOrder;
+  isSubmitting?: boolean;
+};
+
+const AddPaymentMethod = ({
+  onStripeReady,
+  onPaypalSuccess,
+  setNewPaymentMethodInfo,
+  order,
+  isSubmitting,
+}: AddPaymentMethodProps) => {
   const host = order.toAccount.host;
-  const hasStripe = host.supportedPaymentMethods.includes(GQLV2_SUPPORTED_PAYMENT_METHOD_TYPES.CREDIT_CARD);
-  const hasPaypal = host.supportedPaymentMethods.includes(GQLV2_SUPPORTED_PAYMENT_METHOD_TYPES.PAYPAL);
+  const hasStripe = host.supportedPaymentMethods.includes(PaymentMethodLegacyType.CREDIT_CARD);
+  const hasPaypal = host.supportedPaymentMethods.includes(PaymentMethodLegacyType.PAYPAL);
   const defaultProvider = hasStripe && !hasPaypal ? STRIPE : null;
   const [selectedProvider, setSelectedProvider] = React.useState(defaultProvider);
   const { toast } = useToast();
@@ -60,8 +74,8 @@ const AddPaymentMethod = ({ onStripeReady, onPaypalSuccess, setNewPaymentMethodI
           style={{ height: 45, size: 'small' }}
           subscriptionStartDate={getSubscriptionStartDate(order)}
           isSubmitting={isSubmitting}
-          onError={e => toast({ variant: 'error', title: e.message })}
-          onSuccess={({ subscriptionId }) => {
+          onError={(e: { message: string }) => toast({ variant: 'error', title: e.message })}
+          onSuccess={({ subscriptionId }: { subscriptionId?: string }) => {
             onPaypalSuccess({
               service: PAYMENT_METHOD_SERVICE.PAYPAL,
               type: PAYMENT_METHOD_TYPE.SUBSCRIPTION,

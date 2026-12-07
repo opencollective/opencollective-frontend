@@ -8,6 +8,11 @@ import { styled } from 'styled-components';
 
 import { confettiFireworks } from '../../lib/confettis';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  NewContributionFlowEditPublicMessageMutation,
+  NewContributionFlowEditPublicMessageMutationVariables,
+  OrderSuccessFragment,
+} from '../../lib/graphql/types/v2/graphql';
 
 import Avatar from '../../components/Avatar';
 import Container from '../../components/Container';
@@ -50,21 +55,30 @@ const messages = defineMessages({
   },
 });
 
-const ContributionFlowPublicMessage = ({ order, publicMessage }) => {
+type ContributionFlowPublicMessageProps = {
+  order: Pick<OrderSuccessFragment, 'toAccount' | 'fromAccount'>;
+  publicMessage?: string | null;
+};
+
+const ContributionFlowPublicMessage = ({ order, publicMessage }: ContributionFlowPublicMessageProps) => {
   const intl = useIntl();
-  const collective = order.toAccount;
-  const stepProfile = order.fromAccount;
+  // A contribution always has both accounts
+  const collective = order.toAccount!;
+  const stepProfile = order.fromAccount!;
   const [isSubmitted, setSubmitted] = React.useState(true);
 
   // GraphQL & data
-  const [postPublicMessage] = useMutation(postContributionPublicMessageMutation);
+  const [postPublicMessage] = useMutation<
+    NewContributionFlowEditPublicMessageMutation,
+    NewContributionFlowEditPublicMessageMutationVariables
+  >(postContributionPublicMessageMutation);
 
   // Formik
   const initialValues = {
     publicMessage: publicMessage || '',
   };
 
-  const submitPublicMessage = async values => {
+  const submitPublicMessage = async (values: { publicMessage: string }) => {
     const { publicMessage } = values;
     await postPublicMessage({
       variables: {
@@ -99,7 +113,7 @@ const ContributionFlowPublicMessage = ({ order, publicMessage }) => {
                     fontSize="14px"
                     value={values.publicMessage}
                     placeholder={intl.formatMessage(messages.publicMessagePlaceholder)}
-                    onChange={e => {
+                    onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => {
                       formik.setFieldValue('publicMessage', e.target.value);
                       if (isSubmitted) {
                         setSubmitted(false);
@@ -118,7 +132,7 @@ const ContributionFlowPublicMessage = ({ order, publicMessage }) => {
                     </P>
                     <Box minWidth={0}>
                       <P fontSize="12px" truncateOverflow title={stepProfile.name}>
-                        {truncate(stepProfile.name, { length: 25 })}
+                        {truncate(stepProfile.name as string, { length: 25 })}
                       </P>
                     </Box>
                   </Flex>

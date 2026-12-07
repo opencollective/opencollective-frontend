@@ -26,7 +26,7 @@ interface FormattedMoneyAmountProps {
   /** An interval that goes with the amount */
   interval?: (typeof INTERVALS)[keyof typeof INTERVALS];
   /** ContributionFrequency from GQLV2 */
-  frequency?: TierFrequency;
+  frequency?: TierFrequency | `${TierFrequency}`;
   formatWithSeparators?: boolean;
   /** Classnames for the amount (eg. `$10`). Doesn't apply on interval */
   amountClassName?: string;

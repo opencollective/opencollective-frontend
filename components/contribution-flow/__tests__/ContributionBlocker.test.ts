@@ -4,14 +4,22 @@ import { cloneDeep, set } from 'lodash-es';
 import { IntlProvider } from 'react-intl';
 
 import { GQLV2_PAYMENT_METHOD_LEGACY_TYPES } from '../../../lib/constants/payment-methods';
+import type { AccountType, PaymentMethodLegacyType } from '../../../lib/graphql/types/v2/graphql';
+import { CollectiveFeatureStatus, TierInterval } from '../../../lib/graphql/types/v2/graphql';
 import { webpackCollective } from '../../../test/mocks/collectives';
 
 import { getContributionBlocker } from '../ContributionBlocker';
 
 const testAccountData = {
   ...webpackCollective,
+  type: webpackCollective.type as AccountType,
+  host: {
+    ...webpackCollective.host,
+    supportedPaymentMethods: webpackCollective.host.supportedPaymentMethods as PaymentMethodLegacyType[],
+  },
   features: {
-    RECEIVE_FINANCIAL_CONTRIBUTIONS: true,
+    id: 'features',
+    RECEIVE_FINANCIAL_CONTRIBUTIONS: CollectiveFeatureStatus.ACTIVE,
   },
 };
 
@@ -54,7 +62,7 @@ describe('getContributionBlocker', () => {
     const loggedInUser = null;
     const testPaymentMethod = (paymentMethodType, shouldSupportRecurring) => {
       const account = set(cloneDeep(testAccountData), 'host.supportedPaymentMethods', [paymentMethodType]);
-      const tier = { interval: 'month' };
+      const tier = { interval: TierInterval.month };
       const contributionBlocker = getContributionBlocker(loggedInUser, account, tier);
 
       if (shouldSupportRecurring) {
@@ -82,12 +90,12 @@ describe('getContributionBlocker', () => {
     };
 
     it.each(['COLLECTIVE', 'FUND'])('is shown for %s accounts', type => {
-      renderBlockerContent({ ...testAccountData, type });
+      renderBlockerContent({ ...testAccountData, type: type as AccountType });
       expect(screen.getByText('Start accepting contributions')).toBeInTheDocument();
     });
 
     it.each(['ORGANIZATION', 'INDIVIDUAL', 'EVENT', 'PROJECT'])('is hidden for %s accounts', type => {
-      renderBlockerContent({ ...testAccountData, type });
+      renderBlockerContent({ ...testAccountData, type: type as AccountType });
       expect(screen.queryByText('Start accepting contributions')).not.toBeInTheDocument();
     });
   });

@@ -1,4 +1,5 @@
 import React from 'react';
+import type { MutationFunction } from '@apollo/client';
 import { graphql } from '@apollo/client/react/hoc';
 import { getApplicableTaxes } from '@opencollective/taxes';
 import { CardElement } from '@stripe/react-stripe-js';
@@ -24,6 +25,21 @@ import { formatErrorMessage, getErrorFromGraphqlException } from '../../lib/erro
 import { isPastEvent } from '../../lib/events';
 import { Experiment, isExperimentEnabled } from '../../lib/experiments/experiments';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  ConfirmOrderMutation,
+  ConfirmOrderMutationVariables,
+  ContributionFrequency,
+  CreateIncognitoProfileMutation,
+  CreateIncognitoProfileMutationVariables,
+  CreateOrderMutation,
+  CreateOrderMutationVariables,
+  Currency,
+  GuestInfoInput,
+  LocationInput,
+  OrderResponseFragment,
+  OrderTaxInput,
+  PaymentMethodInput,
+} from '../../lib/graphql/types/v2/graphql';
 import { AccountType } from '../../lib/graphql/types/v2/graphql';
 import { setGuestToken } from '../../lib/guest-accounts';
 import type LoggedInUser from '../../lib/LoggedInUser';
@@ -64,6 +80,19 @@ import {
 import SafeTransactionMessage from './SafeTransactionMessage';
 import SignInToContributeAsAnOrganization from './SignInToContributeAsAnOrganization';
 import { validateGuestProfile } from './StepProfileGuestForm';
+import type {
+  ContributionFlowCollective,
+  ContributionFlowHost,
+  ContributionFlowOnChange,
+  ContributionFlowPaymentMethod,
+  ContributionFlowStepDetails,
+  ContributionFlowStepPayment,
+  ContributionFlowStepProfile,
+  ContributionFlowStepsData,
+  ContributionFlowStepSummary,
+  ContributionFlowTier,
+  ContributorProfile,
+} from './types';
 import {
   getGQLV2AmountInput,
   getGuestInfoFromStepProfile,
@@ -127,39 +156,22 @@ const WARNING_MESSAGES = defineMessages<{
 
 import type { Stripe, StripeElements } from '@stripe/stripe-js';
 
+type OrderResponse = OrderResponseFragment;
+
 type ContributionFlowProps = {
-  collective: {
-    slug: string;
-    name: string;
-    type: string;
-    currency: string;
-    platformContributionAvailable?: boolean;
-    host?: { slug?: string; legacyId?: number };
-    parent?: { slug?: string };
-    [key: string]: unknown;
-  };
-  contributorProfiles?: Array<{
-    account: { isIncognito?: boolean; type?: string; slug?: string; [key: string]: unknown };
-  }>;
-  host: Record<string, unknown>;
-  tier?: {
-    id?: number | string;
-    amount?: { currency?: string; valueInCents?: number };
-    interval?: string;
-    availableQuantity?: number;
-    [key: string]: unknown;
-  };
-  intl?: IntlShape;
-  createOrder?: (options: unknown) => Promise<{ data?: Record<string, unknown>; [key: string]: unknown }>;
-  confirmOrder?: (options: unknown) => Promise<{ data?: Record<string, unknown>; [key: string]: unknown }>;
+  collective: ContributionFlowCollective;
+  contributorProfiles: ContributorProfile[];
+  host: ContributionFlowHost;
+  tier?: ContributionFlowTier;
+  intl: IntlShape;
+  createOrder: MutationFunction<CreateOrderMutation, CreateOrderMutationVariables>;
+  confirmOrder: MutationFunction<ConfirmOrderMutation, ConfirmOrderMutationVariables>;
   loadingLoggedInUser?: boolean;
   isEmbed?: boolean;
   error?: string;
-  refetchLoggedInUser?: () => Promise<unknown>;
+  refetchLoggedInUser: () => Promise<unknown>;
   LoggedInUser?: LoggedInUser;
-  createIncognitoProfile?: (options?: unknown) => Promise<{
-    data?: { createIncognitoProfile?: Record<string, unknown> };
-  }>;
+  createIncognitoProfile: MutationFunction<CreateIncognitoProfileMutation, CreateIncognitoProfileMutationVariables>;
   router: NextRouter;
   onStepChange?: (step: string) => void;
   onSuccess?: (order: unknown) => void;
@@ -169,68 +181,22 @@ type ContributionFlowProps = {
   result?: unknown;
 };
 
-type ContributionFlowPaymentMethod = {
-  id?: string;
-  service?: string;
-  type?: string;
-  name?: string;
-  isSavedForLater?: boolean;
-  stripePaymentIntentId?: string;
-  stripeData?: { complete?: boolean; stripePaymentMethodId?: string };
-  data?: { stripePaymentMethodId?: string; [key: string]: unknown };
-  paypalInfo?: { subscriptionId?: string; [key: string]: unknown };
-  [key: string]: unknown;
-};
-
-type ContributionFlowStepPayment = {
-  key?: string;
-  isKeyOnly?: boolean;
-  isCompleted?: boolean;
-  stripeData?: { stripe?: Stripe; paymentIntentClientSecret?: string; elements?: StripeElements };
-  chargeAttempt?: number;
-  paymentMethod?: ContributionFlowPaymentMethod;
-};
-
-type ContributionFlowStepProfile = {
-  id?: string | number;
-  isGuest?: boolean;
-  email?: string;
-  name?: string;
-  legalName?: string;
-  contributorRejectedCategories?: string[];
-  [key: string]: unknown;
-};
-
 type ContributionFlowState = {
   error: unknown;
-  stripe: Stripe;
-  stripeElements: StripeElements;
+  stripe: Stripe | null;
+  stripeElements: StripeElements | null;
   isSubmitted: boolean;
   isSubmitting: boolean;
   isInitializing: boolean;
   isNavigating: boolean;
   showSignIn: boolean;
-  createdOrder: Record<string, unknown>;
+  createdOrder: OrderResponse['order'] | null;
   forceSummaryStep: boolean;
-  stepProfile: ContributionFlowStepProfile;
-  stepPayment: ContributionFlowStepPayment;
-  stepSummary: Record<string, unknown>;
+  stepProfile: ContributionFlowStepProfile | null;
+  stepPayment: ContributionFlowStepPayment | null;
+  stepSummary: ContributionFlowStepSummary | null;
   step: string;
-  stepDetails: {
-    quantity: number;
-    interval: string;
-    amount: number;
-    platformTip: number;
-    platformTipOption: string;
-    isNewPlatformTip: boolean;
-    currency: string;
-    customData?: unknown;
-    tags?: unknown;
-    redirect?: string;
-    shouldRedirectParent?: boolean;
-    hideSteps?: boolean;
-    legalName?: string;
-  };
+  stepDetails: ContributionFlowStepDetails;
 };
 
 type ContributionFlowUrlParams = {
@@ -241,8 +207,15 @@ type ContributionFlowUrlParams = {
   contributeAs?: string;
   email?: string;
   name?: string;
-  tags?: unknown;
-  [key: string]: unknown;
+  legalName?: string;
+  tags?: string[];
+  redirect?: string;
+  shouldRedirectParent?: boolean;
+  hideSteps?: boolean;
+  hideHeader?: boolean;
+  hideFAQ?: boolean;
+  disabledPaymentMethodTypes?: string[];
+  hideCreditCardPostalCode?: boolean;
 };
 
 class ContributionFlow extends React.Component<ContributionFlowProps, ContributionFlowState> {
@@ -278,7 +251,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
       stepDetails: {
         quantity,
         interval: isSupportedInterval(collective, tier, LoggedInUser, queryParams.interval)
-          ? queryParams.interval
+          ? (queryParams.interval as string) // Only supported when set
           : getDefaultInterval(props.tier),
         amount,
         platformTip: this.canHavePlatformTips()
@@ -325,7 +298,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
     }
   }
 
-  async componentDidUpdate(oldProps) {
+  async componentDidUpdate(oldProps: ContributionFlowProps) {
     if (oldProps.LoggedInUser && !this.props.LoggedInUser) {
       // User has logged out, reset the state
       this.setState({ stepProfile: null, stepSummary: null, stepPayment: null });
@@ -404,7 +377,9 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
 
   submitOrder = async () => {
     const { collective, host, tier } = this.props;
-    const { stepDetails, stepProfile, stepSummary } = this.state;
+    const { stepDetails, stepSummary } = this.state;
+    // The profile step is completed before the contribution can be submitted
+    const stepProfile = this.state.stepProfile!;
     this.setState({ error: null, isSubmitting: true });
 
     let fromAccount, guestInfo;
@@ -415,10 +390,11 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
     }
 
     const platformTipBaseAmount = stepDetails.amount * stepDetails.quantity;
+    const platformTip = stepDetails.platformTip ?? 0;
     const props = {
-      [AnalyticsProperty.CONTRIBUTION_HAS_PLATFORM_TIP]: stepDetails.amount && stepDetails.platformTip > 0,
+      [AnalyticsProperty.CONTRIBUTION_HAS_PLATFORM_TIP]: stepDetails.amount && platformTip > 0,
       [AnalyticsProperty.CONTRIBUTION_PLATFORM_TIP_PERCENTAGE]:
-        platformTipBaseAmount && stepDetails.platformTip > 0 ? stepDetails.platformTip / platformTipBaseAmount : 0,
+        platformTipBaseAmount && platformTip > 0 ? platformTip / platformTipBaseAmount : 0,
       [AnalyticsProperty.CONTRIBUTION_PLATFORM_TIP_VARIANT]: stepDetails.isNewPlatformTip ? 'new' : 'old',
       [AnalyticsProperty.CONTRIBUTION_PLATFORM_TIP_ENABLED]: this.canHavePlatformTips(),
       [AnalyticsProperty.CONTRIBUTION_HOST_SLUG]: this.props.collective?.host?.slug,
@@ -435,7 +411,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
         isEmpty(
           this.getApplicableTaxes(
             collective as Parameters<typeof getApplicableTaxes>[0],
-            host,
+            host as Parameters<typeof getApplicableTaxes>[1],
             tier?.type as Parameters<typeof getApplicableTaxes>[2],
           ),
         );
@@ -444,19 +420,23 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
           order: {
             quantity: stepDetails.quantity,
             amount: { valueInCents: stepDetails.amount },
+            // `TierFrequency` has the same values, plus `FLEXIBLE` which is not expected from the interval
             frequency: getGQLV2FrequencyFromInterval(
               stepDetails.interval as Parameters<typeof getGQLV2FrequencyFromInterval>[0],
-            ),
-            guestInfo,
+            ) as string as ContributionFrequency,
+            // The guest profile has an email once the profile step is completed
+            guestInfo: guestInfo as GuestInfoInput | undefined,
             fromAccount,
             fromAccountInfo: {
-              location: pick(stepProfile.location, ['name', 'address', 'country', 'structured']),
+              // The location form only gives `CountryISO` codes as `country`
+              location: pick(stepProfile.location as LocationInput, ['name', 'address', 'country', 'structured']),
               legalName: stepProfile.legalName,
               name: stepProfile.name,
             },
             toAccount: pick(this.props.collective, ['id']),
             customData: stepDetails.customData,
-            paymentMethod: await this.getPaymentMethod(),
+            // `service` and `type` hold values of the API enums
+            paymentMethod: (await this.getPaymentMethod()) as PaymentMethodInput | null,
             platformTipAmount: getGQLV2AmountInput(stepDetails.platformTip, undefined),
             tier: this.props.tier && { legacyId: this.props.tier.legacyId },
             context: {
@@ -469,27 +449,26 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
               ? null
               : [
                   {
-                    type: stepSummary.taxType,
-                    amount: getGQLV2AmountInput(stepSummary.amount, 0),
-                    country: stepSummary.countryISO,
-                    idNumber: stepSummary.number,
+                    // `stepSummary` is set by the summary step whenever taxes apply
+                    type: stepSummary!.taxType as OrderTaxInput['type'],
+                    amount: getGQLV2AmountInput(stepSummary!.amount, 0)!, // Never empty with a default value
+                    country: stepSummary!.countryISO as OrderTaxInput['country'],
+                    idNumber: stepSummary!.number,
                   },
                 ],
           },
         },
       });
 
-      return this.handleOrderResponse(
-        response.data.createOrder as Parameters<typeof this.handleOrderResponse>[0],
-        stepProfile.email as string,
-      );
+      // The mutation rejects on error, so `data` is set
+      return this.handleOrderResponse(response.data!.createOrder, stepProfile.email as string);
     } catch (e) {
       this.handleError();
       this.showError(getErrorFromGraphqlException(e));
     }
   };
 
-  handleOrderResponse = async ({ order, stripeError, guestToken }, email) => {
+  handleOrderResponse = async ({ order, stripeError, guestToken }: OrderResponse, email: string): Promise<void> => {
     const { stepPayment } = this.state;
 
     if (guestToken && order) {
@@ -523,12 +502,17 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
       }
 
       try {
-        const paymentIntent = await confirmPayment(stripeData?.stripe, stripeData?.paymentIntentClientSecret, {
-          returnUrl: returnUrl.href,
-          elements: stripeData?.elements,
-          type: stepPayment.paymentMethod?.type as Parameters<typeof confirmPayment>[2]['type'],
-          paymentMethodId: stepPayment.paymentMethod?.data?.stripePaymentMethodId,
-        });
+        // Both are set by the payment step along with the Stripe payment methods
+        const paymentIntent = await confirmPayment(
+          stripeData?.stripe as Stripe,
+          stripeData?.paymentIntentClientSecret as string,
+          {
+            returnUrl: returnUrl.href,
+            elements: stripeData?.elements as StripeElements,
+            type: stepPayment.paymentMethod?.type as Parameters<typeof confirmPayment>[2]['type'],
+            paymentMethodId: stepPayment.paymentMethod?.data?.stripePaymentMethodId,
+          },
+        );
         this.setState({ isSubmitted: true, isSubmitting: false });
         // Confirming a bank account without a redirect can leave the payment waiting for microdeposit
         // verification: pass the payment intent to the success page so it can show the instructions.
@@ -553,28 +537,30 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
     }
   };
 
-  handleError = (message = undefined) => {
+  handleError = (message: string | null | undefined = undefined) => {
     track(AnalyticsEvent.CONTRIBUTION_ERROR);
     this.setState({ isSubmitting: false, error: message });
   };
 
-  handleStripeError = async (order, stripeError, email, guestToken) => {
+  handleStripeError = async (
+    order: OrderResponse['order'],
+    stripeError: NonNullable<OrderResponse['stripeError']>,
+    email: string,
+    guestToken: OrderResponse['guestToken'],
+  ): Promise<void> => {
     const { message, account, response } = stripeError;
     if (!response) {
       this.handleError(message);
     } else if (response.paymentIntent) {
       const stripe = await getStripe(null, account);
-      const result = await stripe.handleCardAction(response.paymentIntent.client_secret);
+      const result = await stripe!.handleCardAction(response.paymentIntent.client_secret);
       if (result.error) {
         this.handleError(result.error.message);
       } else if (result.paymentIntent && result.paymentIntent.status === 'requires_confirmation') {
         this.setState({ isSubmitting: true, error: null });
         try {
           const response = await this.props.confirmOrder({ variables: { order: { id: order.id }, guestToken } });
-          return this.handleOrderResponse(
-            response.data.confirmOrder as Parameters<typeof this.handleOrderResponse>[0],
-            email as string,
-          );
+          return this.handleOrderResponse(response.data!.confirmOrder, email);
         } catch (e) {
           this.handleError((e as Error).message);
         }
@@ -583,8 +569,8 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
   };
 
   handleSuccess = async (
-    order,
-    pendingPaymentIntent: { clientSecret: string; stripeAccount?: string } | null = null,
+    order: OrderResponse['order'],
+    pendingPaymentIntent: { clientSecret?: string | null; stripeAccount?: string } | null = null,
   ) => {
     this.setState({ isSubmitted: true, isSubmitting: false });
     this.props.refetchLoggedInUser(); // to update memberships
@@ -611,19 +597,19 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
     }
   };
 
-  showError = error => {
+  showError = (error: unknown) => {
     this.setState({ error });
     this.scrollToTop();
   };
 
   // ---- Getters ----
-  getDefaultStepProfile() {
+  getDefaultStepProfile(): ContributionFlowStepProfile {
     const { contributorProfiles } = this.props;
     const profiles = contributorProfiles || [];
     const queryParams = this.getQueryParams();
 
     // If there's a default profile set in contributeAs, use it
-    let contributorProfile;
+    let contributorProfile: ContributorProfile | undefined;
     if (queryParams.contributeAs && queryParams.contributeAs !== PERSONAL_PROFILE_ALIAS) {
       if (queryParams.contributeAs === INCOGNITO_PROFILE_ALIAS) {
         contributorProfile = profiles.find(({ account: { isIncognito } }) => isIncognito);
@@ -669,8 +655,9 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
 
       // New Credit Card
     } else if (stepPayment.key === NEW_CREDIT_CARD_KEY) {
-      const cardElement = stripeElements.getElement(CardElement);
-      const { token } = await stripe.createToken(cardElement);
+      // Set by the new card form, which is displayed when this payment method is selected
+      const cardElement = stripeElements!.getElement(CardElement);
+      const { token } = await stripe!.createToken(cardElement!);
       const pm = stripeTokenToPaymentMethod(token as Parameters<typeof stripeTokenToPaymentMethod>[0]);
 
       paymentMethod.name = pm.name;
@@ -682,7 +669,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
       const paypalFields = ['token', 'data', 'orderId', 'subscriptionId'];
       paymentMethod.paypalInfo = pick(stepPayment.paymentMethod.paypalInfo, paypalFields);
       // Define the right type (doesn't matter that much today, but make it future proof)
-      if (paymentMethod.paypalInfo.subscriptionId) {
+      if (paymentMethod.paypalInfo!.subscriptionId) {
         paymentMethod.type = PAYMENT_METHOD_TYPE.SUBSCRIPTION;
       }
     }
@@ -712,7 +699,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
   }
 
   /** Validate step profile, create new incognito/org if necessary */
-  validateStepProfile = async action => {
+  validateStepProfile = async (action?: string) => {
     const { stepProfile, stepDetails, error } = this.state;
 
     if (error) {
@@ -743,7 +730,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
 
       try {
         const { data: result } = await this.props.createIncognitoProfile();
-        const createdProfile = result.createIncognitoProfile;
+        const createdProfile = result!.createIncognitoProfile!;
         await this.props.refetchLoggedInUser();
         this.setState({ stepProfile: createdProfile, isSubmitting: false });
       } catch (error) {
@@ -764,7 +751,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
     return true;
   };
 
-  getContributorRejectedCategories = (account: Record<string, unknown>): string[] => {
+  getContributorRejectedCategories = (account: ContributionFlowStepProfile): string[] => {
     const rejectedCategories = get(this.props.collective, 'settings.moderation.rejectedCategories', []) as string[];
     const contributorCategories = get(account, 'categories', []) as string[];
 
@@ -779,7 +766,10 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
     const contributorRejectedCategories = Object.keys(MODERATION_CATEGORIES_ALIASES).filter(key => {
       return (
         contributorCategories.includes(key) ||
-        intersection(MODERATION_CATEGORIES_ALIASES[key], contributorCategories).length !== 0
+        intersection(
+          MODERATION_CATEGORIES_ALIASES[key as keyof typeof MODERATION_CATEGORIES_ALIASES],
+          contributorCategories,
+        ).length !== 0
       );
     });
 
@@ -787,7 +777,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
   };
 
   /** Steps component callback  */
-  onStepChange = async step => {
+  onStepChange = async (step: { name: string }) => {
     this.setState({ showSignIn: false });
 
     if (!this.state.error) {
@@ -826,7 +816,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
   };
 
   /** Get the route for the given step. Doesn't include query string. */
-  getRoute = step => {
+  getRoute = (step: string) => {
     const { collective, tier, isEmbed, router } = this.props;
     const verb = router.query.verb || 'donate';
     const stepRoute = !step || step === STEPS.DETAILS ? '' : `/${step}`;
@@ -907,7 +897,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
       (stepProfile?.isGuest && validateGuestProfile(stepProfile, stepDetails, tier, collective)),
     );
 
-    const steps = [
+    const steps: Array<React.ComponentProps<typeof Steps>['steps'][number] & { label: string }> = [
       {
         name: 'details',
         label: intl.formatMessage(STEP_LABELS.details),
@@ -961,7 +951,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
       !noPaymentRequired &&
       (this.getApplicableTaxes(
         collective as Parameters<typeof getApplicableTaxes>[0],
-        host,
+        host as Parameters<typeof getApplicableTaxes>[1],
         tier?.type as Parameters<typeof getApplicableTaxes>[2],
       ).length ||
         this.state.forceSummaryStep)
@@ -970,7 +960,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
         name: 'summary',
         label: intl.formatMessage(STEP_LABELS.summary),
         isCompleted: Boolean(get(stepSummary, 'isReady', false)),
-        validate: async action => action === 'prev' || Boolean(get(stepSummary, 'isReady', false)),
+        validate: async (action?: string) => action === 'prev' || Boolean(get(stepSummary, 'isReady', false)),
       });
     }
 
@@ -980,17 +970,17 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
         name: 'payment',
         label: intl.formatMessage(STEP_LABELS.payment),
         isCompleted: !stepProfile?.contributorRejectedCategories && stepPayment?.isCompleted,
-        validate: async action => {
+        validate: async (action?: string) => {
           if (action === 'prev') {
             return true;
           } else if (stepPayment?.isKeyOnly) {
             return false; // Need to redirect to the payment step to load the payment method
           } else if (stepPayment?.key === STRIPE_PAYMENT_ELEMENT_KEY) {
-            return stepPayment.isCompleted;
+            return Boolean(stepPayment.isCompleted);
           } else {
             const isCompleted = Boolean(noPaymentRequired || stepPayment);
             if (
-              !stepProfile.captcha &&
+              !stepProfile!.captcha &&
               isCaptchaEnabled() &&
               !LoggedInUser &&
               stepPayment?.key === NEW_CREDIT_CARD_KEY
@@ -998,7 +988,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
               this.showError(intl.formatMessage({ defaultMessage: 'Captcha is required.', id: 'Rpq6pU' }));
               return false;
             } else if (isCompleted && stepPayment?.key === NEW_CREDIT_CARD_KEY) {
-              return stepPayment.paymentMethod?.stripeData?.complete;
+              return Boolean(stepPayment.paymentMethod?.stripeData?.complete);
             } else {
               return isCompleted;
             }
@@ -1010,7 +1000,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
     return steps;
   }
 
-  getPaypalButtonProps({ currency }) {
+  getPaypalButtonProps({ currency }: { currency: Currency }) {
     const { stepPayment, stepDetails, stepSummary } = this.state;
     if (stepPayment?.paymentMethod?.service === PAYMENT_METHOD_SERVICE.PAYPAL) {
       const { host, collective, tier } = this.props;
@@ -1024,9 +1014,9 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
         interval: stepDetails?.interval,
         onClick: () => this.setState({ isSubmitting: true }),
         onCancel: () => this.setState({ isSubmitting: false }),
-        onError: e => this.setState({ isSubmitting: false, error: e.message }),
+        onError: (e: Error) => this.setState({ isSubmitting: false, error: e.message }),
         // New callback, used by `PayWithPaypalButton`
-        onSuccess: paypalInfo => {
+        onSuccess: (paypalInfo: NonNullable<ContributionFlowStepPayment['paymentMethod']>['paypalInfo']) => {
           this.setState(
             state => ({
               stepPayment: {
@@ -1148,7 +1138,10 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
                     collective={collective}
                     tier={tier}
                     mainState={this.state}
-                    onChange={data => {
+                    onChange={(changes: Parameters<ContributionFlowOnChange>[0]) => {
+                      // The Stripe form can also give a state updater, which has no `stepPayment` and goes to `setState` as is.
+                      // `setState` only replaces the given keys.
+                      const data = changes as Pick<ContributionFlowState, keyof ContributionFlowStepsData>;
                       // Clear error when payment method changes
                       if (data.stepPayment && data.stepPayment.key !== this.state.stepPayment?.key) {
                         this.setState({ ...data, error: null }, this.updateRouteFromState);
@@ -1158,10 +1151,15 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
                     }}
                     step={currentStep}
                     showPlatformTip={this.canHavePlatformTips()}
-                    onNewCardFormReady={({ stripe, stripeElements }) => this.setState({ stripe, stripeElements })}
+                    onNewCardFormReady={({
+                      stripe,
+                      stripeElements,
+                    }: Pick<ContributionFlowState, 'stripe' | 'stripeElements'>) =>
+                      this.setState({ stripe, stripeElements })
+                    }
                     taxes={this.getApplicableTaxes(
                       collective as Parameters<typeof getApplicableTaxes>[0],
-                      host,
+                      host as Parameters<typeof getApplicableTaxes>[1],
                       tier?.type as Parameters<typeof getApplicableTaxes>[2],
                     )}
                     onSignInClick={() => this.setState({ showSignIn: true })}
@@ -1235,8 +1233,8 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
 
 const addCreateIncognitoProfileMutation = graphql<
   Omit<ContributionFlowProps, 'router'>,
-  { createIncognitoProfile?: Record<string, unknown> },
-  Record<string, unknown>,
+  CreateIncognitoProfileMutation,
+  CreateIncognitoProfileMutationVariables,
   { createIncognitoProfile?: ContributionFlowProps['createIncognitoProfile'] }
 >(
   gql`
@@ -1257,8 +1255,8 @@ const addCreateIncognitoProfileMutation = graphql<
 
 const addCreateOrderMutation = graphql<
   Omit<ContributionFlowProps, 'router'>,
-  { createOrder?: Record<string, unknown> },
-  Record<string, unknown>,
+  CreateOrderMutation,
+  CreateOrderMutationVariables,
   { createOrder?: ContributionFlowProps['createOrder'] }
 >(
   gql`
@@ -1276,8 +1274,8 @@ const addCreateOrderMutation = graphql<
 
 const addConfirmOrderMutation = graphql<
   Omit<ContributionFlowProps, 'router'>,
-  { confirmOrder?: Record<string, unknown> },
-  Record<string, unknown>,
+  ConfirmOrderMutation,
+  ConfirmOrderMutationVariables,
   { confirmOrder?: ContributionFlowProps['confirmOrder'] }
 >(
   gql`

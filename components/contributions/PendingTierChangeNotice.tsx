@@ -2,14 +2,13 @@ import React from 'react';
 import { Clock } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
+import type { ManagedOrderFieldsFragment } from '../../lib/graphql/types/v2/graphql';
 import { cn } from '../../lib/utils';
 
 import DateTime from '../DateTime';
 import I18nFormatters from '../I18nFormatters';
 
-type PendingTierChange = {
-  tier?: { name?: string } | null;
-};
+type PendingTierChange = Partial<Pick<NonNullable<ManagedOrderFieldsFragment['pendingTierChange']>, 'tier'>>;
 
 /**
  * A recurring contribution moving to a tier that hasn't been paid for yet: the tier only applies once a

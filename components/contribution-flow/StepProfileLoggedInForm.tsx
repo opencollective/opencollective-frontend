@@ -16,16 +16,27 @@ import StyledInputLocation from '../StyledInputLocation';
 import { P, Span } from '../Text';
 
 import ContributeProfilePicker from './ContributeProfilePicker';
+import type {
+  ContributionFlowCollective,
+  ContributionFlowOnChange,
+  ContributionFlowStepDetails,
+  ContributionFlowStepProfile,
+  ContributionFlowTier,
+  ContributorProfile,
+} from './types';
 import { getLegalNameMinLengthMessage, getRequiredInformation, LEGAL_NAME_PATTERN } from './utils';
 
-const getProfileInfo = (stepProfile, profiles) => {
+const getProfileInfo = (stepProfile: ContributionFlowStepProfile | null, profiles: ContributorProfile[]) => {
   if (stepProfile?.isIncognito) {
+    // Bug: these fields are on `profiles[0].account`, so they are always undefined here and nothing is prefilled
+    const userProfile = profiles[0] as ContributorProfile &
+      Pick<ContributionFlowStepProfile, 'name' | 'legalName' | 'location'>;
     const profileLocation = stepProfile.location || {};
     const isEmptyLocation = !profileLocation.address && !profileLocation.country && !profileLocation.structured;
     return {
       name: '', // Can't change name for incognito
-      legalName: stepProfile.legalName ?? (profiles[0].legalName || profiles[0].name || ''), // Default to user's legal name
-      location: (isEmptyLocation ? profiles[0].location : stepProfile.location) || {}, // Default to user's location
+      legalName: stepProfile.legalName ?? (userProfile.legalName || userProfile.name || ''), // Default to user's legal name
+      location: (isEmptyLocation ? userProfile.location : stepProfile.location) || {}, // Default to user's location
     };
   } else {
     return {
@@ -36,7 +47,23 @@ const getProfileInfo = (stepProfile, profiles) => {
   }
 };
 
-const StepProfileLoggedInForm = ({ profiles, onChange, collective, tier, data, stepDetails }) => {
+type StepProfileLoggedInFormProps = {
+  profiles: ContributorProfile[];
+  onChange: ContributionFlowOnChange;
+  collective: ContributionFlowCollective;
+  tier?: ContributionFlowTier;
+  data: ContributionFlowStepProfile | null;
+  stepDetails: ContributionFlowStepDetails;
+};
+
+const StepProfileLoggedInForm = ({
+  profiles,
+  onChange,
+  collective,
+  tier,
+  data,
+  stepDetails,
+}: StepProfileLoggedInFormProps) => {
   const intl = useIntl();
   const profileInfo = React.useMemo(() => getProfileInfo(data, profiles), [data, profiles]);
   const requiredInformation = React.useMemo(
@@ -133,7 +160,8 @@ const StepProfileLoggedInForm = ({ profiles, onChange, collective, tier, data, s
                     id="0FWFFg"
                     values={{
                       amount: formatCurrency(
-                        collective.policies.CONTRIBUTOR_INFO_THRESHOLDS.legalName,
+                        // Without a threshold, the generic hint is used
+                        collective.policies.CONTRIBUTOR_INFO_THRESHOLDS!.legalName!,
                         collective.currency,
                       ),
                       hostName: collective.host.name,
@@ -192,7 +220,8 @@ const StepProfileLoggedInForm = ({ profiles, onChange, collective, tier, data, s
                     id="/Lrubf"
                     values={{
                       amount: formatCurrency(
-                        collective.policies.CONTRIBUTOR_INFO_THRESHOLDS.address,
+                        // Without a threshold, the generic hint is used
+                        collective.policies.CONTRIBUTOR_INFO_THRESHOLDS!.address!,
                         collective.currency,
                       ),
                       collectiveName: collective.name,

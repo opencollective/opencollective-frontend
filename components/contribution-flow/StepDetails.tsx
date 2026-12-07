@@ -1,5 +1,6 @@
 import React from 'react';
 import { isEmpty, isNil } from 'lodash-es';
+import type { NextRouter } from 'next/router';
 import { withRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -29,16 +30,31 @@ import { H5, P, Span } from '../Text';
 
 import ChangeTierWarningModal from './ChangeTierWarningModal';
 import CustomFields, { buildCustomFieldsConfig } from './CustomFields';
+import type {
+  ContributionFlowCollective,
+  ContributionFlowOnChange,
+  ContributionFlowStepDetails,
+  ContributionFlowTier,
+} from './types';
 import { getTotalAmount } from './utils';
 
-const StepDetails = ({ onChange, stepDetails, collective, tier, router, showPlatformTip }) => {
+type StepDetailsProps = {
+  onChange: ContributionFlowOnChange;
+  stepDetails: ContributionFlowStepDetails;
+  collective: ContributionFlowCollective;
+  tier?: ContributionFlowTier;
+  router: NextRouter;
+  showPlatformTip?: boolean;
+};
+
+const StepDetails = ({ onChange, stepDetails, collective, tier, router, showPlatformTip }: StepDetailsProps) => {
   const intl = useIntl();
   const amount = stepDetails?.amount;
   const currency = tier?.amount.currency || collective.currency;
   const presets = getTierPresets(tier, collective.type, currency);
   const getDefaultOtherAmountSelected = () => isNil(amount) || !presets?.includes(amount);
   const [isOtherAmountSelected, setOtherAmountSelected] = React.useState(getDefaultOtherAmountSelected);
-  const [temporaryInterval, setTemporaryInterval] = React.useState(undefined);
+  const [temporaryInterval, setTemporaryInterval] = React.useState<string | number | undefined>(undefined);
   const { LoggedInUser } = useLoggedInUser();
   const tierCustomFields = tier?.customFields;
   const hostCustomFields = collective.host?.settings?.contributionFlow?.customFields;
@@ -56,7 +72,7 @@ const StepDetails = ({ onChange, stepDetails, collective, tier, router, showPlat
   const isFixedInterval = tier?.interval && tier.interval !== INTERVALS.flexible;
 
   const dispatchChange = React.useCallback(
-    (field, value) => {
+    (field: keyof ContributionFlowStepDetails, value: unknown) => {
       // Assumption: we only have restrictions related to payment method types on recurring contributions
       onChange({
         stepDetails: { ...stepDetails, [field]: value },
@@ -102,7 +118,7 @@ const StepDetails = ({ onChange, stepDetails, collective, tier, router, showPlat
 
       {isFixedInterval ? (
         <P fontSize="20px" fontWeight="500" color="black.800" mb={3}>
-          {i18nInterval(intl, tier.interval)}
+          {i18nInterval(intl, tier!.interval!)}
         </P>
       ) : supportsRecurring ? (
         <StyledButtonSet
@@ -175,16 +191,17 @@ const StepDetails = ({ onChange, stepDetails, collective, tier, router, showPlat
                   // Typing in a text input fires an `InputEvent`
                   if ((event.nativeEvent as InputEvent).inputType === 'insertReplacementText') {
                     const previousValue = stepDetails?.amount;
-                    const isTopArrowClicked = value - previousValue === 1;
-                    const isBottomArrowClicked = value - previousValue === -1;
+                    // A cleared input has no value, in which case neither arrow matches
+                    const isTopArrowClicked = value! - previousValue === 1;
+                    const isBottomArrowClicked = value! - previousValue === -1;
                     // We use value in cents, 1 cent is already increased/decreased by the input field itself when arrow was clicked
                     // so we need to increase/decrease the value by 49 cents to get the desired increament/decreament of $0.5
                     const valueChange = 49;
 
                     if (isTopArrowClicked) {
-                      value = Math.round((value + valueChange) / 50) * 50;
+                      value = Math.round((value! + valueChange) / 50) * 50;
                     } else if (isBottomArrowClicked) {
-                      value = Math.round((value - valueChange) / 50) * 50;
+                      value = Math.round((value! - valueChange) / 50) * 50;
                     }
                   }
                   dispatchChange('amount', value);
@@ -205,13 +222,13 @@ const StepDetails = ({ onChange, stepDetails, collective, tier, router, showPlat
             </Flex>
           )}
         </Box>
-      ) : tier.amount.valueInCents ? (
+      ) : tier!.amount.valueInCents ? ( // Fixed contributions always come from a tier
         <Box mb={3}>
           <FormattedMessage
             id="contribute.tierDetails"
             defaultMessage="You’ll contribute {amount}{interval, select, month { monthly} year { yearly} other {}}."
             values={{
-              interval: tier.interval ?? '',
+              interval: tier!.interval ?? '',
               amount: <FormattedMoneyAmount amount={getTotalAmount(stepDetails)} currency={currency} />,
             }}
           />
@@ -228,13 +245,14 @@ const StepDetails = ({ onChange, stepDetails, collective, tier, router, showPlat
             labelFontSize="16px"
             labelColor="black.800"
             labelProps={{ fontWeight: 500, lineHeight: '28px', mb: 1 }}
-            error={Boolean(tier.availableQuantity !== null && stepDetails?.quantity > tier.availableQuantity)}
+            // `hasQuantity` implies a tier. Comparing with a missing quantity limit is always false.
+            error={Boolean(tier!.availableQuantity !== null && stepDetails?.quantity > tier!.availableQuantity!)}
             data-cy="contribution-quantity"
             required
           >
             {fieldProps => (
               <div>
-                {tier.availableQuantity !== null && (
+                {tier!.availableQuantity !== null && (
                   <P
                     fontSize="11px"
                     color="#e69900"
@@ -246,7 +264,7 @@ const StepDetails = ({ onChange, stepDetails, collective, tier, router, showPlat
                     <FormattedMessage
                       id="tier.limited"
                       defaultMessage="LIMITED: {availableQuantity} LEFT OUT OF {maxQuantity}"
-                      values={tier}
+                      values={{ availableQuantity: tier!.availableQuantity, maxQuantity: tier!.maxQuantity }}
                     />
                   </P>
                 )}
@@ -255,7 +273,7 @@ const StepDetails = ({ onChange, stepDetails, collective, tier, router, showPlat
                   type="number"
                   min={1}
                   step={1}
-                  max={tier.availableQuantity}
+                  max={tier!.availableQuantity!}
                   value={stepDetails?.quantity}
                   maxWidth={80}
                   fontSize="15px"
@@ -296,7 +314,7 @@ const StepDetails = ({ onChange, stepDetails, collective, tier, router, showPlat
       )}
       {temporaryInterval !== undefined && (
         <ChangeTierWarningModal
-          tierName={tier.name}
+          tierName={tier!.name}
           onClose={() => setTemporaryInterval(undefined)}
           onConfirm={() => {
             dispatchChange('interval', temporaryInterval);

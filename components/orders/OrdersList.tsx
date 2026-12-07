@@ -1,6 +1,8 @@
 import React from 'react';
 import styled, { css } from 'styled-components';
 
+import type { OrdersQuery } from '../../lib/graphql/types/v2/graphql';
+
 import OrderBudgetItem from '../budget/OrderBudgetItem';
 import StyledCard from '../StyledCard';
 
@@ -13,7 +15,7 @@ const OrderContainer = styled.div<{ isFirst?: boolean }>`
 `;
 
 type OrdersListProps = {
-  orders?: Array<{ id?: number | string; status?: string } & Record<string, unknown>>;
+  orders?: NonNullable<OrdersQuery['orders']>['nodes'];
   isLoading?: boolean;
   nbPlaceholders?: number;
   showPlatformTip?: boolean;

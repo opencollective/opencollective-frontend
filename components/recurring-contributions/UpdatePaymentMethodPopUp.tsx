@@ -1,6 +1,7 @@
 import React, { Fragment, useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { CardElement } from '@stripe/react-stripe-js';
+import type { Stripe, StripeElements } from '@stripe/stripe-js';
 import { Lock } from '@styled-icons/boxicons-regular/Lock';
 import { themeGet } from '@styled-system/theme-get';
 import { first, get, merge, pick, uniqBy } from 'lodash-es';
@@ -10,6 +11,19 @@ import { styled } from 'styled-components';
 import { PAYMENT_METHOD_SERVICE } from '../../lib/constants/payment-methods';
 import { getErrorFromGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  AddCreditCardRecurringContributionsMutation,
+  AddCreditCardRecurringContributionsMutationVariables,
+  ConfirmCreditCardRecurringContributionsMutation,
+  ConfirmCreditCardRecurringContributionsMutationVariables,
+  PaymentMethodResponseFragment,
+  PaypalPaymentInput,
+  UpdatePaymentMethodFragment,
+  UpdatePaymentMethodMutation,
+  UpdatePaymentMethodMutationVariables,
+  UpdatePaymentMethodPopUpPaymentMethodQuery,
+  UpdatePaymentMethodPopUpPaymentMethodQueryVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import { getPaymentMethodName } from '../../lib/payment_method_label';
 import { getPaymentMethodIcon, getPaymentMethodMetadata } from '../../lib/payment-method-utils';
 import { getStripe, stripeTokenToPaymentMethod } from '../../lib/stripe';
@@ -27,6 +41,7 @@ import { useToast } from '../ui/useToast';
 
 import { managedOrderFieldsFragment, updatePaymentMethodFragment } from './graphql/queries';
 import AddPaymentMethod from './AddPaymentMethod';
+import type { RecurringContributionOrder } from './types';
 
 const PaymentMethodBox = styled(Flex)`
   border-top: 1px solid ${themeGet('colors.black.300')};
@@ -107,29 +122,21 @@ export const confirmCreditCardMutation = gql`
   ${paymentMethodResponseFragment}
 `;
 
-type UpdatePaymentMethodPM = {
-  id?: number | string;
-  name?: string;
-  data?: unknown;
-  service?: string;
-  type?: string;
-  balance?: { valueInCents?: number };
-  account?: { id?: number | string };
-  paypalInfo?: { subscriptionId?: string };
-  value?: { id?: number | string };
+/** A saved payment method, the PayPal subscription being set up, or the radio list event holding one in `value` */
+type UpdatePaymentMethodPM = Partial<Omit<UpdatePaymentMethodFragment, 'service' | 'type'>> & {
+  // Set from the string constants for PayPal
+  service?: string | null;
+  type?: string | null;
+  paypalInfo?: PaypalPaymentInput;
+  value?: Pick<UpdatePaymentMethodFragment, 'id'>;
 };
 
-type RecurringContribution = {
-  id: number | string;
-  status?: string;
-  amount: { valueInCents?: number };
-  paymentMethod?: { id?: number | string };
-};
+type RecurringContribution = Pick<RecurringContributionOrder, 'id' | 'status' | 'amount' | 'paymentMethod'>;
 
 const sortAndFilterPaymentMethods = (
   paymentMethods: UpdatePaymentMethodPM[] | null,
   contribution: RecurringContribution,
-  addedPaymentMethod?: UpdatePaymentMethodPM,
+  addedPaymentMethod?: UpdatePaymentMethodPM | null,
   existingPaymentMethod?: UpdatePaymentMethodPM,
 ) => {
   if (!paymentMethods) {
@@ -138,7 +145,7 @@ const sortAndFilterPaymentMethods = (
 
   const minBalance = contribution.amount.valueInCents;
   const uniquePMs = uniqBy(paymentMethods, 'id');
-  const getIsDisabled = pm => pm.balance.valueInCents < minBalance;
+  const getIsDisabled = (pm: UpdatePaymentMethodPM) => pm.balance!.valueInCents! < minBalance;
 
   // Make sure we always include the current payment method
   if (existingPaymentMethod && !uniquePMs.some(pm => pm.id === existingPaymentMethod.id)) {
@@ -176,7 +183,8 @@ const sortAndFilterPaymentMethods = (
 
   return uniquePMs.map(pm => ({
     key: `pm-${pm.id}`,
-    title: getPaymentMethodName(pm),
+    // The label helper handles a `null` name
+    title: getPaymentMethodName(pm as Parameters<typeof getPaymentMethodName>[0]),
     subtitle: getPaymentMethodMetadata(pm),
     icon: getPaymentMethodIcon(pm),
     paymentMethod: pm,
@@ -188,7 +196,10 @@ const sortAndFilterPaymentMethods = (
 
 export const useUpdatePaymentMethod = (contribution: RecurringContribution) => {
   const { toast } = useToast();
-  const [submitUpdatePaymentMethod, { loading }] = useMutation(updatePaymentMethodMutation);
+  const [submitUpdatePaymentMethod, { loading }] = useMutation<
+    UpdatePaymentMethodMutation,
+    UpdatePaymentMethodMutationVariables
+  >(updatePaymentMethodMutation);
 
   return {
     isSubmitting: loading,
@@ -199,13 +210,10 @@ export const useUpdatePaymentMethod = (contribution: RecurringContribution) => {
         paymentMethod.id !== contribution.paymentMethod.id;
       try {
         if (hasUpdate) {
-          const variables: {
-            order: { id: number | string };
-            paypalSubscriptionId?: string;
-            paymentMethod?: { id: number | string };
-          } = { order: { id: contribution.id } };
+          const variables: UpdatePaymentMethodMutationVariables = { order: { id: contribution.id } };
           if (paymentMethod.service === PAYMENT_METHOD_SERVICE.PAYPAL) {
-            variables.paypalSubscriptionId = paymentMethod.paypalInfo.subscriptionId;
+            // PayPal payment methods are always built with it
+            variables.paypalSubscriptionId = paymentMethod.paypalInfo!.subscriptionId;
           } else {
             variables.paymentMethod = { id: paymentMethod.value ? paymentMethod.value.id : paymentMethod.id };
           }
@@ -231,31 +239,57 @@ export const useUpdatePaymentMethod = (contribution: RecurringContribution) => {
   };
 };
 
-const UpdatePaymentMethodPopUp = ({ contribution, onCloseEdit, loadStripe, account }) => {
+type PaymentMethodResponse = PaymentMethodResponseFragment;
+
+type UpdatePaymentMethodPopUpProps = {
+  contribution: RecurringContributionOrder;
+  onCloseEdit: () => void;
+  loadStripe: () => void;
+  account: Pick<NonNullable<UpdatePaymentMethodPopUpPaymentMethodQuery['account']>, 'id'> & { slug: string };
+};
+
+const UpdatePaymentMethodPopUp = ({
+  contribution,
+  onCloseEdit,
+  loadStripe,
+  account,
+}: UpdatePaymentMethodPopUpProps) => {
   const intl = useIntl();
   const { toast } = useToast();
 
   // state management
   const [showAddPaymentMethod, setShowAddPaymentMethod] = useState(false);
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(null);
+  // Either an option or, once the user picks one, the radio list event that holds it in `value`
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<
+    (UpdatePaymentMethodPM & { key: string }) | null | undefined
+  >(null);
   const [loadingSelectedPaymentMethod, setLoadingSelectedPaymentMethod] = useState(true);
-  const [stripe, setStripe] = useState(null);
-  const [stripeElements, setStripeElements] = useState(null);
-  const [newPaymentMethodInfo, setNewPaymentMethodInfo] = useState(null);
-  const [addedPaymentMethod, setAddedPaymentMethod] = useState(null);
+  const [stripe, setStripe] = useState<Stripe | null>(null);
+  const [stripeElements, setStripeElements] = useState<StripeElements | null>(null);
+  const [newPaymentMethodInfo, setNewPaymentMethodInfo] = useState<{ value?: { complete?: boolean } } | null>(null);
+  const [addedPaymentMethod, setAddedPaymentMethod] = useState<UpdatePaymentMethodPM | null>(null);
   const [addingPaymentMethod, setAddingPaymentMethod] = useState(false);
   const { isSubmitting, updatePaymentMethod } = useUpdatePaymentMethod(contribution);
 
   // GraphQL mutations and queries
-  const { data, refetch } = useQuery(paymentMethodsQuery, {
+  const { data, refetch } = useQuery<
+    UpdatePaymentMethodPopUpPaymentMethodQuery,
+    UpdatePaymentMethodPopUpPaymentMethodQueryVariables
+  >(paymentMethodsQuery, {
     variables: { accountSlug: account.slug, orderId: contribution.id },
 
     fetchPolicy: 'network-only',
   });
-  const [submitAddPaymentMethod] = useMutation(addCreditCardMutation);
-  const [submitConfirmPaymentMethodMutation] = useMutation(confirmCreditCardMutation);
+  const [submitAddPaymentMethod] = useMutation<
+    AddCreditCardRecurringContributionsMutation,
+    AddCreditCardRecurringContributionsMutationVariables
+  >(addCreditCardMutation);
+  const [submitConfirmPaymentMethodMutation] = useMutation<
+    ConfirmCreditCardRecurringContributionsMutation,
+    ConfirmCreditCardRecurringContributionsMutationVariables
+  >(confirmCreditCardMutation);
 
-  const handleAddPaymentMethodResponse = async response => {
+  const handleAddPaymentMethodResponse = async (response: PaymentMethodResponse) => {
     const { paymentMethod, stripeError } = response;
     if (stripeError) {
       return handleStripeError(paymentMethod, stripeError);
@@ -264,7 +298,10 @@ const UpdatePaymentMethodPopUp = ({ contribution, onCloseEdit, loadStripe, accou
     }
   };
 
-  const handleStripeError = async (paymentMethod, stripeError) => {
+  const handleStripeError = async (
+    paymentMethod: UpdatePaymentMethodPM,
+    stripeError: NonNullable<PaymentMethodResponse['stripeError']>,
+  ) => {
     const { message, response } = stripeError;
 
     if (!response) {
@@ -290,7 +327,8 @@ const UpdatePaymentMethodPopUp = ({ contribution, onCloseEdit, loadStripe, accou
         const response = await submitConfirmPaymentMethodMutation({
           variables: { paymentMethod: { id: paymentMethod.id } },
         });
-        return handleSuccess(response.data.confirmCreditCard.paymentMethod);
+        // The mutation rejects on error, so `data` is set
+        return handleSuccess(response.data!.confirmCreditCard.paymentMethod);
       } catch (error) {
         toast({
           variant: 'error',
@@ -302,7 +340,7 @@ const UpdatePaymentMethodPopUp = ({ contribution, onCloseEdit, loadStripe, accou
     }
   };
 
-  const handleSuccess = paymentMethod => {
+  const handleSuccess = (paymentMethod: UpdatePaymentMethodPM) => {
     setAddingPaymentMethod(false);
     refetch();
     setAddedPaymentMethod(paymentMethod);
@@ -316,7 +354,8 @@ const UpdatePaymentMethodPopUp = ({ contribution, onCloseEdit, loadStripe, accou
   }, []);
 
   // data handling
-  const paymentMethods = get(data, 'account.paymentMethods', null);
+  // The list has no null entries
+  const paymentMethods = get(data, 'account.paymentMethods', null) as UpdatePaymentMethodPM[] | null;
   const existingPaymentMethod = get(data, 'order.paymentMethod', null);
   const paymentOptions = React.useMemo(
     () => sortAndFilterPaymentMethods(paymentMethods, contribution, addedPaymentMethod, existingPaymentMethod),
@@ -328,7 +367,7 @@ const UpdatePaymentMethodPopUp = ({ contribution, onCloseEdit, loadStripe, accou
       return;
     }
     if (selectedPaymentMethod === null && contribution.paymentMethod) {
-      setSelectedPaymentMethod(first(paymentOptions.filter(option => option.id === contribution.paymentMethod.id)));
+      setSelectedPaymentMethod(first(paymentOptions.filter(option => option.id === contribution.paymentMethod!.id)));
     } else if (addedPaymentMethod) {
       setSelectedPaymentMethod(paymentOptions.find(option => option.id === addedPaymentMethod.id));
     }
@@ -363,7 +402,8 @@ const UpdatePaymentMethodPopUp = ({ contribution, onCloseEdit, loadStripe, accou
           <AddPaymentMethod
             order={contribution}
             isSubmitting={isSubmitting}
-            setNewPaymentMethodInfo={setNewPaymentMethodInfo}
+            // The card form calls it with `{ name, type, value }`
+            setNewPaymentMethodInfo={setNewPaymentMethodInfo as (info: unknown) => void}
             onStripeReady={({ stripe, stripeElements }) => {
               setStripe(stripe);
               setStripeElements(stripeElements);
@@ -383,7 +423,7 @@ const UpdatePaymentMethodPopUp = ({ contribution, onCloseEdit, loadStripe, accou
           id="PaymentMethod"
           name={`${contribution.id}-PaymentMethod`}
           keyGetter="key"
-          options={paymentOptions}
+          options={paymentOptions!} // Loaded once an option is selected
           onChange={setSelectedPaymentMethod}
           value={selectedPaymentMethod?.key}
         >
@@ -453,14 +493,18 @@ const UpdatePaymentMethodPopUp = ({ contribution, onCloseEdit, loadStripe, accou
                   setAddingPaymentMethod(false);
                   return false;
                 }
-                const cardElement = stripeElements.getElement(CardElement);
+                // Both are set together by `onStripeReady`, and the card form is mounted
+                const cardElement = stripeElements!.getElement(CardElement)!;
                 const { token, error } = await stripe.createToken(cardElement);
 
                 if (error) {
                   toast({ variant: 'error', message: error.message });
                   return false;
                 }
-                const newStripePaymentMethod = stripeTokenToPaymentMethod(token);
+                // There is a token without an error, and card element tokens have `card`
+                const newStripePaymentMethod = stripeTokenToPaymentMethod(
+                  token as Parameters<typeof stripeTokenToPaymentMethod>[0],
+                );
                 const newCreditCardInfo = merge(newStripePaymentMethod.data, pick(newStripePaymentMethod, ['token']));
                 try {
                   const res = await submitAddPaymentMethod({
@@ -470,7 +514,8 @@ const UpdatePaymentMethodPopUp = ({ contribution, onCloseEdit, loadStripe, accou
                       account: { id: account.id },
                     },
                   });
-                  return handleAddPaymentMethodResponse(res.data.addCreditCard);
+                  // The mutation rejects on error, so `data` is set
+                  return handleAddPaymentMethodResponse(res.data!.addCreditCard);
                 } catch (error) {
                   const errorMsg = getErrorFromGraphqlException(error).message;
                   toast({ variant: 'error', message: errorMsg });

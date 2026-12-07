@@ -3,6 +3,7 @@ import type { IntlShape } from 'react-intl';
 import { defineMessages } from 'react-intl';
 
 import injectIntl from '@/lib/injectIntl';
+import type LoggedInUser from '@/lib/LoggedInUser';
 
 import { Box, Flex } from '../Grid';
 import StyledCard from '../StyledCard';
@@ -11,42 +12,44 @@ import { H4 } from '../Text';
 import { withUser } from '../UserProvider';
 
 import { NewPlatformTipContainer } from './NewPlatformTipContainer';
-import type { PlatformTipOption } from './PlatformTipContainer';
 import { PlatformTipContainer } from './PlatformTipContainer';
 import ShareButton from './ShareButton';
 import StepDetails from './StepDetails';
 import StepPayment from './StepPayment';
 import StepProfile from './StepProfile';
 import StepSummary from './StepSummary';
+import type {
+  ContributionFlowCollective,
+  ContributionFlowOnChange,
+  ContributionFlowStepDetails,
+  ContributionFlowStepPayment,
+  ContributionFlowStepProfile,
+  ContributionFlowStepSummary,
+  ContributionFlowTier,
+  ContributorProfile,
+} from './types';
 
 type StepContainerProps = {
-  intl?: IntlShape;
-  LoggedInUser?: Record<string, unknown>;
-  collective?: { name?: string; currency?: string; settings?: Record<string, unknown>; [key: string]: unknown };
-  contributorProfiles?: Array<Record<string, unknown>>;
-  tier?: { amount?: { currency?: string }; [key: string]: unknown };
-  onChange?: (...args: unknown[]) => unknown;
+  intl: IntlShape;
+  LoggedInUser?: LoggedInUser;
+  collective: ContributionFlowCollective;
+  contributorProfiles: ContributorProfile[];
+  tier?: ContributionFlowTier;
+  onChange: ContributionFlowOnChange;
   showPlatformTip?: boolean;
-  onNewCardFormReady?: (args: unknown) => void;
-  onSignInClick?: () => void;
+  onNewCardFormReady: React.ComponentProps<typeof StepPayment>['onNewCardFormReady'];
+  onSignInClick: () => void;
   isEmbed?: boolean;
   disabledPaymentMethodTypes?: string[];
   isSubmitting?: boolean;
   hideCreditCardPostalCode?: boolean;
-  taxes?: unknown[];
-  step?: { name?: string };
-  mainState?: {
-    stepDetails: {
-      amount?: number;
-      quantity?: number;
-      platformTipOption?: string;
-      platformTip?: number;
-      isNewPlatformTip?: boolean;
-      [key: string]: unknown;
-    };
-    stepProfile: Record<string, unknown> & { contributorRejectedCategories?: string[] };
-    stepSummary: Record<string, unknown>;
-    stepPayment: Record<string, unknown>;
+  taxes: React.ComponentProps<typeof StepSummary>['taxes'];
+  step: { name: string };
+  mainState: {
+    stepDetails: ContributionFlowStepDetails;
+    stepProfile: ContributionFlowStepProfile | null;
+    stepSummary: ContributionFlowStepSummary | null;
+    stepPayment: ContributionFlowStepPayment | null;
   };
 };
 
@@ -68,11 +71,11 @@ class ContributionFlowStepContainer extends React.Component<StepContainerProps> 
 
   headerMessages: Record<string, { id: string; defaultMessage: string }>;
 
-  renderHeader = (step, LoggedInUser) => {
+  renderHeader = (step: string, LoggedInUser: StepContainerProps['LoggedInUser']) => {
     const { intl } = this.props;
     if (step === 'profile' && !LoggedInUser) {
       return intl.formatMessage(this.headerMessages[`profile.guest`]);
-    } else if (step === 'payment' && this.props.mainState.stepProfile.contributorRejectedCategories) {
+    } else if (step === 'payment' && this.props.mainState.stepProfile!.contributorRejectedCategories) {
       return intl.formatMessage(this.headerMessages.blockedContributor);
     } else if (this.headerMessages[step]) {
       return intl.formatMessage(this.headerMessages[step]);
@@ -81,7 +84,7 @@ class ContributionFlowStepContainer extends React.Component<StepContainerProps> 
     }
   };
 
-  renderStep = step => {
+  renderStep = (step: string) => {
     const { collective, mainState, tier, isEmbed, showPlatformTip } = this.props;
     const { stepProfile, stepDetails, stepSummary, stepPayment } = mainState;
     switch (step) {
@@ -188,7 +191,7 @@ class ContributionFlowStepContainer extends React.Component<StepContainerProps> 
               collectiveName={collective.name}
               amount={platformTipBaseAmount}
               currency={currency}
-              selectedOption={stepDetails.platformTipOption as PlatformTipOption}
+              selectedOption={stepDetails.platformTipOption}
               value={stepDetails.platformTip}
               onChange={(option, value) => {
                 this.props.onChange({
@@ -205,7 +208,7 @@ class ContributionFlowStepContainer extends React.Component<StepContainerProps> 
               step={step.name}
               amount={platformTipBaseAmount}
               currency={currency}
-              selectedOption={stepDetails.platformTipOption as PlatformTipOption}
+              selectedOption={stepDetails.platformTipOption}
               value={stepDetails.platformTip}
               onChange={(option, value) => {
                 this.props.onChange({

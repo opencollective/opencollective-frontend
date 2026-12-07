@@ -9,6 +9,12 @@ import { styled } from 'styled-components';
 
 import { ORDER_STATUS } from '../../lib/constants/order-status';
 import { i18nGraphqlException } from '../../lib/errors';
+import type {
+  AccountType,
+  CancelRecurringContributionMutation,
+  CancelRecurringContributionMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
+import type LoggedInUserType from '../../lib/LoggedInUser';
 
 import Container from '../Container';
 import { Flex } from '../Grid';
@@ -23,6 +29,7 @@ import { useToast } from '../ui/useToast';
 import { withUser } from '../UserProvider';
 
 import { cancelRecurringContributionMutation } from './graphql/queries';
+import type { RecurringContributionOrder } from './types';
 import UpdateOrderPopUp, { UpdatePlatformTipPopUp } from './UpdateOrderPopUp';
 import UpdatePaymentMethodPopUp from './UpdatePaymentMethodPopUp';
 
@@ -71,13 +78,30 @@ const i18nReasons = defineMessages({
   OTHER: { id: 'subscription.cancel.other', defaultMessage: 'Other' },
 });
 
-const RecurringContributionsPopUp = ({ contribution, status, onCloseEdit, account, LoggedInUser }) => {
+type RecurringContributionsPopUpProps = {
+  contribution: RecurringContributionOrder;
+  status: string;
+  onCloseEdit: () => void;
+  account: { id: string; slug: string; type: AccountType };
+  LoggedInUser?: LoggedInUserType | null;
+};
+
+const RecurringContributionsPopUp = ({
+  contribution,
+  status,
+  onCloseEdit,
+  account,
+  LoggedInUser,
+}: RecurringContributionsPopUpProps) => {
   const { toast } = useToast();
   const [menuState, setMenuState] = useState('mainMenu');
   const intl = useIntl();
   const [cancelReason, setCancelReason] = useState('NO_LONGER_WANT_TO_SUPPORT');
   const [cancelReasonMessage, setCancelReasonMessage] = useState('');
-  const [submitCancellation, { loading: loadingCancellation }] = useMutation(cancelRecurringContributionMutation);
+  const [submitCancellation, { loading: loadingCancellation }] = useMutation<
+    CancelRecurringContributionMutation,
+    CancelRecurringContributionMutationVariables
+  >(cancelRecurringContributionMutation);
 
   const mainMenu =
     menuState === 'mainMenu' &&
@@ -215,7 +239,7 @@ const RecurringContributionsPopUp = ({ contribution, status, onCloseEdit, accoun
                 name="cancellation-reason"
                 options={['NO_LONGER_WANT_TO_SUPPORT', 'UPDATING_ORDER', 'OTHER']}
               >
-                {({ value, radio }) => (
+                {({ value, radio }: { value: keyof typeof i18nReasons; radio: React.ReactNode }) => (
                   <Container
                     display="flex"
                     alignItems="center"
