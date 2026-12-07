@@ -20,6 +20,11 @@ const defaultConfig: BrowserOptions = {
     /instantSearchSDKJSBridgeClearHighlight/, // Bug on Edge for IOS, see https://stackoverflow.com/questions/69261499/what-is-instantsearchsdkjsbridgeclearhighlight
     /^No collective found with slug/, // We throw exceptions for these, but they're not really errors
     /Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this/, // Creates a lot of noise in Sentry but it does not seem to have a real impact
+    // Same DOM mismatch errors, usually caused by Google Translate or extensions changing the DOM under React
+    'Node.removeChild: The node to be removed is not a child of this node', // Firefox version of the above
+    /Failed to execute 'insertBefore' on 'Node': The node before which the new node is to be inserted is not a child of this node/,
+    'Node.insertBefore: Child to insert before is not a child of this node', // Firefox version of the above
+    'Invalid call to runtime.sendMessage(). Tab not found.', // Safari web extension messaging, no stack trace
     /Refused to evaluate a string as JavaScript because 'unsafe-eval' is not an allowed source of script in the following Content Security Policy directive/,
     'ResizeObserver loop limit exceeded',
     'ResizeObserver loop completed with undelivered notifications.',
