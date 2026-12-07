@@ -54,10 +54,20 @@ class NewContributionFlowPage extends React.Component<{
     this.loadExternalScripts();
     const { router, data } = this.props;
     const account = data?.account;
-    const queryParameters = {
-      ...omit(router.query, ['verb', 'step', 'collectiveSlug']),
-    };
-    addParentToURLIfMissing(router, account, `/${router.query.verb}/${router.query.step ?? ''}`, queryParameters);
+    const { verb, step, tierSlug, tierId } = router.query;
+    const stepPath = step ? `/${String(step).replace(/^\//, '')}` : '';
+    const subPath = tierId ? `/contribute/${tierSlug || 'tier'}-${tierId}/checkout${stepPath}` : `/${verb}${stepPath}`;
+    const queryParameters = omit(router.query, [
+      'verb',
+      'step',
+      'tierSlug',
+      'tierId',
+      'collectiveSlug',
+      'eventSlug',
+      'parentCollectiveSlug',
+      'collectiveType',
+    ]);
+    addParentToURLIfMissing(router, account, subPath, queryParameters);
   }
 
   componentDidUpdate(prevProps) {

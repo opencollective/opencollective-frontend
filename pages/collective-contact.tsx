@@ -8,6 +8,7 @@ import { getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import { generateNotFoundError } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
 import type { Account } from '../lib/graphql/types/v2/graphql';
+import { addParentToURLIfMissing } from '../lib/url-helpers';
 
 import AuthenticatedPage from '../components/AuthenticatedPage';
 import CollectiveNavbar from '../components/collective-navbar';
@@ -52,6 +53,10 @@ const CollectiveContact = () => {
   const { loading, data, error } = useQuery(collectiveContactPageQuery, {
     variables: { collectiveSlug },
   });
+
+  React.useEffect(() => {
+    addParentToURLIfMissing(router, data?.account, '/contact');
+  }, [router, data?.account]);
 
   if (!loading) {
     if (error) {
@@ -111,6 +116,12 @@ const collectiveContactPageQuery = gql`
       features {
         id
         ...NavbarFields
+      }
+      ... on AccountWithParent {
+        parent {
+          id
+          slug
+        }
       }
     }
   }

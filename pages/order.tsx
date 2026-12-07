@@ -1,5 +1,6 @@
 import React from 'react';
 import { isEmpty, orderBy, partition, round, toNumber } from 'lodash-es';
+import { useRouter } from 'next/router';
 import type { MessageValue } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
@@ -11,7 +12,7 @@ import type { Account, AccountWithHost } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 import { usePrevious } from '../lib/hooks/usePrevious';
 import { i18nTaxType } from '../lib/i18n/taxes';
-import { getCollectivePageCanonicalURL } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
 
 import CollectiveNavbar from '../components/collective-navbar';
 import { NAVBAR_CATEGORIES } from '../components/collective-navbar/constants';
@@ -197,6 +198,8 @@ const contributionPageQueryHelper = getSSRQueryHelpers<{ legacyId: number; colle
     legacyId: toNumber(query.OrderId),
     collectiveSlug: query.collectiveSlug as string,
   }),
+  getRedirectFromContext: ({ query }, data) =>
+    getWrongParentRedirect(query, data.account, `/contributions/${query.OrderId}`, ['OrderId']),
 });
 
 // next.js export
@@ -295,6 +298,11 @@ export default function OrderPage(props) {
     order?.pendingContributionData?.expectedAt &&
     dayjs().isAfter(dayjs(order?.pendingContributionData.expectedAt));
   const intl = useIntl();
+  const router = useRouter();
+
+  React.useEffect(() => {
+    addParentToURLIfMissing(router, account, `/contributions/${variables.legacyId}`);
+  }, [router, account, variables.legacyId]);
 
   // Refetch when users logs in
   React.useEffect(() => {

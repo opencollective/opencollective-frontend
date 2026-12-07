@@ -10,7 +10,12 @@ import { isHiddenAccount, shouldIndexAccountOnSearchEngines } from '../lib/colle
 import { ERROR } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
-import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getDashboardRoute } from '../lib/url-helpers';
+import {
+  addParentToURLIfMissing,
+  getCollectivePageCanonicalURL,
+  getDashboardRoute,
+  getWrongParentRedirect,
+} from '../lib/url-helpers';
 import type { NextParsedUrlQuery } from 'next/dist/server/request-meta';
 
 import Body from '../components/Body';
@@ -125,6 +130,7 @@ const updatesPageQueryHelper = getSSRQueryHelpers<
   query: updatesPageQuery,
   getPropsFromContext: ctx => getPropsFromQuery(ctx.query),
   getVariablesFromContext: (ctx, props) => getUpdatesVariables(props),
+  getRedirectFromContext: (ctx, data) => getWrongParentRedirect(ctx.query, data.account, '/updates'),
   skipClientIfSSRThrows404: true,
 });
 
