@@ -52,9 +52,7 @@ const InputGroup = React.forwardRef<
       ref={ref}
       {...props}
     />
-    {append && (
-      <div className={cn('shrink-0 bg-slate-50 px-3 py-2 whitespace-nowrap', appendClassName)}>{append}</div>
-    )}
+    {append && <div className={cn('shrink-0 bg-slate-50 px-3 py-2 whitespace-nowrap', appendClassName)}>{append}</div>}
   </div>
 ));
 InputGroup.displayName = 'InputGroup';
