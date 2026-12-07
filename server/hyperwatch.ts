@@ -46,7 +46,11 @@ const load = async (
       agent: { active: true },
       // Get hostname (reverse IP) and verify it
       hostname: { active: true },
-      // Compute identity (requires agent and hostname)
+      // Verify robots by their published addresses, signatures and Web Bot Auth
+      address: { active: true },
+      signature: { active: true },
+      webbotauth: { active: true },
+      // Compute identity and category (requires the modules above)
       identity: { active: true },
     },
   });
