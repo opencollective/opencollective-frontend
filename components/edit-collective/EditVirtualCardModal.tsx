@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
 import { useLazyQuery, useMutation, useQuery } from '@apollo/client';
-import { ExclamationCircle } from '@styled-icons/fa-solid/ExclamationCircle';
-import { useFormik } from 'formik';
+import { FormikProvider, useFormik } from 'formik';
 import { debounce, isNil } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -18,19 +17,16 @@ import {
 
 import CollectivePicker, { FLAG_COLLECTIVE_PICKER_COLLECTIVE } from '../CollectivePicker';
 import CollectivePickerAsync from '../CollectivePickerAsync';
-import { Box, Flex } from '../Grid';
+import { FormField } from '../FormField';
 import { getI18nLink } from '../I18nFormatters';
 import InputAmount from '../InputAmount';
 import Link from '../Link';
-import MessageBox from '../MessageBox';
-import StyledButton from '../StyledButton';
-import StyledHr from '../StyledHr';
-import StyledInput from '../StyledInput';
-import StyledInputField from '../StyledInputField';
-import StyledLink from '../StyledLink';
-import StyledModal, { ModalBody, ModalFooter, ModalHeader } from '../StyledModal';
-import StyledSelect from '../StyledSelect';
-import { P, Span } from '../Text';
+import { Alert, AlertDescription } from '../ui/Alert';
+import { Button } from '../ui/Button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/Dialog';
+import { Input } from '../ui/Input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/Select';
+import { Separator } from '../ui/Separator';
 import { useToast } from '../ui/useToast';
 import { StripeVirtualCardComplianceStatement } from '../virtual-cards/StripeVirtualCardComplianceStatement';
 
@@ -165,6 +161,46 @@ const throttledCall = debounce((searchFunc, variables) => {
   return searchFunc({ variables });
 }, 750);
 
+type ExistingCardsWarningProps = {
+  hostSlug: string;
+  collectiveSlug: string;
+  allCardsCount: number;
+  missingReceiptsCardsCount: number;
+};
+
+/**
+ * Warns host admins when the selected collective already has virtual cards assigned to it.
+ */
+export function ExistingCardsWarning({
+  hostSlug,
+  collectiveSlug,
+  allCardsCount,
+  missingReceiptsCardsCount,
+}: ExistingCardsWarningProps) {
+  return (
+    <Alert
+      variant={missingReceiptsCardsCount > 0 ? 'destructive' : 'default'}
+      className={missingReceiptsCardsCount > 0 ? 'bg-destructive/5' : 'border-yellow-300 bg-yellow-50 text-yellow-900'}
+    >
+      <AlertDescription>
+        <FormattedMessage
+          defaultMessage="This collective already has {allCardsCount} other cards assigned to it. {missingReceiptsCardsCount, plural, =0 {} other {# of the {allCardsCount} cards have missing receipts.}}"
+          id="Ox+jio"
+          values={{ allCardsCount, missingReceiptsCardsCount }}
+        />
+        <div className="mt-2">
+          <Link
+            className="font-medium underline underline-offset-2"
+            href={`/dashboard/${hostSlug}/host-virtual-cards?collective=${collectiveSlug}`}
+          >
+            <FormattedMessage defaultMessage="View Assigned Cards" id="PO4Kx4" />
+          </Link>
+        </div>
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 type EditVirtualCardModalProps = {
   host: Account;
   collective?: Account;
@@ -172,7 +208,6 @@ type EditVirtualCardModalProps = {
   virtualCardRequest?: VirtualCardRequest;
   onSuccess: (el: React.ReactNode) => void;
   onClose: () => void;
-  modalProps?: any;
 };
 
 export default function EditVirtualCardModal({
@@ -181,7 +216,6 @@ export default function EditVirtualCardModal({
   virtualCard,
   onSuccess,
   onClose,
-  modalProps,
   virtualCardRequest,
 }: EditVirtualCardModalProps) {
   const intl = useIntl();
@@ -329,237 +363,202 @@ export default function EditVirtualCardModal({
 
   const collectiveUsers = users?.account?.members.nodes.map(node => node.account);
 
+  const allCardsCount = virtualCardsAssignedToCollectiveData?.host?.allCards?.totalCount ?? 0;
+
   return (
-    <StyledModal onClose={handleClose} {...modalProps}>
-      <form onSubmit={formik.handleSubmit}>
-        <ModalHeader onClose={handleClose} hideCloseIcon={false}>
-          {isEditing ? (
-            <FormattedMessage defaultMessage="Edit virtual card" id="TtzWuE" />
-          ) : (
-            <FormattedMessage defaultMessage="Create virtual card" id="FRM4fb" />
-          )}
-        </ModalHeader>
-        <ModalBody pt={2}>
-          <P>
-            {isEditing ? (
-              <FormattedMessage
-                defaultMessage="Edit virtual card for a collective with the information below."
-                id="9nfFQ7"
-              />
-            ) : (
-              <FormattedMessage
-                defaultMessage="Create virtual card for a collective with the information below."
-                id="NW8fj9"
-              />
-            )}
-          </P>
-          <StyledHr borderColor="black.300" mt={3} />
-          <Flex flexDirection="column" mt={3}>
-            {!isEditing && (
-              <React.Fragment>
-                <StyledInputField
-                  mb={3}
-                  labelFontSize="13px"
-                  labelFontWeight="bold"
-                  label={
-                    <FormattedMessage defaultMessage="Which collective will be assigned to this card?" id="goAEwY" />
-                  }
-                  htmlFor="collective"
-                  error={formik.touched.collective && formik.errors.collective}
-                >
-                  {inputProps => (
-                    <CollectivePickerAsync
-                      {...inputProps}
-                      hostCollectiveIds={[host.legacyId]}
-                      name="collective"
-                      id="collective"
-                      collective={formik.values.collective}
-                      isDisabled={!!collective || isBusy}
-                      customOptions={[
-                        {
-                          value: host,
-                          label: host.name,
-                          [FLAG_COLLECTIVE_PICKER_COLLECTIVE]: true,
-                        },
-                      ]}
-                      onChange={option => {
-                        formik.setFieldValue('collective', option.value);
-                        formik.setFieldValue('assignee', null);
-                      }}
-                      filterResults={collectives => collectives.filter(c => c.isActive)}
+    <Dialog open onOpenChange={open => !open && handleClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <FormikProvider value={formik}>
+          <form onSubmit={formik.handleSubmit} className="flex flex-col gap-4">
+            <DialogHeader>
+              <DialogTitle>
+                {isEditing ? (
+                  <FormattedMessage defaultMessage="Edit virtual card" id="TtzWuE" />
+                ) : (
+                  <FormattedMessage defaultMessage="Create virtual card" id="FRM4fb" />
+                )}
+              </DialogTitle>
+              <DialogDescription>
+                {isEditing ? (
+                  <FormattedMessage
+                    defaultMessage="Edit virtual card for a collective with the information below."
+                    id="9nfFQ7"
+                  />
+                ) : (
+                  <FormattedMessage
+                    defaultMessage="Create virtual card for a collective with the information below."
+                    id="NW8fj9"
+                  />
+                )}
+              </DialogDescription>
+            </DialogHeader>
+            <Separator />
+            <div className="flex flex-col gap-4">
+              {!isEditing && (
+                <React.Fragment>
+                  <FormField
+                    name="collective"
+                    label={
+                      <FormattedMessage defaultMessage="Which collective will be assigned to this card?" id="goAEwY" />
+                    }
+                  >
+                    {({ field }) => (
+                      <CollectivePickerAsync
+                        inputId={field.id}
+                        name="collective"
+                        error={field.error}
+                        hostCollectiveIds={[host.legacyId]}
+                        collective={formik.values.collective}
+                        isDisabled={!!collective || isBusy}
+                        customOptions={[
+                          {
+                            value: host,
+                            label: host.name,
+                            [FLAG_COLLECTIVE_PICKER_COLLECTIVE]: true,
+                          },
+                        ]}
+                        onChange={option => {
+                          formik.setFieldValue('collective', option.value);
+                          formik.setFieldValue('assignee', null);
+                        }}
+                        filterResults={collectives => collectives.filter(c => c.isActive)}
+                      />
+                    )}
+                  </FormField>
+                  {allCardsCount > 0 && (
+                    <ExistingCardsWarning
+                      hostSlug={host.slug}
+                      collectiveSlug={formik.values.collective?.slug}
+                      allCardsCount={allCardsCount}
+                      missingReceiptsCardsCount={
+                        virtualCardsAssignedToCollectiveData.host.cardsMissingReceipts.totalCount
+                      }
                     />
                   )}
-                </StyledInputField>
-                {virtualCardsAssignedToCollectiveData &&
-                  virtualCardsAssignedToCollectiveData.host.allCards.totalCount > 0 && (
-                    <MessageBox
-                      mb={3}
-                      type={
-                        virtualCardsAssignedToCollectiveData.host.cardsMissingReceipts.totalCount > 0
-                          ? 'error'
-                          : 'warning'
+                </React.Fragment>
+              )}
+
+              <FormField
+                name="assignee"
+                label={<FormattedMessage defaultMessage="Who is this card assigned to?" id="agYvVC" />}
+              >
+                {({ field }) => (
+                  <CollectivePicker
+                    inputId={field.id}
+                    name="assignee"
+                    error={field.error}
+                    groupByType={false}
+                    collectives={collectiveUsers}
+                    collective={formik.values.assignee}
+                    isDisabled={isLoadingUsers || isBusy}
+                    onChange={option => formik.setFieldValue('assignee', option.value)}
+                  />
+                )}
+              </FormField>
+
+              <FormField
+                name="cardName"
+                label={<FormattedMessage defaultMessage="Card name" id="8oufoc" />}
+                placeholder={intl.formatMessage({ defaultMessage: 'e.g Card for Subscription', id: 'vREsbj' })}
+                disabled={isBusy}
+              >
+                {({ field }) => <Input {...field} value={field.value ?? ''} />}
+              </FormField>
+
+              {canEditLimit && (
+                <div className="flex flex-col gap-2">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <FormField
+                      name="limitInterval"
+                      showError={false}
+                      label={
+                        <FormattedMessage
+                          defaultMessage="Limit Interval <link>(Read More)</link>"
+                          id="vV7hmB"
+                          values={{
+                            link: getI18nLink({
+                              as: Link,
+                              openInNewTab: true,
+                              href: 'https://documentation.opencollective.com/fiscal-hosts/virtual-cards',
+                            }),
+                          }}
+                        />
                       }
                     >
-                      <FormattedMessage
-                        defaultMessage="This collective already has {allCardsCount} other cards assigned to it. {missingReceiptsCardsCount, plural, =0 {} other {# of the {allCardsCount} cards have missing receipts.}}"
-                        id="Ox+jio"
-                        values={{
-                          allCardsCount: virtualCardsAssignedToCollectiveData.host.allCards.totalCount,
-                          missingReceiptsCardsCount:
-                            virtualCardsAssignedToCollectiveData.host.cardsMissingReceipts.totalCount,
-                        }}
-                      />
-                      <Box mt={3}>
-                        <StyledLink
-                          href={`/dashboard/${host.slug}/host-virtual-cards?collective=${formik.values?.collective?.slug}`}
+                      {({ field }) => (
+                        <Select
+                          value={formik.values.limitInterval}
+                          disabled={isBusy}
+                          onValueChange={value => formik.setFieldValue('limitInterval', value)}
                         >
-                          <FormattedMessage defaultMessage="View Assigned Cards" id="PO4Kx4" />
-                        </StyledLink>
-                      </Box>
-                    </MessageBox>
+                          <SelectTrigger
+                            id={field.id}
+                            data-cy="limitInterval"
+                            onBlur={() => formik.setFieldTouched('limitInterval', true)}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {virtualCardLimitOptions.map(option => (
+                              <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </FormField>
+                    <FormField
+                      name="limitAmount"
+                      showError={false}
+                      label={<FormattedMessage defaultMessage="Card Limit" id="ehbxf1" />}
+                    >
+                      {({ field }) => (
+                        <InputAmount
+                          id={field.id}
+                          error={field.error}
+                          currency={currency}
+                          onChange={value => formik.setFieldValue('limitAmount', value)}
+                          onBlur={() => formik.setFieldTouched('limitAmount', true)}
+                          value={formik.values.limitAmount}
+                          disabled={isBusy}
+                        />
+                      )}
+                    </FormField>
+                  </div>
+                  {formik.values.limitInterval && (
+                    <p className="text-sm text-muted-foreground">
+                      {intl.formatMessage(VirtualCardLimitIntervalDescriptionsI18n[formik.values.limitInterval])}
+                    </p>
                   )}
-              </React.Fragment>
-            )}
-
-            <StyledInputField
-              labelFontSize="13px"
-              labelFontWeight="bold"
-              label={<FormattedMessage defaultMessage="Who is this card assigned to?" id="agYvVC" />}
-              htmlFor="assignee"
-              error={formik.touched.assignee && formik.errors.assignee}
-            >
-              {inputProps => (
-                <CollectivePicker
-                  {...inputProps}
-                  name="assignee"
-                  id="assignee"
-                  groupByType={false}
-                  collectives={collectiveUsers}
-                  collective={formik.values.assignee}
-                  isDisabled={isLoadingUsers || isBusy}
-                  onChange={option => formik.setFieldValue('assignee', option.value)}
-                />
-              )}
-            </StyledInputField>
-
-            <StyledInputField
-              mt={3}
-              labelFontWeight="bold"
-              labelFontSize="13px"
-              label={<FormattedMessage defaultMessage="Card name" id="8oufoc" />}
-              htmlFor="cardName"
-              error={formik.touched.cardName && formik.errors.cardName}
-            >
-              {inputProps => (
-                <StyledInput
-                  {...inputProps}
-                  name="cardName"
-                  id="cardName"
-                  placeholder={intl.formatMessage({ defaultMessage: 'e.g Card for Subscription', id: 'vREsbj' })}
-                  onChange={formik.handleChange}
-                  value={formik.values.cardName}
-                  disabled={isBusy}
-                />
-              )}
-            </StyledInputField>
-
-            {canEditLimit && (
-              <React.Fragment>
-                <Flex mt={3} width="100%" alignItems="flex-start" justifyContent="space-between">
-                  <StyledInputField
-                    flex="1 1 60%"
-                    labelFontSize="13px"
-                    labelFontWeight="bold"
-                    label={
-                      <FormattedMessage
-                        defaultMessage="Limit Interval <link>(Read More)</link>"
-                        id="vV7hmB"
-                        values={{
-                          link: getI18nLink({
-                            as: Link,
-                            openInNewTab: true,
-                            href: 'https://documentation.opencollective.com/fiscal-hosts/virtual-cards',
-                          }),
-                        }}
-                      />
-                    }
-                    htmlFor="limitInterval"
-                  >
-                    {inputProps => (
-                      <StyledSelect
-                        {...inputProps}
-                        inputId="limitInterval"
-                        data-cy="limitInterval"
-                        error={formik.touched.limitAmount && Boolean(formik.errors.limitAmount)}
-                        onBlur={() => formik.setFieldTouched('limitInterval', true)}
-                        onChange={({ value }) => formik.setFieldValue('limitInterval', value)}
-                        isLoading={isBusy}
-                        options={virtualCardLimitOptions}
-                        value={virtualCardLimitOptions.find(option => option.value === formik.values.limitInterval)}
-                      />
+                  {(formik.touched.limitAmount || formik.submitCount > 0) &&
+                    typeof formik.errors.limitAmount === 'string' && (
+                      <p className="text-sm text-red-600">{formik.errors.limitAmount}</p>
                     )}
-                  </StyledInputField>
-                  <StyledInputField
-                    ml={3}
-                    labelFontSize="13px"
-                    labelFontWeight="bold"
-                    label={<FormattedMessage defaultMessage="Card Limit" id="ehbxf1" />}
-                    htmlFor="limitAmount"
-                  >
-                    {inputProps => (
-                      <InputAmount
-                        {...inputProps}
-                        id="limitAmount"
-                        error={formik.touched.limitAmount && Boolean(formik.errors.limitAmount)}
-                        currency={currency}
-                        onChange={value => formik.setFieldValue('limitAmount', value)}
-                        value={formik.values.limitAmount}
-                        disabled={isBusy}
-                      />
-                    )}
-                  </StyledInputField>
-                </Flex>
-                <Box pt={2}>
-                  <Span ml={1}>
-                    {intl.formatMessage(VirtualCardLimitIntervalDescriptionsI18n[formik.values.limitInterval])}
-                  </Span>
-                </Box>
-                {formik.touched.limitAmount && formik.errors.limitAmount && (
-                  <Box pt={2}>
-                    <ExclamationCircle color="#E03F6A" size={16} />
-                    <Span ml={1} color="black.700" fontSize="14px">
-                      {typeof formik.errors.limitAmount === 'string' && formik.errors.limitAmount}
-                    </Span>
-                  </Box>
+                </div>
+              )}
+              <StripeVirtualCardComplianceStatement />
+            </div>
+            <DialogFooter className="gap-2">
+              <Button type="button" variant="outline" onClick={handleClose} disabled={isBusy}>
+                <FormattedMessage defaultMessage="Cancel" id="actions.cancel" />
+              </Button>
+              <Button
+                type="submit"
+                data-cy="confirmation-modal-continue"
+                loading={isBusy}
+                disabled={isLoadingPolicy || isLoadingVirtualCardsAssignedToCollective}
+              >
+                {isEditing ? (
+                  <FormattedMessage id="actions.update" defaultMessage="Update" />
+                ) : (
+                  <FormattedMessage defaultMessage="Create virtual card" id="FRM4fb" />
                 )}
-              </React.Fragment>
-            )}
-          </Flex>
-          <Box mt={3}>
-            <StripeVirtualCardComplianceStatement />
-          </Box>
-        </ModalBody>
-        <ModalFooter isFullWidth>
-          <Flex justifyContent="flex-end" flexWrap="wrap">
-            <StyledButton
-              my={1}
-              minWidth={140}
-              buttonStyle="primary"
-              data-cy="confirmation-modal-continue"
-              loading={isBusy}
-              disabled={isLoadingPolicy || isLoadingVirtualCardsAssignedToCollective}
-              type="submit"
-              textTransform="capitalize"
-            >
-              {isEditing ? (
-                <FormattedMessage id="actions.update" defaultMessage="Update" />
-              ) : (
-                <FormattedMessage defaultMessage="Create virtual card" id="FRM4fb" />
-              )}
-            </StyledButton>
-          </Flex>
-        </ModalFooter>
-      </form>
-    </StyledModal>
+              </Button>
+            </DialogFooter>
+          </form>
+        </FormikProvider>
+      </DialogContent>
+    </Dialog>
   );
 }
