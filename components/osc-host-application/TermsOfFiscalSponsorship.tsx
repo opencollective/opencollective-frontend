@@ -24,7 +24,7 @@ const messages = defineMessages({
 const FISCAL_SPONSOR_TERMS =
   'https://docs.google.com/document/u/1/d/e/2PACX-1vQbiyK2Fe0jLdh4vb9BfHY4bJ1LCo4Qvy0jg9P29ZkiC8y_vKJ_1fNgIbV0p6UdvbcT8Ql1gVto8bf9/pub';
 
-const _callRedirectToGithub = async collectiveSlug => {
+const _callRedirectToGithub = async (collectiveSlug?: string) => {
   const urlParams = new URLSearchParams({
     context: 'createCollective',
     ...(collectiveSlug ? { CollectiveId: collectiveSlug } : null),
@@ -43,7 +43,13 @@ const _callRedirectToGithub = async collectiveSlug => {
   }
 };
 
-const TermsOfFiscalSponsorship = ({ checked, onChecked }) => {
+const TermsOfFiscalSponsorship = ({
+  checked,
+  onChecked,
+}: {
+  checked: boolean;
+  onChecked: (checked: boolean) => void;
+}) => {
   const { LoggedInUser } = useLoggedInUser();
   const { formatMessage } = useIntl();
   const [isRedirecting, setIsRedirecting] = useState(false);
@@ -51,9 +57,10 @@ const TermsOfFiscalSponsorship = ({ checked, onChecked }) => {
   const router = useRouter();
   const [error, setError] = useState<string | null>();
 
-  const { collectiveSlug, redirectToGithub } = router.query;
+  const { redirectToGithub } = router.query;
+  const collectiveSlug = router.query.collectiveSlug as string | undefined;
 
-  const callRedirectToGithub = React.useCallback(async collectiveSlug => {
+  const callRedirectToGithub = React.useCallback(async (collectiveSlug?: string) => {
     try {
       setIsRedirecting(true);
       if ((await _callRedirectToGithub(collectiveSlug)) === false) {
@@ -119,7 +126,7 @@ const TermsOfFiscalSponsorship = ({ checked, onChecked }) => {
                 id="OCFHostApplication.tosCheckBoxLabel"
                 defaultMessage="I agree with the <TOSLink>terms of fiscal sponsorship</TOSLink>."
                 values={{
-                  TOSLink: chunks => (
+                  TOSLink: (chunks: React.ReactNode) => (
                     <Link
                       href={FISCAL_SPONSOR_TERMS}
                       openInNewTab

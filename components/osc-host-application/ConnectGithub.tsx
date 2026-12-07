@@ -12,13 +12,21 @@ import Spinner from '../Spinner';
 import { Alert, AlertDescription } from '../ui/Alert';
 import { Button } from '../ui/Button';
 
+import type { GithubInfo } from './GithubRepositories';
 import GithubRepositories from './GithubRepositories';
+import type { GithubRepository } from './GithubRepositoryEntry';
 
-const ConnectGithub = ({ setGithubInfo, nextDisabled }) => {
+const ConnectGithub = ({
+  setGithubInfo,
+  nextDisabled,
+}: {
+  setGithubInfo: (info: GithubInfo) => void;
+  nextDisabled?: boolean;
+}) => {
   const router = useRouter();
-  const [repositories, setRepositories] = useState([]);
+  const [repositories, setRepositories] = useState<GithubRepository[]>([]);
   const [loadingRepos, setLoadingRepos] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState<string | null>(null);
 
   const { token, collectiveSlug } = router.query;
   const nextLinkPath = collectiveSlug
@@ -102,7 +110,7 @@ const ConnectGithub = ({ setGithubInfo, nextDisabled }) => {
               defaultMessage="Want to apply using an <AltVerificationLink>alternative verification criteria</AltVerificationLink>? <ApplyLink>Click here</ApplyLink>."
               id="kwIdJS"
               values={{
-                ApplyLink: chunks => (
+                ApplyLink: (chunks: React.ReactNode) => (
                   <Link
                     href={nextLinkPath}
                     onClick={() => setGithubInfo({})}
@@ -111,7 +119,7 @@ const ConnectGithub = ({ setGithubInfo, nextDisabled }) => {
                     {chunks}
                   </Link>
                 ),
-                AltVerificationLink: chunks => (
+                AltVerificationLink: (chunks: React.ReactNode) => (
                   <Link
                     openInNewTab
                     href="https://docs.oscollective.org/how-to-apply/manual-verification"

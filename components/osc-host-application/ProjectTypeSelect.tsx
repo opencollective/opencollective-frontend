@@ -22,7 +22,31 @@ const msg = defineMessages({
   },
 });
 
-const ProjectTypeOption = ({ name, value, label, description, isChecked, onChange, iconSrc }) => {
+type ProjectTypeSelectProps = {
+  name?: string;
+  value?: string | null;
+  /** Called by the radio inputs and by their fieldset */
+  onChange: (e: React.FormEvent<HTMLElement>) => void;
+  error?: React.ReactNode;
+};
+
+type ProjectTypeOptionProps = Pick<ProjectTypeSelectProps, 'name' | 'onChange'> & {
+  value: string;
+  label: string;
+  description: string;
+  isChecked: boolean;
+  iconSrc: string;
+};
+
+const ProjectTypeOption = ({
+  name,
+  value,
+  label,
+  description,
+  isChecked,
+  onChange,
+  iconSrc,
+}: ProjectTypeOptionProps) => {
   return (
     <label className="flex flex-1 cursor-pointer items-baseline rounded-lg border border-border p-4 ring-offset-background transition-[color,box-shadow] duration-300 has-checked:border-transparent has-checked:text-primary has-checked:ring-2 has-checked:ring-primary">
       <input
@@ -42,7 +66,7 @@ const ProjectTypeOption = ({ name, value, label, description, isChecked, onChang
   );
 };
 
-const ProjectTypeSelect = ({ name, value, onChange, error }) => {
+const ProjectTypeSelect = ({ name, value, onChange, error }: ProjectTypeSelectProps) => {
   const intl = useIntl();
   return (
     <React.Fragment>

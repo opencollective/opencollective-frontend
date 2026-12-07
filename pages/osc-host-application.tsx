@@ -10,6 +10,7 @@ import { i18nGraphqlException } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
 
 const ApplicationForm = dynamic(() => import('../components/osc-host-application/ApplicationForm'));
+import type { ApplicationFormValues } from '../components/osc-host-application/ApplicationForm';
 import ConnectGithub from '../components/osc-host-application/ConnectGithub';
 import TermsOfFiscalSponsorship from '../components/osc-host-application/TermsOfFiscalSponsorship';
 import YourInitiativeIsNearlyThere from '../components/osc-host-application/YourInitiativeIsNearlyThere';
@@ -78,26 +79,7 @@ const messages = defineMessages({
   },
 });
 
-type ApplicationData = {
-  typeOfProject?: string;
-  repositoryUrl?: string;
-  licenseSpdxId?: string;
-  extraLicenseInfo?: string;
-  amountOfMembers?: string;
-  linksToPreviousEvents?: string;
-  hasLegalEntity?: boolean;
-  useGithubValidation?: boolean;
-};
-
-type FormValues = {
-  user: { name: string; email: string };
-  collective: { name: string; slug: string; description: string; tags: string[] };
-  applicationData: ApplicationData;
-  termsOfServiceOC: boolean;
-  inviteMembers: unknown[];
-};
-
-const formValues: FormValues = {
+const formValues: ApplicationFormValues = {
   user: {
     name: '',
     email: '',
@@ -121,14 +103,21 @@ const formValues: FormValues = {
   inviteMembers: [],
 };
 
-const formatNameFromSlug = repoName => {
+const formatNameFromSlug = (repoName: string) => {
   // replaces dash and underscore with space, then capitalises the words
-  return repoName.replace(/[-_]/g, ' ').replace(/(?:^|\s)\S/g, words => words.toUpperCase());
+  return repoName.replace(/[-_]/g, ' ').replace(/(?:^|\s)\S/g, (words: string) => words.toUpperCase());
 };
 
-const OSCHostApplication = ({ loadingLoggedInUser, LoggedInUser, refetchLoggedInUser }) => {
+const OSCHostApplication = ({
+  loadingLoggedInUser,
+  LoggedInUser,
+  refetchLoggedInUser,
+}: Pick<
+  React.ComponentProps<typeof ApplicationForm>,
+  'loadingLoggedInUser' | 'LoggedInUser' | 'refetchLoggedInUser'
+>) => {
   const [checkedTermsOfFiscalSponsorship, setCheckedTermsOfFiscalSponsorship] = useState(false);
-  const [initialValues, setInitialValues] = useState<FormValues>(formValues);
+  const [initialValues, setInitialValues] = useState<ApplicationFormValues>(formValues);
 
   const resetApplicationFormValues = () => {
     setInitialValues({
@@ -163,7 +152,10 @@ const OSCHostApplication = ({ loadingLoggedInUser, LoggedInUser, refetchLoggedIn
   const collective = data?.account;
   const canApplyWithCollective = collective && collective.isAdmin && collective.type === CollectiveType.COLLECTIVE;
   const hasHost = collective && collective?.host?.id;
-  const popularTags = hostData?.tagStats?.nodes?.map(({ tag }) => tag).filter(tag => !IGNORED_TAGS.includes(tag)) || [];
+  const popularTags =
+    hostData?.tagStats?.nodes
+      ?.map(({ tag }: { tag: string }) => tag)
+      .filter((tag: string) => !(IGNORED_TAGS as readonly string[]).includes(tag)) || [];
 
   React.useEffect(() => {
     if (step === 'form' && collectiveSlug && collective && (!canApplyWithCollective || hasHost)) {
