@@ -2,7 +2,7 @@ import React from 'react';
 import { Formik } from 'formik';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import type { ManualPaymentProvider } from '@/lib/graphql/types/v2/graphql';
+import type { ManualPaymentProviderFieldsFragment } from '@/lib/graphql/types/v2/graphql';
 import { Currency } from '@/lib/graphql/types/v2/graphql';
 
 import {
@@ -27,8 +27,8 @@ type FormValues = {
 };
 
 type EditCustomPaymentMethodDialogProps = {
-  provider: ManualPaymentProvider | null | undefined;
-  onSave: (values: FormValues, editingProvider?: ManualPaymentProvider) => Promise<void>;
+  provider: ManualPaymentProviderFieldsFragment | null | undefined;
+  onSave: (values: FormValues, editingProvider?: ManualPaymentProviderFieldsFragment) => Promise<void>;
   onClose: () => void;
   defaultCurrency: string;
   hostSlug?: string;

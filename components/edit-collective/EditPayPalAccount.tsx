@@ -7,6 +7,14 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { API_V1_CONTEXT, gql } from '../../lib/graphql/helpers';
 import { editCollectivePageQuery } from '../../lib/graphql/v1/queries';
 import { formatErrorMessage } from '@/lib/errors';
+import type {
+  ConnectedAccount,
+  CreateConnectedAccountMutation,
+  CreateConnectedAccountMutationVariables,
+  EditPayPalAccountQuery,
+  EditPayPalAccountQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
+import { ConnectedAccountService } from '@/lib/graphql/types/v2/graphql';
 import { editCollectiveSettingsMutation } from '@/lib/graphql/v1/mutations';
 
 import { ConnectedAccountBalanceCategoryPicker } from '../accounting/BalanceAccountingCategoryPicker';
@@ -65,11 +73,25 @@ const editPayPalAccountQuery = gql`
   }
 `;
 
-const EditPayPalAccount = props => {
+type EditPayPalAccountProps = {
+  collective: {
+    slug: string;
+    /** `id` and `settings` are only used by the "SENDING" variation */
+    id?: number;
+    settings?: Record<string, unknown>;
+  };
+  connectedAccount?: object;
+  variation: 'SENDING' | 'RECEIVING';
+};
+
+const EditPayPalAccount = (props: EditPayPalAccountProps) => {
   const intl = useIntl();
-  const { data, loading, refetch } = useQuery(editPayPalAccountQuery, {
-    variables: { slug: props.collective.slug },
-  });
+  const { data, loading, refetch } = useQuery<EditPayPalAccountQuery, EditPayPalAccountQueryVariables>(
+    editPayPalAccountQuery,
+    {
+      variables: { slug: props.collective.slug },
+    },
+  );
   const mutationOptions = {
     refetchQueries: [
       { query: editCollectivePageQuery, variables: { slug: props.collective.slug }, context: API_V1_CONTEXT },
@@ -77,10 +99,10 @@ const EditPayPalAccount = props => {
     awaitRefetchQueries: true,
   };
   const connectedAccount = data?.account?.connectedAccounts?.[0];
-  const [createConnectedAccount, { loading: isCreating, error: createError }] = useMutation(
-    createConnectedAccountMutation,
-    mutationOptions,
-  );
+  const [createConnectedAccount, { loading: isCreating, error: createError }] = useMutation<
+    CreateConnectedAccountMutation,
+    CreateConnectedAccountMutationVariables
+  >(createConnectedAccountMutation, mutationOptions);
   const [setSettings, { loading: mutating, error: settingUpdateError }] = useMutation(editCollectiveSettingsMutation, {
     context: API_V1_CONTEXT,
   });
@@ -96,7 +118,7 @@ const EditPayPalAccount = props => {
           connectedAccount: {
             token: trim(values.token),
             clientId: trim(values.clientId),
-            service: 'paypal',
+            service: ConnectedAccountService.paypal,
           },
           account: { slug: props.collective.slug },
         },
@@ -121,7 +143,7 @@ const EditPayPalAccount = props => {
         id: props.collective.id,
         settings: {
           ...props.collective.settings,
-          disablePaypalPayouts: !props.collective.settings.disablePaypalPayouts,
+          disablePaypalPayouts: !props.collective.settings!.disablePaypalPayouts,
         },
       },
     });
@@ -194,7 +216,8 @@ const EditPayPalAccount = props => {
   } else {
     return (
       <div className="flex flex-col gap-4">
-        <ConnectedAccountsTable connectedAccounts={[connectedAccount]} />
+        {/* The table is typed with the accounts of the schema, which have more fields than the query returns */}
+        <ConnectedAccountsTable connectedAccounts={[connectedAccount as Partial<ConnectedAccount>]} />
         <div className="text-sm">
           <FormattedMessage
             defaultMessage="Please contact <SupportLink>support</SupportLink> to disconnect PayPal."

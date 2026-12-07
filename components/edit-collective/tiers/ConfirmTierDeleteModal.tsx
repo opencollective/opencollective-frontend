@@ -6,7 +6,17 @@ import { Button } from '../../ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/Dialog';
 import { Switch } from '../../ui/Switch';
 
-export default function ConfirmTierDeleteModal({ isDeleting, onClose, onConfirmDelete, tier }) {
+export default function ConfirmTierDeleteModal({
+  isDeleting,
+  onClose,
+  onConfirmDelete,
+  tier,
+}: {
+  isDeleting: boolean;
+  onClose: () => void;
+  onConfirmDelete: (keepRecurringContributions: boolean) => void;
+  tier: { type?: string };
+}) {
   const [keepRecurringContributions, setKeepRecurringContributions] = React.useState(true);
   const action = (
     <FormattedMessage

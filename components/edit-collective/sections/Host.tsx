@@ -61,9 +61,10 @@ type HostCollective = {
 type HostProps = {
   collective: HostCollective;
   LoggedInUser: object;
-  editCollectiveMutation: (collective: { id: number; HostCollectiveId?: number }) => Promise<void>;
+  /** A `null` host removes the current one */
+  editCollectiveMutation: (collective: { id: number; HostCollectiveId?: number | null }) => Promise<void>;
   router: { push: (options: unknown) => void };
-  intl?: IntlShape;
+  intl: IntlShape;
 };
 
 type HostState = {
@@ -82,7 +83,7 @@ class Host extends React.Component<HostProps, HostState> {
     };
   }
 
-  updateSelectedOption(option) {
+  updateSelectedOption(option: string) {
     this.props.router.push({
       pathname: `/dashboard/${this.props.collective.slug}/host`,
       query: {
@@ -91,7 +92,7 @@ class Host extends React.Component<HostProps, HostState> {
     });
   }
 
-  async changeHost(newHost = { id: null }) {
+  async changeHost(newHost: { id: number | null } = { id: null }) {
     const { collective } = this.props;
 
     if (newHost.id === get(collective, 'host.id')) {
@@ -112,7 +113,7 @@ class Host extends React.Component<HostProps, HostState> {
     }
   }
 
-  renderLegalNameSetInfoMessage(collective) {
+  renderLegalNameSetInfoMessage(collective: HostCollective) {
     return (
       <MessageBox type="info" fontSize="13px" withIcon>
         <FormattedMessage
@@ -143,7 +144,7 @@ class Host extends React.Component<HostProps, HostState> {
   render() {
     const { LoggedInUser: rawLoggedInUser, collective, router, intl, editCollectiveMutation } = this.props;
     const LoggedInUser = rawLoggedInUser as {
-      isHostAdmin?: (collective: unknown) => boolean;
+      isHostAdmin: (collective: unknown) => boolean;
       memberOf?: Array<{ role: string; collective: { hasHosting?: boolean; [key: string]: unknown } }>;
     };
     const { locale } = intl;
@@ -165,7 +166,7 @@ class Host extends React.Component<HostProps, HostState> {
               }}
             />
           </p>
-          {collective.stats.balance > 0 && (
+          {collective.stats!.balance! > 0 && (
             <Fragment>
               <p>
                 <FormattedMessage
@@ -173,7 +174,7 @@ class Host extends React.Component<HostProps, HostState> {
                   defaultMessage="Current balance: {balance}."
                   values={{
                     balance: formatCurrency(
-                      collective.stats.balance,
+                      collective.stats!.balance!,
                       collective.currency as Parameters<typeof formatCurrency>[1],
                       { locale },
                     ),
@@ -191,7 +192,7 @@ class Host extends React.Component<HostProps, HostState> {
             </Fragment>
           )}
           {showLegalNameInfoBox && <Container>{this.renderLegalNameSetInfoMessage(collective)}</Container>}
-          {collective.stats.balance === 0 && (
+          {collective.stats!.balance === 0 && (
             <Fragment>
               <p>
                 <Button onClick={() => this.changeHost()} loading={this.state.isSubmitting}>

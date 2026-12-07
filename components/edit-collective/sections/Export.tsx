@@ -9,7 +9,11 @@ import Container from '../../Container';
 import ExportImages from '../../ExportImages';
 import { Box } from '../../Grid';
 
-const Export = ({ collective }) => {
+type ExportProps = {
+  collective: React.ComponentProps<typeof ExportImages>['collective'] & { features: Record<string, string> };
+};
+
+const Export = ({ collective }: ExportProps) => {
   if (collective.features[FEATURES.PUBLIC_PROFILE] === 'UNSUPPORTED') {
     return <FeatureNotSupported />;
   }

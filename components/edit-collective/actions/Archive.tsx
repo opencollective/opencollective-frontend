@@ -5,6 +5,13 @@ import { FormattedMessage } from 'react-intl';
 import { hasAccountMoneyManagement } from '@/lib/collective';
 import { getErrorFromGraphqlException } from '@/lib/errors';
 import { gql } from '@/lib/graphql/helpers';
+import type {
+  ArchiveAccountMutation,
+  ArchiveAccountMutationVariables,
+  DashboardQueryVariables,
+  UnarchiveAccountMutation,
+  UnarchiveAccountMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { adminPanelQuery } from '../../dashboard/queries';
 import MessageBox from '../../MessageBox';
@@ -31,11 +38,22 @@ const unarchiveAccountMutation = gql`
   }
 `;
 
-const ArchiveCollective = ({ collective }) => {
+type ArchiveCollectiveProps = {
+  collective: Parameters<typeof hasAccountMoneyManagement>[0] & {
+    id: number;
+    slug: string;
+    type: string;
+    name: string;
+    isArchived?: boolean;
+    stats: { balance: number };
+  };
+};
+
+const ArchiveCollective = ({ collective }: ArchiveCollectiveProps) => {
   const [archiveStatus, setArchiveStatus] = useState({
     processing: false,
     isArchived: collective.isArchived,
-    error: null,
+    error: null as string | null,
     confirmationMsg: '',
   });
   const { processing, isArchived, error, confirmationMsg } = archiveStatus;
@@ -43,12 +61,20 @@ const ArchiveCollective = ({ collective }) => {
   const [modal, setModal] = useState({ type: defaultAction, show: false });
 
   const adminPanelMutationParams = {
-    refetchQueries: [{ query: adminPanelQuery, variables: { slug: collective.slug } }],
+    refetchQueries: [
+      { query: adminPanelQuery, variables: { slug: collective.slug } satisfies DashboardQueryVariables },
+    ],
   };
-  const [archiveAccount] = useMutation(archiveAccountMutation, adminPanelMutationParams);
-  const [unarchiveAccount] = useMutation(unarchiveAccountMutation, adminPanelMutationParams);
+  const [archiveAccount] = useMutation<ArchiveAccountMutation, ArchiveAccountMutationVariables>(
+    archiveAccountMutation,
+    adminPanelMutationParams,
+  );
+  const [unarchiveAccount] = useMutation<UnarchiveAccountMutation, UnarchiveAccountMutationVariables>(
+    unarchiveAccountMutation,
+    adminPanelMutationParams,
+  );
 
-  const handleArchiveCollective = async ({ id }) => {
+  const handleArchiveCollective = async ({ id }: { id: number }) => {
     setModal({ type: 'Archive', show: false });
     try {
       setArchiveStatus({ ...archiveStatus, processing: true });
@@ -64,7 +90,7 @@ const ArchiveCollective = ({ collective }) => {
     }
   };
 
-  const handleUnarchiveCollective = async ({ id }) => {
+  const handleUnarchiveCollective = async ({ id }: { id: number }) => {
     setModal({ type: 'Unarchive', show: false });
     try {
       setArchiveStatus({ ...archiveStatus, processing: true });

@@ -13,12 +13,13 @@ import { Button } from '../ui/Button';
 import SettingsSectionTitle from './sections/SettingsSectionTitle';
 import { ConvertToOrganizationModal } from './ConvertToOrganizationModal';
 
+// The `balance` cast keeps the comparison as it is: `undefined > 0` is false
 const getBlockReason = (collective: GraphQLV1Collective): 'ARCHIVED' | 'HOSTED' | 'BALANCE_NOT_EMPTY' | null => {
   if (collective.isArchived) {
     return 'ARCHIVED';
   } else if (collective.host) {
     return 'HOSTED';
-  } else if (collective.stats?.balance > 0) {
+  } else if ((collective.stats?.balance as number) > 0) {
     return 'BALANCE_NOT_EMPTY';
   }
   return null;

@@ -7,6 +7,15 @@ import { FormattedMessage } from 'react-intl';
 import MaskedInput from 'react-text-mask';
 
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  AssignNewVirtualCardMutation,
+  AssignNewVirtualCardMutationVariables,
+  CollectiveMembersQuery,
+  CollectiveMembersQueryVariables,
+  VirtualCardsAssignedToCollectiveQuery,
+  VirtualCardsAssignedToCollectiveQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
+import { VirtualCardProvider } from '@/lib/graphql/types/v2/graphql';
 
 import CollectivePicker, { FLAG_COLLECTIVE_PICKER_COLLECTIVE } from '../CollectivePicker';
 import CollectivePickerAsync from '../CollectivePickerAsync';
@@ -20,6 +29,7 @@ import { useToast } from '../ui/useToast';
 import { StripeVirtualCardComplianceStatement } from '../virtual-cards/StripeVirtualCardComplianceStatement';
 
 import {
+  type CollectiveMember,
   collectiveMembersQuery,
   ExistingCardsWarning,
   virtualCardsAssignedToCollectiveQuery,
@@ -31,7 +41,7 @@ const initialValues = {
   expiryDate: undefined,
   cvv: undefined,
   assignee: undefined,
-  provider: 'STRIPE',
+  provider: VirtualCardProvider.STRIPE,
   cardName: undefined,
 };
 
@@ -40,8 +50,8 @@ type AssignFormValues = {
   collective?: { id?: number | string; slug?: string; [key: string]: unknown };
   expiryDate?: string;
   cvv?: string;
-  assignee?: { id?: number | string; [key: string]: unknown };
-  provider: string;
+  assignee?: CollectiveMember;
+  provider: VirtualCardProvider;
   cardName?: string;
 };
 
@@ -93,10 +103,25 @@ const EXPIRY_DATE_MASK = [/[01]/, /\d/, '/', '2', '0', /\d/, /\d/];
 
 const CVV_MASK = [/\d/, /\d/, /\d/];
 
-const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClose }) => {
+type AssignVirtualCardModalProps = {
+  collective?: AssignFormValues['collective'];
+  host: { slug: string; legacyId: number; name?: string | null };
+  /** Called without a message, the caller displays its default one */
+  onSuccess?: (message?: React.ReactNode) => void;
+  onClose?: () => void;
+};
+
+// `MaskedInput` types its ref callback with `HTMLElement`, it receives the input rendered by `render`: hence the casts
+const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClose }: AssignVirtualCardModalProps) => {
   const { toast } = useToast();
-  const [assignNewVirtualCard, { loading: isBusy }] = useMutation(assignNewVirtualCardMutation);
-  const [getCollectiveUsers, { loading: isLoadingUsers, data: users }] = useLazyQuery(collectiveMembersQuery);
+  const [assignNewVirtualCard, { loading: isBusy }] = useMutation<
+    AssignNewVirtualCardMutation,
+    AssignNewVirtualCardMutationVariables
+  >(assignNewVirtualCardMutation);
+  const [getCollectiveUsers, { loading: isLoadingUsers, data: users }] = useLazyQuery<
+    CollectiveMembersQuery,
+    CollectiveMembersQueryVariables
+  >(collectiveMembersQuery);
 
   const formik = useFormik({
     initialValues: {
@@ -104,9 +129,10 @@ const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClo
       collective,
     },
     async onSubmit(values: AssignFormValues) {
+      // `validate` ensures that all the fields are set
       const { collective, assignee, provider, cardName } = values;
       const privateData = {
-        cardNumber: values.cardNumber.replace(/\s+/g, ''),
+        cardNumber: values.cardNumber!.replace(/\s+/g, ''),
         cvv: values.cvv,
         expiryDate: values.expiryDate,
       };
@@ -119,8 +145,8 @@ const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClo
               provider,
               name: cardName,
             },
-            assignee: { id: assignee.id },
-            account: typeof collective.id === 'string' ? { id: collective.id } : { legacyId: collective.id },
+            assignee: { id: assignee!.id },
+            account: typeof collective!.id === 'string' ? { id: collective!.id } : { legacyId: collective!.id },
           },
         });
       } catch (e) {
@@ -170,16 +196,17 @@ const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClo
     },
   });
 
-  const { data: virtualCardsAssignedToCollectiveData, loading: isLoadingVirtualCardsAssignedToCollective } = useQuery(
-    virtualCardsAssignedToCollectiveQuery,
-    {
-      variables: {
-        collectiveSlug: formik.values?.collective?.slug,
-        hostSlug: host.slug,
-      },
-      skip: !formik.values?.collective?.slug,
+  const { data: virtualCardsAssignedToCollectiveData, loading: isLoadingVirtualCardsAssignedToCollective } = useQuery<
+    VirtualCardsAssignedToCollectiveQuery,
+    VirtualCardsAssignedToCollectiveQueryVariables
+  >(virtualCardsAssignedToCollectiveQuery, {
+    variables: {
+      // The query is skipped without a slug
+      collectiveSlug: formik.values?.collective?.slug as string,
+      hostSlug: host.slug,
     },
-  );
+    skip: !formik.values?.collective?.slug,
+  });
 
   useEffect(() => {
     if (formik.values.collective?.slug) {
@@ -197,7 +224,7 @@ const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClo
     formik.setFieldValue('assignee', null);
   };
 
-  const collectiveUsers = users?.account?.members.nodes.map(node => node.account);
+  const collectiveUsers = users?.account?.members.nodes!.map(node => node!.account!);
 
   const allCardsCount = virtualCardsAssignedToCollectiveData?.host?.allCards?.totalCount ?? 0;
 
@@ -242,7 +269,7 @@ const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClo
                       },
                     ]}
                     onChange={handleCollectivePick}
-                    filterResults={collectives => collectives.filter(c => c.isActive)}
+                    filterResults={(collectives: { isActive?: boolean }[]) => collectives.filter(c => c.isActive)}
                   />
                 )}
               </FormField>
@@ -250,10 +277,11 @@ const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClo
                 <div className="col-span-2">
                   <ExistingCardsWarning
                     hostSlug={host.slug}
-                    collectiveSlug={formik.values.collective?.slug}
+                    // Cards are only counted once a collective is picked
+                    collectiveSlug={formik.values.collective?.slug as string}
                     allCardsCount={allCardsCount}
                     missingReceiptsCardsCount={
-                      virtualCardsAssignedToCollectiveData.host.cardsMissingReceipts.totalCount
+                      virtualCardsAssignedToCollectiveData!.host!.cardsMissingReceipts.totalCount!
                     }
                   />
                 </div>
@@ -272,7 +300,9 @@ const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClo
                     collectives={collectiveUsers}
                     collective={formik.values.assignee}
                     isDisabled={isLoadingUsers || isBusy}
-                    onChange={option => formik.setFieldValue('assignee', option.value)}
+                    onChange={(option: { value: AssignFormValues['assignee'] }) =>
+                      formik.setFieldValue('assignee', option.value)
+                    }
                   />
                 )}
               </FormField>
@@ -324,7 +354,7 @@ const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClo
                     render={(ref, props) => (
                       <InputGroup
                         {...props}
-                        ref={ref}
+                        ref={ref as React.Ref<HTMLInputElement>}
                         className="w-full"
                         prependClassName="flex items-center bg-transparent pr-0"
                         prepend={<CreditCard size={18} className="text-muted-foreground" />}
@@ -347,7 +377,14 @@ const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClo
                     value={field.value ?? ''}
                     mask={EXPIRY_DATE_MASK}
                     guide={false}
-                    render={(ref, props) => <Input {...props} ref={ref} inputMode="numeric" autoComplete="cc-exp" />}
+                    render={(ref, props) => (
+                      <Input
+                        {...props}
+                        ref={ref as React.Ref<HTMLInputElement>}
+                        inputMode="numeric"
+                        autoComplete="cc-exp"
+                      />
+                    )}
                   />
                 )}
               </FormField>
@@ -363,7 +400,14 @@ const AssignVirtualCardModal = ({ collective = undefined, host, onSuccess, onClo
                     value={field.value ?? ''}
                     mask={CVV_MASK}
                     guide={false}
-                    render={(ref, props) => <Input {...props} ref={ref} inputMode="numeric" autoComplete="cc-csc" />}
+                    render={(ref, props) => (
+                      <Input
+                        {...props}
+                        ref={ref as React.Ref<HTMLInputElement>}
+                        inputMode="numeric"
+                        autoComplete="cc-csc"
+                      />
+                    )}
                   />
                 )}
               </FormField>

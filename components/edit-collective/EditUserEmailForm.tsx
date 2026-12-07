@@ -1,10 +1,17 @@
 import React from 'react';
-import { graphql } from '@apollo/client/react/hoc';
+import type { MutationFunction } from '@apollo/client';
+import { type DataProps, graphql } from '@apollo/client/react/hoc';
 import { isNil } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 import { isEmail } from 'validator';
 
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  LoggedInUserEmailQuery,
+  LoggedInUserEmailQueryVariables,
+  RequestEmailChangeMutation,
+  RequestEmailChangeMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { Box } from '../Grid';
 import LoadingPlaceholder from '../LoadingPlaceholder';
@@ -15,19 +22,17 @@ import { Button } from '../ui/Button';
 
 import SettingsSectionTitle from './sections/SettingsSectionTitle';
 
-type EditUserEmailFormProps = {
-  requestEmailChange?: (options: { variables: { email: string } }) => Promise<{
-    data?: { requestEmailChange: { emailWaitingForValidation?: string } };
-  }>;
-  data?: {
-    loading?: boolean;
-    me?: { email?: string; emailWaitingForValidation?: string };
-  };
+type RequestEmailChangeProps = {
+  requestEmailChange: MutationFunction<RequestEmailChangeMutation, RequestEmailChangeMutationVariables>;
 };
+
+type LoggedInUserEmailProps = DataProps<LoggedInUserEmailQuery, LoggedInUserEmailQueryVariables>;
+
+type EditUserEmailFormProps = RequestEmailChangeProps & LoggedInUserEmailProps;
 
 type EditUserEmailFormState = {
   step: string;
-  newEmail: string;
+  newEmail: string | null | undefined;
   error: React.ReactNode;
   isSubmitting: boolean;
   isResendingConfirmation: boolean;
@@ -35,7 +40,7 @@ type EditUserEmailFormState = {
 };
 
 class EditUserEmailForm extends React.Component<EditUserEmailFormProps, EditUserEmailFormState> {
-  state = {
+  state: EditUserEmailFormState = {
     step: 'initial',
     newEmail: null,
     error: null,
@@ -68,7 +73,7 @@ class EditUserEmailForm extends React.Component<EditUserEmailFormProps, EditUser
 
   render() {
     const { data, requestEmailChange } = this.props;
-    const { loading, me: LoggedInUser = { email: '' } } = data;
+    const { loading, me: LoggedInUser = { email: '', emailWaitingForValidation: undefined } } = data;
     const { step, newEmail, error, isTouched, isSubmitting, isResendingConfirmation } = this.state;
     const isValid = newEmail && isEmail(newEmail);
     const isDone = step === 'already-sent' || step === 'success';
@@ -84,7 +89,8 @@ class EditUserEmailForm extends React.Component<EditUserEmailFormProps, EditUser
               name="email"
               type="email"
               className="w-full md:w-1/2"
-              value={isNil(newEmail) ? LoggedInUser.email : newEmail}
+              // Users can always read their own email
+              value={isNil(newEmail) ? LoggedInUser.email! : newEmail}
               disabled={!data.me || loading}
               onChange={e => {
                 this.setState({ step: 'form', error: null, newEmail: e.target.value, isTouched: true });
@@ -104,11 +110,12 @@ class EditUserEmailForm extends React.Component<EditUserEmailFormProps, EditUser
               onClick={async () => {
                 this.setState({ isSubmitting: true });
                 try {
-                  const { data } = await requestEmailChange({ variables: { email: newEmail } });
+                  // The button is disabled without a new email. Failed mutations throw, so there's data
+                  const { data } = await requestEmailChange({ variables: { email: newEmail! } });
                   this.setState({
                     step: LoggedInUser.email === newEmail ? 'initial' : 'success',
                     error: null,
-                    newEmail: data.requestEmailChange.emailWaitingForValidation || LoggedInUser.email,
+                    newEmail: data!.requestEmailChange!.emailWaitingForValidation || LoggedInUser.email,
                     isSubmitting: false,
                     isTouched: false,
                   });
@@ -126,7 +133,7 @@ class EditUserEmailForm extends React.Component<EditUserEmailFormProps, EditUser
                 onClick={async () => {
                   this.setState({ isResendingConfirmation: true });
                   try {
-                    await requestEmailChange({ variables: { email: newEmail } });
+                    await requestEmailChange({ variables: { email: newEmail! } });
                     this.setState({ isResendingConfirmation: false, step: 'already-sent', error: null });
                   } catch (e) {
                     this.setState({ error: (e as Error).message, isResendingConfirmation: false });
@@ -172,10 +179,10 @@ const loggedInUserEmailQuery = gql`
 `;
 
 const addLoggedInUserEmailData = graphql<
-  EditUserEmailFormProps,
-  { me?: { id?: string; email?: string; emailWaitingForValidation?: string } },
-  Record<string, unknown>,
-  { data?: EditUserEmailFormProps['data'] }
+  RequestEmailChangeProps,
+  LoggedInUserEmailQuery,
+  LoggedInUserEmailQueryVariables,
+  LoggedInUserEmailProps
 >(loggedInUserEmailQuery, {
   options: {
     fetchPolicy: 'network-only',
@@ -193,10 +200,10 @@ const requestEmailChangeMutation = gql`
 `;
 
 const addRequestEmailChangeMutation = graphql<
-  EditUserEmailFormProps,
-  { requestEmailChange?: { id?: string; email?: string; emailWaitingForValidation?: string } },
-  { email: string },
-  { requestEmailChange?: EditUserEmailFormProps['requestEmailChange'] }
+  Record<string, unknown>,
+  RequestEmailChangeMutation,
+  RequestEmailChangeMutationVariables,
+  RequestEmailChangeProps
 >(requestEmailChangeMutation, {
   name: 'requestEmailChange',
 });

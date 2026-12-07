@@ -5,6 +5,11 @@ import { useFormik } from 'formik';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  Currency,
+  RequestVirtualCardMutation,
+  RequestVirtualCardMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import { VirtualCardLimitInterval } from '../../lib/graphql/types/v2/graphql';
 import {
   getAllowedSpendingLimitIntervals,
@@ -66,7 +71,19 @@ const requestVirtualCardMutation = gql`
   }
 `;
 
-const RequestVirtualCardModal = props => {
+type RequestVirtualCardModalProps = {
+  host?: {
+    currency?: Currency;
+    settings?: NonNullable<Parameters<typeof getAllowedSpendingLimitIntervals>[0]> & {
+      virtualcards?: { policy?: string };
+    };
+  };
+  collective: RequestFormValues['collective'] & { currency?: Currency };
+  onSuccess?: () => void;
+  onClose?: () => void;
+};
+
+const RequestVirtualCardModal = (props: RequestVirtualCardModalProps) => {
   const hasPolicy = Boolean(props.host?.settings?.virtualcards?.policy);
   const intl = useIntl();
 
@@ -80,7 +97,10 @@ const RequestVirtualCardModal = props => {
     : (allowedSpendingLimitIntervals[0] ?? VirtualCardLimitInterval.MONTHLY);
 
   const { toast } = useToast();
-  const [requestNewVirtualCard, { loading: isCreating, error: createError }] = useMutation(requestVirtualCardMutation);
+  const [requestNewVirtualCard, { loading: isCreating, error: createError }] = useMutation<
+    RequestVirtualCardMutation,
+    RequestVirtualCardMutationVariables
+  >(requestVirtualCardMutation);
   const formik = useFormik<RequestFormValues>({
     initialValues: {
       ...initialValues,
@@ -115,7 +135,7 @@ const RequestVirtualCardModal = props => {
       if (!values.purpose) {
         errors.purpose = 'Required';
       }
-      if (!values.notes && values.notes?.length > 10) {
+      if (!values.notes && (values.notes?.length ?? 0) > 10) {
         errors.notes = 'Required';
       }
       return errors;
@@ -149,7 +169,8 @@ const RequestVirtualCardModal = props => {
                 <FormattedMessage id="Collective.VirtualCards.RequestCard.Policy" defaultMessage="Card use policy" />
               </P>
               <Box mt={2}>
-                <HTMLContent content={props.host.settings?.virtualcards?.policy} />
+                {/* `hasPolicy` implies that there is a host */}
+                <HTMLContent content={props.host!.settings?.virtualcards?.policy} />
               </Box>
             </Fragment>
           )}
@@ -228,7 +249,8 @@ const RequestVirtualCardModal = props => {
                   inputId="spendingLimitInterval"
                   data-cy="spendingLimitInterval"
                   onBlur={() => formik.setFieldTouched('spendingLimitInterval', true)}
-                  onChange={({ value }) => formik.setFieldValue('spendingLimitInterval', value)}
+                  // The select is not clearable, an option is always provided
+                  onChange={option => formik.setFieldValue('spendingLimitInterval', option!.value)}
                   disabled={isCreating}
                   options={virtualCardLimitOptions}
                   value={virtualCardLimitOptions.find(option => option.value === formik.values.spendingLimitInterval)}

@@ -9,7 +9,11 @@ import { z } from 'zod';
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
 import { getAccountReferenceInput } from '@/lib/collective';
-import type { Account } from '@/lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  ConvertAccountToOrganizationMutation,
+  ConvertAccountToOrganizationMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { FormField } from '../FormField';
 import { useFormikZod } from '../FormikZod';
@@ -48,14 +52,17 @@ export function ConvertToOrganizationModal({ open, setOpen, collective }: Conver
   const intl = useIntl();
   const { toast } = useToast();
 
-  const [convertToOrganization, { loading: isConverting }] = useMutation(convertAccountToOrganizationMutation);
+  const [convertToOrganization, { loading: isConverting }] = useMutation<
+    ConvertAccountToOrganizationMutation,
+    ConvertAccountToOrganizationMutationVariables
+  >(convertAccountToOrganizationMutation);
 
   const onSubmit = React.useCallback(
     async (values: z.infer<typeof convertToOrganizationSchema>) => {
       try {
         await convertToOrganization({
           variables: {
-            account: getAccountReferenceInput(collective),
+            account: getAccountReferenceInput(collective)!,
             hasMoneyManagement: true,
             legalName: values.legalName,
           },

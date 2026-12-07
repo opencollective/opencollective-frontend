@@ -4,9 +4,15 @@ import type { NextRouter } from 'next/router';
 import { withRouter } from 'next/router';
 
 import { CollectiveType } from '../../lib/constants/collectives';
-import type { formatCurrency } from '../../lib/currency-utils';
 import type { GraphQLV1Collective } from '../../lib/custom_typings/GraphQLV1';
-import type { AccountType, CollectiveFeatureStatus, ConnectedAccount } from '../../lib/graphql/types/v2/graphql';
+import type {
+  AccountType,
+  CollectiveFeatureStatus,
+  ConnectedAccount,
+  Currency,
+  DashboardQuery,
+} from '../../lib/graphql/types/v2/graphql';
+import type LoggedInUserType from '../../lib/LoggedInUser';
 
 import { ALL_SECTIONS } from '../dashboard/constants';
 import ActivityLog from '../dashboard/sections/ActivityLog';
@@ -45,28 +51,22 @@ import EditUserEmailForm from './EditUserEmailForm';
 const { COLLECTIVE, FUND, PROJECT, EVENT, ORGANIZATION, USER } = CollectiveType;
 
 type EditCollectiveFormProps = {
-  collective?: {
-    id: number;
-    slug: string;
-    name: string;
-    legalName: string;
-    imageUrl: string;
-    policies: GraphQLV1Collective['policies'];
-    type: GraphQLV1Collective['type'];
-    currency?: string;
+  /** The collective from `editCollectivePageQuery` */
+  collective: GraphQLV1Collective & {
+    currency: Currency;
     isPrivate: boolean;
-    isHost?: boolean;
-    settings?: Record<string, unknown>;
-    features?: Record<string, CollectiveFeatureStatus>;
+    features: Record<string, CollectiveFeatureStatus>;
+    stats: { balance: number };
     connectedAccounts?: Array<{ service: string }>;
     [key: string]: unknown;
   };
-  account?: { id: string; slug: string };
+  /** The account from `adminPanelQuery` */
+  account: NonNullable<DashboardQuery['account']>;
   section?: string;
   host?: unknown;
   status?: string;
-  onSubmit?: (collective: { id: number; HostCollectiveId?: number }) => Promise<void>;
-  LoggedInUser: object;
+  onSubmit: (collective: { id: number; HostCollectiveId?: number | null }) => Promise<void>;
+  LoggedInUser: LoggedInUserType;
   router: NextRouter;
 };
 
@@ -75,7 +75,7 @@ class EditCollectiveForm extends React.Component<EditCollectiveFormProps> {
     super(props);
   }
 
-  renderSection(section) {
+  renderSection(section: string) {
     const { collective, LoggedInUser } = this.props;
 
     switch (section) {
@@ -148,8 +148,6 @@ class EditCollectiveForm extends React.Component<EditCollectiveFormProps> {
               ...collective,
               type: collective.type as AccountType,
               isHost: Boolean(collective.isHost),
-              currency: collective.currency as Parameters<typeof formatCurrency>[1],
-              features: collective.features as Record<string, CollectiveFeatureStatus>,
               connectedAccounts: collective.connectedAccounts as Array<{ service: ConnectedAccount['service'] }>,
             }}
           />
@@ -187,7 +185,8 @@ class EditCollectiveForm extends React.Component<EditCollectiveFormProps> {
 
   render() {
     const { router } = this.props;
-    const section = this.props.section || get(router, 'query.section', 'info');
+    // The `section` query parameter is never repeated
+    const section = this.props.section || (get(router, 'query.section', 'info') as string);
 
     return <div className="flex flex-grow flex-col">{this.renderSection(section)}</div>;
   }

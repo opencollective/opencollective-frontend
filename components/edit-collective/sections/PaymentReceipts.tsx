@@ -154,8 +154,9 @@ const ReceiptCard = ({ invoice, dateFrom, dateTo, loadingInvoice, downloadInvoic
       disabled={loadingInvoice}
       onClick={() =>
         downloadInvoice({
-          fromCollectiveSlug: invoice.fromCollective.slug,
-          toCollectiveSlug: invoice.host.slug,
+          // Both slugs are fetched by `invoicesQuery`
+          fromCollectiveSlug: invoice.fromCollective.slug!,
+          toCollectiveSlug: invoice.host.slug!,
           dateFrom,
           dateTo,
         })

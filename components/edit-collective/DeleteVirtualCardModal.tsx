@@ -4,6 +4,7 @@ import { useFormik } from 'formik';
 import { FormattedMessage } from 'react-intl';
 
 import { gql } from '../../lib/graphql/helpers';
+import type { DeleteVirtualCardMutation, DeleteVirtualCardMutationVariables } from '@/lib/graphql/types/v2/graphql';
 
 import StyledModal, { ModalBody, ModalFooter, ModalHeader } from '../StyledModal';
 import { P } from '../Text';
@@ -16,7 +17,22 @@ const deleteVirtualCardMutation = gql`
   }
 `;
 
-const DeleteVirtualCardModal = ({ virtualCard, onSuccess, onClose, onDeleteRefetchQuery, ...modalProps }) => {
+type DeleteVirtualCardModalProps = {
+  virtualCard: { id?: string | null };
+  onSuccess?: (message: React.ReactNode) => void;
+  onClose?: () => void;
+  onDeleteRefetchQuery?: string;
+  /** Passed to the modal with the rest of the props */
+  host?: unknown;
+};
+
+const DeleteVirtualCardModal = ({
+  virtualCard,
+  onSuccess,
+  onClose,
+  onDeleteRefetchQuery,
+  ...modalProps
+}: DeleteVirtualCardModalProps) => {
   const { toast } = useToast();
 
   const refetchOptions = onDeleteRefetchQuery
@@ -26,7 +42,10 @@ const DeleteVirtualCardModal = ({ virtualCard, onSuccess, onClose, onDeleteRefet
       }
     : {};
 
-  const [deleteVirtualCard, { loading: isBusy }] = useMutation(deleteVirtualCardMutation, {
+  const [deleteVirtualCard, { loading: isBusy }] = useMutation<
+    DeleteVirtualCardMutation,
+    DeleteVirtualCardMutationVariables
+  >(deleteVirtualCardMutation, {
     ...refetchOptions,
   });
 

@@ -34,7 +34,7 @@ const BORDER = '1px solid var(--color-gray-100)';
 const GoalsCoverContainer = styled(Container)`
   background: ${props => getGoalsCoverBackground(props.theme)};
 `;
-const getInterpolationOption = value => ({ label: startCase(value), value });
+const getInterpolationOption = (value: string) => ({ label: startCase(value), value });
 const INTERPOLATION_OPTIONS = ['auto', 'logarithm', 'linear'].map(getInterpolationOption);
 type Goal = {
   key: string;
@@ -44,13 +44,19 @@ type Goal = {
   amount?: number;
 };
 
-type CollectiveGoalsProps = {
-  collective: { id: number; slug: string; settings?: Record<string, unknown>; features?: Record<string, string> };
+type CollectiveGoalsOwnProps = {
+  collective: { id: number; slug: string; settings?: Record<string, unknown>; features: Record<string, string> };
   currency: string;
-  intl?: IntlShape;
-  editCollectiveSettings?: (options: unknown) => Promise<unknown>;
   title?: string;
 };
+
+type CollectiveGoalsMutationProps = {
+  editCollectiveSettings: (options: unknown) => Promise<unknown>;
+};
+
+type CollectiveGoalsProps = CollectiveGoalsOwnProps & CollectiveGoalsMutationProps & { intl: IntlShape };
+
+type PageSection = { type?: string; name: string; isEnabled?: boolean };
 
 type CollectiveGoalsState = {
   collectivePage: Record<string, unknown>;
@@ -104,7 +110,7 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
       showToggle: { id: 'goal.show', defaultMessage: 'Show goals on my Profile page' },
     });
 
-    const getOptions = arr => {
+    const getOptions = (arr: string[]) => {
       return arr.map(key => {
         return { value: key, label: intl.formatMessage(this.messages[key]) };
       });
@@ -143,7 +149,7 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
   messages: Record<string, { id: string; defaultMessage: string }>;
   fields: GoalField[];
 
-  editGoal = (index, fieldName, value) => {
+  editGoal = (index: number, fieldName: string, value: string | number | null) => {
     if (value === 'onetime') {
       value = null;
     }
@@ -157,18 +163,18 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
     });
   };
 
-  toggleGoalsOnCollectivePage = ({ checked }) => {
+  toggleGoalsOnCollectivePage = ({ checked }: { checked: boolean }) => {
     this.setState(state => ({
       isTouched: true,
       collectivePage: {
         ...state.collectivePage,
         showGoals: checked,
-        sections: this.getCollectivePageSections(state.collectivePage?.sections, checked),
+        sections: this.getCollectivePageSections(state.collectivePage?.sections as PageSection[] | undefined, checked),
       },
     }));
   };
 
-  getCollectivePageSections = (baseSections, checked) => {
+  getCollectivePageSections = (baseSections: PageSection[] | undefined, checked: boolean) => {
     const sections = cloneDeep([...(baseSections || [])]);
     const goalsSection = sections.find(({ name }) => name === Sections.GOALS);
     if (goalsSection) {
@@ -185,7 +191,7 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
     this.setState(state => ({ isTouched: true, goals: [...state.goals, newGoal] }));
   };
 
-  removeGoal = index => {
+  removeGoal = (index: number) => {
     this.setState(state => {
       if (index < 0 || index > state.goals.length) {
         return null;
@@ -214,11 +220,12 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
       this.setState({ isSubmitting: false, isTouched: false, submitted: true });
       setTimeout(() => this.setState({ submitted: false }), 2000);
     } catch (e) {
-      this.setState({ isSubmitting: false, error: e.toString() });
+      // Mutation failures are `Error` instances
+      this.setState({ isSubmitting: false, error: (e as Error).toString() });
     }
   };
 
-  renderGoal = (goal, index) => {
+  renderGoal = (goal: Goal, index: number) => {
     const { intl } = this.props;
 
     const defaultValues: Record<string, string | number | undefined> = {
@@ -245,13 +252,16 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
               <StyledSelect
                 inputId={`collective-goals-${this.fields[1].name}`}
                 options={this.fields[1].options}
-                onChange={obj => this.editGoal(index, this.fields[1].name, obj.value)}
+                // The select is not clearable, an option is always provided
+                onChange={obj => this.editGoal(index, this.fields[1].name, obj!.value)}
                 isSearchable={false}
                 defaultValue={
-                  goal.type && {
-                    value: goal.type,
-                    label: intl.formatMessage(this.messages[goal.type]),
-                  }
+                  goal.type
+                    ? {
+                        value: goal.type,
+                        label: intl.formatMessage(this.messages[goal.type]),
+                      }
+                    : undefined
                 }
               />
             </StyledInputField>
@@ -317,7 +327,8 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
         <Box mb={3}>
           <StyledSelect
             options={INTERPOLATION_OPTIONS}
-            onChange={({ value }) => this.setState({ goalsInterpolation: value, isTouched: true })}
+            // The select is not clearable, an option is always provided
+            onChange={option => this.setState({ goalsInterpolation: option!.value, isTouched: true })}
             value={getInterpolationOption(goalsInterpolation)}
             isSearchable={false}
           />
@@ -359,10 +370,10 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
 }
 
 const addEditCollectiveSettingsMutation = graphql<
-  CollectiveGoalsProps,
+  CollectiveGoalsOwnProps & { intl: IntlShape },
   { editAccountSetting: { id: string; settings: Record<string, unknown> } },
   Record<string, unknown>,
-  { editCollectiveSettings?: (options: unknown) => Promise<unknown> }
+  CollectiveGoalsMutationProps
 >(editCollectiveSettingsMutation, {
   name: 'editCollectiveSettings',
   options: {

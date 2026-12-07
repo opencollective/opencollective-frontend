@@ -1,10 +1,17 @@
 import React, { Fragment } from 'react';
-import { graphql } from '@apollo/client/react/hoc';
+import type { MutationFunction } from '@apollo/client';
+import { type DataProps, graphql } from '@apollo/client/react/hoc';
 import { get } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 
 import { gql } from '../../../lib/graphql/helpers';
 import { compose } from '../../../lib/utils';
+import type {
+  AccountHasTwoFactorAuthQuery,
+  AccountHasTwoFactorAuthQueryVariables,
+  SetPasswordMutation,
+  SetPasswordMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import Container from '../../Container';
 import { Flex } from '../../Grid';
@@ -22,19 +29,27 @@ import { Button } from '../../ui/Button';
 import { toast } from '../../ui/useToast';
 import { withUser } from '../../UserProvider';
 
-type UserSecurityProps = {
-  setPassword?: (options: unknown) => Promise<{ data: { setPassword: { token?: string } } }>;
-  LoggedInUser?: {
-    isRoot?: boolean;
-    hasPassword?: boolean;
-    hasRole?: (role: string) => boolean;
-    email?: string;
-  };
-  login?: (token: string) => Promise<unknown>;
-  refetchLoggedInUser?: () => Promise<unknown>;
-  data?: { individual?: unknown; loading?: boolean; error?: unknown };
-  slug?: string;
+type TwoFactorSettingsProps = React.ComponentProps<typeof TwoFactorAuthenticationSettings>;
+
+type SetPasswordProps = {
+  setPassword: MutationFunction<SetPasswordMutation, SetPasswordMutationVariables>;
 };
+
+type TwoFactorAuthDataProps = DataProps<AccountHasTwoFactorAuthQuery, AccountHasTwoFactorAuthQueryVariables>;
+
+type UserSecurityProps = SetPasswordProps &
+  TwoFactorAuthDataProps & {
+    /** This section is only rendered for logged in users */
+    LoggedInUser: {
+      isRoot?: boolean;
+      hasPassword?: boolean;
+      hasRole?: (role: string) => boolean;
+      email?: string;
+    };
+    login: (token: string) => Promise<unknown>;
+    refetchLoggedInUser: () => Promise<unknown>;
+    slug?: string;
+  };
 
 type UserSecurityState = {
   error: unknown;
@@ -43,7 +58,7 @@ type UserSecurityState = {
   currentPassword: string;
   password: string;
   passwordKey: number;
-  passwordScore: number;
+  passwordScore: number | null;
 };
 
 class UserSecurity extends React.Component<UserSecurityProps, UserSecurityState> {
@@ -68,7 +83,7 @@ class UserSecurity extends React.Component<UserSecurityProps, UserSecurityState>
     if (window.location.hash && !this.hasTriggeredScroll && !this.props.data.loading) {
       this.hasTriggeredScroll = true;
       const section = document.querySelector(window.location.hash);
-      section.scrollIntoView();
+      section!.scrollIntoView();
     }
   }
 
@@ -86,7 +101,8 @@ class UserSecurity extends React.Component<UserSecurityProps, UserSecurityState>
       return;
     }
 
-    if (passwordScore <= 1) {
+    // Without a score yet (`null <= 1` is true), the password is considered too weak
+    if (passwordScore! <= 1) {
       this.setState({
         passwordError: (
           <FormattedMessage
@@ -102,8 +118,9 @@ class UserSecurity extends React.Component<UserSecurityProps, UserSecurityState>
       this.setState({ passwordLoading: true });
       const hadPassword = this.props.LoggedInUser.hasPassword;
       const result = await this.props.setPassword({ variables: { password, currentPassword } });
-      if (result.data.setPassword.token) {
-        await this.props.login(result.data.setPassword.token);
+      // A failed mutation throws, there is data otherwise
+      if (result!.data!.setPassword.token) {
+        await this.props.login(result!.data!.setPassword.token);
       }
       await this.props.refetchLoggedInUser();
       this.setState({
@@ -254,7 +271,9 @@ class UserSecurity extends React.Component<UserSecurityProps, UserSecurityState>
     }
 
     const account = get(data, 'individual', null);
-    const twoFactorMethods = get(account, 'twoFactorMethods', []) || [];
+    // The API returns no null methods
+    const twoFactorMethods = (get(account, 'twoFactorMethods', []) ||
+      []) as TwoFactorSettingsProps['userTwoFactorAuthenticationMethods'];
 
     return (
       <Flex flexDirection="column">
@@ -308,11 +327,19 @@ const setPasswordMutation = gql`
 `;
 
 const addGraphql = compose(
-  graphql(setPasswordMutation, {
-    name: 'setPassword',
-  }),
-  graphql(accountHasTwoFactorAuthQuery, {
-    options: (props: UserSecurityProps) => ({
+  graphql<Record<string, unknown>, SetPasswordMutation, SetPasswordMutationVariables, SetPasswordProps>(
+    setPasswordMutation,
+    {
+      name: 'setPassword',
+    },
+  ),
+  graphql<
+    Pick<UserSecurityProps, 'slug'>,
+    AccountHasTwoFactorAuthQuery,
+    AccountHasTwoFactorAuthQueryVariables,
+    TwoFactorAuthDataProps
+  >(accountHasTwoFactorAuthQuery, {
+    options: props => ({
       variables: {
         slug: props.slug,
       },

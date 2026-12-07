@@ -1,5 +1,6 @@
 import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
+import type { FormikErrors } from 'formik';
 import { useFormik } from 'formik';
 import { cloneDeep, filter, get, isEmpty, isNil, set, size } from 'lodash-es';
 import type { MessageValue } from 'react-intl';
@@ -14,6 +15,16 @@ import { editCollectivePolicyMutation } from '../../../lib/graphql/v1/mutations'
 import { stripHTML } from '../../../lib/html';
 import { omitDeep } from '../../../lib/utils';
 import { FEATURES, isFeatureSupported, requiresUpgrade } from '@/lib/allowed-features';
+import type {
+  CollectiveSettingsEditQuery,
+  CollectiveSettingsEditQueryVariables,
+  PoliciesExpensePolicies,
+  PoliciesInput,
+  SetPoliciesMutation,
+  SetPoliciesMutationVariables,
+  UpdateFilterCategoriesMutation,
+  UpdateFilterCategoriesMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { DashboardContext } from '@/components/dashboard/DashboardContext';
 import { UpgradePlanCTA } from '@/components/platform-subscriptions/UpgradePlanCTA';
@@ -204,41 +215,30 @@ const valueMessages = defineMessages<{
   requiredAdmins: messages['requiredAdmins.numberOfAdmins'],
 });
 
-type ExpensePolicies = {
-  invoicePolicy?: string;
-  receiptPolicy?: string;
-  titlePolicy?: string;
-  grantPolicy?: string;
-};
-
-type PoliciesMap = {
-  EXPENSE_POLICIES?: ExpensePolicies;
-  EXPENSE_AUTHOR_CANNOT_APPROVE?: {
-    enabled?: boolean;
-    amountInCents?: number;
-    appliesToHostedCollectives?: boolean;
-    appliesToSingleAdminCollectives?: boolean;
-  };
-  CONTRIBUTOR_INFO_THRESHOLDS?: { legalName?: number; address?: number };
-  TAX_FORM_THRESHOLDS?: { US?: number; NON_US?: number; includePayPalExpenses?: boolean };
-  COLLECTIVE_MINIMUM_ADMINS?: { numberOfAdmins?: number; applies?: string; freeze?: boolean };
-  EXPENSE_CATEGORIZATION?: {
-    requiredForExpenseSubmitters?: boolean;
-    requiredForCollectiveAdmins?: boolean;
-  };
-  COLLECTIVE_ADMINS_CAN_REFUND?: boolean;
-  USE_VENDOR_POLICY?: string;
-};
-
 type PoliciesFormValues = {
   contributionPolicy: string;
   disablePublicExpenseSubmission: boolean;
   expenseTypes: Record<string, boolean>;
-  policies: PoliciesMap;
+  policies: PoliciesInput;
   expensePolicy?: string;
 };
 
-const Policies = ({ collective }) => {
+type PoliciesProps = {
+  collective: {
+    id: number;
+    slug: string;
+    name: string;
+    type: string;
+    currency?: string;
+    contributionPolicy?: string;
+    hasHosting?: boolean;
+    members?: Array<{ role: string }>;
+    settings?: Record<string, unknown>;
+    features: Record<string, string>;
+  };
+};
+
+const Policies = ({ collective }: PoliciesProps) => {
   const intl = useIntl();
   const { formatMessage } = intl;
   const [selected, setSelected] = React.useState<Array<{ value: unknown; label: unknown }>>([]);
@@ -251,23 +251,39 @@ const Policies = ({ collective }) => {
   const isTaxFormsSupported = isFeatureSupported(account, FEATURES.TAX_FORMS);
 
   // GraphQL
-  const { loading, data } = useQuery(collectiveSettingsEditQuery, {
-    variables: { slug: collective.slug },
-  });
-  const [updateCategories, { loading: isSubmittingCategories, error: categoriesError }] =
-    useMutation(updateFilterCategoriesMutation);
+  const { loading, data } = useQuery<CollectiveSettingsEditQuery, CollectiveSettingsEditQueryVariables>(
+    collectiveSettingsEditQuery,
+    {
+      variables: { slug: collective.slug },
+    },
+  );
+  const [updateCategories, { loading: isSubmittingCategories, error: categoriesError }] = useMutation<
+    UpdateFilterCategoriesMutation,
+    UpdateFilterCategoriesMutationVariables
+  >(updateFilterCategoriesMutation);
   const [updateCollective, { loading: isSubmittingSettings, error: settingsError }] = useMutation(
     editCollectivePolicyMutation,
     { context: API_V1_CONTEXT },
   );
-  const [setPolicies, { loading: isSettingPolicies, error: policiesError }] = useMutation(setPoliciesMutation);
+  const [setPolicies, { loading: isSettingPolicies, error: policiesError }] = useMutation<
+    SetPoliciesMutation,
+    SetPoliciesMutationVariables
+  >(setPoliciesMutation);
   const error = categoriesError || settingsError || policiesError;
 
   // Data and data handling
   const collectiveContributionFilteringCategories = get(data, 'account.settings.moderation.rejectedCategories', null);
   const collectiveContributionPolicy = get(collective, 'contributionPolicy', null);
-  const collectiveDisableExpenseSubmission = get(collective, 'settings.disablePublicExpenseSubmission', false);
-  const expenseTypes = get(collective, 'settings.expenseTypes') || DEFAULT_SUPPORTED_EXPENSE_TYPES;
+  // `settings` is an untyped JSON column, these are the types of the values this form saves
+  const collectiveDisableExpenseSubmission = get(
+    collective,
+    'settings.disablePublicExpenseSubmission',
+    false,
+  ) as boolean;
+  const expenseTypes = (get(collective, 'settings.expenseTypes') || DEFAULT_SUPPORTED_EXPENSE_TYPES) as Record<
+    string,
+    boolean
+  >;
   const numberOfAdmins = size(filter(collective.members, m => m.role === 'ADMIN'));
   const policies = omitDeep(data?.account?.policies || {}, ['__typename']);
 
@@ -290,7 +306,7 @@ const Policies = ({ collective }) => {
     },
     async onSubmit(values) {
       const { contributionPolicy, disablePublicExpenseSubmission, expenseTypes, policies } = values;
-      const newSettings = { ...collective.settings, disablePublicExpenseSubmission };
+      const newSettings: Record<string, unknown> = { ...collective.settings, disablePublicExpenseSubmission };
       if (hasMoneyManagement) {
         newSettings.expenseTypes = expenseTypes;
       }
@@ -358,7 +374,7 @@ const Policies = ({ collective }) => {
 
   React.useEffect(() => {
     if (collectiveContributionFilteringCategories && isEmpty(selected)) {
-      const alreadyPickedCategories = collectiveContributionFilteringCategories.map(category => {
+      const alreadyPickedCategories = collectiveContributionFilteringCategories.map((category: string) => {
         return selectOptions.find(option => option.value === category);
       });
       setSelected(alreadyPickedCategories);
@@ -374,6 +390,10 @@ const Policies = ({ collective }) => {
     }
   }, [data]);
 
+  // Formik types the errors of optional objects as strings, they have the shape of the values
+  const expensePolicyErrors = formik.errors.policies?.EXPENSE_POLICIES as
+    FormikErrors<PoliciesExpensePolicies> | undefined;
+
   const numberOfAdminsOptions = [0, 2, 3, 4, 5].map(n => ({
     value: n,
     label: formatMessage(valueMessages.requiredAdmins, { admins: n }),
@@ -383,9 +403,13 @@ const Policies = ({ collective }) => {
     { value: 'ALL_COLLECTIVES', label: <FormattedMessage defaultMessage="All Collectives" id="uQguR/" /> },
   ];
 
-  const hostAuthorCannotApproveExpensePolicy = data?.account?.host?.policies?.['EXPENSE_AUTHOR_CANNOT_APPROVE'];
-  const authorCannotApproveExpenseEnforcedByHost =
-    hostAuthorCannotApproveExpensePolicy?.enabled && hostAuthorCannotApproveExpensePolicy?.appliesToHostedCollectives;
+  const hostAuthorCannotApproveExpensePolicy =
+    data?.account && 'host' in data.account
+      ? data.account.host?.policies?.['EXPENSE_AUTHOR_CANNOT_APPROVE']
+      : undefined;
+  // A `null` setting leaves the checkbox unchecked and enabled, like `undefined`
+  const authorCannotApproveExpenseEnforcedByHost = (hostAuthorCannotApproveExpensePolicy?.enabled &&
+    hostAuthorCannotApproveExpensePolicy?.appliesToHostedCollectives) as boolean | undefined;
 
   return (
     <Flex flexDirection="column">
@@ -463,7 +487,7 @@ const Policies = ({ collective }) => {
                         id="ctV8Cf"
                       />
                     }
-                    checked={formik.values.policies?.COLLECTIVE_ADMINS_CAN_REFUND}
+                    checked={formik.values.policies?.COLLECTIVE_ADMINS_CAN_REFUND as boolean | undefined}
                     onChange={() =>
                       formik.setFieldValue('policies', {
                         ...formik.values.policies,
@@ -596,7 +620,7 @@ const Policies = ({ collective }) => {
           <StyledInputField
             name="policies.EXPENSE_POLICIES.invoicePolicy"
             htmlFor="policies.EXPENSE_POLICIES.invoicePolicy"
-            error={formik.errors.policies?.EXPENSE_POLICIES?.invoicePolicy}
+            error={expensePolicyErrors?.invoicePolicy}
             disabled={isSubmittingSettings}
             labelProps={{ mb: 2, pt: 2, lineHeight: '18px', fontWeight: 'bold' }}
             label={formatMessage(messages['invoiceExpensePolicy.label'])}
@@ -611,7 +635,7 @@ const Policies = ({ collective }) => {
                   withBorders
                   showCount
                   maxLength={EXPENSE_POLICY_MAX_LENGTH}
-                  error={formik.errors.policies?.EXPENSE_POLICIES?.invoicePolicy}
+                  error={expensePolicyErrors?.invoicePolicy}
                   version="simplified"
                   editorMinHeight="12.5rem"
                   editorMaxHeight={500}
@@ -635,7 +659,7 @@ const Policies = ({ collective }) => {
           <StyledInputField
             name="policies.EXPENSE_POLICIES.receiptPolicy"
             htmlFor="policies.EXPENSE_POLICIES.receiptPolicy"
-            error={formik.errors.policies?.EXPENSE_POLICIES?.receiptPolicy}
+            error={expensePolicyErrors?.receiptPolicy}
             disabled={isSubmittingSettings}
             labelProps={{ mb: 2, pt: 2, lineHeight: '18px', fontWeight: 'bold' }}
             label={formatMessage(messages['receiptExpensePolicy.label'])}
@@ -650,7 +674,7 @@ const Policies = ({ collective }) => {
                   withBorders
                   showCount
                   maxLength={EXPENSE_POLICY_MAX_LENGTH}
-                  error={formik.errors.policies?.EXPENSE_POLICIES?.receiptPolicy}
+                  error={expensePolicyErrors?.receiptPolicy}
                   version="simplified"
                   editorMinHeight="12.5rem"
                   editorMaxHeight={500}
@@ -674,7 +698,7 @@ const Policies = ({ collective }) => {
           <StyledInputField
             name="policies.EXPENSE_POLICIES.grantPolicy"
             htmlFor="policies.EXPENSE_POLICIES.grantPolicy"
-            error={formik.errors.policies?.EXPENSE_POLICIES?.grantPolicy}
+            error={expensePolicyErrors?.grantPolicy}
             disabled={isSubmittingSettings}
             labelProps={{ mb: 2, pt: 2, lineHeight: '18px', fontWeight: 'bold' }}
             label={formatMessage(messages['grantExpensePolicy.label'])}
@@ -689,7 +713,7 @@ const Policies = ({ collective }) => {
                   withBorders
                   showCount
                   maxLength={EXPENSE_POLICY_MAX_LENGTH}
-                  error={formik.errors.policies?.EXPENSE_POLICIES?.grantPolicy}
+                  error={expensePolicyErrors?.grantPolicy}
                   version="simplified"
                   editorMinHeight="12.5rem"
                   editorMaxHeight={500}
@@ -713,7 +737,7 @@ const Policies = ({ collective }) => {
           <StyledInputField
             name="policies.EXPENSE_POLICIES.titlePolicy"
             htmlFor="policies.EXPENSE_POLICIES.titlePolicy"
-            error={formik.errors.policies?.EXPENSE_POLICIES?.titlePolicy}
+            error={expensePolicyErrors?.titlePolicy}
             disabled={isSubmittingSettings}
             labelProps={{ mb: 2, pt: 2, lineHeight: '18px', fontWeight: 'bold' }}
             label={formatMessage(messages['titleExpensePolicy.label'])}
@@ -728,7 +752,7 @@ const Policies = ({ collective }) => {
                   withBorders
                   showCount
                   maxLength={EXPENSE_POLICY_MAX_LENGTH}
-                  error={formik.errors.policies?.EXPENSE_POLICIES?.titlePolicy}
+                  error={expensePolicyErrors?.titlePolicy}
                   version="simplified"
                   editorMinHeight="12.5rem"
                   editorMaxHeight={500}
@@ -806,7 +830,7 @@ const Policies = ({ collective }) => {
               placeholder="0"
               value={
                 authorCannotApproveExpenseEnforcedByHost
-                  ? hostAuthorCannotApproveExpensePolicy.amountInCents
+                  ? hostAuthorCannotApproveExpensePolicy!.amountInCents
                   : formik.values.policies?.['EXPENSE_AUTHOR_CANNOT_APPROVE']?.amountInCents
               }
               onChange={value =>
@@ -836,7 +860,10 @@ const Policies = ({ collective }) => {
                       defaultMessage="Enforce this policy on collectives hosted by you."
                     />
                   }
-                  checked={formik.values.policies?.['EXPENSE_AUTHOR_CANNOT_APPROVE']?.appliesToHostedCollectives}
+                  checked={
+                    formik.values.policies?.['EXPENSE_AUTHOR_CANNOT_APPROVE']?.appliesToHostedCollectives as
+                      boolean | undefined
+                  }
                   disabled={isSettingPolicies || !formik.values.policies?.['EXPENSE_AUTHOR_CANNOT_APPROVE']?.enabled}
                   onChange={() =>
                     formik.setFieldValue('policies', {
@@ -868,7 +895,10 @@ const Policies = ({ collective }) => {
                       defaultMessage="Enforce this policy on collectives with a single admin."
                     />
                   }
-                  checked={formik.values.policies?.['EXPENSE_AUTHOR_CANNOT_APPROVE']?.appliesToSingleAdminCollectives}
+                  checked={
+                    formik.values.policies?.['EXPENSE_AUTHOR_CANNOT_APPROVE']?.appliesToSingleAdminCollectives as
+                      boolean | undefined
+                  }
                   disabled={
                     isSettingPolicies ||
                     !formik.values.policies?.['EXPENSE_AUTHOR_CANNOT_APPROVE']?.appliesToHostedCollectives
@@ -937,7 +967,7 @@ const Policies = ({ collective }) => {
                 )}
               </P>
 
-              {['RECEIPT', 'INVOICE', 'GRANT'].map(type => (
+              {(['RECEIPT', 'INVOICE', 'GRANT'] as const).map(type => (
                 <StyledCheckbox
                   key={type}
                   name={`allow-${type}-submission`}
@@ -979,7 +1009,9 @@ const Policies = ({ collective }) => {
                     />
                   }
                   disabled={isUpgradeRequiredForChartOfAccounts}
-                  checked={formik.values.policies?.EXPENSE_CATEGORIZATION?.requiredForExpenseSubmitters}
+                  checked={
+                    formik.values.policies?.EXPENSE_CATEGORIZATION?.requiredForExpenseSubmitters as boolean | undefined
+                  }
                   onChange={({ checked }) => {
                     const newPolicies = cloneDeep(formik.values.policies);
                     set(newPolicies, 'EXPENSE_CATEGORIZATION.requiredForExpenseSubmitters', checked);
@@ -998,7 +1030,9 @@ const Policies = ({ collective }) => {
                       />
                     }
                     disabled={isUpgradeRequiredForChartOfAccounts}
-                    checked={formik.values.policies?.EXPENSE_CATEGORIZATION?.requiredForCollectiveAdmins}
+                    checked={
+                      formik.values.policies?.EXPENSE_CATEGORIZATION?.requiredForCollectiveAdmins as boolean | undefined
+                    }
                     onChange={({ checked }) => {
                       const newPolicies = cloneDeep(formik.values.policies);
                       set(newPolicies, 'EXPENSE_CATEGORIZATION.requiredForCollectiveAdmins', checked);
@@ -1038,7 +1072,8 @@ const Policies = ({ collective }) => {
                   isSearchable={false}
                   options={numberOfAdminsOptions}
                   onChange={option => {
-                    if (option.value === 0) {
+                    // Neither of these selects is clearable, an option is always provided
+                    if (option!.value === 0) {
                       formik.setFieldValue('policies', {
                         ...formik.values.policies,
                         COLLECTIVE_MINIMUM_ADMINS: null,
@@ -1046,7 +1081,7 @@ const Policies = ({ collective }) => {
                     } else {
                       formik.setFieldValue('policies.COLLECTIVE_MINIMUM_ADMINS', {
                         ...formik.values.policies.COLLECTIVE_MINIMUM_ADMINS,
-                        numberOfAdmins: option.value,
+                        numberOfAdmins: option!.value,
                       });
                     }
                   }}
@@ -1069,7 +1104,7 @@ const Policies = ({ collective }) => {
                   onChange={option =>
                     formik.setFieldValue('policies.COLLECTIVE_MINIMUM_ADMINS', {
                       ...formik.values.policies.COLLECTIVE_MINIMUM_ADMINS,
-                      applies: option.value,
+                      applies: option!.value,
                     })
                   }
                   disabled

@@ -8,6 +8,7 @@ import { hasAccountMoneyManagement } from '@/lib/collective';
 import { CollectiveType } from '@/lib/constants/collectives';
 import { getErrorFromGraphqlException } from '@/lib/errors';
 import { gql } from '@/lib/graphql/helpers';
+import type { DeleteAccountMutation, DeleteAccountMutationVariables } from '@/lib/graphql/types/v2/graphql';
 
 import MessageBox from '@/components/MessageBox';
 
@@ -35,15 +36,19 @@ type DeleteCollectiveProps = {
 
 const DeleteCollective = ({ collective, ...props }: DeleteCollectiveProps) => {
   const [showModal, setShowModal] = useState(false);
-  const [deleteStatus, setDeleteStatus] = useState({ deleting: false, error: null });
-  const [deleteAccount] = useMutation(deleteAccountMutation);
+  const [deleteStatus, setDeleteStatus] = useState<{ deleting: boolean; error: string | null }>({
+    deleting: false,
+    error: null,
+  });
+  const [deleteAccount] = useMutation<DeleteAccountMutation, DeleteAccountMutationVariables>(deleteAccountMutation);
 
   const handleDelete = async () => {
     try {
       setDeleteStatus({ ...deleteStatus, deleting: true });
       await deleteAccount({ variables: { account: { legacyId: collective.id } } });
       if (collective.type !== 'USER') {
-        await props.refetchLoggedInUser();
+        // Injected by `withUser`
+        await props.refetchLoggedInUser!();
       }
       await props.router.push(`/deleteCollective/confirmed?type=${collective.type}`);
     } catch (err) {
