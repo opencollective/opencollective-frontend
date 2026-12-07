@@ -14,7 +14,7 @@ export default function useDebouncedSearch(
   const debouncedSearch = React.useRef(
     debounce((v: string) => {
       setIsDebouncing(false);
-      searchFunc(v);
+      searchFunc!(v); // Only scheduled when there's a `searchFunc`
     }, opts.delay),
   );
 

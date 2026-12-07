@@ -1,4 +1,4 @@
-import { defineMessages } from 'react-intl';
+import { defineMessages, type IntlShape } from 'react-intl';
 
 import { ReportSection } from '../../components/dashboard/sections/reports/types';
 
@@ -21,7 +21,7 @@ const MESSAGES = defineMessages({
   },
 });
 
-export const i18nReportSection = (intl, value) => {
-  const i18nMsg = MESSAGES[value];
+export const i18nReportSection = (intl: IntlShape, value: string) => {
+  const i18nMsg = MESSAGES[value as keyof typeof MESSAGES];
   return i18nMsg ? intl.formatMessage(i18nMsg) : value;
 };

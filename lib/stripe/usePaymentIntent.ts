@@ -56,7 +56,7 @@ export default function usePaymentIntent({
   skip,
   frequency,
   expense,
-}: UsePaymentIntentOptions): [StripePaymentIntent, Stripe, boolean, Error] {
+}: UsePaymentIntentOptions): [StripePaymentIntent | null, Stripe | null, boolean, Error | null] {
   const apolloClient = useApolloClient();
   const [error, setError] = React.useState<Error | null>(null);
   const [loading, setLoading] = React.useState<boolean>(false);
@@ -89,7 +89,8 @@ export default function usePaymentIntent({
           errorPolicy: 'all',
         });
 
-        if (!abortController.signal.aborted && createPaymentIntentResp.errors?.length > 0) {
+        // `undefined > 0` is false
+        if (!abortController.signal.aborted && (createPaymentIntentResp.errors?.length as number) > 0) {
           setError(new ApolloError({ graphQLErrors: createPaymentIntentResp.errors }));
           setLoading(false);
           return;
@@ -98,7 +99,11 @@ export default function usePaymentIntent({
         const { paymentIntentClientSecret, stripeAccountPublishableSecret, stripeAccount } =
           createPaymentIntentResp.data?.stripePaymentIntent ?? {};
 
-        const stripe = window.Stripe(stripeAccountPublishableSecret, stripeAccount ? { stripeAccount } : {});
+        // `loadStripeJs` has resolved, so `window.Stripe` is defined
+        const stripe: Stripe & { stripeAccount?: string; stripeAccountPublishableSecret?: string } = window.Stripe!(
+          stripeAccountPublishableSecret,
+          stripeAccount ? { stripeAccount } : {},
+        );
         stripe['stripeAccount'] = stripeAccount;
         stripe['stripeAccountPublishableSecret'] = stripeAccountPublishableSecret;
 

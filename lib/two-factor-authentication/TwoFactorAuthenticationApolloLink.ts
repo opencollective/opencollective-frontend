@@ -1,4 +1,4 @@
-import type { FetchResult } from '@apollo/client';
+import type { DefaultContext, FetchResult } from '@apollo/client';
 import { ApolloLink, Observable } from '@apollo/client';
 import { get } from 'lodash-es';
 
@@ -24,11 +24,11 @@ class RetryOperation {
   nextLink: Parameters<ApolloLink['request']>[1];
   twoFactorAuthContext: TwoFactorAuthContextValue;
   values: FetchResult[];
-  observers: RetryObserver[];
+  observers: Array<RetryObserver | null>;
   complete: boolean;
-  error: Error;
+  error: Error | null;
   canceled: boolean;
-  currentSubscription: { unsubscribe: () => void };
+  currentSubscription: { unsubscribe: () => void } | null;
   waitingForTwoFactorAuthCode: boolean;
 
   constructor({ operation, nextLink, twoFactorAuthContext }: RetryOperationArguments) {
@@ -57,8 +57,10 @@ class RetryOperation {
 
         this.twoFactorAuthContext.prompt
           .open({ supportedMethods, authenticationOptions })
-          .then(({ type, code }) => {
-            this.operation.setContext(prevContext => ({
+          .then(result => {
+            // `open` only returns nothing when already open, the destructuring then throws and `catch` handles it
+            const { type, code } = result!;
+            this.operation.setContext((prevContext: DefaultContext) => ({
               ...prevContext,
               headers: {
                 ...prevContext.headers,
@@ -111,7 +113,8 @@ class RetryOperation {
   };
 
   try() {
-    this.nextLink(this.operation).subscribe({
+    // This link is never the last of the chain, so Apollo always passes the next one
+    this.nextLink!(this.operation).subscribe({
       next: this.onNext,
       error: this.onError,
       complete: this.onComplete,
@@ -165,11 +168,11 @@ export default class TwoFactorAuthenticationApolloLink extends ApolloLink {
     this.twoFactorAuthContext = twoFactorAuthContext;
   }
 
-  request(operation: Parameters<ApolloLink['request']>[0], nextLink: Parameters<ApolloLink['request']>[1]) {
+  request(operation: Parameters<ApolloLink['request']>[0], nextLink?: Parameters<ApolloLink['request']>[1]) {
     const retryLink = new RetryOperation({ operation, nextLink, twoFactorAuthContext: this.twoFactorAuthContext });
     retryLink.try();
 
-    return new Observable(observer => {
+    return new Observable<FetchResult>(observer => {
       retryLink.subscribe(observer);
       return () => {
         retryLink.unsubscribe(observer);

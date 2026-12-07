@@ -1,4 +1,4 @@
-import type { OpUnitType, UnitType } from 'dayjs';
+import type { ConfigType, ManipulateType, OpUnitType, UnitType } from 'dayjs';
 import { padStart } from 'lodash-es';
 
 import INTERVALS from './constants/intervals';
@@ -13,9 +13,15 @@ import dayjs from './dayjs';
  * @param {Date} firstChargeDate
  * @param {month|year} interval
  */
-export const getNextChargeDate = (firstChargeDate, interval, paymentMethodService) => {
+export const getNextChargeDate = (
+  firstChargeDate: Date,
+  interval: string,
+  paymentMethodService: string | undefined,
+) => {
   if (paymentMethodService === PAYMENT_METHOD_SERVICE.PAYPAL) {
-    return dayjs(firstChargeDate).add(1, interval).toDate();
+    return dayjs(firstChargeDate)
+      .add(1, interval as ManipulateType)
+      .toDate();
   }
 
   if (interval === INTERVALS.month) {
@@ -33,7 +39,7 @@ export const getNextChargeDate = (firstChargeDate, interval, paymentMethodServic
 /**
  * Format a datetime object to an ISO date like `YYYY-MM-DD`
  */
-export const toIsoDateStr = date => {
+export const toIsoDateStr = (date: Date) => {
   const year = date.getFullYear();
   const month = date.getMonth() + 1;
   const day = date.getUTCDate();
@@ -85,7 +91,7 @@ export const stripTime = date => {
  * - DayJS object
  * - null
  */
-export const getDateFromValue = (value): Date | null => {
+export const getDateFromValue = (value: unknown): Date | null | undefined => {
   if (!value) {
     return null;
   } else if (typeof value === 'string') {
@@ -100,7 +106,7 @@ export const getDateFromValue = (value): Date | null => {
 /**
  * From a simple date as '2020-01-01', returns a string like '2020-01-01T00:00:00Z'.
  */
-const simpleDateToISOString = (date, isEndOfDay, timezoneType) => {
+const simpleDateToISOString = (date: ConfigType, isEndOfDay: boolean, timezoneType: string | undefined) => {
   if (!date) {
     return null;
   } else {
@@ -115,14 +121,15 @@ const simpleDateToISOString = (date, isEndOfDay, timezoneType) => {
  * Parse `strValue` in a "dateFrom→dateTo" format and returns an object like { from, to, timezoneType }.
  * Each value in the object will be `undefined` if there's no filter for it.
  */
-export const parseDateInterval = strValue => {
+export const parseDateInterval = (strValue: string | null | undefined) => {
   const parsedValue = strValue?.match(/^(?<from>[^→]+)(→(?<to>.+?(?=~UTC|$)))?(~(?<timezoneType>UTC))?$/);
   if (parsedValue) {
-    const getDateIsoString = dateStr => (!dateStr || dateStr === 'all' ? undefined : dateStr);
+    const getDateIsoString = (dateStr: string | undefined) => (!dateStr || dateStr === 'all' ? undefined : dateStr);
+    // The expression has named groups, so a match has `groups`
     return {
-      from: getDateIsoString(parsedValue.groups.from),
-      to: getDateIsoString(parsedValue.groups.to),
-      timezoneType: parsedValue.groups.timezoneType || 'local',
+      from: getDateIsoString(parsedValue.groups!.from),
+      to: getDateIsoString(parsedValue.groups!.to),
+      timezoneType: parsedValue.groups!.timezoneType || 'local',
     };
   } else {
     return { from: undefined, to: undefined, timezoneType: 'local' };
@@ -133,12 +140,14 @@ export const parseDateInterval = strValue => {
  * Opposite of `parseDateInterval`: takes an object like {from, to, timezoneType} and returns a string
  * like "from→to".
  */
-export const encodeDateInterval = interval => {
+export const encodeDateInterval = (
+  interval: { from?: ConfigType; to?: ConfigType; timezoneType?: string } | null | undefined,
+) => {
   if (!interval || (!interval.from && !interval.to)) {
     return '';
   }
 
-  const encodeDate = (date, isEndOfDay) => {
+  const encodeDate = (date: ConfigType, isEndOfDay: boolean) => {
     return simpleDateToISOString(date, isEndOfDay, interval.timezoneType) || 'all';
   };
 

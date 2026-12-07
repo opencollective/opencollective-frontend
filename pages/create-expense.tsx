@@ -9,6 +9,7 @@ import hasFeature, { FEATURES } from '../lib/allowed-features';
 import { expenseSubmissionAllowed, getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import { generateNotFoundError } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type LoggedInUser from '../lib/LoggedInUser';
 import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getCollectivePageRoute } from '../lib/url-helpers';
 import UrlQueryHelper from '../lib/UrlQueryHelper';
 import { compose } from '../lib/utils';
@@ -39,7 +40,7 @@ type CreateExpensePageProps = {
   collectiveSlug: string;
   parentCollectiveSlug?: string;
   customData?: Record<string, unknown>;
-  LoggedInUser?: Record<string, unknown>;
+  LoggedInUser?: LoggedInUser;
   loadingLoggedInUser?: boolean;
   router: import('next/router').NextRouter;
   data: DataValue<CreateExpensePageQuery, CreateExpensePageQueryVariables>;

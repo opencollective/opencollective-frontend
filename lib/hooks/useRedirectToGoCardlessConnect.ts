@@ -1,6 +1,10 @@
 import React from 'react';
 import { gql, useMutation } from '@apollo/client';
 
+import type {
+  GenerateGoCardlessLinkMutation,
+  GenerateGoCardlessLinkMutationVariables,
+} from '../graphql/types/v2/graphql';
 import { LOCAL_STORAGE_KEYS, setLocalStorage } from '../local-storage';
 
 const generateGoCardlessLinkMutation = gql`
@@ -16,7 +20,9 @@ const generateGoCardlessLinkMutation = gql`
 
 export const useRedirectToGoCardlessConnect = () => {
   const [isRedirecting, setIsRedirecting] = React.useState(false);
-  const [generateGoCardlessLink] = useMutation(generateGoCardlessLinkMutation);
+  const [generateGoCardlessLink] = useMutation<GenerateGoCardlessLinkMutation, GenerateGoCardlessLinkMutationVariables>(
+    generateGoCardlessLinkMutation,
+  );
 
   const redirectToGoCardlessConnect = async (
     hostId: string,

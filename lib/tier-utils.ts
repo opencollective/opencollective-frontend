@@ -29,7 +29,7 @@ export const DEFAULT_MINIMUM_AMOUNT = 100;
  * ORDER BY rate DESC
  * ```
  */
-const CURRENCY_ADJUSTMENT_RATES = {
+const CURRENCY_ADJUSTMENT_RATES: Record<string, number> = {
   STD: 20000,
   VND: 20000,
   LAK: 10000,
@@ -147,19 +147,40 @@ const CURRENCY_ADJUSTMENT_RATES = {
   WST: 2,
 };
 
+/** The tier fields read by the helpers below */
+type TierFields = {
+  id?: number | string;
+  legacyId?: number;
+  type?: string | null;
+  interval?: string | null;
+  amountType?: string | null;
+  // Amounts are objects in GQLV2 and numbers (in cents) in GQLV1
+  amount?: number | { valueInCents?: number | null } | null;
+  minimumAmount?: number | { valueInCents?: number | null } | null;
+  presets?: number[] | null;
+  endsAt?: string | Date | null;
+};
+
+type AmountV2 = { valueInCents?: number | null } | null | undefined;
+
 /**
  * Get the min authorized amount for order, in cents.
  * ⚠️ Only work with data from GQLV2.
  */
-export const getTierMinAmount = (tier, currency: string = undefined): number => {
-  const rate = CURRENCY_ADJUSTMENT_RATES[currency] || 1;
+export const getTierMinAmount = (
+  tier: TierFields | null | undefined,
+  currency: string | undefined = undefined,
+): number => {
+  // An unknown (or missing) currency has no adjustment rate
+  const rate = CURRENCY_ADJUSTMENT_RATES[currency as string] || 1;
   if (!tier) {
     // When making a donation, min amount is $1
     return DEFAULT_MINIMUM_AMOUNT * rate;
   } else if (tier.amountType === AmountTypes.FIXED) {
-    return tier.amount?.valueInCents || 0;
-  } else if (tier.minimumAmount.valueInCents !== null) {
-    return tier.minimumAmount.valueInCents;
+    return (tier.amount as AmountV2)?.valueInCents || 0;
+  } else if ((tier.minimumAmount as AmountV2)!.valueInCents !== null) {
+    // GQLV2 tiers are always queried with `minimumAmount.valueInCents`
+    return (tier.minimumAmount as AmountV2)!.valueInCents!;
   } else if (tier.presets?.length && min(tier.presets) === 0) {
     return 0;
   } else {
@@ -167,8 +188,8 @@ export const getTierMinAmount = (tier, currency: string = undefined): number => 
   }
 };
 
-const adaptPresetsForCurrency = (presets: number[], currency: string): number[] => {
-  const rate = CURRENCY_ADJUSTMENT_RATES[currency];
+const adaptPresetsForCurrency = (presets: number[], currency: string | undefined): number[] => {
+  const rate = CURRENCY_ADJUSTMENT_RATES[currency as string];
   return !rate ? presets : presets.map(amount => Math.round(amount * rate));
 };
 
@@ -177,11 +198,11 @@ const adaptPresetsForCurrency = (presets: number[], currency: string): number[] 
  * ⚠️ Only work with data from GQLV2.
  */
 export const getTierPresets = (
-  tier = undefined,
-  collectiveType: string = undefined,
-  currency: string = undefined,
+  tier: TierFields | null | undefined = undefined,
+  collectiveType: string | null | undefined = undefined,
+  currency: string | undefined = undefined,
 ): number[] => {
-  if (tier?.presets?.length > 0) {
+  if (tier?.presets && tier.presets.length > 0) {
     return tier.presets;
   } else if (collectiveType === CollectiveType.FUND) {
     return adaptPresetsForCurrency(DEFAULT_FUNDS_PRESETS, currency);
@@ -195,7 +216,7 @@ export const getTierPresets = (
   } else if (minAmount < 1000) {
     return [minAmount, 1000, 2500, 5000];
   } else {
-    const roundAmount = amount => {
+    const roundAmount = (amount: number) => {
       const amountSize = amount.toString().length;
       const roundingFactor = Math.pow(10, amountSize - 1);
       return Math.round(Math.round(amount / roundingFactor) * roundingFactor);
@@ -208,9 +229,13 @@ export const getTierPresets = (
  * Returns the default selected amount from a tier.
  * ⚠️ Only work with data from GQLV2.
  */
-export const getDefaultTierAmount = (tier, collective, currency: string = undefined): number => {
-  if (tier && !isNil(tier.amount?.valueInCents)) {
-    return tier.amount.valueInCents;
+export const getDefaultTierAmount = (
+  tier: TierFields | null | undefined,
+  collective: { type?: string | null },
+  currency: string | undefined = undefined,
+): number => {
+  if (tier && !isNil((tier.amount as AmountV2)?.valueInCents)) {
+    return (tier.amount as AmountV2)!.valueInCents!;
   } else if (getTierMinAmount(tier, currency) === 0) {
     // Free tiers are free per default, even when user can make a donation
     return 0;
@@ -221,18 +246,20 @@ export const getDefaultTierAmount = (tier, collective, currency: string = undefi
 };
 
 /** Returns true if the price and interval of the current contribution cannot be changed */
-export const isFixedContribution = (tier): boolean => {
+export const isFixedContribution = (tier: TierFields | null | undefined): boolean => {
   const forceInterval = Boolean(tier);
   const forceAmount = tier && tier.amountType === AmountTypes.FIXED;
   const isFlexible = tier && tier.amountType === AmountTypes.FLEXIBLE;
-  return !isFlexible && forceInterval && forceAmount;
+  // `forceAmount` is only evaluated when `tier` is set, so it is a boolean
+  return !isFlexible && forceInterval && (forceAmount as boolean);
 };
 
-export const isTierExpired = (tier): boolean => {
-  return tier?.endsAt && new Date(tier.endsAt) < new Date();
+export const isTierExpired = (tier: TierFields | null | undefined): boolean => {
+  // Without `endsAt` this returns a falsy non-boolean, callers only test the truthiness
+  return (tier?.endsAt && new Date(tier.endsAt) < new Date()) as boolean;
 };
 
-const isLegacyTier = (tier): boolean => Number.isInteger(tier?.id);
+const isLegacyTier = (tier: TierFields): boolean => Number.isInteger(tier?.id);
 
 const sortTiers = (baseTiers, orderKeys: (string | number)[], hasCustomContribution: boolean) => {
   const tiers = baseTiers.filter(tier => tier.type !== TierTypes.TICKET);
@@ -259,17 +286,17 @@ export const sortTickets = (tickets, orderKeys: (string | number)[]) => {
   ];
 };
 
-export const getCollectiveTicketsOrder = (collective): string[] => {
-  return get(collective.settings, TICKETS_ORDER_KEY, EMPTY_ARRAY);
+export const getCollectiveTicketsOrder = (collective: { settings?: unknown }): string[] => {
+  return get(collective.settings, TICKETS_ORDER_KEY, EMPTY_ARRAY as readonly string[]) as string[];
 };
 
-export const sortTiersForCollective = (collective, baseTiers) => {
-  const orderKeys = get(collective.settings, TIERS_ORDER_KEY, EMPTY_ARRAY);
+export const sortTiersForCollective = (collective: { settings?: unknown }, baseTiers) => {
+  const orderKeys = get(collective.settings, TIERS_ORDER_KEY, EMPTY_ARRAY as readonly string[]) as string[];
   const hasCustomContribution = !get(collective, 'settings.disableCustomContributions', false);
   return sortTiers(baseTiers, orderKeys, hasCustomContribution);
 };
 
-export const getDefaultInterval = (tier): string => {
+export const getDefaultInterval = (tier: TierFields | null | undefined): string => {
   if (!tier?.interval) {
     return INTERVALS.oneTime;
   } else if (tier.interval === INTERVALS.flexible) {

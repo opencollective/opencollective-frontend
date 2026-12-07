@@ -71,7 +71,7 @@ export const useImageUploader = ({
         const filesToUpload = isMulti ? acceptedFiles : [acceptedFiles[0]];
         const results = await allSettled(
           filesToUpload.map((file, index) =>
-            uploadImageWithXHR(file, kind, {
+            uploadImageWithXHR(file, kind!, {
               mockImage: mockImageGenerator && mockImageGenerator(index),
               onProgress: progress => {
                 const newProgressList = [...uploadProgressList];
@@ -84,12 +84,13 @@ export const useImageUploader = ({
 
         setUploading(false);
 
-        const successes = [];
-        const failures = [];
+        const successes: UploadedImage[] = [];
+        const failures: FailedImageUpload[] = [];
         results.forEach((result, index) => {
           const fileInfo: UploadedFileInfo = pick(filesToUpload[index], ['name', 'size', 'type']);
           if (result.status === 'fulfilled') {
-            successes.push({ url: result.value, ...fileInfo });
+            // The upload resolves with the URL of the image
+            successes.push({ url: result.value as string, ...fileInfo });
           } else {
             // The upload can reject with a string or `undefined` (see `uploadImageWithXHR`): fall back to a default message
             const message =
@@ -103,20 +104,24 @@ export const useImageUploader = ({
         });
 
         if (onSuccess && successes.length > 0) {
-          await onSuccess(isMulti ? successes : successes[0]);
+          // The callback's signature follows `isMulti`
+          await (onSuccess as (result: UploadedImage | UploadedImage[]) => void | Promise<void>)(
+            isMulti ? successes : successes[0]!,
+          );
         }
         if (failures.length > 0) {
           if (onReject) {
-            onReject(isMulti ? failures : failures[0]);
+            // The callback's signature follows `isMulti`
+            (onReject as (failure: FailedImageUpload | FailedImageUpload[]) => void)(isMulti ? failures : failures[0]!);
           } else {
-            toast({ variant: 'error', message: failures[0].message });
+            toast({ variant: 'error', message: failures[0]!.message });
           }
         }
 
         if (rejectedFiles?.length) {
           toast({
             variant: 'error',
-            message: getMessageForRejectedDropzoneFiles(intl, rejectedFiles, accept, { minSize, maxSize }),
+            message: getMessageForRejectedDropzoneFiles(intl, rejectedFiles, accept!, { minSize, maxSize }),
           });
         }
       },

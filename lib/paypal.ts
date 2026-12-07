@@ -43,7 +43,7 @@ const getPaypal = async (params: { clientId: string; currency: string; intent: s
     url.searchParams.set('intent', params.intent);
     url.searchParams.set('disable-funding', 'credit,card');
     url.searchParams.set('vault', 'true');
-    await loadScriptAsync(url.href, { attrs: { 'data-csp-nonce': get(window.__NEXT_DATA__, 'cspNonce') } });
+    await loadScriptAsync(url.href, { attrs: { 'data-csp-nonce': get(window.__NEXT_DATA__, 'cspNonce')! } });
     latestPayPalParams = params;
   }
 

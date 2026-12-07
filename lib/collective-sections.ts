@@ -41,8 +41,6 @@ type CollectivePageCategory = {
   restrictedTo?: string[];
 };
 
-type CollectivePageSectionRoot = CollectivePageSection[] | CollectivePageCategory[];
-
 /**
  * A map of default sections by collective type.
  * Structure: { collectiveType: { sectionName: isDefaultEnabled } }
@@ -137,7 +135,11 @@ const DEFAULT_SECTIONS = {
   },
 };
 
-const getCollectiveTypeKey = (type: AccountType, hasMoneyManagement: boolean, hasHosting: boolean) => {
+const getCollectiveTypeKey = (
+  type: AccountType,
+  hasMoneyManagement: boolean | undefined,
+  hasHosting: boolean | null | undefined,
+) => {
   if (type === 'INDIVIDUAL') {
     // Layer of compatibility with GQLV2
     return CollectiveType.USER;
@@ -157,18 +159,48 @@ const getCollectiveTypeKey = (type: AccountType, hasMoneyManagement: boolean, ha
 /**
  * Returns all the sections than can be used for this collective type
  */
-const getDefaultSectionsForCollectiveType = (type: AccountType, hasMoneyManagement: boolean, hasHosting: boolean) => {
+const getDefaultSectionsForCollectiveType = (
+  type: AccountType,
+  hasMoneyManagement: boolean | undefined,
+  hasHosting: boolean | null | undefined,
+) => {
   const typeKey = getCollectiveTypeKey(type, hasMoneyManagement, hasHosting);
   return DEFAULT_SECTIONS[typeKey] || [];
 };
 
-const removeEmptyCategories = (sections: CollectivePageSectionRoot) => {
+const removeEmptyCategories = (sections: SectionsList) => {
   return sections.filter(e => e.type !== 'CATEGORY' || e.sections.length > 0);
 };
 
-const filterSectionsByData = (sections, collective, isAdmin, isHostAdmin) => {
+/** The account fields read by the section helpers */
+type CollectiveWithSections = NonNullable<Parameters<typeof isEmptyCollectiveLocation>[0]> & {
+  type?: string | null;
+  name?: string | null;
+  settings?: unknown;
+  hasHosting?: boolean | null;
+  hasMoneyManagement?: boolean | null;
+  isHost?: boolean | null;
+  features?: Record<string, string | null | undefined> | null;
+  id?: unknown;
+  slug?: unknown;
+  isActive?: unknown;
+  endsAt?: unknown;
+  longDescription?: unknown;
+  memberOf?: ArrayLike<unknown> | null;
+  coreContributors?: ArrayLike<unknown> | null;
+  financialContributors?: ArrayLike<unknown> | null;
+};
+
+type SectionsList = Array<CollectivePageSection | CollectivePageCategory>;
+
+const filterSectionsByData = (
+  sections: SectionsList,
+  collective: CollectiveWithSections | null | undefined,
+  isAdmin?: boolean,
+  isHostAdmin?: boolean,
+) => {
   const toRemove = getSectionsToRemoveForUser(collective, isAdmin);
-  const checkSectionActive = section => {
+  const checkSectionActive = (section: CollectivePageSection) => {
     if (toRemove.has(section.name) || !section.isEnabled) {
       return false;
     } else if (section.restrictedTo?.includes('ADMIN')) {
@@ -192,17 +224,17 @@ const filterSectionsByData = (sections, collective, isAdmin, isHostAdmin) => {
 /**
  * Allow admins to see/edit tiers, even if not active/past event
  */
-const showContributeSection = (collective, isAdmin) => {
+const showContributeSection = (collective: CollectiveWithSections, isAdmin?: boolean) => {
   const status = collective?.features?.[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS];
-  return ['ACTIVE', 'AVAILABLE'].includes(status) || isAdmin;
+  return (['ACTIVE', 'AVAILABLE'] as Array<string | null | undefined>).includes(status) || isAdmin;
 };
 
-const getSectionsToRemoveForUser = (collective, isAdmin) => {
+const getSectionsToRemoveForUser = (collective: CollectiveWithSections | null | undefined, isAdmin?: boolean) => {
   const toRemove = new Set();
   collective = collective || {};
   const features = collective.features || {};
 
-  const hasAccessToFeature = feature => {
+  const hasAccessToFeature = (feature: string) => {
     const status = features[feature];
     return status === 'ACTIVE' || (status === 'AVAILABLE' && isAdmin);
   };
@@ -268,7 +300,7 @@ const isValidSection = (section: CollectivePageSection | CollectivePageCategory)
   }
 };
 
-const removeUnknownSections = (sections: CollectivePageSectionRoot) => {
+const removeUnknownSections = (sections: SectionsList) => {
   const filterRoot = sections.filter(section => isValidSection(section));
   for (const section of filterRoot) {
     if (section.type === 'CATEGORY') {
@@ -281,7 +313,7 @@ const removeUnknownSections = (sections: CollectivePageSectionRoot) => {
 /**
  * Loads collective's sections from settings, adding the default sections to them
  */
-export const getCollectiveSections = collective => {
+export const getCollectiveSections = (collective: CollectiveWithSections | null | undefined) => {
   const sections = cloneDeep(get(collective, 'settings.collectivePage.sections') || []);
   const filteredSections = removeUnknownSections(sections || []);
   const withDefaults = addDefaultSections(collective, filteredSections);
@@ -292,7 +324,11 @@ export const getCollectiveSections = collective => {
  * Combine all the previous steps to directly get the sections that should be
  * displayed for the user.
  */
-export const getFilteredSectionsForCollective = (collective, isAdmin, isHostAdmin) => {
+export const getFilteredSectionsForCollective = (
+  collective: CollectiveWithSections | null | undefined,
+  isAdmin?: boolean,
+  isHostAdmin?: boolean,
+) => {
   const sections = getCollectiveSections(collective);
   return filterSectionsByData(sections, collective, isAdmin, isHostAdmin);
 };
@@ -325,17 +361,19 @@ const SECTIONS_CATEGORIES: Record<string, keyof typeof NAVBAR_CATEGORIES> = {
   [Sections.TRANSACTIONS]: NAVBAR_CATEGORIES.BUDGET,
 };
 
-const getSectionCategory = sectionName => {
+const getSectionCategory = (sectionName: string) => {
   return SECTIONS_CATEGORIES[sectionName];
 };
 
 /**
  * Return all section names as an array of string
  */
-export const getSectionsNames = sections => {
-  return flatten(
+export const getSectionsNames = (
+  sections: Array<string | CollectivePageSection | CollectivePageCategory>,
+): string[] => {
+  return flatten<string>(
     sections
-      .map(e => {
+      .map((e): string | string[] | undefined => {
         if (typeof e === 'string') {
           return e;
         } else if (e.type === 'SECTION') {
@@ -343,8 +381,9 @@ export const getSectionsNames = sections => {
         } else if (e.type === 'CATEGORY' && e.sections) {
           return getSectionsNames(e.sections);
         }
+        return undefined;
       })
-      .filter(Boolean),
+      .filter(Boolean) as Array<string | string[]>, // `filter(Boolean)` removes the `undefined` entries
   );
 };
 
@@ -352,7 +391,7 @@ export const getSectionsNames = sections => {
  * Return the path of the section in `sections`. Works with both legacy & new format.
  * @returns {string|null}
  */
-export const getSectionPath = (sections, sectionName) => {
+export const getSectionPath = (sections: SectionsList | null | undefined, sectionName: string) => {
   if (!sections?.length) {
     return null;
   } else {
@@ -361,7 +400,9 @@ export const getSectionPath = (sections, sectionName) => {
     if (categoryName) {
       const categoryIdx = sections.findIndex(s => s.type === 'CATEGORY' && s.name === categoryName);
       if (categoryIdx !== -1) {
-        const sectionIdx = sections[categoryIdx].sections.findIndex(s => s.name === sectionName);
+        // The index was found with `type === 'CATEGORY'`
+        const category = sections[categoryIdx] as CollectivePageCategory;
+        const sectionIdx = category.sections.findIndex(s => s.name === sectionName);
         if (sectionIdx !== -1) {
           return `${categoryIdx}.sections.${sectionIdx}`;
         }
@@ -377,7 +418,7 @@ export const getSectionPath = (sections, sectionName) => {
   return null;
 };
 
-export const hasSection = (sections, sectionName) => {
+export const hasSection = (sections: SectionsList | null | undefined, sectionName: string) => {
   const path = getSectionPath(sections, sectionName);
   if (path) {
     return get(sections, path).isEnabled;
@@ -386,7 +427,7 @@ export const hasSection = (sections, sectionName) => {
   }
 };
 
-export const isSectionEnabled = (sections, sectionName, isAdmin) => {
+export const isSectionEnabled = (sections: SectionsList | null | undefined, sectionName: string, isAdmin?: boolean) => {
   const path = getSectionPath(sections, sectionName);
   if (path) {
     const section = get(sections, path);
@@ -396,7 +437,7 @@ export const isSectionEnabled = (sections, sectionName, isAdmin) => {
   }
 };
 
-export const isSectionForAdminsOnly = (collective, sectionName) => {
+export const isSectionForAdminsOnly = (collective: CollectiveWithSections | null | undefined, sectionName: string) => {
   const sections = getCollectiveSections(collective);
   const path = getSectionPath(sections, sectionName);
   if (path) {
@@ -410,7 +451,10 @@ export const isSectionForAdminsOnly = (collective, sectionName) => {
  * Adds the default sections that are not yet defined in `sections`, with `isEnabled` to false.
  * Useful to make sure newly added sections/categories are added on legacy collectives.
  */
-export const addDefaultSections = (collective, sections) => {
+export const addDefaultSections = (
+  collective: CollectiveWithSections | null | undefined,
+  sections: SectionsList | null | undefined,
+): SectionsList => {
   if (!collective) {
     return [];
   }
@@ -418,14 +462,21 @@ export const addDefaultSections = (collective, sections) => {
   const newSections = cloneDeep(sections || []);
   const hasMoneyManagement = hasAccountMoneyManagement(collective);
   const hasHosting = collective.hasHosting;
-  const defaultSections = getDefaultSectionsForCollectiveType(collective.type, hasMoneyManagement, hasHosting);
+  // `type` is selected by every query whose result is passed here
+  const defaultSections = getDefaultSectionsForCollectiveType(
+    collective.type as AccountType,
+    hasMoneyManagement,
+    hasHosting,
+  );
 
   Object.entries(defaultSections).forEach(([section, defaultIsEnabled]) => {
     const sectionPath = getSectionPath(sections, section);
     if (!sectionPath) {
       const categoryName = getSectionCategory(section);
       if (categoryName) {
-        let category = newSections.find(e => e.type === 'CATEGORY' && e.name === categoryName);
+        let category = newSections.find(
+          (e): e is CollectivePageCategory => e.type === 'CATEGORY' && e.name === categoryName,
+        );
         if (!category) {
           category = { type: 'CATEGORY', name: categoryName, sections: [] };
           newSections.push(category);
@@ -441,10 +492,11 @@ export const addDefaultSections = (collective, sections) => {
 };
 
 /** @deprecated This should not be here, and not sure if we need an helper at all */
-export const isType = (c, collectiveType) => c.type === collectiveType;
+export const isType = (c: { type?: string | null }, collectiveType: string) => c.type === collectiveType;
 
 /** @deprecated This should not be here, and not sure if we need an helper at all */
-export const isOneOfTypes = (c, collectiveTypes) => collectiveTypes.includes(c.type);
+export const isOneOfTypes = (c: { type?: string | null }, collectiveTypes: Array<string | null | undefined>) =>
+  collectiveTypes.includes(c.type);
 
 export const SECTIONS_CATEGORY_ICON = {
   ABOUT: '/static/images/collective-navigation/CollectiveNavbarIconAbout.png',
@@ -464,7 +516,7 @@ type SectionCategoryDetails = {
 
 export const getSectionsCategoryDetails = (
   intl: IntlShape,
-  collective,
+  collective: CollectiveWithSections,
   category: keyof typeof NAVBAR_CATEGORIES,
 ): SectionCategoryDetails | null => {
   // Default category details

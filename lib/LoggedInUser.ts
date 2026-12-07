@@ -14,27 +14,38 @@ import { isHiddenAccount } from './collective';
 import type { PREVIEW_FEATURE_KEYS, PreviewFeature } from './preview-features';
 import { previewFeatures } from './preview-features';
 
+type CollectiveWithSlug = { slug: string } | null | undefined;
+
+type ParentWithSlug = Pick<NonNullable<AccountWithParent['parent']>, 'slug'> | null;
+
+/**
+ * GraphQL v1 collectives have `id` (number) and `parentCollective`, v2 accounts have `id` (string) and `parent`.
+ * Used to read these fields on either of them.
+ */
+type CollectiveV1OrV2 = { id?: number | string; parentCollective?: ParentWithSlug; parent?: ParentWithSlug };
+
 /**
  * Represent the current logged in user. Includes methods to check permissions.
  */
 class LoggedInUser {
-  private roles: Record<number, ReverseCompatibleMemberRole[]>;
-  public CollectiveId: number;
-  public collective: GraphQLV1Collective;
-  public isRoot: boolean;
-  public isLimited: boolean;
-  public requiresProfileCompletion: boolean;
-  public id: number;
-  public image: string;
-  public hasTwoFactorAuth: boolean;
-  public email: string;
-  public memberOf: Array<{ id: number; role: ReverseCompatibleMemberRole; collective: GraphQLV1Collective }>;
+  // Indexed by collective slug. The fields below are filled by `Object.assign` from the user query.
+  private roles!: Record<string, ReverseCompatibleMemberRole[]>;
+  public CollectiveId!: number;
+  public collective!: GraphQLV1Collective;
+  public isRoot!: boolean;
+  public isLimited!: boolean;
+  public requiresProfileCompletion!: boolean;
+  public id!: number;
+  public image!: string;
+  public hasTwoFactorAuth!: boolean;
+  public email!: string;
+  public memberOf!: Array<{ id: number; role: ReverseCompatibleMemberRole; collective: GraphQLV1Collective }>;
 
-  constructor(data) {
+  constructor(data: object) {
     Object.assign(this, data);
     if (this.memberOf) {
       // Build a map of roles like { [collectiveSlug]: [ADMIN, BACKER...] }
-      this.roles = this.memberOf.reduce((roles, member) => {
+      this.roles = this.memberOf.reduce<Record<string, ReverseCompatibleMemberRole[]>>((roles, member) => {
         if (member.collective) {
           roles[member.collective.slug] = roles[member.collective.slug] || [];
           roles[member.collective.slug].push(member.role);
@@ -48,7 +59,7 @@ class LoggedInUser {
   /**
    * hasRole if LoggedInUser has one of the roles for the given collective
    */
-  hasRole(roles: ReverseCompatibleMemberRole | ReverseCompatibleMemberRole[], collective: { slug: string }) {
+  hasRole(roles: ReverseCompatibleMemberRole | ReverseCompatibleMemberRole[], collective: CollectiveWithSlug) {
     if (!collective || !this.roles[collective.slug]) {
       return false;
     } else if (typeof roles === 'string') {
@@ -67,7 +78,9 @@ class LoggedInUser {
   isAdminOfCollective(
     collective:
       | Pick<GraphQLV1Collective, 'id' | 'slug' | 'type' | 'parentCollective'>
-      | (Pick<Account, 'slug' | 'type'> & { id?: Account['id']; parent?: Pick<AccountWithParent['parent'], 'slug'> }),
+      | (Pick<Account, 'slug' | 'type'> & { id?: Account['id']; parent?: ParentWithSlug })
+      | null
+      | undefined,
   ) {
     if (!collective) {
       return false;
@@ -78,11 +91,11 @@ class LoggedInUser {
     } else if (collective.type === CollectiveType.PLATFORM) {
       // Per-host platform-tips account: a hosted child of the host, administered by the host's admins
       // (parent admin is child admin).
-      const parent = collective['parentCollective'] || collective['parent'];
+      const parent = (collective as CollectiveV1OrV2).parentCollective || (collective as CollectiveV1OrV2).parent;
       return this.hasRole(MemberRole.ADMIN, parent) || this.hasRole(MemberRole.ADMIN, collective);
     } else {
       return (
-        (collective['id'] && collective['id'] === this.CollectiveId) ||
+        ((collective as CollectiveV1OrV2).id && (collective as CollectiveV1OrV2).id === this.CollectiveId) ||
         collective.slug === get(this, 'collective.slug') ||
         this.hasRole(MemberRole.ADMIN, collective)
       );
@@ -96,9 +109,11 @@ class LoggedInUser {
    * - is host of the collective
    */
   isAdminOfCollectiveOrHost(
-    collective: Parameters<typeof LoggedInUser.prototype.isAdminOfCollective>[0] &
-      Parameters<typeof LoggedInUser.prototype.hasRole>[1] &
-      Parameters<typeof LoggedInUser.prototype.isHostAdmin>[0],
+    collective:
+      | (NonNullable<Parameters<typeof LoggedInUser.prototype.isAdminOfCollective>[0]> &
+          NonNullable<Parameters<typeof LoggedInUser.prototype.isHostAdmin>[0]>)
+      | null
+      | undefined,
   ) {
     if (!collective) {
       return false;
@@ -121,7 +136,7 @@ class LoggedInUser {
    * - creator of the comment
    * - is admin or host of the collective
    */
-  canEditComment(comment: CommentFieldsFragment) {
+  canEditComment(comment: CommentFieldsFragment | null | undefined) {
     if (!comment) {
       return false;
     }
@@ -137,11 +152,11 @@ class LoggedInUser {
   /**
    * Returns true if passed collective is the user collective
    */
-  isSelf(collective: Pick<GraphQLV1Collective, 'id' | 'slug'> | Pick<Account, 'slug'>) {
+  isSelf(collective: Pick<GraphQLV1Collective, 'id' | 'slug'> | Pick<Account, 'slug'> | null | undefined) {
     if (!collective) {
       return false;
-    } else if (typeof collective['id'] === 'number') {
-      return collective['id'] === this.CollectiveId;
+    } else if (typeof (collective as CollectiveV1OrV2).id === 'number') {
+      return (collective as CollectiveV1OrV2).id === this.CollectiveId;
     } else {
       return collective.slug === this.collective.slug;
     }
@@ -155,7 +170,9 @@ class LoggedInUser {
   canEditEvent(
     event:
       | Pick<GraphQLV1Collective, 'slug' | 'type' | 'parentCollective'>
-      | (Pick<Account & AccountWithParent, 'slug' | 'type'> & { parent?: Pick<AccountWithParent['parent'], 'slug'> }),
+      | (Pick<Account, 'slug' | 'type'> & { parent?: ParentWithSlug })
+      | null
+      | undefined,
   ) {
     if (!event) {
       return false;
@@ -163,7 +180,7 @@ class LoggedInUser {
       return false;
     }
 
-    const parent = event['parentCollective'] || event['parent'];
+    const parent = (event as CollectiveV1OrV2).parentCollective || (event as CollectiveV1OrV2).parent;
     return this.hasRole(MemberRole.ADMIN, parent) || this.hasRole(MemberRole.ADMIN, event);
   }
 
@@ -175,7 +192,9 @@ class LoggedInUser {
   canEditProject(
     project:
       | Pick<GraphQLV1Collective, 'slug' | 'type' | 'parentCollective'>
-      | (Pick<Account & AccountWithParent, 'slug' | 'type'> & { parent?: Pick<AccountWithParent['parent'], 'slug'> }),
+      | (Pick<Account, 'slug' | 'type'> & { parent?: ParentWithSlug })
+      | null
+      | undefined,
   ) {
     if (!project) {
       return false;
@@ -183,14 +202,14 @@ class LoggedInUser {
       return false;
     }
 
-    const parent = project['parentCollective'] || project['parent'];
+    const parent = (project as CollectiveV1OrV2).parentCollective || (project as CollectiveV1OrV2).parent;
     return this.hasRole(MemberRole.ADMIN, parent) || this.hasRole(MemberRole.ADMIN, project);
   }
 
   /**
    * Returns true if user can edit this update
    */
-  canEditUpdate(update: Update) {
+  canEditUpdate(update: Update | null | undefined) {
     if (!update) {
       return false;
     } else if (this.isAdminOfCollectiveOrHost(update.fromAccount)) {
@@ -214,11 +233,7 @@ class LoggedInUser {
     return uniqBy(collectives, 'id');
   }
 
-  isHostAdmin(
-    collective: Parameters<typeof LoggedInUser.prototype.hasRole>[1] & {
-      host?: Parameters<typeof LoggedInUser.prototype.hasRole>[1];
-    },
-  ) {
+  isHostAdmin(collective: (NonNullable<CollectiveWithSlug> & { host?: CollectiveWithSlug }) | null | undefined) {
     if (!collective || !collective.host) {
       return false;
     } else {
@@ -229,8 +244,10 @@ class LoggedInUser {
   /**
    * Returns true if the logged in user is an accountant of the collective, and nothing else
    */
-  isAccountantOnly(collective) {
-    const parent = collective?.['parentCollective'] || collective?.['parent'];
+  isAccountantOnly(collective: Parameters<typeof LoggedInUser.prototype.isAdminOfCollective>[0]) {
+    // The parent is only partially loaded (usually just its slug), `isAdminOfCollective` copes with that
+    const parent = ((collective as CollectiveV1OrV2)?.parentCollective ||
+      (collective as CollectiveV1OrV2)?.parent) as Parameters<typeof LoggedInUser.prototype.isAdminOfCollective>[0];
     if (
       parent &&
       !this.isAdminOfCollective(parent) &&
@@ -245,12 +262,13 @@ class LoggedInUser {
   /**
    * Returns true if the logged in user is a community manager of the collective, and nothing else
    */
-  isCommunityManagerOnly(collective) {
+  isCommunityManagerOnly(collective: Parameters<typeof LoggedInUser.prototype.isAdminOfCollective>[0]) {
     return !this.isAdminOfCollective(collective) && this.hasRole(MemberRole.COMMUNITY_MANAGER, collective);
   }
 
   hasPreviewFeatureEnabled(featureKey: PREVIEW_FEATURE_KEYS | `${PREVIEW_FEATURE_KEYS}`) {
-    const { earlyAccess = {} } = this.collective.settings;
+    // The user query always selects the settings of the user's collective
+    const { earlyAccess = {} } = this.collective.settings as { earlyAccess?: Record<string, boolean> };
     const feature = previewFeatures.find(f => f.key === featureKey);
     if (!feature) {
       // eslint-disable-next-line no-console
@@ -269,10 +287,11 @@ class LoggedInUser {
     );
     const isTurnedOn = earlyAccess[featureKey] === true;
     const isTurnedOff = earlyAccess[featureKey] === false;
-    const isEnabledInEnv = !feature.env || (feature.env as string[]).includes(process.env.OC_ENV);
+    const isEnabledInEnv = !feature.env || (feature.env as Array<string | undefined>).includes(process.env.OC_ENV);
     const isEnabledByDevEnv =
       feature.alwaysEnableInDev &&
-      (['development', 'staging'].includes(process.env.NODE_ENV) || ['e2e'].includes(process.env.OC_ENV));
+      (['development', 'staging'].includes(process.env.NODE_ENV) ||
+        (['e2e'] as Array<string | undefined>).includes(process.env.OC_ENV));
 
     return (
       (isEnabledByDevEnv && !isTurnedOff) ||
@@ -281,7 +300,8 @@ class LoggedInUser {
   }
 
   getAvailablePreviewFeatures(): PreviewFeature[] {
-    const { earlyAccess = {} } = this.collective.settings;
+    // The user query always selects the settings of the user's collective
+    const { earlyAccess = {} } = this.collective.settings as { earlyAccess?: Record<string, boolean> };
 
     /**
      * Include preview features when
@@ -297,10 +317,11 @@ class LoggedInUser {
       const enabledByDefault = feature.enabledByDefaultFor?.some(
         slug => slug === '*' || this.hasRole([MemberRole.ADMIN, MemberRole.MEMBER], { slug }),
       );
-      const isEnabledInEnv = !feature.env || (feature.env as string[]).includes(process.env.OC_ENV);
+      const isEnabledInEnv = !feature.env || (feature.env as Array<string | undefined>).includes(process.env.OC_ENV);
       const isEnabledByDevEnv =
         feature.alwaysEnableInDev &&
-        (['development', 'staging'].includes(process.env.NODE_ENV) || ['e2e'].includes(process.env.OC_ENV));
+        (['development', 'staging'].includes(process.env.NODE_ENV) ||
+          (['e2e'] as Array<string | undefined>).includes(process.env.OC_ENV));
       const hasAccess = feature.hasAccess?.(this);
       return (
         feature.hide?.(this) !== true &&
@@ -323,7 +344,8 @@ class LoggedInUser {
       return false;
     }
 
-    return this.collective.settings?.showSetupGuide?.[`id${'legacyId' in account ? account.legacyId : account.id}`];
+    const settings = this.collective.settings as { showSetupGuide?: Record<string, boolean> } | undefined;
+    return settings?.showSetupGuide?.[`id${'legacyId' in account ? account.legacyId : account.id}`];
   }
 
   /**

@@ -89,14 +89,14 @@ export class OCError extends Error {
   payload?: OCErrorPayload;
   hasI18nMessage: boolean;
 
-  constructor(type: string, errorParams?: OCErrorParams) {
+  constructor(type: string | undefined, errorParams?: OCErrorParams) {
     super();
     const message = errorParams?.message;
     const payload = errorParams?.payload;
     const hasI18nMessage = errorParams?.hasI18nMessage;
-    const errorType: string = has(ERROR, type) ? (ERROR as Record<string, string>)[type] : ERROR.UNKNOWN;
+    const errorType: string = has(ERROR, type!) ? (ERROR as Record<string, string>)[type!] : ERROR.UNKNOWN;
     this.type = errorType;
-    this.message = message;
+    this.message = message!; // Stays `undefined` without a message
     this.payload = payload;
     this.hasI18nMessage = Boolean(hasI18nMessage);
   }
@@ -119,7 +119,7 @@ export class ApiError extends Error {
     const message = errorParams?.message;
     this.code = code;
     this.type = type;
-    this.message = message;
+    this.message = message!; // Stays `undefined` without a message
   }
 }
 
@@ -133,7 +133,7 @@ export class ApiError extends Error {
  *    - message: A default message for this error
  *    - payload: Any data you want to add to the error
  */
-export const createError = (type?: string, errorParams: OCErrorParams = undefined): OCError => {
+export const createError = (type?: string, errorParams: OCErrorParams | undefined = undefined): OCError => {
   return new OCError(type, errorParams);
 };
 
@@ -166,7 +166,7 @@ export const getErrorTypeFromHTTPCode = (code: number): string => {
  * @param errorType {ERROR}
  * @returns {boolean}
  */
-export const isErrorType = (error: unknown = undefined, errorType: string = undefined): boolean => {
+export const isErrorType = (error: unknown = undefined, errorType: string | undefined = undefined): boolean => {
   return isOCError(error) && error.type === errorType;
 };
 
@@ -177,7 +177,7 @@ export const isErrorType = (error: unknown = undefined, errorType: string = unde
  * @param return404Status: If true, an exception will be thrown on server-side to force the render of the 404 page
  * @returns {OCError}
  */
-export const generateNotFoundError = (searchTerm: string = undefined): OCError => {
+export const generateNotFoundError = (searchTerm: string | undefined = undefined): OCError => {
   return createError(ERROR.NOT_FOUND, { payload: { searchTerm } });
 };
 
@@ -187,9 +187,10 @@ export const generateNotFoundError = (searchTerm: string = undefined): OCError =
  * @returns {OCError}
  */
 export const getErrorFromGraphqlException = (exception: unknown = undefined): OCError => {
-  const firstGraphqlError: { message?: string; extensions?: OCErrorPayload } = get(exception, 'graphQLErrors.0');
-  let message: string = get(firstGraphqlError, 'message');
-  let errorCode: string = get(firstGraphqlError, 'extensions.code');
+  const firstGraphqlError = get(exception, 'graphQLErrors.0') as
+    { message?: string; extensions?: OCErrorPayload } | undefined;
+  let message = get(firstGraphqlError, 'message') as string | undefined;
+  let errorCode = get(firstGraphqlError, 'extensions.code') as string | undefined;
   if (firstGraphqlError) {
     // Collective not found (the error for findBySlug is not typed)
     if (message?.startsWith('No collective found with slug')) {
@@ -257,7 +258,8 @@ export const getErrorFromXhrUpload = (exception: unknown): OCError => {
   if (exception instanceof TypeError && exception.message === 'Network request failed') {
     return createError(ERROR.NETWORK);
   } else if (get(exception, 'json.error')) {
-    const error: { type?: string; data?: OCErrorPayload } = get(exception, 'json.error');
+    // Checked by the condition above
+    const error: { type?: string; data?: OCErrorPayload } = get(exception, 'json.error')!;
     switch (error.type) {
       case 'INVALID_FILE_SIZE_TOO_BIG':
         return createError(ERROR.INVALID_FILE_SIZE_TOO_BIG, { payload: error.data });
@@ -378,10 +380,13 @@ const msg: Record<string, MessageDescriptor> = {
   ...transferwiseMsg,
 };
 
-export const formatErrorType = (intl: IntlShape = undefined, errorType: string = undefined): string | null => {
-  if (msg[errorType]) {
+export const formatErrorType = (
+  intl: IntlShape | undefined = undefined,
+  errorType: string | undefined = undefined,
+): string | null => {
+  if (msg[errorType!]) {
     // Rich-text messages make `formatMessage` return `ReactNode[]`; error messages are consumed as strings.
-    return intl.formatMessage(msg[errorType], I18nFormatters as never);
+    return intl!.formatMessage(msg[errorType!], I18nFormatters as never);
   } else {
     return null;
   }

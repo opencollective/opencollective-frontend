@@ -12,7 +12,7 @@ export type WhitelabelProps = {
   isNonPlatformDomain: boolean;
   origin: string;
   isWhitelabelDomain: boolean;
-  provider: (typeof WHITELABEL_PROVIDERS)[number];
+  provider: (typeof WHITELABEL_PROVIDERS)[number] | undefined;
   path?: string;
 };
 
@@ -39,35 +39,36 @@ const getOriginAndPath = (ctx?: Context) => {
  * Provides seemless redirections URLs between whitelabel domains and the platform.
  */
 export const getWhitelabelRedirection = (
-  ctx: Context,
+  ctx: Context | undefined,
   account?: { settings?: { whitelabelDomain?: string }; slug: string },
 ): string | void => {
   if (!account) {
     return;
   }
-  const { isWhitelabelDomain, isNonPlatformDomain } = getWhitelabelProps(ctx);
+  // Only `null` when there's no origin, i.e. on the server without a request
+  const { isWhitelabelDomain, isNonPlatformDomain } = getWhitelabelProps(ctx)!;
 
   const accountDomain = account?.settings?.whitelabelDomain;
   if (!isWhitelabelDomain && accountDomain && WHITELABEL_DOMAINS.includes(accountDomain)) {
-    return getURL(account.settings.whitelabelDomain, account.slug);
+    return getURL(account.settings!.whitelabelDomain!, account.slug);
   } else if (isWhitelabelDomain && !accountDomain && isNonPlatformDomain) {
-    return getURL(WEBSITE_URL, account.slug);
+    return getURL(WEBSITE_URL!, account.slug);
   }
 };
 
-export const getWhitelabelProps = (ctx?: Context): WhitelabelProps => {
+export const getWhitelabelProps = (ctx?: Context): WhitelabelProps | null => {
   const { origin, path } = getOriginAndPath(ctx);
   if (!origin) {
     return null;
   }
 
-  const isNonPlatformDomain = !WEBSITE_URL.includes(origin);
+  const isNonPlatformDomain = !WEBSITE_URL!.includes(origin);
   const isWhitelabelDomain = isEmpty(WHITELABEL_DOMAINS) ? false : WHITELABEL_DOMAINS.includes(origin);
   const provider = WHITELABEL_PROVIDERS.find(provider => provider.domain === origin);
   return { origin, path, provider, isNonPlatformDomain, isWhitelabelDomain };
 };
 
-export const getWhitelabelProviderFromRedirectionUrl = (url: string): WhitelabelProvider => {
+export const getWhitelabelProviderFromRedirectionUrl = (url: string): WhitelabelProvider | null | undefined => {
   if (!url) {
     return null;
   }

@@ -55,6 +55,7 @@ import { getGoogleMapsScriptUrl, loadGoogleMaps } from '../lib/google-maps';
 import { loggedInUserQuery } from '../lib/graphql/v1/queries';
 import { WhitelabelProviderContext } from '../lib/hooks/useWhitelabel';
 import LoggedInUser from '../lib/LoggedInUser';
+import type { TwoFactorAuthContextValue } from '../lib/two-factor-authentication/TwoFactorAuthenticationContext';
 import { withTwoFactorAuthentication } from '../lib/two-factor-authentication/TwoFactorAuthenticationContext';
 import type { WhitelabelProps } from '../lib/whitelabel';
 import { getWhitelabelProps } from '../lib/whitelabel';
@@ -87,7 +88,7 @@ type AppProps = {
   LoggedInUserData?: Record<string, unknown>;
   hasError?: boolean;
   errorEventId?: string;
-  twoFactorAuthContext?: unknown;
+  twoFactorAuthContext?: TwoFactorAuthContextValue;
   apolloClient?: ReturnType<typeof initClient>;
 };
 

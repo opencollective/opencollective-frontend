@@ -4,7 +4,15 @@ import { find, round } from 'lodash-es';
 import { defineMessages, FormattedMessage, type IntlShape } from 'react-intl';
 
 import { TransactionKind } from './constants/transactions';
-import type { Currency as CurrencyEnum } from './graphql/types/v2/graphql';
+import type {
+  Amount as GraphQLAmount,
+  Expense,
+  Host,
+  TaxInfo,
+  Transaction,
+  TransactionKind as GraphQLTransactionKind,
+  TransactionType,
+} from './graphql/types/v2/graphql';
 import { i18nTaxType } from './i18n/taxes';
 import { get as fetch } from './api';
 import { formatCurrency } from './currency-utils';
@@ -13,18 +21,16 @@ import { createError, ERROR } from './errors';
 import { getFromLocalStorage, LOCAL_STORAGE_KEYS } from './local-storage';
 import { collectiveInvoiceURL, expenseInvoiceUrl, PDF_SERVICE_URL, transactionInvoiceURL } from './url-helpers';
 
-type Amount = { valueInCents: number; currency: CurrencyEnum };
-
-type AccountDetails = {
-  name?: string;
-  slug?: string;
-  hostFeePercent?: number;
-  platformFeePercent?: number;
+type Amount = {
+  valueInCents: NonNullable<GraphQLAmount['valueInCents']>;
+  currency: NonNullable<GraphQLAmount['currency']>;
 };
 
+type AccountDetails = Partial<Pick<Host, 'name' | 'slug' | 'hostFeePercent' | 'platformFeePercent'>>;
+
 type RelatedTransaction = {
-  type?: string;
-  kind?: string;
+  type?: Transaction['type'] | `${TransactionType}`;
+  kind?: Transaction['kind'] | `${GraphQLTransactionKind}`;
   netAmount?: Amount;
   netAmountInPayeeCurrency?: Amount;
 };
@@ -36,14 +42,14 @@ type RenderDetailsStringParams = {
   paymentProcessorFee?: Amount;
   netAmount: Amount;
   taxAmount: Amount;
-  taxInfo?: { id?: string; rate?: number; type?: string; percentage?: number };
+  taxInfo?: Partial<Pick<TaxInfo, 'id' | 'rate' | 'type' | 'percentage'>> | null;
   isCredit?: boolean;
   hasOrder?: boolean;
   toAccount?: AccountDetails;
   fromAccount?: AccountDetails;
   intl: IntlShape;
-  kind?: string;
-  expense?: { feesPayer?: string };
+  kind?: Transaction['kind'] | `${GraphQLTransactionKind}`;
+  expense?: Partial<Pick<Expense, 'feesPayer'>> | null;
   isRefund?: boolean;
   paymentProcessorCover?: { netAmount: Amount };
   relatedTransactions?: RelatedTransaction[];
@@ -65,10 +71,10 @@ const messages = defineMessages({
 });
 
 const formatFee = (
-  amount: Amount,
+  amount: Amount | null | undefined,
   totalAmount: Amount,
   name: string,
-  feePercent: boolean | number,
+  feePercent: boolean | number | null | undefined,
   locale: string,
 ): string => {
   if (!amount?.valueInCents) {
@@ -124,14 +130,14 @@ export const renderDetailsString = ({
     platformFee,
     amount,
     intl.formatMessage(messages.openCollectiveFee),
-    isCredit && !hasOrder ? fromAccount.platformFeePercent : toAccount.platformFeePercent,
+    isCredit && !hasOrder ? fromAccount!.platformFeePercent : toAccount!.platformFeePercent,
     intl.locale,
   );
   const hostFeeString = formatFee(
     hostFee,
     amount,
     intl.formatMessage(messages.hostFee),
-    isCredit && !hasOrder ? fromAccount.hostFeePercent : toAccount.hostFeePercent,
+    isCredit && !hasOrder ? fromAccount!.hostFeePercent : toAccount!.hostFeePercent,
     intl.locale,
   );
   const paymentProcessorFeeString = formatFee(
@@ -144,21 +150,22 @@ export const renderDetailsString = ({
 
   if (kind === TransactionKind.EXPENSE) {
     const expensePaymentProcessorFee = formatCurrency(
-      Math.abs(paymentProcessorFee.valueInCents),
-      paymentProcessorFee.currency,
+      // Expense transactions are queried with their payment processor fee
+      Math.abs(paymentProcessorFee!.valueInCents),
+      paymentProcessorFee!.currency,
       { locale: intl.locale },
     );
 
     const feesPayer = expense?.feesPayer || 'COLLECTIVE';
 
     const netValueInCentsForPayer = splitPaymentProcessorFee
-      ? Math.abs(_netAmount.valueInCents) + (feesPayer === 'PAYEE' ? 0 : Math.abs(paymentProcessorFee.valueInCents))
+      ? Math.abs(_netAmount.valueInCents) + (feesPayer === 'PAYEE' ? 0 : Math.abs(paymentProcessorFee!.valueInCents))
       : Math.abs(_netAmount.valueInCents);
 
     const netValueInCentsForPayee =
       netAmountInPayeeCurrency?.valueInCents ??
       (splitPaymentProcessorFee
-        ? Math.abs(_netAmount.valueInCents) + (feesPayer !== 'PAYEE' ? 0 : -Math.abs(paymentProcessorFee.valueInCents))
+        ? Math.abs(_netAmount.valueInCents) + (feesPayer !== 'PAYEE' ? 0 : -Math.abs(paymentProcessorFee!.valueInCents))
         : Math.abs(_netAmount.valueInCents));
 
     const netExpenseAmountForPayer = formatCurrency(netValueInCentsForPayer, _netAmount.currency, {
@@ -181,10 +188,14 @@ export const renderDetailsString = ({
           },
         )
       : null;
-    const payee = toAccount.name;
-    const payer = fromAccount.name;
+    const payee = toAccount!.name;
+    const payer = fromAccount!.name;
 
-    const paymentProcessorFeeString = (paymentProcessorFee, isRefund, feesPayer) => {
+    const paymentProcessorFeeString = (
+      paymentProcessorFee: Amount,
+      isRefund: boolean | undefined,
+      feesPayer: string,
+    ) => {
       if (paymentProcessorFee.valueInCents === 0 || isRefund) {
         return (
           <FormattedMessage
@@ -221,14 +232,14 @@ export const renderDetailsString = ({
             />
           </p>
         )}
-        <p>{paymentProcessorFeeString(paymentProcessorFee, isRefund, feesPayer)}</p>
+        <p>{paymentProcessorFeeString(paymentProcessorFee!, isRefund, feesPayer)}</p>
         {taxAmount && taxInfo && (
           <FormattedMessage
             defaultMessage="Includes {rate}% {taxName} ({amount})"
             id="/66Po2"
             values={{
-              rate: round(taxInfo.rate * 100, 2),
-              taxName: i18nTaxType(intl, taxInfo.type, 'short'),
+              rate: round(taxInfo.rate! * 100, 2),
+              taxName: i18nTaxType(intl, taxInfo.type!, 'short'),
               amount: formatCurrency(taxAmount.valueInCents, taxAmount.currency, { locale: intl.locale }),
             }}
           />
@@ -240,7 +251,7 @@ export const renderDetailsString = ({
             values={{ collectiveName: payer, netExpenseAmount: netExpenseAmountForPayer }}
           />
         </p>
-        {fromAccount.slug !== toAccount.slug && (
+        {fromAccount!.slug !== toAccount!.slug && (
           <p>
             <FormattedMessage
               defaultMessage="Net Amount for {collectiveName}: {netExpenseAmount}"
@@ -283,7 +294,8 @@ const getInvoiceUrl = ({
   } else {
     return transactionUuid
       ? transactionInvoiceURL(transactionUuid)
-      : collectiveInvoiceURL(fromCollectiveSlug, toCollectiveSlug, encodeURI(dateFrom), encodeURI(dateTo), 'pdf');
+      : // Period receipts are requested with both slugs and dates
+        collectiveInvoiceURL(fromCollectiveSlug!, toCollectiveSlug!, encodeURI(dateFrom!), encodeURI(dateTo!), 'pdf');
   }
 };
 
@@ -323,7 +335,7 @@ export const saveInvoice = async ({
     dateTo,
     createdAt,
   });
-  const getParams: { format: string; allowExternal: string; headers?: Record<string, string> } = {
+  const getParams: { format: string; allowExternal?: string; headers?: Record<string, string> } = {
     format: 'blob',
     allowExternal: PDF_SERVICE_URL,
   };
