@@ -16,7 +16,7 @@ import {
   TIERS_ORDER_KEY,
 } from '../../../lib/tier-utils';
 import { getCollectivePageRoute } from '../../../lib/url-helpers';
-import { updateCollectiveInGraphQLV1Cache } from '@/lib/collective';
+import { canApplyToFiscalHost, updateCollectiveInGraphQLV1Cache } from '@/lib/collective';
 
 import { ContributionCategoryPicker } from '@/components/accept-financial-contributions/ContributionCategoryPicker';
 
@@ -248,7 +248,7 @@ class SectionContribute extends React.PureComponent<ContributeProps, ContributeS
     return (
       <Fragment>
         {/* "Start accepting financial contributions" for admins */}
-        {isAdmin && !hasHost && !isHost && (
+        {isAdmin && !hasHost && !isHost && canApplyToFiscalHost(collective) && (
           <ContainerSectionContent pb={6}>
             <ContributionCategoryPicker collective={collective} />
           </ContainerSectionContent>
