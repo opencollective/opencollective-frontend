@@ -361,7 +361,7 @@ export const addParentToURLIfMissing = (router, account, url = '', queryParams =
     return;
   }
 
-  const cleanUrl = url.split('?')[0];
+  const cleanUrl = url.split(/[?#]/)[0];
   const prefix = options?.['prefix'] || '';
   const pathname = `${prefix}${accountRoute}${cleanUrl}`;
   const { search, hash } = getSearchAndHashWithoutParent(router.asPath);

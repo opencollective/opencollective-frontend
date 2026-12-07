@@ -205,6 +205,17 @@ describe('addParentToURLIfMissing', () => {
     );
   });
 
+  it('does not duplicate a hash that is also in the sub-path', () => {
+    const router = mockRouter(
+      { parentCollectiveSlug: 'opensource', collectiveType: 'projects', collectiveSlug: 'docs' },
+      '/embed/opensource/projects/docs/donate?a=1#top',
+    );
+    addParentToURLIfMissing(router, project, '/donate#top', undefined, { prefix: '/embed' });
+    expect(router.replace).toHaveBeenCalledWith('/embed/babel/projects/docs/donate?a=1#top', undefined, {
+      shallow: false,
+    });
+  });
+
   it('sends non-nested accounts to their top-level URL', () => {
     const router = mockRouter(
       { parentCollectiveSlug: 'opensource', collectiveType: 'projects', collectiveSlug: 'stf' },

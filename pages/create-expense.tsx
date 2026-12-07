@@ -72,7 +72,7 @@ class CreateExpensePage extends React.Component<CreateExpensePageProps> {
   }
 
   componentDidUpdate(oldProps) {
-    if (this.props.data?.account !== oldProps.data?.account) {
+    if (this.props.data?.account !== oldProps.data?.account || this.props.router?.asPath !== oldProps.router?.asPath) {
       addParentToURLIfMissing(this.props.router, this.props.data?.account as never, '/expenses/new');
     }
 
