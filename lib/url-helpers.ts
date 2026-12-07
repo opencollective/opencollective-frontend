@@ -262,6 +262,7 @@ const TRUSTED_DOMAINS = [
   'giftcollective.nz',
   'metagov.org',
   'mangabaka.org',
+  'donate.buggywuggy.org',
 ];
 
 export const isTrustedRedirectURL = (url: URL) => {
