@@ -281,7 +281,7 @@ const InputAmount = ({
           />
         )
       }
-      prependClassName="px-0 py-0"
+      prependClassName="shrink-0 overflow-visible px-0 py-0"
       append={
         loadingExchangeRate ? (
           <div className="px-3 py-2">
