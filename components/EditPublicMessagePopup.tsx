@@ -137,7 +137,7 @@ type EditPublicMessagePopupProps = {
   collectiveId: number;
   /** Slug of the collective, used to refresh its page after saving */
   collectiveSlug?: string;
-  cardRef: React.RefObject<HTMLElement>;
+  cardRef: React.RefObject<HTMLElement | null>;
   onClose: () => void;
   message?: string;
   intl?: IntlShape;
@@ -164,7 +164,7 @@ function EditPublicMessagePopup({
     <Mutation mutation={editPublicMessageMutation}>
       {(submitMessage, { loading, error }) => (
         <Popper
-          referenceElement={cardRef.current}
+          referenceElement={cardRef.current ?? undefined}
           placement={width < 780 ? 'bottom' : 'right'}
           modifiers={REACT_POPPER_MODIFIERS}
         >

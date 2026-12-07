@@ -49,7 +49,7 @@ type ConnectedCollectivesProps = {
 type ConnectedCollectivesState = {
   showConnectedCollectivesAdmin: boolean;
   isSaving: boolean;
-  draggingId: number | string;
+  draggingId: number | string | null;
   error?: unknown;
 };
 

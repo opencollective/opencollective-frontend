@@ -11,7 +11,18 @@ import Link from './Link';
  *
  * In the future it may also link to external profiles like Github.
  */
-const LinkContributor = ({ contributor, children }) => {
+type LinkContributorProps = {
+  contributor: {
+    name?: string;
+    collectiveSlug?: string;
+    isGuest?: boolean;
+    isIncognito?: boolean;
+    hasPublicProfile?: boolean;
+  };
+  children?: React.ReactNode;
+};
+
+const LinkContributor = ({ contributor, children }: LinkContributorProps) => {
   if (contributor.isGuest) {
     return children || <FormattedMessage id="profile.guest" defaultMessage="Guest" />;
   } else if (contributor.isIncognito) {

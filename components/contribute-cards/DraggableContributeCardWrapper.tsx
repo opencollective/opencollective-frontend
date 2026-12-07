@@ -1,4 +1,5 @@
 import React, { memo } from 'react';
+import type { UniqueIdentifier } from '@dnd-kit/core';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Move as MoveIcon } from '@styled-icons/feather/Move';
@@ -54,17 +55,26 @@ const StyledDragHandle = styled(DragHandle)`
   }
 `;
 
+/** A card of a sortable list: a component and the props to render it with */
+export type SortableContributeCard = {
+  key: UniqueIdentifier;
+  // The lists mix card components with different props, matched with `componentProps` at runtime
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  Component: React.ComponentType<any>;
+  componentProps: Record<string, unknown> & { tier?: Record<string, unknown> };
+};
+
+type ContributeCardWithDragHandleProps = Pick<SortableContributeCard, 'Component' | 'componentProps'> & {
+  dragHandleProps?: Record<string, unknown>;
+  isDragOverlay?: boolean;
+};
+
 export const ContributeCardWithDragHandle = ({
   Component,
   componentProps,
   dragHandleProps,
   isDragOverlay,
-}: {
-  Component: React.ComponentType<Record<string, unknown>>;
-  componentProps?: Record<string, unknown>;
-  dragHandleProps?: Record<string, unknown>;
-  isDragOverlay?: boolean;
-}) => {
+}: ContributeCardWithDragHandleProps) => {
   return (
     <MainContainer isDragOverlay={isDragOverlay}>
       <Component {...componentProps} />
@@ -79,7 +89,9 @@ const MemoizedContributeCardWithDragHandle = memo(ContributeCardWithDragHandle);
 /**
  * A wrapper arround contribute cards that makes them draggable
  */
-export default function DraggableContributeCardWrapper(props) {
+export default function DraggableContributeCardWrapper(
+  props: ContributeCardWithDragHandleProps & { id: UniqueIdentifier },
+) {
   const { attributes, listeners, isDragging, setNodeRef, transform, transition } = useSortable({ id: props.id });
 
   const style = {

@@ -1,4 +1,5 @@
 import React from 'react';
+import type { DragEndEvent, DragStartEvent, UniqueIdentifier } from '@dnd-kit/core';
 import { closestCenter, DndContext, DragOverlay } from '@dnd-kit/core';
 import { arrayMove, horizontalListSortingStrategy, SortableContext } from '@dnd-kit/sortable';
 import { isEqual } from 'lodash-es';
@@ -11,7 +12,28 @@ import Spinner from '../Spinner';
 
 import ContributeCardContainer from './ContributeCardContainer';
 import CreateNew from './CreateNew';
+import type { SortableContributeCard } from './DraggableContributeCardWrapper';
 import DraggableContributeCardWrapper, { ContributeCardWithDragHandle } from './DraggableContributeCardWrapper';
+
+type AdminContributeCardsContainerProps = {
+  collective: { slug: string };
+  cards: SortableContributeCard[];
+  onReorder?: (cards: SortableContributeCard[]) => void;
+  draggingId?: UniqueIdentifier | null;
+  setDraggingId: (id: UniqueIdentifier | null) => void;
+  onMount?: () => void;
+  CardsContainer?: React.ComponentType<{ children?: React.ReactNode }>;
+  enableReordering?: boolean;
+  createNewType?: 'TICKET' | 'PROJECT';
+  onTierUpdate?: () => void;
+  /** Whether tiers can be edited from their card */
+  canEdit?: boolean;
+  isSaving?: boolean;
+  /** Edit and create tiers in a modal rather than linking to the dashboard */
+  useTierModals?: boolean;
+  hideCreateNew?: boolean;
+  supportedTierTypes?: string[];
+};
 
 /**
  * Display a list of contribution cards wrapped in a DragAndDrop provider
@@ -32,7 +54,7 @@ const AdminContributeCardsContainer = ({
   useTierModals = true,
   hideCreateNew = false,
   supportedTierTypes = undefined,
-}) => {
+}: AdminContributeCardsContainerProps) => {
   const [items, setItems] = React.useState(cards || []);
 
   // Reset items if the cards order have changed
@@ -49,14 +71,14 @@ const AdminContributeCardsContainer = ({
     }
   }, [items]);
 
-  function handleDragStart(event) {
+  function handleDragStart(event: DragStartEvent) {
     setDraggingId(event.active.id);
   }
 
-  function handleDragEnd(event) {
+  function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
 
-    if (active.id !== over.id) {
+    if (over && active.id !== over.id) {
       setItems(items => {
         const oldIndex = items.findIndex(item => item.key === active.id);
         const newIndex = items.findIndex(item => item.key === over.id);
@@ -67,7 +89,7 @@ const AdminContributeCardsContainer = ({
     setDraggingId(null);
   }
 
-  const [showTierModal, setShowTierModal] = React.useState<null | 'new' | boolean | Record<string, unknown>>(false);
+  const [showTierModal, setShowTierModal] = React.useState<false | 'new' | Record<string, unknown>>(false);
   const closeTierModal = React.useCallback(() => setShowTierModal(false), [setShowTierModal]);
 
   const addNewMessage =
@@ -102,9 +124,10 @@ const AdminContributeCardsContainer = ({
             )}
             {items.map(({ key, Component, componentProps }) => {
               // Add onClickEdit to the component props if we're using tier modals
+              const { tier } = componentProps;
               componentProps =
-                canEdit && useTierModals && componentProps.tier
-                  ? { ...componentProps, onClickEdit: () => setShowTierModal(componentProps.tier) }
+                canEdit && useTierModals && tier
+                  ? { ...componentProps, onClickEdit: () => setShowTierModal(tier) }
                   : componentProps;
 
               return (
