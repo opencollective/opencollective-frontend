@@ -10,6 +10,7 @@ import styled, { css } from 'styled-components';
 import { upload } from '../../../lib/api';
 import { isIndividualAccount } from '../../../lib/collective';
 import { AVATAR_HEIGHT_RANGE, AVATAR_WIDTH_RANGE } from '../../../lib/constants/collectives';
+import { formatErrorMessage, getErrorFromXhrUpload } from '../../../lib/errors';
 import { API_V1_CONTEXT } from '../../../lib/graphql/helpers';
 import { editCollectiveAvatarMutation } from '../../../lib/graphql/v1/mutations';
 import { getAvatarBorderRadius } from '../../../lib/image-utils';
@@ -295,6 +296,8 @@ const HeroAvatar = ({ collective, isAdmin, intl }) => {
                     // Reset
                     setUploadedImage(null);
                     setEditing(false);
+                  } catch (e) {
+                    toast({ variant: 'error', message: formatErrorMessage(intl, getErrorFromXhrUpload(e)) });
                   } finally {
                     setSubmitting(false);
                   }
