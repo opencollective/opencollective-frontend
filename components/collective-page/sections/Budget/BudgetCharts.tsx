@@ -120,10 +120,11 @@ export const BudgetTimeChart = ({
  * Distribution of a total between labels (tiers, tags).
  */
 export const BudgetPieChart = ({
-  items,
+  items = [],
   currency,
 }: {
-  items: { label: string; value: number }[];
+  /** Undefined while the data is missing, e.g. when the query failed */
+  items?: { label: string; value: number }[];
   currency: string;
 }) => {
   const intl = useIntl();
