@@ -7,6 +7,7 @@ import { getSSRQueryHelpers } from '../lib/apollo-client';
 import { isHiddenAccount, shouldIndexAccountOnSearchEngines } from '../lib/collective';
 import { ERROR } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type { UpdatePageQuery, UpdatePageQueryVariables } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 import { stripHTML } from '../lib/html';
 import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
@@ -111,15 +112,13 @@ const updatePageQuery = gql`
   ${accountNavbarFieldsFragment}
 `;
 
-type UpdatePageArgs = {
-  collectiveSlug: string;
-  updateSlug: string;
-};
+type UpdatePageArgs = Pick<UpdatePageQueryVariables, 'collectiveSlug' | 'updateSlug'>;
 
-const updatePageSSRQueryHelpers = getSSRQueryHelpers({
+const updatePageSSRQueryHelpers = getSSRQueryHelpers<UpdatePageQueryVariables, UpdatePageArgs, UpdatePageQuery>({
   query: updatePageQuery,
   getPropsFromContext: ctx => pick(ctx.query, ['collectiveSlug', 'updateSlug']) as UpdatePageArgs,
-  getVariablesFromContext: (ctx, props) => props,
+  // The props are the route parameters, always set
+  getVariablesFromContext: (ctx, props) => props as UpdatePageArgs,
   getRedirectFromContext: ({ query }, data) =>
     getWrongParentRedirect(query, data.account, `/updates/${query.updateSlug}`, ['updateSlug']),
 });
@@ -159,9 +158,9 @@ export default function UpdatePage(props: InferGetServerSidePropsType<typeof get
           return prev;
         }
 
-        const newValues = {};
+        const newValues: Partial<UpdatePageQuery> = {};
 
-        newValues['update'] = {
+        newValues.update = {
           ...prev.update,
           comments: {
             ...fetchMoreResult.update.comments,

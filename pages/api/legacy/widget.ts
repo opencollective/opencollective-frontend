@@ -1,12 +1,12 @@
 import fs from 'fs';
 import path from 'path';
 
+import type { Response } from 'express';
 import { isEmpty, isPlainObject, mapValues, pickBy, template } from 'lodash-es';
-import type { NextApiRequest } from 'next';
+import type { NextApiRequest, NextApiResponse } from 'next';
 import { z } from 'zod';
 
-// `res` is the Express response object provided by the custom server (`server/index.ts`); express has
-// no types in this project, so it stays untyped until the server layer is migrated.
+// The custom server (`server/index.ts`) provides an Express response object, which has more methods
 
 const WIDGET_ALLOWLIST = /^(events|banner)$/;
 // The "collectives" widget, also served as `widget`, has been removed
@@ -22,7 +22,7 @@ const SAFE_SELECTOR_REGEX = /^[a-zA-Z0-9#_.-]{1,50}$/;
 const SAFE_PROPERTY_REGEX = /^[a-zA-Z-]{1,50}$/;
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-const isSafeKey = (key, regex) => !DANGEROUS_KEYS.has(key) && regex.test(key);
+const isSafeKey = (key: string, regex: RegExp) => !DANGEROUS_KEYS.has(key) && regex.test(key);
 
 const safeCssValue = z.union([
   z
@@ -61,7 +61,8 @@ function sanitizeStyle(raw: unknown): string {
 
 // next.js export
 // ts-unused-exports:disable-next-line
-export default function handler(req: NextApiRequest, res) {
+export default function handler(req: NextApiRequest, apiResponse: NextApiResponse) {
+  const res = apiResponse as NextApiResponse & Pick<Response, 'set'>;
   if (typeof req.query?.widget === 'string' && REMOVED_WIDGETS.test(req.query.widget)) {
     res.set('Cache-Control', `public, max-age=86400`);
     res.setHeader('content-type', 'application/javascript');

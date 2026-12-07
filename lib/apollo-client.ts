@@ -1,7 +1,7 @@
 // This file is mostly adapted from:
 // https://github.com/zeit/next.js/blob/3949c82bdfe268f841178979800aa8e71bbf412c/examples/with-apollo/lib/initApollo.js
 
-import type { NormalizedCacheObject, QueryOptions } from '@apollo/client';
+import type { NormalizedCacheObject, OperationVariables, QueryOptions } from '@apollo/client';
 import { ApolloClient, ApolloLink, HttpLink, InMemoryCache, useQuery } from '@apollo/client';
 import { setContext } from '@apollo/client/link/context';
 import { onError } from '@apollo/client/link/error';
@@ -569,7 +569,11 @@ export type Context = GetServerSidePropsContext & {
  * A helper to easily plug Apollo on functional components that use `getServerSideProps` thats make sure that
  * the server-side query and the client-side query/variables are the same; to properly rehydrate the cache.
  */
-export function getSSRQueryHelpers<TVariables, TProps = Record<string, unknown>, TQueryData = Record<string, unknown>>({
+export function getSSRQueryHelpers<
+  TVariables extends OperationVariables,
+  TProps = Record<string, unknown>,
+  TQueryData = Record<string, unknown>,
+>({
   query,
   getVariablesFromContext = undefined,
   getPropsFromContext = undefined,
@@ -588,12 +592,12 @@ export function getSSRQueryHelpers<TVariables, TProps = Record<string, unknown>,
   return {
     getServerSideProps: async (context: Context): Promise<GetServerSidePropsResult<ServerSideProps>> => {
       const props = (getPropsFromContext && getPropsFromContext(context)) || {};
-      const variables = (getVariablesFromContext && getVariablesFromContext(context, props)) || {};
+      const variables = ((getVariablesFromContext && getVariablesFromContext(context, props)) || {}) as TVariables;
       const client = context.req.apolloClient;
 
       let error, result;
       try {
-        result = await client.query<TQueryData>({ query, variables, ...queryOptions }); // Not handling the result here, we just want to make sure the query result is in the cache
+        result = await client.query<TQueryData, TVariables>({ query, variables, ...queryOptions }); // Not handling the result here, we just want to make sure the query result is in the cache
         if (queryOptions.preload) {
           await queryOptions.preload(client, result?.data);
         }
@@ -624,7 +628,7 @@ export function getSSRQueryHelpers<TVariables, TProps = Record<string, unknown>,
         skip = ssrError && isNotFoundGraphQLException(ssrError);
       }
 
-      return useQuery(query, { variables, skip, ...queryOptions });
+      return useQuery<TQueryData, TVariables>(query, { variables, skip, ...queryOptions });
     },
     getVariablesFromPageProps: (pageProps: ServerSideProps): Partial<TVariables> => {
       return pageProps[APOLLO_VARIABLES_PROP_NAME];

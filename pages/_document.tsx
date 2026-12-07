@@ -5,12 +5,15 @@ import path from 'path';
 
 import React from 'react';
 import * as Sentry from '@sentry/nextjs';
+import type { Request } from 'express';
 import { pick } from 'lodash-es';
+import type { DocumentContext, DocumentProps } from 'next/document';
 import Document, { Head, Html, Main, NextScript } from 'next/document';
 import { createIntl, createIntlCache } from 'react-intl';
 import { ServerStyleSheet } from 'styled-components';
 import { v4 as uuid } from 'uuid';
 
+import type { initClient } from '../lib/apollo-client';
 import { APOLLO_STATE_PROP_NAME } from '../lib/apollo-client';
 import { getTokenFromCookie } from '../lib/auth';
 import { DASHBOARD_THEME_INIT_SCRIPT } from '../lib/hooks/useDashboardTheme';
@@ -21,7 +24,7 @@ import { getCSPHeader } from '../server/content-security-policy';
 import { SSRIntlProvider } from '../components/intl/SSRIntlProvider';
 
 // map of language key to module chunk url
-let languageManifest = {};
+let languageManifest: Record<string, string> = {};
 try {
   // `next build` writes the manifest to `.next`, `next dev` to `.next/dev`
   const isDev = process.env.NODE_ENV !== 'production';
@@ -45,14 +48,17 @@ const cache = createIntlCache();
 // ts-unused-exports:disable-next-line
 type IntlDocumentProps = {
   cspNonce?: string;
-  preconnectOrigins?: string[];
-  clientAnalytics?: { enabled?: boolean; domain?: string; exclusions?: string; scriptSrc?: string };
-  locale?: string;
+  preconnectOrigins: string[];
+  clientAnalytics: { enabled?: boolean; domain?: string; exclusions?: string; scriptSrc?: string };
+  locale: string;
 };
 
 // ts-unused-exports:disable-next-line
 export default class IntlDocument extends Document<IntlDocumentProps> {
-  static async getInitialProps(ctx) {
+  static async getInitialProps(
+    // `req` is the Express request of the custom server, on which `_app` stores the Apollo client
+    ctx: DocumentContext & { req?: Request & { apolloClient?: ReturnType<typeof initClient> } },
+  ) {
     // Get the `locale` and `messages` from the request object on the server.
     // In the browser, use the same values that the server serialized.
     const intlProps = getIntlProps(ctx);
@@ -101,7 +107,8 @@ export default class IntlDocument extends Document<IntlDocumentProps> {
           enhanceApp: App => props => {
             return sheet.collectStyles(
               <SSRIntlProvider intl={intl}>
-                <App {...props} {...intlProps} apolloClient={apolloClient} />
+                {/* `apolloClient` is not part of Next's `App` props, `_app` reads it for SSR */}
+                <App {...props} {...intlProps} {...{ apolloClient }} />
               </SSRIntlProvider>,
             );
           },
@@ -110,7 +117,7 @@ export default class IntlDocument extends Document<IntlDocumentProps> {
       const initialProps = await Document.getInitialProps(ctx);
 
       const preconnectOrigins = [process.env.API_URL, process.env.IMAGES_URL]
-        .filter(Boolean)
+        .filter((url): url is string => Boolean(url))
         .map(url => {
           try {
             const { origin } = new URL(url);
@@ -141,7 +148,15 @@ export default class IntlDocument extends Document<IntlDocumentProps> {
     }
   }
 
-  constructor(props) {
+  constructor(
+    props: IntlDocumentProps &
+      Omit<DocumentProps, '__NEXT_DATA__' | 'locale'> & {
+        language?: string;
+        [APOLLO_STATE_PROP_NAME]?: unknown;
+        // `cspNonce` and `env` are our own additions to the data serialized for the client
+        __NEXT_DATA__: DocumentProps['__NEXT_DATA__'] & { cspNonce?: string; env?: Record<string, string | undefined> };
+      },
+  ) {
     super(props);
     if (props.cspNonce) {
       props.__NEXT_DATA__.cspNonce = props.cspNonce;

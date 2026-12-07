@@ -15,7 +15,7 @@ class SignInLinkSent extends Component<{ email?: string }> {
     query = {},
     router,
   }: {
-    res?: { statusCode?: number; setHeader?: (key: string, value: string) => void; end?: () => void };
+    res?: { statusCode?: number; setHeader: (key: string, value: string) => void; end: () => void };
     query?: { email?: string | string[] };
     router?: { push: (url: string) => void };
   }) {
@@ -52,7 +52,9 @@ class SignInLinkSent extends Component<{ email?: string }> {
               />
             </P>
           )}
-          <OpenEmailProviderButton email={email}>{button => <Box mt={3}>{button}</Box>}</OpenEmailProviderButton>
+          <OpenEmailProviderButton email={email}>
+            {(button: React.ReactNode) => <Box mt={3}>{button}</Box>}
+          </OpenEmailProviderButton>
           <P color="black.800" fontSize="16px" fontWeight={500} lineHeight="24px" my={4}>
             <FormattedMessage
               id="SignIn.SuccessDetails"

@@ -27,7 +27,29 @@ type TierPageProps = {
   redirect: string | string[] | null;
 };
 
-const getPageMetaData = (pageProps: TierPageProps, data) => {
+type TierContentProps = React.ComponentProps<typeof TierPageContent>;
+
+// `tierPageQuery` is an API v1 query, which has no generated types
+type TierPageData = {
+  Tier?: TierContentProps['tier'] & {
+    id: number;
+    slug: string;
+    name: string;
+    description?: string;
+    contributors: TierContentProps['contributors'];
+    stats: { contributors: TierContentProps['contributorsStats'] };
+    collective: TierContentProps['collective'] &
+      React.ComponentProps<typeof CollectiveThemeProvider>['collective'] &
+      NonNullable<Parameters<typeof getCollectivePageRoute>[0]> & {
+        name: string;
+        description?: string;
+        longDescription?: string;
+        twitterHandle?: string;
+      };
+  };
+};
+
+const getPageMetaData = (pageProps: TierPageProps, data: TierPageData | undefined) => {
   let canonicalURL;
   const tier = data?.Tier;
   const collective = tier?.collective;
@@ -44,7 +66,7 @@ const getPageMetaData = (pageProps: TierPageProps, data) => {
       twitterHandle: collective.twitterHandle || get(collective, 'parentCollective.twitterHandle'),
       canonicalURL,
     };
-  } else if (([CollectiveType.EVENT, CollectiveType.PROJECT] as string[]).includes(collectiveType)) {
+  } else if (([CollectiveType.EVENT, CollectiveType.PROJECT] as (string | null)[]).includes(collectiveType)) {
     canonicalURL = `${getWebsiteUrl()}/${parentCollectiveSlug}/${collectiveType}/${collectiveSlug}/contribute/${tierSlug}-${tierId}`;
   } else {
     canonicalURL = `${getWebsiteUrl()}/${collectiveSlug}/contribute/${tierSlug}-${tierId}`;
@@ -53,7 +75,7 @@ const getPageMetaData = (pageProps: TierPageProps, data) => {
   return { ...baseMetadata, title: 'Tier', canonicalURL };
 };
 
-const tierPageQueryHelpers = getSSRQueryHelpers<{ tierId: number }, TierPageProps>({
+const tierPageQueryHelpers = getSSRQueryHelpers<{ tierId: number }, TierPageProps, TierPageData>({
   query: tierPageQuery,
   context: API_V1_CONTEXT,
   getVariablesFromContext: ({ query: { tierId } }) => ({ tierId: Number(tierId) }),

@@ -1,4 +1,5 @@
 import React from 'react';
+import type { DataValue } from '@apollo/client/react/hoc';
 import { graphql } from '@apollo/client/react/hoc';
 import { ShareAlt } from '@styled-icons/boxicons-regular/ShareAlt';
 import copy from 'copy-to-clipboard';
@@ -11,6 +12,13 @@ import { padding } from 'styled-system';
 
 import { IGNORED_TAGS } from '../lib/constants/collectives';
 import { gql } from '../lib/graphql/helpers';
+import type {
+  AccountType,
+  CountryIso,
+  SearchPageQuery,
+  SearchPageQueryVariables,
+} from '../lib/graphql/types/v2/graphql';
+import { OrderByFieldType, OrderDirection } from '../lib/graphql/types/v2/graphql';
 import i18nSearchSortingOptions from '../lib/i18n/search-sorting-options';
 import { FILTERS, normalizeSearchTypes } from '../lib/search-page-type-query';
 import { parseToBoolean } from '../lib/utils';
@@ -98,18 +106,19 @@ const FilterLabel = styled.label<{ pb?: number; textTransform?: 'capitalize' | '
   ${textTransform}
 `;
 
-const constructSortByQuery = sortByValue => {
-  let query = {};
+const constructSortByQuery = (sortByValue: string | undefined) => {
+  // Stays empty for an unknown `sortBy` URL parameter, which the API rejects
+  let query = {} as SearchPageQueryVariables['sortBy'];
   if (sortByValue === 'ACTIVITY') {
-    query = { field: 'ACTIVITY', direction: 'DESC' };
+    query = { field: OrderByFieldType.ACTIVITY, direction: OrderDirection.DESC };
   } else if (sortByValue === 'RANK') {
-    query = { field: 'RANK', direction: 'DESC' };
+    query = { field: OrderByFieldType.RANK, direction: OrderDirection.DESC };
   } else if (sortByValue === 'HOST_RANK') {
-    query = { field: 'HOST_RANK', direction: 'DESC' };
+    query = { field: OrderByFieldType.HOST_RANK, direction: OrderDirection.DESC };
   } else if (sortByValue === 'CREATED_AT.DESC') {
-    query = { field: 'CREATED_AT', direction: 'DESC' };
+    query = { field: OrderByFieldType.CREATED_AT, direction: OrderDirection.DESC };
   } else if (sortByValue === 'CREATED_AT.ASC') {
-    query = { field: 'CREATED_AT', direction: 'ASC' };
+    query = { field: OrderByFieldType.CREATED_AT, direction: OrderDirection.ASC };
   }
   return query;
 };
@@ -143,7 +152,7 @@ const FilterButton = styled(StyledButton).attrs<{ $isSelected?: boolean }>({
  * when there's a search term, host rank (first-party > trusted > verified > active hosted collectives) when
  * browsing hosts, and activity for everything else.
  */
-const getDefaultSortBy = ({ sortBy, term, isHost }) => {
+const getDefaultSortBy = ({ sortBy, term, isHost }: { sortBy?: string; term?: string; isHost?: boolean }) => {
   if (sortBy && (sortBy !== 'HOST_RANK' || isHost)) {
     return sortBy;
   } else if (term) {
@@ -156,24 +165,14 @@ const getDefaultSortBy = ({ sortBy, term, isHost }) => {
 };
 
 type SearchPageProps = {
-  term?: string;
+  term: string;
   country?: string[] | null;
   sortBy?: string;
   tag?: string[];
   limit?: number;
   offset?: number;
   router: import('next/router').NextRouter;
-  data?: {
-    error?: unknown;
-    loading?: boolean;
-    accounts?: {
-      limit?: number;
-      offset?: number;
-      totalCount?: number;
-      nodes?: Array<{ id?: string; slug?: string; [key: string]: unknown }>;
-    };
-    tagStats?: { nodes?: Array<{ tag: string }> };
-  };
+  data?: DataValue<SearchPageQuery, SearchPageQueryVariables>;
   intl: import('react-intl').IntlShape;
   isHost?: boolean;
   type: string[];
@@ -183,7 +182,8 @@ type SearchPageProps = {
 type SearchPageState = { filter: string; term: string };
 
 class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
-  static getInitialProps({ query }) {
+  // Query parameters given only once are strings
+  static getInitialProps({ query }: { query: Record<string, string> }) {
     const isHost = isNil(query.isHost) ? undefined : parseToBoolean(query.isHost);
     return {
       term: query.q || '',
@@ -198,7 +198,7 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
     };
   }
 
-  constructor(props) {
+  constructor(props: SearchPageProps) {
     super(props);
 
     const term = props.term;
@@ -211,13 +211,13 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
     }
   }
 
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps: SearchPageProps) {
     if (prevProps.term !== this.props.term) {
       this.setState({ term: this.props.term });
     }
   }
 
-  changeCountry = country => {
+  changeCountry = (country: string) => {
     const { router, term } = this.props;
     const query: Record<string, unknown> = {
       q: term,
@@ -234,7 +234,7 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
     });
   };
 
-  changeSort = sortBy => {
+  changeSort = (sortBy: { value: string }) => {
     const { router, term } = this.props;
     const query: Record<string, unknown> = {
       q: term,
@@ -250,7 +250,7 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
     });
   };
 
-  changeTags = tag => {
+  changeTags = (tag: string) => {
     const { router, term } = this.props;
     let tags = (router.query.tag as string)?.split(',');
     if (!tags || router.query.tag?.length === 0) {
@@ -276,10 +276,11 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
     });
   };
 
-  refetch = event => {
+  refetch = (event: React.FormEvent) => {
     event.preventDefault();
 
-    const { target: form } = event;
+    // The submitted `SearchForm`, whose input is named `q`
+    const form = event.target as EventTarget & { q: HTMLInputElement };
     const { router } = this.props;
     const { q } = form;
 
@@ -302,9 +303,9 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
     router.push({ pathname: router.pathname });
   };
 
-  onClick = filter => {
+  onClick = (filter: string) => {
     const { term, router } = this.props;
-    let query;
+    let query: Record<string, unknown>;
 
     if (filter === 'HOST') {
       query = { q: term, isHost: true };
@@ -353,8 +354,12 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
     }
 
     const { limit = 20, offset, totalCount = 0 } = accounts || {};
-    const showTagFilterSection = (accounts?.nodes?.length > 0 || tags.length > 0) && tagStats?.nodes?.length > 0;
-    const getSortOption = value => ({ label: i18nSearchSortingOptions(intl, value as 'user' | 'community'), value });
+    const showTagFilterSection =
+      ((accounts?.nodes?.length ?? 0) > 0 || tags.length > 0) && (tagStats?.nodes?.length ?? 0) > 0;
+    const getSortOption = (value: string) => ({
+      label: i18nSearchSortingOptions(intl, value as 'user' | 'community'),
+      value,
+    });
     const sortOptions = [
       this.props.isHost ? getSortOption('HOST_RANK') : undefined,
       getSortOption('ACTIVITY'),
@@ -397,7 +402,7 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
                   id: 'HEJLVH',
                 })}
                 value={this.state.term}
-                onChange={value => this.setState({ term: value })}
+                onChange={(value: string) => this.setState({ term: value })}
                 onSubmit={this.refetch}
                 showSearchButton
                 searchButtonStyles={{ minWidth: '40px', height: '40px' }}
@@ -428,7 +433,9 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
                 inputId="collective-type-filter"
                 value={{ label: intl.formatMessage(I18nFilters[selectedTypeFilter]), value: selectedTypeFilter }}
                 options={Object.keys(FILTERS).map(key => ({ label: intl.formatMessage(I18nFilters[key]), value: key }))}
-                onChange={({ value }) => {
+                onChange={option => {
+                  // The select is not clearable, an option is always selected
+                  const { value } = option!;
                   this.setState({ filter: value });
                   this.onClick(value);
                 }}
@@ -467,7 +474,8 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
                 inputId="sort-filter"
                 value={this.props.sortBy ? getSortOption(this.props.sortBy) : sortOptions[0]}
                 options={sortOptions.filter(sortOption => sortOption)}
-                onChange={sortBy => this.changeSort(sortBy)}
+                // The select is not clearable, an option is always selected
+                onChange={sortBy => this.changeSort(sortBy!)}
                 minWidth={[0, '200px']}
               />
             </Container>
@@ -482,7 +490,7 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
                 customOptions={[
                   { label: <FormattedMessage defaultMessage="All countries" id="n6WiTf" />, value: 'ALL' },
                 ]}
-                onChange={country => this.changeCountry(country)}
+                onChange={(country: string) => this.changeCountry(country)}
                 minWidth={[0, '200px']}
                 fontSize="12px"
               />
@@ -494,7 +502,8 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
                 </FilterLabel>
                 <Flex flexWrap="wrap">
                   {uniqBy(
-                    tagStats?.nodes.map(node => node.tag),
+                    // `showTagFilterSection` implies that there are tags
+                    tagStats!.nodes!.map(node => node.tag),
                     toLower,
                   )
                     ?.filter(tag => !IGNORED_TAGS.includes(tag as 'user' | 'community'))
@@ -540,7 +549,7 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
                 : accounts?.nodes?.map(collective => (
                     <Box key={collective.slug} my={3} mx={2}>
                       <CollectiveCardContainer key={collective.id}>
-                        <SearchCollectiveCard collective={collective as never} />
+                        <SearchCollectiveCard collective={collective} />
                       </CollectiveCardContainer>
                     </Box>
                   ))}
@@ -749,23 +758,20 @@ const searchPageQuery = gql`
 
 const addSearchPageData = graphql<
   SearchPageProps,
-  {
-    accounts?: SearchPageProps['data']['accounts'];
-    tagStats?: { nodes?: Array<{ tag: string }> };
-    loading?: boolean;
-    error?: unknown;
-  },
-  Record<string, unknown>,
+  SearchPageQuery,
+  SearchPageQueryVariables,
   { data?: SearchPageProps['data'] }
 >(searchPageQuery, {
   options: (props: SearchPageProps) => ({
     variables: {
       term: props.term,
-      type: props.type,
+      // `normalizeSearchTypes` only returns account types
+      type: props.type as AccountType[],
       isHost: props.isHost,
       limit: props.limit,
       offset: props.offset,
-      country: props.country,
+      // From the URL, validated by the API
+      country: props.country as CountryIso[],
       tag: props.tag,
       onlyOpenToApplications: !props.isHost ? undefined : props.onlyOpenToApplications,
       sortBy: constructSortByQuery(props.sortBy),

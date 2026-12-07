@@ -1,5 +1,7 @@
 import React from 'react';
 import * as Sentry from '@sentry/nextjs';
+import type { Request } from 'express';
+import type { NextPageContext } from 'next';
 
 import { generateNotFoundError } from '../lib/errors';
 
@@ -12,7 +14,7 @@ import ErrorPage from '../components/ErrorPage';
 type NextJSErrorPageProps = { statusCode?: number; requestUrl?: string; err?: unknown };
 
 class NextJSErrorPage extends React.Component<NextJSErrorPageProps> {
-  static getInitialProps(context) {
+  static getInitialProps(context: NextPageContext & { req?: Request }) {
     const { res, err, req } = context;
 
     // In case this is running in a serverless function, await this in order to give Sentry

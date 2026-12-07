@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Request } from 'express';
 import { mapValues } from 'lodash-es';
 import type { NextPageContext } from 'next';
 import type { Router } from 'next/router';
@@ -57,21 +58,24 @@ class SigninPage extends React.Component<SigninPageProps, SigninPageState> {
     const isTrustedRedirection = isTrustedSigninRedirectionUrl(next as string);
     const isValidRelative = isValidRelativeUrl(next);
     const requestedByWhitelabelProvider = getWhitelabelProviderFromRedirectionUrl(next as string);
-    email = typeof email === 'string' && decodeURIComponent(email);
+    const decodedEmail = typeof email === 'string' && decodeURIComponent(email);
     const userAgent =
-      req && typeof req['get'] === 'function' ? (req as any).get('User-Agent') : req?.headers?.['user-agent'];
+      // Express requests have a `get` method for headers
+      req && typeof (req as Partial<Request>).get === 'function'
+        ? (req as Request).get('User-Agent')
+        : req?.headers?.['user-agent'];
     return {
       token,
       next: next && (isValidRelative || isTrustedRedirection) ? next : null,
       form: form || 'signin',
       isSuspiciousUserAgent: isSuspiciousUserAgent(userAgent),
-      email: email && isEmail(email) ? email : null,
+      email: decodedEmail && isEmail(decodedEmail) ? decodedEmail : null,
       untrustedDomainRedirection: !isValidRelative && !isTrustedRedirection ? next : null,
       requestedByWhitelabelProvider,
     };
   }
 
-  constructor(props) {
+  constructor(props: SigninPageProps) {
     super(props);
     this.robotsDetector = new RobotsDetector();
     this.state = { error: null, success: null, isRobot: props.isSuspiciousUserAgent, redirecting: false };
@@ -93,7 +97,7 @@ class SigninPage extends React.Component<SigninPageProps, SigninPageState> {
     }
   }
 
-  async componentDidUpdate(oldProps, oldState) {
+  async componentDidUpdate(oldProps: SigninPageProps, oldState: SigninPageState) {
     if (oldState.isRobot && !this.state.isRobot) {
       this.initialize();
     } else if (!this.state.redirecting && this.props.token && oldProps.token !== this.props.token) {

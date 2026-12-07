@@ -1,5 +1,6 @@
 import React from 'react';
 import { get } from 'lodash-es';
+import type { NextPageContext } from 'next';
 
 import { generateNotFoundError } from '../lib/errors';
 
@@ -9,7 +10,7 @@ import NewsletterContainer from '../components/NewsletterContainer';
 import Page from '../components/Page';
 import staticPages from '../components/static-pages';
 
-const getContent = (path, pageSlug) => {
+const getContent = (path: string | undefined, pageSlug: string) => {
   if (path) {
     return get(staticPages, [path, pageSlug || 'index']);
   } else {
@@ -29,8 +30,9 @@ type StaticPageProps = {
 };
 
 class StaticPage extends React.Component<StaticPageProps> {
-  static async getInitialProps(props) {
-    const { path, pageSlug } = props.query;
+  static async getInitialProps(props: Pick<NextPageContext, 'query'> & { res?: { statusCode: number } }) {
+    // Set by the rewrites as single strings
+    const { path, pageSlug } = props.query as { path?: string; pageSlug: string };
 
     const content = getContent(path, pageSlug);
     // `typeof` check: slugs like `constructor` resolve to inherited `Object.prototype` properties
@@ -66,7 +68,7 @@ class StaticPage extends React.Component<StaticPageProps> {
             </div>
           )}
           {/* We control the pages content, since it's defined in markdown files we host in this codebase */}
-          <div dangerouslySetInnerHTML={{ __html: this.props.content }} />
+          <div dangerouslySetInnerHTML={{ __html: this.props.content! }} />
         </div>
         <NewsletterContainer />
       </Page>

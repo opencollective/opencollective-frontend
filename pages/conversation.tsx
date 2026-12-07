@@ -1,6 +1,8 @@
 import React from 'react';
+import type { DataValue } from '@apollo/client/react/hoc';
 import { graphql, withApollo } from '@apollo/client/react/hoc';
 import { cloneDeep, get, isEmpty, uniqBy, update } from 'lodash-es';
+import type { NextPageContext } from 'next';
 import { withRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
@@ -8,7 +10,14 @@ import hasFeature, { FEATURES } from '../lib/allowed-features';
 import { getCollectivePageMetadata, isHiddenAccount, shouldIndexAccountOnSearchEngines } from '../lib/collective';
 import { generateNotFoundError } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type {
+  ConversationPageQuery,
+  ConversationPageQueryVariables,
+  IsUserFollowingConversationQuery,
+  IsUserFollowingConversationQueryVariables,
+} from '../lib/graphql/types/v2/graphql';
 import { stripHTML } from '../lib/html';
+import type LoggedInUser from '../lib/LoggedInUser';
 
 import CollectiveNavbar from '../components/collective-navbar';
 import { NAVBAR_CATEGORIES } from '../components/collective-navbar/constants';
@@ -116,6 +125,8 @@ const editConversationMutation = gql`
   }
 `;
 
+type ConversationPageAccount = NonNullable<ConversationPageQuery['account']>;
+
 /**
  * The main page to display collectives. Wrap route parameters and GraphQL query
  * to render `components/collective-page` with everything needed.
@@ -125,39 +136,26 @@ type ConversationPageProps = {
   id: string;
   router: import('next/router').NextRouter;
   client?: import('@apollo/client').ApolloClient<unknown>;
-  LoggedInUser?: {
-    canEditComment?: (comment: unknown) => boolean;
-    isAdminOfCollective?: (account: unknown) => boolean;
-  };
-  data?: {
-    loading?: boolean;
-    error?: unknown;
-    refetch?: (...args: unknown[]) => unknown;
-    fetchMore?: (options: unknown) => Promise<unknown>;
-    account?: Record<string, unknown>;
-    conversation?: {
-      body?: Record<string, unknown>;
-      comments?: { nodes?: Array<Record<string, unknown>>; totalCount?: number };
-      followers?: { nodes?: unknown[]; totalCount?: number };
-      tags?: string[];
-      [key: string]: unknown;
-    };
-  };
+  LoggedInUser?: LoggedInUser | null;
+  data: DataValue<ConversationPageQuery, ConversationPageQueryVariables>;
 };
 
 class ConversationPage extends React.Component<ConversationPageProps, { replyingToComment?: unknown }> {
-  static getInitialProps({ query: { collectiveSlug, id } }) {
+  static getInitialProps({ query: { collectiveSlug, id } }: NextPageContext) {
     return { collectiveSlug, id };
   }
 
-  constructor(props) {
+  constructor(props: ConversationPageProps) {
     super(props);
     this.state = { replyingToComment: null };
   }
 
   static MAX_NB_FOLLOWERS_AVATARS = 4;
 
-  getPageMetaData(collective, conversation) {
+  getPageMetaData(
+    collective: ConversationPageProps['data']['account'],
+    conversation: ConversationPageProps['data']['conversation'],
+  ) {
     const baseMetadata = getCollectivePageMetadata(collective);
     if (collective && conversation) {
       return {
@@ -172,24 +170,24 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
     }
   }
 
-  clonePageQueryCacheData(): [
-    Record<string, unknown>,
-    typeof conversationPageQuery,
-    { collectiveSlug: string; id: string },
-  ] {
+  clonePageQueryCacheData(): [ConversationPageQuery, typeof conversationPageQuery, ConversationPageQueryVariables] {
     const { client, id, collectiveSlug } = this.props;
     const query = conversationPageQuery;
     const variables = { collectiveSlug, id };
-    const data = cloneDeep(client.readQuery({ query, variables })) as Record<string, unknown>;
+    // `client` is always provided by `withApollo`
+    // The page query is in the cache: comments and followers are only shown once it has loaded
+    const data = cloneDeep(
+      client!.readQuery<ConversationPageQuery, ConversationPageQueryVariables>({ query, variables }),
+    )!;
     return [data, query, variables];
   }
 
-  onCommentAdded = comment => {
+  onCommentAdded = (comment: { id: string; fromAccount: { id: string } }) => {
     // Add comment to cache if not already fetched
     const [data, query, variables] = this.clonePageQueryCacheData();
     update(data, 'conversation.comments.nodes', comments => uniqBy([...comments, comment], 'id'));
     update(data, 'conversation.comments.totalCount', totalCount => totalCount + 1);
-    this.props.client.writeQuery({ query, variables, data });
+    this.props.client!.writeQuery<ConversationPageQuery, ConversationPageQueryVariables>({ query, variables, data });
 
     // Commenting subscribes the user, update Follow button to reflect that
     this.updateLoggedInUserFollowing(true);
@@ -198,24 +196,35 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
     this.onFollowChange(true, comment.fromAccount);
   };
 
-  updateLoggedInUserFollowing = isFollowing => {
+  updateLoggedInUserFollowing = (isFollowing: boolean) => {
     const query = isUserFollowingConversationQuery;
     const variables = { id: this.props.id };
-    const userFollowingData = cloneDeep(this.props.client.readQuery({ query, variables }));
+    const userFollowingData = cloneDeep(
+      this.props.client!.readQuery<IsUserFollowingConversationQuery, IsUserFollowingConversationQueryVariables>({
+        query,
+        variables,
+      }),
+    );
     if (userFollowingData && userFollowingData.loggedInAccount) {
       userFollowingData.loggedInAccount.isFollowingConversation = isFollowing;
-      this.props.client.writeQuery({ query, variables, data: userFollowingData });
+      this.props.client!.writeQuery<IsUserFollowingConversationQuery, IsUserFollowingConversationQueryVariables>({
+        query,
+        variables,
+        data: userFollowingData,
+      });
     }
   };
 
-  onCommentDeleted = comment => {
+  onCommentDeleted = (comment: { id: string }) => {
     const [data, query, variables] = this.clonePageQueryCacheData();
-    update(data, 'conversation.comments.nodes', comments => comments.filter(c => c.id !== comment.id));
+    update(data, 'conversation.comments.nodes', comments =>
+      comments.filter((c: { id: string }) => c.id !== comment.id),
+    );
     update(data, 'conversation.comments.totalCount', totalCount => totalCount - 1);
-    this.props.client.writeQuery({ query, variables, data });
+    this.props.client!.writeQuery<ConversationPageQuery, ConversationPageQueryVariables>({ query, variables, data });
   };
 
-  onFollowChange = (isFollowing, account) => {
+  onFollowChange = (isFollowing: boolean, account: { id: string }) => {
     const [data, query, variables] = this.clonePageQueryCacheData();
     const followersPath = 'conversation.followers.nodes';
     const followersCountPath = 'conversation.followers.totalCount';
@@ -223,8 +232,8 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
     if (!isFollowing) {
       // Remove user
       update(data, followersCountPath, count => count - 1);
-      update(data, followersPath, followers => followers.filter(c => c.id !== account.id));
-    } else if ((get(data, followersPath, []) as Array<{ id?: string }>).findIndex(c => c.id === account.id) === -1) {
+      update(data, followersPath, followers => followers.filter((c: { id: string }) => c.id !== account.id));
+    } else if (get(data, followersPath, []).findIndex(c => c.id === account.id) === -1) {
       // Add user (if not already there)
       update(data, followersCountPath, count => count + 1);
       update(data, followersPath, followers => {
@@ -235,27 +244,27 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
       return;
     }
 
-    this.props.client.writeQuery({ query, variables, data });
+    this.props.client!.writeQuery<ConversationPageQuery, ConversationPageQueryVariables>({ query, variables, data });
   };
 
   onConversationDeleted = () => {
     return this.props.router.push(`/${this.props.collectiveSlug}/conversations`);
   };
 
-  getSuggestedTags(collective) {
+  getSuggestedTags(collective: ConversationPageAccount | undefined) {
     const tagsStats = (collective && collective.conversationsTags) || null;
     return tagsStats && tagsStats.map(({ tag }) => tag);
   }
 
-  handleTagsChange = (options, setValue) => {
+  handleTagsChange = (options: Array<{ value: string }> | null, setValue: (value: string[]) => void) => {
     if (isEmpty(options)) {
       setValue([]);
     } else {
-      setValue(options.map(i => i.value));
+      setValue(options!.map(i => i.value));
     }
   };
 
-  handleSetClickedComment = value => {
+  handleSetClickedComment = (value: unknown) => {
     this.setState({ replyingToComment: value });
   };
 
@@ -271,9 +280,9 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
           return prev;
         }
 
-        const newValues = {};
+        const newValues: Partial<ConversationPageQuery> = {};
 
-        (newValues as Record<string, unknown>).conversation = {
+        newValues.conversation = {
           ...prev.conversation,
           comments: {
             ...fetchMoreResult.conversation.comments,
@@ -303,12 +312,16 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
     const conversation = data && data.conversation;
     const body = conversation && conversation.body;
     const conversationReactions = get(conversation, 'body.reactions', []);
-    const comments = get(conversation, 'comments.nodes', []) as Array<Record<string, unknown>>;
-    const totalCommentsCount = get(conversation, 'comments.totalCount', 0) as number;
-    const followers = get(conversation, 'followers') as { nodes?: unknown[]; totalCount?: number };
+    const comments = get(conversation, 'comments.nodes', []);
+    const totalCommentsCount = get(conversation, 'comments.totalCount', 0);
+    const followers = get(conversation, 'followers');
     const hasFollowers = followers && followers.nodes && followers.nodes.length > 0;
     const canEdit = LoggedInUser && body && LoggedInUser.canEditComment(body);
-    const canDelete = canEdit || (LoggedInUser && LoggedInUser.isAdminOfCollective(collective));
+    // The query doesn't select `parent.slug`, so admins of the parent of an event or project aren't recognized here
+    const canDelete =
+      canEdit ||
+      (LoggedInUser &&
+        LoggedInUser.isAdminOfCollective(collective as Parameters<LoggedInUser['isAdminOfCollective']>[0]));
     return (
       <Page collective={collective} {...this.getPageMetaData(collective, conversation)}>
         {data.loading ? (
@@ -416,7 +429,7 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
                               <FollowConversationButton
                                 conversationId={conversation.id}
                                 onChange={this.onFollowChange}
-                                isCompact={hasFollowers && followers.nodes.length > 2}
+                                isCompact={hasFollowers && followers.nodes!.length > 2}
                               />
                             </Box>
                           </Flex>
@@ -430,12 +443,18 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
                               canEdit={canEdit}
                               values={conversation}
                               mutation={editConversationMutation}
-                              prepareVariables={(value, draft) => ({
+                              prepareVariables={(value: object, draft: unknown) => ({
                                 ...value,
                                 tags: draft,
                               })}
                             >
-                              {({ isEditing, setValue }) => (
+                              {({
+                                isEditing,
+                                setValue,
+                              }: {
+                                isEditing: boolean;
+                                setValue: (value: string[]) => void;
+                              }) => (
                                 <React.Fragment>
                                   <H4 px={2} mb={2} fontWeight="normal">
                                     <FormattedMessage id="Tags" defaultMessage="Tags" />
@@ -443,7 +462,7 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
                                   {!isEditing ? (
                                     !isEmpty(conversation.tags) && (
                                       <Flex flexWrap="wrap" mx={2}>
-                                        {conversation.tags.map(tag => (
+                                        {conversation.tags!.map(tag => (
                                           <StyledTag key={tag} variant="rounded-right" mb="4px" mr="4px">
                                             {tag}
                                           </StyledTag>
@@ -455,7 +474,9 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
                                       <EditTags
                                         suggestedTags={this.getSuggestedTags(collective)}
                                         defaultValue={conversation.tags}
-                                        onChange={options => this.handleTagsChange(options, setValue)}
+                                        onChange={(options: Array<{ value: string }> | null) =>
+                                          this.handleTagsChange(options, setValue)
+                                        }
                                       />
                                     </Box>
                                   )}
@@ -479,15 +500,8 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
 
 const addConversationPageQuery = graphql<
   Omit<ConversationPageProps, 'router' | 'client'>,
-  {
-    loading?: boolean;
-    error?: unknown;
-    refetch?: (...args: unknown[]) => unknown;
-    fetchMore?: (options: unknown) => Promise<unknown>;
-    account?: Record<string, unknown>;
-    conversation?: ConversationPageProps['data']['conversation'];
-  },
-  { collectiveSlug?: string; id?: string },
+  ConversationPageQuery,
+  ConversationPageQueryVariables,
   { data?: ConversationPageProps['data'] }
 >(conversationPageQuery, {
   options: {

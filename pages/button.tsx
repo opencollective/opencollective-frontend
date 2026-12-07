@@ -1,4 +1,5 @@
 import React from 'react';
+import type { NextPageContext } from 'next';
 import styled, { createGlobalStyle } from 'styled-components';
 
 /**
@@ -40,7 +41,7 @@ const CollectButton = styled.div<{ color?: string; verb?: string }>`
 type ButtonPageProps = { color?: string; collectiveSlug?: string; verb?: string };
 
 class ButtonPage extends React.Component<ButtonPageProps> {
-  static getInitialProps({ query: { color, collectiveSlug, verb }, res }) {
+  static getInitialProps({ query: { color, collectiveSlug, verb }, res }: NextPageContext) {
     // Allow to be embedded as Iframe everywhere
     if (res) {
       res.removeHeader('X-Frame-Options');

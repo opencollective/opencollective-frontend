@@ -3,6 +3,8 @@ import { useQuery } from '@apollo/client';
 import dayjs from 'dayjs';
 import { ArrowRight } from 'lucide-react';
 import { useRouter } from 'next/router';
+import type { ParsedUrlQuery } from 'querystring';
+import type { IntlShape, MessageValue } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import roles from '../lib/constants/roles';
@@ -12,7 +14,7 @@ import { require2FAForAdmins } from '../lib/policies';
 import type { Context } from '@/lib/apollo-client';
 import { CollectiveType } from '@/lib/constants/collectives';
 import { canUseAsyncExports } from '@/lib/export-requests';
-import type { DashboardQuery } from '@/lib/graphql/types/v2/graphql';
+import type { DashboardQuery, DashboardQueryVariables } from '@/lib/graphql/types/v2/graphql';
 import type LoggedInUser from '@/lib/LoggedInUser';
 import { getDashboardMeRedirect, getDashboardRoute, getProfileCompletionRoute } from '@/lib/url-helpers';
 import { getWhitelabelProps } from '@/lib/whitelabel';
@@ -42,7 +44,12 @@ import Header from '@/components/Header';
 import I18nFormatters, { getI18nLink } from '@/components/I18nFormatters';
 import { SidebarInset, SidebarProvider } from '@/components/ui/Sidebar';
 
-const messages = defineMessages({
+const messages = defineMessages<{
+  readonly collectiveIsArchived: { readonly name: MessageValue };
+  readonly collectiveIsArchivedDescription: { readonly type: MessageValue };
+  readonly userIsArchived: Record<never, never>;
+  readonly userIsArchivedDescription: Record<never, never>;
+}>({
   collectiveIsArchived: {
     id: 'collective.isArchived',
     defaultMessage: '{name} has been archived.',
@@ -61,20 +68,32 @@ const messages = defineMessages({
   },
 });
 
-const getDefaultSectionForAccount = (account, loggedInUser) => {
+type DashboardPageAccount = NonNullable<DashboardQuery['account']> | typeof ROOT_PROFILE_ACCOUNT;
+
+const getDefaultSectionForAccount = (
+  account: DashboardPageAccount | null | undefined,
+  loggedInUser: LoggedInUser | null,
+) => {
   if (!account) {
     return null;
   } else if (account.type === 'ROOT') {
     return ROOT_SECTIONS.ALL_COLLECTIVES;
-  } else if (loggedInUser?.isAccountantOnly(account) && account.hasHosting) {
+  } else if (loggedInUser?.isAccountantOnly(account) && 'hasHosting' in account && account.hasHosting) {
     return ALL_SECTIONS.PAY_DISBURSEMENTS;
   } else {
     return ALL_SECTIONS.OVERVIEW;
   }
 };
 
-const getNotification = (intl, account): React.ComponentProps<typeof NotificationBar> => {
-  if (account?.platformSubscription?.isAccountOnHold) {
+const getNotification = (
+  intl: IntlShape,
+  account: DashboardPageAccount | null | undefined,
+): React.ComponentProps<typeof NotificationBar> | undefined => {
+  if (!account || account.type === 'ROOT') {
+    return;
+  }
+
+  if ('platformSubscription' in account && account.platformSubscription?.isAccountOnHold) {
     return {
       type: 'error',
       title: <FormattedMessage defaultMessage="Some features are currently unavailable" id="QDq3UK" />,
@@ -90,7 +109,8 @@ const getNotification = (intl, account): React.ComponentProps<typeof Notificatio
       ),
     };
   } else if (account?.isArchived) {
-    if (account.type === 'USER') {
+    // Never true for a v2 account (`INDIVIDUAL`): https://github.com/opencollective/opencollective/issues/9224
+    if ((account.type as string) === 'USER') {
       return {
         type: 'warning',
         title: intl.formatMessage(messages.userIsArchived),
@@ -106,7 +126,7 @@ const getNotification = (intl, account): React.ComponentProps<typeof Notificatio
       };
     }
   } else if (account?.type === CollectiveType.COLLECTIVE) {
-    if (!account?.host) {
+    if (!('host' in account) || !account.host) {
       return {
         type: 'error',
         inline: true,
@@ -127,7 +147,7 @@ const getNotification = (intl, account): React.ComponentProps<typeof Notificatio
         ),
       };
     }
-    if (account?.hostApplication?.status === 'PENDING') {
+    if ('hostApplication' in account && account.hostApplication?.status === 'PENDING') {
       return {
         type: 'info',
         inline: true,
@@ -186,11 +206,11 @@ const getNotification = (intl, account): React.ComponentProps<typeof Notificatio
  * If the user is not an admin of the host account, return the public profile URL instead
  */
 const getProfileUrl = (
-  loggedInUser: LoggedInUser,
-  contextAccount: DashboardQuery['account'],
+  loggedInUser: LoggedInUser | null,
+  contextAccount: DashboardPageAccount | null | undefined,
   account: { id?: string | number; slug?: string | null; type?: string | null; publicId?: string } | null | undefined,
 ) => {
-  if (!contextAccount) {
+  if (!contextAccount || contextAccount.type === 'ROOT') {
     return null;
   }
   const context =
@@ -216,20 +236,25 @@ const getProfileUrl = (
   return null;
 };
 
-function getBlocker(LoggedInUser, account, section) {
+function getBlocker(
+  LoggedInUser: LoggedInUser | null,
+  account: DashboardPageAccount | null | undefined,
+  section: string | null,
+) {
   if (!LoggedInUser) {
     return <FormattedMessage id="mustBeLoggedIn" defaultMessage="You must be logged in to see this page" />;
   } else if (!account) {
     return <FormattedMessage defaultMessage="This account doesn't exist" id="3ABdi3" />;
-  } else if (account.isIncognito) {
+  } else if ('isIncognito' in account && account.isIncognito) {
     return <FormattedMessage defaultMessage="You cannot edit this collective" id="ZonfjV" />;
-  } else if (account.type === 'ROOT' && LoggedInUser.isRoot) {
+  } else if (account.type === 'ROOT') {
+    // Only root users are given the `ROOT` profile
     return;
   }
 
   // Check permissions
   const isAdmin = LoggedInUser.isAdminOfCollective(account);
-  if (SECTIONS_ACCESSIBLE_TO_ACCOUNTANTS.includes(section)) {
+  if (SECTIONS_ACCESSIBLE_TO_ACCOUNTANTS.includes(section!)) {
     // The Exports section follows the export-request permissions (host admins and host accountants
     // included): those users generate exports that deep-link to this page.
     const canAccessExports = section === ALL_SECTIONS.EXPORTS && canUseAsyncExports(LoggedInUser, account);
@@ -241,7 +266,7 @@ function getBlocker(LoggedInUser, account, section) {
         />
       );
     }
-  } else if (SECTIONS_ACCESSIBLE_TO_COMMUNITY_MANAGERS.includes(section)) {
+  } else if (SECTIONS_ACCESSIBLE_TO_COMMUNITY_MANAGERS.includes(section!)) {
     if (!isAdmin && !LoggedInUser.hasRole(roles.COMMUNITY_MANAGER, account)) {
       return (
         <FormattedMessage
@@ -255,19 +280,19 @@ function getBlocker(LoggedInUser, account, section) {
   }
 }
 
-function getSingleParam(queryParam: string | string[]): string {
+function getSingleParam(queryParam: string | string[] | undefined): string | undefined {
   return Array.isArray(queryParam) ? queryParam[0] : queryParam;
 }
 
-function getAsArray(queryParam: string | string[]): string[] {
+function getAsArray(queryParam: string | string[] | undefined): (string | undefined)[] {
   return Array.isArray(queryParam) ? queryParam : [queryParam];
 }
 
-const parseQuery = query => {
+const parseQuery = (query: ParsedUrlQuery) => {
   return {
     slug: getSingleParam(query.slug),
     section: getSingleParam(query.section),
-    subpath: getAsArray(query.subpath)?.filter(Boolean),
+    subpath: getAsArray(query.subpath)?.filter((param): param is string => Boolean(param)),
   };
 };
 
@@ -302,8 +327,9 @@ const DashboardPage = () => {
   const activeSlug = slug || defaultSlug;
   const isRootProfile = activeSlug === ROOT_PROFILE_KEY;
 
-  const { data, loading, error } = useQuery(adminPanelQuery, {
-    variables: { slug: activeSlug },
+  const { data, loading, error } = useQuery<DashboardQuery, DashboardQueryVariables>(adminPanelQuery, {
+    // The query is skipped without a slug
+    variables: { slug: activeSlug as string },
     skip: !activeSlug || !LoggedInUser || isRootProfile || activeSlug === 'me',
   });
   const account = isRootProfile && isRootUser ? ROOT_PROFILE_ACCOUNT : data?.account;
@@ -340,7 +366,7 @@ const DashboardPage = () => {
   }, [account]);
 
   const notification = getNotification(intl, account);
-  const [expandedSection, setExpandedSection] = React.useState(null);
+  const [expandedSection, setExpandedSection] = React.useState<string | null>(null);
   // `me` is not an account: wait for the redirect to the user's slug instead of reporting a missing account
   const isRedirectingFromMe = activeSlug === 'me' && Boolean(LoggedInUser);
   const isLoading = loading || loadingLoggedInUser || isRedirectingFromMe;
@@ -390,14 +416,16 @@ const DashboardPage = () => {
           <DashboardSidebar isLoading={isLoading} />
           <SidebarInset className="min-w-0">
             <DashboardTopbar />
-            {Boolean(notification) && <NotificationBar {...notification} />}
+            {Boolean(notification) && <NotificationBar {...notification!} />}
             <div className="flex-1 px-3 md:px-6">
               <div
                 className="flex min-h-[600px] flex-1 flex-col justify-center gap-6 pt-6 pb-12 md:flex-row lg:gap-12 lg:pt-8"
                 data-cy="admin-panel-container"
               >
                 {LoggedInUser &&
-                require2FAForAdmins(account) &&
+                account?.type !== 'ROOT' &&
+                // The helper asks for more policy fields than the one it reads
+                require2FAForAdmins(account as Parameters<typeof require2FAForAdmins>[0]) &&
                 !LoggedInUser.hasTwoFactorAuth &&
                 selectedSection !== 'user-security' ? (
                   <TwoFactorAuthRequiredMessage className="lg:mt-16" />
@@ -406,7 +434,8 @@ const DashboardPage = () => {
                     <DashboardSection
                       section={selectedSection}
                       isLoading={isLoading}
-                      account={account}
+                      // The `ROOT` profile is passed here too, sections only read its slug
+                      account={account as DashboardQuery['account']}
                       subpath={subpath}
                     />
                   </div>

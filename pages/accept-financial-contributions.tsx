@@ -20,7 +20,7 @@ type AcceptFinancialContributionsPageProps = {
   hostSlug?: string;
   loadingLoggedInUser?: boolean;
   LoggedInUser?: Record<string, unknown>;
-  data?: {
+  data: {
     loading?: boolean;
     error?: unknown;
     Collective?: Record<string, unknown>;

@@ -1,10 +1,13 @@
 import React from 'react';
+import type { MutationFunction } from '@apollo/client';
 import { graphql } from '@apollo/client/react/hoc';
 import { get } from 'lodash-es';
+import type { NextPageContext } from 'next';
 import { withRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
 import { gql } from '../lib/graphql/helpers';
+import type { ConfirmOrderPageMutation, ConfirmOrderPageMutationVariables } from '../lib/graphql/types/v2/graphql';
 import { getStripe } from '../lib/stripe';
 
 import AuthenticatedPage from '../components/AuthenticatedPage';
@@ -16,15 +19,7 @@ import { withUser } from '../components/UserProvider';
 
 type ConfirmOrderPageProps = {
   id: number;
-  confirmOrder?: (options: unknown) => Promise<{
-    data?: {
-      confirmOrder?: {
-        stripeError?: unknown;
-        order?: { fromAccount?: { slug?: string } };
-        [key: string]: unknown;
-      };
-    };
-  }>;
+  confirmOrder: MutationFunction<ConfirmOrderPageMutation, ConfirmOrderPageMutationVariables>;
   loadingLoggedInUser?: boolean;
   LoggedInUser?: Record<string, unknown>;
   router: import('next/router').NextRouter;
@@ -33,16 +28,20 @@ type ConfirmOrderPageProps = {
 type ConfirmOrderPageState = {
   status: number | string;
   isRequestSent: boolean;
-  error: unknown;
-  showDashboardLinkForOrder: unknown;
+  error: string | null | undefined;
+  showDashboardLinkForOrder: ConfirmedOrder | null;
 };
 
+type ConfirmedOrder = ConfirmOrderPageMutation['confirmOrder']['order'];
+type ConfirmOrderStripeError = NonNullable<ConfirmOrderPageMutation['confirmOrder']['stripeError']>;
+
 class ConfirmOrderPage extends React.Component<ConfirmOrderPageProps, ConfirmOrderPageState> {
-  static getInitialProps({ query }) {
-    return { id: parseInt(query.id) };
+  static getInitialProps({ query }: NextPageContext) {
+    // A route parameter, always a single string
+    return { id: parseInt(query.id as string) };
   }
 
-  state = {
+  state: ConfirmOrderPageState = {
     status: ConfirmOrderPage.SUBMITTING,
     isRequestSent: false,
     error: null,
@@ -68,12 +67,14 @@ class ConfirmOrderPage extends React.Component<ConfirmOrderPageProps, ConfirmOrd
     try {
       this.setState({ isRequestSent: true });
       const res = await this.props.confirmOrder({ variables: { order: { legacyId: this.props.id } } });
-      const orderConfirmed = res.data.confirmOrder;
+      // The mutation rejects on errors, so it resolves with data
+      const orderConfirmed = res.data!.confirmOrder;
       if (orderConfirmed.stripeError) {
-        this.handleStripeError(orderConfirmed as never);
+        this.handleStripeError({ order: orderConfirmed.order, stripeError: orderConfirmed.stripeError });
       } else {
         this.props.router.replace(
-          `/dashboard/${orderConfirmed.order.fromAccount.slug}/payment-methods?successType=payment`,
+          // Contributions always have a contributor
+          `/dashboard/${orderConfirmed.order.fromAccount!.slug}/payment-methods?successType=payment`,
         );
       }
     } catch (e) {
@@ -82,7 +83,13 @@ class ConfirmOrderPage extends React.Component<ConfirmOrderPageProps, ConfirmOrd
     }
   }
 
-  handleStripeError = async ({ order, stripeError: { message, account, response } }) => {
+  handleStripeError = async ({
+    order,
+    stripeError: { message, account, response },
+  }: {
+    order: ConfirmedOrder;
+    stripeError: ConfirmOrderStripeError;
+  }) => {
     if (!response) {
       this.setState({ status: ConfirmOrderPage.ERROR, error: message });
       return;
@@ -128,7 +135,7 @@ class ConfirmOrderPage extends React.Component<ConfirmOrderPageProps, ConfirmOrd
               </MessageBox>
               {this.state.showDashboardLinkForOrder && (
                 <Link
-                  href={`/dashboard/${this.state.showDashboardLinkForOrder.fromAccount.slug}/outgoing-contributions?orderId=${this.state.showDashboardLinkForOrder.legacyId}`}
+                  href={`/dashboard/${this.state.showDashboardLinkForOrder.fromAccount!.slug}/outgoing-contributions?orderId=${this.state.showDashboardLinkForOrder.legacyId}`}
                   className="mt-4"
                 >
                   <Button>
@@ -167,9 +174,9 @@ const confirmOrderPageMutation = gql`
 
 const addConfirmOrderMutation = graphql<
   Omit<ConfirmOrderPageProps, 'router'>,
-  { confirmOrder?: ConfirmOrderPageProps['confirmOrder'] extends (...args: never[]) => Promise<infer T> ? T : never },
-  Record<string, unknown>,
-  { confirmOrder?: ConfirmOrderPageProps['confirmOrder'] }
+  ConfirmOrderPageMutation,
+  ConfirmOrderPageMutationVariables,
+  { confirmOrder: ConfirmOrderPageProps['confirmOrder'] }
 >(confirmOrderPageMutation, {
   name: 'confirmOrder',
 });
