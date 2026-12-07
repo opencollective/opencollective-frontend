@@ -74,7 +74,14 @@ class UserProvider extends React.Component<Props, State> {
 
     // Disable auto-login on SignIn page
     if (Router.pathname !== '/signin') {
-      await this.login();
+      try {
+        await this.login();
+      } catch (e) {
+        // The user closed the 2FA prompt: they simply stay logged out, `login` already stored the error in the state
+        if (get(e, 'cause.type') !== ERROR.TWO_FACTOR_AUTH_CANCELED) {
+          throw e;
+        }
+      }
     }
   }
 

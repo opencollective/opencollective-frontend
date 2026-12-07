@@ -3,6 +3,7 @@ import { Clock } from '@styled-icons/feather/Clock';
 import { MapPin } from '@styled-icons/feather/MapPin';
 import { FormattedDate, FormattedMessage, FormattedTime } from 'react-intl';
 
+import { getValidTimeZone } from '../../../lib/date-utils';
 import dayjs from '../../../lib/dayjs';
 
 import Container from '../../Container';
@@ -77,9 +78,9 @@ type HeroEventDetailsProps = {
 };
 
 class HeroEventDetails extends React.Component<HeroEventDetailsProps> {
-  isNotLocalTimeZone() {
-    if (this.props.collective.timezone) {
-      const eventTimezone = dayjs().tz(this.props.collective.timezone).format('Z');
+  isNotLocalTimeZone(timezone: string | undefined) {
+    if (timezone) {
+      const eventTimezone = dayjs().tz(timezone).format('Z');
       const browserTimezone = dayjs().tz(dayjs.tz.guess()).format('Z');
       return eventTimezone !== browserTimezone;
     }
@@ -96,14 +97,16 @@ class HeroEventDetails extends React.Component<HeroEventDetailsProps> {
 
   render() {
     const { collective, host, displayedConnectedAccount } = this.props;
-    const { startsAt, endsAt, timezone, location, parentCollective } = collective;
+    const { startsAt, endsAt, location, parentCollective } = collective;
+    // Some events have an invalid or missing timezone, which would make `Intl`/`dayjs` throw. Fallback on the viewer's timezone.
+    const timezone = getValidTimeZone(collective.timezone);
     const parentIsHost = host && collective.parentCollective?.id === host.id;
     return (
       <Fragment>
         {startsAt && (
           <HeroNote>
             <Clock size={16} />
-            {this.isNotLocalTimeZone() ? (
+            {this.isNotLocalTimeZone(timezone) ? (
               <Fragment>
                 <StyledTooltip
                   place="bottom"

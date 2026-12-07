@@ -1,6 +1,6 @@
 import { CollectiveCategory, OPENSOURCE_COLLECTIVE_ID } from '../../lib/constants/collectives';
 
-import { getCollectiveMainTag, shouldIndexAccountOnSearchEngines } from '../collective';
+import { getCollectiveMainTag, shouldIndexAccountOnSearchEngines, stripPlatformUrlFromSlug } from '../collective';
 
 const UNKNOWN_HOST_ID = 42;
 
@@ -35,5 +35,22 @@ describe('shouldIndexAccountOnSearchEngines', () => {
 
   it('never indexes individuals that are not hosts', () => {
     expect(shouldIndexAccountOnSearchEngines({ type: 'INDIVIDUAL', isHost: false })).toBe(false);
+  });
+});
+
+describe('stripPlatformUrlFromSlug', () => {
+  it('removes a typed or pasted opencollective.com prefix', () => {
+    expect(stripPlatformUrlFromSlug('opencollective.com/')).toBe('');
+    expect(stripPlatformUrlFromSlug('opencollective.com/my-collective')).toBe('my-collective');
+    expect(stripPlatformUrlFromSlug('https://opencollective.com/my-collective')).toBe('my-collective');
+    expect(stripPlatformUrlFromSlug('http://www.OpenCollective.com/my-collective')).toBe('my-collective');
+  });
+
+  it('leaves other values untouched', () => {
+    expect(stripPlatformUrlFromSlug('my-collective')).toBe('my-collective');
+    expect(stripPlatformUrlFromSlug('my-opencollective.com')).toBe('my-opencollective.com');
+    expect(stripPlatformUrlFromSlug('opencollective.com')).toBe('opencollective.com');
+    expect(stripPlatformUrlFromSlug('opencollective.community')).toBe('opencollective.community');
+    expect(stripPlatformUrlFromSlug('')).toBe('');
   });
 });

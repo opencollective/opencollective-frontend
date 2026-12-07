@@ -88,6 +88,18 @@ export const hostIsTaxDeductibleInTheUs = (host): boolean => {
   return get(host, 'settings.taxDeductibleDonations');
 };
 
+/**
+ * Slug fields show `opencollective.com/` as a prefix, so users sometimes type it again or paste a full profile URL.
+ * Removes that prefix to keep only the slug.
+ */
+export const stripPlatformUrlFromSlug = (value: string): string => {
+  if (typeof value !== 'string') {
+    return value;
+  }
+
+  return value.replace(/^\s*(https?:\/\/)?(www\.)?opencollective\.com\//i, '');
+};
+
 export const suggestSlug = (value: string): string => {
   const slugOptions = {
     replacement: '-',
@@ -234,6 +246,13 @@ export const hasAccountMoneyManagement = (account): boolean => {
     return account.isHost;
   }
 };
+
+/**
+ * Returns true if the account type can apply to a fiscal host (mirrors the `applyToHost` mutation check in the API).
+ * Works with GQLV1 (Collectives) & GQLV2 (Accounts).
+ */
+export const canApplyToFiscalHost = (account): boolean =>
+  ([CollectiveType.COLLECTIVE, CollectiveType.FUND] as string[]).includes(account?.type);
 
 /* Returns true if the account is an individual. Works with GQLV1 (Collectives) & GQLV2 (Accounts) */
 export const isIndividualAccount = (account): boolean => ['USER', 'INDIVIDUAL'].includes(account.type);

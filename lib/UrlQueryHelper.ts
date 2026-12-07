@@ -196,7 +196,8 @@ export default class UrlQueryHelper {
       const targetKey = isAlias ? param.on : key;
       const fieldType = this.config[targetKey].type;
       const encoder = UrlQueryHelper.Encoders[fieldType];
-      const encodedValue = encoder ? encoder(value) : value;
+      // Empty values (e.g. a cleared quantity input) have nothing to encode: callers drop them with `omitBy(isNil)`
+      const encodedValue = encoder && !isNil(value) ? encoder(value) : value;
 
       // If it's an aliased field, set the value on the referenced field
       result[targetKey] = encodedValue;

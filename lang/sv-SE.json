@@ -2449,6 +2449,8 @@
   "HostApplication.rules.smallCommunity": "Your project shows a small community or limited usage so far. Tell us about your contributors and users in your application message.",
   "HostApplication.rules.thinApplication": "Please tell us more about your project below: we need enough information to determine whether it is a good fit.",
   "HostApplication.rules.unverifiedRepository": "We couldn't fetch information about this repository automatically. Our team will review it manually.",
+  "HostApplication.UnsupportedAccountType.Description": "{type, select, ORGANIZATION {Organizations} USER {Individual accounts} INDIVIDUAL {Individual accounts} EVENT {Events} PROJECT {Projects} other {This type of account}} cannot apply to a Fiscal Host. Events and Projects use the Fiscal Host of their parent Collective.",
+  "HostApplication.UnsupportedAccountType.Title": "Only Collectives and Funds can apply to a Fiscal Host",
   "HostApplication.yourInitiativeIsNearlyThere.description": "Vi kommer att granska den och meddela dig via e-post om vi behöver dig under processen. {lineBreak}{lineBreak} Under tiden kan du använda dessa användbara länkar.",
   "HostApplications.Applications": "Applications",
   "HostContextFilter.Hosted": "Hosted",

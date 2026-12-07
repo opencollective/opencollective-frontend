@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { clsx } from 'clsx';
 import { isNil } from 'lodash-es';
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { FormattedMessage } from 'react-intl';
 
 import type { Amount, Currency, TimeSeriesAmount } from '../../../../lib/graphql/types/v2/graphql';
@@ -15,7 +16,7 @@ import { Badge } from '../../../ui/Badge';
 import { Skeleton } from '../../../ui/Skeleton';
 import { Tabs, TabsList, TabsTrigger } from '../../../ui/Tabs';
 
-import ComparisonChart from './ComparisonChart';
+const ComparisonChart = dynamic(() => import('./ComparisonChart'), { ssr: false });
 
 export function getPercentageDifference(current: number, previous?: number) {
   if (isNil(previous)) {

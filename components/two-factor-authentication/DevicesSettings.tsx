@@ -22,7 +22,7 @@ const I18nMessages = defineMessages({
   },
 });
 
-const createWebAuthnRegistrationOptionsMutation = gql`
+export const createWebAuthnRegistrationOptionsMutation = gql`
   mutation CreateWebAuthnRegistrationOptions($account: AccountReferenceInput!) {
     createWebAuthnRegistrationOptions(account: $account)
   }
@@ -63,16 +63,27 @@ export function DevicesSettings(props: DevicesSettingsProps) {
 
   const [addWebauthnDevice] = useMutation(addTwoFactorAuthToIndividualMutation);
 
-  const startWebauthnDeviceRegistration = React.useCallback(async () => {
-    const response = await createPublicKeyRequestOptions({
-      variables: {
-        account: {
-          id: props.individual.id,
-        },
-      },
-    });
+  // The API only keeps the challenge of the latest registration options: starting a second registration while one is
+  // pending (e.g. double click) makes the first one fail, so we only allow one at a time.
+  const isRegisteringRef = React.useRef(false);
+  const [isRegistering, setIsRegistering] = React.useState(false);
 
+  const startWebauthnDeviceRegistration = React.useCallback(async () => {
+    if (isRegisteringRef.current) {
+      return;
+    }
+
+    isRegisteringRef.current = true;
+    setIsRegistering(true);
     try {
+      const response = await createPublicKeyRequestOptions({
+        variables: {
+          account: {
+            id: props.individual.id,
+          },
+        },
+      });
+
       const registration = await webauthn.startRegistration({
         optionsJSON: response.data.createWebAuthnRegistrationOptions,
       });
@@ -97,6 +108,9 @@ export function DevicesSettings(props: DevicesSettingsProps) {
       });
     } catch (e) {
       toast({ variant: 'error', message: (e as Error).message });
+    } finally {
+      isRegisteringRef.current = false;
+      setIsRegistering(false);
     }
   }, [props.individual.id, intl]);
 
@@ -120,7 +134,12 @@ export function DevicesSettings(props: DevicesSettingsProps) {
           );
         })}
       </div>
-      <Button onClick={startWebauthnDeviceRegistration} variant="outline" className="mt-3 mb-2 w-full">
+      <Button
+        onClick={startWebauthnDeviceRegistration}
+        loading={isRegistering}
+        variant="outline"
+        className="mt-3 mb-2 w-full"
+      >
         <Plus size="14px" />
         <FormattedMessage defaultMessage="Add device" id="kFWJpj" />
       </Button>

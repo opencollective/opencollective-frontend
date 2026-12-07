@@ -89,7 +89,14 @@ class PayWithPaypalButton extends Component<PayWithPaypalButtonProps, { isLoadin
     }
   }
 
+  componentWillUnmount() {
+    this.isUnmounted = true;
+  }
+
   paypalTarget: any;
+  isUnmounted = false;
+  /** Incremented on each `initialize` call, to drop the ones that were superseded while loading the SDK */
+  lastInitializationId = 0;
   static defaultStyle = {
     color: 'blue',
     tagline: false,
@@ -103,6 +110,7 @@ class PayWithPaypalButton extends Component<PayWithPaypalButtonProps, { isLoadin
   };
 
   async initialize() {
+    const initializationId = ++this.lastInitializationId;
     if (!this.state.isLoading) {
       this.setState({ isLoading: true });
     }
@@ -121,6 +129,14 @@ class PayWithPaypalButton extends Component<PayWithPaypalButtonProps, { isLoadin
     const clientId = host.paypalClientId;
     const intent = isRecurring ? 'subscription' : 'authorize';
     const paypal = await getPaypal({ clientId, currency, intent });
+
+    // The SDK loads asynchronously: the component may have been unmounted (e.g. the user changed step) or
+    // re-initialized in the meantime. Rendering into a missing container throws "Expected element to be passed
+    // to render iframe" (OC-FRONTEND-G4M).
+    if (this.isUnmounted || initializationId !== this.lastInitializationId || !this.paypalTarget.current) {
+      return;
+    }
+
     const options = this.getOptions();
     paypal.Buttons(options).render(this.paypalTarget.current);
     this.setState({ isLoading: false });

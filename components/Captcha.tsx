@@ -104,14 +104,15 @@ const Captcha = React.forwardRef<HCaptcha, CaptchaProps>(
     const handleTurnstileError = err => {
       // Failed challenges, clock problems and timeouts come from the visitor, and Turnstile retries them
       // on its own every few seconds: reporting them floods Sentry (see OC-FRONTEND-KZH, OC-FRONTEND-JBF).
+      // A script blocked by an ad blocker or a firewall is the visitor's setup too (see OC-FRONTEND-JBV).
       const code = getTurnstileErrorCode(err);
       if (isVisitorSideTurnstileError(err)) {
-        Sentry.addBreadcrumb({ category: 'captcha', level: 'warning', message: `Turnstile error ${code}` });
+        Sentry.addBreadcrumb({ category: 'captcha', level: 'warning', message: `Turnstile error ${code ?? err}` });
         return;
       }
 
       if (!code) {
-        handleError(err); // e.g. the Turnstile script failed to load
+        handleError(err); // e.g. `turnstile.render` threw
       } else if (!reportedTurnstileErrorCodes.current.has(code)) {
         // Turnstile passes a bare code: wrap it so the event is readable, and report each code once per widget
         reportedTurnstileErrorCodes.current.add(code);

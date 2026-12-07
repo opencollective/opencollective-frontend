@@ -11,6 +11,7 @@ import { Flex } from '../../Grid';
 import { getI18nLink } from '../../I18nFormatters';
 import Loading from '../../Loading';
 import MessageBox from '../../MessageBox';
+import MessageBoxGraphqlError from '../../MessageBoxGraphqlError';
 import { PasswordInput } from '../../PasswordInput';
 import { PasswordStrengthBar } from '../../PasswordStrengthBar';
 import StyledInput from '../../StyledInput';
@@ -31,7 +32,7 @@ type UserSecurityProps = {
   };
   login?: (token: string) => Promise<unknown>;
   refetchLoggedInUser?: () => Promise<unknown>;
-  data?: { individual?: unknown; loading?: boolean };
+  data?: { individual?: unknown; loading?: boolean; error?: unknown };
   slug?: string;
 };
 
@@ -262,7 +263,12 @@ class UserSecurity extends React.Component<UserSecurityProps, UserSecurityState>
         <H3 id="two-factor-auth" fontSize="18px" fontWeight="700" mb={3}>
           <FormattedMessage id="TwoFactorAuth" defaultMessage="Two-factor authentication" />
         </H3>
-        <TwoFactorAuthenticationSettings individual={account} userTwoFactorAuthenticationMethods={twoFactorMethods} />
+        {account ? (
+          <TwoFactorAuthenticationSettings individual={account} userTwoFactorAuthenticationMethods={twoFactorMethods} />
+        ) : (
+          // The query can fail (e.g. network or server error): there is no account to configure 2FA for
+          Boolean(data.error) && <MessageBoxGraphqlError error={data.error} />
+        )}
       </Flex>
     );
   }
