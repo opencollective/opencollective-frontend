@@ -67,8 +67,8 @@ type ContributeState = {
   showTicketsAdmin: boolean;
   isSaving: boolean;
   isSavingTickets: boolean;
-  draggingId: number | string;
-  draggingTicketId: number | string;
+  draggingId: number | string | null;
+  draggingTicketId: number | string | null;
   error?: unknown;
 };
 

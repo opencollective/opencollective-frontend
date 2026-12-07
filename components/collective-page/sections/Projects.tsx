@@ -1,5 +1,6 @@
 import React from 'react';
 import { gql, useMutation, useQuery } from '@apollo/client';
+import type { UniqueIdentifier } from '@dnd-kit/core';
 import { get, isEmpty } from 'lodash-es';
 import dynamic from 'next/dynamic';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -85,7 +86,7 @@ export default function Projects(props: ProjectsProps) {
   const hasProjectsSection = (props.projects.length >= 0 && collective.isActive) || isAdmin;
 
   const [searchTerm, setSearchTerm] = React.useState('');
-  const [draggingId, setDraggingId] = React.useState<number | null>(null);
+  const [draggingId, setDraggingId] = React.useState<UniqueIdentifier | null>(null);
   const [showProjectsAdmin, setShowProjectsAdmin] = React.useState(false);
   const [error, setError] = React.useState<Error | null>(null);
 
@@ -146,7 +147,7 @@ export default function Projects(props: ProjectsProps) {
   }, [sortedCollectiveProjects, collective]);
 
   const onProjectsReorder = React.useCallback(
-    async (cards: Array<{ key: number }>) => {
+    async (cards: Array<{ key: UniqueIdentifier }>) => {
       const cardKeys = cards.map(c => c.key);
 
       setError(null);

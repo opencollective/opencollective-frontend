@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { truncate } from 'lodash-es';
+import type { IntlShape } from 'react-intl';
 import { FormattedMessage } from 'react-intl';
 import styled, { css } from 'styled-components';
 
@@ -60,8 +61,35 @@ const PublicMessageEditButton = styled.button`
   background: transparent;
 `;
 
+export type CardContributor = React.ComponentProps<typeof ContributorAvatar>['contributor'] & {
+  collectiveId?: number;
+  description?: string;
+  publicMessage?: string;
+  hasPublicProfile?: boolean;
+  isAdmin?: boolean;
+  isCore?: boolean;
+  isBacker?: boolean;
+  totalAmountDonated: number;
+  roles: string[];
+};
+
+type ContributorCardProps = Omit<React.ComponentProps<typeof StyledCard>, 'width' | 'height'> & {
+  /** Injected by `injectIntl` */
+  intl: IntlShape;
+  width?: number;
+  height?: number | string;
+  contributor: CardContributor;
+  currency?: string;
+  /** Whether the contributor is the logged in user, who can then edit their public message */
+  isLoggedUser?: boolean;
+  /** The collective the contributor contributed to */
+  collectiveId: number;
+  collectiveSlug?: string;
+  hideTotalAmountDonated?: boolean;
+};
+
 /** Returns the main role for contributor */
-const getMainContributorRole = contributor => {
+const getMainContributorRole = (contributor: CardContributor) => {
   // Order of the if / else if makes the priority to decide which role we want to
   // show first. The priority order should be:
   // ADMIN > MEMBER > CONTRIBUTOR > BACKER > *
@@ -104,12 +132,12 @@ const ContributorCard = ({
   collectiveSlug = undefined,
   hideTotalAmountDonated = false,
   ...props
-}) => {
+}: ContributorCardProps) => {
   const { collectiveId: fromCollectiveId, publicMessage, description } = contributor;
   const truncatedPublicMessage = publicMessage && truncate(publicMessage, { length: 50 });
   const truncatedDescription = description && truncate(description, { length: 30 });
   const [showEditMessagePopup, setShowEditMessagePopup] = useState(false);
-  const mainContainerRef = useRef(undefined);
+  const mainContainerRef = useRef<HTMLDivElement>(null);
   return (
     <MainContainer width={width} height={height} {...props} ref={mainContainerRef}>
       <CollectiveLogoContainer>
@@ -169,7 +197,8 @@ const ContributorCard = ({
           message={publicMessage}
           onClose={() => setShowEditMessagePopup(false)}
           intl={intl}
-          fromCollectiveId={fromCollectiveId}
+          // Only contributors with a profile can be the logged in user
+          fromCollectiveId={fromCollectiveId!}
           collectiveId={collectiveId}
           collectiveSlug={collectiveSlug}
         />

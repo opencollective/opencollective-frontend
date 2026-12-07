@@ -1,4 +1,5 @@
 import React from 'react';
+import type { IntlShape } from 'react-intl';
 import { defineMessages, FormattedMessage } from 'react-intl';
 import styled, { css } from 'styled-components';
 
@@ -57,7 +58,7 @@ const CoverImage = styled.div<{ image?: string; isDisabled?: boolean; contributi
     const primary = props.theme.colors.primary;
     const radial = `radial-gradient(circle, ${primary[300]} 0%, ${primary[800]} 100%), `;
     const image = props.image ? `url(${props.image}), ` : '';
-    const applyGrayscale = (isDisabled, contributionType) => {
+    const applyGrayscale = (isDisabled?: boolean, contributionType?: string) => {
       if (isDisabled) {
         return 'filter: grayscale(0.75);';
       } else if (contributionType === ContributionTypes.EVENT_PASSED) {
@@ -148,7 +149,7 @@ const I18nContributionType = defineMessages({
   },
 });
 
-const getContributeCTA = type => {
+const getContributeCTA = (type: string) => {
   switch (type) {
     case ContributionTypes.TICKET:
       return <FormattedMessage id="ContributeCard.BtnEvent" defaultMessage="RSVP" />;
@@ -164,7 +165,7 @@ const getContributeCTA = type => {
   }
 };
 
-const getFooterHeading = type => {
+const getFooterHeading = (type: string) => {
   switch (type) {
     case ContributionTypes.TICKET:
     case ContributionTypes.EVENT_PARTICIPATE:
@@ -176,7 +177,7 @@ const getFooterHeading = type => {
   }
 };
 
-const getFooterMessage = type => {
+const getFooterMessage = (type: string) => {
   switch (type) {
     case ContributionTypes.TICKET:
     case ContributionTypes.EVENT_PARTICIPATE:
@@ -188,7 +189,7 @@ const getFooterMessage = type => {
   }
 };
 
-const getCTAButtonStyle = type => {
+const getCTAButtonStyle = (type: string) => {
   if (type === ContributionTypes.TICKET) {
     return 'secondary';
   } else if (type === ContributionTypes.EVENT_PASSED) {
@@ -197,6 +198,36 @@ const getCTAButtonStyle = type => {
     return 'primary';
   }
 };
+
+export type CardContributors = Array<
+  React.ComponentProps<typeof ContributorAvatar>['contributor'] & { id: number | string }
+>;
+
+type ContributeCardProps = Omit<React.HTMLAttributes<HTMLDivElement>, 'title' | 'children'> & {
+  title: React.ReactNode;
+  /** One of `ContributionTypes` */
+  type: string;
+  route: string;
+  buttonText?: React.ReactNode;
+  children?: React.ReactNode;
+  contributors?: CardContributors;
+  /** Contributors counts */
+  stats?: { all?: number };
+  hideContributors?: boolean;
+  /** URL of the cover image */
+  image?: string;
+  disableCTA?: boolean;
+  hideCTA?: boolean;
+  onClickEdit?: () => void;
+  /** Required with `onClickEdit` */
+  tier?: { type?: string };
+  isPreview?: boolean;
+  /** Explains why the call to action is hidden or disabled */
+  missingCTAMsg?: React.ReactNode;
+};
+
+/** The card props that can be overridden by the specialized cards */
+export type ContributeCardOverrides = Partial<ContributeCardProps>;
 
 /**
  * A contribute card with a "Contribute" call to action
@@ -219,7 +250,7 @@ const ContributeCard = ({
   isPreview,
   missingCTAMsg,
   ...props
-}) => {
+}: ContributeCardProps & { intl: IntlShape }) => {
   const totalContributors = (stats && stats.all) || (contributors && contributors.length) || 0;
 
   if (isPreview) {
@@ -321,7 +352,7 @@ const ContributeCard = ({
                 <FormattedMessage
                   defaultMessage="Edit {type, select, TICKET {Ticket} other {Tier}}"
                   id="/CCt2w"
-                  values={{ type: tier.type }}
+                  values={{ type: tier?.type }}
                 />
               </StyledButton>
             </Box>

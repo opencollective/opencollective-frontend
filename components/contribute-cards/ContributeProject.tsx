@@ -7,12 +7,26 @@ import { getCollectivePageRoute } from '../../lib/url-helpers';
 import Link from '../Link';
 import StyledLink from '../StyledLink';
 
+import type { CardContributors, ContributeCardOverrides } from './Contribute';
 import Contribute from './Contribute';
+
+type ContributeProjectProps = ContributeCardOverrides & {
+  collective: NonNullable<Parameters<typeof getCollectivePageRoute>[0]>;
+  project: {
+    slug: string;
+    name: string;
+    description?: string;
+    isArchived?: boolean;
+    backgroundImageUrl?: string;
+    contributors?: CardContributors;
+    stats?: { backers?: { all?: number } };
+  };
+};
 
 /**
  * A contribute card specialized to display a Project.
  */
-const ContributeProject = ({ collective, project, ...props }) => {
+const ContributeProject = ({ collective, project, ...props }: ContributeProjectProps) => {
   const description = truncate(project.description, { length: 100 });
   return (
     <Contribute

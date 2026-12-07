@@ -28,16 +28,22 @@ const Translations = defineMessages({
   },
 });
 
+type FilterableContributor = {
+  isCore?: boolean;
+  isAdmin?: boolean;
+  isBacker?: boolean;
+};
+
 /**
  * For a given list of contributors, returns all the filters that can be applied
  * to the list.
  */
-export const getContributorsFilters = contributors => {
-  const filters = new Set([CONTRIBUTOR_FILTERS.ALL]);
+export const getContributorsFilters = (contributors: FilterableContributor[]) => {
+  const filters = new Set<ContributorsFilter>([CONTRIBUTOR_FILTERS.ALL]);
 
   // Helper to add a filter, returns true if the filters list is full because there's
   // no need to traverse the entire list if we already registered all the types
-  const addFilter = filter => {
+  const addFilter = (filter: ContributorsFilter) => {
     filters.add(filter);
     return filters.size === FILTERS_LIST.length;
   };
@@ -67,7 +73,7 @@ export const getContributorsFilters = contributors => {
  * Please ensure you memoize this one properly is the cost can be pretty depending
  * on the number of contributors.
  */
-export const filterContributors = (contributors, filter) => {
+export const filterContributors = <T extends FilterableContributor>(contributors: T[], filter: ContributorsFilter) => {
   if (!contributors) {
     return [];
   }
