@@ -171,7 +171,7 @@ const REWRITES: Rewrite[] = [
     destination: '/transactions',
   },
   {
-    source: '/:parentCollectiveSlug/:type(events|projects)/:collectiveSlug/expenses/new',
+    source: '/:parentCollectiveSlug/:collectiveType(events|projects)/:collectiveSlug/expenses/new',
     destination: '/create-expense',
   },
   {
@@ -179,7 +179,7 @@ const REWRITES: Rewrite[] = [
     destination: '/create-expense',
   },
   {
-    source: '/:parentCollectiveSlug/:type(events|projects)/:collectiveSlug/grants/new',
+    source: '/:parentCollectiveSlug/:collectiveType(events|projects)/:collectiveSlug/grants/new',
     destination: '/create-grant',
   },
   {

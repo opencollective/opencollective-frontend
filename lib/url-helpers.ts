@@ -275,7 +275,7 @@ const getParentFromQuery = (query): { parentSlug?: string; type?: string } => {
   if (query.parentCollectiveSlug) {
     return {
       parentSlug: getFirstQueryValue(query.parentCollectiveSlug),
-      type: getFirstQueryValue(query.collectiveType || query.type),
+      type: getFirstQueryValue(query.collectiveType),
     };
   } else if (query.eventSlug && query.collectiveSlug && ['events', 'projects'].includes(query.verb)) {
     return { parentSlug: getFirstQueryValue(query.collectiveSlug), type: query.verb };
@@ -304,6 +304,16 @@ export const isNestedUnderWrongParent = (query, account): boolean => {
   );
 };
 
+/**
+ * Returns the query string of a URL (without the leading `?`, minus `parentCollectiveSlug` so that a
+ * stray `?parentCollectiveSlug=` can't make a redirect loop) and its hash (with the leading `#`).
+ */
+const getSearchAndHashWithoutParent = (url = ''): { search: string; hash: string } => {
+  const { searchParams, hash } = new URL(url, 'http://localhost');
+  searchParams.delete('parentCollectiveSlug');
+  return { search: searchParams.toString(), hash };
+};
+
 /** Route params that nest an account under its parent, never part of the redirect's query string */
 const NESTED_ROUTE_PARAMS = ['parentCollectiveSlug', 'collectiveType', 'collectiveSlug', 'eventSlug'];
 
@@ -311,7 +321,8 @@ const NESTED_ROUTE_PARAMS = ['parentCollectiveSlug', 'collectiveType', 'collecti
  * Server-side counterpart of `addParentToURLIfMissing`: returns a (temporary) redirect to `${accountRoute}${subPath}`
  * when the URL nests the account under the wrong parent.
  *
- * @param query `context.query`, which mixes the route params (from the rewrite) with the actual query string
+ * @param query `context.query`, which mixes the route params (from the rewrite) with the actual query string. Note that
+ * `context.resolvedUrl` can't be used instead: on client-side navigations, it also contains the route params.
  * @param routeParams the page's own route params, removed from the query string along with `NESTED_ROUTE_PARAMS`
  */
 export const getWrongParentRedirect = (
@@ -320,12 +331,8 @@ export const getWrongParentRedirect = (
   subPath = '',
   routeParams: string[] = [],
 ): { destination: string; permanent: false } | null => {
-  if (!isNestedUnderWrongParent(query, account)) {
-    return null;
-  }
-
   const accountRoute = getCollectivePageRoute(account);
-  if (!accountRoute) {
+  if (!accountRoute || !isNestedUnderWrongParent(query, account)) {
     return null;
   }
 
@@ -339,24 +346,6 @@ export const getWrongParentRedirect = (
   return { destination: search ? `${pathname}?${search}` : pathname, permanent: false };
 };
 
-/**
- * Splits a URL into its query string (without the leading `?`, minus `parentCollectiveSlug` so that a
- * stray `?parentCollectiveSlug=` can't make a redirect loop) and its hash (with the leading `#`).
- */
-const getSearchAndHashWithoutParent = (url: string): { search: string; hash: string } => {
-  const hashIndex = url.indexOf('#');
-  const hash = hashIndex === -1 ? '' : url.slice(hashIndex);
-  const urlWithoutHash = hashIndex === -1 ? url : url.slice(0, hashIndex);
-  const queryIndex = urlWithoutHash.indexOf('?');
-  if (queryIndex === -1) {
-    return { search: '', hash };
-  }
-
-  const searchParams = new URLSearchParams(urlWithoutHash.slice(queryIndex + 1));
-  searchParams.delete('parentCollectiveSlug');
-  return { search: searchParams.toString(), hash };
-};
-
 export const addParentToURLIfMissing = (router, account, url = '', queryParams = undefined, options = {}) => {
   const accountRoute = getCollectivePageRoute(account);
   if (!accountRoute) {
@@ -366,8 +355,7 @@ export const addParentToURLIfMissing = (router, account, url = '', queryParams =
   const isWrongParent = isNestedUnderWrongParent(router.query, account);
   const isMissingParent =
     [CollectiveType.EVENT, CollectiveType.PROJECT].includes(account?.type) &&
-    !router.query.parentCollectiveSlug &&
-    !(router.query.eventSlug && router.query.collectiveSlug);
+    !getParentFromQuery(router.query).parentSlug;
 
   if (!isWrongParent && !isMissingParent) {
     return;
@@ -376,16 +364,14 @@ export const addParentToURLIfMissing = (router, account, url = '', queryParams =
   const cleanUrl = url.split('?')[0];
   const prefix = options?.['prefix'] || '';
   const pathname = `${prefix}${accountRoute}${cleanUrl}`;
-  const { search, hash } = getSearchAndHashWithoutParent(router.asPath || '');
+  const { search, hash } = getSearchAndHashWithoutParent(router.asPath);
   const target = isUndefined(queryParams)
     ? `${pathname}${search ? `?${search}` : ''}${hash}`
     : { pathname, query: queryParams, hash };
-  if (isWrongParent) {
-    // Full navigation, so that the page's query (and data) match the corrected URL
-    router.replace(target);
-  } else {
-    router.push(target, undefined, { shallow: true });
-  }
+
+  // Replace rather than push, so that "Back" doesn't return to the URL that triggers this again. A wrong parent needs
+  // a full navigation so that the page's query (and data) match the corrected URL.
+  router.replace(target, undefined, { shallow: !isWrongParent });
 };
 
 export const isRelativeHref = href => {

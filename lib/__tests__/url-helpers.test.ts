@@ -104,7 +104,9 @@ describe('isNestedUnderWrongParent', () => {
     expect(isNestedUnderWrongParent({ parentCollectiveSlug: 'babel', collectiveType: 'projects' }, project)).toBe(
       false,
     );
-    expect(isNestedUnderWrongParent({ parentCollectiveSlug: 'Babel', type: 'projects' }, project)).toBe(false);
+    expect(isNestedUnderWrongParent({ parentCollectiveSlug: 'Babel', collectiveType: 'projects' }, project)).toBe(
+      false,
+    );
   });
 
   it('rejects a wrong parent', () => {
@@ -165,7 +167,13 @@ describe('addParentToURLIfMissing', () => {
       '/opensource/projects/docs/expenses?searchTerm=why?&status=APPROVED',
     );
     addParentToURLIfMissing(router, project, '/expenses');
-    expect(router.replace).toHaveBeenCalledWith('/babel/projects/docs/expenses?searchTerm=why%3F&status=APPROVED');
+    expect(router.replace).toHaveBeenCalledWith(
+      '/babel/projects/docs/expenses?searchTerm=why%3F&status=APPROVED',
+      undefined,
+      {
+        shallow: false,
+      },
+    );
     expect(router.push).not.toHaveBeenCalled();
   });
 
@@ -175,7 +183,9 @@ describe('addParentToURLIfMissing', () => {
       '/opensource/projects/docs/expenses?status=APPROVED#history',
     );
     addParentToURLIfMissing(router, project, '/expenses');
-    expect(router.replace).toHaveBeenCalledWith('/babel/projects/docs/expenses?status=APPROVED#history');
+    expect(router.replace).toHaveBeenCalledWith('/babel/projects/docs/expenses?status=APPROVED#history', undefined, {
+      shallow: false,
+    });
   });
 
   it('keeps the hash with explicit query params', () => {
@@ -184,11 +194,15 @@ describe('addParentToURLIfMissing', () => {
       '/x/events/docs/order/12#top',
     );
     addParentToURLIfMissing(router, project, '/contribute/tier-12/checkout', { foo: 'bar' });
-    expect(router.replace).toHaveBeenCalledWith({
-      pathname: '/babel/projects/docs/contribute/tier-12/checkout',
-      query: { foo: 'bar' },
-      hash: '#top',
-    });
+    expect(router.replace).toHaveBeenCalledWith(
+      {
+        pathname: '/babel/projects/docs/contribute/tier-12/checkout',
+        query: { foo: 'bar' },
+        hash: '#top',
+      },
+      undefined,
+      { shallow: false },
+    );
   });
 
   it('sends non-nested accounts to their top-level URL', () => {
@@ -197,7 +211,7 @@ describe('addParentToURLIfMissing', () => {
       '/opensource/projects/stf/transactions',
     );
     addParentToURLIfMissing(router, { slug: 'stf', type: 'ORGANIZATION' }, '/transactions');
-    expect(router.replace).toHaveBeenCalledWith('/stf/transactions');
+    expect(router.replace).toHaveBeenCalledWith('/stf/transactions', undefined, { shallow: false });
   });
 
   it('drops a `parentCollectiveSlug` query param so the redirect cannot loop', () => {
@@ -206,13 +220,14 @@ describe('addParentToURLIfMissing', () => {
       '/stf/transactions?parentCollectiveSlug=x',
     );
     addParentToURLIfMissing(router, { slug: 'stf', type: 'ORGANIZATION' }, '/transactions');
-    expect(router.replace).toHaveBeenCalledWith('/stf/transactions');
+    expect(router.replace).toHaveBeenCalledWith('/stf/transactions', undefined, { shallow: false });
   });
 
-  it('adds a missing parent with a shallow push, without leaking route params', () => {
+  it('adds a missing parent with a shallow replace, without leaking route params', () => {
     const router = mockRouter({ collectiveSlug: 'docs', OrderId: '5' }, '/docs/contributions/5?foo=bar');
     addParentToURLIfMissing(router, project, '/contributions/5');
-    expect(router.push).toHaveBeenCalledWith('/babel/projects/docs/contributions/5?foo=bar', undefined, {
+    expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).toHaveBeenCalledWith('/babel/projects/docs/contributions/5?foo=bar', undefined, {
       shallow: true,
     });
   });
