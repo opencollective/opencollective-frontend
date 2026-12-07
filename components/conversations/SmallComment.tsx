@@ -16,12 +16,13 @@ import CommentActions from './CommentActions';
 import { CommentMetadata } from './CommentMetadata';
 import { editCommentMutation } from './graphql';
 import type { CommentProps } from './types';
+import { getCommentHighlightClassName, useCommentAnchor } from './useCommentAnchor';
 
 export default function SmallComment(props: CommentProps) {
   const [isEditing, setEditing] = React.useState(false);
   const hasActions = !isEditing;
   const comment = props.comment;
-  const anchorHash = `comment-${new Date(comment.createdAt).getTime()}`;
+  const { ref, anchorHash, isHighlighted } = useCommentAnchor(comment);
   const isPrivateNote = comment.type === commentTypes.PRIVATE_NOTE;
 
   return (
@@ -29,7 +30,9 @@ export default function SmallComment(props: CommentProps) {
       className={cn(
         'relative w-full border-slate-200 px-6 py-4 first:border-none [&:first-child_.timeline-indicator]:top-0 [&:last-child_.timeline-indicator]:-bottom-4 [&:last-child_.timeline-separator]:hidden',
         isPrivateNote ? 'bg-amber-50' : 'first:pt-0',
+        getCommentHighlightClassName(isHighlighted),
       )}
+      ref={ref}
       data-cy="comment"
       id={anchorHash}
     >
