@@ -24,7 +24,8 @@ type StyledInputFormikFieldAttributes = Omit<InputAttributesFromZodSchema, 'type
   Partial<FieldInputProps<FieldProps['field']['value']>> & {
     /** The schema's default, typed like the field's value */
     defaultValue?: FieldProps['field']['value'];
-    id?: string;
+    id: string;
+    name: string;
     type?: string;
     disabled?: boolean;
     min?: number | string;
@@ -89,8 +90,6 @@ const StyledInputFormikField = ({
           ...pickBy(
             {
               ...field,
-              name: name || htmlFor,
-              id: htmlFor,
               type: props.inputType,
               disabled: props.disabled,
               min: props.min,
@@ -102,6 +101,8 @@ const StyledInputFormikField = ({
             },
             value => value !== undefined,
           ),
+          name: name || htmlFor,
+          id: htmlFor,
         };
 
         if (
