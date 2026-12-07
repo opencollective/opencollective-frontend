@@ -209,8 +209,9 @@ const ExpensesList = ({
               ) : (
                 <ExpenseBudgetItem
                   isInverted={isInverted}
-                  expense={expense}
-                  host={host || expense.host}
+                  // The callers' queries select the fields the item needs, beyond what the list reads
+                  expense={expense as React.ComponentProps<typeof ExpenseBudgetItem>['expense']}
+                  host={(host || expense.host) as React.ComponentProps<typeof ExpenseBudgetItem>['host']}
                   showProcessActions
                   view={view}
                   onProcess={onProcess}
