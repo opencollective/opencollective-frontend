@@ -1,6 +1,11 @@
 import { CollectiveCategory, OPENSOURCE_COLLECTIVE_ID } from '../../lib/constants/collectives';
 
-import { getCollectiveMainTag, shouldIndexAccountOnSearchEngines, stripPlatformUrlFromSlug } from '../collective';
+import {
+  expenseSubmissionAllowed,
+  getCollectiveMainTag,
+  shouldIndexAccountOnSearchEngines,
+  stripPlatformUrlFromSlug,
+} from '../collective';
 
 const UNKNOWN_HOST_ID = 42;
 
@@ -52,5 +57,33 @@ describe('stripPlatformUrlFromSlug', () => {
     expect(stripPlatformUrlFromSlug('opencollective.com')).toBe('opencollective.com');
     expect(stripPlatformUrlFromSlug('opencollective.community')).toBe('opencollective.community');
     expect(stripPlatformUrlFromSlug('')).toBe('');
+  });
+});
+
+describe('expenseSubmissionAllowed', () => {
+  const publicCollective = { slug: 'public', settings: {} };
+  const membersOnlyCollective = { slug: 'members-only', settings: { disablePublicExpenseSubmission: true } };
+  const makeUser = ({ isRoot = false, isAdmin = false, memberOf = [] } = {}) => ({
+    isRoot,
+    isAdminOfCollectiveOrHost: () => isAdmin,
+    memberOf: memberOf.map(slug => ({ collective: { slug } })),
+  });
+
+  it('allows everyone when public expense submission is enabled', () => {
+    expect(expenseSubmissionAllowed(publicCollective, null)).toBe(true);
+    expect(expenseSubmissionAllowed(publicCollective, makeUser())).toBe(true);
+  });
+
+  it('lets logged-out visitors through so that they can sign in first', () => {
+    expect(expenseSubmissionAllowed(membersOnlyCollective, null)).toBe(true);
+    expect(expenseSubmissionAllowed(membersOnlyCollective, undefined)).toBe(true);
+  });
+
+  it('only allows members, admins and root users once logged in', () => {
+    expect(expenseSubmissionAllowed(membersOnlyCollective, makeUser())).toBe(false);
+    expect(expenseSubmissionAllowed(membersOnlyCollective, makeUser({ memberOf: ['other'] }))).toBe(false);
+    expect(expenseSubmissionAllowed(membersOnlyCollective, makeUser({ memberOf: ['members-only'] }))).toBe(true);
+    expect(expenseSubmissionAllowed(membersOnlyCollective, makeUser({ isAdmin: true }))).toBe(true);
+    expect(expenseSubmissionAllowed(membersOnlyCollective, makeUser({ isRoot: true }))).toBe(true);
   });
 });

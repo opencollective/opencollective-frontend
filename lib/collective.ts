@@ -61,14 +61,24 @@ export const getCollectiveMainTag = (
   return CollectiveCategory.COLLECTIVE;
 };
 
+/**
+ * Whether the submit expense / request grant calls to action should be offered to `user`.
+ *
+ * Logged-out visitors are always let through: we can't know yet whether they are members,
+ * so the submission pages ask them to sign in first and run this check again once they are.
+ * The API enforces `disablePublicExpenseSubmission` on submission regardless.
+ */
 export const expenseSubmissionAllowed = (collective, user): boolean => {
   if (!collective?.settings?.disablePublicExpenseSubmission) {
     return true;
   }
-  if (user?.isRoot || user?.isAdminOfCollectiveOrHost(collective)) {
+  if (!user) {
     return true;
   }
-  return user?.memberOf.some(member => member.collective.slug === collective.slug);
+  if (user.isRoot || user.isAdminOfCollectiveOrHost(collective)) {
+    return true;
+  }
+  return Boolean(user.memberOf?.some(member => member.collective.slug === collective.slug));
 };
 
 export const getCollectiveTypeForUrl = (collective): string => {
