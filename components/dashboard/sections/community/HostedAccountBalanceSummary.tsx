@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { FormattedMessage } from 'react-intl';
 import { z } from 'zod';
 
@@ -10,9 +11,9 @@ import { Filterbar } from '@/components/dashboard/filters/Filterbar';
 import { periodFilter } from '@/components/dashboard/filters/PeriodFilter';
 import FormattedMoneyAmount from '@/components/FormattedMoneyAmount';
 
-import ComparisonChart from '../overview/ComparisonChart';
-
 import type { HostedAccountDetailData, HostedAccountFinancialStats } from './queries';
+
+const ComparisonChart = dynamic(() => import('../overview/ComparisonChart'), { ssr: false });
 
 const BALANCE_COLOR = '#16a34a';
 
