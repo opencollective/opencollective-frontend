@@ -7,6 +7,9 @@ import { FormattedMessage } from 'react-intl';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { styled } from 'styled-components';
 
+// pdf.js only calls `Promise.withResolvers` when loading a document, so the polyfill can load after react-pdf
+import '../lib/promise-with-resolvers-polyfill';
+
 import Container from './Container';
 import { getI18nLink } from './I18nFormatters';
 import Loading from './Loading';
@@ -40,7 +43,7 @@ interface PDFViewerProps {
   onLoadError?: (error: Error) => void;
 }
 
-const PDFViewer = ({
+const PDFViewerContent = ({
   pdfUrl,
   contentWrapperRef,
   errorTextColor = 'white.full',
@@ -115,5 +118,13 @@ const PDFViewer = ({
     </DocumentContainer>
   );
 };
+
+/**
+ * Remount the viewer when the URL changes (e.g. when browsing attachments in `FilesViewerModal`). react-pdf@9's
+ * `<Document>` can otherwise commit a previous document that it has already destroyed when switching files
+ * quickly, making `<Page>` crash with "Cannot read properties of null (reading 'sendWithPromise')". It also
+ * resets the page count and width computed for the previous file.
+ */
+const PDFViewer = (props: PDFViewerProps) => <PDFViewerContent key={props.pdfUrl} {...props} />;
 
 export default PDFViewer;
