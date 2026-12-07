@@ -56,7 +56,7 @@ const AdminContributeCardsContainer = ({
   function handleDragEnd(event) {
     const { active, over } = event;
 
-    if (active.id !== over.id) {
+    if (over && active.id !== over.id) {
       setItems(items => {
         const oldIndex = items.findIndex(item => item.key === active.id);
         const newIndex = items.findIndex(item => item.key === over.id);

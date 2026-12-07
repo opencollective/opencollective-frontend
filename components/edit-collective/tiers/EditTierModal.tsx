@@ -669,8 +669,6 @@ export default function EditTierModal({ tier, collective, onClose, onUpdate, for
 }
 
 function ContributeCardPreview({ tier, collective }) {
-  const intl = useIntl();
-
   const previewTier = {
     ...tier,
     id: tier.legacyId,
@@ -683,7 +681,7 @@ function ContributeCardPreview({ tier, collective }) {
 
   return (
     <ContributeCardPreviewContainer>
-      <ContributeTier isPreview intl={intl} tier={previewTier} collective={collective} hideContributors />
+      <ContributeTier isPreview tier={previewTier} collective={collective} hideContributors />
     </ContributeCardPreviewContainer>
   );
 }
