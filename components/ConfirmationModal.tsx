@@ -36,6 +36,23 @@ const confirmBtnMsgs = defineMessages({
  */
 export const CONFIRMATION_MODAL_TERMINATE = { __CONFIRMATION_MODAL_TERMINATE: true };
 
+type ConfirmationModalProps = Omit<React.ComponentProps<typeof StyledModal>, 'children' | 'onClose' | 'type'> & {
+  header?: React.ReactNode;
+  body?: React.ReactNode;
+  children?: React.ReactNode;
+  onClose: () => void;
+  /** Sets the default label of the continue button */
+  type?: keyof typeof confirmBtnMsgs;
+  isDanger?: boolean;
+  isSuccess?: boolean;
+  cancelLabel?: React.ReactNode;
+  continueLabel?: React.ReactNode;
+  /** Defaults to `onClose` */
+  cancelHandler?: () => void;
+  continueHandler: () => unknown;
+  disableSubmit?: boolean;
+};
+
 /**
  * ConfirmationModal component. Uses `StyledModal` to create a reusable modal mainly for
  * confirmation purpose.
@@ -55,7 +72,7 @@ const ConfirmationModal = ({
   continueHandler,
   disableSubmit = undefined,
   ...props
-}) => {
+}: ConfirmationModalProps) => {
   const [submitting, setSubmitting] = React.useState(false);
   const { formatMessage } = useIntl();
 

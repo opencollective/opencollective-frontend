@@ -45,7 +45,7 @@ export function sortNodesByScore<N extends { id?: string }>(
 }
 
 export function getHighlightsFields<T extends string>(
-  highlights: SearchHighlights,
+  highlights: SearchHighlights | null | undefined,
   topFields: readonly T[],
 ): {
   others: Record<string, string[]>;

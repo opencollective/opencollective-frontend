@@ -96,14 +96,14 @@ const Avatar = ({
   ...styleProps
 }: {
   collective?: {
-    type?: string;
-    name?: string;
-    slug?: string;
-    image?: string;
-    isIncognito?: boolean;
-    isGuest?: boolean;
+    type?: string | null;
+    name?: string | null;
+    slug?: string | null;
+    image?: string | null;
+    isIncognito?: boolean | null;
+    isGuest?: boolean | null;
     fiscalHostNote?: { type: 'WARNING' | 'INFO' | 'POSITIVE'; note?: string | null } | null;
-  };
+  } | null;
   src?: string;
   type?: string;
   radius?: string | number | (string | number)[];
