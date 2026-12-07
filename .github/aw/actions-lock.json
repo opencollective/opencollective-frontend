@@ -5,6 +5,16 @@
       "version": "v6",
       "sha": "249970729cb0ef3589644e2896645e5dc5ba9c38"
     },
+    "actions/setup-node@v7": {
+      "repo": "actions/setup-node",
+      "version": "v7",
+      "sha": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"
+    },
+    "actions/setup-node@v7.2.0": {
+      "repo": "actions/setup-node",
+      "version": "v7.2.0",
+      "sha": "8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce"
+    },
     "github/gh-aw-actions/setup-cli@v1.2.2": {
       "repo": "github/gh-aw-actions/setup-cli",
       "version": "v1.2.2",
