@@ -12,6 +12,11 @@
       "matchPackageNames": ["npm"],
       "matchUpdateTypes": ["major"],
       "enabled": false
+    },
+    {
+      "description": "gh-aw generates these workflows: update them by recompiling with `gh aw compile` on a stable gh-aw release, never in place (in-place pin bumps mix versions and can pull gh-aw pre-releases, which its tags do not mark)",
+      "matchFileNames": [".github/workflows/*.lock.yml", ".github/workflows/agentics-maintenance.yml"],
+      "enabled": false
     }
   ]
 }
