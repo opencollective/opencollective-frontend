@@ -4135,25 +4135,6 @@ type Query {
     includeExpenseTransactions: Boolean = true
     includeHostedCollectivesTransactions: Boolean
   ): [Transaction] @deprecated(reason: "2025-07-10: Please use GraphQL V2")
-  allMembers(
-    CollectiveId: Int
-    collectiveSlug: String
-
-    """
-    Include the members of the hosted collectives. Useful to get the list of all users/organizations from a host.
-    """
-    includeHostedCollectives: Boolean
-    memberCollectiveSlug: String
-    TierId: Int
-    role: String
-    type: String
-    isActive: Boolean
-    orderBy: String
-    orderDirection: String
-    limit: Int
-    offset: Int
-  ): [Member] @deprecated(reason: "2025-07-10: Please use GraphQL V2")
-  PaymentMethod(id: Int): PaymentMethodType @deprecated(reason: "2025-07-10: Please use GraphQL V2")
 
   """
   Search for collectives. Results are returned with best matches first.
@@ -4264,61 +4245,10 @@ type Mutation {
   editCollective(collective: CollectiveInputType!): CollectiveInterface
 
   """
-  Create a user with an optional organization.
-  """
-  createUser(
-    """
-    The user info
-    """
-    user: UserInputType!
-
-    """
-    An optional organization to create alongside the user
-    """
-    organization: CollectiveInputType
-
-    """
-    The redirect URL for the login email sent to the user
-    """
-    redirect: String = "/"
-
-    """
-    The website URL originating the request
-    """
-    websiteUrl: String
-
-    """
-    If set to false, will act like just like a Sign In and returns the user
-    """
-    throwIfExists: Boolean = true
-
-    """
-    If true, a signIn link will be sent to the user
-    """
-    sendSignInLink: Boolean = true
-
-    """
-    Captcha verification data
-    """
-    captcha: CaptchaInputType
-  ): CreateUserResult
-
-  """
   Updates all the core contributors (role = ADMIN or MEMBER) for this collective.
   """
   editCoreContributors(collectiveId: Int!, members: [MemberInputType!]!): CollectiveInterface
     @deprecated(reason: "2021-07-02: Please use inviteMember, editMember or removeMember mutations from GraphQLV2")
-
-  """
-  Replace a payment method
-  """
-  replaceCreditCard(
-    id: Int!
-    CollectiveId: Int!
-    name: String!
-    token: String!
-    data: StripeCreditCardDataInputType!
-  ): PaymentMethodType
 }
 
 """
@@ -4453,58 +4383,4 @@ input NotificationInputType {
   id: Int
   type: String!
   webhookUrl: String
-}
-
-type CreateUserResult {
-  user: UserDetails
-  organization: CollectiveInterface
-}
-
-"""
-Input type for UserType
-"""
-input UserInputType {
-  id: Int
-  email: Email
-  legalName: String
-  name: String
-  company: String
-  image: String
-  description: String
-  twitterHandle: String @deprecated(reason: "2023-01-16: Please use socialLinks")
-  githubHandle: String @deprecated(reason: "2022-06-03: Please use repositoryUrl")
-  repositoryUrl: String @deprecated(reason: "2023-01-16: Please use socialLinks")
-  website: String @deprecated(reason: "2023-01-16: Please use socialLinks")
-  newsletterOptIn: Boolean
-  location: LocationInputType
-}
-
-scalar Email
-
-"""
-Input type for captcha verification
-"""
-input CaptchaInputType {
-  """
-  The captcha token to verify
-  """
-  token: String!
-
-  """
-  The captcha provider (HCAPTCHA, RECAPTCHA, or TURNSTILE)
-  """
-  provider: String!
-}
-
-"""
-Input for stripe credit card data
-"""
-input StripeCreditCardDataInputType {
-  fullName: String
-  expMonth: Int
-  expYear: Int
-  brand: String
-  country: String
-  funding: String
-  zip: String
 }

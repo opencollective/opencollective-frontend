@@ -4808,7 +4808,7 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   ): VendorCollection! @deprecated(reason: "2026-04-22: This field has moved to the Organization type")
 
   """
-  Returns a list of organizations that only transacted with this host and all its admins are also admins of this host.
+  Returns the organizations that the current user can convert to vendors of this host.
   """
   potentialVendors(
     """
@@ -5645,6 +5645,7 @@ enum PaymentMethodType {
   payout @deprecated(reason: "Please use uppercase values")
   virtual_card @deprecated(reason: "Please use uppercase values")
   swish @deprecated(reason: "Please use uppercase values")
+  bitcoin @deprecated(reason: "This payment method type is not supported anymore")
   DEFAULT
   CREDITCARD
   PREPAID
@@ -5666,6 +5667,7 @@ enum PaymentMethodType {
   PAYOUT
   VIRTUAL_CARD
   SWISH
+  BITCOIN @deprecated(reason: "This payment method type is not supported anymore")
 }
 
 enum PaymentMethodService {
@@ -5984,6 +5986,7 @@ enum ActivityType {
   COLLECTIVE_CONVERTED_TO_ORGANIZATION
   ORGANIZATION_COLLECTIVE_CREATED
   ORGANIZATION_CONVERTED_TO_COLLECTIVE
+  ORGANIZATION_CONVERTED_TO_VENDOR
   COLLECTIVE_FROZEN
   COLLECTIVE_UNFROZEN
   COLLECTIVE_CONVERSATION_CREATED
@@ -9847,6 +9850,11 @@ enum PlaidAccountType {
   brokerage
 
   """
+  Payroll
+  """
+  payroll
+
+  """
   Other
   """
   other
@@ -10788,6 +10796,11 @@ type TierStats {
   The resource public id (ie: tier_xxxxxxxx)
   """
   publicId: String!
+
+  """
+  Number of distinct accounts with a non-refunded contribution or added funds on this tier (same transaction kinds as `AccountStats.contributorsCount`)
+  """
+  contributorsCount: Int!
 
   """
   Total amount donated for this tier, in cents.
@@ -16348,6 +16361,11 @@ type Member {
   The resource public id (ie: mem_xxxxxxxx)
   """
   publicId: String!
+
+  """
+  Legacy ID as returned by API V1. Avoid relying on this field as it may be removed in the future.
+  """
+  legacyId: Int! @deprecated(reason: "2026-11-30: use publicId")
   role: MemberRole!
   tier: Tier
   createdAt: DateTime!
@@ -16391,6 +16409,11 @@ type MemberOf {
   The resource public id (ie: mem_xxxxxxxx)
   """
   publicId: String!
+
+  """
+  Legacy ID as returned by API V1. Avoid relying on this field as it may be removed in the future.
+  """
+  legacyId: Int! @deprecated(reason: "2026-11-30: use publicId")
   role: MemberRole!
   tier: Tier
   createdAt: DateTime!
@@ -17630,7 +17653,7 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   hasHosting: Boolean!
 
   """
-  Returns whether this organization can be a vendor of the specified host. This checks if the organization only transacted with this host and all its admins are also admins of the host.
+  Returns whether the current user can convert this organization to a vendor of the specified host.
   """
   canBeVendorOf(
     """
@@ -17691,7 +17714,7 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   ): VendorCollection!
 
   """
-  Returns a list of organizations that only transacted with this host and all its admins are also admins of this host.
+  Returns the organizations that the current user can convert to vendors of this host.
   """
   potentialVendors(
     """
@@ -20508,7 +20531,7 @@ type Query {
     offset: Int! = 0
 
     """
-    Search accounts related to this term based on name, description, tags, slug, and location
+    Search accounts related to this term based on name, description, tags, slug, and location. Logged-in users can also search individuals by exact email, unless a host, parent, isHost, tag, country or onlyOpenToApplications filter is set.
     """
     searchTerm: String
 
@@ -23163,6 +23186,7 @@ enum ActivityAndClassesType {
   COLLECTIVE_CONVERTED_TO_ORGANIZATION
   ORGANIZATION_COLLECTIVE_CREATED
   ORGANIZATION_CONVERTED_TO_COLLECTIVE
+  ORGANIZATION_CONVERTED_TO_VENDOR
   COLLECTIVE_FROZEN
   COLLECTIVE_UNFROZEN
   COLLECTIVE_CONVERSATION_CREATED
@@ -31761,9 +31785,9 @@ input OCRParsingOptionsInput {
 
 input VirtualCardInput {
   """
-  The public id identifying the virtual card (ie: vc_xxxxxxxx)
+  The public id identifying the virtual card (ie: vc_xxxxxxxx). Not used by `assignNewVirtualCard`, which creates the card.
   """
-  id: String!
+  id: String
   name: String
   last4: String
   data: JSONObject
