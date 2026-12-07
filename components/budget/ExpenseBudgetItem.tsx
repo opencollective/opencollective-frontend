@@ -153,7 +153,7 @@ const ExpenseBudgetItem = ({
       <div className="mb-5 flex flex-wrap items-start justify-end gap-3">
         <div className="flex grow gap-3">
           <Box>
-            {isLoading ? (
+            {isLoading || !expense ? (
               <LoadingPlaceholder width={40} height={40} />
             ) : (
               <AccountHoverCard
@@ -176,7 +176,7 @@ const ExpenseBudgetItem = ({
               />
             )}
           </Box>
-          {isLoading ? (
+          {isLoading || !expense ? (
             <LoadingPlaceholder height={60} />
           ) : (
             <Box>
@@ -342,7 +342,7 @@ const ExpenseBudgetItem = ({
         </div>
         <div className="flex w-full flex-col items-end justify-between sm:w-fit">
           <Flex flexDirection="column" minWidth={100} alignItems="flex-end" data-cy="transaction-amount">
-            {isLoading ? (
+            {isLoading || !expense ? (
               <LoadingPlaceholder height={19} width={120} />
             ) : (
               <React.Fragment>
@@ -363,7 +363,7 @@ const ExpenseBudgetItem = ({
               </React.Fragment>
             )}
           </Flex>
-          {isLoading ? (
+          {isLoading || !expense ? (
             <LoadingPlaceholder height={20} width={140} />
           ) : (
             <Flex>
@@ -405,7 +405,7 @@ const ExpenseBudgetItem = ({
       </div>
       <div className="mt-2 flex flex-wrap items-end justify-end gap-4">
         <div className="w-full sm:flex sm:w-fit sm:grow">
-          {isAdminView || isSubmitterView ? (
+          {(isAdminView || isSubmitterView) && expense ? (
             <div className="mx-4 grid grid-cols-2 gap-x-6 gap-y-1 sm:mx-0 sm:grid-flow-col sm:gap-y-0">
               <div>
                 <DetailColumnHeader>
