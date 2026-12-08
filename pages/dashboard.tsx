@@ -15,6 +15,7 @@ import type { Context } from '@/lib/apollo-client';
 import { CollectiveType } from '@/lib/constants/collectives';
 import { canUseAsyncExports } from '@/lib/export-requests';
 import type { DashboardQuery, DashboardQueryVariables } from '@/lib/graphql/types/v2/graphql';
+import { AccountType } from '@/lib/graphql/types/v2/graphql';
 import type LoggedInUser from '@/lib/LoggedInUser';
 import { getDashboardMeRedirect, getDashboardRoute, getProfileCompletionRoute } from '@/lib/url-helpers';
 import { getWhitelabelProps } from '@/lib/whitelabel';
@@ -85,7 +86,8 @@ const getDefaultSectionForAccount = (
   }
 };
 
-const getNotification = (
+// Exported for tests
+export const getNotification = (
   intl: IntlShape,
   account: DashboardPageAccount | null | undefined,
 ): React.ComponentProps<typeof NotificationBar> | undefined => {
@@ -109,8 +111,7 @@ const getNotification = (
       ),
     };
   } else if (account?.isArchived) {
-    // Never true for a v2 account (`INDIVIDUAL`): https://github.com/opencollective/opencollective/issues/9224
-    if ((account.type as string) === 'USER') {
+    if (account.type === AccountType.INDIVIDUAL) {
       return {
         type: 'warning',
         title: intl.formatMessage(messages.userIsArchived),
