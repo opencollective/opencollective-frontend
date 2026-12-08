@@ -3,7 +3,13 @@ import { gql, useMutation } from '@apollo/client';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../../../lib/errors';
-import type { Account, Host, LegalDocumentFieldsFragment } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  Host,
+  LegalDocumentFieldsFragment,
+  UploadTaxFormMutation,
+  UploadTaxFormMutationVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { getMessageForRejectedDropzoneFiles } from '../../../../lib/hooks/useImageUploader';
 
 import Dropzone, { DROPZONE_ACCEPT_PDF } from '../../../Dropzone';
@@ -40,7 +46,9 @@ export const UploadTaxFormModal = ({
   const intl = useIntl();
   const [file, setFile] = React.useState<File | null>(null);
   const { toast } = useToast();
-  const [uploadTaxForm, { loading }] = useMutation(uploadTaxFormMutation);
+  const [uploadTaxForm, { loading }] = useMutation<UploadTaxFormMutation, UploadTaxFormMutationVariables>(
+    uploadTaxFormMutation,
+  );
   return (
     <Dialog {...props} onOpenChange={loading ? null : props.setOpen}>
       <DialogContent>

@@ -23,6 +23,7 @@ import { FormattedDate, FormattedMessage } from 'react-intl';
 import { HOST_FEE_STRUCTURE } from '../../../../lib/constants/host-fee-structure';
 import type {
   CommunityAccountDetailQuery,
+  HostedCollectiveDetailQuery,
   HostedCollectiveFieldsFragment,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { MemberRole } from '../../../../lib/graphql/types/v2/graphql';
@@ -62,7 +63,13 @@ export interface HostedCollectivesDataTableMeta extends TableMeta<any> {
   openCollectiveDetails?: (c: HostedCollectiveFieldsFragment) => void;
 }
 
-export const cols: Record<string, ColumnDef<any, any>> = {
+type AdminMember = NonNullable<NonNullable<HostedCollectiveFieldsFragment['members']['nodes']>[number]>;
+type AdminInvitation = NonNullable<NonNullable<HostedCollectiveFieldsFragment['memberInvitations']>[number]>;
+/** The team column lists admins, or the pending invitations when there is none */
+type TeamEntry = { id: string } & Partial<Pick<AdminMember, 'account'>> &
+  Partial<Pick<AdminInvitation, 'memberAccount'>>;
+
+export const cols: Record<string, ColumnDef<any>> = {
   collective: {
     accessorKey: 'collective',
     header: () => <FormattedMessage id="Collective" defaultMessage="Collective" />,
@@ -174,10 +181,11 @@ export const cols: Record<string, ColumnDef<any, any>> = {
 
       return (
         <div className="flex gap-[-4px]">
-          {displayed.map(admin => (
+          {displayed.map((admin: TeamEntry) => (
             <AccountHoverCard
               key={admin.id}
-              account={admin.account || admin.memberAccount}
+              // Members have an `account`, invitations a `memberAccount`
+              account={(admin.account || admin.memberAccount)!}
               includeAdminMembership={{ accountSlug: account.slug }}
               trigger={
                 <div className="ml-[-8px] flex items-center first:ml-0">
@@ -442,7 +450,7 @@ export const MoreActionsMenu = ({
   onEditSettings,
   openCollectiveDetails,
 }: {
-  collective: CommunityAccountDetailQuery['account'];
+  collective: NonNullable<CommunityAccountDetailQuery['account']> | NonNullable<HostedCollectiveDetailQuery['account']>;
   children: React.ReactNode;
   onEdit?: () => void;
   /** Shows an "Edit" item opening the hosted edit-settings modal (AccountDetails header). */
@@ -458,7 +466,8 @@ export const MoreActionsMenu = ({
 
   const { LoggedInUser } = useLoggedInUser();
 
-  const isCollectiveAdmin = LoggedInUser.isAdminOfCollective(collective);
+  // Only rendered in the dashboard, which requires a logged in user
+  const isCollectiveAdmin = LoggedInUser!.isAdminOfCollective(collective);
   const adminMembers = collective?.members?.nodes || [];
   const canInviteAdmin = Boolean(
     adminMembers.length === 0 && LoggedInUser?.isHostAdmin(collective) && !isCollectiveAdmin,
@@ -480,7 +489,11 @@ export const MoreActionsMenu = ({
           )}
           {openCollectiveDetails && (
             <React.Fragment>
-              <DropdownMenuItem className="cursor-pointer" onClick={() => openCollectiveDetails(collective)}>
+              <DropdownMenuItem
+                className="cursor-pointer"
+                // Only passed by the hosted accounts tables, whose rows are `HostedCollectiveFields`
+                onClick={() => openCollectiveDetails(collective as HostedCollectiveFieldsFragment)}
+              >
                 <Eye className="mr-2" size="16" />
                 <FormattedMessage defaultMessage="View details" id="MnpUD7" />
               </DropdownMenuItem>
@@ -631,7 +644,8 @@ export const MoreActionsMenu = ({
             <HostCreateExpenseModal
               open
               setOpen={() => setOpenModal(null)}
-              host={collective.host}
+              // All callers only render the menu for accounts hosted by the current host
+              host={collective.host!}
               account={collective}
             />
           )}
@@ -641,7 +655,7 @@ export const MoreActionsMenu = ({
           {openModal === 'UNHOST' && 'host' in collective && (
             <UnhostAccountModal
               collective={collective}
-              host={collective.host}
+              host={collective.host!}
               onClose={() => setOpenModal(null)}
               onSuccess={onEdit}
             />
@@ -649,7 +663,7 @@ export const MoreActionsMenu = ({
           {openModal === 'ADD_AGREEMENT' && 'host' in collective && (
             <AddAgreementModal
               account={collective}
-              hostLegacyId={collective.host.legacyId}
+              hostLegacyId={collective.host!.legacyId}
               onClose={() => setOpenModal(null)}
               onCreate={() => setOpenModal(null)}
             />
@@ -665,8 +679,9 @@ export const MoreActionsMenu = ({
               intl={undefined}
               collective={collective as any}
               membersIds={[
-                ...adminMembers.map(m => m.account?.id),
-                ...((collective as any).memberInvitations?.map(i => i.memberAccount?.id) ?? []),
+                // Collection nodes are database rows, never `null`
+                ...adminMembers.map(m => m!.account?.id),
+                ...((collective as any).memberInvitations?.map((i: AdminInvitation) => i.memberAccount?.id) ?? []),
               ]}
               cancelHandler={() => {
                 setOpenModal(null);

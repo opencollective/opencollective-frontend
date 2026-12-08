@@ -6,7 +6,14 @@ import { defineMessage, FormattedMessage } from 'react-intl';
 import { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../../lib/filters/filter-types';
-import type { Account, Expense, ExpensesPageQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  AccountExpensesMetadataQuery,
+  AccountExpensesMetadataQueryVariables,
+  AccountExpensesQuery,
+  AccountExpensesQueryVariables,
+  Expense,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatusFilter, ExpenseType } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 
@@ -51,7 +58,7 @@ type FilterMeta = CommonFilterMeta & {
   hostSlug?: string;
   includeUncategorized: boolean;
 };
-const toVariables: FiltersToVariables<FilterValues, ExpensesPageQueryVariables, FilterMeta> = {
+const toVariables: Partial<FiltersToVariables<FilterValues, AccountExpensesQueryVariables, FilterMeta>> = {
   ...commonToVariables,
   account: (slug, key, meta) => {
     if (!slug) {
@@ -79,7 +86,8 @@ const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
         />
       );
     },
-    valueRenderer: ({ value }) => <AccountRenderer account={{ slug: value }} />,
+    // Only rendered for a selected account
+    valueRenderer: ({ value }) => <AccountRenderer account={{ slug: value! }} />,
   },
   fromAccounts: {
     ...commonFilters.fromAccounts,
@@ -94,16 +102,20 @@ const ROUTE_PARAMS = ['slug', 'section', 'subpath'];
 export function ApproveGrantRequests({ accountSlug }: DashboardSectionProps) {
   const router = useRouter();
 
-  const { data: metadata, refetch } = useQuery(accountExpensesMetadataQuery, {
-    variables: { accountSlug },
-  });
+  const { data: metadata, refetch } = useQuery<AccountExpensesMetadataQuery, AccountExpensesMetadataQueryVariables>(
+    accountExpensesMetadataQuery,
+    {
+      variables: { accountSlug },
+    },
+  );
 
   const hostSlug = get(metadata, 'account.host.slug');
 
   const filterMeta: FilterMeta = {
     currency: metadata?.account?.currency,
-    childrenAccounts: metadata?.account?.childrenAccounts?.nodes.length
-      ? [metadata.account, ...metadata.account.childrenAccounts.nodes]
+    childrenAccounts: metadata?.account?.childrenAccounts?.nodes!.length
+      ? // Typed with the schema `Account`, the filter only reads fields the metadata query returns
+        ([metadata.account, ...metadata.account.childrenAccounts.nodes!] as Account[])
       : undefined,
     accountSlug,
     hostSlug: hostSlug,
@@ -117,20 +129,23 @@ export function ApproveGrantRequests({ accountSlug }: DashboardSectionProps) {
     filters: hostSlug ? filters : filtersWithoutHost,
   });
 
-  const { data, loading, error } = useQuery(accountExpensesQuery, {
-    variables: {
-      account: { slug: accountSlug },
-      fetchHostForExpenses: false, // Already fetched at the root level
-      hasAmountInCreatedByAccountCurrency: false,
-      fetchGrantHistory: true,
-      ...queryFilter.variables,
+  const { data, loading, error } = useQuery<AccountExpensesQuery, Partial<AccountExpensesQueryVariables>>(
+    accountExpensesQuery,
+    {
+      variables: {
+        account: { slug: accountSlug },
+        fetchHostForExpenses: false, // Already fetched at the root level
+        hasAmountInCreatedByAccountCurrency: false,
+        fetchGrantHistory: true,
+        ...queryFilter.variables,
+      },
     },
-  });
+  );
 
   const pageRoute = `/dashboard/${accountSlug}/approve-grant-requests`;
 
   const onViewDetailsClick = React.useCallback(
-    (grant: Expense) => {
+    (grant: Expense | null) => {
       router.push(
         {
           pathname: pageRoute,
@@ -156,7 +171,7 @@ export function ApproveGrantRequests({ accountSlug }: DashboardSectionProps) {
 
   const openGrantId = router.query.openGrantId ? Number(router.query.openGrantId) : null;
   const openGrant = React.useMemo(
-    () => data?.expenses?.nodes?.find(e => e.legacyId === openGrantId),
+    () => data?.expenses?.nodes?.find(e => e!.legacyId === openGrantId),
     [openGrantId, data?.expenses?.nodes],
   );
 
@@ -171,7 +186,7 @@ export function ApproveGrantRequests({ accountSlug }: DashboardSectionProps) {
         <Filterbar {...queryFilter} />
         {error && <MessageBoxGraphqlError error={error} mb={2} />}
 
-        {!loading && !data.expenses?.nodes.length ? (
+        {!loading && !data!.expenses?.nodes!.length ? (
           <EmptyResults
             entityType="GRANTS"
             onResetFilters={() => queryFilter.resetFilters({})}
@@ -196,14 +211,19 @@ export function ApproveGrantRequests({ accountSlug }: DashboardSectionProps) {
                 grantColumns.status,
                 grantColumns.actions,
               ])}
-              data={data?.expenses?.nodes || []}
+              // The columns are typed with the schema `Expense`, the query returns the fields they read
+              data={
+                (data?.expenses?.nodes || []) as (NonNullable<AccountExpensesQuery['expenses']['nodes']>[number] &
+                  Expense)[]
+              }
               loading={loading}
               mobileTableView
               compact
               onClickRow={onClickRow}
               getRowDataCy={row => `grant-${row.original.legacyId}`}
             />
-            <Pagination queryFilter={queryFilter} total={data?.expenses?.totalCount} />
+            {/* `Pagination` handles an `undefined` total while loading */}
+            <Pagination queryFilter={queryFilter} total={data?.expenses?.totalCount as number} />
           </React.Fragment>
         )}
       </div>

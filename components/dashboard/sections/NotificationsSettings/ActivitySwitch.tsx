@@ -1,10 +1,17 @@
 import React from 'react';
 import { useMutation } from '@apollo/client';
 import { Info } from '@styled-icons/feather/Info';
-import { FormattedMessage, useIntl } from 'react-intl';
+import { FormattedMessage, type MessageDescriptor, useIntl } from 'react-intl';
 
 import { ActivityClasses, ActivityTypes } from '../../../../lib/constants/activities';
 import { gql } from '../../../../lib/graphql/helpers';
+import type {
+  AccountActivitySubscriptionsFieldsFragment,
+  ActivityAndClassesType,
+  NotificationsSettingsRefetchQueryVariables,
+  SetEmailNotificationMutation,
+  SetEmailNotificationMutationVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { ActivityClassesI18N } from '../../../../lib/i18n/activities-classes';
 
 import { Box, Flex } from '../../../Grid';
@@ -32,28 +39,49 @@ const setEmailNotificationMutation = gql`
   }
 `;
 
-const ActivitySwitch = ({ account, activityType }) => {
+type ActivitySwitchType = keyof typeof ActivityClasses | 'ACTIVITY_ALL';
+
+// `ACTIVITY_ALL` is not an activity class, its lookup is `undefined`
+const activityClasses: Partial<Record<ActivitySwitchType, string>> = ActivityClasses;
+const activityClassesMessages: Partial<Record<string, MessageDescriptor>> = ActivityClassesI18N;
+
+const ActivitySwitch = ({
+  account,
+  activityType,
+}: {
+  account: AccountActivitySubscriptionsFieldsFragment;
+  activityType: ActivitySwitchType;
+}) => {
   const { toast } = useToast();
   const intl = useIntl();
+  // The API returns subscription rows from the database, the list has no `null` entries
   const existingSetting = account.activitySubscriptions?.find(
     notification =>
-      ActivityClasses[activityType] === notification.type || notification.type === ActivityTypes.ACTIVITY_ALL,
+      activityClasses[activityType] === notification!.type || notification!.type === ActivityTypes.ACTIVITY_ALL,
   );
   const isResetingSettings =
     activityType === 'ACTIVITY_ALL' &&
     account.activitySubscriptions
-      ?.filter(notification => notification.type !== ActivityTypes.ACTIVITY_ALL)
+      ?.filter(notification => notification!.type !== ActivityTypes.ACTIVITY_ALL)
       .map(notification =>
-        ActivityClassesI18N[`${notification.type}.title`]
-          ? intl.formatMessage(ActivityClassesI18N[`${notification.type}.title`])
-          : notification.type,
+        activityClassesMessages[`${notification!.type}.title`]
+          ? intl.formatMessage(activityClassesMessages[`${notification!.type}.title`]!)
+          : notification!.type,
       );
   const [isSubscribed, setSubscribed] = React.useState(existingSetting ? existingSetting.active : true);
   const isOverridedByAll = activityType !== 'ACTIVITY_ALL' && existingSetting?.type === ActivityTypes.ACTIVITY_ALL;
 
-  const [setEmailNotification] = useMutation(setEmailNotificationMutation, {
-    refetchQueries: [{ query: refetchEmailNotificationQuery, variables: { id: account.id } }],
-  });
+  const [setEmailNotification] = useMutation<SetEmailNotificationMutation, SetEmailNotificationMutationVariables>(
+    setEmailNotificationMutation,
+    {
+      refetchQueries: [
+        {
+          query: refetchEmailNotificationQuery,
+          variables: { id: account.id } satisfies NotificationsSettingsRefetchQueryVariables,
+        },
+      ],
+    },
+  );
 
   React.useEffect(() => {
     if (isOverridedByAll) {
@@ -63,7 +91,7 @@ const ActivitySwitch = ({ account, activityType }) => {
     }
   }, [isOverridedByAll]);
 
-  const handleToggle = async variables => {
+  const handleToggle = async (variables: SetEmailNotificationMutationVariables) => {
     try {
       setSubscribed(variables.active);
       await setEmailNotification({ variables });
@@ -86,7 +114,7 @@ const ActivitySwitch = ({ account, activityType }) => {
 
   return (
     <Flex alignItems="center">
-      {isResetingSettings?.length > 0 ? (
+      {isResetingSettings && isResetingSettings.length > 0 ? (
         <StyledTooltip
           content={() => (
             <FormattedMessage
@@ -105,7 +133,14 @@ const ActivitySwitch = ({ account, activityType }) => {
         name={`${activityType}-switch`}
         checked={isSubscribed}
         disabled={isOverridedByAll}
-        onCheckedChange={checked => handleToggle({ type: activityType, account: { id: account.id }, active: checked })}
+        onCheckedChange={checked =>
+          handleToggle({
+            // The switch names are the enum values, except `REPORTS` which the API enum doesn't have
+            type: activityType as ActivityAndClassesType,
+            account: { id: account.id },
+            active: checked,
+          })
+        }
       />
     </Flex>
   );

@@ -4,7 +4,18 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { limit, offset } from '@/lib/filters/schemas';
-import { TransactionType } from '@/lib/graphql/types/v2/graphql';
+import {
+  type Amount,
+  type Currency,
+  DateTimeField,
+  type HostedAccountFinancialOverviewQuery,
+  type HostedAccountFinancialOverviewQueryVariables,
+  OrderDirection,
+  type TimeSeriesAmount,
+  type TransactionsTableQuery,
+  type TransactionsTableQueryVariables,
+  TransactionType,
+} from '@/lib/graphql/types/v2/graphql';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 import formatCollectiveType from '@/lib/i18n/collective-type';
 import { i18nPeriodFilterType } from '@/lib/i18n/period-compare-filter';
@@ -66,7 +77,10 @@ export function HostedFinancialSummaryCard({
     skipRouter: true,
   });
 
-  const overviewQuery = useQuery(hostedAccountFinancialOverviewQuery, {
+  const overviewQuery = useQuery<
+    HostedAccountFinancialOverviewQuery,
+    Partial<HostedAccountFinancialOverviewQueryVariables>
+  >(hostedAccountFinancialOverviewQuery, {
     variables: { accountId: account?.id, ...queryFilter.variables },
     skip: !account?.id,
     fetchPolicy: 'cache-and-network',
@@ -96,13 +110,13 @@ export function HostedFinancialSummaryCard({
   });
 
   // Hosted accounts read transactions where the account is either side.
-  const recentCreditsQuery = useQuery(transactionsTableQuery, {
+  const recentCreditsQuery = useQuery<TransactionsTableQuery, TransactionsTableQueryVariables>(transactionsTableQuery, {
     variables: {
       account: [{ id: account?.id }],
       hostAccount: { slug: hostSlug },
       includeIncognitoTransactions: true,
       includeChildrenTransactions: false,
-      sort: { field: 'CREATED_AT', direction: 'DESC' },
+      sort: { field: DateTimeField.CREATED_AT, direction: OrderDirection.DESC },
       limit: 5,
       offset: 0,
       type: TransactionType.CREDIT,
@@ -111,13 +125,13 @@ export function HostedFinancialSummaryCard({
     notifyOnNetworkStatusChange: true,
   });
 
-  const recentDebitsQuery = useQuery(transactionsTableQuery, {
+  const recentDebitsQuery = useQuery<TransactionsTableQuery, TransactionsTableQueryVariables>(transactionsTableQuery, {
     variables: {
       account: [{ id: account?.id }],
       hostAccount: { slug: hostSlug },
       includeIncognitoTransactions: true,
       includeChildrenTransactions: false,
-      sort: { field: 'CREATED_AT', direction: 'DESC' },
+      sort: { field: DateTimeField.CREATED_AT, direction: OrderDirection.DESC },
       limit: 5,
       offset: 0,
       type: TransactionType.DEBIT,
@@ -149,12 +163,14 @@ export function HostedFinancialSummaryCard({
             loading={loading}
             showTimeSeries
             expanded
-            amount={{ current: stats?.consolidatedTotalNetAmountRaised }}
+            // `Metric` handles a missing amount while loading
+            amount={{ current: stats?.consolidatedTotalNetAmountRaised as Amount }}
             timeseries={
               stats?.receivedTimeSeries
                 ? {
-                    current: stats.receivedTimeSeries,
-                    currency: stats.receivedTimeSeries?.nodes[0]?.amount?.currency,
+                    // Same data, `Metric` is typed with the schema type
+                    current: stats.receivedTimeSeries as TimeSeriesAmount,
+                    currency: stats.receivedTimeSeries?.nodes[0]?.amount?.currency as Currency | undefined,
                   }
                 : undefined
             }
@@ -169,13 +185,13 @@ export function HostedFinancialSummaryCard({
             loading={loading}
             showTimeSeries
             expanded
-            amount={{ current: stats?.consolidatedTotalAmountSpent }}
+            amount={{ current: stats?.consolidatedTotalAmountSpent as Amount }}
             color="#dc2626"
             timeseries={
               stats?.disbursedTimeSeries
                 ? {
-                    current: stats.disbursedTimeSeries,
-                    currency: stats.disbursedTimeSeries?.nodes[0]?.amount?.currency,
+                    current: stats.disbursedTimeSeries as TimeSeriesAmount,
+                    currency: stats.disbursedTimeSeries?.nodes[0]?.amount?.currency as Currency | undefined,
                   }
                 : undefined
             }
@@ -185,7 +201,8 @@ export function HostedFinancialSummaryCard({
               <FormattedMessage defaultMessage="Recently Received" id="RecentlyReceived" />
             </h3>
             <TransactionsTable
-              transactions={recentCredits}
+              // The table reads the `TransactionsTable` query selection
+              transactions={recentCredits as React.ComponentProps<typeof TransactionsTable>['transactions']}
               loading={recentCreditsQuery.loading}
               nbPlaceholders={5}
               queryFilter={recentCreditsQueryFilter}
@@ -198,7 +215,7 @@ export function HostedFinancialSummaryCard({
               onClickRow={handleTransactionTableRowClick}
               columns={['date', 'account', 'amount', 'currency']}
               footer={
-                recentCredits?.nodes?.length > 0 && (
+                (recentCredits?.nodes?.length as number) > 0 && (
                   <div className="flex min-h-[49px] w-full items-center justify-center border-t">
                     <button
                       onClick={() => handleTabChange(AccountDetailView.MONEY_MOVEMENTS, 'CONTRIBUTIONS')}
@@ -216,7 +233,7 @@ export function HostedFinancialSummaryCard({
               <FormattedMessage defaultMessage="Recently Disbursed" id="RecentlyDisbursed" />
             </h3>
             <TransactionsTable
-              transactions={recentDebits}
+              transactions={recentDebits as React.ComponentProps<typeof TransactionsTable>['transactions']}
               loading={recentDebitsQuery.loading}
               nbPlaceholders={5}
               queryFilter={recentDebitsQueryFilter}
@@ -229,7 +246,7 @@ export function HostedFinancialSummaryCard({
               onClickRow={handleTransactionTableRowClick}
               columns={['date', 'account', 'amount', 'currency']}
               footer={
-                recentDebits?.nodes?.length > 0 && (
+                (recentDebits?.nodes?.length as number) > 0 && (
                   <div className="flex min-h-[49px] w-full items-center justify-center border-t">
                     <button
                       onClick={() => handleTabChange(AccountDetailView.MONEY_MOVEMENTS, 'PAYOUTS')}

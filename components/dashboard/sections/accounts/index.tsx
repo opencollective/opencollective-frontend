@@ -1,6 +1,6 @@
 import React, { useContext } from 'react';
 import { useQuery } from '@apollo/client';
-import { compact, isUndefined, omit } from 'lodash-es';
+import { compact, get, isUndefined, omit } from 'lodash-es';
 import { ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -9,8 +9,12 @@ import { z } from 'zod';
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../../lib/filters/filter-types';
 import { integer } from '../../../../lib/filters/schemas';
 import type {
+  AccountsDashboardMetadataQuery,
+  AccountsDashboardMetadataQueryVariables,
+  AccountsDashboardQuery,
+  AccountsDashboardQueryVariables,
+  Currency,
   DashboardAccountsQueryFieldsFragment,
-  HostedCollectivesQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import { useDrawer } from '@/lib/hooks/useDrawer';
@@ -48,7 +52,7 @@ const schema = z.object({
   status: accountStatusFilter.schema,
 });
 
-const toVariables: FiltersToVariables<z.infer<typeof schema>, HostedCollectivesQueryVariables> = {
+const toVariables: Partial<FiltersToVariables<z.infer<typeof schema>, AccountsDashboardQueryVariables>> = {
   status: accountStatusFilter.toVariables,
 };
 
@@ -60,15 +64,19 @@ const Accounts = ({ accountSlug, subpath }: DashboardSectionProps) => {
   const { LoggedInUser } = useLoggedInUser();
   const intl = useIntl();
   const router = useRouter();
-  const { data: metadata } = useQuery(accountsMetadataQuery, {
-    variables: { accountSlug },
-    fetchPolicy: 'cache-and-network',
-  });
+  const { data: metadata } = useQuery<AccountsDashboardMetadataQuery, AccountsDashboardMetadataQueryVariables>(
+    accountsMetadataQuery,
+    {
+      variables: { accountSlug },
+      fetchPolicy: 'cache-and-network',
+    },
+  );
   const { account } = useContext(DashboardContext);
-  const openAccountId = subpath[0];
+  // `pages/dashboard` always passes an array
+  const openAccountId = subpath![0];
   const isAccountantOnly = LoggedInUser?.isAccountantOnly(account);
 
-  const pushSubpath = subpath => {
+  const pushSubpath = (subpath: string | undefined) => {
     router.push(
       {
         pathname: compact([router.pathname, router.query.slug, router.query.section, subpath]).join('/'),
@@ -85,20 +93,23 @@ const Accounts = ({ accountSlug, subpath }: DashboardSectionProps) => {
     {
       id: 'all',
       label: intl.formatMessage({ defaultMessage: 'All', id: 'zQvVDJ' }),
-      count: !isUndefined(metadata?.account?.all?.totalCount) ? metadata.account.all.totalCount + 1 : undefined,
+      // A defined count means the metadata is loaded
+      count: !isUndefined(metadata?.account?.all?.totalCount) ? metadata!.account!.all.totalCount! + 1 : undefined,
       filter: {},
     },
     {
       id: 'active',
       label: intl.formatMessage({ id: 'AccountStatus.Active', defaultMessage: 'Active' }),
       filter: { status: ACCOUNT_STATUS.ACTIVE },
-      count: !isUndefined(metadata?.account?.active?.totalCount) ? metadata.account.active.totalCount + 1 : undefined,
+      count: !isUndefined(metadata?.account?.active?.totalCount)
+        ? metadata!.account!.active.totalCount! + 1
+        : undefined,
     },
     {
       id: 'archived',
       label: intl.formatMessage({ defaultMessage: 'Archived', id: '0HT+Ib' }),
       filter: { status: ACCOUNT_STATUS.ARCHIVED },
-      count: metadata?.account?.archived?.totalCount,
+      count: metadata?.account?.archived?.totalCount as number | undefined,
     },
   ];
 
@@ -108,12 +119,16 @@ const Accounts = ({ accountSlug, subpath }: DashboardSectionProps) => {
     views,
     toVariables,
     defaultFilterValues: views[1].filter,
-    meta: { currency: metadata?.host?.currency },
+    // The metadata query selects no `host`, so this is always `undefined`
+    meta: { currency: get(metadata, 'host.currency') as Currency | undefined },
   });
 
-  const { data, error, loading } = useQuery(accountsQuery, {
-    variables: { accountSlug, ...queryFilter.variables },
-  });
+  const { data, error, loading } = useQuery<AccountsDashboardQuery, Partial<AccountsDashboardQueryVariables>>(
+    accountsQuery,
+    {
+      variables: { accountSlug, ...queryFilter.variables },
+    },
+  );
 
   const { openDrawer, drawerProps } = useDrawer({
     open: Boolean(openAccountId),
@@ -121,14 +136,16 @@ const Accounts = ({ accountSlug, subpath }: DashboardSectionProps) => {
     onClose: () => pushSubpath(undefined),
   });
 
-  const isAllowedAddFunds = Boolean(data?.account?.permissions?.addFunds?.allowed) && data?.account.isHost;
+  // Permissions only exist on a loaded account
+  const isAllowedAddFunds = Boolean(data?.account?.permissions?.addFunds?.allowed) && data?.account!.isHost;
 
   const { showModal } = useModal();
 
   const isArchived = queryFilter.hasFilters && queryFilter.values.status === ACCOUNT_STATUS.ARCHIVED;
   const accounts = compact([!isArchived && data?.account, ...(data?.account?.childrenAccounts?.nodes || [])]);
   const activeAccounts = React.useMemo(
-    () => [data?.account, ...(data?.account?.childrenAccounts?.nodes.filter(a => a.isActive) || [])],
+    // Collection nodes are database rows, never `null`
+    () => [data?.account, ...(data?.account?.childrenAccounts?.nodes!.filter(a => a!.isActive) || [])],
     [data?.account],
   );
   const getActions = useAccountActions<DashboardAccountsQueryFieldsFragment>({
@@ -174,7 +191,8 @@ const Accounts = ({ accountSlug, subpath }: DashboardSectionProps) => {
                   size="xs"
                   variant="outline"
                   onClick={() => {
-                    showModal(InternalTransferModal, { parentAccount: data?.account }, 'internal-transfer-modal');
+                    // Only shown with several active accounts, so the account is loaded
+                    showModal(InternalTransferModal, { parentAccount: data!.account! }, 'internal-transfer-modal');
                   }}
                 >
                   <FormattedMessage defaultMessage="New internal transfer" id="v4unZI" />
@@ -185,7 +203,8 @@ const Accounts = ({ accountSlug, subpath }: DashboardSectionProps) => {
                   size="xs"
                   variant="outline"
                   onClick={() =>
-                    showModal(AddFundsModalAccount, { collective: data?.account, host: data?.host }, 'add-funds-modal')
+                    // The query selects no `host`, so none is passed
+                    showModal(AddFundsModalAccount, { collective: data?.account, host: undefined }, 'add-funds-modal')
                   }
                 >
                   <FormattedMessage defaultMessage="Add funds" id="sx0aSl" />
@@ -234,7 +253,8 @@ const Accounts = ({ accountSlug, subpath }: DashboardSectionProps) => {
             data-cy="transactions-table"
             innerClassName="text-muted-foreground"
             columns={compact([cols.collective, cols.balance, actionsColumn])}
-            data={accounts}
+            // All entries are accounts with the `DashboardAccountsQueryFields` fragment
+            data={accounts as DashboardAccountsQueryFieldsFragment[]}
             loading={loading}
             mobileTableView
             onClickRow={(row, menuRef) => openDrawer(row.id, menuRef)}
@@ -243,7 +263,8 @@ const Accounts = ({ accountSlug, subpath }: DashboardSectionProps) => {
             queryFilter={queryFilter}
             getRowId={row => String(row.id)}
           />
-          <Pagination queryFilter={queryFilter} total={data?.account?.childrenAccounts?.totalCount} />
+          {/* `Pagination` handles an `undefined` total while loading */}
+          <Pagination queryFilter={queryFilter} total={data?.account?.childrenAccounts?.totalCount as number} />
         </React.Fragment>
       )}
 

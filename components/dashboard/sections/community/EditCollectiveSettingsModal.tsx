@@ -9,6 +9,14 @@ import { CollectiveType } from '@/lib/constants/collectives';
 import EXPENSE_TYPE from '@/lib/constants/expenseTypes';
 import { HOST_FEE_STRUCTURE } from '@/lib/constants/host-fee-structure';
 import { i18nGraphqlException } from '@/lib/errors';
+import type {
+  EditCollectiveSettingsExpenseTypesMutation,
+  EditCollectiveSettingsExpenseTypesMutationVariables,
+  EditCollectiveSettingsFeeMutation,
+  EditCollectiveSettingsFeeMutationVariables,
+  EditCollectiveSettingsPayoutPolicyMutation,
+  EditCollectiveSettingsPayoutPolicyMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { i18nExpenseType } from '@/lib/i18n/expense';
 
 import { useFormikZod } from '@/components/FormikZod';
@@ -106,9 +114,17 @@ export function EditCollectiveSettingsModal({ open, onOpenChange, account, host 
     };
   }, [account, globalFeePercent]);
 
-  const [editFee] = useMutation(editFeeStructureMutation);
-  const [editExpenseTypes] = useMutation(editExpenseTypesMutation);
-  const [setPayoutPolicy] = useMutation(setPayoutPolicyMutation);
+  const [editFee] = useMutation<EditCollectiveSettingsFeeMutation, EditCollectiveSettingsFeeMutationVariables>(
+    editFeeStructureMutation,
+  );
+  const [editExpenseTypes] = useMutation<
+    EditCollectiveSettingsExpenseTypesMutation,
+    EditCollectiveSettingsExpenseTypesMutationVariables
+  >(editExpenseTypesMutation);
+  const [setPayoutPolicy] = useMutation<
+    EditCollectiveSettingsPayoutPolicyMutation,
+    EditCollectiveSettingsPayoutPolicyMutationVariables
+  >(setPayoutPolicyMutation);
 
   const handleSubmit = async (values: SettingsValues) => {
     if (!account?.id) {
@@ -194,7 +210,7 @@ export function EditCollectiveSettingsModal({ open, onOpenChange, account, host 
                   }
                   value={account?.name || account?.slug}
                 />
-                {account?.tags?.length > 0 && (
+                {account?.tags && account.tags.length > 0 && (
                   <DataListItem
                     label={<FormattedMessage defaultMessage="Tags" id="Tags" />}
                     value={
@@ -208,7 +224,7 @@ export function EditCollectiveSettingsModal({ open, onOpenChange, account, host 
                     }
                   />
                 )}
-                {account?.socialLinks?.length > 0 && (
+                {account?.socialLinks && account.socialLinks.length > 0 && (
                   <DataListItem
                     label={<FormattedMessage defaultMessage="Social Links" id="3bLmoU" />}
                     value={<HeroSocialLinks className="size-6" socialLinks={account.socialLinks} />}

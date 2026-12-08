@@ -9,19 +9,19 @@ import { formatDate } from '../../../../lib/utils';
 import { AccountHoverCard } from '../../../AccountHoverCard';
 import Avatar from '../../../Avatar';
 import LinkCollective from '../../../LinkCollective';
-import { Badge } from '../../../ui/Badge';
+import { Badge, type BadgeProps } from '../../../ui/Badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/Tooltip';
 
 export const TwoColumnContainer = elementFromClass('div', 'flex flex-col gap-6 xl:flex-row xl:gap-10');
 export const MainColumn = elementFromClass('div', 'flex w-full xl:max-w-3xl flex-col gap-6');
 const SideColumnWrapper = elementFromClass('div', 'w-full xl:max-w-56');
-export const SideColumn = ({ children }) => (
+export const SideColumn = ({ children }: { children: React.ReactNode }) => (
   <SideColumnWrapper>
     <div className="sticky top-10 flex flex-col gap-6">{children}</div>
   </SideColumnWrapper>
 );
 
-export const SideColumnItem = ({ children }) => {
+export const SideColumnItem = ({ children }: { children: React.ReactNode[] }) => {
   const [label, ...items] = children;
   return (
     <div className="flex flex-col gap-1 text-sm">
@@ -32,7 +32,7 @@ export const SideColumnItem = ({ children }) => {
 };
 
 export const UpdateStatus = ({ update }: { update: UpdateFieldsFragment }) => {
-  let type, message, tooltip;
+  let type: BadgeProps['type'], message: React.ReactNode, tooltip: React.ReactNode;
   if (update.publishedAt) {
     type = 'info';
     message = <FormattedMessage id="update.status.published" defaultMessage="Published" />;

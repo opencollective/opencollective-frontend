@@ -10,6 +10,11 @@ import { suggestSlug } from '@/lib/collective';
 import roles from '@/lib/constants/roles';
 import { formatErrorMessage, getErrorFromGraphqlException } from '@/lib/errors';
 import { gql } from '@/lib/graphql/helpers';
+import type {
+  CreateCollectiveFromHostMutation,
+  CreateCollectiveFromHostMutationVariables,
+  InviteMemberInput,
+} from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 
 import Avatar from '../../../Avatar';
@@ -79,16 +84,21 @@ const CreateHostedCollectiveModal = ({ hostSlug, isPrivate, onClose, onSuccess }
   const intl = useIntl();
   const { refetchLoggedInUser } = useLoggedInUser();
   const formikRef = useRef<FormikProps<CreateCollectiveValuesSchema>>(undefined);
-  const [createCollective, { loading }] = useMutation(createCollectiveFromHostMutation);
+  const [createCollective, { loading }] = useMutation<
+    CreateCollectiveFromHostMutation,
+    CreateCollectiveFromHostMutationVariables
+  >(createCollectiveFromHostMutation);
 
   const onSubmit = async (values: CreateCollectiveValuesSchema) => {
     try {
       await createCollective({
         variables: {
-          collective: values.collective,
+          // `description` is optional in the form schema, but starts as `''` and the input only sets strings
+          collective: values.collective as CreateCollectiveFromHostMutationVariables['collective'],
           host: { slug: hostSlug },
           inviteMembers: (values.invitedAdmins || []).map(memberInfo => ({
-            memberInfo,
+            // Validated by `memberInfoSchema`, which zod types as optional without `strictNullChecks`
+            memberInfo: memberInfo as InviteMemberInput['memberInfo'],
             role: roles.ADMIN,
           })),
           skipDefaultAdmin: !values.includeSelfAsAdmin,
@@ -181,7 +191,7 @@ const CreateHostedCollectiveModal = ({ hostSlug, isPrivate, onClose, onSuccess }
                 </label>
                 {(values.invitedAdmins?.length ?? 0) > 0 && (
                   <div className="flex flex-wrap gap-2">
-                    {values.invitedAdmins.map((admin, index) => (
+                    {values.invitedAdmins!.map((admin, index) => (
                       <InviteUserModalTrigger
                         // eslint-disable-next-line react/no-array-index-key
                         key={`invite-admin-trigger-${index}`}

@@ -71,7 +71,7 @@ const Metric = ({
 
 type HostedAccountBalanceSummaryProps = {
   account?: HostedAccountDetailData;
-  stats?: HostedAccountFinancialStats;
+  stats?: HostedAccountFinancialStats | null;
   queryFilter: HostedAccountOverviewFilter;
   onOpenMoneyView?: (view: 'CONTRIBUTIONS' | 'PAYOUTS') => void;
 };

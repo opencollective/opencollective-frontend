@@ -7,7 +7,15 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { getAccountReferenceInput } from '../../../../lib/collective';
 import { i18nGraphqlException } from '../../../../lib/errors';
 import { API_V1_CONTEXT, gql } from '../../../../lib/graphql/helpers';
-import type { Account } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  AccountFreezeAction,
+  AccountReferenceInput,
+  EditAccountFreezeStatusMutation,
+  EditAccountFreezeStatusMutationVariables,
+  FreezeAccountModalQuery,
+  FreezeAccountModalQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 
 import { collectivePageQuery } from '../../../collective-page/graphql/queries';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
@@ -81,21 +89,27 @@ const freezeAccountModalQuery = gql`
   }
 `;
 
-const getRecurringContributionsCountSummary = account => {
+type FreezeAccount = NonNullable<FreezeAccountModalQuery['account']>;
+type FreezeChildAccount = NonNullable<NonNullable<FreezeAccount['childrenAccounts']['nodes']>[number]>;
+
+const getRecurringContributionsCountSummary = (
+  account: FreezeAccount | null | undefined,
+): { totalCount?: number; activePaypalSubscriptionsCount?: number } => {
   if (!account) {
     return {};
   }
 
   // Total count of recurring contributions for the account and its children
-  const sumActionRecurringContributions = (account: Account) =>
-    sum(account.stats.activeRecurringContributionsBreakdown.map(c => c.count));
+  // The API always returns the stats, collection nodes and counts read below
+  const sumActionRecurringContributions = (account: FreezeAccount | FreezeChildAccount) =>
+    sum(account.stats!.activeRecurringContributionsBreakdown!.map(c => c!.count));
   const baseCount = sumActionRecurringContributions(account);
-  const childrenCount = sum(account.childrenAccounts.nodes.map(child => sumActionRecurringContributions(child)));
+  const childrenCount = sum(account.childrenAccounts.nodes!.map(child => sumActionRecurringContributions(child!)));
 
   // PayPal subscriptions count
-  const paypalSubscriptionsCount = account.activePayPalSubscriptionOrders.totalCount;
+  const paypalSubscriptionsCount = account.activePayPalSubscriptionOrders.totalCount!;
   const paypalSubscriptionsCountForChildren = sum(
-    account.childrenAccounts.nodes.map(child => child.activePayPalSubscriptionOrders.totalCount),
+    account.childrenAccounts.nodes!.map(child => child!.activePayPalSubscriptionOrders.totalCount),
   );
 
   return {
@@ -106,7 +120,11 @@ const getRecurringContributionsCountSummary = account => {
 
 type ModalState = 'FREEZE' | 'UNFREEZE';
 
-const getModalState = (account: Account, submitAction: ModalState | null, fallback: ModalState): ModalState => {
+const getModalState = (
+  account: Pick<Account, 'isFrozen'> | null | undefined,
+  submitAction: ModalState | null,
+  fallback: ModalState,
+): ModalState => {
   if (submitAction) {
     return submitAction;
   } else if (account) {
@@ -133,12 +151,18 @@ const FreezeAccountModal = ({
   const [pauseContributions, setPauseContributions] = useState(true);
   const [hasConfirmed, setHasConfirmed] = useState(false);
   const [submitAction, setSubmitAction] = useState<ModalState | null>(null);
-  const { data, loading, error } = useQuery(freezeAccountModalQuery, {
-    variables: { accountId: collective.id },
-  });
-  const [editAccountFreezeStatus, { loading: submitting }] = useMutation(editAccountFreezeStatusMutation);
+  const { data, loading, error } = useQuery<FreezeAccountModalQuery, FreezeAccountModalQueryVariables>(
+    freezeAccountModalQuery,
+    {
+      variables: { accountId: collective.id },
+    },
+  );
+  const [editAccountFreezeStatus, { loading: submitting }] = useMutation<
+    EditAccountFreezeStatusMutation,
+    EditAccountFreezeStatusMutationVariables
+  >(editAccountFreezeStatusMutation);
   const setMessageForAccountAdminsFromInputEvent = React.useCallback(
-    e => _setMessageForAccountAdmins(e.target.value),
+    (e: React.ChangeEvent<HTMLTextAreaElement>) => _setMessageForAccountAdmins(e.target.value),
     [],
   );
 
@@ -282,7 +306,8 @@ const FreezeAccountModal = ({
               </CollapsibleContent>
             </Collapsible>
 
-            {contributionsSummary.totalCount > 0 && (
+            {/* The summary is set once the account is loaded without error */}
+            {contributionsSummary.totalCount! > 0 && (
               <div>
                 <div className="mb-4 flex items-center justify-between rounded-md border p-4">
                   <span className="text-sm font-medium">
@@ -305,7 +330,7 @@ const FreezeAccountModal = ({
                     </div>
                   </CollapsibleContent>
                 </Collapsible>
-                <Collapsible open={pauseContributions && contributionsSummary.activePaypalSubscriptionsCount}>
+                <Collapsible open={Boolean(pauseContributions && contributionsSummary.activePaypalSubscriptionsCount)}>
                   {/* Use a different animation duration to prevent flickering when both content are collapsed/opened simultaneously */}
                   <CollapsibleContent className="data-[state=closed]:duration-300 data-[state=open]:duration-150">
                     <div className="mb-4 rounded-md border-blue-200 bg-blue-50 px-5 py-4 text-sm">
@@ -358,23 +383,26 @@ const FreezeAccountModal = ({
             onClick={async () => {
               try {
                 setSubmitAction(modalState); // To lock the current state and prevent it to change between the cache update and the closing of the modal
-                const accountInput = getAccountReferenceInput(data.account);
-                const messageForContributors = `We are temporarily pausing contributions to ${data.account.name}.`; // The API allows to customize this, butt we don't want to expose it to host admins for now. See https://github.com/opencollective/opencollective/issues/7513#issuecomment-2311746204.
+                // The button is disabled until the account is loaded without error
+                const accountInput = getAccountReferenceInput(data!.account!);
+                const messageForContributors = `We are temporarily pausing contributions to ${data!.account!.name}.`; // The API allows to customize this, butt we don't want to expose it to host admins for now. See https://github.com/opencollective/opencollective/issues/7513#issuecomment-2311746204.
                 const variables = {
-                  account: accountInput,
-                  action: modalState,
+                  // The queried account has an `id`, so the reference is `{ id }`
+                  account: accountInput as AccountReferenceInput,
+                  // `ModalState` values are the generated enum values
+                  action: modalState as AccountFreezeAction,
                   messageForAccountAdmins: useMessageForAccountAdmins ? messageForAccountAdmins : undefined,
                   messageForContributors,
-                  pauseExistingRecurringContributions: contributionsSummary.totalCount > 0 && pauseContributions,
+                  pauseExistingRecurringContributions: contributionsSummary.totalCount! > 0 && pauseContributions,
                 };
                 await editAccountFreezeStatus({
                   variables,
                   refetchQueries: [
-                    { query: collectivePageQuery, context: API_V1_CONTEXT, variables: { slug: data.account.slug } },
+                    { query: collectivePageQuery, context: API_V1_CONTEXT, variables: { slug: data!.account!.slug } },
                   ],
                   awaitRefetchQueries: true,
                 });
-                const successMsgArgs = { accountName: data.account.name, accountSlug: data.account.slug };
+                const successMsgArgs = { accountName: data!.account!.name, accountSlug: data!.account!.slug };
                 toast({
                   variant: 'success',
                   message: isUnfreezing

@@ -9,10 +9,14 @@ import { getAccountReferenceInput } from '@/lib/collective';
 import { i18nGraphqlException } from '@/lib/errors';
 import type {
   Account,
+  AccountReferenceInput,
   AccountsDashboardQuery,
+  AccountsDashboardQueryVariables,
   DashboardAccountsQueryFieldsFragment,
+  InternalTransferMutation,
+  InternalTransferMutationVariables,
 } from '@/lib/graphql/types/v2/graphql';
-import { Currency } from '@/lib/graphql/types/v2/graphql';
+import { ContributionFrequency, Currency } from '@/lib/graphql/types/v2/graphql';
 import { fromCollectiveSearchQuery } from '@/lib/graphql/v1/queries';
 
 import CollectivePickerAsync from '@/components/CollectivePickerAsync';
@@ -68,7 +72,7 @@ export default function InternalTransferModal({
   const intl = useIntl();
   const formikRef = React.useRef<FormikProps<z.infer<typeof transferFundsFormValuesSchema>>>(null);
 
-  const { data, loading } = useQuery(accountsQuery, {
+  const { data, loading } = useQuery<AccountsDashboardQuery, AccountsDashboardQueryVariables>(accountsQuery, {
     variables: {
       accountSlug: parentAccount.slug,
       limit: 10,
@@ -77,7 +81,8 @@ export default function InternalTransferModal({
 
   const activeAccounts = React.useMemo(
     () =>
-      data?.account ? [data?.account, ...(data?.account?.childrenAccounts?.nodes.filter(a => a.isActive) || [])] : [],
+      // Collection nodes are database rows, never `null`
+      data?.account ? [data?.account, ...(data?.account?.childrenAccounts?.nodes!.filter(a => a!.isActive) || [])] : [],
     [data?.account],
   );
 
@@ -88,7 +93,10 @@ export default function InternalTransferModal({
     }
   }, [data?.account]);
 
-  const [createInternalTransfer, { loading: loadingMutation }] = useMutation(internalTransferMutation);
+  const [createInternalTransfer, { loading: loadingMutation }] = useMutation<
+    InternalTransferMutation,
+    InternalTransferMutationVariables
+  >(internalTransferMutation);
 
   const isLoading = loadingMutation || loading;
 
@@ -117,15 +125,17 @@ export default function InternalTransferModal({
             toAccount: undefined,
             amount: {
               valueInCents: 0,
-              currency: activeAccounts[0]?.currency,
+              // Only `undefined` while the accounts are not loaded
+              currency: activeAccounts[0]?.currency as Currency,
             },
           }}
           onSubmit={async values => {
             const order = {
-              fromAccount: getAccountReferenceInput(values.fromAccount),
-              toAccount: getAccountReferenceInput(values.toAccount),
+              // The form schema requires both accounts before submitting
+              fromAccount: getAccountReferenceInput(values.fromAccount) as AccountReferenceInput,
+              toAccount: getAccountReferenceInput(values.toAccount) as AccountReferenceInput,
               amount: { valueInCents: values.amount.valueInCents, currency: values.amount.currency },
-              frequency: 'ONETIME',
+              frequency: ContributionFrequency.ONETIME,
               isBalanceTransfer: true,
             };
             try {
@@ -190,7 +200,7 @@ export default function InternalTransferModal({
                         includeArchived={true}
                         parentCollectiveIds={[parentAccount?.legacyId]}
                         searchQuery={fromCollectiveSearchQuery}
-                        onChange={({ value }) => {
+                        onChange={({ value }: { value: { id?: string | number } }) => {
                           setFieldValue('fromAccount', value);
                           if (form.values?.toAccount?.id === value?.id) {
                             setFieldValue('toAccount', null);
@@ -210,11 +220,12 @@ export default function InternalTransferModal({
                         collective={field.value}
                         defaultCollectives={activeAccounts.filter(
                           a =>
-                            (a.legacyId || a.id) !== (form.values.fromAccount?.legacyId || form.values.fromAccount?.id),
+                            (a!.legacyId || a!.id) !==
+                            (form.values.fromAccount?.legacyId || form.values.fromAccount?.id),
                         )}
                         includeArchived={true}
                         parentCollectiveIds={[parentAccount?.legacyId]}
-                        onChange={({ value }) => {
+                        onChange={({ value }: { value: { id?: string | number } }) => {
                           setFieldValue('toAccount', value);
                         }}
                       />
@@ -224,7 +235,8 @@ export default function InternalTransferModal({
                     name="amount.valueInCents"
                     label={intl.formatMessage({ defaultMessage: 'Amount', id: 'Fields.amount' })}
                     error={
-                      values.amount.valueInCents > availableBalance?.valueInCents
+                      // No balance without a source account, and comparing with `undefined` is `false`
+                      values.amount.valueInCents > (availableBalance?.valueInCents as number)
                         ? intl.formatMessage({ defaultMessage: 'Not enough balance', id: 'N7eekt' })
                         : undefined
                     }
@@ -238,7 +250,8 @@ export default function InternalTransferModal({
                             onChange={valueInCents =>
                               setFieldValue('amount', {
                                 valueInCents,
-                                currency: data.account.currency,
+                                // Unguarded already: typing an amount before the accounts load crashes
+                                currency: data!.account!.currency,
                               })
                             }
                             className="flex-1"

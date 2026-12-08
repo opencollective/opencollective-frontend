@@ -9,7 +9,14 @@ import { z } from 'zod';
 import { CollectiveType, HostedCollectiveTypes } from '../../../../lib/constants/collectives';
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../../lib/filters/filter-types';
 import { integer, isMulti } from '../../../../lib/filters/schemas';
-import type { Account, HostedCollectivesQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  HostedCollectiveFieldsFragment,
+  HostedCollectivesMetadataQuery,
+  HostedCollectivesMetadataQueryVariables,
+  HostedCollectivesQuery,
+  HostedCollectivesQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { AccountType, HostFeeStructure } from '../../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
@@ -20,6 +27,7 @@ import { PREVIEW_FEATURE_KEYS } from '../../../../lib/preview-features';
 import { Drawer } from '../../../Drawer';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { DataTable } from '../../../table/DataTable';
+import type { ColumnDef, TableMeta } from '../../../table/tableFeatures';
 import { Button } from '../../../ui/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/Tooltip';
 import { DashboardContext } from '../../DashboardContext';
@@ -45,7 +53,6 @@ import { makePushSubpath } from '../../utils';
 import { AccountDetails } from '../community/AccountDetail';
 
 import CollectiveDetails from './CollectiveDetails';
-import type { HostedCollectivesDataTableMeta } from './common';
 import { cols } from './common';
 import CreateHostedCollectiveModal from './CreateHostedCollectiveModal';
 import { metricFilterConfigs, metricFilterSchema, metricFilterToVariables } from './metric-filters';
@@ -69,7 +76,7 @@ const COLLECTIVES_PER_PAGE = 20;
 
 const startsAtDateFilter = {
   ...dateFilter,
-  toVariables: value => dateToVariables(value, 'startsAt'),
+  toVariables: (value: z.infer<typeof dateFilter.schema>) => dateToVariables(value, 'startsAt'),
   filter: {
     ...dateFilter.filter,
     labelMsg: defineMessage({ defaultMessage: 'Event Starts Date', id: 'EventStartsDate' }),
@@ -92,7 +99,7 @@ const schema = z.object({
 
 type Schema = z.infer<typeof schema>;
 
-const toVariables: FiltersToVariables<Schema, HostedCollectivesQueryVariables> = {
+const toVariables: Partial<FiltersToVariables<Schema, HostedCollectivesQueryVariables>> = {
   status: collectiveStatusFilter.toVariables,
   consolidatedBalance: consolidatedBalanceFilter.toVariables,
   startsAt: startsAtDateFilter.toVariables,
@@ -116,7 +123,8 @@ const filters: FilterComponentConfigs<Schema> = {
       );
       return <ComboSelectFilter options={options} {...props} />;
     },
-    valueRenderer: ({ value, intl }) => formatHostFeeStructure(intl, value),
+    // All renderers pass `intl` and a selected value
+    valueRenderer: ({ value, intl }) => formatHostFeeStructure(intl!, value!),
   },
   type: {
     labelMsg: defineMessage({ id: 'Type', defaultMessage: 'Type' }),
@@ -133,7 +141,7 @@ const filters: FilterComponentConfigs<Schema> = {
       );
       return <ComboSelectFilter options={options} isMulti {...props} />;
     },
-    valueRenderer: ({ value, intl }) => formatCollectiveType(intl, value),
+    valueRenderer: ({ value, intl }) => formatCollectiveType(intl!, value!),
   },
   currencies: currencyFilter.filter,
   status: collectiveStatusFilter.filter,
@@ -147,26 +155,33 @@ const HostedCollectivesList = ({ accountSlug: hostSlug, subpath }: DashboardSect
   const { LoggedInUser } = useLoggedInUser();
   const hasAccountProfile = LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.HOSTED_ACCOUNT_OVERVIEW);
   const [displayExportCSVModal, setDisplayExportCSVModal] = React.useState(false);
-  const [showCollectiveOverview, setShowCollectiveOverview] = React.useState<Account | undefined | string>(
-    subpath?.[0],
-  );
+  const [showCollectiveOverview, setShowCollectiveOverview] = React.useState<
+    HostedCollectiveFieldsFragment | undefined | string
+  >(subpath?.[0]);
   const [createCollective, setCreateCollective] = React.useState(false);
   const accountTypes = [CollectiveType.COLLECTIVE];
 
-  const { data: metadata, refetch: refetchMetadata } = useQuery(hostedCollectivesMetadataQuery, {
-    variables: { hostSlug, accountTypes },
+  const { data: metadata, refetch: refetchMetadata } = useQuery<
+    HostedCollectivesMetadataQuery,
+    HostedCollectivesMetadataQueryVariables
+  >(hostedCollectivesMetadataQuery, {
+    // `CollectiveType` constants are the `AccountType` values
+    variables: { hostSlug, accountTypes: accountTypes as string[] as AccountType[] },
     fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
   });
 
   const pushSubpath = makePushSubpath(router);
 
-  const handleDrawer = (collective: Account | string | undefined) => {
+  const handleDrawer = (collective: HostedCollectiveFieldsFragment | string | undefined) => {
     pushSubpath(collective ? (typeof collective === 'string' ? collective : collective.id) : undefined);
     setShowCollectiveOverview(collective);
   };
 
   React.useEffect(() => {
-    if (!hasAccountProfile && subpath?.[0] !== ((showCollectiveOverview as Account)?.id || showCollectiveOverview)) {
+    if (
+      !hasAccountProfile &&
+      subpath?.[0] !== ((showCollectiveOverview as HostedCollectiveFieldsFragment)?.id || showCollectiveOverview)
+    ) {
       handleDrawer(subpath?.[0]);
     }
   }, [subpath?.[0], hasAccountProfile]);
@@ -178,7 +193,8 @@ const HostedCollectivesList = ({ accountSlug: hostSlug, subpath }: DashboardSect
       filter: {
         type: accountTypes,
       },
-      count: metadata?.host?.all?.totalCount,
+      // The API always returns `totalCount`, it is only `undefined` while loading
+      count: metadata?.host?.all?.totalCount as number | undefined,
     },
     {
       id: 'active',
@@ -187,7 +203,7 @@ const HostedCollectivesList = ({ accountSlug: hostSlug, subpath }: DashboardSect
         status: COLLECTIVE_STATUS.ACTIVE,
         type: accountTypes,
       },
-      count: metadata?.host?.active?.totalCount,
+      count: metadata?.host?.active?.totalCount as number | undefined,
     },
     {
       id: 'frozen',
@@ -196,7 +212,7 @@ const HostedCollectivesList = ({ accountSlug: hostSlug, subpath }: DashboardSect
         status: COLLECTIVE_STATUS.FROZEN,
         type: accountTypes,
       },
-      count: metadata?.host?.frozen?.totalCount,
+      count: metadata?.host?.frozen?.totalCount as number | undefined,
     },
     {
       id: 'unhosted',
@@ -205,7 +221,7 @@ const HostedCollectivesList = ({ accountSlug: hostSlug, subpath }: DashboardSect
         status: COLLECTIVE_STATUS.UNHOSTED,
         type: accountTypes,
       },
-      count: metadata?.host?.unhosted?.totalCount,
+      count: metadata?.host?.unhosted?.totalCount as number | undefined,
     },
   ];
 
@@ -220,10 +236,13 @@ const HostedCollectivesList = ({ accountSlug: hostSlug, subpath }: DashboardSect
     },
   });
 
-  const { data, error, loading, refetch } = useQuery(hostedCollectivesQuery, {
-    variables: { hostSlug, includeFiscalHostNote: true, ...queryFilter.variables },
-    fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
-  });
+  const { data, error, loading, refetch } = useQuery<HostedCollectivesQuery, Partial<HostedCollectivesQueryVariables>>(
+    hostedCollectivesQuery,
+    {
+      variables: { hostSlug, includeFiscalHostNote: true, ...queryFilter.variables },
+      fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
+    },
+  );
 
   const handleEdit = () => {
     refetchMetadata();
@@ -234,7 +253,9 @@ const HostedCollectivesList = ({ accountSlug: hostSlug, subpath }: DashboardSect
   const isBlockedForUnpaidBilling = Boolean(
     data?.host && 'platformSubscription' in data.host && data.host.platformSubscription?.isAccountOnHold,
   );
-  const onClickRow = hasAccountProfile ? row => pushSubpath(row.original.publicId) : row => handleDrawer(row.original);
+  const onClickRow = hasAccountProfile
+    ? (row: { original: HostedCollectiveFieldsFragment }) => pushSubpath(row.original.publicId)
+    : (row: { original: HostedCollectiveFieldsFragment }) => handleDrawer(row.original);
   return (
     <div className="flex flex-col gap-4">
       <DashboardHeader
@@ -249,7 +270,8 @@ const HostedCollectivesList = ({ accountSlug: hostSlug, subpath }: DashboardSect
               open={displayExportCSVModal}
               setOpen={setDisplayExportCSVModal}
               queryFilter={queryFilter}
-              account={data?.host}
+              // The query throws when the host is missing, so it is never `null`
+              account={data?.host as NonNullable<HostedCollectivesQuery['host']> | undefined}
               isHostReport
               trigger={
                 <Button size="sm" variant="outline" onClick={() => setDisplayExportCSVModal(true)}>
@@ -285,7 +307,7 @@ const HostedCollectivesList = ({ accountSlug: hostSlug, subpath }: DashboardSect
       />
       <Filterbar {...queryFilter} />
       {error && <MessageBoxGraphqlError error={error} mb={2} />}
-      {!error && !loading && !hostedAccounts?.nodes.length ? (
+      {!error && !loading && !hostedAccounts?.nodes!.length ? (
         <EmptyResults
           hasFilters={queryFilter.hasFilters}
           entityType="COLLECTIVES"
@@ -296,6 +318,7 @@ const HostedCollectivesList = ({ accountSlug: hostSlug, subpath }: DashboardSect
           <DataTable
             data-cy="transactions-table"
             innerClassName="text-muted-foreground"
+            // `cols` is also used by the child accounts tables, so it is declared for any row
             columns={compact([
               cols.collective,
               cols.team,
@@ -304,8 +327,9 @@ const HostedCollectivesList = ({ accountSlug: hostSlug, subpath }: DashboardSect
               isUnhosted && cols.unhostedAt,
               cols.consolidatedBalance,
               cols.actions,
-            ])}
-            data={hostedAccounts?.nodes || []}
+            ] as ColumnDef<HostedCollectiveFieldsFragment>[])}
+            // Collection nodes are database rows (never `null`) with the `HostedCollectiveFields` fragment
+            data={(hostedAccounts?.nodes || []) as HostedCollectiveFieldsFragment[]}
             loading={loading}
             mobileTableView
             compact
@@ -314,14 +338,16 @@ const HostedCollectivesList = ({ accountSlug: hostSlug, subpath }: DashboardSect
                 intl,
                 onClickRow,
                 onEdit: handleEdit,
-                host: data?.host,
+                // The meta is typed with the schema `Account`, the columns read fields selected on the host
+                host: data?.host as NonNullable<HostedCollectivesQuery['host']> & Account,
                 openCollectiveDetails: handleDrawer,
-              } as unknown as HostedCollectivesDataTableMeta
+              } as TableMeta<HostedCollectiveFieldsFragment>
             }
             onClickRow={onClickRow}
             getRowDataCy={row => `collective-${row.original.slug}`}
           />
-          <Pagination queryFilter={queryFilter} total={hostedAccounts?.totalCount} />
+          {/* `Pagination` handles an `undefined` total while loading */}
+          <Pagination queryFilter={queryFilter} total={hostedAccounts?.totalCount as number} />
         </React.Fragment>
       )}
 

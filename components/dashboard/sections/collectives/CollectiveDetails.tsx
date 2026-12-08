@@ -14,9 +14,21 @@ import { HOST_FEE_STRUCTURE } from '../../../../lib/constants/host-fee-structure
 import { i18nGraphqlException } from '../../../../lib/errors';
 import {
   type AccountWithHost,
+  type Activity,
+  type CancelMemberInvitationMutation,
+  type CancelMemberInvitationMutationVariables,
+  type EditAccountFeeMutation,
+  type EditAccountFeeMutationVariables,
+  type EditAccountSettingMutation,
+  type EditAccountSettingMutationVariables,
+  type Expense,
+  type HostedCollectiveDetailQuery,
+  type HostedCollectiveDetailQueryVariables,
   type HostedCollectiveFieldsFragment,
   type HostedCollectivesQuery,
   MemberRole,
+  type UpdateCollectiveAdminsCanSeePayoutMethodPolicyMutation,
+  type UpdateCollectiveAdminsCanSeePayoutMethodPolicyMutationVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import formatCollectiveType from '../../../../lib/i18n/collective-type';
 import { i18nExpenseType } from '../../../../lib/i18n/expense';
@@ -40,6 +52,7 @@ import LinkCollective from '../../../LinkCollective';
 import LoadingPlaceholder from '../../../LoadingPlaceholder';
 import ConfirmationModal from '../../../NewConfirmationModal';
 import { DataTable } from '../../../table/DataTable';
+import type { ColumnDef } from '../../../table/tableFeatures';
 import { H4 } from '../../../Text';
 import { Badge } from '../../../ui/Badge';
 import { Button } from '../../../ui/Button';
@@ -80,37 +93,47 @@ const editAccountHostFeeMutation = gql`
 `;
 
 type CollectiveDetailsProps = {
-  collective?: HostedCollectiveFieldsFragment & Partial<AccountWithHost>;
-  collectiveId?: string;
+  collective?: (HostedCollectiveFieldsFragment & Partial<AccountWithHost>) | null;
+  collectiveId?: string | null;
   loading?: boolean;
   host?: HostedCollectivesQuery['host'];
   onCancel: () => void;
   onEdit?: () => void;
-  openCollectiveDetails: (HostedCollectiveFieldsFragment) => void;
+  openCollectiveDetails: (collective: HostedCollectiveFieldsFragment) => void;
 };
+
+// `Event` is the account type with all the fields of `HostedCollectiveFields`, the other types omit some of them
+type DetailsCollective = Extract<NonNullable<HostedCollectiveDetailQuery['account']>, { __typename?: 'Event' }>;
+type DetailsHost = NonNullable<HostedCollectivesQuery['host']>;
+type DetailsTransaction = NonNullable<NonNullable<DetailsCollective['transactions']['nodes']>[number]>;
+type DetailsActivity = NonNullable<NonNullable<HostedCollectiveDetailQuery['activities']['nodes']>[number]>;
+type ExpenseTypesSettings = Record<string, boolean>;
 
 const SectionTitle = elementFromClass('div', 'text-md font-bold text-slate-800 mb-2 flex gap-4 items-center');
 const PopoverRadioWrapper = elementFromClass('div', 'flex flex-col');
 
-const HostFeeStructurePicker = ({ collective, host }: Partial<CollectiveDetailsProps>) => {
+const HostFeeStructurePicker = ({ collective, host }: { collective: DetailsCollective; host: DetailsHost }) => {
   const intl = useIntl();
   const { toast } = useToast();
   const [isOpen, setOpen] = useState(false);
   const [feeStructure, setFeeStructure] = useState<{
-    hostFeesStructure: string;
-    hostFeePercent: number;
+    hostFeesStructure: string | null | undefined;
+    hostFeePercent: number | null | undefined;
   }>({
     hostFeesStructure: collective.hostFeesStructure,
     hostFeePercent: collective.hostFeePercent || host.hostFeePercent,
   });
-  const [submitEditSettings, { loading }] = useMutation(editAccountHostFeeMutation);
-  const handleFeeStructureChange = async ({ hostFeesStructure, hostFeePercent }) => {
+  const [submitEditSettings, { loading }] = useMutation<EditAccountFeeMutation, EditAccountFeeMutationVariables>(
+    editAccountHostFeeMutation,
+  );
+  const handleFeeStructureChange = async ({ hostFeesStructure, hostFeePercent }: typeof feeStructure) => {
     const previousState = cloneDeep(feeStructure);
     const isCustomFee = hostFeesStructure === HOST_FEE_STRUCTURE.CUSTOM_FEE;
     hostFeePercent = isCustomFee ? hostFeePercent : host.hostFeePercent;
     const variables = {
       account: { slug: collective.slug },
-      hostFeePercent,
+      // A host account has a fee percent, and the API rejects a `null` one
+      hostFeePercent: hostFeePercent!,
       isCustomFee,
     };
     setFeeStructure({ hostFeesStructure, hostFeePercent });
@@ -127,7 +150,8 @@ const HostFeeStructurePicker = ({ collective, host }: Partial<CollectiveDetailsP
     <Popover open={isOpen} onOpenChange={open => !loading && setOpen(open)}>
       <PopoverTrigger asChild>
         <Button variant="outline">
-          {formatHostFeeStructure(intl, collective.hostFeesStructure)}
+          {/* `formatHostFeeStructure` returns the value itself when there is no label for it */}
+          {formatHostFeeStructure(intl, collective.hostFeesStructure!)}
           <ChevronDown className="ml-4 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
@@ -166,7 +190,7 @@ const HostFeeStructurePicker = ({ collective, host }: Partial<CollectiveDetailsP
                 type="number"
                 min="0"
                 max="100"
-                value={isNaN(feeStructure.hostFeePercent) ? '' : feeStructure.hostFeePercent}
+                value={isNaN(feeStructure.hostFeePercent) ? '' : feeStructure.hostFeePercent!}
                 step="0.1"
                 onClick={() => {
                   setFeeStructure(state => ({ ...state, hostFeesStructure: HOST_FEE_STRUCTURE.CUSTOM_FEE }));
@@ -192,9 +216,12 @@ const HostFeeStructurePicker = ({ collective, host }: Partial<CollectiveDetailsP
   );
 };
 
-const AdminsCanSeePayoutMethodsSwitch = ({ collective }: Partial<CollectiveDetailsProps>) => {
+const AdminsCanSeePayoutMethodsSwitch = ({ collective }: { collective: DetailsCollective }) => {
   const { toast } = useToast();
-  const [submitSetPolicy, { loading }] = useMutation(
+  const [submitSetPolicy, { loading }] = useMutation<
+    UpdateCollectiveAdminsCanSeePayoutMethodPolicyMutation,
+    UpdateCollectiveAdminsCanSeePayoutMethodPolicyMutationVariables
+  >(
     gql`
       mutation UpdateCollectiveAdminsCanSeePayoutMethodPolicy($account: AccountReferenceInput!, $value: Boolean!) {
         setPolicies(account: $account, policies: { COLLECTIVE_ADMINS_CAN_SEE_PAYOUT_METHODS: $value }) {
@@ -208,7 +235,7 @@ const AdminsCanSeePayoutMethodsSwitch = ({ collective }: Partial<CollectiveDetai
     `,
     {},
   );
-  const handleUpdate = async value => {
+  const handleUpdate = async (value: boolean) => {
     try {
       await submitSetPolicy({ variables: { account: { id: collective.id }, value } });
       toast({
@@ -231,19 +258,25 @@ const AdminsCanSeePayoutMethodsSwitch = ({ collective }: Partial<CollectiveDetai
 
 const DISPLAYED_EXPENSE_TYPES = [EXPENSE_TYPE.INVOICE, EXPENSE_TYPE.RECEIPT, EXPENSE_TYPE.GRANT];
 
-const ExpenseTypesPicker = ({ collective }: Partial<CollectiveDetailsProps>) => {
+const ExpenseTypesPicker = ({ collective }: { collective: DetailsCollective; host?: DetailsHost }) => {
   const intl = useIntl();
   const { toast } = useToast();
   const [isOpen, setOpen] = useState(false);
-  const [expenseTypes, setExpenseTypes] = React.useState(() => collective.settings?.expenseTypes || {});
+  const [expenseTypes, setExpenseTypes] = React.useState<ExpenseTypesSettings>(
+    () => collective.settings?.expenseTypes || {},
+  );
   const isUsingGlobalSetttings = isEmpty(expenseTypes);
 
-  const [submitEditSettings, { loading, data }] = useMutation(editAccountSettingsMutation);
-  const handleUpdate = async value => {
+  const [submitEditSettings, { loading, data }] = useMutation<
+    EditAccountSettingMutation,
+    EditAccountSettingMutationVariables
+  >(editAccountSettingsMutation);
+  const handleUpdate = async (value: ExpenseTypesSettings) => {
     const previousState = cloneDeep(expenseTypes);
     const variables = {
       account: { slug: collective.slug },
-      key: 'expenseTypes',
+      // The generated enum for settings keys is the string itself
+      key: 'expenseTypes' as EditAccountSettingMutationVariables['key'],
       value,
     };
     try {
@@ -331,12 +364,12 @@ const ExpenseTypesPicker = ({ collective }: Partial<CollectiveDetailsProps>) => 
   );
 };
 
-const transactionsTableColumns = [
+const transactionsTableColumns: ColumnDef<DetailsTransaction>[] = [
   {
     accessorKey: 'clearedAt',
     header: () => <FormattedMessage defaultMessage="Effective Date" id="Gh3Obs" />,
     cell: ({ cell, row }) => {
-      const clearedAt = cell.getValue();
+      const clearedAt = cell.getValue() as DetailsTransaction['clearedAt'];
       if (!clearedAt) {
         return (
           <div className="whitespace-nowrap text-green-500">
@@ -355,11 +388,12 @@ const transactionsTableColumns = [
     accessorKey: 'oppositeAccount',
     header: () => <FormattedMessage defaultMessage="Recipient/Sender" id="YT2bNN" />,
     cell: ({ cell, row }) => {
-      const account = cell.getValue();
+      const account = cell.getValue() as DetailsTransaction['oppositeAccount'];
       const transaction = row.original;
       return (
         <AccountHoverCard
-          account={account}
+          // The query selects a few of the card's fields, the card renders the ones it gets
+          account={account as React.ComponentProps<typeof AccountHoverCard>['account']}
           trigger={
             <div className="flex items-center gap-1 truncate">
               {transaction.type === 'CREDIT' ? (
@@ -379,17 +413,19 @@ const transactionsTableColumns = [
     accessorKey: 'kind',
     header: () => <FormattedMessage defaultMessage="Kind" id="Transaction.Kind" />,
     cell: ({ cell, table, row }) => {
-      const { intl } = table.options.meta;
-      const kind = cell.getValue();
-      const kindLabel = i18nTransactionKind(intl, kind);
+      const { intl } = table.options.meta!;
+      const kind = cell.getValue() as DetailsTransaction['kind'];
+      const kindLabel = i18nTransactionKind(intl!, kind!);
       const isExpense = kind === 'EXPENSE';
-      const { isRefund, isRefunded, isInReview, isDisputed, expense, isOrderRejected } = row.original;
+      // The query doesn't select `expense`, so the expense type badge is never shown
+      const { isRefund, isRefunded, isInReview, isDisputed, expense, isOrderRejected } =
+        row.original as DetailsTransaction & { expense?: Pick<Expense, 'type'> };
 
       return (
         <div className="flex justify-between">
           <div className="flex items-center gap-1.5 truncate">
             <span className="truncate">{kindLabel}</span>
-            {isExpense && expense?.type && <Badge size="xs">{i18nExpenseType(intl, expense.type)}</Badge>}
+            {isExpense && expense?.type && <Badge size="xs">{i18nExpenseType(intl!, expense.type)}</Badge>}
           </div>
           <div>
             {isRefunded && !isOrderRejected && (
@@ -430,7 +466,7 @@ const transactionsTableColumns = [
     accessorKey: 'netAmount',
     header: () => <FormattedMessage defaultMessage="Amount" id="Fields.amount" />,
     cell: ({ cell, row }) => {
-      const netAmount = cell.getValue();
+      const netAmount = cell.getValue() as DetailsTransaction['netAmount'];
       const transaction = row.original;
 
       return (
@@ -452,12 +488,12 @@ const transactionsTableColumns = [
   },
 ];
 
-const activitiesTableColumns = [
+const activitiesTableColumns: ColumnDef<DetailsActivity>[] = [
   {
     accessorKey: 'createdAt',
     header: () => <FormattedMessage id="expense.incurredAt" defaultMessage="Date" />,
     cell: ({ cell }) => {
-      return <DateTime value={cell.getValue()} dateStyle="medium" timeStyle="short" />;
+      return <DateTime value={cell.getValue() as DetailsActivity['createdAt']} dateStyle="medium" timeStyle="short" />;
     },
   },
   {
@@ -465,7 +501,8 @@ const activitiesTableColumns = [
     header: () => <FormattedMessage id="Tags.USER" defaultMessage="User" />,
     cell: ({ row }) => {
       const activity = row.original;
-      return <ActivityUser activity={activity} />;
+      // `ActivityUser` reads `isSystem` and `individual`, which are queried
+      return <ActivityUser activity={activity as Activity} />;
     },
   },
   {
@@ -495,22 +532,27 @@ const CollectiveDetails = ({
     data,
     loading: loadingCollectiveInfo,
     refetch,
-  } = useQuery(hostedCollectiveDetailQuery, {
+  } = useQuery<HostedCollectiveDetailQuery, HostedCollectiveDetailQueryVariables>(hostedCollectiveDetailQuery, {
     variables: {
-      id: collectiveId || c?.id,
+      // The drawer is opened with either a collective or its id
+      id: (collectiveId || c?.id)!,
       hostSlug: account?.slug,
       includeFiscalHostNote: Boolean(account?.slug),
     },
 
     fetchPolicy: 'cache-and-network',
   });
-  const collective = data?.account || c;
+  // `undefined` only while loading by id, when the placeholders are rendered (a failed fetch by id still crashes)
+  const collective = (data?.account || c) as DetailsCollective;
   const activities = data?.activities?.nodes;
   const isHostedCollective = host && collective?.host?.id === host?.id;
   const isLoading = loading || loadingCollectiveInfo;
   const isChild = !!collective?.parent?.id;
 
-  const adminMembers = collective?.members?.nodes || [];
+  // Collection nodes are database rows, never `null`
+  const adminMembers = (collective?.members?.nodes || []) as NonNullable<
+    NonNullable<DetailsCollective['members']['nodes']>[number]
+  >[];
   const pendingInvitations = collective?.memberInvitations || [];
   // Match the API condition (see API commit 5cdd8c74b): host admins may manage
   // invitations only while the hosted collective has no admin members yet.
@@ -521,8 +563,11 @@ const CollectiveDetails = ({
     !LoggedInUser?.isAdminOfCollective(collective),
   );
   const [showInviteAdminModal, setShowInviteAdminModal] = React.useState(false);
-  const [invitationToCancel, setInvitationToCancel] = React.useState(null);
-  const [cancelMemberInvitation] = useMutation(cancelMemberInvitationMutation);
+  const [invitationToCancel, setInvitationToCancel] =
+    React.useState<DetailsCollective['memberInvitations'] extends (infer T)[] | null | undefined ? T : never>(null);
+  const [cancelMemberInvitation] = useMutation<CancelMemberInvitationMutation, CancelMemberInvitationMutationVariables>(
+    cancelMemberInvitationMutation,
+  );
 
   const isUpgradeRequiredForSettingHostFee = requiresUpgrade(account, FEATURES.CHARGE_HOSTING_FEES);
 
@@ -634,7 +679,7 @@ const CollectiveDetails = ({
               }
             />
             <InfoListItem title={<FormattedMessage id="Balance" defaultMessage="Balance" />} value={displayBalance} />
-            {collective.socialLinks?.length > 0 && (
+            {collective.socialLinks && collective.socialLinks.length > 0 && (
               <InfoListItem
                 title={<FormattedMessage defaultMessage="Social Links" id="3bLmoU" />}
                 value={<HeroSocialLinks className="size-6" socialLinks={collective.socialLinks} />}
@@ -783,11 +828,11 @@ const CollectiveDetails = ({
                         raw: m,
                       })),
                       ...pendingInvitations.map(i => ({
-                        id: `invitation-${i.id}`,
+                        id: `invitation-${i!.id}`,
                         type: 'invitation' as const,
-                        account: i.memberAccount,
-                        since: i.since,
-                        raw: i,
+                        account: i!.memberAccount,
+                        since: i!.since,
+                        raw: i!,
                       })),
                     ]}
                     meta={{ intl }}
@@ -807,19 +852,19 @@ const CollectiveDetails = ({
                 </div>
               }
             />
-            {isHostedCollective && collective.hostAgreements?.totalCount > 0 && (
+            {isHostedCollective && collective.hostAgreements && collective.hostAgreements.totalCount! > 0 && (
               <InfoListItem
                 className="sm:col-span-2"
                 title={<FormattedMessage id="Agreements" defaultMessage="Agreements" />}
                 value={
                   <div className="flex gap-2">
-                    {collective.hostAgreements.nodes.map(agreement => (
+                    {collective.hostAgreements.nodes!.map(agreement => (
                       <button
-                        key={agreement.id}
+                        key={agreement!.id}
                         className="flex items-center gap-1 rounded-full bg-slate-100 px-2 py-1 text-xs"
                       >
                         <FileText size={14} />
-                        {agreement.title}
+                        {agreement!.title}
                       </button>
                     ))}
                   </div>
@@ -843,7 +888,8 @@ const CollectiveDetails = ({
                         meta={
                           {
                             intl,
-                            onClickRow: row => openCollectiveDetails(row.original),
+                            onClickRow: (row: { original: HostedCollectiveFieldsFragment }) =>
+                              openCollectiveDetails(row.original),
                             openCollectiveDetails,
                           } as HostedCollectivesDataTableMeta
                         }
@@ -861,7 +907,7 @@ const CollectiveDetails = ({
                   <DataTable
                     innerClassName="text-xs text-muted-foreground"
                     columns={transactionsTableColumns}
-                    data={collective.transactions?.nodes || []}
+                    data={(collective.transactions?.nodes || []) as DetailsTransaction[]}
                     mobileTableView
                     compact
                     meta={{ intl }}
@@ -923,7 +969,7 @@ const CollectiveDetails = ({
               collective={collective}
               membersIds={[
                 ...adminMembers.map(m => m.account?.id),
-                ...pendingInvitations.map(i => i.memberAccount?.id),
+                ...pendingInvitations.map(i => i!.memberAccount?.id),
               ]}
               cancelHandler={() => {
                 setShowInviteAdminModal(false);
@@ -961,7 +1007,8 @@ const CollectiveDetails = ({
                   await refetch();
                   setInvitationToCancel(null);
                 } catch (e) {
-                  (e as Error).message = i18nGraphqlException(intl, e);
+                  // A caught exception always has a message
+                  (e as Error).message = i18nGraphqlException(intl, e)!;
                   throw e;
                 }
               }}

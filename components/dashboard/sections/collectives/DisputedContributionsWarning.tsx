@@ -3,6 +3,10 @@ import { useQuery } from '@apollo/client';
 import { FormattedMessage } from 'react-intl';
 
 import { gql } from '../../../../lib/graphql/helpers';
+import type {
+  DisputedContributionsWarningQuery,
+  DisputedContributionsWarningQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { Box, Flex } from '../../../Grid';
 import Link from '../../../Link';
@@ -30,7 +34,10 @@ const disputesQuery = gql`
 `;
 
 export const DisputedContributionsWarning = ({ hostSlug }: DisputedContributionsWarningProps) => {
-  const { data, loading } = useQuery(disputesQuery, { variables: { hostSlug } });
+  const { data, loading } = useQuery<DisputedContributionsWarningQuery, DisputedContributionsWarningQueryVariables>(
+    disputesQuery,
+    { variables: { hostSlug } },
+  );
   const { host } = data || {};
   if (!host || (!host.hasDisputedOrders && !host.hasInReviewOrders)) {
     return null;

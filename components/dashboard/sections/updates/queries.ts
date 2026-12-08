@@ -98,7 +98,7 @@ export const updatesViewQuery = gql`
   ${updateFieldsFragment}
 `;
 
-export const getRefetchQueries = account => [
+export const getRefetchQueries = (account: { slug: string }) => [
   {
     query: updatesDashboardQuery,
     variables: {

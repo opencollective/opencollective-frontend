@@ -5,8 +5,13 @@ import { z } from 'zod';
 
 import type { FiltersToVariables, Views } from '@/lib/filters/filter-types';
 import { gql } from '@/lib/graphql/helpers';
-import type { DashboardOrdersQueryVariables } from '@/lib/graphql/types/v2/graphql';
-import { ExpectedFundsFilter, OrderStatus } from '@/lib/graphql/types/v2/graphql';
+import type {
+  AccountDetailExpectedFundsMetadataQuery,
+  AccountDetailExpectedFundsMetadataQueryVariables,
+  DashboardOrdersQuery,
+  DashboardOrdersQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
+import { AccountOrdersFilter, ExpectedFundsFilter, OrderStatus } from '@/lib/graphql/types/v2/graphql';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 
 import { expectedDateFilter } from '@/components/dashboard/filters/DateFilter';
@@ -84,7 +89,7 @@ const expectedFundsMetadataQuery = gql`
 `;
 
 type ExpectedFundsProps = {
-  account?: AccountDetailData;
+  account?: AccountDetailData | null;
   hostSlug: string;
 };
 
@@ -129,32 +134,46 @@ export function ExpectedFunds({ account, hostSlug }: ExpectedFundsProps) {
     } as FilterMeta,
   });
 
-  const { data: metadata, refetch: refetchMetadata } = useQuery(expectedFundsMetadataQuery, {
+  const { data: metadata, refetch: refetchMetadata } = useQuery<
+    AccountDetailExpectedFundsMetadataQuery,
+    Partial<AccountDetailExpectedFundsMetadataQueryVariables>
+  >(expectedFundsMetadataQuery, {
     variables: { slug: account?.slug },
     skip: !account?.slug,
     fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
   });
 
-  const { data, loading, error, refetch } = useQuery(dashboardOrdersQuery, {
-    variables: {
-      slug: account?.slug,
-      filter: 'INCOMING',
-      includeIncognito: true,
-      includeChildrenAccounts: true,
-      ...queryFilter.variables,
+  const { data, loading, error, refetch } = useQuery<DashboardOrdersQuery, Partial<DashboardOrdersQueryVariables>>(
+    dashboardOrdersQuery,
+    {
+      variables: {
+        slug: account?.slug,
+        filter: AccountOrdersFilter.INCOMING,
+        includeIncognito: true,
+        includeChildrenAccounts: true,
+        ...queryFilter.variables,
+      },
+      skip: !account?.slug,
+      fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
     },
-    skip: !account?.slug,
-    fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
-  });
+  );
 
   const handleRefetch = React.useCallback(() => {
     refetch();
     refetchMetadata();
   }, [refetch, refetchMetadata]);
 
-  const viewsWithCount = views.map(view => ({ ...view, count: metadata?.account?.[view.id]?.totalCount }));
+  // View ids are the aliases of the metadata query, which always returns `totalCount`.
+  // There is no `ALL` alias, that view gets `undefined`.
+  const viewsWithCount = views.map(view => ({
+    ...view,
+    count: metadata?.account?.[view.id as 'PENDING' | 'PAID' | 'EXPIRED' | 'CANCELED']?.totalCount as
+      number | undefined,
+  }));
   const currentViewCount = viewsWithCount.find(v => v.id === queryFilter.activeViewId)?.count;
-  const nbPlaceholders = currentViewCount < queryFilter.values.limit ? currentViewCount : queryFilter.values.limit;
+  // Comparing an `undefined` count is `false`, which falls back to the page size
+  const nbPlaceholders =
+    (currentViewCount as number) < queryFilter.values.limit ? currentViewCount : queryFilter.values.limit;
 
   const orders = data?.account?.orders ?? { nodes: [], totalCount: 0 };
 
@@ -164,7 +183,8 @@ export function ExpectedFunds({ account, hostSlug }: ExpectedFundsProps) {
       hostSlug={hostSlug}
       queryFilter={queryFilter as any}
       views={viewsWithCount}
-      orders={orders}
+      // Collection nodes are database rows, and the API always returns `totalCount`
+      orders={orders as React.ComponentProps<typeof ContributionsTable>['orders']}
       loading={loading}
       nbPlaceholders={nbPlaceholders}
       error={error}

@@ -10,7 +10,10 @@ import type {
   AccountHoverCardFieldsFragment,
   AccountingCategoryKind,
   Expense,
+  HostDashboardExpensesQuery,
   HostDashboardExpensesQueryVariables,
+  HostedGrantsMetadataQuery,
+  HostedGrantsMetadataQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatusFilter, ExpenseType } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
@@ -89,7 +92,7 @@ export function HostedGrants({ accountSlug: hostSlug }: DashboardSectionProps) {
   const pageRoute = `/dashboard/${hostSlug}/hosted-grants`;
   const { account } = React.useContext(DashboardContext);
   const isUpgradeRequired = requiresUpgrade(account, FEATURES.FUNDS_GRANTS_MANAGEMENT);
-  const { data: metaData } = useQuery(
+  const { data: metaData } = useQuery<HostedGrantsMetadataQuery, HostedGrantsMetadataQueryVariables>(
     gql`
       query HostedGrantsMetadata($hostSlug: String!) {
         pending: expenses(host: { slug: $hostSlug }, status: [PENDING], type: GRANT) {
@@ -113,7 +116,8 @@ export function HostedGrants({ accountSlug: hostSlug }: DashboardSectionProps) {
       ${accountHoverCardFieldsFragment}
     `,
     {
-      variables: { hostSlug, withHoverCard: true },
+      // `withHoverCard` is not declared by the query
+      variables: { hostSlug, withHoverCard: true } as HostedGrantsMetadataQueryVariables,
 
       skip: isUpgradeRequired,
     },
@@ -129,7 +133,8 @@ export function HostedGrants({ accountSlug: hostSlug }: DashboardSectionProps) {
       label: intl.formatMessage({ defaultMessage: 'Awaiting approval', id: 'uPFUUe' }),
       filter: { status: [ExpenseStatusFilter.PENDING], sort: { field: 'CREATED_AT', direction: 'ASC' } },
       id: 'pending',
-      count: metaData?.pending?.totalCount,
+      // The API always returns `totalCount`, it is only `undefined` while loading
+      count: metaData?.pending?.totalCount as number | undefined,
     },
     {
       label: intl.formatMessage({ defaultMessage: 'Approved', id: '6XFO/C' }),
@@ -138,12 +143,12 @@ export function HostedGrants({ accountSlug: hostSlug }: DashboardSectionProps) {
         sort: { field: 'CREATED_AT', direction: 'ASC' },
       },
       id: 'approved',
-      count: metaData?.approved?.totalCount,
+      count: metaData?.approved?.totalCount as number | undefined,
     },
     {
       label: intl.formatMessage({ defaultMessage: 'Disbursed', id: 'eErSK0' }),
       filter: { status: [ExpenseStatusFilter.PAID] },
-      count: metaData?.paid?.totalCount,
+      count: metaData?.paid?.totalCount as number | undefined,
       id: 'paid',
     },
   ];
@@ -151,7 +156,8 @@ export function HostedGrants({ accountSlug: hostSlug }: DashboardSectionProps) {
   const meta: FilterMeta = {
     currency: account.currency,
     hostSlug: hostSlug,
-    hostedAccounts: metaData?.hostedAccounts.nodes,
+    // Collection nodes are database rows, never `null`
+    hostedAccounts: metaData?.hostedAccounts.nodes as AccountHoverCardFieldsFragment[],
     includeUncategorized: true,
     accountingCategoryKinds: ExpenseAccountingCategoryKinds,
   };
@@ -171,16 +177,19 @@ export function HostedGrants({ accountSlug: hostSlug }: DashboardSectionProps) {
     fetchGrantHistory: true,
   };
 
-  const expenses = useQuery(hostDashboardExpensesQuery, {
-    variables,
+  const expenses = useQuery<HostDashboardExpensesQuery, Partial<HostDashboardExpensesQueryVariables>>(
+    hostDashboardExpensesQuery,
+    {
+      variables,
 
-    skip: isUpgradeRequired,
-  });
+      skip: isUpgradeRequired,
+    },
+  );
 
   const { data, error, loading, refetch } = expenses;
 
   const onViewDetailsClick = React.useCallback(
-    (grant: Expense) => {
+    (grant: Expense | null) => {
       router.push(
         {
           pathname: pageRoute,
@@ -206,7 +215,7 @@ export function HostedGrants({ accountSlug: hostSlug }: DashboardSectionProps) {
 
   const openGrantId = router.query.openGrantId ? Number(router.query.openGrantId) : null;
   const openGrant = React.useMemo(
-    () => data?.expenses?.nodes?.find(e => e.legacyId === openGrantId),
+    () => data?.expenses?.nodes?.find(e => e!.legacyId === openGrantId),
     [openGrantId, data?.expenses?.nodes],
   );
 
@@ -223,7 +232,7 @@ export function HostedGrants({ accountSlug: hostSlug }: DashboardSectionProps) {
           <Filterbar {...queryFilter} />
 
           {error && <MessageBoxGraphqlError error={error} mb={2} />}
-          {!loading && !data.expenses?.nodes.length ? (
+          {!loading && !data!.expenses?.nodes!.length ? (
             <EmptyResults
               entityType="GRANTS"
               onResetFilters={() => queryFilter.resetFilters({})}
@@ -249,14 +258,16 @@ export function HostedGrants({ accountSlug: hostSlug }: DashboardSectionProps) {
                   grantColumns.status,
                   grantColumns.actions,
                 ])}
-                data={data?.expenses?.nodes || []}
+                // The columns are typed with the schema `Expense`, the query returns the fields they read
+                data={(data?.expenses?.nodes || []) as Expense[]}
                 loading={loading}
                 mobileTableView
                 compact
                 onClickRow={onClickRow}
                 getRowDataCy={row => `grant-${row.original.legacyId}`}
               />
-              <Pagination queryFilter={queryFilter} total={data?.expenses?.totalCount} />
+              {/* `Pagination` handles an `undefined` total while loading */}
+              <Pagination queryFilter={queryFilter} total={data?.expenses?.totalCount as number} />
             </React.Fragment>
           )}
           <ExpenseDrawer
