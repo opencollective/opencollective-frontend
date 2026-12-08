@@ -40,7 +40,7 @@ export default defineConfig([
       parser: tsParser,
       ecmaVersion: 'latest',
       sourceType: 'module',
-      parserOptions: { project: ['tsconfig.json'] },
+      parserOptions: { project: ['tsconfig.json'], jsxPragma: 'React' },
     },
     settings: {
       'import/resolver': {
