@@ -202,6 +202,36 @@ describe('PayoutMethodFormContent', () => {
       );
     });
 
+    it('keeps the server error until the rejected field changes', async () => {
+      render(
+        withRequiredProviders(<PayoutMethodFormContent {...buildContentProps({ payoutMethodSubmissionError })} />),
+      );
+      await waitFor(() => expect(screen.getByText('Please enter a city.')).toBeInTheDocument());
+
+      // Editing another field re-validates the form, which must not drop the server error
+      fireEvent.change(screen.getByTestId('account-holder-name'), { target: { value: 'Jane Doe' } });
+      await waitFor(() => expect(screen.getByTestId('account-holder-name')).toHaveValue('Jane Doe'));
+      expect(screen.getByText('Please enter a city.')).toBeInTheDocument();
+
+      fireEvent.change(document.getElementById('input-editingPayoutMethod.data.details.address.city'), {
+        target: { value: 'Paris' },
+      });
+      await waitFor(() => expect(screen.queryByText('Please enter a city.')).not.toBeInTheDocument());
+    });
+
+    it('clears the error once the payout method is saved', async () => {
+      const setStatus = jest.fn();
+      const actions = buildActions();
+      render(
+        withRequiredProviders(
+          <PayoutMethodFormContent {...buildContentProps({ payoutMethodSubmissionError, setStatus, actions })} />,
+        ),
+      );
+      fireEvent.click(screen.getByText('Save'));
+      await waitFor(() => expect(actions.savePayoutMethod).toHaveBeenCalled());
+      await waitFor(() => expect(setStatus).toHaveBeenCalledWith(undefined));
+    });
+
     it('leaves the other payout methods alone', () => {
       render(
         withRequiredProviders(

@@ -14,8 +14,8 @@ export type PayoutMethodSubmissionError = {
 /** Error codes the API returns when the payout method details are rejected (e.g. Wise validation on expense creation) */
 const PAYOUT_METHOD_ERROR_CODES = ['transferwise.error.validation'];
 
-/** Recipient fields stored at the root of the payout method data, all the others live in `data.details` */
-const ROOT_DATA_FIELDS = ['accountHolderName', 'legalType', 'currency', 'type'];
+/** Recipient fields stored at the root of the payout method data, all the others (including `legalType`) live in `data.details` */
+const ROOT_DATA_FIELDS = ['accountHolderName', 'currency', 'type'];
 
 /**
  * Returns the payout method error from a failed expense submission, or null if the error is not about the payout method.

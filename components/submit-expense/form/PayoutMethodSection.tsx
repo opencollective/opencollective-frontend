@@ -1,6 +1,6 @@
 import React from 'react';
 import { Formik, useFormikContext } from 'formik';
-import { get, isEmpty, omit, pick, truncate } from 'lodash-es';
+import { get, isEmpty, isEqual, omit, pick, truncate } from 'lodash-es';
 import { BadgeCheck, Pencil, ShieldAlert, Trash2 } from 'lucide-react';
 import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -68,7 +68,11 @@ const PayoutMethodSubmissionErrorNotice = ({
   fieldsPrefix?: string;
 }) => {
   const ref = React.useRef<HTMLDivElement>(null);
-  const { setFieldError, setFieldTouched } = useFormikContext();
+  const { setFieldError, setFieldTouched, values, errors } = useFormikContext();
+  // The rejected fields, with the value the API rejected. Set once the fields are rendered.
+  const [rejectedFields, setRejectedFields] = React.useState<{ name: string; message: string; value: unknown }[]>([]);
+  const valuesRef = React.useRef(values);
+  valuesRef.current = values;
 
   React.useEffect(() => {
     ref.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
@@ -85,16 +89,29 @@ const PayoutMethodSubmissionErrorNotice = ({
       const firstInput = document.getElementById(`input-${fieldNames[0]}`) || document.getElementById(fieldNames[0]);
       if (firstInput || ++attempts > 50) {
         clearInterval(interval);
-        error.fields.forEach((field, idx) => {
-          setFieldTouched(fieldNames[idx], true, false);
-          setFieldError(fieldNames[idx], field.message);
-        });
+        error.fields.forEach((field, idx) => setFieldTouched(fieldNames[idx], true, false));
+        setRejectedFields(
+          error.fields.map((field, idx) => ({
+            name: fieldNames[idx],
+            message: field.message,
+            value: get(valuesRef.current, fieldNames[idx]),
+          })),
+        );
         firstInput?.focus();
       }
     }, 100);
 
     return () => clearInterval(interval);
-  }, [error, fieldsPrefix, setFieldError, setFieldTouched]);
+  }, [error, fieldsPrefix, setFieldTouched]);
+
+  // Validation replaces all the form errors: keep showing each server error until its own field changes
+  React.useEffect(() => {
+    for (const field of rejectedFields) {
+      if (isEqual(get(values, field.name), field.value) && get(errors, field.name) !== field.message) {
+        setFieldError(field.name, field.message);
+      }
+    }
+  }, [rejectedFields, values, errors, setFieldError]);
 
   return (
     <div ref={ref} className="scroll-m-8">
@@ -119,7 +136,7 @@ type PayoutMethodFormContext = ExpenseForm | ReturnType<typeof usePayoutMethodFo
 
 function getFormProps(form: PayoutMethodFormContext) {
   return {
-    ...pick(form, ['setFieldTouched', 'setFieldValue', 'initialLoading', 'actions', 'isSubmitting']),
+    ...pick(form, ['setFieldTouched', 'setFieldValue', 'setStatus', 'initialLoading', 'actions', 'isSubmitting']),
     payoutMethodSubmissionError: get(form.status, 'payoutMethodError') as PayoutMethodSubmissionError | undefined,
     ...pick(form.values, ['payeeSlug', 'payoutMethodId', 'expenseTypeOption']),
     ...pick(form.startOptions, ['isInlineEdit']),
@@ -184,7 +201,16 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
   }, [props.payoutMethods, lastUsedPayoutMethod]);
 
   // The selection defaults to the last used payout method, or the first one (see the form reconcile rules)
-  const { setFieldValue, setFieldTouched } = props;
+  const { setFieldValue, setFieldTouched, setStatus } = props;
+
+  // Once the payout method is fixed, the error from the previous submission no longer applies
+  const onPayoutMethodSaved = React.useCallback(
+    (payoutMethodId: string) => {
+      setStatus?.(undefined);
+      scrollToPayoutMethod(payoutMethodId);
+    },
+    [setStatus],
+  );
 
   const isNewPayoutMethodSelected = !isLoadingPayee && props.payoutMethodId === NEW_PAYOUT_METHOD_ID;
   const isVendor = payeeChoice.kind === PayeeKind.VENDOR_PICKER || props.payee?.type === CollectiveType.VENDOR;
@@ -324,7 +350,7 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
                   props.payoutMethodSubmissionError?.payoutMethodId === p.id ? props.payoutMethodSubmissionError : null
                 }
                 actions={props.actions}
-                onPayoutMethodSaved={scrollToPayoutMethod}
+                onPayoutMethodSaved={onPayoutMethodSaved}
                 setNameMismatchReason={reason => setFieldValue('payoutMethodNameDiscrepancyReason', reason)}
                 account={props.account}
                 disableWarningMessages={
