@@ -7,7 +7,6 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { CollectiveType } from '../../../lib/constants/collectives';
 import { i18nGraphqlException } from '../../../lib/errors';
-import { API_V2_CONTEXT } from '../../../lib/graphql/helpers';
 import { AccountType, ExpenseStatus, ExpenseType } from '../../../lib/graphql/types/v2/graphql';
 import { expenseVendorSearchQuery } from '../lib/form-query';
 import { getPayeeChoice, getPayeeKind, PayeeKind } from '../lib/payee-choice';
@@ -498,7 +497,6 @@ const VendorOption = React.memo(function VendorOption(props: {
             types={['VENDOR']}
             creatable={isHostAdmin ? ['VENDOR'] : false}
             searchQuery={expenseVendorSearchQuery}
-            searchContext={API_V2_CONTEXT}
             getSearchVariables={getSearchVariables}
             getSearchResults={getVendorSearchResults}
             disabled={props.isSubmitting}

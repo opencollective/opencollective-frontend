@@ -5,7 +5,6 @@ import { useIntl } from 'react-intl';
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
 import type { RootUnhostAccountMutation, RootUnhostAccountMutationVariables } from '../../lib/graphql/types/v2/graphql';
-import { unhostAccountCollectivePickerSearchQuery } from '../../lib/graphql/v1/queries';
 
 import CollectivePickerAsync from '../CollectivePickerAsync';
 import DashboardHeader from '../dashboard/DashboardHeader';
@@ -14,6 +13,29 @@ import StyledInputField from '../StyledInputField';
 import { useToast } from '../ui/useToast';
 
 import type { PickerAccount, PickerOption } from './types';
+
+// The search of the picker, with the host of the accounts
+const unhostAccountCollectivePickerSearchQuery = gql`
+  query UnhostAccountCollectivePickerSearch($searchTerm: String, $type: [AccountType], $limit: Int!) {
+    accounts(searchTerm: $searchTerm, type: $type, limit: $limit) {
+      nodes {
+        id
+        legacyId
+        type
+        slug
+        name
+        imageUrl(height: 64)
+        ... on AccountWithHost {
+          host {
+            id
+            slug
+            name
+          }
+        }
+      }
+    }
+  }
+`;
 
 const rootUnhostAccountMutation = gql`
   mutation RootUnhostAccount($account: AccountReferenceInput!) {
