@@ -6,7 +6,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { getAccountReferenceInput } from '@/lib/collective';
 import { i18nGraphqlException } from '@/lib/errors';
-import { type Account, type ManualPaymentProvider, ManualPaymentProviderType } from '@/lib/graphql/types/v2/graphql';
+import { type Account, type ManualPaymentProvider } from '@/lib/graphql/types/v2/graphql';
 
 import { useModal } from '@/components/ModalContext';
 
@@ -59,7 +59,6 @@ const CustomPaymentMethods = ({ account, manualPaymentProviders, canEdit, onRefe
             variables: {
               manualPaymentProvider: { id: editingProvider.id },
               input: {
-                type: ManualPaymentProviderType.OTHER,
                 name: values.name,
                 instructions: values.instructions,
                 icon: values.icon,
