@@ -37,7 +37,7 @@ function getClosestPeriodStart(date: Dayjs, timeUnit: TimeUnit) {
     : nextPeriodStart;
 }
 
-function formatShortDate(inputDate) {
+function formatShortDate(inputDate: dayjs.ConfigType) {
   const date = dayjs(inputDate);
   const currentYear = dayjs().year();
   const dateYear = date.year();
@@ -51,7 +51,7 @@ function formatShortDate(inputDate) {
   }
 }
 
-function formatPeriod({ from, to }): string {
+function formatPeriod({ from, to }: { from?: dayjs.ConfigType; to?: dayjs.ConfigType }): string {
   if (!from || !to) {
     return '';
   }
@@ -205,12 +205,13 @@ function RangeSelector({
   onChange: (val: PeriodCompareFilterValueType) => void;
 }) {
   const dateVariables = getPeriodDates(value);
+  // The range selector is not rendered for `ALL_TIME`, the only type without dates
   const initialValues = {
     ...value,
-    gte: dateVariables.dateFrom.format('YYYY-MM-DD'),
-    lte: dateVariables.dateTo.format('YYYY-MM-DD'),
+    gte: dateVariables.dateFrom!.format('YYYY-MM-DD'),
+    lte: dateVariables.dateTo!.format('YYYY-MM-DD'),
   };
-  const [tmpValue, setTmpValue] = React.useState(initialValues);
+  const [tmpValue, setTmpValue] = React.useState<PeriodCompareFilterValueType>(initialValues);
   const hasChanged = !isEqual(tmpValue, initialValues);
   const { success } = schema.safeParse(tmpValue);
   const canApply = hasChanged && success;
@@ -244,7 +245,7 @@ function RangeSelector({
         <Calendar
           weekStartsOn={1}
           mode="range"
-          defaultMonth={dateVariables.dateFrom.toDate()}
+          defaultMonth={dateVariables.dateFrom!.toDate()}
           selected={{
             from: dateRange.from.isValid() ? dateRange.from.toDate() : undefined,
             to: dateRange.to.isValid() ? dateRange.to.toDate() : undefined,

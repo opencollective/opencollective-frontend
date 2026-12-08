@@ -200,8 +200,11 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
     );
   }
 
-  const RootComponent = ROOT_COMPONENTS[section];
-  if (RootComponent && LoggedInUser.isRoot && activeSlug === ROOT_PROFILE_KEY) {
+  // An undefined section matches none of the maps below and ends on NotFound
+  const sectionKey = section as string;
+
+  const RootComponent = ROOT_COMPONENTS[sectionKey];
+  if (RootComponent && LoggedInUser!.isRoot && activeSlug === ROOT_PROFILE_KEY) {
     return (
       <div className="w-full">
         <DashboardErrorBoundary>
@@ -211,45 +214,50 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
     );
   }
 
-  const DashboardComponent = DASHBOARD_COMPONENTS[section];
+  const DashboardComponent = DASHBOARD_COMPONENTS[sectionKey];
   if (DashboardComponent) {
     return (
       <div className="h-full w-full">
         <DashboardErrorBoundary>
-          <DashboardComponent accountSlug={account.slug} account={account} subpath={subpath} isDashboard />
+          <DashboardComponent accountSlug={account!.slug} account={account} subpath={subpath} isDashboard />
         </DashboardErrorBoundary>
       </div>
     );
   }
 
   // Legacy settings component (new sections without AccountSettings)
-  const LegacySettingsComponent = LEGACY_SETTINGS_COMPONENTS[section];
+  const LegacySettingsComponent = LEGACY_SETTINGS_COMPONENTS[sectionKey];
   if (LegacySettingsComponent) {
     return (
       <div className="w-full">
         <DashboardErrorBoundary>
-          <LegacySettingsComponent accountSlug={account.slug} account={account} subpath={subpath} />
+          <LegacySettingsComponent accountSlug={account!.slug} account={account} subpath={subpath} />
         </DashboardErrorBoundary>
       </div>
     );
   }
 
   // Settings component
-  const SettingsComponent = SETTINGS_COMPONENTS[section];
+  const SettingsComponent = SETTINGS_COMPONENTS[sectionKey];
   if (SettingsComponent) {
     return (
       <div className="mx-auto w-full max-w-(--breakpoint-md)">
         <DashboardErrorBoundary>
-          <SettingsComponent account={account} accountSlug={account.slug} subpath={subpath} />
+          <SettingsComponent account={account!} accountSlug={account!.slug} subpath={subpath} />
         </DashboardErrorBoundary>
       </div>
     );
   }
 
-  if (values(LEGACY_SECTIONS).includes(section)) {
+  if (values(LEGACY_SECTIONS).includes(sectionKey)) {
     return (
       <div className="w-full">
-        {SECTION_LABELS[section] && <DashboardHeader className="mb-2" title={formatMessage(SECTION_LABELS[section])} />}
+        {SECTION_LABELS[sectionKey as keyof typeof SECTION_LABELS] && (
+          <DashboardHeader
+            className="mb-2"
+            title={formatMessage(SECTION_LABELS[sectionKey as keyof typeof SECTION_LABELS])}
+          />
+        )}
 
         <DashboardErrorBoundary>
           <AccountSettings account={account} section={section} />
@@ -258,10 +266,15 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
     );
   }
 
-  if (values(LEGACY_SETTINGS_SECTIONS).includes(section)) {
+  if (values(LEGACY_SETTINGS_SECTIONS).includes(sectionKey)) {
     return (
       <div className="mx-auto w-full max-w-(--breakpoint-md)">
-        {SECTION_LABELS[section] && <DashboardHeader className="mb-2" title={formatMessage(SECTION_LABELS[section])} />}
+        {SECTION_LABELS[sectionKey as keyof typeof SECTION_LABELS] && (
+          <DashboardHeader
+            className="mb-2"
+            title={formatMessage(SECTION_LABELS[sectionKey as keyof typeof SECTION_LABELS])}
+          />
+        )}
         <DashboardErrorBoundary>
           <AccountSettings account={account} section={section} />
         </DashboardErrorBoundary>

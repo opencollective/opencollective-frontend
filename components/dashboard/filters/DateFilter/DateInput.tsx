@@ -15,17 +15,17 @@ export function DateInput({
   autoFocus = false,
 }: {
   date?: string; // date string of format YYYY-MM-DD
-  onChange: (date: string) => void;
+  onChange: (date: string | null) => void;
   autoFocus?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
-  const inputRef = React.useRef(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
   const { viewport } = useWindowResize();
   const isMobile = viewport === VIEWPORTS.XSMALL;
 
   const dateAsDateTime = dayjs(date).toDate();
 
-  const calendarOnSelect = (date: Date) => {
+  const calendarOnSelect = (date: Date | undefined) => {
     onChange(stripTime(date));
     if (isMobile) {
       setOpen(false);

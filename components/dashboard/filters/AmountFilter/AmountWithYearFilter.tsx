@@ -29,7 +29,8 @@ const AmountWithYearFilter = ({
   const [year, setYear] = React.useState<number | undefined>(value?.year);
   const currentYear = new Date().getUTCFullYear();
   const years = React.useMemo(() => Array.from({ length: YEARS_COUNT }, (_, i) => currentYear - i), [currentYear]);
-  const AmountComponent = amountFilter.filter.Component;
+  // `amountFilter` is defined with a `filter.Component`
+  const AmountComponent = amountFilter.filter!.Component!;
 
   return (
     <div className="flex flex-col">
@@ -94,7 +95,7 @@ export const makeAmountWithYearFilter = (
     valueRenderer: ({ value, meta }) => (
       <div className="flex items-center gap-1">
         <AmountFilterValue value={value} currency={meta?.currency} />
-        {value.year && <span className="text-muted-foreground">· {value.year}</span>}
+        {value!.year && <span className="text-muted-foreground">· {value!.year}</span>}
       </div>
     ),
   },

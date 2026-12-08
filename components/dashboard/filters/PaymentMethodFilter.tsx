@@ -3,6 +3,7 @@ import { defineMessage, FormattedMessage } from 'react-intl';
 import { z } from 'zod';
 
 import type { FilterConfig } from '../../../lib/filters/filter-types';
+import type { ManualPaymentProvider } from '../../../lib/graphql/types/v2/graphql';
 import { PaymentMethodService, PaymentMethodType } from '../../../lib/graphql/types/v2/graphql';
 import { i18nPaymentMethodService } from '../../../lib/i18n/payment-method-service';
 import { i18nPaymentMethodType } from '../../../lib/i18n/payment-method-type';
@@ -87,7 +88,10 @@ export const paymentMethodFilter: FilterConfig<PaymentMethodFilterValue> = {
     valueRenderer: ({ value, meta }) => {
       if (value?.manualPaymentProviderIds?.length && meta?.manualPaymentProviders?.length) {
         const names = value.manualPaymentProviderIds
-          .map(id => meta.manualPaymentProviders.find(p => p.id === id)?.name)
+          .map(
+            id =>
+              meta.manualPaymentProviders.find((p: Pick<ManualPaymentProvider, 'id' | 'name'>) => p.id === id)?.name,
+          )
           .filter(Boolean);
         if (names.length) {
           const allNamesStr = names.join(', ');
@@ -108,8 +112,9 @@ export const paymentMethodFilter: FilterConfig<PaymentMethodFilterValue> = {
       let filteredOptions = options;
       if (meta.paymentMethodTypes) {
         // Filter `options` based on `meta.paymentMethodTypes`; always include MANUAL for OPENCOLLECTIVE when host has custom providers
-        filteredOptions = Object.keys(options).reduce((acc, key) => {
-          const typesForService = options[key].filter(type => meta.paymentMethodTypes.includes(type));
+        // The keys of `options` are services
+        filteredOptions = (Object.keys(options) as PaymentMethodService[]).reduce<typeof options>((acc, key) => {
+          const typesForService = options[key]!.filter(type => meta.paymentMethodTypes.includes(type));
           if (typesForService.length > 0) {
             acc[key] = typesForService;
           }
@@ -138,7 +143,7 @@ export const paymentMethodFilter: FilterConfig<PaymentMethodFilterValue> = {
         [intl, filteredOptions],
       );
 
-      const typeOptions = (filteredOptions[value?.service] || []).map(value => ({
+      const typeOptions = ((value?.service && filteredOptions[value.service]) || []).map(value => ({
         label: i18nPaymentMethodType(intl, value),
         value: value,
       }));
@@ -227,7 +232,7 @@ export const paymentMethodFilter: FilterConfig<PaymentMethodFilterValue> = {
                       <FormattedMessage defaultMessage="All" id="zQvVDJ" />
                     </span>
                   </label>
-                  {meta.manualPaymentProviders.map(p => (
+                  {meta.manualPaymentProviders.map((p: Pick<ManualPaymentProvider, 'id' | 'name'>) => (
                     <label key={p.id} className="flex cursor-pointer items-center gap-2">
                       <Checkbox
                         checked={value?.manualPaymentProviderIds?.includes(p.id) ?? false}

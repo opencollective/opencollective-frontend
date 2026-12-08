@@ -1,7 +1,7 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
-import type { Activity } from '../../../../lib/graphql/types/v2/graphql';
+import type { AccountActivityLogQuery } from '../../../../lib/graphql/types/v2/graphql';
 import { BREAKPOINTS, useWindowResize } from '../../../../lib/hooks/useWindowResize';
 
 import Avatar from '../../../Avatar';
@@ -17,11 +17,13 @@ import ActivityDescription from './ActivityDescription';
 import ActivityListItem from './ActivityListItem';
 import { ActivityUser } from './ActivityUser';
 
-interface ActivityItemMeta extends TableMeta<Activity> {
-  openActivity: (activity: Activity) => void;
+export type ActivityLogActivity = NonNullable<NonNullable<AccountActivityLogQuery['activities']['nodes']>[number]>;
+
+interface ActivityItemMeta extends TableMeta<ActivityLogActivity> {
+  openActivity: (activity: ActivityLogActivity) => void;
 }
 
-const cardColumns: ColumnDef<Activity>[] = [
+const cardColumns: ColumnDef<ActivityLogActivity>[] = [
   {
     accessorKey: 'summary',
     cell: ({ row }) => {
@@ -31,13 +33,13 @@ const cardColumns: ColumnDef<Activity>[] = [
   },
 ];
 
-const tableColumns: ColumnDef<Activity>[] = [
+const tableColumns: ColumnDef<ActivityLogActivity>[] = [
   {
     accessorKey: 'createdAt',
     header: () => <FormattedMessage id="expense.incurredAt" defaultMessage="Date" />,
     meta: { className: 'w-32' },
     cell: ({ cell }) => {
-      const createdAt = cell.getValue() as Activity['createdAt'];
+      const createdAt = cell.getValue() as ActivityLogActivity['createdAt'];
       return (
         <div className="text-slate-700">
           <DateTime dateStyle="medium" value={createdAt} />
@@ -75,7 +77,7 @@ const tableColumns: ColumnDef<Activity>[] = [
 ];
 
 // Optional column showing which account the activity happened on
-const accountColumn: ColumnDef<Activity> = {
+const accountColumn: ColumnDef<ActivityLogActivity> = {
   accessorKey: 'account',
   header: () => <FormattedMessage defaultMessage="Account" id="TwyMau" />,
   meta: { className: 'w-40 xl:w-56' },
@@ -90,10 +92,10 @@ const accountColumn: ColumnDef<Activity> = {
   },
 };
 
-const actionsColumn: ColumnDef<Activity>[] = [
+const actionsColumn: ColumnDef<ActivityLogActivity>[] = [
   {
     accessorKey: 'actions',
-    header: null,
+    header: '',
     meta: { className: 'w-14' },
     cell: ({ cell, table }) => {
       const activity = cell.row.original;
@@ -120,8 +122,8 @@ const actionsColumn: ColumnDef<Activity>[] = [
 ];
 
 type ActivitiesTableProps = {
-  activities: { nodes: Activity[] };
-  openActivity: (activity: Activity) => void;
+  activities: AccountActivityLogQuery['activities'];
+  openActivity: (activity: ActivityLogActivity) => void;
   resetFilters?: () => void;
   loading?: boolean;
   nbPlaceholders?: number;

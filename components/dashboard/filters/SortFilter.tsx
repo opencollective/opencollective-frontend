@@ -9,7 +9,7 @@ import {
   ArrowUpNarrowWide,
   ChevronDown,
 } from 'lucide-react';
-import type { MessageDescriptor } from 'react-intl';
+import type { IntlShape, MessageDescriptor } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
@@ -32,7 +32,7 @@ import {
   SelectValue,
 } from '../../ui/Select';
 
-const i18nFieldLabels = defineMessages({
+const i18nFieldLabels: Record<string, MessageDescriptor> = defineMessages({
   [DateTimeField.EFFECTIVE_DATE]: { defaultMessage: 'Effective Date', id: 'Gh3Obs' },
   [OrderByFieldType.BALANCE]: { defaultMessage: 'Balance', id: 'Balance' },
   [OrderByFieldType.CREATED_AT]: { defaultMessage: 'Date', id: 'expense.incurredAt' },
@@ -44,12 +44,14 @@ const i18nFieldLabels = defineMessages({
   [OrderByFieldType.TOTAL_EXPENDED]: { defaultMessage: 'Total Expended', id: 'TotalExpended' },
 });
 
-const i18nDefaultDirectionLabels = defineMessages({
+type SortDirection = `${OrderDirection}`;
+
+const i18nDefaultDirectionLabels: Record<SortDirection, MessageDescriptor> = defineMessages({
   [OrderDirection.DESC]: { defaultMessage: 'Descending', id: 'SortDirection.Descending' },
   [OrderDirection.ASC]: { defaultMessage: 'Ascending', id: 'SortDirection.Ascending' },
 });
 
-const i18nFieldDirectionLabels = {
+const i18nFieldDirectionLabels: Record<string, Record<SortDirection, MessageDescriptor>> = {
   [OrderByFieldType.CREATED_AT]: defineMessages({
     [OrderDirection.DESC]: { defaultMessage: 'Newest to Oldest', id: 'SortDirection.NewestToOldest' },
     [OrderDirection.ASC]: { defaultMessage: 'Oldest to Newest', id: 'SortDirection.OldestToNewest' },
@@ -84,7 +86,7 @@ const i18nFieldDirectionLabels = {
   }),
 };
 
-const FieldIconTypes = {
+const FieldIconTypes: Record<string, keyof typeof Icons> = {
   [DateTimeField.EFFECTIVE_DATE]: 'NUMERICAL',
   [DateTimeField.PAID_AT]: 'NUMERICAL',
   [OrderByFieldType.ACTIVITY]: 'NUMERICAL',
@@ -118,14 +120,14 @@ const Icons = {
   },
 };
 
-const i18nSortFieldLabel = (intl, field, i18nCustomLabels?: Record<string, MessageDescriptor>) => {
+const i18nSortFieldLabel = (intl: IntlShape, field: string, i18nCustomLabels?: Record<string, MessageDescriptor>) => {
   if (i18nCustomLabels && i18nCustomLabels[field]) {
     return intl.formatMessage(i18nCustomLabels[field]);
   }
   return i18nFieldLabels[field] ? intl.formatMessage(i18nFieldLabels[field]) : field;
 };
 
-const i18nSortDirectionLabel = (intl, direction, field) => {
+const i18nSortDirectionLabel = (intl: IntlShape, direction: SortDirection, field?: string) => {
   if (!field || !i18nFieldDirectionLabels[field]) {
     return intl.formatMessage(i18nDefaultDirectionLabels[direction]);
   }
@@ -163,7 +165,8 @@ export function buildSortFilter({
     },
   };
 }
-const getIcon = (direction, field) => Icons[FieldIconTypes[field]][direction] ?? Icons.DEFAULT[direction];
+const getIcon = (direction: SortDirection, field: string) =>
+  Icons[FieldIconTypes[field]][direction] ?? Icons.DEFAULT[direction];
 
 function buildSortFilterComponent(fieldSchema: z.ZodEnum<any>, i18nCustomLabels?: Record<string, MessageDescriptor>) {
   return function SortFilter({
@@ -185,7 +188,8 @@ function buildSortFilterComponent(fieldSchema: z.ZodEnum<any>, i18nCustomLabels?
       return (
         <Select
           value={`${value.field},${value.direction}`}
-          onValueChange={value => onChange(parseChronologicalOrderInput(value))}
+          // The values are the `field,direction` of the items below
+          onValueChange={value => onChange(parseChronologicalOrderInput(value) as Parameters<typeof onChange>[0])}
         >
           <SelectPrimitive.Trigger asChild>
             <Button className="gap-1.5 rounded-full whitespace-nowrap" variant="outline" size="sm">
@@ -210,7 +214,7 @@ function buildSortFilterComponent(fieldSchema: z.ZodEnum<any>, i18nCustomLabels?
             </Button>
           </SelectPrimitive.Trigger>
           <SelectContent align="end">
-            {fieldSchema.options.map((field, i) => (
+            {fieldSchema.options.map((field: string, i: number) => (
               <SelectGroup key={field}>
                 {i !== 0 && <SelectSeparator />}
 
@@ -260,7 +264,7 @@ function buildSortFilterComponent(fieldSchema: z.ZodEnum<any>, i18nCustomLabels?
                 </SelectTrigger>
 
                 <SelectContent>
-                  {fieldSchema.options.map(field => (
+                  {fieldSchema.options.map((field: string) => (
                     <SelectItem value={field} key={field}>
                       {i18nSortFieldLabel(intl, field, i18nCustomLabels)}
                     </SelectItem>

@@ -13,7 +13,7 @@ export function EmptyResults({
   imageSize = 160,
   isEmptySearch,
 }: {
-  onResetFilters?: (e) => void;
+  onResetFilters?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   hasFilters: boolean;
   otherActions?: React.ReactNode;
   entityType?:

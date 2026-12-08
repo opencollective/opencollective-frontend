@@ -20,11 +20,11 @@ export const emailFilter: FilterConfig<z.infer<typeof emailFilterSchema>> = {
   },
 };
 
-function EmailFilter({ value, labelMsg, onChange, highlighted }: FilterComponentProps<string>) {
+function EmailFilter({ value, labelMsg, onChange, highlighted }: FilterComponentProps<string | undefined>) {
   const intl = useIntl();
   const [input, setInput] = React.useState(value);
   const debouncedOnChange = React.useMemo(() => debounce(onChange, 500), [onChange]);
-  const inputRef = React.useRef(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     // Only update text filter input from outside when it is not focused
@@ -45,7 +45,8 @@ function EmailFilter({ value, labelMsg, onChange, highlighted }: FilterComponent
       <Input
         className={clsx('h-9 w-[150px] rounded-full pl-8 lg:w-[300px]')}
         ref={inputRef}
-        placeholder={intl.formatMessage(labelMsg)}
+        // Set by the filter config
+        placeholder={intl.formatMessage(labelMsg!)}
         value={input || ''}
         onChange={e => {
           setInput(e.target.value);
