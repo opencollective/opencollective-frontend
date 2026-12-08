@@ -127,7 +127,10 @@ export default function ExpenseInviteWelcome(props: ExpenseInviteWelcomeProps) {
   const payeeName = <strong>{draftPayee?.name || draftPayee?.slug}</strong>;
 
   return (
-    <div className={clsx('items-start gap-4 border-l-4 border-blue-400 bg-blue-50 px-6 py-6 md:flex', props.className)}>
+    <div
+      data-cy="expense-invite-welcome"
+      className={clsx('items-start gap-4 border-l-4 border-blue-400 bg-blue-50 px-6 py-6 md:flex', props.className)}
+    >
       <Image
         className="hidden object-contain md:block"
         alt=""
