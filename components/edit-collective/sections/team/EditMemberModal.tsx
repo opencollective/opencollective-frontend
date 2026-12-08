@@ -3,6 +3,7 @@ import { useMutation } from '@apollo/client';
 import { get } from 'lodash-es';
 import { Trash } from 'lucide-react';
 import { useRouter } from 'next/router';
+import type { IntlShape } from 'react-intl';
 import { defineMessages, FormattedMessage } from 'react-intl';
 
 import { getAccountReferenceInput } from '../../../../lib/collective';
@@ -10,6 +11,18 @@ import roles from '../../../../lib/constants/roles';
 import { i18nGraphqlException } from '../../../../lib/errors';
 import { gql } from '../../../../lib/graphql/helpers';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
+import type {
+  CancelMemberInvitationMutation,
+  CancelMemberInvitationMutationVariables,
+  EditMemberInvitationMutation,
+  EditMemberInvitationMutationVariables,
+  EditMemberMutation,
+  EditMemberMutationVariables,
+  RemoveMemberMutation,
+  RemoveMemberMutationVariables,
+  TeamSectionQuery,
+  TeamSectionQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { ConnectedAccountService } from '@/lib/graphql/types/v2/graphql';
 import { i18nConnectedAccountService } from '@/lib/i18n/connected-account-service';
 
@@ -20,7 +33,7 @@ import { Button } from '../../../ui/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/Tooltip';
 import { useToast } from '../../../ui/useToast';
 
-import MemberForm from './MemberForm';
+import MemberForm, { type MemberFormValues, type TeamMember } from './MemberForm';
 import { cancelMemberInvitationMutation, teamSectionQuery } from './queries';
 
 const editMemberMutation = gql`
@@ -80,14 +93,41 @@ const removeMemberMutation = gql`
   }
 `;
 
-const EditMemberModal = ({ intl, member, collective, canRemove = false, isLastAdmin, cancelHandler, onEdit }) => {
+type TeamAccount = NonNullable<TeamSectionQuery['account']>;
+
+type EditMemberModalProps = {
+  intl: IntlShape;
+  member: Pick<TeamMember, 'id' | 'role' | 'description' | 'since'> & {
+    /** Always set: invitations alias their `memberAccount` as `account` */
+    account?: TeamMember['account'];
+    memberAccount?: TeamMember['account'];
+  };
+  /** The account of `teamSectionQuery`, or one of its children */
+  collective: Pick<TeamAccount, 'slug'> &
+    Partial<Pick<TeamAccount, 'id' | 'name' | 'imageUrl' | 'isPrivate' | 'connectedAccounts'>>;
+  canRemove?: boolean;
+  isLastAdmin?: boolean;
+  cancelHandler: () => void;
+  onEdit?: () => void;
+};
+
+const EditMemberModal = ({
+  intl,
+  member,
+  collective,
+  canRemove = false,
+  isLastAdmin,
+  cancelHandler,
+  onEdit,
+}: EditMemberModalProps) => {
   const router = useRouter();
   const { LoggedInUser, refetchLoggedInUser } = useLoggedInUser();
   const { toast } = useToast();
   const connectedAccountsByMember =
     collective.connectedAccounts
-      ?.filter(ca => [ConnectedAccountService.transferwise, ConnectedAccountService.paypal].includes(ca.service))
-      .filter(ca => ca?.createdByAccount?.id === member.account.id) || [];
+      ?.filter(ca => [ConnectedAccountService.transferwise, ConnectedAccountService.paypal].includes(ca!.service))
+      .filter(ca => ca?.createdByAccount?.id === member.account!.id) || [];
+  const removedAccount = member.account || member.memberAccount;
   const isInvitation = get(member, '__typename') === 'MemberInvitation';
 
   const messages = defineMessages({
@@ -101,12 +141,20 @@ const EditMemberModal = ({ intl, member, collective, canRemove = false, isLastAd
     },
   });
 
-  const [editMemberAccount, { loading: isEditingMember }] = useMutation(editMemberMutation);
+  const [editMemberAccount, { loading: isEditingMember }] = useMutation<
+    EditMemberMutation,
+    EditMemberMutationVariables
+  >(editMemberMutation);
 
-  const [editMemberInvitationAccount, { loading: isEditingMemberInvitation }] =
-    useMutation(editMemberInvitationMutation);
+  const [editMemberInvitationAccount, { loading: isEditingMemberInvitation }] = useMutation<
+    EditMemberInvitationMutation,
+    EditMemberInvitationMutationVariables
+  >(editMemberInvitationMutation);
 
-  const [removeMemberAccount, { loading: isRemovingMember }] = useMutation(removeMemberMutation, {
+  const [removeMemberAccount, { loading: isRemovingMember }] = useMutation<
+    RemoveMemberMutation,
+    RemoveMemberMutationVariables
+  >(removeMemberMutation, {
     refetchQueries: [
       {
         query: teamSectionQuery,
@@ -114,37 +162,37 @@ const EditMemberModal = ({ intl, member, collective, canRemove = false, isLastAd
         variables: {
           collectiveSlug: get(collective, 'slug'),
           account: { slug: get(collective, 'slug') },
-        },
+        } satisfies TeamSectionQueryVariables,
       },
     ],
     awaitRefetchQueries: true,
   });
 
-  const [cancelMemberInvitationAccount, { loading: isCancellingInvitation }] = useMutation(
-    cancelMemberInvitationMutation,
-    {
-      refetchQueries: [
-        {
-          query: teamSectionQuery,
-          variables: {
-            collectiveSlug: get(collective, 'slug'),
-            account: { slug: get(collective, 'slug') },
-          },
-        },
-      ],
-      awaitRefetchQueries: true,
-    },
-  );
+  const [cancelMemberInvitationAccount, { loading: isCancellingInvitation }] = useMutation<
+    CancelMemberInvitationMutation,
+    CancelMemberInvitationMutationVariables
+  >(cancelMemberInvitationMutation, {
+    refetchQueries: [
+      {
+        query: teamSectionQuery,
+        variables: {
+          collectiveSlug: get(collective, 'slug'),
+          account: { slug: get(collective, 'slug') },
+        } satisfies TeamSectionQueryVariables,
+      },
+    ],
+    awaitRefetchQueries: true,
+  });
 
   const [showRemoveConfirmation, setShowRemoveConfirmation] = React.useState(false);
 
-  let submitMemberForm = null;
+  let submitMemberForm: (() => Promise<unknown>) | null = null;
 
-  const bindSubmitForm = submitForm => {
+  const bindSubmitForm = (submitForm: () => Promise<unknown>) => {
     submitMemberForm = submitForm;
   };
 
-  const handleEditMemberMutation = async values => {
+  const handleEditMemberMutation = async (values: MemberFormValues) => {
     const { description, role, since } = values;
 
     try {
@@ -180,14 +228,14 @@ const EditMemberModal = ({ intl, member, collective, canRemove = false, isLastAd
     }
   };
 
-  const handleEditMemberInvitationMutation = async values => {
+  const handleEditMemberInvitationMutation = async (values: MemberFormValues) => {
     const { description, role, since } = values;
 
     try {
       await editMemberInvitationAccount({
         variables: {
-          memberAccount: getAccountReferenceInput(member.account), // There is an alias on invitation.memberAccount, we should get rid of it https://github.com/opencollective/opencollective-frontend/blob/c7418dd99aa44da387c9c2a0e48525c415cc8566/components/edit-collective/sections/team/queries.ts#L87
-          account: getAccountReferenceInput(collective),
+          memberAccount: getAccountReferenceInput(member.account)!, // There is an alias on invitation.memberAccount, we should get rid of it https://github.com/opencollective/opencollective-frontend/blob/c7418dd99aa44da387c9c2a0e48525c415cc8566/components/edit-collective/sections/team/queries.ts#L87
+          account: getAccountReferenceInput(collective)!,
           description,
           role,
           since,
@@ -371,8 +419,8 @@ const EditMemberModal = ({ intl, member, collective, canRemove = false, isLastAd
                 id="members.remove.confirmation"
                 defaultMessage="Do you really want to remove {name} @{slug}{hasEmail, select, 1 { ({email})} other {}} from {accountName}'s team?"
                 values={{
-                  ...(member.account || member.memberAccount),
-                  hasEmail: (member.account || member.memberAccount).email ? 1 : 0,
+                  ...removedAccount,
+                  hasEmail: 'email' in removedAccount! && removedAccount.email ? 1 : 0,
                   accountName: get(collective, 'name'),
                 }}
               />
@@ -383,7 +431,7 @@ const EditMemberModal = ({ intl, member, collective, canRemove = false, isLastAd
                   id="members.remove.connectedAccountsWarning"
                   defaultMessage="Please note that your organization relies on token(s) connected by this member to the following service(s): {services}. Make sure you have transferred the ownership of these connections to another admin before removing this member."
                   values={{
-                    services: connectedAccountsByMember.map(ca => i18nConnectedAccountService(ca.service)).join(', '),
+                    services: connectedAccountsByMember.map(ca => i18nConnectedAccountService(ca!.service)).join(', '),
                   }}
                 />
               </p>

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import type { DragEndEvent } from '@dnd-kit/core';
 import { closestCenter, DndContext } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -38,7 +39,7 @@ export default function SocialLinksFormField({
   }, [items]);
 
   const onItemChange = React.useCallback(
-    (socialLink, sortId) => {
+    (socialLink: SocialLinkInput, sortId: string) => {
       const newItems = items.map(item => {
         if (item.sortId === sortId) {
           return { ...item, ...socialLink };
@@ -51,7 +52,7 @@ export default function SocialLinksFormField({
   );
 
   const onRemoveItem = React.useCallback(
-    sortId => {
+    (sortId: string) => {
       const newItems = items.filter(item => item.sortId !== sortId);
       setItems(newItems);
     },
@@ -66,11 +67,11 @@ export default function SocialLinksFormField({
     setItems(newItems);
   }, [items, onChange]);
 
-  function handleDragEnd(event) {
+  function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
-    if (active.id !== over.id) {
+    if (active.id !== over!.id) {
       const oldIndex = items.findIndex(item => item.sortId === active.id);
-      const newIndex = items.findIndex(item => item.sortId === over.id);
+      const newIndex = items.findIndex(item => item.sortId === over!.id);
       const newItems = arrayMove(items, oldIndex, newIndex);
       setItems(newItems);
     }
@@ -110,7 +111,7 @@ type SocialLinkTypePickerProps = {
   useLegacyInput?: boolean;
 } & any;
 
-const options = Object.keys(SocialLinkType).map(value => ({ value, label: SocialLinkLabel[value] }));
+const options = Object.keys(SocialLinkType).map(value => ({ value, label: SocialLinkLabel[value as SocialLinkType] }));
 
 function SocialLinkTypePicker({ value, onChange, ...pickerProps }: SocialLinkTypePickerProps) {
   if (pickerProps.useLegacyInput) {
@@ -158,7 +159,7 @@ function SocialLinkItem({ value, error, onChange, onRemoveItem, useLegacyInput }
   };
 
   const onFieldChange = React.useCallback(
-    (field, fieldValue) => {
+    (field: 'type', fieldValue: SocialLinkType) => {
       onChange(
         {
           ...value,
@@ -171,7 +172,7 @@ function SocialLinkItem({ value, error, onChange, onRemoveItem, useLegacyInput }
   );
 
   const onUrlChange = React.useCallback(
-    e => {
+    (e: React.ChangeEvent<HTMLInputElement>) => {
       const newUrl = e.target.value;
       onChange(
         {
@@ -217,7 +218,7 @@ function SocialLinkItem({ value, error, onChange, onRemoveItem, useLegacyInput }
         <div className="w-full min-w-24 sm:max-w-32">
           <SocialLinkTypePicker
             value={value.type}
-            onChange={type => onFieldChange('type', type)}
+            onChange={(type: SocialLinkType) => onFieldChange('type', type)}
             useLegacyInput={useLegacyInput}
           />
         </div>

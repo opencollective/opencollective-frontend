@@ -1,11 +1,19 @@
 import React from 'react';
 import { useMutation } from '@apollo/client';
 import { get } from 'lodash-es';
+import type { IntlShape } from 'react-intl';
 import { FormattedMessage } from 'react-intl';
 
 import { CollectiveType } from '../../../../lib/constants/collectives';
 import { i18nGraphqlException } from '../../../../lib/errors';
 import { gql } from '../../../../lib/graphql/helpers';
+import type {
+  Account,
+  InviteMemberMutation,
+  InviteMemberMutationVariables,
+  MemberRole,
+  TeamSectionQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { Dialog, DialogContent, DialogHeader, DialogPortal, DialogTitle } from '@/components/ui/Dialog';
 
@@ -15,7 +23,7 @@ import MessageBox from '../../../MessageBox';
 import { Button } from '../../../ui/Button';
 import { useToast } from '../../../ui/useToast';
 
-import MemberForm from './MemberForm';
+import MemberForm, { type MemberFormValues } from './MemberForm';
 import { teamSectionQuery } from './queries';
 
 export const inviteMemberMutation = gql`
@@ -43,38 +51,50 @@ export const inviteMemberMutation = gql`
   }
 `;
 
-const InviteMemberModal = props => {
+type InviteMemberModalProps = {
+  intl: IntlShape;
+  collective?: (Pick<Account, 'slug'> & Partial<Pick<Account, 'imageUrl' | 'isPrivate'>>) | null;
+  membersIds: Array<string | number | undefined>;
+  cancelHandler: () => void;
+  fixedRole?: MemberRole;
+  showDescription?: boolean;
+  showSince?: boolean;
+  showPrivateNote?: boolean;
+};
+
+const InviteMemberModal = (props: InviteMemberModalProps) => {
   const { intl, collective, membersIds, cancelHandler, fixedRole, showDescription, showSince, showPrivateNote } = props;
 
   const { toast } = useToast();
 
-  const [member, setMember] = React.useState(null);
+  const [member, setMember] = React.useState<{ slug?: string } | null>(null);
   const mutationOptions = {
     refetchQueries: [
       {
         query: teamSectionQuery,
 
         variables: {
-          collectiveSlug: get(collective, 'slug'),
+          // The modal is only opened once the account is loaded
+          collectiveSlug: get(collective, 'slug')!,
           account: { slug: get(collective, 'slug') },
-        },
+        } satisfies TeamSectionQueryVariables,
       },
     ],
     awaitRefetchQueries: true,
   };
 
-  const [inviteMemberAccount, { loading: isInviting, error: inviteError }] = useMutation(
-    inviteMemberMutation,
-    mutationOptions,
-  );
+  const [inviteMemberAccount, { loading: isInviting, error: inviteError }] = useMutation<
+    InviteMemberMutation,
+    InviteMemberMutationVariables
+  >(inviteMemberMutation, mutationOptions);
 
-  let submitMemberForm = null;
+  let submitMemberForm: (() => Promise<unknown>) | null = null;
 
-  const bindSubmitForm = submitForm => {
+  const bindSubmitForm = (submitForm: () => Promise<unknown>) => {
     submitMemberForm = submitForm;
   };
 
-  const handleInviteMemberMutation = async values => {
+  const handleInviteMemberMutation = async (values: MemberFormValues) => {
     const { description, role, since, privateNote } = values;
 
     try {
@@ -85,10 +105,12 @@ const InviteMemberModal = props => {
           },
           account: { slug: get(collective, 'slug') },
           description: showDescription === false ? undefined : description,
-          role: fixedRole || role,
+          // `MemberForm` requires a role when it isn't fixed
+          role: (fixedRole || role)!,
           since: showSince === false ? undefined : since,
           privateNote: privateNote?.trim() ? privateNote.trim() : undefined,
-          isInvitee: true,
+          // Not a variable of the mutation, the API ignores it. Spread to keep sending it
+          ...{ isInvitee: true },
         },
       });
 
@@ -138,19 +160,21 @@ const InviteMemberModal = props => {
               creatable
               width="100%"
               minWidth={325}
-              onChange={option => {
+              onChange={(option: { value: { slug?: string } }) => {
                 setMember(option.value);
               }}
               isDisabled={Boolean(member)}
               types={[CollectiveType.USER]}
-              filterResults={collectives => collectives.filter(c => !membersIds.includes(c.id))}
+              filterResults={(collectives: { id?: string | number }[]) =>
+                collectives.filter(c => !membersIds.includes(c.id))
+              }
               data-cy="member-collective-picker"
               menuPortalTarget={null}
             />
           </div>
           <MemberForm
             intl={intl}
-            collectiveImg={get(collective, 'imageUrl')}
+            collectiveImg={get(collective, 'imageUrl') as string | undefined}
             bindSubmitForm={bindSubmitForm}
             triggerSubmit={handleInviteMemberMutation}
             isPrivateAccount={collective?.isPrivate}

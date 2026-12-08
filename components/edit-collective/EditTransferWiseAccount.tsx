@@ -5,7 +5,16 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '@/lib/errors';
 import { API_V1_CONTEXT } from '@/lib/graphql/helpers';
-import type { Account, ConnectedAccount, EditTransferWiseAccountQuery } from '@/lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  ConnectedAccount,
+  DeleteTransferWiseAccountMutation,
+  DeleteTransferWiseAccountMutationVariables,
+  EditTransferWiseAccountQuery,
+  EditTransferWiseAccountQueryVariables,
+  TransferwiseOAuthUrlMutation,
+  TransferwiseOAuthUrlMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { editCollectiveSettingsMutation } from '@/lib/graphql/v1/mutations';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 
@@ -72,15 +81,23 @@ const EditTransferWiseAccount = ({ collective }: { collective: Account }) => {
   const { showConfirmationModal } = useModal();
   const { toast } = useToast();
   const { LoggedInUser } = useLoggedInUser();
-  const { data, loading, refetch } = useQuery<EditTransferWiseAccountQuery>(editTransferWiseAccountQuery, {
-    variables: { slug: collective.slug },
-  });
-  const [getTransferwiseOAuthUrl] = useMutation(getTransferwiseOAuthUrlMutation);
-  const [deleteTransferWiseAccount, { loading: deleting }] = useMutation(deleteTransferWiseAccountMutation);
+  const { data, loading, refetch } = useQuery<EditTransferWiseAccountQuery, EditTransferWiseAccountQueryVariables>(
+    editTransferWiseAccountQuery,
+    {
+      variables: { slug: collective.slug },
+    },
+  );
+  const [getTransferwiseOAuthUrl] = useMutation<TransferwiseOAuthUrlMutation, TransferwiseOAuthUrlMutationVariables>(
+    getTransferwiseOAuthUrlMutation,
+  );
+  const [deleteTransferWiseAccount, { loading: deleting }] = useMutation<
+    DeleteTransferWiseAccountMutation,
+    DeleteTransferWiseAccountMutationVariables
+  >(deleteTransferWiseAccountMutation);
   const [setSettings, { loading: mutating }] = useMutation(editCollectiveSettingsMutation, { context: API_V1_CONTEXT });
   const connectedAccounts = data?.account?.connectedAccounts;
   const userIsConnected = connectedAccounts?.some(
-    account => account.createdByAccount?.legacyId === LoggedInUser?.CollectiveId,
+    account => account!.createdByAccount?.legacyId === LoggedInUser?.CollectiveId,
   );
 
   const handleConnect = async () => {
@@ -89,7 +106,7 @@ const EditTransferWiseAccount = ({ collective }: { collective: Account }) => {
       const { data } = await getTransferwiseOAuthUrl({
         variables: { account: { slug: collective.slug }, redirect },
       });
-      window.location.href = data.getTransferwiseOAuthUrl;
+      window.location.href = data!.getTransferwiseOAuthUrl;
     } catch (e) {
       toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
     }
@@ -97,11 +114,13 @@ const EditTransferWiseAccount = ({ collective }: { collective: Account }) => {
   const handleDisconnect = async (connectedAccount: Partial<ConnectedAccount>) => {
     const action = async () => {
       await deleteTransferWiseAccount({
-        variables: { id: connectedAccount.id },
+        // The table disconnects the accounts of the query, which have an id
+        variables: { id: connectedAccount.id! },
       });
       await refetch();
     };
-    if (connectedAccount.accountsMirrored?.length > 0) {
+    // `undefined > 0` is false, accounts without mirrors are disconnected directly
+    if ((connectedAccount.accountsMirrored?.length as number) > 0) {
       showConfirmationModal({
         title: (
           <FormattedMessage
@@ -114,7 +133,7 @@ const EditTransferWiseAccount = ({ collective }: { collective: Account }) => {
             id="EditWiseAccounts.disconnectMirroredAccount.description"
             defaultMessage="By disconnecting this token, you're also disconnecting {names}."
             values={{
-              names: connectedAccount.accountsMirrored.map(account => account.name).join(', '),
+              names: connectedAccount.accountsMirrored!.map(account => account!.name).join(', '),
             }}
           />
         ),
@@ -155,9 +174,9 @@ const EditTransferWiseAccount = ({ collective }: { collective: Account }) => {
       onConfirm: async () => {
         try {
           await Promise.all(
-            connectedAccounts.map(async account => {
+            connectedAccounts!.map(async account => {
               await deleteTransferWiseAccount({
-                variables: { id: account.id },
+                variables: { id: account!.id },
               });
             }),
           );
@@ -182,7 +201,7 @@ const EditTransferWiseAccount = ({ collective }: { collective: Account }) => {
     });
   };
 
-  const handleUpdateSetting = async generateReference => {
+  const handleUpdateSetting = async (generateReference: boolean) => {
     await setSettings({
       variables: {
         id: collective.id,
@@ -249,7 +268,7 @@ const EditTransferWiseAccount = ({ collective }: { collective: Account }) => {
               )}
             </div>
           )}
-          <ConnectedAccountBalanceCategoryPicker hostSlug={collective.slug} connectedAccount={connectedAccounts[0]} />
+          <ConnectedAccountBalanceCategoryPicker hostSlug={collective.slug} connectedAccount={connectedAccounts[0]!} />
           <div className="flex flex-col gap-2">
             <h1 className="text-base font-bold">
               <FormattedMessage id="header.options" defaultMessage="Options" />

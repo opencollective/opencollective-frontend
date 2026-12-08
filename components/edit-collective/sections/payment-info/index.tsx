@@ -20,11 +20,12 @@ import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import CreateCreditCardModal from './CreateCreditCardModal.legacy';
 import CreatePayoutMethodModal from './CreatePayoutMethodModal';
 import { managePaymentMethodsQuery } from './gql';
-import PaymentMethodsTable from './PaymentMethodsTable';
+import PaymentMethodsTable, { type PaymentMethod } from './PaymentMethodsTable';
 import PayoutMethodsTable from './PayoutMethodsTable';
 
 type ManagePaymentMethodsProps = {
-  account: Pick<Account, 'slug' | 'type' | 'isPrivate'>;
+  /** `id` is the numeric id of GraphQL v1 collectives */
+  account: Pick<Account, 'slug' | 'type' | 'isPrivate'> & { id?: number };
 };
 
 enum Modals {
@@ -105,7 +106,8 @@ export default function PaymentInfoDashboard(props: ManagePaymentMethodsProps) {
 
         <PaymentMethodsTable
           account={props.account}
-          paymentMethods={query.data.account?.paymentMethods}
+          // The API doesn't return null entries. `data` is set once the query succeeded.
+          paymentMethods={query.data!.account?.paymentMethods as PaymentMethod[] | null | undefined}
           loading={query.loading}
         />
       </div>
@@ -137,15 +139,15 @@ export default function PaymentInfoDashboard(props: ManagePaymentMethodsProps) {
           </p>
         </div>
         <PayoutMethodsTable
-          account={query.data.account}
-          payoutMethods={query.data.account?.payoutMethods}
+          account={query.data!.account!}
+          payoutMethods={query.data!.account?.payoutMethods}
           loading={query.loading}
           onUpdate={query.refetch}
         />
       </div>
       {activeModal === Modals.CREATE_PAYOUT_METHOD && (
         <CreatePayoutMethodModal
-          account={query.data.account}
+          account={query.data!.account!}
           open
           onOpenChange={open => setActiveModal(open ? Modals.CREATE_PAYOUT_METHOD : null)}
           onUpdate={async () => {

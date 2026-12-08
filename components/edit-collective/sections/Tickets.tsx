@@ -1,5 +1,6 @@
 import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
+import type { UniqueIdentifier } from '@dnd-kit/core';
 import { get } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
@@ -8,6 +9,13 @@ import { getErrorFromGraphqlException } from '../../../lib/errors';
 import { sortTickets, TICKETS_ORDER_KEY } from '../../../lib/tier-utils';
 import { TierTypes } from '@/lib/constants/tiers-types';
 import { EMPTY_ARRAY } from '@/lib/constants/utils';
+import type {
+  AccountTiersQuery,
+  AccountTiersQueryVariables,
+  EditAccountSettingMutation,
+  EditAccountSettingMutationVariables,
+  EditTiersFieldsFragment,
+} from '@/lib/graphql/types/v2/graphql';
 
 import AdminContributeCardsContainer from '../../contribute-cards/AdminContributeCardsContainer';
 import ContributeTier from '../../contribute-cards/ContributeTier';
@@ -18,7 +26,14 @@ import MessageBoxGraphqlError from '../../MessageBoxGraphqlError';
 import { editAccountSettingsMutation } from '../mutations';
 import { listTierQuery } from '../tiers/EditTierModal';
 
-const getSortedContributeCards = (collective, sortedTiers) => {
+type TicketsCollective = {
+  id: number;
+  slug: string;
+  settings?: Record<string, unknown>;
+  supportedTierTypes?: string[];
+};
+
+const getSortedContributeCards = (collective: TicketsCollective, sortedTiers: EditTiersFieldsFragment[]) => {
   return sortedTiers.map(tier => {
     return {
       key: tier.legacyId,
@@ -49,23 +64,36 @@ const CardsContainer = styled(Flex).attrs({
  * A revamp of `components/edit-collective/sections/Tiers.js`. Meant to be renamed once we'll be ready
  * to replace the old tiers form.
  */
-const Tickets = ({ collective }) => {
-  const [draggingId, setDraggingId] = React.useState(null);
-  const [error, setError] = React.useState(null);
+const Tickets = ({ collective }: { collective: TicketsCollective }) => {
+  const [draggingId, setDraggingId] = React.useState<UniqueIdentifier | null>(null);
+  const [error, setError] = React.useState<ReturnType<typeof getErrorFromGraphqlException> | null>(null);
 
   const variables = { accountSlug: collective.slug, tiersOnlyValid: false };
-  const { data, loading, error: queryError, refetch } = useQuery(listTierQuery, { variables });
-  const [editAccountSettings, { loading: isSubmitting }] = useMutation(editAccountSettingsMutation);
+  const {
+    data,
+    loading,
+    error: queryError,
+    refetch,
+  } = useQuery<AccountTiersQuery, AccountTiersQueryVariables>(listTierQuery, { variables });
+  const [editAccountSettings, { loading: isSubmitting }] = useMutation<
+    EditAccountSettingMutation,
+    EditAccountSettingMutationVariables
+  >(editAccountSettingsMutation);
 
   // Sort tickets based on saved order
-  const tiers = get(data, 'account.tiers.nodes', EMPTY_ARRAY);
-  const orderKeys = get(collective.settings, TICKETS_ORDER_KEY, EMPTY_ARRAY);
+  // The API returns no null tiers, and `EMPTY_ARRAY` is never mutated
+  const tiers = get(data, 'account.tiers.nodes', EMPTY_ARRAY) as EditTiersFieldsFragment[];
+  // `settings` is an untyped JSON column, the reordering below saves the tier ids there
+  const orderKeys = get(collective.settings, TICKETS_ORDER_KEY, EMPTY_ARRAY) as (string | number)[];
   const tickets = React.useMemo(() => tiers.filter(tier => tier.type === TierTypes.TICKET), [tiers]);
   const sortedTickets = React.useMemo(() => sortTickets(tickets, orderKeys), [tickets, orderKeys]);
-  const supportedTierTypes = data?.account?.supportedTierTypes ?? collective?.supportedTierTypes ?? [];
+  const supportedTierTypes: string[] =
+    (data?.account && 'supportedTierTypes' in data.account ? data.account.supportedTierTypes : undefined) ??
+    collective?.supportedTierTypes ??
+    [];
   const canCreateTickets = supportedTierTypes.includes(TierTypes.TICKET);
 
-  const onTicketsReorder = async cards => {
+  const onTicketsReorder = async (cards: { key: React.Key }[]) => {
     const cardKeys = cards.map(c => c.key);
 
     setError(null);

@@ -5,6 +5,7 @@ import { FormattedMessage } from 'react-intl';
 import { CollectiveType } from '../../../lib/constants/collectives';
 import { gql } from '../../../lib/graphql/helpers';
 import { FEATURES } from '@/lib/allowed-features';
+import type { UpdateCustomMessageMutation, UpdateCustomMessageMutationVariables } from '@/lib/graphql/types/v2/graphql';
 
 import FeatureNotSupported from '@/components/FeatureNotSupported';
 
@@ -29,15 +30,29 @@ const updateCustomMessageMutation = gql`
   }
 `;
 
-const CustomMessage = ({ collective }) => {
-  const thankYouMessage =
-    collective.settings?.customEmailMessage || collective.parentCollective?.settings?.customEmailMessage;
+type CustomMessageProps = {
+  collective: {
+    id: number;
+    type: string;
+    features: Record<string, string>;
+    settings?: Record<string, unknown>;
+    parentCollective?: { settings?: Record<string, unknown> };
+  };
+};
+
+const CustomMessage = ({ collective }: CustomMessageProps) => {
+  // `settings` is an untyped JSON column, this section saves a string in `customEmailMessage`
+  const thankYouMessage = (collective.settings?.customEmailMessage ||
+    collective.parentCollective?.settings?.customEmailMessage) as string | undefined;
   const [customMessage, setCustomMessage] = useState(thankYouMessage);
   const [isModified, setIsModified] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const { toast } = useToast();
 
-  const [updateCustomEmailMessage, { loading }] = useMutation(updateCustomMessageMutation, {
+  const [updateCustomEmailMessage, { loading }] = useMutation<
+    UpdateCustomMessageMutation,
+    UpdateCustomMessageMutationVariables
+  >(updateCustomMessageMutation, {
     onError: e => {
       toast({
         variant: 'error',
@@ -60,7 +75,7 @@ const CustomMessage = ({ collective }) => {
     },
   });
 
-  const handleSubmit = async message => {
+  const handleSubmit = async (message: string | undefined) => {
     await updateCustomEmailMessage({
       variables: {
         account: { legacyId: collective.id },
@@ -71,7 +86,7 @@ const CustomMessage = ({ collective }) => {
     setIsModified(false);
   };
 
-  const onChange = async value => {
+  const onChange = async (value: string) => {
     setCustomMessage(value);
     setIsModified(true);
   };
@@ -109,7 +124,7 @@ const CustomMessage = ({ collective }) => {
           showCount
         />
       </Container>
-      {[CollectiveType.EVENT, CollectiveType.PROJECT].includes(collective.type) ? (
+      {([CollectiveType.EVENT, CollectiveType.PROJECT] as string[]).includes(collective.type) ? (
         <MessageBox type="info" mt="24px">
           <P fontSize="13px" fontWeight={400} lineHeight="20px">
             <FormattedMessage

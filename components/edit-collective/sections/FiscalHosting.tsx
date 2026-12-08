@@ -7,7 +7,14 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { hasAccountMoneyManagement } from '@/lib/collective';
 import { i18nGraphqlException } from '@/lib/errors';
 import { API_V1_CONTEXT, gql } from '@/lib/graphql/helpers';
-import type { FiscalHostingQuery } from '@/lib/graphql/types/v2/graphql';
+import type {
+  DashboardQuery,
+  DashboardQueryVariables,
+  EditMoneyManagementAndHostingMutation,
+  EditMoneyManagementAndHostingMutationVariables,
+  FiscalHostingQuery,
+  FiscalHostingQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { editCollectivePageQuery } from '@/lib/graphql/v1/queries';
 
 import { adminPanelQuery } from '@/components/dashboard/queries';
@@ -50,13 +57,19 @@ export const fiscalHostingQuery = gql`
   }
 `;
 
+type DashboardAccount = NonNullable<DashboardQuery['account']>;
+
+/** The account from `adminPanelQuery`, only organizations have the hosting fields */
+type MoneyManagementAccount = Pick<DashboardAccount, 'id' | 'isHost'> &
+  Partial<Pick<Extract<DashboardAccount, { __typename?: 'Organization' }>, 'hasHosting' | 'hasMoneyManagement'>>;
+
 export const ToggleMoneyManagementButton = ({
   account,
   refetchQueries,
   children,
   ...props
 }: {
-  account: any;
+  account: MoneyManagementAccount;
   refetchQueries?: InternalRefetchQueriesInclude;
   children?: React.ReactNode;
 } & ButtonProps) => {
@@ -67,7 +80,10 @@ export const ToggleMoneyManagementButton = ({
     hasHosting?: boolean;
     hasMoneyManagement?: boolean;
   } | null>(null);
-  const [editMoneyManagementAndHosting, { loading: mutating }] = useMutation(editMoneyManagementAndHostingMutation, {
+  const [editMoneyManagementAndHosting, { loading: mutating }] = useMutation<
+    EditMoneyManagementAndHostingMutation,
+    EditMoneyManagementAndHostingMutationVariables
+  >(editMoneyManagementAndHostingMutation, {
     refetchQueries,
     onCompleted: data => {
       const updated = data?.editOrganizationMoneyManagementAndHosting;
@@ -79,7 +95,7 @@ export const ToggleMoneyManagementButton = ({
       }
     },
   });
-  const { data, loading } = useQuery<FiscalHostingQuery>(fiscalHostingQuery, {
+  const { data, loading } = useQuery<FiscalHostingQuery, FiscalHostingQueryVariables>(fiscalHostingQuery, {
     variables: { id: account.id },
   });
 
@@ -92,7 +108,7 @@ export const ToggleMoneyManagementButton = ({
   const hasHosting = optimisticState?.hasHosting ?? account.hasHosting;
   const hasMoneyManagement = optimisticState?.hasMoneyManagement ?? hasAccountMoneyManagement(account);
 
-  const handleMoneyManagementUpdate = async ({ activate }) => {
+  const handleMoneyManagementUpdate = async ({ activate }: { activate: boolean }) => {
     if (activate) {
       try {
         await editMoneyManagementAndHosting({
@@ -112,7 +128,7 @@ export const ToggleMoneyManagementButton = ({
         description: (
           <div className="flex flex-col text-sm text-foreground">
             <div className="text-sm [&>p]:mt-2">
-              {hasHosting && totalHostedAccounts > 0 ? (
+              {hasHosting && totalHostedAccounts! > 0 ? (
                 <FormattedMessage
                   values={{
                     totalHostedAccounts,
@@ -146,7 +162,7 @@ export const ToggleMoneyManagementButton = ({
             </div>
           </div>
         ),
-        confirmDisabled: totalHostedAccounts > 0,
+        confirmDisabled: totalHostedAccounts! > 0,
         onConfirm: async () => {
           try {
             await editMoneyManagementAndHosting({
@@ -185,7 +201,7 @@ export const ToggleFiscalHostingButton = ({
   children,
   ...props
 }: {
-  account: any;
+  account: MoneyManagementAccount;
   refetchQueries?: InternalRefetchQueriesInclude;
   children?: React.ReactNode;
 } & ButtonProps) => {
@@ -196,7 +212,7 @@ export const ToggleFiscalHostingButton = ({
     hasHosting?: boolean;
     hasMoneyManagement?: boolean;
   } | null>(null);
-  const { data, loading } = useQuery<FiscalHostingQuery>(fiscalHostingQuery, {
+  const { data, loading } = useQuery<FiscalHostingQuery, FiscalHostingQueryVariables>(fiscalHostingQuery, {
     variables: { id: account.id },
   });
 
@@ -207,7 +223,10 @@ export const ToggleFiscalHostingButton = ({
 
   const totalHostedAccounts = data?.host?.totalHostedAccounts;
 
-  const [editMoneyManagementAndHosting, { loading: mutating }] = useMutation(editMoneyManagementAndHostingMutation, {
+  const [editMoneyManagementAndHosting, { loading: mutating }] = useMutation<
+    EditMoneyManagementAndHostingMutation,
+    EditMoneyManagementAndHostingMutationVariables
+  >(editMoneyManagementAndHostingMutation, {
     refetchQueries,
     onCompleted: data => {
       const updated = data?.editOrganizationMoneyManagementAndHosting;
@@ -222,7 +241,7 @@ export const ToggleFiscalHostingButton = ({
   const hasHosting = optimisticState?.hasHosting ?? account.hasHosting;
   const hasMoneyManagement = optimisticState?.hasMoneyManagement ?? hasAccountMoneyManagement(account);
 
-  const handleFiscalHostUpdate = async ({ activate }) => {
+  const handleFiscalHostUpdate = async ({ activate }: { activate: boolean }) => {
     if (activate) {
       try {
         await editMoneyManagementAndHosting({
@@ -238,7 +257,7 @@ export const ToggleFiscalHostingButton = ({
         ),
         description: (
           <div className="flex flex-col gap-4 text-sm text-foreground [&>p]:mt-2">
-            {hasHosting && totalHostedAccounts > 0 ? (
+            {hasHosting && totalHostedAccounts! > 0 ? (
               <FormattedMessage
                 values={{
                   totalHostedAccounts,
@@ -262,7 +281,7 @@ export const ToggleFiscalHostingButton = ({
             )}
           </div>
         ),
-        confirmDisabled: totalHostedAccounts > 0,
+        confirmDisabled: totalHostedAccounts! > 0,
         onConfirm: async () => {
           try {
             await editMoneyManagementAndHosting({
@@ -296,7 +315,12 @@ export const ToggleFiscalHostingButton = ({
   );
 };
 
-const FiscalHosting = ({ collective, account }) => {
+type FiscalHostingProps = {
+  collective: { slug: string };
+  account: MoneyManagementAccount;
+};
+
+const FiscalHosting = ({ collective, account }: FiscalHostingProps) => {
   const hasMoneyManagement = hasAccountMoneyManagement(account);
   const refetchQueries = [
     {
@@ -310,7 +334,7 @@ const FiscalHosting = ({ collective, account }) => {
       query: adminPanelQuery,
       variables: {
         slug: collective.slug,
-      },
+      } satisfies DashboardQueryVariables,
     },
   ];
 

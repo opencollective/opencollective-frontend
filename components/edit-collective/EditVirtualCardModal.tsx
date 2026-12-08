@@ -7,7 +7,21 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import roles from '../../lib/constants/roles';
 import { formatCurrency, graphqlAmountValueInCents } from '../../lib/currency-utils';
 import { gql } from '../../lib/graphql/helpers';
-import type { Account, VirtualCard, VirtualCardRequest } from '../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  CollectiveMembersQuery,
+  CollectiveMembersQueryVariables,
+  CreateVirtualCardMutation,
+  CreateVirtualCardMutationVariables,
+  EditVirtualCardMutation,
+  EditVirtualCardMutationVariables,
+  VirtualCard,
+  VirtualCardPoliciesQuery,
+  VirtualCardPoliciesQueryVariables,
+  VirtualCardRequest,
+  VirtualCardsAssignedToCollectiveQuery,
+  VirtualCardsAssignedToCollectiveQueryVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import { Currency, VirtualCardLimitInterval } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import {
@@ -126,6 +140,10 @@ export const virtualCardsAssignedToCollectiveQuery = gql`
   }
 `;
 
+export type CollectiveMember = NonNullable<
+  NonNullable<NonNullable<NonNullable<CollectiveMembersQuery['account']>['members']['nodes']>[number]>['account']
+>;
+
 const virtualCardPoliciesQuery = gql`
   query VirtualCardPolicies($slug: String) {
     account(slug: $slug) {
@@ -221,7 +239,10 @@ export default function EditVirtualCardModal({
   const intl = useIntl();
   const { toast } = useToast();
 
-  const { data: policyData, loading: isLoadingPolicy } = useQuery(virtualCardPoliciesQuery, {
+  const { data: policyData, loading: isLoadingPolicy } = useQuery<
+    VirtualCardPoliciesQuery,
+    VirtualCardPoliciesQueryVariables
+  >(virtualCardPoliciesQuery, {
     variables: {
       slug: host.slug,
     },
@@ -233,13 +254,19 @@ export default function EditVirtualCardModal({
   const isEditing = virtualCard?.id ? true : false;
   const formMutation = isEditing ? editVirtualCardMutation : createVirtualCardMutation;
 
-  const [submitForm, { loading: isBusy }] = useMutation(formMutation);
-  const [getCollectiveUsers, { loading: isLoadingUsers, data: users }] = useLazyQuery(collectiveMembersQuery);
+  const [submitForm, { loading: isBusy }] = useMutation<
+    EditVirtualCardMutation | CreateVirtualCardMutation,
+    EditVirtualCardMutationVariables | CreateVirtualCardMutationVariables
+  >(formMutation);
+  const [getCollectiveUsers, { loading: isLoadingUsers, data: users }] = useLazyQuery<
+    CollectiveMembersQuery,
+    CollectiveMembersQueryVariables
+  >(collectiveMembersQuery);
 
   const { LoggedInUser } = useLoggedInUser();
   const isHostAdmin = LoggedInUser?.hasRole(roles.ADMIN, host);
 
-  const canEditLimit = isHostAdmin && (!isEditing || virtualCard.provider === 'STRIPE');
+  const canEditLimit = isHostAdmin && (!isEditing || virtualCard!.provider === 'STRIPE');
   const currency = virtualCard?.currency ?? host.currency ?? Currency.USD;
 
   const formik = useFormik({
@@ -253,18 +280,19 @@ export default function EditVirtualCardModal({
         : undefined,
     },
     async onSubmit(values) {
+      // `validate` ensures that the collective, assignee and, when it can be edited, the limit are set
       const { assignee, cardName, limitAmount, limitInterval, collective } = values;
 
       try {
-        const variables = {
-          virtualCard: isEditing ? { id: virtualCard.id } : undefined,
+        const variables: Partial<EditVirtualCardMutationVariables> & Partial<CreateVirtualCardMutationVariables> = {
+          virtualCard: isEditing ? { id: virtualCard!.id } : undefined,
           account: isEditing
             ? undefined
-            : typeof collective.id === 'string'
-              ? { id: collective.id }
-              : { legacyId: collective.id },
-          name: cardName,
-          assignee: { id: assignee.id },
+            : typeof collective!.id === 'string'
+              ? { id: collective!.id }
+              : { legacyId: collective!.id },
+          name: cardName!,
+          assignee: { id: assignee!.id },
           limitAmount: undefined,
           limitInterval: undefined,
           virtualCardRequest: virtualCardRequest ? { id: virtualCardRequest.id } : undefined,
@@ -274,13 +302,16 @@ export default function EditVirtualCardModal({
           variables.limitAmount = {
             currency,
             valueInCents: limitAmount,
-            value: limitAmount / 100,
+            value: limitAmount! / 100,
           };
 
           variables.limitInterval = limitInterval;
         }
 
-        await submitForm({ variables });
+        // Has the variables of the operation being sent, `validate` ensures that the required ones are set
+        await submitForm({
+          variables: variables as EditVirtualCardMutationVariables | CreateVirtualCardMutationVariables,
+        });
       } catch (e) {
         toast({
           variant: 'error',
@@ -317,7 +348,10 @@ export default function EditVirtualCardModal({
       }
       if (values.limitInterval) {
         const maximumLimitForIntervalInCents = graphqlAmountValueInCents(
-          MAXIMUM_VIRTUAL_CARD_LIMIT_AMOUNT_FOR_INTERVAL?.[values.limitInterval],
+          // The select only offers the values of the enum. A missing limit is handled like `null`
+          MAXIMUM_VIRTUAL_CARD_LIMIT_AMOUNT_FOR_INTERVAL?.[
+            values.limitInterval as VirtualCardLimitInterval
+          ] as Parameters<typeof graphqlAmountValueInCents>[0],
         );
         if (!isNil(maximumLimitForIntervalInCents) && values.limitAmount > maximumLimitForIntervalInCents) {
           errors.limitAmount = `Limit for this interval should not exceed ${formatCurrency(maximumLimitForIntervalInCents, currency, { locale: intl.locale })}`;
@@ -327,24 +361,19 @@ export default function EditVirtualCardModal({
     },
   });
 
-  const { data: virtualCardsAssignedToCollectiveData, loading: isLoadingVirtualCardsAssignedToCollective } = useQuery<{
-    host: {
-      allCards: {
-        totalCount: number;
-      };
-      cardsMissingReceipts: {
-        totalCount: number;
-      };
-    };
-  }>(virtualCardsAssignedToCollectiveQuery, {
+  const { data: virtualCardsAssignedToCollectiveData, loading: isLoadingVirtualCardsAssignedToCollective } = useQuery<
+    VirtualCardsAssignedToCollectiveQuery,
+    VirtualCardsAssignedToCollectiveQueryVariables
+  >(virtualCardsAssignedToCollectiveQuery, {
     variables: {
-      collectiveSlug: formik.values?.collective?.slug,
+      // The query is skipped without a slug
+      collectiveSlug: formik.values?.collective?.slug as string,
       hostSlug: host.slug,
     },
     skip: !formik.values?.collective?.slug,
   });
 
-  const cardCollective = isEditing ? virtualCard.account : formik.values.collective;
+  const cardCollective = isEditing ? virtualCard!.account : formik.values.collective;
 
   useEffect(() => {
     if (cardCollective?.slug) {
@@ -358,10 +387,10 @@ export default function EditVirtualCardModal({
 
   const virtualCardLimitOptions = Object.keys(VirtualCardLimitInterval).map(interval => ({
     value: interval,
-    label: intl.formatMessage(VirtualCardLimitIntervalI18n[interval]),
+    label: intl.formatMessage(VirtualCardLimitIntervalI18n[interval as VirtualCardLimitInterval]),
   }));
 
-  const collectiveUsers = users?.account?.members.nodes.map(node => node.account);
+  const collectiveUsers = users?.account?.members.nodes!.map(node => node!.account!);
 
   const allCardsCount = virtualCardsAssignedToCollectiveData?.host?.allCards?.totalCount ?? 0;
 
@@ -417,21 +446,22 @@ export default function EditVirtualCardModal({
                             [FLAG_COLLECTIVE_PICKER_COLLECTIVE]: true,
                           },
                         ]}
-                        onChange={option => {
+                        onChange={(option: { value: Account }) => {
                           formik.setFieldValue('collective', option.value);
                           formik.setFieldValue('assignee', null);
                         }}
-                        filterResults={collectives => collectives.filter(c => c.isActive)}
+                        filterResults={(collectives: { isActive?: boolean }[]) => collectives.filter(c => c.isActive)}
                       />
                     )}
                   </FormField>
                   {allCardsCount > 0 && (
                     <ExistingCardsWarning
                       hostSlug={host.slug}
-                      collectiveSlug={formik.values.collective?.slug}
+                      // Cards are only counted once a collective is picked and the query has returned
+                      collectiveSlug={formik.values.collective?.slug as string}
                       allCardsCount={allCardsCount}
                       missingReceiptsCardsCount={
-                        virtualCardsAssignedToCollectiveData.host.cardsMissingReceipts.totalCount
+                        virtualCardsAssignedToCollectiveData!.host!.cardsMissingReceipts.totalCount!
                       }
                     />
                   )}
@@ -451,7 +481,7 @@ export default function EditVirtualCardModal({
                     collectives={collectiveUsers}
                     collective={formik.values.assignee}
                     isDisabled={isLoadingUsers || isBusy}
-                    onChange={option => formik.setFieldValue('assignee', option.value)}
+                    onChange={(option: { value: Account }) => formik.setFieldValue('assignee', option.value)}
                   />
                 )}
               </FormField>
@@ -528,7 +558,7 @@ export default function EditVirtualCardModal({
                   </div>
                   {formik.values.limitInterval && (
                     <p className="text-sm text-muted-foreground">
-                      {intl.formatMessage(VirtualCardLimitIntervalDescriptionsI18n[formik.values.limitInterval])}
+                      {intl.formatMessage(VirtualCardLimitIntervalDescriptionsI18n[formik.values.limitInterval!])}
                     </p>
                   )}
                   {(formik.touched.limitAmount || formik.submitCount > 0) &&

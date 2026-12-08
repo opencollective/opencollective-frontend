@@ -2,6 +2,7 @@ import React, { Fragment } from 'react';
 import { useMutation } from '@apollo/client';
 import { Copy } from '@styled-icons/feather/Copy';
 import { EllipsisVertical } from 'lucide-react';
+import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 import type { SpaceProps } from 'styled-system';
@@ -10,6 +11,15 @@ import { margin } from 'styled-system';
 import { formatCurrency } from '../../lib/currency-utils';
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  Account,
+  Host,
+  PauseVirtualCardMutation,
+  PauseVirtualCardMutationVariables,
+  ResumeVirtualCardMutation,
+  ResumeVirtualCardMutationVariables,
+  VirtualCard as VirtualCardType,
+} from '../../lib/graphql/types/v2/graphql';
 import { VirtualCardLimitInterval } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { getAvailableLimitString } from '../../lib/i18n/virtual-card-spending-limit';
@@ -122,7 +132,20 @@ const resumeCardMutation = gql`
   }
 `;
 
-export const ActionsButton = props => {
+type ActionsButtonProps = {
+  virtualCard: VirtualCardType;
+  host: (Account | Host) & { stripe?: { username?: string | null } | null };
+  onError: (error: unknown) => void;
+  canEditVirtualCard?: boolean;
+  canDeleteVirtualCard?: boolean;
+  confirmOnPauseCard?: boolean;
+  onDeleteRefetchQuery?: string;
+  openVirtualCardDrawer?: (virtualCard: VirtualCardType) => void;
+  hideViewTransactions?: boolean;
+  as?: React.ElementType;
+};
+
+export const ActionsButton = (props: ActionsButtonProps) => {
   const [showConfirmationModal, setShowConfirmationModal] = React.useState(false);
   const [isEditingVirtualCard, setIsEditingVirtualCard] = React.useState(false);
   const [isDeletingVirtualCard, setIsDeletingVirtualCard] = React.useState(false);
@@ -131,7 +154,7 @@ export const ActionsButton = props => {
   const { virtualCard, host, canEditVirtualCard, canDeleteVirtualCard, confirmOnPauseCard } = props;
 
   const handleActionSuccess = React.useCallback(
-    message => {
+    (message: React.ReactNode) => {
       setIsEditingVirtualCard(false);
       setIsDeletingVirtualCard(false);
       toast({
@@ -142,8 +165,14 @@ export const ActionsButton = props => {
     [toast],
   );
 
-  const [pauseCard, { loading: pauseLoading }] = useMutation(pauseCardMutation);
-  const [resumeCard, { loading: resumeLoading }] = useMutation(resumeCardMutation);
+  const [pauseCard, { loading: pauseLoading }] = useMutation<
+    PauseVirtualCardMutation,
+    PauseVirtualCardMutationVariables
+  >(pauseCardMutation);
+  const [resumeCard, { loading: resumeLoading }] = useMutation<
+    ResumeVirtualCardMutation,
+    ResumeVirtualCardMutationVariables
+  >(resumeCardMutation);
 
   const isActive = virtualCard.data.status === 'active' || virtualCard.data.state === 'OPEN';
   const isCanceled = virtualCard.data.status === 'canceled';
@@ -179,7 +208,7 @@ export const ActionsButton = props => {
         <DropdownMenuContent align={props.openVirtualCardDrawer ? 'end' : 'center'}>
           {props.openVirtualCardDrawer && (
             <React.Fragment>
-              <DropdownMenuItem onClick={() => props.openVirtualCardDrawer(virtualCard)}>
+              <DropdownMenuItem onClick={() => props.openVirtualCardDrawer!(virtualCard)}>
                 <FormattedMessage defaultMessage="View details" id="MnpUD7" />
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -225,7 +254,8 @@ export const ActionsButton = props => {
             <React.Fragment>
               <DropdownMenuItem asChild>
                 <a
-                  href={getDashboardObjectIdURL(virtualCard.id, props.host?.stripe?.username)}
+                  // An account without username is ignored, whether it is `null` or `undefined`
+                  href={getDashboardObjectIdURL(virtualCard.id!, props.host?.stripe?.username as string | undefined)}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -237,7 +267,7 @@ export const ActionsButton = props => {
           {!props.hideViewTransactions && (
             <React.Fragment>
               <DropdownMenuItem>
-                <Link href={`/dashboard/${virtualCard.account.slug}/transactions?virtualCard=${virtualCard.id}`}>
+                <Link href={`/dashboard/${virtualCard.account!.slug}/transactions?virtualCard=${virtualCard.id}`}>
                   <FormattedMessage defaultMessage="View transactions" id="DfQJQ6" />
                 </Link>
               </DropdownMenuItem>
@@ -276,7 +306,8 @@ export const ActionsButton = props => {
       )}
       {isEditingVirtualCard && (
         <EditVirtualCardModal
-          host={host}
+          // The modal only reads fields that `Host` and `Account` have in common
+          host={host as Account}
           onSuccess={handleActionSuccess}
           onClose={() => setIsEditingVirtualCard(false)}
           virtualCard={virtualCard}
@@ -302,7 +333,10 @@ const getLimitString = ({
   remainingLimit,
   currency,
   intl,
-}) => {
+}: Pick<
+  VirtualCardType,
+  'spendingLimitAmount' | 'spendingLimitInterval' | 'spendingLimitRenewsOn' | 'remainingLimit' | 'currency'
+> & { intl: IntlShape }) => {
   if (!spendingLimitAmount) {
     return <FormattedMessage id="VirtualCards.NoLimit" defaultMessage="No Limit" />;
   }
@@ -313,14 +347,15 @@ const getLimitString = ({
           id="VirtualCards.LimitedToPerAuthorization"
           defaultMessage="Limited to {limit} per authorization"
           values={{
-            limit: formatCurrency(spendingLimitAmount, currency, {
+            limit: formatCurrency(spendingLimitAmount, currency!, {
               locale: intl.locale,
             }),
           }}
         />
       ) : (
         <Fragment>
-          {getAvailableLimitString(intl, currency, remainingLimit, spendingLimitAmount, spendingLimitInterval)}
+          {/* Cards with a spending limit have a currency, an interval and a remaining amount */}
+          {getAvailableLimitString(intl, currency!, remainingLimit!, spendingLimitAmount, spendingLimitInterval!)}
           {spendingLimitInterval === VirtualCardLimitInterval.ALL_TIME ? (
             <Fragment>
               &nbsp;&bull;&nbsp;
@@ -344,10 +379,10 @@ const getLimitString = ({
   );
 };
 
-export function CardDetails({ virtualCard }) {
+export function CardDetails({ virtualCard }: { virtualCard: Pick<VirtualCardType, 'privateData'> }) {
   const { toast } = useToast();
 
-  const handleCopy = value => () => {
+  const handleCopy = (value: string) => () => {
     navigator.clipboard.writeText(value);
     toast({
       variant: 'success',
@@ -406,7 +441,12 @@ export function CardDetails({ virtualCard }) {
   );
 }
 
-const VirtualCard = props => {
+type VirtualCardProps = Pick<
+  ActionsButtonProps,
+  'virtualCard' | 'host' | 'canEditVirtualCard' | 'canDeleteVirtualCard' | 'confirmOnPauseCard' | 'onDeleteRefetchQuery'
+> & { canPauseOrResumeVirtualCard?: boolean };
+
+const VirtualCard = (props: VirtualCardProps) => {
   const [displayDetails, setDisplayDetails] = React.useState(false);
   const intl = useIntl();
   const { toast } = useToast();
@@ -435,7 +475,7 @@ const VirtualCard = props => {
               {cardNumber}
             </P>
             <Box mt="8px" fontSize="13px" fontWeight="500" lineHeight="20px" letterSpacing="0">
-              <StyledLink href={`/${virtualCard.account.slug}`} color="white.full" $hoverColor="white.transparent.72">
+              <StyledLink href={`/${virtualCard.account!.slug}`} color="white.full" $hoverColor="white.transparent.72">
                 <Avatar
                   collective={virtualCard.account}
                   radius="20px"
@@ -443,7 +483,7 @@ const VirtualCard = props => {
                   mr={2}
                   verticalAlign="middle"
                 />{' '}
-                {virtualCard.account.name}
+                {virtualCard.account!.name}
               </StyledLink>
             </Box>
             <P mt="16px" fontSize="11px" fontWeight="400" lineHeight="16px" letterSpacing="0">
@@ -460,12 +500,12 @@ const VirtualCard = props => {
                   createdAt: new Date(virtualCard.createdAt),
                   assignedTo: (
                     <StyledLink
-                      href={`/${virtualCard.assignee.slug}`}
+                      href={`/${virtualCard.assignee!.slug}`}
                       color="white.full"
                       $hoverColor="white.transparent.72"
                       fontWeight="700"
                     >
-                      {virtualCard.assignee.name}
+                      {virtualCard.assignee!.name}
                     </StyledLink>
                   ),
                 }}
@@ -490,7 +530,7 @@ const VirtualCard = props => {
           <ActionsButton
             virtualCard={virtualCard}
             host={props.host}
-            onError={error => toast({ variant: 'error', message: i18nGraphqlException(intl, error) })}
+            onError={(error: unknown) => toast({ variant: 'error', message: i18nGraphqlException(intl, error) })}
             onDeleteRefetchQuery={props.onDeleteRefetchQuery}
             confirmOnPauseCard={props.confirmOnPauseCard}
             canEditVirtualCard={props.canEditVirtualCard}
