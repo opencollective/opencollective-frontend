@@ -27,6 +27,7 @@ import {
   PAYEE_SLUG_VENDOR,
 } from '../expenses/lib/constants';
 
+import { InvoiceFormOption } from './form/TypeOfExpenseSection';
 import {
   collective,
   existingExpense,
@@ -1117,6 +1118,54 @@ describe('useExpenseForm (characterization)', () => {
         },
         ...overrides,
       });
+
+    describe('warns before "No" discards the invoice provided with the invitation', () => {
+      const draftWithInvoice = () =>
+        draftExpense({
+          createdByAccount: individual({ slug: 'inviter' }),
+          draft: { payee: { slug: 'jane' }, invoiceFile: { url: 'https://e.x/inviter-invoice.pdf' }, items: [] },
+        });
+      const hasWarning = (form: { current: Parameters<typeof InvoiceFormOption.getFormProps>[0] }) =>
+        InvoiceFormOption.getFormProps(form.current).hasDraftInvoiceFile;
+
+      it('for an invitee using the draft key', async () => {
+        mockedLoggedInUser = null;
+        const { form } = await setup({
+          world: defaultWorld({ loggedInAccount: null, expense: draftWithInvoice() }),
+          values: newExpenseValues({ accountSlug: undefined, payeeSlug: undefined }),
+          startOptions: { expenseId: 555, draftKey: 'draft-key' },
+        });
+        expect(form.current.values.invoiceFile).toBe('https://e.x/inviter-invoice.pdf');
+        expect(hasWarning(form)).toBe(true);
+      });
+
+      it('for a logged-in invitee', async () => {
+        const { form } = await setup({
+          world: defaultWorld({ expense: draftWithInvoice() }),
+          values: newExpenseValues({ accountSlug: undefined, payeeSlug: undefined }),
+          startOptions: { expenseId: 555 },
+        });
+        expect(hasWarning(form)).toBe(true);
+      });
+
+      it('but not for the inviter editing their own draft', async () => {
+        const { form } = await setup({
+          world: defaultWorld({ expense: { ...draftWithInvoice(), createdByAccount: individual({ slug: 'jane' }) } }),
+          values: newExpenseValues({ accountSlug: undefined, payeeSlug: undefined }),
+          startOptions: { expenseId: 555 },
+        });
+        expect(hasWarning(form)).toBe(false);
+      });
+
+      it('nor when the invitation came without an invoice', async () => {
+        const { form } = await setup({
+          world: defaultWorld({ expense: draftExpense({ createdByAccount: individual({ slug: 'inviter' }) }) }),
+          values: newExpenseValues({ accountSlug: undefined, payeeSlug: undefined }),
+          startOptions: { expenseId: 555 },
+        });
+        expect(hasWarning(form)).toBe(false);
+      });
+    });
 
     it('lets an invited payee confirm the draft with a new payout method', async () => {
       mockedLoggedInUser = null;

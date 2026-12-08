@@ -189,6 +189,17 @@ function InvoiceFormOptionWrapper() {
   return <InvoiceFormOption {...InvoiceFormOption.getFormProps(form)} />;
 }
 
+function isCompletingDraftWithInvoice(form: ExpenseForm): boolean {
+  const { expense, loggedInAccount } = form.options;
+  if (expense?.status !== ExpenseStatus.DRAFT || !expense.draft?.invoiceFile) {
+    return false;
+  }
+
+  // The inviter editing their own draft is not "discarding the invoice provided with the invitation"
+  const isDraftAuthor = Boolean(loggedInAccount && loggedInAccount.id === expense.createdByAccount?.id);
+  return !isDraftAuthor;
+}
+
 function getInvoiceFormProps(form: ExpenseForm) {
   return {
     setFieldValue: form.setFieldValue,
@@ -196,9 +207,8 @@ function getInvoiceFormProps(form: ExpenseForm) {
     isSubmitting: form.isSubmitting,
     ...pick(form.options, ['isAdminOfPayee', 'payee']),
     ...pick(form.values, ['invoiceFile', 'hasInvoiceOption', 'expenseTypeOption', 'invoiceInfo', 'payeeSlug']),
-    /** The inviter attached an invoice to the draft, which choosing "No" discards */
-    hasDraftInvoiceFile:
-      form.options.expense?.status === ExpenseStatus.DRAFT && Boolean(form.options.expense.draft?.invoiceFile),
+    /** The invitee completes a draft that came with an invoice, which choosing "No" discards */
+    hasDraftInvoiceFile: isCompletingDraftWithInvoice(form),
   };
 }
 
