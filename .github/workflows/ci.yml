@@ -238,9 +238,10 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-${{ secrets.CACHE_VERSION }}-tsc-${{ hashFiles('tsconfig.json', 'package-lock.json') }}-
 
+      # A cold check (no incremental cache, e.g. after a lock file change) peaks just above 4 GB of heap.
       - run: npm run type:check
         env:
-          NODE_OPTIONS: --max-old-space-size=4096
+          NODE_OPTIONS: --max-old-space-size=8192
 
   # Cost of the frontend operations against the API schema, with its weights and list sizes
   # (opencollective/opencollective#9084): reports the operations over the maximum or close to it, and the cost changes
