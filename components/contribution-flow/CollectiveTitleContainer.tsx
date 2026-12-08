@@ -6,7 +6,19 @@ import Container from '../Container';
 import Link from '../Link';
 import StyledLink from '../StyledLink';
 
-const CollectiveTitleContainer = ({ collective, useLink, children, linkColor = undefined }) => {
+type CollectiveTitleContainerProps = {
+  collective: Parameters<typeof getCollectivePageRoute>[0];
+  useLink?: boolean;
+  children: React.ReactNode;
+  linkColor?: string;
+};
+
+const CollectiveTitleContainer = ({
+  collective,
+  useLink,
+  children,
+  linkColor = undefined,
+}: CollectiveTitleContainerProps) => {
   if (useLink) {
     return (
       <StyledLink as={Link} href={getCollectivePageRoute(collective)} color={linkColor}>

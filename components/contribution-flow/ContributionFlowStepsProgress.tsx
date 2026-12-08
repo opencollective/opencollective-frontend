@@ -12,6 +12,12 @@ import StepsProgress from '../StepsProgress';
 import { P, Span } from '../Text';
 
 import { STEPS } from './constants';
+import type {
+  ContributionFlowStepDetails,
+  ContributionFlowStepPayment,
+  ContributionFlowStepProfile,
+  ContributionFlowStepSummary,
+} from './types';
 import { getTotalAmount, NEW_CREDIT_CARD_KEY } from './utils';
 
 // Styles for the steps label rendered in StepsProgress
@@ -26,12 +32,27 @@ const StepLabel = styled(Span)`
   margin-bottom: 4px;
 `;
 
-const PrettyAmountFromStepDetails = ({ stepDetails, currency, isFreeTier }) => {
+type StepInfoData = {
+  stepProfile: ContributionFlowStepProfile | null;
+  stepDetails: ContributionFlowStepDetails;
+  stepPayment: ContributionFlowStepPayment | null;
+  stepSummary: ContributionFlowStepSummary | null;
+  currency: string;
+  isFreeTier?: boolean;
+};
+
+type ProgressStep = { name: string; label?: React.ReactNode; index: number; isVisited?: boolean };
+
+const PrettyAmountFromStepDetails = ({
+  stepDetails,
+  currency,
+  isFreeTier,
+}: Pick<StepInfoData, 'stepDetails' | 'currency' | 'isFreeTier'>) => {
   if (stepDetails.amount) {
-    const totalAmount = get(stepDetails, 'amount', 0) + get(stepDetails, 'platformTip', 0);
+    const totalAmount = get(stepDetails, 'amount', 0) + (get(stepDetails, 'platformTip', 0) ?? 0);
     return (
       <FormattedMoneyAmount
-        interval={stepDetails.interval}
+        interval={stepDetails.interval as React.ComponentProps<typeof FormattedMoneyAmount>['interval']}
         currency={currency}
         amount={totalAmount}
         abbreviateInterval
@@ -44,7 +65,15 @@ const PrettyAmountFromStepDetails = ({ stepDetails, currency, isFreeTier }) => {
   }
 };
 
-const StepInfo = ({ step, stepProfile, stepDetails, stepPayment, stepSummary, isFreeTier, currency }) => {
+const StepInfo = ({
+  step,
+  stepProfile,
+  stepDetails,
+  stepPayment,
+  stepSummary,
+  isFreeTier,
+  currency,
+}: StepInfoData & { step: { name: string } }) => {
   if (step.name === STEPS.PROFILE) {
     if (stepProfile) {
       const mainInfo = (stepProfile.id && stepProfile.name) || (stepProfile.email ?? stepProfile.name);
@@ -70,7 +99,11 @@ const StepInfo = ({ step, stepProfile, stepDetails, stepPayment, stepSummary, is
     } else if (stepPayment?.key === NEW_CREDIT_CARD_KEY) {
       return <FormattedMessage id="contribute.newcreditcard" defaultMessage="New credit/debit card" />;
     } else {
-      return (stepPayment?.paymentMethod && getPaymentMethodName(stepPayment.paymentMethod)) || null;
+      return (
+        (stepPayment?.paymentMethod &&
+          getPaymentMethodName(stepPayment.paymentMethod as Parameters<typeof getPaymentMethodName>[0])) ||
+        null
+      );
     }
   } else if (step.name === STEPS.SUMMARY) {
     return stepSummary?.countryISO || null;
@@ -92,6 +125,13 @@ const ContributionFlowStepsProgress = ({
   goToStep,
   currency,
   isFreeTier,
+}: StepInfoData & {
+  isSubmitted?: boolean;
+  loading?: boolean;
+  steps: ProgressStep[];
+  currentStep: ProgressStep;
+  lastVisitedStep: ProgressStep;
+  goToStep: React.ComponentProps<typeof StepsProgress>['onStepSelect'];
 }) => {
   return (
     <StepsProgress
@@ -108,7 +148,7 @@ const ContributionFlowStepsProgress = ({
             {step.label || step.name}
           </StepLabel>
           <Container fontSize="13px" lineHeight="20px" textAlign="center" wordBreak="break-word">
-            {(step as typeof step & { isVisited?: boolean }).isVisited && (
+            {(step as ProgressStep).isVisited && (
               <StepInfo
                 step={step}
                 stepProfile={stepProfile}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { CreditCard } from '@styled-icons/fa-solid/CreditCard';
 import { find, get, isNil, isPlainObject, pick, sortBy, uniqBy } from 'lodash-es';
-import type { IntlShape } from 'react-intl';
+import type { IntlShape, MessageDescriptor } from 'react-intl';
 import { defineMessages, FormattedMessage } from 'react-intl';
 
 import { canContributeRecurring, getCollectivePageMetadata } from '../../lib/collective';
@@ -13,7 +13,7 @@ import {
   PAYMENT_METHOD_TYPE,
 } from '../../lib/constants/payment-methods';
 import { TierTypes } from '../../lib/constants/tiers-types';
-import { PaymentMethodService, PaymentMethodType } from '../../lib/graphql/types/v2/graphql';
+import { AccountType, PaymentMethodService, PaymentMethodType, TierType } from '../../lib/graphql/types/v2/graphql';
 import { getPaymentMethodName } from '../../lib/payment_method_label';
 import {
   getPaymentMethodIcon,
@@ -26,6 +26,16 @@ import { getStripePaymentMethodLabel } from '@/lib/stripe/payment-methods';
 import CreditCardInactive from '../icons/CreditCardInactive';
 import { getManualPaymentProviderIconComponent } from '../manual-payment-provider/ManualPaymentProviderIcon';
 
+import type {
+  ContributionFlowCollective,
+  ContributionFlowHost,
+  ContributionFlowPaymentMethod,
+  ContributionFlowSavedPaymentMethod,
+  ContributionFlowStepProfile,
+  ContributionFlowTier,
+  ContributorProfile,
+} from './types';
+
 export const NEW_CREDIT_CARD_KEY = 'newCreditCard';
 export const STRIPE_PAYMENT_ELEMENT_KEY = 'stripe-payment-element';
 const PAYPAL_MAX_AMOUNT = 999999999; // See MAX_VALUE_EXCEEDED https://developer.paypal.com/api/rest/reference/orders/v2/errors/#link-createorder
@@ -33,38 +43,24 @@ const PAYPAL_MAX_AMOUNT = 999999999; // See MAX_VALUE_EXCEEDED https://developer
 /*
  **Cannot use contributions for events and "Tickets" tiers, because we need the ticket holder's identity
  */
-export const canUseIncognitoForContribution = tier => {
-  return !tier || tier.type !== 'TICKET';
-};
-
-type ContributionPaymentMethod = {
-  id?: string;
-  service?: string;
-  type?: string;
-  data?: { stripeAccount?: string };
-  account?: unknown;
-  [key: string]: unknown;
+export const canUseIncognitoForContribution = (tier: Pick<ContributionFlowTier, 'type'> | null | undefined) => {
+  return !tier || tier.type !== TierType.TICKET;
 };
 
 export const generatePaymentMethodOptions = (
   intl: IntlShape,
-  paymentMethods: ContributionPaymentMethod[],
-  stepProfile: { host?: { id?: number }; id?: number | string; type?: string },
-  stepDetails: object,
-  stepSummary: object,
+  paymentMethods: ContributionFlowSavedPaymentMethod[],
+  stepProfile: Pick<ContributionFlowStepProfile, 'host' | 'id' | 'type'>,
+  stepDetails: StepDetailsAmounts & { interval?: string },
+  stepSummary: StepSummaryAmounts | null | undefined,
   collective: {
-    id?: number | string;
-    host?: {
-      id?: number;
-      supportedPaymentMethods?: string[];
-      manualPaymentProviders?: unknown[];
-    };
+    host: Pick<ContributionFlowHost, 'id' | 'legacyId' | 'supportedPaymentMethods' | 'manualPaymentProviders'>;
   },
-  disabledPaymentMethodTypes: string[],
+  disabledPaymentMethodTypes: string[] | undefined,
   paymentIntent?: {
-    payment_method_types?: string[];
+    payment_method_types: string[];
     stripeAccount?: string;
-  },
+  } | null,
 ) => {
   const supportedPaymentMethods = get(collective, 'host.supportedPaymentMethods', []) as string[];
   const hostHasManual = supportedPaymentMethods.includes(GQLV2_SUPPORTED_PAYMENT_METHOD_TYPES.BANK_TRANSFER); // TODO: Replace by "Manual" type
@@ -73,20 +69,19 @@ export const generatePaymentMethodOptions = (
   const totalAmount = getTotalAmount(stepDetails, stepSummary);
 
   type PaymentMethodOption = {
-    id?: string;
+    id?: string | null;
     key: string;
     title: React.ReactNode;
     subtitle?: React.ReactNode;
     icon?: React.ReactNode;
     disabled?: boolean;
-    paymentMethod?: ContributionPaymentMethod & {
-      sourcePaymentMethod?: ContributionPaymentMethod;
-      limitedToHosts?: Array<{ id?: number }>;
-      providerType?: string;
-    };
+    paymentMethod?: ContributionFlowPaymentMethod;
   };
 
-  const paymentMethodsOptions: PaymentMethodOption[] = paymentMethods.map(pm => ({
+  // Options built from saved payment methods always have one, unlike the "new payment method" entries added below
+  type SavedPaymentMethodOption = PaymentMethodOption & Required<Pick<PaymentMethodOption, 'paymentMethod'>>;
+
+  const paymentMethodsOptions: SavedPaymentMethodOption[] = paymentMethods.map(pm => ({
     id: pm.id,
     key: `pm-${pm.id}`,
     title: getPaymentMethodName(pm as never),
@@ -96,9 +91,9 @@ export const generatePaymentMethodOptions = (
     paymentMethod: pm,
   }));
 
-  let uniquePMs: PaymentMethodOption[] = uniqBy(paymentMethodsOptions, 'id');
+  let savedPMs: SavedPaymentMethodOption[] = uniqBy(paymentMethodsOptions, 'id');
 
-  uniquePMs = uniquePMs.filter(
+  savedPMs = savedPMs.filter(
     ({ paymentMethod }) =>
       paymentMethod.type !== PAYMENT_METHOD_TYPE.COLLECTIVE ||
       collective.host.id === stepProfile.host?.id ||
@@ -111,18 +106,19 @@ export const generatePaymentMethodOptions = (
       allowedStripeTypes.push('creditcard'); // we store this type as creditcard
     }
 
-    uniquePMs = uniquePMs.filter(({ paymentMethod }) => {
+    savedPMs = savedPMs.filter(({ paymentMethod }) => {
       if (paymentMethod.service !== PaymentMethodService.STRIPE) {
         return true;
       }
 
       return (
-        allowedStripeTypes.includes(paymentMethod.type.toLowerCase()) &&
+        // Saved payment methods always have a type
+        allowedStripeTypes.includes(paymentMethod.type!.toLowerCase()) &&
         (!paymentMethod.data?.stripeAccount || paymentMethod.data?.stripeAccount === paymentIntent.stripeAccount)
       );
     });
   } else {
-    uniquePMs = uniquePMs.filter(({ paymentMethod }) => {
+    savedPMs = savedPMs.filter(({ paymentMethod }) => {
       if (paymentMethod.service !== PaymentMethodService.STRIPE) {
         return true;
       }
@@ -132,7 +128,7 @@ export const generatePaymentMethodOptions = (
   }
 
   // prepaid budget: limited to a specific host
-  const matchesHostCollectiveIdPrepaid = prepaid => {
+  const matchesHostCollectiveIdPrepaid = (prepaid: Pick<ContributionFlowPaymentMethod, 'data' | 'limitedToHosts'>) => {
     const hostCollectiveLegacyId = get(collective, 'host.legacyId');
     const prepaidLimitedToHostCollectiveIds = get(prepaid, 'limitedToHosts');
     if (prepaidLimitedToHostCollectiveIds?.length) {
@@ -143,13 +139,13 @@ export const generatePaymentMethodOptions = (
   };
 
   // gift card: can be limited to a specific host, see limitedToHosts
-  const matchesHostCollectiveId = giftcard => {
+  const matchesHostCollectiveId = (giftcard: ContributionFlowPaymentMethod) => {
     const hostCollectiveId = get(collective, 'host.id');
     const giftcardLimitedToHostCollectiveIds = get(giftcard, 'limitedToHosts');
     return find(giftcardLimitedToHostCollectiveIds, { id: hostCollectiveId });
   };
 
-  uniquePMs = uniquePMs.filter(({ paymentMethod }) => {
+  savedPMs = savedPMs.filter(({ paymentMethod }) => {
     const sourcePaymentMethod = paymentMethod.sourcePaymentMethod || paymentMethod;
     const sourceType = sourcePaymentMethod.type;
 
@@ -157,7 +153,7 @@ export const generatePaymentMethodOptions = (
     const isSourcePrepaid = sourceType === PAYMENT_METHOD_TYPE.PREPAID;
     const isSourceCreditCard = sourceType === PAYMENT_METHOD_TYPE.CREDITCARD;
 
-    if (disabledPaymentMethodTypes?.includes(paymentMethod.type)) {
+    if (disabledPaymentMethodTypes?.includes(paymentMethod.type!)) {
       return false;
     } else if (isGiftCard && paymentMethod.limitedToHosts) {
       return matchesHostCollectiveId(paymentMethod);
@@ -171,7 +167,7 @@ export const generatePaymentMethodOptions = (
   });
 
   // Put disabled PMs at the end
-  uniquePMs = sortBy(uniquePMs, ['disabled', 'paymentMethod.providerType', 'id']);
+  const uniquePMs: PaymentMethodOption[] = sortBy(savedPMs, ['disabled', 'paymentMethod.providerType', 'id']);
 
   const balanceOnlyCollectiveTypes = [
     CollectiveType.COLLECTIVE,
@@ -240,11 +236,9 @@ export const generatePaymentMethodOptions = (
     }
 
     // Manual payment providers
-    const manualPaymentProviders = get(collective, 'host.manualPaymentProviders', []) as Array<{
-      id?: string;
-      name?: string;
-      [key: string]: unknown;
-    }>;
+    const manualPaymentProviders = get(collective, 'host.manualPaymentProviders', []) as NonNullable<
+      ContributionFlowHost['manualPaymentProviders']
+    >;
     if (
       hostHasManual &&
       Array.isArray(manualPaymentProviders) &&
@@ -253,9 +247,10 @@ export const generatePaymentMethodOptions = (
       !disabledPaymentMethodTypes?.includes(PAYMENT_METHOD_TYPE.MANUAL)
     ) {
       manualPaymentProviders.forEach(provider => {
+        // The flow query does not select `type`, so bank transfers without a custom icon get the fallback one
         const Icon = getManualPaymentProviderIconComponent(
-          provider as Parameters<typeof getManualPaymentProviderIconComponent>[0],
-        );
+          provider as typeof provider & Pick<Parameters<typeof getManualPaymentProviderIconComponent>[0], 'type'>,
+        )!; // Never null, as there is a default fallback icon
         uniquePMs.push({
           key: `custom-${provider.id}`,
           title: provider.name,
@@ -279,15 +274,24 @@ export const generatePaymentMethodOptions = (
   return uniquePMs;
 };
 
-export const getTotalAmount = (stepDetails, stepSummary = null) => {
+type StepDetailsAmounts = { quantity?: number; amount?: number; platformTip?: number | null };
+type StepSummaryAmounts = { amount?: number };
+
+export const getTotalAmount = (
+  stepDetails: StepDetailsAmounts | null | undefined,
+  stepSummary: StepSummaryAmounts | null | undefined = null,
+) => {
   const quantity = get(stepDetails, 'quantity', 1);
   const amount = get(stepDetails, 'amount', 0);
   const taxAmount = get(stepSummary, 'amount', 0);
   const platformFeeAmount = get(stepDetails, 'platformTip', 0);
-  return quantity * amount + platformFeeAmount + taxAmount;
+  return quantity * amount + (platformFeeAmount ?? 0) + taxAmount;
 };
 
-export const getGQLV2AmountInput = (valueInCents, defaultValue) => {
+export const getGQLV2AmountInput = (
+  valueInCents: number | null | undefined,
+  defaultValue: number | null | undefined,
+) => {
   if (valueInCents) {
     return { valueInCents };
   } else if (typeof defaultValue === 'number') {
@@ -297,7 +301,13 @@ export const getGQLV2AmountInput = (valueInCents, defaultValue) => {
   }
 };
 
-const getCanonicalURL = (collective, tier) => {
+type MetadataAccount = Pick<ContributionFlowCollective, 'slug' | 'type' | 'isActive' | 'parent'> & {
+  name?: string | null;
+};
+
+type MetadataTier = Pick<ContributionFlowTier, 'id' | 'slug'>;
+
+const getCanonicalURL = (collective: MetadataAccount, tier: MetadataTier | null | undefined) => {
   if (!tier) {
     return `${getWebsiteUrl()}/${collective.slug}/donate`;
   } else if (collective.type === CollectiveType.EVENT) {
@@ -308,7 +318,7 @@ const getCanonicalURL = (collective, tier) => {
   }
 };
 
-const PAGE_META_MSGS = defineMessages({
+const PAGE_META_MSGS: Record<'collectiveTitle' | 'eventTitle', MessageDescriptor> = defineMessages({
   collectiveTitle: {
     id: 'CreateOrder.Title',
     defaultMessage: 'Contribute to {collective}',
@@ -319,7 +329,11 @@ const PAGE_META_MSGS = defineMessages({
   },
 });
 
-export const getContributionFlowMetadata = (intl, account, tier) => {
+export const getContributionFlowMetadata = (
+  intl: IntlShape,
+  account: MetadataAccount | null | undefined,
+  tier: MetadataTier | null | undefined,
+) => {
   const baseMetadata = getCollectivePageMetadata(account);
   if (!account) {
     return { ...baseMetadata, title: 'Contribute' };
@@ -336,7 +350,12 @@ export const getContributionFlowMetadata = (intl, account, tier) => {
   };
 };
 
-export const isSupportedInterval = (collective, tier, user, interval) => {
+export const isSupportedInterval = (
+  collective: Parameters<typeof canContributeRecurring>[0],
+  tier: { interval?: string | null } | null | undefined,
+  user: Parameters<typeof canContributeRecurring>[1] | null | undefined,
+  interval: string | null | undefined,
+) => {
   // Interval must be set
   if (!interval) {
     return false;
@@ -344,7 +363,7 @@ export const isSupportedInterval = (collective, tier, user, interval) => {
 
   // Enforce for fixed interval tiers
   const isFixedInterval = tier?.interval && tier.interval !== INTERVALS.flexible;
-  if (isFixedInterval && tier.interval !== interval) {
+  if (isFixedInterval && tier!.interval !== interval) {
     return false;
   }
 
@@ -357,7 +376,7 @@ export const isSupportedInterval = (collective, tier, user, interval) => {
   return canContributeRecurring(collective, user);
 };
 
-const getTotalYearlyAmount = stepDetails => {
+const getTotalYearlyAmount = (stepDetails: StepDetailsAmounts & { interval?: string | null }) => {
   const totalAmount = getTotalAmount(stepDetails);
   return totalAmount && stepDetails?.interval === INTERVALS.month ? totalAmount * 12 : totalAmount;
 };
@@ -372,7 +391,7 @@ export const LEGAL_NAME_PATTERN = `\\s*\\S.{${LEGAL_NAME_MIN_LENGTH - 2},}\\S\\s
 
 /** Counts characters (code points), like `LEGAL_NAME_PATTERN` (compiled with the `v` flag) and the API, not UTF-16 units */
 export const isValidLegalName = (legalName: string | null | undefined): boolean =>
-  Boolean(legalName) && Array.from(legalName.trim()).length >= LEGAL_NAME_MIN_LENGTH;
+  Boolean(legalName) && Array.from(legalName!.trim()).length >= LEGAL_NAME_MIN_LENGTH;
 
 export const getLegalNameMinLengthMessage = (intl: IntlShape): string =>
   intl.formatMessage(
@@ -388,16 +407,31 @@ export const isLegalNameTooShort = (legalName: string | null | undefined): boole
  * Same rule as the API (`locationHasAddress`): a non-blank formatted address, or at least one non-blank structured
  * value. The country alone is not an address.
  */
-export const locationHasAddress = (location): boolean =>
+export const locationHasAddress = (
+  location: { country?: string | null; address?: string | null; structured?: object | null } | null | undefined,
+): boolean =>
   Boolean(location?.address?.trim()) ||
   (isPlainObject(location?.structured) &&
-    Object.values(location.structured).some(value => !isNil(value) && String(value).trim() !== ''));
+    Object.values(location!.structured as object).some(value => !isNil(value) && String(value).trim() !== ''));
 
 /**
  * Get the required information for the current contribution based on Host policies and total contributed to host
  * @returns {{ legalName?: boolean, address?: boolean }}
  */
-export const getRequiredInformation = (stepProfile, stepDetails, collective, profiles = [], tier) => {
+export const getRequiredInformation = (
+  stepProfile: Pick<ContributionFlowStepProfile, 'id' | 'host'> | null | undefined,
+  stepDetails: StepDetailsAmounts & { interval?: string | null },
+  collective:
+    | (Partial<Pick<ContributionFlowCollective, 'policies'>> & { host: Pick<ContributionFlowHost, 'id'> })
+    | null
+    | undefined,
+  profiles: Array<
+    { account: Pick<ContributionFlowStepProfile, 'id' | 'type'> } & Partial<
+      Pick<ContributorProfile, 'totalContributedToHost'>
+    >
+  > = [],
+  tier: Pick<ContributionFlowTier, 'requireAddress' | 'type'> | null | undefined,
+) => {
   const isContributingFromSameHost =
     stepProfile?.host?.id === collective?.host.id || stepProfile?.id === collective?.host.id;
   if (isContributingFromSameHost) {
@@ -408,7 +442,7 @@ export const getRequiredInformation = (stepProfile, stepDetails, collective, pro
   const selectedProfile =
     stepProfile?.id === INCOGNITO_ID
       ? // If this is a new incognito profile, apply existing Individual account contribution value
-        profiles.find(p => p.account.type === CollectiveType.INDIVIDUAL)
+        profiles.find(p => p.account.type === AccountType.INDIVIDUAL)
       : profiles.find(p => p.account.id === stepProfile?.id);
 
   if (selectedProfile) {
@@ -420,11 +454,13 @@ export const getRequiredInformation = (stepProfile, stepDetails, collective, pro
     legalName:
       tier?.requireAddress ||
       tier?.type === TierTypes.TICKET ||
-      (!isNil(thresholds?.legalName) && totalAmount >= thresholds.legalName),
-    address: tier?.requireAddress || (!isNil(thresholds?.address) && totalAmount >= thresholds.address),
+      (!isNil(thresholds?.legalName) && totalAmount >= thresholds!.legalName!),
+    address: tier?.requireAddress || (!isNil(thresholds?.address) && totalAmount >= thresholds!.address!),
   };
 };
 
-export function getGuestInfoFromStepProfile(stepProfile) {
+export function getGuestInfoFromStepProfile<
+  T extends { email?: unknown; name?: unknown; legalName?: unknown; location?: unknown; captcha?: unknown },
+>(stepProfile: T) {
   return pick(stepProfile, ['email', 'name', 'legalName', 'location', 'captcha']);
 }

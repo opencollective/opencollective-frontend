@@ -8,6 +8,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { ORDER_STATUS } from '../../lib/constants/order-status';
 import { parseDateInterval } from '../../lib/date-utils';
 import { gql } from '../../lib/graphql/helpers';
+import type { Account, OrdersQuery, OrdersQueryVariables, OrderStatus } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { usePrevious } from '../../lib/hooks/usePrevious';
 
@@ -122,7 +123,8 @@ const accountOrdersQuery = gql`
 const ORDERS_PER_PAGE = 15;
 
 const isValidStatus = (status: string) => {
-  return Boolean(ORDER_STATUS[status]);
+  // Unknown statuses are not found
+  return Boolean(ORDER_STATUS[status as keyof typeof ORDER_STATUS]);
 };
 
 const getVariablesFromQuery = (query: Record<string, string>, forcedStatus?: string) => {
@@ -132,7 +134,8 @@ const getVariablesFromQuery = (query: Record<string, string>, forcedStatus?: str
   return {
     offset: parseInt(query.offset) || 0,
     limit: parseInt(query.limit) || ORDERS_PER_PAGE,
-    status: forcedStatus ? forcedStatus : isValidStatus(query.status) ? query.status : null,
+    // The status is checked against the known ones, or given by the page
+    status: (forcedStatus ? forcedStatus : isValidStatus(query.status) ? query.status : null) as OrderStatus | null,
     minAmount: amountRange[0] && amountRange[0] * 100,
     maxAmount: amountRange[1] && amountRange[1] * 100,
     dateFrom,
@@ -196,11 +199,17 @@ const OrdersWithData = ({
   const [showCreatePendingOrderModal, setShowCreatePendingOrderModal] = React.useState(false);
   const queryVariables = { accountSlug, ...getVariablesFromQuery(query, status) };
   const queryParams = { variables: queryVariables };
-  const { data, error, loading, variables, refetch } = useQuery(accountOrdersQuery, queryParams);
+  const { data, error, loading, variables, refetch } = useQuery<OrdersQuery, OrdersQueryVariables>(
+    accountOrdersQuery,
+    queryParams,
+  );
 
   const { LoggedInUser } = useLoggedInUser();
   const prevLoggedInUser = usePrevious(LoggedInUser);
-  const isHostAdmin = LoggedInUser?.isAdminOfCollective(data?.account);
+  // `type` is not selected by the query, so events and projects are checked like other accounts
+  const isHostAdmin = LoggedInUser?.isAdminOfCollective(
+    data?.account as OrdersQuery['account'] & Pick<Account, 'type'>,
+  );
 
   // Refetch data when user logs in
   React.useEffect(() => {
@@ -219,7 +228,7 @@ const OrdersWithData = ({
           <SearchBar
             height="40px"
             defaultValue={query.searchTerm}
-            onSubmit={searchTerm => updateQuery(router, { searchTerm, offset: null })}
+            onSubmit={(searchTerm: string) => updateQuery(router, { searchTerm, offset: null })}
             placeholder={intl.formatMessage(messages.searchPlaceholder)}
           />
         </div>
@@ -256,17 +265,17 @@ const OrdersWithData = ({
               <CreatePendingOrderModal
                 open={showCreatePendingOrderModal}
                 setOpen={setShowCreatePendingOrderModal}
-                hostSlug={data.account.slug}
+                hostSlug={data!.account!.slug} // Only host admins can open the modal
                 onSuccess={() => refetch()}
               />
             )}
           </React.Fragment>
         )}
       </Flex>
-      {Boolean(data?.account?.isHost && isHostAdmin) && <DisputedContributionsWarning hostSlug={accountSlug} />}
+      {Boolean(data?.account?.isHost && isHostAdmin) && <DisputedContributionsWarning hostSlug={accountSlug!} />}
       {error ? (
         <MessageBoxGraphqlError error={error} />
-      ) : !loading && !data.orders?.nodes.length ? (
+      ) : !loading && !data!.orders?.nodes!.length ? (
         <MessageBox type="info" withIcon data-cy="zero-order-message">
           {hasFilters ? (
             <FormattedMessage
@@ -291,14 +300,14 @@ const OrdersWithData = ({
           <OrdersList
             isLoading={loading}
             orders={data?.orders?.nodes}
-            nbPlaceholders={variables.limit}
+            nbPlaceholders={variables!.limit!} // The query is always given variables
             showPlatformTip={showPlatformTip}
           />
           <Flex mt={5} justifyContent="center">
             <Pagination
-              total={data?.orders?.totalCount}
-              limit={variables.limit}
-              offset={variables.offset}
+              total={data?.orders?.totalCount as number} // Missing while loading
+              limit={variables!.limit!}
+              offset={variables!.offset!}
               ignoredQueryParams={ROUTE_PARAMS}
             />
           </Flex>

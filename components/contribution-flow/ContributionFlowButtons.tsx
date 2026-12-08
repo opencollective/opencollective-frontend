@@ -12,6 +12,7 @@ import PayWithPaypalButton from '../PayWithPaypalButton';
 import StyledButton from '../StyledButton';
 
 import { STEPS } from './constants';
+import type { ContributionFlowStepDetails, ContributionFlowStepSummary, ContributionFlowTier } from './types';
 import { getTotalAmount } from './utils';
 
 const ButtonWithTextCentered = styled(StyledButton)`
@@ -22,17 +23,17 @@ const ButtonWithTextCentered = styled(StyledButton)`
 
 type ContributionFlowButtonsProps = {
   goNext?: () => Promise<unknown>;
-  goBack?: () => unknown;
-  step?: { name: string };
+  goBack?: (() => unknown) | null;
+  step: { name: string };
   prevStep?: { name: string };
   nextStep?: { name: string };
   isValidating?: boolean;
-  paypalButtonProps?: Record<string, unknown>;
+  paypalButtonProps?: Record<string, unknown> | null;
   currency?: string;
   disabled?: boolean;
-  tier?: Record<string, unknown>;
-  stepDetails?: Record<string, unknown>;
-  stepSummary?: Record<string, unknown>;
+  tier?: Pick<ContributionFlowTier, 'type'>;
+  stepDetails?: ContributionFlowStepDetails;
+  stepSummary?: ContributionFlowStepSummary | null;
   showPlatformTip?: boolean;
   hostSlug?: string;
 };
@@ -40,11 +41,11 @@ type ContributionFlowButtonsProps = {
 class ContributionFlowButtons extends React.Component<ContributionFlowButtonsProps> {
   state = { isLoadingNext: false };
 
-  goNext = async e => {
+  goNext = async (e: React.MouseEvent) => {
     e.preventDefault();
     if (this.props.goNext) {
       this.setState({ isLoadingNext: true }, async () => {
-        await this.props.goNext();
+        await this.props.goNext!();
         this.setState({ isLoadingNext: false });
       });
     }
@@ -62,8 +63,9 @@ class ContributionFlowButtons extends React.Component<ContributionFlowButtonsPro
     }
   };
 
-  getStepLabel(step) {
-    switch (step.name) {
+  getStepLabel(step: { name: string } | undefined) {
+    // Only called without a step when there is no previous step, in which case the button is hidden
+    switch (step!.name) {
       case STEPS.PROFILE:
         return <FormattedMessage id="ContributionFlow.YourInfo" defaultMessage="Your info" />;
       case STEPS.PAYMENT:
@@ -119,7 +121,7 @@ class ContributionFlowButtons extends React.Component<ContributionFlowButtonsPro
                 <FormattedMessage
                   id="contribute.ticket"
                   defaultMessage="Get {quantity, select, 1 {ticket} other {tickets}}"
-                  values={{ quantity: (stepDetails.quantity as number) || 1 }}
+                  values={{ quantity: stepDetails!.quantity || 1 }}
                 />
               ) : totalAmount ? (
                 <FormattedMessage

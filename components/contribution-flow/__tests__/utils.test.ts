@@ -1,4 +1,4 @@
-import { getRequiredInformation } from '../utils';
+import { getRequiredInformation, getTotalAmount } from '../utils';
 
 const buildCollective = thresholds => ({
   host: { id: 'host' },
@@ -32,5 +32,11 @@ describe('getRequiredInformation', () => {
       legalName: false,
       address: false,
     });
+  });
+});
+
+describe('getTotalAmount', () => {
+  it('counts a cleared platform tip as zero', () => {
+    expect(getTotalAmount({ amount: 10e2, quantity: 2, platformTip: null }, { amount: 1e2 })).toEqual(21e2);
   });
 });

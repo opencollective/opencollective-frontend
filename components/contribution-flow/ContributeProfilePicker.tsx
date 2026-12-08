@@ -1,33 +1,46 @@
 import React from 'react';
 import { groupBy, sortBy, truncate } from 'lodash-es';
+import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { CollectiveType } from '../../lib/constants/collectives';
+import { AccountType } from '../../lib/graphql/types/v2/graphql';
 
 import Avatar from '../Avatar';
 import CollectivePicker, { FLAG_COLLECTIVE_PICKER_COLLECTIVE, FLAG_NEW_COLLECTIVE } from '../CollectivePicker';
 import { Flex } from '../Grid';
 import { Span } from '../Text';
 
+import type { ContributionFlowStepProfile, ContributionFlowTier, ContributorProfile } from './types';
 import { canUseIncognitoForContribution, INCOGNITO_ID } from './utils';
+
+type ProfileOption = {
+  [FLAG_COLLECTIVE_PICKER_COLLECTIVE]?: boolean;
+  [FLAG_NEW_COLLECTIVE]?: boolean;
+  value: ContributionFlowStepProfile | null;
+  label?: string | null;
+  isDisabled?: boolean;
+  types?: string[];
+  __background__?: string;
+};
 
 const { ORGANIZATION, COLLECTIVE, FUND, EVENT, PROJECT, INDIVIDUAL } = CollectiveType;
 
-const formatAccountName = (intl, account) => {
+const formatAccountName = (intl: IntlShape, account: ContributionFlowStepProfile) => {
   return account.isIncognito
     ? intl.formatMessage({ id: 'profile.incognito', defaultMessage: 'Incognito' })
-    : truncate(account.name, { length: 40 });
+    : truncate(account.name!, { length: 40 });
 };
 
-const getProfileOptions = (intl, profiles, tier) => {
-  const getOptionFromAccount = value => ({
+const getProfileOptions = (intl: IntlShape, profiles: ContributorProfile[], tier: ContributionFlowTier | undefined) => {
+  const getOptionFromAccount = (value: { account: ContributionFlowStepProfile }): ProfileOption => ({
     [FLAG_COLLECTIVE_PICKER_COLLECTIVE]: true,
     value: value.account,
     label: value.account.name,
   });
-  const sortOptions = options => sortBy(options, 'value.name');
+  const sortOptions = (options: ProfileOption[]) => sortBy(options, 'value.name');
   const profileOptions = profiles.map(getOptionFromAccount);
-  const profilesByType = groupBy(profileOptions, p => p.value.type);
+  const profilesByType = groupBy(profileOptions, p => p.value!.type!);
   const myself = profilesByType[INDIVIDUAL] || [];
   const myOrganizations = sortOptions(profilesByType[ORGANIZATION] || []);
 
@@ -38,7 +51,7 @@ const getProfileOptions = (intl, profiles, tier) => {
       getOptionFromAccount({
         account: {
           id: INCOGNITO_ID,
-          type: CollectiveType.INDIVIDUAL,
+          type: AccountType.INDIVIDUAL,
           isIncognito: true,
           name: intl.formatMessage({ id: 'profile.incognito', defaultMessage: 'Incognito' }),
         },
@@ -89,7 +102,7 @@ const getProfileOptions = (intl, profiles, tier) => {
   return options;
 };
 
-const formatProfileOption = (option, _, intl) => {
+const formatProfileOption = (option: { value: ContributionFlowStepProfile }, _: unknown, intl: IntlShape) => {
   const account = option.value;
   return (
     <Flex alignItems="center">
@@ -118,7 +131,14 @@ const formatProfileOption = (option, _, intl) => {
   );
 };
 
-const ContributeProfilePicker = ({ profiles, tier, selectedProfile, onChange }) => {
+type ContributeProfilePickerProps = {
+  profiles: ContributorProfile[];
+  tier?: ContributionFlowTier;
+  selectedProfile: ContributionFlowStepProfile | null;
+  onChange: (profile: ContributionFlowStepProfile) => void;
+};
+
+const ContributeProfilePicker = ({ profiles, tier, selectedProfile, onChange }: ContributeProfilePickerProps) => {
   const intl = useIntl();
   const getOptionsArgs = [intl, profiles, tier];
   const options = React.useMemo(() => getProfileOptions(intl, profiles, tier), getOptionsArgs);
@@ -134,7 +154,7 @@ const ContributeProfilePicker = ({ profiles, tier, selectedProfile, onChange }) 
       excludeAdminFields
       types={[CollectiveType.ORGANIZATION]}
       formatOptionLabel={formatProfileOption}
-      onChange={({ value }) => onChange(value)}
+      onChange={({ value }: { value: ContributionFlowStepProfile }) => onChange(value)}
       styles={{
         menu: { borderRadius: '16px' },
         menuList: { padding: '8px' },

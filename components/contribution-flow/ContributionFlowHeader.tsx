@@ -12,15 +12,10 @@ import { H1, P } from '../Text';
 import { withUser } from '../UserProvider';
 
 import CollectiveTitleContainer from './CollectiveTitleContainer';
+import type { ContributionFlowCollective } from './types';
 
 type NewContributionFlowHeaderProps = {
-  collective?: {
-    slug?: string;
-    currency?: string;
-    name?: string;
-    contributors?: { totalCount?: number; nodes?: Array<{ id?: string; name?: string }> };
-    [key: string]: unknown;
-  };
+  collective: ContributionFlowCollective;
   LoggedInUser?: Record<string, unknown>;
   intl?: IntlShape;
   isEmbed?: boolean;
@@ -52,24 +47,25 @@ class NewContributionFlowHeader extends React.Component<NewContributionFlowHeade
               />
             </H1>
           </CollectiveTitleContainer>
-          {contributors?.length > 0 && (
+          {contributors && contributors.length > 0 && (
             <Fragment>
               <P fontSize="16px" lineHeight="24px" fontWeight={400} color="black.500" py={2}>
                 <FormattedMessage
                   id="NewContributionFlow.Join"
                   defaultMessage="Join {numberOfContributors} other fellow contributors"
-                  values={{ numberOfContributors: collective.contributors.totalCount }}
+                  values={{ numberOfContributors: collective.contributors!.totalCount }}
                 />
               </P>
               <Flex alignItems="center">
                 {contributors.map(contributor => (
-                  <Box key={contributor.id} mx={1}>
+                  // The list has no null entries
+                  <Box key={contributor!.id} mx={1}>
                     <ContributorAvatar contributor={contributor as never} radius={24} />
                   </Box>
                 ))}
-                {collective.contributors.totalCount > contributors.length && (
+                {collective.contributors!.totalCount! > contributors.length && (
                   <Container fontSize="12px" color="black.600">
-                    + {collective.contributors.totalCount - contributors.length}
+                    + {collective.contributors!.totalCount! - contributors.length}
                   </Container>
                 )}
               </Flex>

@@ -4,6 +4,7 @@ import type { MessageDescriptor } from 'react-intl';
 import { defineMessages, useIntl } from 'react-intl';
 import styled, { css } from 'styled-components';
 
+import type { OrderSuccessFragment } from '../../lib/graphql/types/v2/graphql';
 import { getCollectivePageRoute } from '../../lib/url-helpers';
 
 import Newsletter from '../collectives/Newsletter';
@@ -102,7 +103,13 @@ const CTAContainer = styled(Container)<{ $isPrimary?: boolean; hoverable?: boole
     `}
 `;
 
-const SuccessCTAWrapper = ({ type, email, account, ...props }) => {
+type SuccessCTAProps = {
+  type: string;
+  email: string | null;
+  account: NonNullable<OrderSuccessFragment['toAccount']>;
+};
+
+const SuccessCTAWrapper = ({ type, email, account, ...props }: SuccessCTAProps & { children: React.ReactNode }) => {
   switch (type) {
     case SUCCESS_CTA_TYPE.JOIN:
       return (
@@ -112,7 +119,6 @@ const SuccessCTAWrapper = ({ type, email, account, ...props }) => {
           data-cy="join-opencollective-link"
           href={{ pathname: '/signup', query: { email } } as never}
           color="black.800"
-          children={props.children}
           {...props}
         />
       );
@@ -136,7 +142,7 @@ const SuccessCTAWrapper = ({ type, email, account, ...props }) => {
   }
 };
 
-const SuccessCTA = ({ type, email, account, isPrimary }) => {
+const SuccessCTA = ({ type, email, account, isPrimary }: SuccessCTAProps & { isPrimary?: boolean }) => {
   const { formatMessage } = useIntl();
   const isNewsletter = type === SUCCESS_CTA_TYPE.NEWSLETTER;
   return (

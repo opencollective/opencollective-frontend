@@ -1,5 +1,5 @@
 import React, { Fragment } from 'react';
-import type { QueryResult } from '@apollo/client';
+import type { DataProps } from '@apollo/client/react/hoc';
 import { graphql } from '@apollo/client/react/hoc';
 import type { PaymentIntentResult } from '@stripe/stripe-js';
 import { get, uniqBy } from 'lodash-es';
@@ -32,7 +32,11 @@ import {
   tweetURL,
 } from '../../lib/url-helpers';
 import { getWebsiteUrl, parseToBoolean } from '../../lib/utils';
-import type { NewContributionFlowOrderSuccessQuery } from '@/lib/graphql/types/v2/graphql';
+import type {
+  NewContributionFlowOrderSuccessQuery,
+  NewContributionFlowOrderSuccessQueryVariables,
+  OrderSuccessFragment,
+} from '@/lib/graphql/types/v2/graphql';
 import injectIntl from '@/lib/injectIntl';
 import type LoggedInUser from '@/lib/LoggedInUser';
 
@@ -85,12 +89,18 @@ const successMsgs = defineMessages<{
   },
 });
 
-const isAccountFediverse = account => {
+type QueriedToAccount = NonNullable<OrderSuccessFragment['toAccount']>;
+/** `Event` has all the fields that the query only selects on some account types */
+type QueriedEvent = Extract<QueriedToAccount, { __typename?: 'Event' }>;
+type SuccessToAccount = QueriedToAccount & Partial<Pick<QueriedEvent, 'parent' | 'host'>>;
+type ShareableAccount = Pick<NonNullable<QueriedEvent['parent']>, 'tags' | 'socialLinks'>;
+
+const isAccountFediverse = (account: ShareableAccount | null | undefined) => {
   return (
     account &&
     (account.tags?.includes('mastodon') ||
       account.tags?.includes('fediverse') ||
-      (account.socialLinks || []).map(el => el.type).includes('MASTODON'))
+      (account.socialLinks || []).map(el => el.type).includes(SocialLinkType.MASTODON))
   );
 };
 
@@ -99,7 +109,7 @@ const isAccountFediverse = account => {
  *  - url: A URL to share in the tweet
  *  - Icon: A React component to display the icon
  */
-const getShareProperties = (service, url, text) => {
+const getShareProperties = (service: SocialLinkType, url: string, text: string | null) => {
   switch (service) {
     case SocialLinkType.TWITTER:
       return {
@@ -143,7 +153,11 @@ const getShareProperties = (service, url, text) => {
   }
 };
 
-const getSocialLinksForAccount = (account, shareURL, shareSuccessMessage) => {
+const getSocialLinksForAccount = (
+  account: SuccessToAccount | null | undefined,
+  shareURL: string,
+  shareSuccessMessage: string | null,
+) => {
   const allSocialLinks = [...(account?.socialLinks || []), ...(account?.parent?.socialLinks || [])];
   if (isAccountFediverse(account) || isAccountFediverse(account?.parent)) {
     allSocialLinks.push({ type: SocialLinkType.MASTODON });
@@ -152,10 +166,10 @@ const getSocialLinksForAccount = (account, shareURL, shareSuccessMessage) => {
   const uniqueSocialLinks = uniqBy(allSocialLinks, 'type');
   return uniqueSocialLinks
     .map(socialLink => getShareProperties(socialLink.type, shareURL, shareSuccessMessage))
-    .filter(Boolean);
+    .filter((shareProperties): shareProperties is NonNullable<typeof shareProperties> => Boolean(shareProperties));
 };
 
-const getMainTag = collective => {
+const getMainTag = (collective: SuccessToAccount) => {
   if (collective.host?.slug === 'opensource' || collective.tags?.includes('open source')) {
     return 'open source';
   } else if (collective.tags?.includes('covid-19')) {
@@ -165,7 +179,7 @@ const getMainTag = collective => {
 
 class ContributionFlowSuccess extends React.Component<
   {
-    data: QueryResult<NewContributionFlowOrderSuccessQuery>['data'] & { loading: boolean };
+    data: DataProps<NewContributionFlowOrderSuccessQuery, NewContributionFlowOrderSuccessQueryVariables>['data'];
     collective: { slug: string };
     router: NextRouter;
     LoggedInUser: LoggedInUser;
@@ -180,8 +194,8 @@ class ContributionFlowSuccess extends React.Component<
   }
 > {
   state = {
-    paymentIntentResult: null,
-    paymentIntentError: null,
+    paymentIntentResult: null as PaymentIntentResult | null,
+    paymentIntentError: null as string | null,
     loaded: false,
     successTracked: false,
   };
@@ -242,7 +256,7 @@ class ContributionFlowSuccess extends React.Component<
     if (order && paymentIntentResult && !isAwaitingMicrodepositVerification) {
       const stripeErrorMessage = paymentIntentResult.error
         ? paymentIntentResult.error.message
-        : !['succeeded', 'processing'].includes(paymentIntentResult.paymentIntent.status)
+        : !['succeeded', 'processing'].includes(paymentIntentResult.paymentIntent!.status)
           ? (paymentIntentResult.paymentIntent.last_payment_error?.message ??
             intl.formatMessage({ defaultMessage: 'An unknown error has occurred', id: 'UZEPLR' }))
           : null;
@@ -251,7 +265,7 @@ class ContributionFlowSuccess extends React.Component<
         const tierSlug = order.tier?.slug;
 
         const path = tierSlug
-          ? `/${order.toAccount.slug}/contribute/${tierSlug}-${order.tier.legacyId}/checkout/payment`
+          ? `/${order.toAccount.slug}/contribute/${tierSlug}-${order.tier!.legacyId}/checkout/payment`
           : `/${order.toAccount.slug}/donate/payment`;
 
         const url = new URL(path, window.location.origin);
@@ -309,7 +323,7 @@ class ContributionFlowSuccess extends React.Component<
 
   renderCallsToAction = () => {
     const { LoggedInUser, data, isEmbed } = this.props;
-    const callsToAction = [];
+    const callsToAction: string[] = [];
     const isGuest = get(data, 'order.fromAccount.isGuest');
     const email = this.getEmailFromQueryParams();
 
@@ -338,7 +352,7 @@ class ContributionFlowSuccess extends React.Component<
             key={type}
             type={type}
             email={email}
-            account={get(data, 'order.toAccount')}
+            account={get(data, 'order.toAccount')!} // Only rendered once the order is loaded
             isPrimary={idx === 0}
           />
         ))}
@@ -359,13 +373,15 @@ class ContributionFlowSuccess extends React.Component<
 
   renderPendingView() {
     const { data } = this.props;
-    const { order } = data;
+    // Only rendered for a pending order
+    const order = data.order!;
     const manualPaymentProvider = order.manualPaymentProvider;
     const amount = order.amount.valueInCents;
     const platformTipAmount = order.platformTipAmount.valueInCents;
     const totalAmount = amount + platformTipAmount;
     const currency = order.amount.currency;
-    const IconComponent = manualPaymentProvider && getManualPaymentProviderIconComponent(manualPaymentProvider);
+    // Never null, as there is a default fallback icon
+    const IconComponent = manualPaymentProvider && getManualPaymentProviderIconComponent(manualPaymentProvider)!;
 
     return (
       <div
@@ -400,7 +416,8 @@ class ContributionFlowSuccess extends React.Component<
                     />
                   </h2>
                   <Badge>
-                    <IconComponent className="mr-1 h-4 w-4" /> <span>{manualPaymentProvider.name}</span>
+                    {IconComponent && <IconComponent className="mr-1 h-4 w-4" />}{' '}
+                    <span>{manualPaymentProvider.name}</span>
                   </Badge>
                 </div>
                 <div>
@@ -524,7 +541,7 @@ class ContributionFlowSuccess extends React.Component<
               </p>
             </div>
             <StyledLink
-              href={`${getCollectivePageRoute(order.fromAccount)}/transactions`}
+              href={`${getCollectivePageRoute(order!.fromAccount!)}/transactions`}
               className="mt-1 text-sm leading-5 font-bold text-[#0C2D66] underline"
             >
               <FormattedMessage defaultMessage="View Contribution!" id="zG2d9i" />
@@ -535,7 +552,7 @@ class ContributionFlowSuccess extends React.Component<
           className="flex h-full min-h-[calc(100vh-64px)] w-full flex-col md:justify-center lg:flex-row"
           data-cy="order-success"
         >
-          {loading ? (
+          {loading || !order ? (
             <div className="flex items-center justify-center">
               <Loading />
             </div>
@@ -556,7 +573,7 @@ class ContributionFlowSuccess extends React.Component<
                         id="NewContributionFlow.Success.NowSupporting"
                         defaultMessage="You are now supporting <link>{collective}</link>."
                         values={{
-                          collective: order.toAccount.name,
+                          collective: order.toAccount!.name,
                           link: isEmbed
                             ? I18nBold
                             : getI18nLink({ href: getCollectivePageRoute(order.toAccount), as: Link }),
@@ -573,12 +590,12 @@ class ContributionFlowSuccess extends React.Component<
                   )}
                   {!isEmbed && (
                     <div className="my-4">
-                      <Link href={{ pathname: '/search', query: { show: getMainTag(order.toAccount) } }}>
+                      <Link href={{ pathname: '/search', query: { show: getMainTag(order.toAccount!) } }}>
                         <p className="text-center font-medium text-gray-800">
                           <FormattedMessage
                             id="NewContributionFlow.Success.DiscoverMore"
                             defaultMessage="Discover more Collectives like {collective}"
-                            values={{ collective: order.toAccount.name }}
+                            values={{ collective: order.toAccount!.name }}
                           />
                           &nbsp;&rarr;
                         </p>
@@ -628,11 +645,14 @@ const orderSuccessQuery = gql`
   ${orderSuccessFragment}
 `;
 
-const addOrderSuccessQuery = graphql<{
-  router: NextRouter;
-}>(orderSuccessQuery, {
+const addOrderSuccessQuery = graphql<
+  { router: NextRouter },
+  NewContributionFlowOrderSuccessQuery,
+  NewContributionFlowOrderSuccessQueryVariables
+>(orderSuccessQuery, {
   options: props => ({
-    variables: { order: { id: props.router.query.OrderId } },
+    // `OrderId` is given once in the success page URL
+    variables: { order: { id: props.router.query.OrderId as string } },
   }),
 });
 

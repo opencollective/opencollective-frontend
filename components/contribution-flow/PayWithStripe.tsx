@@ -1,5 +1,6 @@
 import React from 'react';
 import { PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
+import type { StripePaymentElementChangeEvent } from '@stripe/stripe-js';
 import { HelpCircle } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
@@ -11,7 +12,23 @@ import StyledCheckbox from '../StyledCheckbox';
 import StyledTooltip from '../StyledTooltip';
 import { Span } from '../Text';
 
+import type { ContributionFlowStepPayment } from './types';
 import { STRIPE_PAYMENT_ELEMENT_KEY } from './utils';
+
+type StepPaymentState = { stepPayment: ContributionFlowStepPayment | null };
+
+type PayWithStripeFormProps = {
+  defaultIsSaved?: boolean;
+  hasSaveCheckBox?: boolean;
+  bilingDetails?: { name?: string; email?: string };
+  stripePaymentIntentId?: string;
+  paymentIntentClientSecret: string | null;
+  /** Gets either the new payment step, or an updater based on the current one */
+  onChange: {
+    (data: { stepPayment: ContributionFlowStepPayment }): void;
+    (update: (state: StepPaymentState) => StepPaymentState): void;
+  };
+};
 
 const STRIPE_REUSABLE_PAYMENT_METHODS_TYPES = [
   PAYMENT_METHOD_TYPE.US_BANK_ACCOUNT,
@@ -21,7 +38,7 @@ const STRIPE_REUSABLE_PAYMENT_METHODS_TYPES = [
   'card', // PAYMENT_METHOD_TYPE.CREDITCARD,
 ];
 
-function isReusableStripePaymentMethodType(type) {
+function isReusableStripePaymentMethodType(type: string) {
   return STRIPE_REUSABLE_PAYMENT_METHODS_TYPES.map(pmType => pmType.toLowerCase()).includes(type);
 }
 
@@ -32,14 +49,14 @@ export function PayWithStripeForm({
   stripePaymentIntentId,
   paymentIntentClientSecret,
   onChange,
-}) {
+}: PayWithStripeFormProps) {
   const elements = useElements();
   const stripe = useStripe();
   const [selectedPaymentMethodType, setSelectedPaymentMethodType] = React.useState('card');
   const [isSavePaymentMethod, setIsSavePaymentMethod] = React.useState(defaultIsSaved);
 
   const onElementChange = React.useCallback(
-    event => {
+    (event: StripePaymentElementChangeEvent) => {
       setSelectedPaymentMethodType(event.value.type);
       onChange({
         stepPayment: {
@@ -63,13 +80,14 @@ export function PayWithStripeForm({
   );
 
   const onSavePaymentMethodToggle = React.useCallback(
-    ({ checked }) => {
+    ({ checked }: { checked: boolean }) => {
       setIsSavePaymentMethod(checked);
       onChange(({ stepPayment }) => ({
         stepPayment: {
           ...stepPayment,
           paymentMethod: {
-            ...stepPayment.paymentMethod,
+            // The checkbox is only used once the payment element has set the payment step
+            ...stepPayment!.paymentMethod,
             isSavedForLater: isReusableStripePaymentMethodType(selectedPaymentMethodType) && checked,
           },
         },

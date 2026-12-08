@@ -36,13 +36,13 @@ const PERCENTAGE_OPTIONS: TipPreset[] = [
 ];
 
 type NewPlatformTipContainerProps = {
-  value: number;
+  value: number | null;
   selectedOption: PlatformTipOption;
   amount: number;
   currency: string;
   step: string;
   collectiveName: string;
-  onChange: (selectedOption: PlatformTipOption, value?: number) => void;
+  onChange: (selectedOption: PlatformTipOption, value: number | null) => void;
 };
 
 type NewPlatformTipSelectorProps = Omit<NewPlatformTipContainerProps, 'step'>;
@@ -95,7 +95,7 @@ export function NewPlatformTipSelector(
   );
 
   const onOtherChange = React.useCallback(
-    (newValue: number) => {
+    (newValue: number | null) => {
       onChange(PlatformTipOption.OTHER, newValue);
     },
     [onChange],

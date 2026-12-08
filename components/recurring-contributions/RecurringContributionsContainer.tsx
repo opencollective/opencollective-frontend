@@ -3,6 +3,8 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 
 import { ORDER_STATUS } from '../../lib/constants/order-status';
+import { ContributionFrequency } from '../../lib/graphql/types/v2/graphql';
+import type LoggedInUserType from '../../lib/LoggedInUser';
 
 import Container from '../Container';
 import { Box, Flex, Grid } from '../Grid';
@@ -14,6 +16,7 @@ import { P } from '../Text';
 import { withUser } from '../UserProvider';
 
 import RecurringContributionsCard from './RecurringContributionsCard';
+import type { ListedRecurringContribution } from './types';
 
 const FILTERS = {
   ACTIVE: 'ACTIVE',
@@ -45,20 +48,27 @@ const CollectiveCardContainer = styled.div`
   animation: ${fadeIn} 0.2s;
 `;
 
-const filterContributions = (contributions, filterName) => {
-  const isActive = ({ status }) =>
+type Filter = keyof typeof FILTERS;
+
+type Contribution = ListedRecurringContribution & {
+  toAccount: React.ComponentProps<typeof RecurringContributionsCard>['collective'];
+};
+
+const filterContributions = (contributions: Contribution[], filterName: Filter) => {
+  const isActive = ({ status }: Contribution) =>
     status === ORDER_STATUS.ACTIVE ||
     status === ORDER_STATUS.ERROR ||
     status === ORDER_STATUS.PROCESSING ||
     status === ORDER_STATUS.NEW;
-  const isInactive = ({ status }) => status === ORDER_STATUS.CANCELLED || status === ORDER_STATUS.REJECTED;
+  const isInactive = ({ status }: Contribution) =>
+    status === ORDER_STATUS.CANCELLED || status === ORDER_STATUS.REJECTED;
   switch (filterName) {
     case FILTERS.ACTIVE:
       return contributions.filter(isActive);
     case FILTERS.MONTHLY:
-      return contributions.filter(contrib => isActive(contrib) && contrib.frequency === 'MONTHLY');
+      return contributions.filter(contrib => isActive(contrib) && contrib.frequency === ContributionFrequency.MONTHLY);
     case FILTERS.YEARLY:
-      return contributions.filter(contrib => isActive(contrib) && contrib.frequency === 'YEARLY');
+      return contributions.filter(contrib => isActive(contrib) && contrib.frequency === ContributionFrequency.YEARLY);
     case FILTERS.CANCELLED:
       return contributions.filter(isInactive);
     default:
@@ -74,11 +84,18 @@ const RecurringContributionsContainer = ({
   displayFilters,
   filter: outsideFilter,
   ...props
+}: {
+  recurringContributions?: { nodes?: Contribution[] } | null;
+  account: React.ComponentProps<typeof RecurringContributionsCard>['account'];
+  LoggedInUser?: LoggedInUserType | null;
+  isLoading?: boolean;
+  displayFilters?: boolean;
+  filter?: Filter;
 }) => {
   const isAdminOrRoot = Boolean(LoggedInUser?.isAdminOfCollective(account) || LoggedInUser?.isRoot);
   const intl = useIntl();
-  const [editingContributionId, setEditingContributionId] = React.useState();
-  const [filter, setFilter] = React.useState(outsideFilter ?? FILTERS.ACTIVE);
+  const [editingContributionId, setEditingContributionId] = React.useState<string | null>();
+  const [filter, setFilter] = React.useState<Filter>(outsideFilter ?? FILTERS.ACTIVE);
   const displayedRecurringContributions = React.useMemo(() => {
     const filteredContributions = filterContributions(recurringContributions?.nodes || [], filter);
     return isAdminOrRoot
@@ -119,7 +136,8 @@ const RecurringContributionsContainer = ({
         <Box mb={3}>
           <StyledSelectFilter
             inputId="recurring-contribution-interval"
-            onChange={({ value }) => setFilter(value)}
+            // A selected option cannot be cleared
+            onChange={option => setFilter(option!.value)}
             value={{ value: filter, label: intl.formatMessage(I18nFilters[filter]) }}
             options={filterOptions}
             maxWidth="180px"
@@ -134,7 +152,7 @@ const RecurringContributionsContainer = ({
             <CollectiveCardContainer key={contribution.id}>
               <RecurringContributionsCard
                 collective={contribution.toAccount}
-                status={contribution.status}
+                status={contribution.status!}
                 contribution={contribution}
                 position="relative"
                 account={account}

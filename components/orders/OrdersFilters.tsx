@@ -39,9 +39,10 @@ const OrdersFilters = ({ currency, filters, hasStatus, onChange }: OrdersFilters
   const getFilterProps = (name: string, valueModifier?: (value: unknown) => unknown) => ({
     inputId: `orders-filter-${name}`,
     value: filters?.[name],
-    onChange: value => {
+    onChange: (value: unknown) => {
       const preparedValue = valueModifier ? valueModifier(value) : value;
-      onChange({ ...filters, [name]: value === 'ALL' ? null : preparedValue });
+      // The filters give strings, or encode their value to one
+      onChange({ ...filters, [name]: value === 'ALL' ? null : (preparedValue as string) });
     },
   });
 

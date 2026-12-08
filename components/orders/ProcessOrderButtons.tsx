@@ -6,7 +6,13 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
-import type { ConfirmContributionFieldsFragment } from '../../lib/graphql/types/v2/graphql';
+import type {
+  ConfirmContributionFieldsFragment,
+  OrderPermissions,
+  ProcessPendingOrderMutation,
+  ProcessPendingOrderMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
+import { ProcessOrderAction } from '../../lib/graphql/types/v2/graphql';
 
 import ConfirmationModal from '../ConfirmationModal';
 import ContributionConfirmationModal from '../ContributionConfirmationModal';
@@ -27,20 +33,23 @@ const processPendingOrderMutation = gql`
   }
 `;
 
+type ProcessPermissions = Partial<Pick<OrderPermissions, 'canMarkAsPaid' | 'canMarkAsExpired'>>;
+
 const usablePermissions = ['canMarkAsPaid', 'canMarkAsExpired'];
 
 /**
  * A small helper to know if expense process buttons should be displayed
  */
-export const hasProcessButtons = permissions => {
+export const hasProcessButtons = (permissions: ProcessPermissions) => {
   return Object.keys(permissions).some(
-    permission => usablePermissions.includes(permission) && Boolean(permissions[permission]),
+    permission =>
+      usablePermissions.includes(permission) && Boolean(permissions[permission as keyof ProcessPermissions]),
   );
 };
 
 type ProcessOrderButtonsProps = {
   order: ConfirmContributionFieldsFragment;
-  permissions: { canMarkAsPaid?: boolean; canMarkAsExpired?: boolean };
+  permissions: ProcessPermissions;
   onSuccess?: () => void;
 };
 
@@ -51,12 +60,14 @@ type ProcessOrderButtonsProps = {
 const ProcessOrderButtons = ({ order, permissions, onSuccess }: ProcessOrderButtonsProps) => {
   const intl = useIntl();
   const { toast } = useToast();
-  const [selectedAction, setSelectedAction] = React.useState(null);
-  const [processOrder, { loading }] = useMutation(processPendingOrderMutation);
+  const [selectedAction, setSelectedAction] = React.useState<ProcessOrderAction | null>(null);
+  const [processOrder, { loading }] = useMutation<ProcessPendingOrderMutation, ProcessPendingOrderMutationVariables>(
+    processPendingOrderMutation,
+  );
   const [hasConfirm, setConfirm] = React.useState(false);
   const [showContributionConfirmationModal, setShowContributionConfirmationModal] = React.useState(false);
 
-  const triggerAction = async action => {
+  const triggerAction = async (action: ProcessOrderAction | null) => {
     // Prevent submitting the action if another one is being submitted at the same time
     if (loading && selectedAction === action) {
       return;
@@ -65,7 +76,8 @@ const ProcessOrderButtons = ({ order, permissions, onSuccess }: ProcessOrderButt
     setSelectedAction(action);
     setConfirm(false);
     try {
-      await processOrder({ variables: { id: order.id, action } });
+      // Only called from the confirmation modal, which has a selected action
+      await processOrder({ variables: { id: order.id, action: action! } });
       await Promise.resolve(onSuccess?.());
     } catch (e) {
       toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
@@ -73,7 +85,7 @@ const ProcessOrderButtons = ({ order, permissions, onSuccess }: ProcessOrderButt
   };
 
   // `data-cy` is not part of `ButtonProps`
-  const getButtonProps = (action: string): Record<string, unknown> => {
+  const getButtonProps = (action: ProcessOrderAction): Record<string, unknown> => {
     const isSelectedAction = selectedAction === action;
     return {
       'data-cy': `${action}-button`,
@@ -92,7 +104,7 @@ const ProcessOrderButtons = ({ order, permissions, onSuccess }: ProcessOrderButt
     <React.Fragment>
       {permissions.canMarkAsPaid && (
         <Button
-          {...getButtonProps('MARK_AS_PAID')}
+          {...getButtonProps(ProcessOrderAction.MARK_AS_PAID)}
           onClick={() => setShowContributionConfirmationModal(true)}
           variant="outlineSuccess"
         >
@@ -103,7 +115,7 @@ const ProcessOrderButtons = ({ order, permissions, onSuccess }: ProcessOrderButt
         </Button>
       )}
       {permissions.canMarkAsExpired && (
-        <Button {...getButtonProps('MARK_AS_EXPIRED')} variant="outlineDestructive">
+        <Button {...getButtonProps(ProcessOrderAction.MARK_AS_EXPIRED)} variant="outlineDestructive">
           <RejectIcon size={14} />
           <span className="ml-1.5">
             <FormattedMessage id="order.markAsExpired" defaultMessage="Mark as expired" />
@@ -116,7 +128,7 @@ const ProcessOrderButtons = ({ order, permissions, onSuccess }: ProcessOrderButt
           onClose={() => setConfirm(false)}
           continueHandler={() =>
             triggerAction(selectedAction).then(() => {
-              if (selectedAction === 'MARK_AS_EXPIRED') {
+              if (selectedAction === ProcessOrderAction.MARK_AS_EXPIRED) {
                 toast({
                   variant: 'success',
                   message: intl.formatMessage({
@@ -127,28 +139,28 @@ const ProcessOrderButtons = ({ order, permissions, onSuccess }: ProcessOrderButt
               }
             })
           }
-          isDanger={selectedAction === 'MARK_AS_EXPIRED'}
-          isSuccess={selectedAction === 'MARK_AS_PAID'}
+          isDanger={selectedAction === ProcessOrderAction.MARK_AS_EXPIRED}
+          isSuccess={selectedAction === ProcessOrderAction.MARK_AS_PAID}
           continueLabel={
-            selectedAction === 'MARK_AS_EXPIRED' ? (
+            selectedAction === ProcessOrderAction.MARK_AS_EXPIRED ? (
               <FormattedMessage id="order.markAsExpired" defaultMessage="Mark as expired" />
             ) : undefined
           }
           header={
-            selectedAction === 'MARK_AS_PAID' ? (
+            selectedAction === ProcessOrderAction.MARK_AS_PAID ? (
               <FormattedMessage id="Order.MarkPaidConfirm" defaultMessage="Mark this contribution as paid?" />
             ) : (
               <FormattedMessage id="Order.MarkExpiredConfirm" defaultMessage="Mark this contribution as expired?" />
             )
           }
         >
-          {selectedAction === 'MARK_AS_PAID' && (
+          {selectedAction === ProcessOrderAction.MARK_AS_PAID && (
             <FormattedMessage
               id="Order.MarkPaidConfirmDetails"
               defaultMessage="Confirm you have received the funds for this contribution."
             />
           )}
-          {selectedAction === 'MARK_AS_EXPIRED' && (
+          {selectedAction === ProcessOrderAction.MARK_AS_EXPIRED && (
             <FormattedMessage
               id="Order.MarkPaidExpiredDetails"
               defaultMessage="This contribution will be marked as expired removed from Expected Funds. You can find this page by searching for its ID in the search bar or through the status filter in the Financial Contributions page."

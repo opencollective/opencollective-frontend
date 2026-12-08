@@ -3,6 +3,7 @@ import { assign, pick } from 'lodash-es';
 import UrlQueryHelper from '../../lib/UrlQueryHelper';
 
 import { INCOGNITO_PROFILE_ALIAS, PERSONAL_PROFILE_ALIAS } from './constants';
+import type { ContributionFlowStepDetails, ContributionFlowStepPayment, ContributionFlowStepProfile } from './types';
 
 /**
  * These attributes are documented using JSDoc to automatically generate
@@ -83,7 +84,7 @@ const ContributionFlowUrlParametersConfig = {
    * @deprecated Use `amount` instead
    * @example 4200
    */
-  totalAmount: { type: 'alias', on: 'amount', modifier: value => Math.round(value / 100) },
+  totalAmount: { type: 'alias', on: 'amount', modifier: (value: number) => Math.round(value / 100) },
   /** @deprecated Use `email` instead */
   defaultEmail: { type: 'alias', on: 'email' },
   /** @deprecated Use `name` instead */
@@ -123,22 +124,22 @@ const EmbedContributionFlowUrlParametersConfig = {
 
 // Params that are not meant to be changed during the flow and should be kept in the URL
 const STATIC_PARAMS = Object.keys(ContributionFlowUrlParametersConfig).filter(
-  key => ContributionFlowUrlParametersConfig[key].static,
+  key => (ContributionFlowUrlParametersConfig as Record<string, { static?: boolean }>)[key].static,
 );
 const STATIC_PARAMS_EMBED = Object.keys(EmbedContributionFlowUrlParametersConfig).filter(
-  key => EmbedContributionFlowUrlParametersConfig[key].static,
+  key => (EmbedContributionFlowUrlParametersConfig as Record<string, { static?: boolean }>)[key].static,
 );
 
 /**
  * Returns an un-sanitized version of the URL query parameters
  */
 export const stepsDataToUrlParamsData = (
-  loggedInUser,
-  previousUrlParams,
-  stepDetails,
-  stepProfile,
-  stepPayment,
-  isEmbed,
+  loggedInUser: { collective?: { slug?: string } } | null | undefined,
+  previousUrlParams: Record<string, unknown>,
+  stepDetails: ContributionFlowStepDetails,
+  stepProfile: ContributionFlowStepProfile | null,
+  stepPayment: ContributionFlowStepPayment | null,
+  isEmbed: boolean | undefined,
 ) => {
   // Static params that are not meant to be changed during the flow
   const data = pick(previousUrlParams, isEmbed ? STATIC_PARAMS_EMBED : STATIC_PARAMS);
@@ -147,7 +148,7 @@ export const stepsDataToUrlParamsData = (
   assign(data, pick(stepDetails, ['interval', 'quantity', 'customData', 'amount']));
 
   // Step profile
-  if (stepProfile.isIncognito) {
+  if (stepProfile!.isIncognito) {
     data.contributeAs = INCOGNITO_PROFILE_ALIAS;
   } else if (stepProfile?.slug) {
     const isPersonalProfile = stepProfile.slug === loggedInUser?.collective?.slug;

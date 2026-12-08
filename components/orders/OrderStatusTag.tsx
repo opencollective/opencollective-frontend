@@ -6,7 +6,7 @@ import { i18nOrderStatus } from '../../lib/i18n/order';
 
 import StyledTag from '../StyledTag';
 
-const getTagType = status => {
+const getTagType = (status: string) => {
   if (
     [
       ORDER_STATUS.ERROR,
@@ -27,11 +27,15 @@ const getTagType = status => {
   }
 };
 
-const OrderStatusTag = ({ status, ...props }) => {
+type OrderStatusTagProps = Omit<React.ComponentProps<typeof StyledTag>, 'type'> & {
+  status?: string | null;
+};
+
+const OrderStatusTag = ({ status, ...props }: OrderStatusTagProps) => {
   const intl = useIntl();
   return (
     <StyledTag
-      type={getTagType(status)}
+      type={getTagType(status!)} // A missing status gets the default type
       fontWeight="600"
       letterSpacing="0.8px"
       textTransform="uppercase"
