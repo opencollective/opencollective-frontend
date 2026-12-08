@@ -321,9 +321,9 @@
   "allowScripts": {
     "@tailwindcss/oxide@4.3.5": true,
     "esbuild@0.28.2": true,
-    "sharp@0.35.5": true,
+    "sharp@0.35.6": true,
     "@sentry/cli@2.58.6": true,
-    "canvas@3.2.3": true,
+    "canvas@3.2.4": true,
     "unrs-resolver@1.13.0": true
   }
 }
