@@ -1,4 +1,3 @@
-import type { QueryResult } from '@apollo/client';
 import { gql } from '@apollo/client';
 
 import type { AccountTaxInformationQuery } from '../../../../lib/graphql/types/v2/graphql';
@@ -31,4 +30,4 @@ export const accountTaxInformationQuery = gql`
   }
 `;
 
-export type AccountFromTaxInformationQuery = QueryResult<AccountTaxInformationQuery>['data']['account'];
+export type AccountFromTaxInformationQuery = NonNullable<AccountTaxInformationQuery['account']>;

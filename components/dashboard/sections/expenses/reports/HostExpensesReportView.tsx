@@ -34,7 +34,7 @@ const schema = z.object({
 });
 
 export function HostExpensesReportView(props: DashboardSectionProps) {
-  const variables = deserializeReportSlug(props.subpath[0]);
+  const variables = deserializeReportSlug(props.subpath![0]);
 
   const intl = useIntl();
 
@@ -80,7 +80,7 @@ export function HostExpensesReportView(props: DashboardSectionProps) {
     filters: {},
   });
 
-  const navigateToReport = reportSlug => {
+  const navigateToReport = (reportSlug: string) => {
     queryFilter.setFilters({}, `/dashboard/${props.accountSlug}/reports/expenses/${reportSlug}`);
   };
 
@@ -110,7 +110,7 @@ export function HostExpensesReportView(props: DashboardSectionProps) {
           titleRoute={`/dashboard/${props.accountSlug}/reports/expenses`}
           subpathTitle={
             <ReportPeriodSelector
-              value={props.subpath[0]}
+              value={props.subpath![0]}
               onChange={navigateToReport}
               meta={{
                 hostCreatedAt: query.data?.host?.createdAt,
@@ -239,7 +239,9 @@ export function HostExpensesReportView(props: DashboardSectionProps) {
 }
 
 type AccountingCategoryLabelProps = {
-  accountingCategory: HostExpensesReportQuery['host']['hostExpensesReport']['nodes'][number]['accountingCategory'];
+  accountingCategory: NonNullable<
+    NonNullable<NonNullable<HostExpensesReportQuery['host']>['hostExpensesReport']>['nodes']
+  >[number]['accountingCategory'];
 };
 
 function AccountingCategoryLabel(props: AccountingCategoryLabelProps) {

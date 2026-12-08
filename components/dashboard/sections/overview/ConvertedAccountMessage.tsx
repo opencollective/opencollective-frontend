@@ -33,7 +33,9 @@ const accountConversionsQuery = gql`
   }
 `;
 
-export const shouldDisplayConvertedAccountMessage = (activity: AccountConversionsQuery['activities']['nodes'][0]) => {
+export const shouldDisplayConvertedAccountMessage = (
+  activity: NonNullable<AccountConversionsQuery['activities']['nodes']>[number] | undefined,
+) => {
   if (!activity) {
     return false;
   }
@@ -78,7 +80,7 @@ export function ConvertedAccountMessage({
 
   return (
     <DismissibleMessage messageId={HELP_MESSAGE.ORGANIZATION_CONVERTED} accountId={account.legacyId}>
-      {({ dismiss }) => (
+      {({ dismiss }: { dismiss: () => void }) => (
         <div className="mb-6 rounded-lg border bg-blue-50 p-4 dark:bg-blue-950/20">
           <div className="flex items-start gap-3">
             <Info className="mt-0.5 h-5 w-5 shrink-0" />
@@ -87,7 +89,7 @@ export function ConvertedAccountMessage({
                 <FormattedMessage defaultMessage="Your account has been updated" id="f4xu6H" />
               </AlertTitle>
               <AlertDescription className="mt-1">
-                {latestConversionActivity.type === 'ORGANIZATION_CONVERTED_TO_COLLECTIVE' ? (
+                {latestConversionActivity!.type === 'ORGANIZATION_CONVERTED_TO_COLLECTIVE' ? (
                   <FormattedMessage
                     defaultMessage="Your Account has been converted to a Collective. If this was a mistake, you can convert it back to an Organization in the <Link>Advanced Settings</Link>."
                     id="av1hiP"
@@ -99,8 +101,8 @@ export function ConvertedAccountMessage({
                       }),
                     }}
                   />
-                ) : latestConversionActivity.type === 'COLLECTIVE_CONVERTED_TO_ORGANIZATION' ? (
-                  latestConversionActivity.individual ? (
+                ) : latestConversionActivity!.type === 'COLLECTIVE_CONVERTED_TO_ORGANIZATION' ? (
+                  latestConversionActivity!.individual ? (
                     <FormattedMessage
                       defaultMessage="Your Collective has been converted to an Organization. If this was a mistake, you can convert it back in the <Link>Advanced Settings</Link>."
                       id="DTqaGq"

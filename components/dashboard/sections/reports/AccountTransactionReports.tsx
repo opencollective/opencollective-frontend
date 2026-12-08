@@ -6,7 +6,7 @@ import AccountTransactionReport from './AccountTransactionReport';
 import AccountTransactionReportsList from './AccountTransactionReportsList';
 
 const AccountReports = ({ accountSlug, subpath }: DashboardSectionProps) => {
-  if (subpath[0]) {
+  if (subpath![0]) {
     return <AccountTransactionReport accountSlug={accountSlug} subpath={subpath} />;
   }
 

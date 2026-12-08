@@ -20,7 +20,7 @@ import { ADDRESS_PARTS, RequestedContributorInfoList } from '../community/contri
 
 dayjs.extend(relativeTime);
 
-type TimelineActivity = TimelineQuery['account']['feed'][0];
+type TimelineActivity = NonNullable<NonNullable<NonNullable<TimelineQuery['account']>['feed']>[number]>;
 
 type ActivityListItemProps = {
   activity?: TimelineActivity;
@@ -32,7 +32,7 @@ const ActivityContent = ({
   activity,
   contentKey,
 }: {
-  activity: TimelineActivity;
+  activity?: TimelineActivity;
   contentKey?: 'conversation' | 'update' | 'fiscalHostNote' | 'contributorInfoRequest';
 }) => {
   if (contentKey === 'contributorInfoRequest') {
@@ -108,15 +108,18 @@ const TimelineItem = ({ activity, openExpense }: ActivityListItemProps) => {
   const isLoading = !activity;
   const isLastWeek = dayjs(activity?.createdAt).isAfter(dayjs().subtract(1, 'week'));
 
-  const timelineMessage = ActivityTimelineMessageI18n[activity?.type];
-  const i18nMsg = timelineMessage || ActivityDescriptionI18n[activity?.type];
+  const timelineMessage = ActivityTimelineMessageI18n[activity?.type as string]; // no message is found while loading
+  // The descriptions have no `avatar` or `content`
+  const i18nMsg = (timelineMessage ||
+    ActivityDescriptionI18n[activity?.type as keyof typeof ActivityDescriptionI18n]) as
+    typeof timelineMessage | undefined;
   const hasTimeLineMessage = Boolean(timelineMessage);
   const description = i18nMsg
     ? intl.formatMessage(i18nMsg, getActivityVariables(intl, activity, { onClickExpense: openExpense }))
     : capitalize(activity?.type.replaceAll('_', ' '));
 
   // Pick which account to use as the avatar
-  let avatar = 'individual';
+  let avatar: 'individual' | 'fromAccount' | 'account' = 'individual';
   if (i18nMsg?.avatar) {
     avatar = i18nMsg.avatar;
   }

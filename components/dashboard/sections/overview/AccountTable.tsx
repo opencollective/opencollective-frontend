@@ -8,6 +8,8 @@ import { FormattedMessage } from 'react-intl';
 import type {
   AccountMetricsFragment,
   Currency,
+  MetricsPerAccountQuery,
+  MetricsPerAccountQueryVariables,
   OverviewMetricsQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import type { useQueryFilterReturnType } from '../../../../lib/hooks/useQueryFilter';
@@ -144,7 +146,7 @@ const columns: ColumnDef<AccountMetricsRow>[] = [
                 Archived {account.type.toLowerCase()}
               </Badge>
             ) : (
-              <Badge size="xs" className={account.type !== 'COLLECTIVE' && 'capitalize'} type={'outline'}>
+              <Badge size="xs" className={account.type !== 'COLLECTIVE' ? 'capitalize' : undefined} type={'outline'}>
                 {account.type === 'COLLECTIVE' ? 'Main account' : account.type.toLowerCase()}
               </Badge>
             )}
@@ -238,19 +240,34 @@ const columns: ColumnDef<AccountMetricsRow>[] = [
   },
 ];
 
-export default function AccountTable({ accountSlug, queryFilter, metric }) {
-  const { data, loading, error } = useQuery(metricsPerAccountQuery, {
-    variables: {
-      ...queryFilter.variables,
-      slug: accountSlug,
-    },
+export default function AccountTable({
+  accountSlug,
+  queryFilter,
+  metric,
+}: {
+  accountSlug: string | string[];
+  queryFilter: useQueryFilterReturnType<typeof schema, OverviewMetricsQueryVariables>;
+  metric: MetricProps;
+}) {
+  const { data, loading, error } = useQuery<MetricsPerAccountQuery, MetricsPerAccountQueryVariables>(
+    metricsPerAccountQuery,
+    {
+      variables: {
+        ...queryFilter.variables,
+        // The `as` query parameter appears once, so it is a string
+        slug: accountSlug as string,
+      } as MetricsPerAccountQueryVariables, // The `include*` flags are set by the `period` and `subpath` filters
 
-    fetchPolicy: 'cache-and-network',
-  });
+      fetchPolicy: 'cache-and-network',
+    },
+  );
   const { account } = React.useContext(DashboardContext);
   const nbPlaceholders = account?.childrenAccounts?.nodes.length + 1;
 
-  const currency = data?.account?.[metric.id]?.current?.currency;
+  // The ids of the metrics built by `DefaultOverview`, which match the aliases of the `AccountMetrics` fragment
+  const metricId = metric.id as 'balance' | 'spent' | 'received' | 'contributions';
+  const currentValue = data?.account?.[metricId]?.current;
+  const currency = typeof currentValue === 'number' ? undefined : currentValue?.currency;
 
   const meta = {
     queryFilter,
@@ -261,21 +278,24 @@ export default function AccountTable({ accountSlug, queryFilter, metric }) {
 
   const columnData: AccountMetricsRow[] = React.useMemo(() => {
     const nodes = data
-      ? [omit(data?.account, 'childrenAccounts'), ...(data?.account.childrenAccounts.nodes ?? [])]
+      ? [omit(data?.account, 'childrenAccounts'), ...(data?.account!.childrenAccounts.nodes ?? [])]
       : [];
 
     return nodes.map(node => {
-      const current = node[metric.id].current.valueInCents ?? node[metric.id].current;
-      const comparison = node[metric.id].comparison?.valueInCents ?? node[metric.id].comparison;
+      // The `subpath` filter includes the stats of the selected metric
+      const stats = node![metricId]!;
+      const current = typeof stats.current === 'number' ? stats.current : stats.current.valueInCents!;
+      const comparison = typeof stats.comparison === 'number' ? stats.comparison : stats.comparison?.valueInCents;
       const useAbs = metric.useAbsoluteAmount === true;
+      // The account and its children both have the fields of the `AccountMetrics` fragment
       return {
         ...node,
         current: useAbs ? Math.abs(current) : current,
         comparison: !isNil(comparison) ? (useAbs ? Math.abs(comparison) : comparison) : undefined,
         percentageDifference: getPercentageDifference(current, comparison),
-      };
+      } as AccountMetricsRow;
     });
-  }, [metric.id, metric.useAbsoluteAmount, data]);
+  }, [metricId, metric.useAbsoluteAmount, data]);
 
   if (error) {
     return <MessageBoxGraphqlError error={error} />;

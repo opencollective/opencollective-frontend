@@ -6,7 +6,7 @@ import { FormattedMessage } from 'react-intl';
 
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
-import type { Currency } from '@/lib/graphql/types/v2/graphql';
+import type { AccountExpensesQuery, AccountExpensesQueryVariables, Currency } from '@/lib/graphql/types/v2/graphql';
 import { ExpenseType } from '@/lib/graphql/types/v2/graphql';
 
 import ExpensesList from '../../../expenses/ExpensesList';
@@ -28,7 +28,7 @@ const ROUTE_PARAMS = ['slug', 'section', 'subpath'];
 const SubmittedExpenses = ({ accountSlug }: DashboardSectionProps) => {
   const router = useRouter();
   const [isExpenseFlowOpen, setIsExpenseFlowOpen] = React.useState(false);
-  const [duplicateExpenseId, setDuplicateExpenseId] = React.useState(null);
+  const [duplicateExpenseId, setDuplicateExpenseId] = React.useState<number | null>(null);
   const { LoggedInUser } = useLoggedInUser();
 
   const omitExpenseTypes = [ExpenseType.GRANT];
@@ -38,7 +38,7 @@ const SubmittedExpenses = ({ accountSlug }: DashboardSectionProps) => {
     omitExpenseTypes,
   };
 
-  const queryFilter = useQueryFilter<typeof schema, { type: ExpenseType }, FilterMeta>({
+  const queryFilter = useQueryFilter<typeof schema, AccountExpensesQueryVariables, FilterMeta>({
     schema,
     toVariables,
     filters,
@@ -47,6 +47,7 @@ const SubmittedExpenses = ({ accountSlug }: DashboardSectionProps) => {
   const createdByAccount = accountSlug === LoggedInUser?.collective.slug ? { slug: accountSlug } : null;
   const fromAccount = !createdByAccount ? { slug: accountSlug } : null;
 
+  // The filters schema has defaults for `limit` and `offset`
   const variables = {
     collectiveSlug: accountSlug,
     createdByAccount,
@@ -55,14 +56,14 @@ const SubmittedExpenses = ({ accountSlug }: DashboardSectionProps) => {
     hasAmountInCreatedByAccountCurrency: true, // To generate the `amountInCreatedByAccountCurrency` field below
     fetchGrantHistory: false,
     ...queryFilter.variables,
-  };
+  } as AccountExpensesQueryVariables;
 
   const {
     data,
     loading,
     error,
     refetch: refetchExpenses,
-  } = useQuery(accountExpensesQuery, {
+  } = useQuery<AccountExpensesQuery, AccountExpensesQueryVariables>(accountExpensesQuery, {
     variables,
     // Revalidate on mount so newly submitted expenses appear without a manual refresh
     fetchPolicy: 'cache-and-network',
@@ -95,7 +96,7 @@ const SubmittedExpenses = ({ accountSlug }: DashboardSectionProps) => {
 
         {!loading && error ? (
           <MessageBoxGraphqlError error={error} />
-        ) : !loading && !data.expenses?.nodes.length ? (
+        ) : !loading && !data!.expenses?.nodes!.length ? (
           <EmptyResults
             entityType="EXPENSES"
             onResetFilters={() => queryFilter.resetFilters({})}
@@ -105,8 +106,6 @@ const SubmittedExpenses = ({ accountSlug }: DashboardSectionProps) => {
           <React.Fragment>
             <ExpensesList
               isLoading={loading && !data}
-              collective={data?.account}
-              host={data?.account?.isHost ? data?.account : data?.account?.host}
               expenses={data?.expenses?.nodes}
               nbPlaceholders={queryFilter.values.limit}
               isInverted

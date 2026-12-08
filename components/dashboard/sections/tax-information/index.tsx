@@ -19,6 +19,8 @@ import type { AccountFromTaxInformationQuery } from './queries';
 import { accountTaxInformationQuery } from './queries';
 import { TaxInformationFormDialog } from './TaxInformationFormDialog';
 
+type TaxForm = NonNullable<NonNullable<AccountFromTaxInformationQuery['usTaxForms']>[number]>;
+
 /**
  * UI for the pending state of the tax form submission, with a button to fill the form.
  */
@@ -28,7 +30,7 @@ const PendingTaxFormView = ({
   refetch,
 }: {
   account: AccountFromTaxInformationQuery;
-  expiredForms: AccountFromTaxInformationQuery['usTaxForms'];
+  expiredForms: TaxForm[];
   refetch: () => void;
 }) => {
   const [hasTaxInformationForm, setHasTaxInformationForm] = React.useState(false);
@@ -121,13 +123,14 @@ const TaxFormSuccessView = () => {
 /**
  * A page for users to fill their info for W9/W8 tax forms.
  */
-export const TaxInformationSettingsSection = ({ account }) => {
+export const TaxInformationSettingsSection = ({ account }: { account: { id: string } }) => {
   const queryParams = { variables: { id: account.id } };
   const { data, error, loading, refetch } = useQuery<AccountTaxInformationQuery, AccountTaxInformationQueryVariables>(
     accountTaxInformationQuery,
     queryParams,
   );
-  const taxForms = data?.account?.usTaxForms || [];
+  // The list of legal documents has no null entries
+  const taxForms = (data?.account?.usTaxForms || []) as TaxForm[];
   const validTaxForm = taxForms.find(form => [LegalDocumentRequestStatus.RECEIVED].includes(form.status));
   const activeRequests = taxForms.filter(form =>
     [LegalDocumentRequestStatus.REQUESTED, LegalDocumentRequestStatus.EXPIRED].includes(form.status),
@@ -147,7 +150,7 @@ export const TaxInformationSettingsSection = ({ account }) => {
         <TaxFormSuccessView />
       ) : activeRequests.length > 0 ? (
         <PendingTaxFormView
-          account={data.account}
+          account={data!.account!}
           expiredForms={taxForms.filter(form => form.status === LegalDocumentRequestStatus.EXPIRED)}
           refetch={refetch}
         />

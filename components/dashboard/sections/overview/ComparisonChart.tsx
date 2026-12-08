@@ -17,7 +17,7 @@ const COMPARISON_COLOR = { light: '#cbd5e1', dark: '#475569' };
 interface ComparisonChartProps {
   current: TimeSeriesAmount;
   comparison?: TimeSeriesAmount;
-  currency?: Currency;
+  currency?: Currency | null;
   expanded?: boolean;
   isPeriod?: boolean;
   color?: string;
@@ -51,7 +51,7 @@ function Chart({ current, comparison, expanded, currency, color }: ComparisonCha
     [color],
   );
 
-  const formatValue = value =>
+  const formatValue = (value: number | null | undefined) =>
     isNil(value)
       ? intl.formatMessage({ defaultMessage: 'No data', id: 'UG5qoS' })
       : !currency
@@ -102,12 +102,14 @@ function Chart({ current, comparison, expanded, currency, color }: ComparisonCha
                   <div className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
                   <span className="flex-1 text-muted-foreground">
                     {formatDateLabel({
-                      startDate: name === 'comparison' ? comparison.dateFrom : currentWithDates.dateFrom,
+                      startDate: name === 'comparison' ? comparison!.dateFrom : currentWithDates.dateFrom,
                       index: item.payload.index as number,
                       timeUnit,
                     })}
                   </span>
-                  <span className="font-medium text-foreground tabular-nums">{formatValue(value)}</span>
+                  <span className="font-medium text-foreground tabular-nums">
+                    {formatValue(value as number) /* both series are numeric */}
+                  </span>
                 </div>
               )}
             />
@@ -136,7 +138,8 @@ export default function ComparisonChart(props: ComparisonChartProps) {
     <ErrorBoundary
       fallback={({ error }) => (
         <MessageBox type="error" withIcon>
-          {error['message']}
+          {/* Sentry types this as unknown, render errors are `Error` instances */}
+          {(error as Error)['message']}
         </MessageBox>
       )}
     >

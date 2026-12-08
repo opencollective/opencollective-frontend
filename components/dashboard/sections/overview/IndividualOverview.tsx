@@ -70,7 +70,7 @@ const Home = ({ accountSlug, account }: DashboardSectionProps) => {
       </div>
       <div className="xl:ml-8 xl:w-64">
         <DismissibleMessage messageId={HELP_MESSAGE.WELCOME_TO_DASHBOARD}>
-          {({ dismiss }) => (
+          {({ dismiss }: { dismiss: () => void }) => (
             <Alert className="relative mb-8 flex items-start gap-4 fade-in">
               <Image
                 className="block h-12 w-12 xl:hidden"

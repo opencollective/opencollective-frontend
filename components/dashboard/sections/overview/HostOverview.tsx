@@ -10,6 +10,7 @@ import { hasAccountMoneyManagement, isHeavyAccount } from '@/lib/collective';
 import dayjs from '@/lib/dayjs';
 import {
   HostContext,
+  type HostOverviewMetricsQuery,
   type HostOverviewMetricsQueryVariables,
   type TransactionsTableQueryVariables,
 } from '@/lib/graphql/types/v2/graphql';
@@ -108,14 +109,17 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
     skipRouter: true, // we don't want to update the URL (already done by the main query filter)
   });
 
-  const { data, loading, error } = useQuery(hostOverviewMetricsQuery, {
-    variables: {
-      slug: accountSlug,
-      includeComparison: !isHeavyAccount(accountSlug),
-      ...queryFilter.variables,
+  const { data, loading, error } = useQuery<HostOverviewMetricsQuery, HostOverviewMetricsQueryVariables>(
+    hostOverviewMetricsQuery,
+    {
+      variables: {
+        slug: accountSlug,
+        includeComparison: !isHeavyAccount(accountSlug),
+        ...queryFilter.variables,
+      },
+      fetchPolicy: 'cache-and-network',
     },
-    fetchPolicy: 'cache-and-network',
-  });
+  );
 
   if (error) {
     return <MessageBoxGraphqlError error={error} />;
@@ -129,8 +133,8 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
         <FormattedMessage defaultMessage="Balance at end of this period, including starting balance" id="hi/nhW" />
       ),
       amount: {
-        current: data?.host.hostStats.balance,
-        comparison: data?.host.hostStats.comparisonBalance,
+        current: data?.host!.hostStats.balance,
+        comparison: data?.host!.hostStats.comparisonBalance,
       },
     },
     {
@@ -138,7 +142,7 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
       label: <FormattedMessage defaultMessage="Received" id="z/wUXE" />,
       helpLabel: <FormattedMessage defaultMessage="Total amount received this period" id="2kY5p5" />,
       amount: {
-        current: data?.host.hostStats.totalAmountReceived,
+        current: data?.host!.hostStats.totalAmountReceived,
       },
     },
     {
@@ -147,7 +151,7 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
       label: <FormattedMessage defaultMessage="Spent" id="111qQK" />,
       helpLabel: <FormattedMessage defaultMessage="Total amount spent this period" id="6ctWuQ" />,
       amount: {
-        current: data?.host.hostStats.totalAmountSpent,
+        current: data?.host!.hostStats.totalAmountSpent,
       },
     },
   ];
@@ -214,7 +218,7 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
             <div className="flex h-10 w-full items-center justify-center">
               <Skeleton className="h-5 w-40" />
             </div>
-          ) : data.transactions.totalCount > data.transactions.limit ? (
+          ) : data!.transactions.totalCount! > data!.transactions.limit! ? (
             <div className="flex justify-center">
               <Button
                 className="w-full"
@@ -247,7 +251,7 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
                   defaultMessage="View {count} more transactions in {period}"
                   id="GwHMxd"
                   values={{
-                    count: data.transactions.totalCount - data.transactions.limit,
+                    count: data!.transactions.totalCount! - data!.transactions.limit!,
                     period: intl.formatMessage(i18nPeriodFilterType[queryFilter.values.period.type]).toLowerCase(),
                   }}
                 />{' '}

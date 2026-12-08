@@ -14,6 +14,8 @@ import type {
   Host,
   HostDashboardExpensesQuery,
   HostDashboardExpensesQueryVariables,
+  HostPaymentRequestsMetadataQuery,
+  HostPaymentRequestsMetadataQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatusFilter } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
@@ -59,7 +61,7 @@ import {
 } from './filters';
 import { hostDashboardExpensesQuery, hostPaymentRequestsMetadataQuery } from './queries';
 
-type HostExpensesQueryNode = NonNullable<HostDashboardExpensesQuery['expenses']['nodes']>[number];
+type HostExpensesQueryNode = NonNullable<NonNullable<HostDashboardExpensesQuery['expenses']['nodes']>[number]>;
 
 const columnHelper = createColumnHelper<HostExpensesQueryNode>();
 
@@ -237,7 +239,8 @@ function getExpenseColumns(
               <FormattedMoneyAmount amount={Math.abs(expense.amount)} currency={expense.currency} />
             </span>
             <span className="text-xs text-muted-foreground">
-              {i18nPayoutMethodType(intl, expense.payoutMethod?.type)}
+              {/* A missing type is labelled "Other" */}
+              {i18nPayoutMethodType(intl, expense.payoutMethod?.type as string) /* handles a missing type */}
             </span>
           </div>
         );
@@ -264,7 +267,7 @@ type FilterMeta = CommonFilterMeta & {
   hideExpensesMetaStatuses: boolean;
 };
 
-const toVariables: FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta> = {
+const toVariables: Partial<FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta>> = {
   ...commonToVariables,
   account: hostedAccountFilter.toVariables,
   kycStatus: expenseKYCStatusFilter.toVariables,
@@ -338,19 +341,26 @@ const HostPaymentRequests = ({ accountSlug: hostSlug, subpath }: DashboardSectio
     skipFiltersOnReset: ['hostContext'],
   });
 
+  // The filters schema has defaults for `limit` and `offset`
   const variables = {
     hostSlug,
     ...queryFilter.variables,
     fetchGrantHistory: false,
-  };
+  } as HostDashboardExpensesQueryVariables;
 
-  const { data, error, loading, refetch } = useQuery(hostDashboardExpensesQuery, {
-    variables,
-    // Revalidate on mount so newly submitted expenses appear without a manual refresh
-    fetchPolicy: 'cache-and-network',
-  });
+  const { data, error, loading, refetch } = useQuery<HostDashboardExpensesQuery, HostDashboardExpensesQueryVariables>(
+    hostDashboardExpensesQuery,
+    {
+      variables,
+      // Revalidate on mount so newly submitted expenses appear without a manual refresh
+      fetchPolicy: 'cache-and-network',
+    },
+  );
 
-  const { data: metaData, refetch: refetchMetadata } = useQuery(hostPaymentRequestsMetadataQuery, {
+  const { data: metaData, refetch: refetchMetadata } = useQuery<
+    HostPaymentRequestsMetadataQuery,
+    HostPaymentRequestsMetadataQueryVariables
+  >(hostPaymentRequestsMetadataQuery, {
     variables: {
       hostSlug,
       hostContext: queryFilter.values.hostContext,
@@ -362,7 +372,9 @@ const HostPaymentRequests = ({ accountSlug: hostSlug, subpath }: DashboardSectio
     () =>
       views.map(view => ({
         ...view,
-        count: metaData?.[view.id]?.totalCount,
+        // The view ids are aliases of the metadata query, and the API never returns a null count
+        count: metaData?.[view.id as 'all' | 'pending' | 'approved' | 'rejected' | 'paid']?.totalCount as
+          number | undefined,
       })),
     [views, metaData],
   );
@@ -406,7 +418,7 @@ const HostPaymentRequests = ({ accountSlug: hostSlug, subpath }: DashboardSectio
 
       {error ? (
         <MessageBoxGraphqlError error={error} />
-      ) : !loading && !data.expenses?.nodes.length ? (
+      ) : !loading && !data!.expenses?.nodes!.length ? (
         <EmptyResults
           entityType="EXPENSES"
           onResetFilters={() => queryFilter.resetFilters({})}
@@ -416,9 +428,10 @@ const HostPaymentRequests = ({ accountSlug: hostSlug, subpath }: DashboardSectio
         <React.Fragment>
           <DataTable
             mobileTableView
-            data={data?.expenses?.nodes ?? []}
+            // The API doesn't return null entries in the list
+            data={(data?.expenses?.nodes ?? []) as HostExpensesQueryNode[]}
             columns={expenseColumns}
-            onClickRow={(row, menuRef) => openDrawer(row.id, menuRef)}
+            onClickRow={(row, menuRef) => openDrawer(row.id, menuRef!)}
             getRowId={row => String(row.legacyId)}
             queryFilter={queryFilter}
             loading={loading && !data}

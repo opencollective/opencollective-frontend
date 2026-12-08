@@ -71,7 +71,7 @@ export const getW9TaxFormValuesSchema = ({ submitterType }: BaseFormValues) => {
 type W9TaxFormValues = z.infer<ReturnType<typeof getW9TaxFormValuesSchema>>;
 
 export const getInitialValuesForW9 = (
-  schema,
+  schema: z.ZodTypeAny,
   user: LoggedInUser,
   account: AccountFromTaxInformationQuery,
   baseValues: BaseFormValues,
