@@ -6,6 +6,8 @@ import { FormattedMessage } from 'react-intl';
 import type {
   PlatformBillingOverviewCardQuery,
   PlatformBillingOverviewCardQueryVariables,
+  UpdateSetupGuideStateMutation,
+  UpdateSetupGuideStateMutationVariables,
 } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import { getDashboardRoute } from '@/lib/url-helpers';
@@ -25,9 +27,11 @@ import { editAccountSettingMutation } from './queries';
 
 export function PlatformBillingCollapsibleCard() {
   const { account } = useContext(DashboardContext);
-  const [showSubscriptionCard, setShowSubscriptionCard] = useState(undefined);
+  const [showSubscriptionCard, setShowSubscriptionCard] = useState<boolean | undefined>(undefined);
   const { LoggedInUser, refetchLoggedInUser } = useLoggedInUser();
-  const [editAccountSetting] = useMutation(editAccountSettingMutation);
+  const [editAccountSetting] = useMutation<UpdateSetupGuideStateMutation, UpdateSetupGuideStateMutationVariables>(
+    editAccountSettingMutation,
+  );
 
   useEffect(() => {
     if (!LoggedInUser || !account) {
@@ -36,8 +40,10 @@ export function PlatformBillingCollapsibleCard() {
 
     if (showSubscriptionCard === undefined) {
       const showSubscriptionCardKey = `id${account.legacyId}`;
-      const showSubscriptionCardSetting =
-        LoggedInUser.collective.settings?.showInitialOverviewSubscriptionCard?.[showSubscriptionCardKey];
+      // Written by `handleSubscriptionCardToggle` below, keyed by account
+      const showSubscriptionCardSettings = LoggedInUser.collective.settings?.showInitialOverviewSubscriptionCard as
+        Record<string, boolean> | undefined;
+      const showSubscriptionCardSetting = showSubscriptionCardSettings?.[showSubscriptionCardKey];
 
       setShowSubscriptionCard(showSubscriptionCardSetting !== false ? true : false);
     }
@@ -49,7 +55,7 @@ export function PlatformBillingCollapsibleCard() {
 
       await editAccountSetting({
         variables: {
-          account: { legacyId: LoggedInUser.collective.id },
+          account: { legacyId: LoggedInUser!.collective.id },
           key: `showInitialOverviewSubscriptionCard.id${account.legacyId}`,
           value: open,
         },
@@ -108,8 +114,9 @@ function PlatformBillingOverviewCard(props: PlatformBillingOverviewCardProps) {
     return null;
   }
 
-  const hasHosting = Boolean(query.data.account?.['hasHosting']);
-  const subscription = query.data.account.platformSubscription;
+  const hasHosting = Boolean('hasHosting' in query.data.account && query.data.account.hasHosting);
+  // The overviews only render this card when the dashboard account has a subscription
+  const subscription = query.data.account.platformSubscription!;
   const isFreeTier = subscription.plan.pricing.pricePerMonth.valueInCents === 0;
   return (
     <MessageBox className="relative" type="info">
@@ -151,12 +158,12 @@ function PlatformBillingOverviewCard(props: PlatformBillingOverviewCardProps) {
           defaultMessage={`The "{planTitle}" plan gives you access with limited usage mentioned below. Any usage exceeding the plan limits will incur additional charges.`}
           id="j/a0gE"
           values={{
-            planTitle: query.data.account.platformSubscription.plan.title,
+            planTitle: subscription.plan.title,
           }}
         />
       </div>
       <div className="my-4 py-4">
-        <PlatformSubscriptionDetails subscription={query.data.account.platformSubscription} hasHosting={hasHosting} />
+        <PlatformSubscriptionDetails subscription={subscription} hasHosting={hasHosting} />
       </div>
       <Button asChild variant="outline">
         <Link className="!no-underline" href={getDashboardRoute({ slug: props.accountSlug }, 'platform-subscription')}>

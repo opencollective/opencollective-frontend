@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { useQuery } from '@apollo/client';
 import { omit, omitBy } from 'lodash-es';
 import { useRouter } from 'next/router';
+import type { ParsedUrlQueryInput } from 'querystring';
 import { FormattedMessage, useIntl } from 'react-intl';
 import type { z } from 'zod';
 
@@ -9,6 +10,7 @@ import type { FilterComponentConfigs, FiltersToVariables, Views } from '../../..
 import {
   type AccountHoverCardFieldsFragment,
   HostContext,
+  type HostDashboardExpensesQuery,
   type HostDashboardExpensesQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatusFilter } from '../../../../lib/graphql/types/v2/graphql';
@@ -53,7 +55,7 @@ type FilterMeta = CommonFilterMeta & {
   includeUncategorized?: boolean;
 };
 
-const toVariables: FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta> = {
+const toVariables: Partial<FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta>> = {
   ...commonToVariables,
   account: hostedAccountFilter.toVariables,
   kycStatus: expenseKYCStatusFilter.toVariables,
@@ -116,19 +118,24 @@ const ApprovePaymentRequests = ({ accountSlug: hostSlug }: DashboardSectionProps
     ...queryFilter.variables,
     status: [ExpenseStatusFilter.PENDING, ExpenseStatusFilter.UNVERIFIED],
     fetchGrantHistory: false,
-  };
+  } as HostDashboardExpensesQueryVariables; // The filters schema has defaults for `limit` and `offset`
 
-  const expenses = useQuery(hostDashboardExpensesQuery, {
-    variables,
-    // Revalidate on mount so newly submitted expenses appear without a manual refresh
-    fetchPolicy: 'cache-and-network',
-  });
+  const expenses = useQuery<HostDashboardExpensesQuery, HostDashboardExpensesQueryVariables>(
+    hostDashboardExpensesQuery,
+    {
+      variables,
+      // Revalidate on mount so newly submitted expenses appear without a manual refresh
+      fetchPolicy: 'cache-and-network',
+    },
+  );
 
-  const paginatedExpenses = useLazyGraphQLPaginatedResults(expenses, 'expenses');
+  const paginatedExpenses = useLazyGraphQLPaginatedResults<
+    NonNullable<NonNullable<HostDashboardExpensesQuery['expenses']['nodes']>[number]>
+  >(expenses, 'expenses');
 
   const { data, error, loading } = expenses;
 
-  const getQueryParams = newParams => {
+  const getQueryParams = (newParams: ParsedUrlQueryInput) => {
     return omitBy({ ...query, ...newParams }, (value, key) => !value || ROUTE_PARAMS.includes(key));
   };
 
@@ -152,7 +159,7 @@ const ApprovePaymentRequests = ({ accountSlug: hostSlug }: DashboardSectionProps
 
       {error ? (
         <MessageBoxGraphqlError error={error} />
-      ) : !loading && !data.expenses?.nodes.length ? (
+      ) : !loading && !data!.expenses?.nodes!.length ? (
         <EmptyResults
           entityType="EXPENSES"
           onResetFilters={() => queryFilter.resetFilters({})}

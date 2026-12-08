@@ -10,7 +10,7 @@ import OAuthApplicationsList from '../../oauth/OAuthApplicationsList';
 import PersonalTokenSettings from '../../personal-token/PersonalTokenSettings';
 import PersonalTokensList from '../../personal-token/PersonalTokensList';
 
-const ForDevelopers = ({ account }) => {
+const ForDevelopers = ({ account }: { account: Parameters<typeof isIndividualAccount>[0] & { slug: string } }) => {
   const fallbackRouter: Pick<NextRouter, 'query' | 'asPath' | 'push'> = {
     query: {},
     asPath: '',
@@ -29,13 +29,19 @@ const ForDevelopers = ({ account }) => {
         <OAuthApplicationsList
           account={account}
           offset={query.offset ? parseInt(query.offset as string) : 0}
-          onApplicationCreated={(app, account) => router.push(getOauthAppSettingsRoute(account, app))}
+          onApplicationCreated={(
+            app: Parameters<typeof getOauthAppSettingsRoute>[1],
+            account: Parameters<typeof getOauthAppSettingsRoute>[0],
+          ) => router.push(getOauthAppSettingsRoute(account, app))}
         />
         {isIndividualAccount(account) && (
           <PersonalTokensList
             account={account}
             offset={query.offset ? parseInt(query.offset as string) : 0}
-            onPersonalTokenCreated={(app, account) => router.push(getPersonalTokenSettingsRoute(account, app))}
+            onPersonalTokenCreated={(
+              app: Parameters<typeof getPersonalTokenSettingsRoute>[1],
+              account: Parameters<typeof getPersonalTokenSettingsRoute>[0],
+            ) => router.push(getPersonalTokenSettingsRoute(account, app))}
           />
         )}
       </div>

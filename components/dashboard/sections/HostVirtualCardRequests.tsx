@@ -7,10 +7,11 @@ import type { FilterComponentConfigs, FiltersToVariables, Views } from '../../..
 import { isMulti, limit, offset } from '../../../lib/filters/schemas';
 import { gql } from '../../../lib/graphql/helpers';
 import type {
-  Account,
-  Host,
+  HostVirtualCardRequestsMetaDataQuery,
+  HostVirtualCardRequestsMetaDataQueryVariables,
+  HostVirtualCardRequestsQuery,
   HostVirtualCardRequestsQueryVariables,
-  VirtualCardRequestCollection,
+  VirtualCardRequest,
 } from '../../../lib/graphql/types/v2/graphql';
 import { VirtualCardRequestStatus } from '../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../lib/hooks/useQueryFilter';
@@ -43,7 +44,9 @@ type FilterMeta = {
   hostSlug: string;
 };
 
-const toVariables: FiltersToVariables<z.infer<typeof schema>, HostVirtualCardRequestsQueryVariables, FilterMeta> = {
+const toVariables: Partial<
+  FiltersToVariables<z.infer<typeof schema>, HostVirtualCardRequestsQueryVariables, FilterMeta>
+> = {
   account: hostedAccountFilter.toVariables,
 };
 
@@ -55,12 +58,12 @@ const filters: FilterComponentConfigs<z.infer<typeof schema>, FilterMeta> = {
       <ComboSelectFilter
         isMulti
         options={Object.values(VirtualCardRequestStatus)
-          .map(value => ({ label: i18nVirtualCardRequestStatus(intl, value), value }))
+          .map(value => ({ label: i18nVirtualCardRequestStatus(intl!, value), value }))
           .sort(sortSelectOptions)}
         {...props}
       />
     ),
-    valueRenderer: ({ value, intl }) => i18nVirtualCardRequestStatus(intl, value),
+    valueRenderer: ({ value, intl }) => i18nVirtualCardRequestStatus(intl!, value!),
   },
 };
 
@@ -146,7 +149,10 @@ const hostVirtualCardRequestsQuery = gql`
 
 export default function HostVirtualCardRequests({ accountSlug: hostSlug }: DashboardSectionProps) {
   const intl = useIntl();
-  const { data: metaData } = useQuery(hostVirtualCardRequestsMetaDataQuery, {
+  const { data: metaData } = useQuery<
+    HostVirtualCardRequestsMetaDataQuery,
+    HostVirtualCardRequestsMetaDataQueryVariables
+  >(hostVirtualCardRequestsMetaDataQuery, {
     variables: { hostSlug },
     errorPolicy: 'all',
   });
@@ -158,7 +164,7 @@ export default function HostVirtualCardRequests({ accountSlug: hostSlug }: Dashb
       filter: {
         status: [VirtualCardRequestStatus.PENDING],
       },
-      count: metaData?.pending.totalCount,
+      count: metaData?.pending.totalCount as number | undefined,
     },
     {
       id: 'approved',
@@ -166,7 +172,7 @@ export default function HostVirtualCardRequests({ accountSlug: hostSlug }: Dashb
       filter: {
         status: [VirtualCardRequestStatus.APPROVED],
       },
-      count: metaData?.approved.totalCount,
+      count: metaData?.approved.totalCount as number | undefined,
     },
     {
       id: 'rejected',
@@ -174,7 +180,7 @@ export default function HostVirtualCardRequests({ accountSlug: hostSlug }: Dashb
       filter: {
         status: [VirtualCardRequestStatus.REJECTED],
       },
-      count: metaData?.rejected?.totalCount,
+      count: metaData?.rejected?.totalCount as number | undefined,
     },
   ];
 
@@ -186,17 +192,16 @@ export default function HostVirtualCardRequests({ accountSlug: hostSlug }: Dashb
     meta: { hostSlug },
   });
 
-  const query = useQuery<{
-    virtualCardRequests: VirtualCardRequestCollection;
-    host: Pick<Host, 'legacyId'>;
-    account: Account;
-  }>(hostVirtualCardRequestsQuery, {
-    variables: {
-      hostSlug,
-      ...queryFilter.variables,
+  const query = useQuery<HostVirtualCardRequestsQuery, HostVirtualCardRequestsQueryVariables>(
+    hostVirtualCardRequestsQuery,
+    {
+      variables: {
+        hostSlug,
+        ...queryFilter.variables,
+      } as HostVirtualCardRequestsQueryVariables, // the schema has defaults for the pagination
+      errorPolicy: 'all',
     },
-    errorPolicy: 'all',
-  });
+  );
 
   const error = !query.data?.virtualCardRequests && query.error;
   const loading = query.loading;
@@ -235,7 +240,8 @@ export default function HostVirtualCardRequests({ accountSlug: hostSlug }: Dashb
           <VirtualCardRequestsTable
             onSelectedVirtualCardRequest={vcr => queryFilter.setFilter('virtualCardRequest', vcr.legacyId, false)}
             loading={query.loading}
-            virtualCardRequests={query.data?.virtualCardRequests.nodes}
+            // The table only reads the fields selected by the query
+            virtualCardRequests={query.data?.virtualCardRequests.nodes as VirtualCardRequest[]}
           />
           <Pagination queryFilter={queryFilter} total={query.data?.virtualCardRequests.totalCount} />
 

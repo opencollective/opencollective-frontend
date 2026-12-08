@@ -5,6 +5,7 @@ import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 import { z } from 'zod';
 
+import type { OverviewMetricsQuery, OverviewMetricsQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import { getDashboardRoute } from '../../../../lib/url-helpers';
 import { hasAccountMoneyManagement } from '@/lib/collective';
@@ -51,7 +52,7 @@ export function DefaultOverview({ accountSlug }: DashboardSectionProps) {
   const router = useRouter();
   const isAccountantOnly = LoggedInUser?.isAccountantOnly(account);
 
-  const queryFilter = useQueryFilter({
+  const queryFilter = useQueryFilter<typeof schema, OverviewMetricsQueryVariables>({
     schema,
     toVariables: {
       period: periodCompareFilter.toVariables,
@@ -111,12 +112,12 @@ export function DefaultOverview({ accountSlug }: DashboardSectionProps) {
     },
   });
 
-  const { data, loading, error } = useQuery(overviewMetricsQuery, {
+  const { data, loading, error } = useQuery<OverviewMetricsQuery, OverviewMetricsQueryVariables>(overviewMetricsQuery, {
     variables: {
       slug: accountSlug,
       ...queryFilter.variables,
       ...(account.parent && { includeChildren: false }),
-    },
+    } as OverviewMetricsQueryVariables, // The `include*` flags are set by the `period` and `subpath` filters
     fetchPolicy: 'cache-and-network',
   });
 
@@ -132,8 +133,8 @@ export function DefaultOverview({ accountSlug }: DashboardSectionProps) {
       helpLabel: (
         <FormattedMessage defaultMessage="Balance at end of this period, including starting balance" id="hi/nhW" />
       ),
-      timeseries: { ...data?.account.balanceTimeseries, currency: data?.account.balance?.current?.currency },
-      amount: data?.account.balance,
+      timeseries: { ...data?.account!.balanceTimeseries, currency: data?.account!.balance?.current?.currency },
+      amount: data?.account!.balance,
       showCurrencyCode: true,
       isSnapshot: true,
       showTimeSeries: true,
@@ -143,21 +144,21 @@ export function DefaultOverview({ accountSlug }: DashboardSectionProps) {
       id: 'received',
       label: <FormattedMessage defaultMessage="Received" id="z/wUXE" />,
       helpLabel: <FormattedMessage defaultMessage="Total amount received this period" id="2kY5p5" />,
-      amount: data?.account.received,
-      timeseries: { ...data?.account.receivedTimeseries, currency: data?.account.received?.current?.currency },
+      amount: data?.account!.received,
+      timeseries: { ...data?.account!.receivedTimeseries, currency: data?.account!.received?.current?.currency },
     },
     {
       id: 'spent',
       useAbsoluteAmount: true,
       label: <FormattedMessage defaultMessage="Spent" id="111qQK" />,
       helpLabel: <FormattedMessage defaultMessage="Total amount spent this period" id="6ctWuQ" />,
-      amount: data?.account.spent,
+      amount: data?.account!.spent,
     },
 
     {
       id: 'contributions',
       label: <FormattedMessage id="Contributions" defaultMessage="Contributions" />,
-      count: data?.account.contributionsCount,
+      count: data?.account!.contributionsCount,
       hide: !account.isActive,
     },
   ];
@@ -234,7 +235,7 @@ export function DefaultOverview({ accountSlug }: DashboardSectionProps) {
                 key={metric.id}
                 {...metric}
                 loading={loading}
-                onClick={() => queryFilter.setFilter('subpath', metric.id)}
+                onClick={() => queryFilter.setFilter('subpath', metric.id!)}
               />
             ))}
         </div>

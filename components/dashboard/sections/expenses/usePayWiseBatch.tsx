@@ -22,7 +22,9 @@ type PayBatchErrorBody = {
  * Reads the body of a failed `pay-batch` request once: the API answers with JSON for 2FA errors and plain text
  * otherwise.
  */
-const getErrorResponseBody = async (error): Promise<PayBatchErrorBody | null> => {
+const getErrorResponseBody = async (e: unknown): Promise<PayBatchErrorBody | null | undefined> => {
+  // The request helper rejects with an error that holds the `fetch` response
+  const error = e as { response?: Response; responseBody?: PayBatchErrorBody } | undefined;
   if (!error?.response) {
     return null;
   } else if (!error.responseBody) {

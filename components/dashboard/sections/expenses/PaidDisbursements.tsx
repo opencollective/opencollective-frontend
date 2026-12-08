@@ -2,12 +2,19 @@ import React, { useContext, useMemo } from 'react';
 import { useQuery } from '@apollo/client';
 import { get, omit } from 'lodash-es';
 import { useRouter } from 'next/router';
+import type { IntlShape } from 'react-intl';
 import { defineMessage, FormattedMessage, FormattedTime, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables, Views } from '../../../../lib/filters/filter-types';
 import type {
+  Account,
   AccountHoverCardFieldsFragment,
+  Expense,
+  Host,
+  PaidDisbursementsMetadataQuery,
+  PaidDisbursementsMetadataQueryVariables,
+  PaidDisbursementsQuery,
   PaidDisbursementsQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatusFilter, ExpenseType } from '../../../../lib/graphql/types/v2/graphql';
@@ -28,6 +35,7 @@ import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import LinkCollective from '../../../LinkCollective';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { actionsColumn, DataTable } from '../../../table/DataTable';
+import type { ColumnDef } from '../../../table/tableFeatures';
 import { DashboardContext } from '../../DashboardContext';
 import DashboardHeader from '../../DashboardHeader';
 import { EmptyResults } from '../../EmptyResults';
@@ -79,7 +87,7 @@ type FilterMeta = CommonFilterMeta & {
   includeUncategorized?: boolean;
 };
 
-const toVariables: FiltersToVariables<FilterValues, PaidDisbursementsQueryVariables, FilterMeta> = {
+const toVariables: Partial<FiltersToVariables<FilterValues, PaidDisbursementsQueryVariables, FilterMeta>> = {
   ...(omit(commonToVariables, 'status') as unknown as Partial<
     FiltersToVariables<FilterValues, PaidDisbursementsQueryVariables, FilterMeta>
   >),
@@ -98,7 +106,12 @@ const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
   sort: sortFilter.filter,
 };
 
-const getExpenseColumns = intl => [
+type PaidExpense = NonNullable<NonNullable<PaidDisbursementsQuery['expenses']['nodes']>[number]>;
+
+// The host is added to every row, for the actions and the accounting category
+type Row = PaidExpense & { host?: PaidDisbursementsQuery['host'] };
+
+const getExpenseColumns = (intl: IntlShape): ColumnDef<Row>[] => [
   {
     accessorKey: 'paidAt',
     meta: { className: 'max-w-32' },
@@ -106,7 +119,7 @@ const getExpenseColumns = intl => [
     cell: ({ cell, row }) => {
       const expense = row.original;
       const paidBy = expense.paidBy;
-      const paidAt = cell.getValue();
+      const paidAt = cell.getValue() as Row['paidAt'];
       return (
         <div>
           {paidAt && <DateTime dateStyle="medium" value={paidAt} />}
@@ -187,9 +200,10 @@ const getExpenseColumns = intl => [
         // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
         <div onClick={e => e.stopPropagation()}>
           <ExpenseAccountingCategoryPill
-            expense={expense}
-            host={expense.host}
-            account={expense.account}
+            // The pill is typed with whole schema types, and only reads fields that the query selects
+            expense={expense as Pick<Expense, 'id'> as Expense}
+            host={expense.host as Pick<Host, 'id'> as Host}
+            account={expense.account as Pick<Account, 'id'> as Account}
             canEdit={
               isFeatureEnabled(expense.host, 'CHART_OF_ACCOUNTS') &&
               get(expense, 'permissions.canEditAccountingCategory', false)
@@ -264,10 +278,11 @@ const getExpenseColumns = intl => [
       return (
         <div className="flex flex-col">
           <span className="font-medium">
-            <FormattedMoneyAmount amount={Math.abs(amount.valueInCents)} currency={amount.currency} />
+            <FormattedMoneyAmount amount={Math.abs(amount.valueInCents!)} currency={amount.currency} />
           </span>
           <span className="text-xs text-muted-foreground">
-            {i18nPayoutMethodType(intl, expense.payoutMethod?.type)}
+            {/* A missing type is labelled "Other" */}
+            {i18nPayoutMethodType(intl, expense.payoutMethod?.type as string) /* handles a missing type */}
           </span>
         </div>
       );
@@ -327,30 +342,38 @@ export const PaidDisbursements = ({ accountSlug: hostSlug, subpath }: DashboardS
     skipFiltersOnReset: ['hostContext'],
   });
 
+  // The filters schema has defaults for `limit` and `offset`
   const variables = {
     hostSlug,
     ...queryFilter.variables,
-  };
+  } as PaidDisbursementsQueryVariables;
 
-  const { data, error, loading, refetch } = useQuery(paidDisbursementsQuery, {
-    variables,
-    // Revalidate on mount so recently paid expenses appear without a manual refresh
-    fetchPolicy: 'cache-and-network',
-  });
-
-  const { data: metaData } = useQuery(paidDisbursementsMetadataQuery, {
-    variables: {
-      hostSlug,
-      hostContext: queryFilter.values.hostContext,
+  const { data, error, loading, refetch } = useQuery<PaidDisbursementsQuery, PaidDisbursementsQueryVariables>(
+    paidDisbursementsQuery,
+    {
+      variables,
+      // Revalidate on mount so recently paid expenses appear without a manual refresh
+      fetchPolicy: 'cache-and-network',
     },
-    fetchPolicy: 'cache-and-network',
-  });
+  );
+
+  const { data: metaData } = useQuery<PaidDisbursementsMetadataQuery, PaidDisbursementsMetadataQueryVariables>(
+    paidDisbursementsMetadataQuery,
+    {
+      variables: {
+        hostSlug,
+        hostContext: queryFilter.values.hostContext,
+      },
+      fetchPolicy: 'cache-and-network',
+    },
+  );
 
   const viewsWithCount: Views<FilterValues> = useMemo(
     () =>
       views.map(view => ({
         ...view,
-        count: metaData?.[view.id]?.totalCount,
+        // The view ids are aliases of the metadata query, and the API never returns a null count
+        count: metaData?.[view.id as keyof typeof PaidDisbursementsTab]?.totalCount as number | undefined,
       })),
     [views, metaData],
   );
@@ -361,7 +384,7 @@ export const PaidDisbursements = ({ accountSlug: hostSlug, subpath }: DashboardS
   });
 
   const pushSubpath = makePushSubpath(router);
-  const openExpenseId = subpath[0];
+  const openExpenseId = subpath![0];
 
   const { openDrawer, drawerProps } = useDrawer({
     open: Boolean(openExpenseId),
@@ -391,7 +414,7 @@ export const PaidDisbursements = ({ accountSlug: hostSlug, subpath }: DashboardS
 
       {error ? (
         <MessageBoxGraphqlError error={error} />
-      ) : !loading && !data.expenses?.nodes.length ? (
+      ) : !loading && !data!.expenses?.nodes!.length ? (
         <EmptyResults
           entityType="EXPENSES"
           onResetFilters={() => queryFilter.resetFilters({})}
@@ -400,9 +423,10 @@ export const PaidDisbursements = ({ accountSlug: hostSlug, subpath }: DashboardS
       ) : (
         <React.Fragment>
           <DataTable
-            data={data?.expenses?.nodes.map(node => ({ ...node, host: data?.host })) ?? []}
+            // The API doesn't return null entries in the list
+            data={data?.expenses?.nodes!.map(node => ({ ...(node as PaidExpense), host: data?.host })) ?? []}
             columns={getExpenseColumns(intl)}
-            onClickRow={(row, menuRef) => openDrawer(row.id, menuRef)}
+            onClickRow={(row, menuRef) => openDrawer(row.id, menuRef!)}
             getRowId={row => String(row.legacyId)}
             queryFilter={queryFilter}
             loading={loading && !data}

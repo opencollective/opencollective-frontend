@@ -2,7 +2,24 @@ import React from 'react';
 import { clsx } from 'clsx';
 import { FormattedMessage } from 'react-intl';
 
-const Tab = ({ title, description, isActive, onClick }) => {
+type ReportTabsProps = {
+  queryFilter: {
+    values: { isHost?: boolean };
+    setFilter: (filter: 'isHost', value: boolean) => void;
+  };
+};
+
+const Tab = ({
+  title,
+  description,
+  isActive,
+  onClick,
+}: {
+  title: React.ReactNode;
+  description: React.ReactNode;
+  isActive?: boolean;
+  onClick: () => void;
+}) => {
   return (
     <button
       onClick={onClick}
@@ -22,7 +39,7 @@ const Tab = ({ title, description, isActive, onClick }) => {
   );
 };
 
-export function HostReportTabs({ queryFilter }) {
+export function HostReportTabs({ queryFilter }: ReportTabsProps) {
   return (
     <div className="grid grid-cols-2 divide-x rounded-t-xl border-b bg-muted">
       <Tab
@@ -43,7 +60,7 @@ export function HostReportTabs({ queryFilter }) {
   );
 }
 
-export function HostExpensesReportTabs({ queryFilter }) {
+export function HostExpensesReportTabs({ queryFilter }: ReportTabsProps) {
   return (
     <div className="grid grid-cols-2 divide-x rounded-t-xl border-b bg-muted">
       <Tab
@@ -62,7 +79,7 @@ export function HostExpensesReportTabs({ queryFilter }) {
   );
 }
 
-export function HostContributionsReportTabs({ queryFilter }) {
+export function HostContributionsReportTabs({ queryFilter }: ReportTabsProps) {
   return (
     <div className="grid grid-cols-2 divide-x rounded-t-xl border-b bg-muted">
       <Tab
