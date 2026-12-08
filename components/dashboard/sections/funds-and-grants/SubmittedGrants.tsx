@@ -1,13 +1,18 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
-import { compact, omit } from 'lodash-es';
+import { compact, get, omit } from 'lodash-es';
 import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import { isIndividualAccount } from '@/lib/collective';
-import type { Expense } from '@/lib/graphql/types/v2/graphql';
+import type {
+  AccountExpensesQuery,
+  AccountExpensesQueryVariables,
+  Currency,
+  Expense,
+} from '@/lib/graphql/types/v2/graphql';
 import { ExpenseType } from '@/lib/graphql/types/v2/graphql';
 
 import ExpenseDrawer from '@/components/expenses/ExpenseDrawer';
@@ -53,12 +58,16 @@ export function SubmittedGrants({ accountSlug }: DashboardSectionProps) {
     type: ExpenseType.GRANT,
   };
 
-  const { data, loading, error, refetch } = useQuery(accountExpensesQuery, {
-    variables,
-  });
+  const { data, loading, error, refetch } = useQuery<AccountExpensesQuery, Partial<AccountExpensesQueryVariables>>(
+    accountExpensesQuery,
+    {
+      variables,
+    },
+  );
 
   const filterMeta: FilterMeta = {
-    currency: data?.account?.currency,
+    // The query has no `account` field, this is always `undefined`
+    currency: get(data, 'account.currency') as Currency | undefined,
   };
 
   const pageRoute = `/dashboard/${accountSlug}/submitted-grants`;
@@ -67,7 +76,7 @@ export function SubmittedGrants({ accountSlug }: DashboardSectionProps) {
   const isIndividual = isIndividualAccount(account);
 
   const onViewDetailsClick = React.useCallback(
-    (grant: Expense) => {
+    (grant: Expense | null) => {
       router.push(
         {
           pathname: pageRoute,
@@ -93,7 +102,7 @@ export function SubmittedGrants({ accountSlug }: DashboardSectionProps) {
 
   const openGrantId = router.query.openGrantId ? Number(router.query.openGrantId) : null;
   const openGrant = React.useMemo(
-    () => data?.expenses?.nodes?.find(e => e.legacyId === openGrantId),
+    () => data?.expenses?.nodes?.find(e => e!.legacyId === openGrantId),
     [openGrantId, data?.expenses?.nodes],
   );
 
@@ -113,7 +122,7 @@ export function SubmittedGrants({ accountSlug }: DashboardSectionProps) {
         <Filterbar {...queryFilter} meta={filterMeta} />
 
         {error && <MessageBoxGraphqlError error={error} mb={2} />}
-        {!error && !loading && !data?.expenses?.nodes.length ? (
+        {!error && !loading && !data?.expenses?.nodes!.length ? (
           <EmptyResults
             entityType="GRANTS"
             onResetFilters={() => queryFilter.resetFilters({})}
@@ -137,14 +146,19 @@ export function SubmittedGrants({ accountSlug }: DashboardSectionProps) {
                 grantColumns.status,
                 grantColumns.actions,
               ])}
-              data={data?.expenses?.nodes || []}
+              // The columns are typed with the schema `Expense`, the query returns the fields they read
+              data={
+                (data?.expenses?.nodes || []) as (NonNullable<AccountExpensesQuery['expenses']['nodes']>[number] &
+                  Expense)[]
+              }
               loading={loading}
               mobileTableView
               compact
               onClickRow={onClickRow}
               getRowDataCy={row => `grant-${row.original.legacyId}`}
             />
-            <Pagination queryFilter={queryFilter} total={data?.expenses?.totalCount} />
+            {/* `Pagination` handles an `undefined` total while loading */}
+            <Pagination queryFilter={queryFilter} total={data?.expenses?.totalCount as number} />
           </React.Fragment>
         )}
       </div>

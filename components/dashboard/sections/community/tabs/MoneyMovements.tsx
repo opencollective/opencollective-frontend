@@ -6,7 +6,13 @@ import { z } from 'zod';
 import type { FiltersToVariables } from '@/lib/filters/filter-types';
 import { limit, offset } from '@/lib/filters/schemas';
 import { gql } from '@/lib/graphql/helpers';
-import type { CommunityAccountDetailQuery, TransactionsTableQueryVariables } from '@/lib/graphql/types/v2/graphql';
+import type {
+  AccountDetailMoneyMovementsMetadataQuery,
+  AccountDetailMoneyMovementsMetadataQueryVariables,
+  CommunityAccountDetailQuery,
+  TransactionsTableQuery,
+  TransactionsTableQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { TransactionKind, TransactionType } from '@/lib/graphql/types/v2/graphql';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 import { getDashboardRoute } from '@/lib/url-helpers';
@@ -60,7 +66,7 @@ const schema = z.object({
 
 type FilterValues = z.infer<typeof schema>;
 
-const toVariables: FiltersToVariables<FilterValues, TransactionsTableQueryVariables> = {
+const toVariables: Partial<FiltersToVariables<FilterValues, TransactionsTableQueryVariables>> = {
   date: commonToVariables.date,
   amount: commonToVariables.amount,
 };
@@ -146,7 +152,10 @@ export function MoneyMovements({
 }: MoneyMovementsProps) {
   const intl = useIntl();
   const { account: dashboardAccount } = React.useContext(DashboardContext);
-  const { data: metadata } = useQuery(accountDetailMoneyMovementsMetadataQuery, {
+  const { data: metadata } = useQuery<
+    AccountDetailMoneyMovementsMetadataQuery,
+    Partial<AccountDetailMoneyMovementsMetadataQueryVariables>
+  >(accountDetailMoneyMovementsMetadataQuery, {
     variables: { accountId: account?.id, hostSlug },
     skip: !account?.id || !hostSlug,
     fetchPolicy: 'cache-and-network',
@@ -200,17 +209,20 @@ export function MoneyMovements({
 
   // The account is a hosted account: show every transaction it is involved in,
   // on either side, rather than only the ones it originates (fromAccount).
-  const { data, error, loading, refetch } = useQuery(transactionsTableQuery, {
-    variables: {
-      account: [{ id: account?.id }],
-      hostAccount: { slug: hostSlug },
-      includeIncognitoTransactions: true,
-      includeChildrenTransactions: false,
-      ...queryFilter.variables,
+  const { data, error, loading, refetch } = useQuery<TransactionsTableQuery, Partial<TransactionsTableQueryVariables>>(
+    transactionsTableQuery,
+    {
+      variables: {
+        account: [{ id: account?.id }],
+        hostAccount: { slug: hostSlug },
+        includeIncognitoTransactions: true,
+        includeChildrenTransactions: false,
+        ...queryFilter.variables,
+      },
+      skip: !account || !hostSlug,
+      notifyOnNetworkStatusChange: true,
     },
-    skip: !account || !hostSlug,
-    notifyOnNetworkStatusChange: true,
-  });
+  );
 
   const transactions = data?.transactions;
 
@@ -232,7 +244,12 @@ export function MoneyMovements({
   // One total per preset (the metadata query aliases match the view ids); a
   // loaded `0` displays, `undefined` keeps the badge in its loading state.
   const viewsWithCount = React.useMemo(
-    () => views.map(view => ({ ...view, count: metadata?.[view.id]?.totalCount })),
+    () =>
+      views.map(view => ({
+        ...view,
+        // View ids are the aliases of the metadata query, which always returns `totalCount`
+        count: metadata?.[view.id as MoneyMovementsView]?.totalCount as number | undefined,
+      })),
     [views, metadata],
   );
 
@@ -250,7 +267,7 @@ export function MoneyMovements({
                   <Link
                     href={getDashboardRoute(
                       dashboardAccount,
-                      `pay-disbursements?sort%5Bfield%5D=CREATED_AT&sort%5Bdirection%5D=DESC&account=${account.slug}&status=PENDING&status=APPROVED&status=ON_HOLD&status=INCOMPLETE&status=ERROR`,
+                      `pay-disbursements?sort%5Bfield%5D=CREATED_AT&sort%5Bdirection%5D=DESC&account=${account!.slug}&status=PENDING&status=APPROVED&status=ON_HOLD&status=INCOMPLETE&status=ERROR`,
                     )}
                     className="text-blue-600 underline"
                   >
@@ -274,7 +291,8 @@ export function MoneyMovements({
       ) : (
         <React.Fragment>
           <TransactionsTable
-            transactions={transactions}
+            // The table reads the `TransactionsTable` query selection
+            transactions={transactions as React.ComponentProps<typeof TransactionsTable>['transactions']}
             loading={loading}
             nbPlaceholders={queryFilter.values.limit}
             queryFilter={queryFilter}

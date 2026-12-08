@@ -13,7 +13,9 @@ import { useModal } from '../../../ModalContext';
 import { AddFundsModalAccount, ExpenseFlowModal } from './common';
 import InternalTransferModal from './InternalTransferModal';
 
-export function useAccountActions<T extends DashboardAccountsQueryFieldsFragment>({ accounts = null } = {}) {
+export function useAccountActions<T extends DashboardAccountsQueryFieldsFragment>({
+  accounts = null,
+}: { accounts?: unknown[] | null } = {}) {
   const { LoggedInUser } = useLoggedInUser();
   const intl = useIntl();
   const router = useRouter();
@@ -25,7 +27,8 @@ export function useAccountActions<T extends DashboardAccountsQueryFieldsFragment
     }
     const isAccountantOnly = LoggedInUser?.isAccountantOnly(account);
     const isAllowedAddFunds =
-      Boolean(account.permissions?.addFunds?.allowed) && 'parent' in account ? account.parent.isHost : account.isHost;
+      // Projects and events (the accounts with a `parent` field) always have one
+      Boolean(account.permissions?.addFunds?.allowed) && 'parent' in account ? account.parent!.isHost : account.isHost;
 
     const dashboardBaseAccount = 'parent' in account && account.parent ? account.parent : account;
 
@@ -38,12 +41,13 @@ export function useAccountActions<T extends DashboardAccountsQueryFieldsFragment
         {
           key: 'transfer',
           label: intl.formatMessage({ defaultMessage: 'New internal transfer', id: 'v4unZI' }),
-          if: accounts?.length > 1 && !isPlatformAccount && !isAccountantOnly,
+          // Comparing a missing length is `false`
+          if: (accounts?.length as number) > 1 && !isPlatformAccount && !isAccountantOnly,
           onClick: () => {
             showModal(
               InternalTransferModal,
               {
-                parentAccount: 'parent' in account ? account.parent : account,
+                parentAccount: 'parent' in account ? account.parent! : account,
                 defaultFromAccount: account,
                 onCloseFocusRef,
               },

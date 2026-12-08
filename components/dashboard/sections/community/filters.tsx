@@ -27,13 +27,14 @@ export const missingInformationFilter: FilterConfig<z.infer<typeof MissingInform
         options={Object.values(MissingInformationField)
           // The US tax form options are only available to hosts with the Tax Forms feature
           .filter(value => !US_TAX_FORM_FIELDS.includes(value) || meta?.supportsTaxForm)
-          .map(value => ({ label: valueRenderer({ intl, value }), value }))
+          .map(value => ({ label: valueRenderer!({ intl, value }), value }))
           .sort(sortSelectOptions)}
         {...props}
       />
     ),
+    // All renderers pass `intl` and a selected value
     valueRenderer: ({ intl, value }) => {
-      return formatMissingInformation(intl, value);
+      return formatMissingInformation(intl!, value!);
     },
   },
 };

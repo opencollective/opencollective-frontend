@@ -9,6 +9,10 @@ import type { FilterComponentConfigs, FiltersToVariables, Views } from '../../..
 import type {
   Account,
   AccountHoverCardFieldsFragment,
+  AccountPaymentRequestsMetadataQuery,
+  AccountPaymentRequestsMetadataQueryVariables,
+  AccountPaymentRequestsQuery,
+  AccountPaymentRequestsQueryVariables,
   CommunityAccountDetailQuery,
   Expense,
   Host,
@@ -55,7 +59,7 @@ import {
   toVariables as commonToVariables,
 } from '../../expenses/filters';
 
-type HostExpensesQueryNode = NonNullable<HostDashboardExpensesQuery['expenses']['nodes']>[number];
+type HostExpensesQueryNode = NonNullable<NonNullable<HostDashboardExpensesQuery['expenses']['nodes']>[number]>;
 
 const columnHelper = createColumnHelper<HostExpensesQueryNode>();
 
@@ -233,7 +237,8 @@ function getExpenseColumns(
               <FormattedMoneyAmount amount={Math.abs(expense.amount)} currency={expense.currency} />
             </span>
             <span className="text-xs text-muted-foreground">
-              {i18nPayoutMethodType(intl, expense.payoutMethod?.type)}
+              {/* A missing type is labelled "Other" */}
+              {i18nPayoutMethodType(intl, expense.payoutMethod?.type as string)}
             </span>
           </div>
         );
@@ -395,7 +400,7 @@ type FilterMeta = CommonFilterMeta & {
   hideExpensesMetaStatuses: boolean;
 };
 
-const toVariables: FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta> = {
+const toVariables: Partial<FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta>> = {
   ...commonToVariables,
   kycStatus: expenseKYCStatusFilter.toVariables,
 };
@@ -478,17 +483,24 @@ export function PaymentRequests({ account, hostSlug, onOpenExpense }: PaymentReq
     fetchGrantHistory: false,
   };
 
-  const { data, error, loading, refetch } = useQuery(accountPaymentRequestsQuery, {
+  const { data, error, loading, refetch } = useQuery<
+    AccountPaymentRequestsQuery,
+    Partial<AccountPaymentRequestsQueryVariables>
+  >(accountPaymentRequestsQuery, {
+    // The filter variables are typed after the host expenses query, where `account` is nullable
     variables: {
       ...scopedVariables,
       ...queryFilter.variables,
-    },
+    } as Partial<AccountPaymentRequestsQueryVariables>,
     skip: !account?.id || !hostSlug,
     // Revalidate on mount so newly submitted expenses appear without a manual refresh
     fetchPolicy: 'cache-and-network',
   });
 
-  const { data: metaData, refetch: refetchMetadata } = useQuery(accountPaymentRequestsMetadataQuery, {
+  const { data: metaData, refetch: refetchMetadata } = useQuery<
+    AccountPaymentRequestsMetadataQuery,
+    AccountPaymentRequestsMetadataQueryVariables
+  >(accountPaymentRequestsMetadataQuery, {
     variables: scopedVariables,
     skip: !account?.id || !hostSlug,
     fetchPolicy: 'cache-and-network',
@@ -498,7 +510,9 @@ export function PaymentRequests({ account, hostSlug, onOpenExpense }: PaymentReq
     () =>
       views.map(view => ({
         ...view,
-        count: metaData?.[view.id]?.totalCount,
+        // View ids are the aliases of the metadata query, which always returns `totalCount`
+        count: metaData?.[view.id as 'all' | 'pending' | 'approved' | 'rejected' | 'paid']?.totalCount as
+          number | undefined,
       })),
     [views, metaData],
   );
@@ -508,7 +522,8 @@ export function PaymentRequests({ account, hostSlug, onOpenExpense }: PaymentReq
       void refetch();
       void refetchMetadata();
     },
-    host: data?.host,
+    // The query throws on a missing host, so it is never `null`
+    host: data?.host as NonNullable<Parameters<typeof useExpenseActions>[0]>['host'],
   });
 
   const expenseColumns = useMemo(() => getExpenseColumns(intl, data?.host), [data?.host, intl]);
@@ -529,7 +544,8 @@ export function PaymentRequests({ account, hostSlug, onOpenExpense }: PaymentReq
         <React.Fragment>
           <DataTable
             mobileTableView
-            data={data?.expenses?.nodes ?? []}
+            // Same expense fragments as the host expenses query, and nodes are database rows
+            data={(data?.expenses?.nodes ?? []) as HostExpensesQueryNode[]}
             columns={expenseColumns}
             onClickRow={row => onOpenExpense(row.original.legacyId)}
             getRowId={row => String(row.legacyId)}
@@ -538,7 +554,8 @@ export function PaymentRequests({ account, hostSlug, onOpenExpense }: PaymentReq
             getActions={getExpenseActions}
             nbPlaceholders={queryFilter.values.limit}
           />
-          <Pagination queryFilter={queryFilter} total={data?.expenses?.totalCount} />
+          {/* `Pagination` handles an `undefined` total while loading */}
+          <Pagination queryFilter={queryFilter} total={data?.expenses?.totalCount as number} />
         </React.Fragment>
       )}
     </div>

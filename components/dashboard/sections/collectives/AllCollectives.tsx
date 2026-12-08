@@ -9,8 +9,9 @@ import { CollectiveType } from '../../../../lib/constants/collectives';
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../../lib/filters/filter-types';
 import { integer, isMulti } from '../../../../lib/filters/schemas';
 import type {
+  AllCollectivesQuery,
+  AllCollectivesQueryVariables,
   HostedCollectiveFieldsFragment,
-  HostedCollectivesQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { HostFeeStructure } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
@@ -19,6 +20,7 @@ import formatCollectiveType from '../../../../lib/i18n/collective-type';
 import { Drawer } from '../../../Drawer';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { DataTable } from '../../../table/DataTable';
+import type { ColumnDef, TableMeta } from '../../../table/tableFeatures';
 import DashboardHeader from '../../DashboardHeader';
 import { EmptyResults } from '../../EmptyResults';
 import { consolidatedBalanceFilter } from '../../filters/BalanceFilter';
@@ -32,7 +34,6 @@ import { buildSortFilter } from '../../filters/SortFilter';
 import type { DashboardSectionProps } from '../../types';
 
 import CollectiveDetails from './CollectiveDetails';
-import type { HostedCollectivesDataTableMeta } from './common';
 import { cols } from './common';
 import { allCollectivesQuery } from './queries';
 
@@ -64,7 +65,7 @@ const schema = z.object({
   host: z.string().optional(),
 });
 
-const toVariables: FiltersToVariables<z.infer<typeof schema>, HostedCollectivesQueryVariables> = {
+const toVariables: Partial<FiltersToVariables<z.infer<typeof schema>, AllCollectivesQueryVariables>> = {
   status: collectiveStatusFilter.toVariables,
   consolidatedBalance: consolidatedBalanceFilter.toVariables,
   host: hostsFilter.toVariables,
@@ -86,7 +87,8 @@ const filters: FilterComponentConfigs<z.infer<typeof schema>> = {
       );
       return <ComboSelectFilter options={options} isMulti {...props} />;
     },
-    valueRenderer: ({ value, intl }) => formatCollectiveType(intl, value),
+    // All renderers pass `intl` and a selected value
+    valueRenderer: ({ value, intl }) => formatCollectiveType(intl!, value!),
   },
   status: collectiveStatusFilter.filter,
   host: hostsFilter.filter,
@@ -97,11 +99,12 @@ const AllCollectives = ({ subpath }: Omit<DashboardSectionProps, 'accountSlug'>)
   const intl = useIntl();
   const router = useRouter();
   const [showCollectiveOverview, setShowCollectiveOverview] = React.useState<
-    HostedCollectiveFieldsFragment | undefined | string
-  >(subpath[0]);
+    HostedCollectiveFieldsFragment | undefined | string | null
+    // `pages/dashboard` always passes an array
+  >(subpath![0]);
   const query = useMemo(() => omit(router.query, ['slug', 'section', 'subpath']), [router.query]);
 
-  const pushSubpath = subpath => {
+  const pushSubpath = (subpath: string | undefined) => {
     router.push(
       {
         pathname: compact([router.pathname, router.query.slug, router.query.section, subpath]).join('/'),
@@ -121,20 +124,23 @@ const AllCollectives = ({ subpath }: Omit<DashboardSectionProps, 'accountSlug'>)
     meta: { currency: 'USD' },
   });
 
-  const { data, error, loading, refetch } = useQuery(allCollectivesQuery, {
-    variables: queryFilter.variables,
+  const { data, error, loading, refetch } = useQuery<AllCollectivesQuery, Partial<AllCollectivesQueryVariables>>(
+    allCollectivesQuery,
+    {
+      variables: queryFilter.variables,
 
-    fetchPolicy: 'cache-and-network',
-    skip: isEmpty(query),
-  });
+      fetchPolicy: 'cache-and-network',
+      skip: isEmpty(query),
+    },
+  );
 
   useEffect(() => {
-    if (subpath[0] !== ((showCollectiveOverview as HostedCollectiveFieldsFragment)?.id || showCollectiveOverview)) {
-      handleDrawer(subpath[0]);
+    if (subpath![0] !== ((showCollectiveOverview as HostedCollectiveFieldsFragment)?.id || showCollectiveOverview)) {
+      handleDrawer(subpath![0]);
     }
-  }, [subpath[0]]);
+  }, [subpath![0]]);
 
-  const handleDrawer = (collective: HostedCollectiveFieldsFragment | string | undefined) => {
+  const handleDrawer = (collective: HostedCollectiveFieldsFragment | string | null | undefined) => {
     if (collective) {
       pushSubpath(typeof collective === 'string' ? collective : collective.id);
     } else {
@@ -148,13 +154,13 @@ const AllCollectives = ({ subpath }: Omit<DashboardSectionProps, 'accountSlug'>)
   };
 
   const hostedAccounts = data?.accounts;
-  const onClickRow = row => handleDrawer(row.original);
+  const onClickRow = (row: { original: HostedCollectiveFieldsFragment }) => handleDrawer(row.original);
   return (
     <div className="flex flex-col gap-4">
       <DashboardHeader title={<FormattedMessage defaultMessage="All Collectives" id="uQguR/" />} />
       <Filterbar {...queryFilter} />
       {error && <MessageBoxGraphqlError error={error} mb={2} />}
-      {!error && !loading && !hostedAccounts?.nodes.length && !isEmpty(query) ? (
+      {!error && !loading && !hostedAccounts?.nodes!.length && !isEmpty(query) ? (
         <EmptyResults
           hasFilters={queryFilter.hasFilters}
           entityType="COLLECTIVES"
@@ -165,8 +171,18 @@ const AllCollectives = ({ subpath }: Omit<DashboardSectionProps, 'accountSlug'>)
           <DataTable
             data-cy="transactions-table"
             innerClassName="text-muted-foreground"
-            columns={compact([cols.collective, cols.host, cols.team, cols.consolidatedBalance, cols.hostedSince])}
-            data={hostedAccounts?.nodes || []}
+            // `cols` is also used by the child accounts tables, so it is declared for any row
+            columns={
+              compact([
+                cols.collective,
+                cols.host,
+                cols.team,
+                cols.consolidatedBalance,
+                cols.hostedSince,
+              ]) as ColumnDef<HostedCollectiveFieldsFragment>[]
+            }
+            // Collection nodes are database rows (never `null`) with the `HostedCollectiveFields` fragment
+            data={(hostedAccounts?.nodes || []) as HostedCollectiveFieldsFragment[]}
             loading={loading}
             mobileTableView
             compact
@@ -175,14 +191,16 @@ const AllCollectives = ({ subpath }: Omit<DashboardSectionProps, 'accountSlug'>)
                 intl,
                 onClickRow,
                 onEdit: handleEdit,
-                host: data?.host,
+                // `AllCollectives` has no `host`, none of the columns used here needs it
+                host: undefined,
                 openCollectiveDetails: handleDrawer,
-              } as HostedCollectivesDataTableMeta
+              } as TableMeta<HostedCollectiveFieldsFragment>
             }
             onClickRow={onClickRow}
             getRowDataCy={row => `collective-${row.original.slug}`}
           />
-          <Pagination queryFilter={queryFilter} total={hostedAccounts?.totalCount} />
+          {/* `Pagination` handles an `undefined` total while loading */}
+          <Pagination queryFilter={queryFilter} total={hostedAccounts?.totalCount as number} />
         </React.Fragment>
       )}
 

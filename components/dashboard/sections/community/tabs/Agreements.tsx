@@ -4,7 +4,14 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '@/lib/errors';
 import { gql } from '@/lib/graphql/helpers';
-import type { Agreement } from '@/lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  AccountDetailAgreementsQuery,
+  AccountDetailAgreementsQueryVariables,
+  AccountDetailDeleteAgreementMutation,
+  AccountDetailDeleteAgreementMutationVariables,
+  Agreement,
+} from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 
 import { useAgreementActions } from '@/components/agreements/actions';
@@ -50,7 +57,7 @@ const deleteAgreementMutation = gql`
 `;
 
 type AgreementsProps = {
-  account?: AccountDetailData;
+  account?: AccountDetailData | null;
   hostSlug: string;
 };
 
@@ -63,15 +70,28 @@ export function Agreements({ account, hostSlug }: AgreementsProps) {
   const [isEditing, setIsEditing] = React.useState(false);
   const [filePreview, setFilePreview] = React.useState<Agreement | null>(null);
   const [agreementToDelete, setAgreementToDelete] = React.useState<Agreement | null>(null);
-  const [deleteAgreement] = useMutation(deleteAgreementMutation);
+  const [deleteAgreement] = useMutation<
+    AccountDetailDeleteAgreementMutation,
+    AccountDetailDeleteAgreementMutationVariables
+  >(deleteAgreementMutation);
 
-  const { data, error, loading, variables, refetch } = useQuery(accountDetailAgreementsQuery, {
+  const { data, error, loading, variables, refetch } = useQuery<
+    AccountDetailAgreementsQuery,
+    AccountDetailAgreementsQueryVariables
+  >(accountDetailAgreementsQuery, {
     variables: { hostSlug, account: account?.slug ? [{ slug: account.slug }] : [], limit: NB_AGREEMENTS, offset: 0 },
     skip: !account?.slug,
     fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
   });
 
-  const canEdit = Boolean(LoggedInUser && !LoggedInUser.isAccountantOnly(data?.host));
+  const canEdit = Boolean(
+    // The check also reads `type`, which is not selected: it only matters for events, projects and
+    // platform accounts, and a host is none of those
+    LoggedInUser &&
+    !LoggedInUser.isAccountantOnly(
+      data?.host as NonNullable<AccountDetailAgreementsQuery['host']> & Pick<Account, 'type'>,
+    ),
+  );
 
   const handleEdit = React.useCallback((agreement: Agreement) => {
     setAgreementInDrawer(agreement);
@@ -94,7 +114,8 @@ export function Agreements({ account, hostSlug }: AgreementsProps) {
         <MessageBoxGraphqlError error={error} />
       ) : (
         <AgreementsTable
-          agreements={agreements}
+          // The table handles missing data while loading, and reads fields selected here
+          agreements={agreements as React.ComponentProps<typeof AgreementsTable>['agreements']}
           loading={loading}
           nbPlaceholders={NB_PLACEHOLDERS}
           onFilePreview={setFilePreview}
@@ -111,7 +132,8 @@ export function Agreements({ account, hostSlug }: AgreementsProps) {
         open={drawerOpen}
         agreement={agreementInDrawer}
         canEdit={canEdit}
-        hostLegacyId={data?.host?.legacyId}
+        // The drawer is only opened from the loaded list
+        hostLegacyId={data?.host?.legacyId as number}
         isEditing={isEditing}
         getActions={getActions}
         onClose={() => {
@@ -159,7 +181,8 @@ export function Agreements({ account, hostSlug }: AgreementsProps) {
           type="delete"
           onConfirm={async () => {
             try {
-              await deleteAgreement({ variables: { id: agreementToDelete.id } });
+              // Listed agreements have an id
+              await deleteAgreement({ variables: { id: agreementToDelete.id! } });
               toast({
                 variant: 'success',
                 message: <FormattedMessage defaultMessage="Agreement deleted successfully" id="RJt89q" />,

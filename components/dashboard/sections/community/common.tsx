@@ -77,7 +77,7 @@ export const getCollectiveTypeIcon = (
 };
 
 type TaxFormBadgeProps = {
-  taxForms: CommunityAccountDetailQuery['host']['hostedLegalDocuments'];
+  taxForms?: NonNullable<CommunityAccountDetailQuery['host']>['hostedLegalDocuments'];
   host?: CommunityAccountDetailQuery['host'];
   onClick?: () => void;
 };
@@ -140,7 +140,7 @@ export function TaxFormBadge({ taxForms, onClick }: TaxFormBadgeProps) {
 }
 
 type TaxableCountryProps = {
-  accountType: AccountType;
+  accountType?: AccountType;
   taxableCountry?: string | null;
   isUSEntity?: boolean | null;
   isLoading?: boolean;
@@ -377,8 +377,10 @@ export const getCountForView = <TView extends { filter?: { kind?: TransactionKin
   return { ...view, count };
 };
 
-type CommunityAccount =
-  PeopleHostDashboardQuery['community']['nodes'][number] | DashboardVendorsQuery['community']['nodes'][number];
+type CommunityAccount = NonNullable<
+  | NonNullable<NonNullable<PeopleHostDashboardQuery['community']>['nodes']>[number]
+  | NonNullable<NonNullable<DashboardVendorsQuery['community']>['nodes']>[number]
+>;
 
 export function usePersonActions(opts: UsePersonActionsOptions) {
   const intl = useIntl();
@@ -388,7 +390,7 @@ export function usePersonActions(opts: UsePersonActionsOptions) {
 
   return useCallback<GetActions<CommunityAccount>>(
     contributor => {
-      const actions: ReturnType<GetActions<CommunityAccount>> = {
+      const actions: Required<ReturnType<GetActions<CommunityAccount>>> = {
         primary: [],
         secondary: [],
       };
@@ -483,7 +485,8 @@ export function usePersonActions(opts: UsePersonActionsOptions) {
             }),
             Icon: Pencil,
             onClick: () => {
-              opts.editVendor(contributor as unknown as VendorFieldsFragment);
+              // Checked above, `opts` is not reassigned
+              opts.editVendor!(contributor as unknown as VendorFieldsFragment);
             },
           });
         }
@@ -501,7 +504,7 @@ export function usePersonActions(opts: UsePersonActionsOptions) {
                 }),
             Icon: Archive, // Replace with Unarchive icon if available
             onClick: () => {
-              opts.archiveVendor(contributor as unknown as VendorFieldsFragment);
+              opts.archiveVendor!(contributor as unknown as VendorFieldsFragment);
             },
           });
         }

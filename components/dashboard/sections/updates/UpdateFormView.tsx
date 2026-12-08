@@ -1,7 +1,15 @@
 import React from 'react';
-import { gql, useLazyQuery, useMutation, useQuery } from '@apollo/client';
+import { gql, type MutationFunction, useLazyQuery, useMutation, useQuery } from '@apollo/client';
 import dayjs from 'dayjs';
-import { Field, Form, Formik } from 'formik';
+import {
+  Field,
+  type FieldInputProps,
+  type FieldMetaProps,
+  Form,
+  Formik,
+  type FormikHelpers,
+  type FormikProps,
+} from 'formik';
 import { compact, isEmpty, pick, toString } from 'lodash-es';
 import { ArrowLeft, BookCheck, BookDashed } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -15,6 +23,22 @@ import { formatFormErrorMessage, requireFields } from '../../../../lib/form-util
 import { LOCAL_STORAGE_KEYS } from '../../../../lib/local-storage';
 import { getDashboardRoute } from '../../../../lib/url-helpers';
 import { cn, formatDate } from '../../../../lib/utils';
+import type {
+  AccountReferenceInput,
+  DashboardCreateUpdateMutation,
+  DashboardCreateUpdateMutationVariables,
+  DashboardEditUpdateMutation,
+  DashboardEditUpdateMutationVariables,
+  DashboardPublishUpdateMutation,
+  DashboardPublishUpdateMutationVariables,
+  DashboardUnpublishUpdateMutation,
+  DashboardUnpublishUpdateMutationVariables,
+  UpdateAudience,
+  UpdateDashboardAudienceQuery,
+  UpdateDashboardAudienceQueryVariables,
+  UpdateViewQuery,
+  UpdateViewQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import Link from '../../../Link';
 import { useModal } from '../../../ModalContext';
@@ -102,14 +126,23 @@ const updateAudienceQuery = gql`
   }
 `;
 
-const FormBody = ({ update, accountSlug }) => {
+type DashboardUpdate = NonNullable<UpdateViewQuery['update']>;
+
+type UpdateFormValues = Partial<
+  Pick<DashboardUpdate, 'id' | 'title' | 'html' | 'isPrivate' | 'makePublicOn' | 'isChangelog'>
+> & {
+  notificationAudience?: UpdateAudience | UPDATE_NOTIFICATION_AUDIENCE | null;
+  account?: AccountReferenceInput;
+};
+
+const FormBody = ({ update, accountSlug }: { update: UpdateViewQuery['update']; accountSlug: string }) => {
   const formPersister = React.useMemo(
     () => new FormPersister(`${LOCAL_STORAGE_KEYS.UPDATES_FORM_STATE}-${update?.id || 'newDraft'}-${accountSlug}`),
     [accountSlug, update],
   );
   const isEditing = !!update?.id;
   const isDraft = !update?.publishedAt;
-  const initialValues = React.useMemo(
+  const initialValues = React.useMemo<UpdateFormValues>(
     () =>
       pick(
         update || formPersister.loadValues() || CREATE_UPDATE_DEFAULT_VALUES,
@@ -131,11 +164,24 @@ const FormBody = ({ update, accountSlug }) => {
   const { account } = React.useContext(DashboardContext);
   const [uploading, setUploading] = React.useState(false);
 
-  const [createUpdate] = useMutation(createUpdateMutation);
-  const [editUpdate] = useMutation(editUpdateMutation, { variables: { id: update?.id } });
-  const [unpublishUpdate] = useMutation(unpublishUpdateMutation);
-  const [publishUpdate] = useMutation(publishUpdateMutation);
-  const [getAudienceData, { loading: audienceLoading }] = useLazyQuery(updateAudienceQuery);
+  const [createUpdate] = useMutation<DashboardCreateUpdateMutation, DashboardCreateUpdateMutationVariables>(
+    createUpdateMutation,
+  );
+  // The `id` variable is not declared by the mutation, the API ignores it
+  const [editUpdate] = useMutation<DashboardEditUpdateMutation, DashboardEditUpdateMutationVariables & { id?: string }>(
+    editUpdateMutation,
+    { variables: { id: update?.id } as DashboardEditUpdateMutationVariables & { id?: string } },
+  );
+  const [unpublishUpdate] = useMutation<DashboardUnpublishUpdateMutation, DashboardUnpublishUpdateMutationVariables>(
+    unpublishUpdateMutation,
+  );
+  const [publishUpdate] = useMutation<DashboardPublishUpdateMutation, DashboardPublishUpdateMutationVariables>(
+    publishUpdateMutation,
+  );
+  const [getAudienceData, { loading: audienceLoading }] = useLazyQuery<
+    UpdateDashboardAudienceQuery,
+    UpdateDashboardAudienceQueryVariables
+  >(updateAudienceQuery);
 
   const refetchQueries = React.useMemo(
     () =>
@@ -149,14 +195,23 @@ const FormBody = ({ update, accountSlug }) => {
     [account, update],
   );
 
-  const handleSubmit = async (values, formik, redirect = true) => {
-    const action = isEditing ? editUpdate : createUpdate;
+  const handleSubmit = async (
+    values: UpdateFormValues,
+    formik: FormikHelpers<UpdateFormValues> | null,
+    redirect = true,
+  ): Promise<string | undefined> => {
+    // Both mutations take an `update` variable and return the Update under their own name
+    const action = (isEditing ? editUpdate : createUpdate) as MutationFunction<
+      Partial<DashboardCreateUpdateMutation & DashboardEditUpdateMutation>,
+      DashboardCreateUpdateMutationVariables | DashboardEditUpdateMutationVariables
+    >;
     if (!isEditing) {
       values.account = { id: account.id };
     }
     try {
       const response = await action({
-        variables: { update: values },
+        // The form requires `title` and `html`, `id` is set when editing and `account` when creating
+        variables: { update: values } as DashboardCreateUpdateMutationVariables | DashboardEditUpdateMutationVariables,
         refetchQueries,
       });
       toast({
@@ -168,7 +223,8 @@ const FormBody = ({ update, accountSlug }) => {
         ),
       });
       formPersister.clearValues();
-      const id = response.data.createUpdate?.id || response.data.editUpdate?.id;
+      // Apollo rejects on errors, so a resolved mutation has data
+      const id = response.data!.createUpdate?.id || response.data!.editUpdate?.id;
       if (redirect === true) {
         router.push(getDashboardRoute(account, `updates/${id}`));
       } else {
@@ -182,16 +238,19 @@ const FormBody = ({ update, accountSlug }) => {
     }
   };
 
-  const handlePublish = async formik => {
+  const handlePublish = async (formik: FormikProps<UpdateFormValues>) => {
     const values = formik.values;
-    let id;
+    // `UPDATE_NOTIFICATION_AUDIENCE` and the generated enum have the same values
+    const notificationAudience = values.notificationAudience as UpdateAudience;
+    let id: string | undefined;
     try {
       id = await handleSubmit(values, null, false);
     } catch {
       return; // The error is already displayed in a toast by `handleSubmit`
     }
 
-    const { data } = await getAudienceData({ variables: { id, audience: values.notificationAudience } });
+    // `handleSubmit` either throws or returns the saved update's id
+    const { data } = await getAudienceData({ variables: { id: id!, audience: notificationAudience } });
     const audienceStats = data?.update?.audienceStats;
     showConfirmationModal({
       title: intl.formatMessage({
@@ -203,7 +262,7 @@ const FormBody = ({ update, accountSlug }) => {
       onConfirm: async () => {
         try {
           await publishUpdate({
-            variables: { notificationAudience: values.notificationAudience, id },
+            variables: { notificationAudience, id: id! },
             refetchQueries,
           });
           toast({
@@ -235,7 +294,8 @@ const FormBody = ({ update, accountSlug }) => {
       }),
       onConfirm: async () => {
         try {
-          await unpublishUpdate({ variables: { id: update.id }, refetchQueries });
+          // Only offered for published updates
+          await unpublishUpdate({ variables: { id: update!.id }, refetchQueries });
           toast({
             variant: 'success',
             message: <FormattedMessage defaultMessage="Update was unpublished" id="update.unpublished" />,
@@ -248,8 +308,10 @@ const FormBody = ({ update, accountSlug }) => {
     });
 
   const handleStatePersistence = React.useMemo(
-    () => values => {
-      const hasChanged = Object.keys(values).some(key => values[key] !== initialValues[key]);
+    () => (values: UpdateFormValues) => {
+      const hasChanged = (Object.keys(values) as (keyof UpdateFormValues)[]).some(
+        key => values[key] !== initialValues[key],
+      );
       if (hasChanged) {
         formPersister.saveValues(values);
       }
@@ -262,8 +324,9 @@ const FormBody = ({ update, accountSlug }) => {
   return (
     <Formik initialValues={initialValues} onSubmit={handleSubmit} validate={handleStatePersistence}>
       {formik => {
-        let audienceOptions = account.isHost
-          ? Object.keys(UPDATE_NOTIFICATION_AUDIENCE)
+        let audienceOptions: UPDATE_NOTIFICATION_AUDIENCE[] = account.isHost
+          ? // The enum's keys are its values
+            (Object.keys(UPDATE_NOTIFICATION_AUDIENCE) as UPDATE_NOTIFICATION_AUDIENCE[])
           : [UPDATE_NOTIFICATION_AUDIENCE.FINANCIAL_CONTRIBUTORS, UPDATE_NOTIFICATION_AUDIENCE.NO_ONE];
         if (formik.values.isPrivate) {
           audienceOptions = audienceOptions.filter(audience => audience !== UPDATE_NOTIFICATION_AUDIENCE.NO_ONE);
@@ -280,7 +343,13 @@ const FormBody = ({ update, accountSlug }) => {
                   {({ field }) => <Input {...field} data-cy="update-title" className="grow" maxLength={255} />}
                 </StyledInputFormikField>
                 <Field name="html">
-                  {({ field, meta }) => (
+                  {({
+                    field,
+                    meta,
+                  }: {
+                    field: FieldInputProps<string> & { id?: string };
+                    meta: FieldMetaProps<string>;
+                  }) => (
                     <div>
                       <label htmlFor={field.id} className="mb-2 flex font-bold">
                         <FormattedMessage id="Update.Body" defaultMessage="Body" />
@@ -495,12 +564,13 @@ const FormBody = ({ update, accountSlug }) => {
   );
 };
 
-const UpdateFormView = ({ updateId, accountSlug }) => {
+const UpdateFormView = ({ updateId, accountSlug }: { updateId?: string | null; accountSlug: string }) => {
   const isEditing = !!updateId;
   const { account } = React.useContext(DashboardContext);
-  const { data, loading } = useQuery(updatesViewQuery, {
+  const { data, loading } = useQuery<UpdateViewQuery, UpdateViewQueryVariables>(updatesViewQuery, {
     variables: {
-      id: updateId,
+      // Skipped when there is no `updateId`
+      id: updateId!,
     },
 
     skip: !isEditing,

@@ -14,8 +14,23 @@ import { P, Span } from '../../../Text';
 import { Button } from '../../../ui/Button';
 
 import ActivitySwitch from './ActivitySwitch';
+import type { NotificationsAccount } from './types';
 
-const CollectiveSettings = ({ account, advancedSettings, big = undefined, roleLabel = undefined, ...boxProps }) => {
+type CollectiveSettingsProps = {
+  account: NotificationsAccount;
+  advancedSettings?: boolean;
+  big?: boolean;
+  roleLabel?: React.ReactNode;
+  mt?: number;
+};
+
+const CollectiveSettings = ({
+  account,
+  advancedSettings,
+  big = undefined,
+  roleLabel = undefined,
+  ...boxProps
+}: CollectiveSettingsProps) => {
   const intl = useIntl();
   const [displayAdvancedSettings, setDisplayAdvancedSettings] = React.useState(false);
 
@@ -48,7 +63,7 @@ const CollectiveSettings = ({ account, advancedSettings, big = undefined, roleLa
                 <Avatar collective={account} radius={16} mr="6px" />
                 {account.name}
               </StyledTag>
-              {account.host && (
+              {'host' in account && account.host && (
                 <Box>
                   ({account.host.totalHostedCollectives}{' '}
                   <FormattedMessage
@@ -99,7 +114,7 @@ const CollectiveSettings = ({ account, advancedSettings, big = undefined, roleLa
       {big && displayAdvancedSettings && <StyledHr width="100%" my={3} />}
       {advancedSettings &&
         displayAdvancedSettings &&
-        Object.keys(ActivityClasses).map(activity => (
+        (Object.keys(ActivityClasses) as (keyof typeof ActivityClasses)[]).map(activity => (
           <Box key={activity}>
             <Flex mt={3} alignItems="center" justifyContent="space-between">
               <P fontSize="14px" fontWeight="500" lineHeight="20px">

@@ -56,7 +56,8 @@ export const cols: Record<string, ColumnDef<DashboardAccountsQueryFieldsFragment
     header: () => <FormattedMessage id="Balance" defaultMessage="Balance" />,
     cell: ({ row }) => {
       const account = row.original;
-      const balance = account.stats.balance;
+      // The API always returns the stats of an account
+      const balance = account.stats!.balance;
       return (
         <div className="font-medium text-foreground">
           <FormattedMoneyAmount amount={balance.valueInCents} currency={balance.currency} showCurrencyCode={false} />
@@ -82,7 +83,7 @@ export function AddFundsModalAccount({
   return <AddFundsModal onClose={() => setOpen(false)} host={host} collective={collective} />;
 }
 
-export function ExpenseFlowModal({ collective, open, setOpen }) {
+export function ExpenseFlowModal({ collective, open, setOpen }: { collective: { slug: string } } & BaseModalProps) {
   if (!open) {
     return null;
   }

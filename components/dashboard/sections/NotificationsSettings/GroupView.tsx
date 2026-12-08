@@ -9,12 +9,23 @@ import { P } from '../../../Text';
 import { Button } from '../../../ui/Button';
 
 import CollectiveSettings from './CollectiveSettings';
+import type { NotificationsAccount } from './types';
 
 const CollectiveContainer = styled(Flex)`
   border: 1px solid rgba(50, 51, 52, 0.1);
 `;
 
-const GroupView = ({ accounts, title, advancedSettings, roleLabel }) => {
+const GroupView = ({
+  accounts,
+  title,
+  advancedSettings,
+  roleLabel,
+}: {
+  accounts: NotificationsAccount[];
+  title: React.ReactNode;
+  advancedSettings: boolean;
+  roleLabel: React.ReactNode;
+}) => {
   const router = useRouter();
   // Return user to parent /dashboard/user/notifications page by removing the group name from the end of the URL
   const handleBack = () => router.push(`/${router.asPath.split('/').slice(1, 4).join('/')}`);
