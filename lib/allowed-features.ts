@@ -55,7 +55,7 @@ export const FEATURES = {
  * 2020-11-19: deprecating: please use collective.features from now on! add it to your
  * page's GraphQL query if needed.
  */
-const FEATURE_FLAGS = {
+const FEATURE_FLAGS: Record<string, string> = {
   // note: need to add collective.features to expenses query for PayExpenseModal
   [FEATURES.PAYPAL_PAYOUTS]: 'settings.features.paypalPayouts',
   [FEATURES.PAYPAL_DONATIONS]: 'settings.features.paypalDonations',
@@ -69,7 +69,17 @@ const FEATURE_FLAGS = {
   [FEATURES.RECURRING_EXPENSES]: 'settings.features.recurringExpenses',
 };
 
-export const getFeatureStatus = (collective, feature) => {
+type AccountWithFeatures =
+  | {
+      features?: Record<string, string | null | undefined> | null;
+      slug?: unknown;
+      platformSubscription?: unknown;
+      settings?: unknown;
+    }
+  | null
+  | undefined;
+
+export const getFeatureStatus = (collective: AccountWithFeatures, feature: string) => {
   if (!collective || !collective.features) {
     return 'UNSUPPORTED';
   } else {
@@ -80,14 +90,14 @@ export const getFeatureStatus = (collective, feature) => {
 /**
  * Returns true if the given feature is supported for collective (even if disabled)
  */
-export const isFeatureSupported = (collective, feature) => {
+export const isFeatureSupported = (collective: AccountWithFeatures, feature: string) => {
   return getFeatureStatus(collective, feature) !== 'UNSUPPORTED';
 };
 
 /**
  * Returns true if the feature is either active or available for collective
  */
-export const isFeatureEnabled = (collective, feature) => {
+export const isFeatureEnabled = (collective: AccountWithFeatures, feature: string) => {
   const featureStatus = getFeatureStatus(collective, feature);
   return featureStatus === 'ACTIVE' || featureStatus === 'AVAILABLE';
 };
@@ -95,9 +105,10 @@ export const isFeatureEnabled = (collective, feature) => {
 /**
  * Returns true if the feature is DISABLED and the account is using a new plan
  */
-export const requiresUpgrade = (collective, feature) => {
+export const requiresUpgrade = (collective: AccountWithFeatures, feature: string) => {
   const featureStatus = getFeatureStatus(collective, feature);
-  return featureStatus === 'DISABLED' && Boolean(collective.platformSubscription);
+  // A 'DISABLED' status can only come from `collective.features`, so the account is set
+  return featureStatus === 'DISABLED' && Boolean(collective!.platformSubscription);
 };
 
 /**
@@ -105,7 +116,7 @@ export const requiresUpgrade = (collective, feature) => {
  * @deprecated Features flag should be checked using `account.features` explicitly, which this helper partially do,
  * but it also checks feature flags in settings. Prefer using `isFeatureEnabled` directly.
  */
-const hasFeature = (collective, feature) => {
+const hasFeature = (collective: AccountWithFeatures, feature: string) => {
   if (!collective) {
     return false;
   }

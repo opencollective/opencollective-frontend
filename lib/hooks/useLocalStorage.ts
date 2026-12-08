@@ -9,7 +9,7 @@ export default function useLocalStorage<T>(key: string, defaultValue?: T) {
     if (jsonValue !== null) {
       return JSON.parse(jsonValue) as T;
     } else {
-      return defaultValue;
+      return defaultValue as T; // `T` includes `undefined` when there's no default
     }
   }, [key]);
 

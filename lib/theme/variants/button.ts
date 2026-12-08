@@ -98,6 +98,16 @@ const generateButtonVariant = ({
   focusBorderColor = undefined,
   disabledColor,
   disabledTextColor = baseTextColor,
+}: {
+  baseColor: string;
+  baseGradientColor?: string;
+  baseTextColor?: string;
+  hoverColor: string;
+  hoverGradientColor?: string;
+  activeColor: string;
+  focusBorderColor?: string;
+  disabledColor: string;
+  disabledTextColor?: string;
 }) => {
   const variantStyles = {
     background: getTopToBottomGradient(baseColor, baseGradientColor),
@@ -196,7 +206,15 @@ const generateSecondaryButtonVariantBase = ({
 /**
  * Generate buttons styles based on the colors defined in https://www.figma.com/file/1jyGC3MjtqI7uUsGf1447P/%5BDS%5D-01-Colors?node-id=1354%3A2
  */
-export const getButtonStyles = ({ colors }): Record<ButtonStyle, Record<string, any>> => {
+type ButtonThemeColors = Record<'black' | 'green' | 'primary' | 'purple' | 'red' | 'yellow', Record<number, string>> & {
+  white: { full: string };
+};
+
+export const getButtonStyles = ({
+  colors,
+}: {
+  colors: ButtonThemeColors;
+}): Record<ButtonStyle, Record<string, any>> => {
   // Secondary buttons use the theme surface as background, to adapt to dark mode
   const generateSecondaryButtonVariant = (params: Parameters<typeof generateSecondaryButtonVariantBase>[0]) =>
     generateSecondaryButtonVariantBase({ backgroundColor: colors.white.full, ...params });

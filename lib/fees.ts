@@ -17,7 +17,19 @@ const PAYMENT_TYPES_WITHOUT_FEES = new Set([PAYMENT_METHOD_TYPE.PREPAID, PAYMENT
  *    - isExact: Will be true if there's no doubt about the result, false if it's not precise.
  *    - aboutURL: An URL to an help page to get more info about the fees for this payment method.
  */
-const getPaymentMethodFees = (paymentMethod, amount: number, collectiveCurrency: string) => {
+type PaymentMethodForFees = {
+  type?: string | null;
+  service?: string | null;
+  balance?: { currency?: string | null } | null;
+  data?: unknown;
+  sourcePaymentMethod?: PaymentMethodForFees | null;
+};
+
+const getPaymentMethodFees = (
+  paymentMethod: PaymentMethodForFees | null | undefined,
+  amount: number,
+  collectiveCurrency: string,
+) => {
   const defaultFee = { fee: 0, feePercent: 0, isExact: false };
   if (!paymentMethod) {
     return defaultFee;
@@ -31,7 +43,7 @@ const getPaymentMethodFees = (paymentMethod, amount: number, collectiveCurrency:
     if (currency === 'EUR') {
       stripeFeePercent = 0.014;
     } else if (!currency) {
-      const country = get(sourcePm, 'data.country');
+      const country = get(sourcePm, 'data.country') as string | undefined; // ISO code of the card
       if (country && isMemberOfTheEuropeanUnion(country)) {
         stripeFeePercent = 0.014;
       }
@@ -46,7 +58,7 @@ const getPaymentMethodFees = (paymentMethod, amount: number, collectiveCurrency:
       // Can only be sure of the fee if we have the currency of the card and no currency conversion
       isExact: currency === collectiveCurrency,
     };
-  } else if (PAYMENT_TYPES_WITHOUT_FEES.has(sourcePm.type)) {
+  } else if (PAYMENT_TYPES_WITHOUT_FEES.has(sourcePm.type!)) {
     return { ...defaultFee, isExact: true };
   } else if (sourcePm.service === PAYMENT_METHOD_SERVICE.PAYPAL) {
     // Paypal fee depends on the country of the account, and we can't possibly

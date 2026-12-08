@@ -113,9 +113,7 @@ function useExportRequest({
       setHasFailed(true);
       stopPolling();
     } else if (data?.exportRequest) {
-      const { status } = data.exportRequest;
-      // Type assertion needed until GraphQL types are regenerated
-      const willRetry = (data.exportRequest as { willRetry?: boolean }).willRetry;
+      const { status, willRetry } = data.exportRequest;
 
       // Keep polling for in-progress statuses
       if ([ExportRequestStatus.ENQUEUED, ExportRequestStatus.PROCESSING].includes(status)) {

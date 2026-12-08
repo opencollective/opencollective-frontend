@@ -214,7 +214,7 @@ export function toRepositorySnapshot(
       ? {
           login: contribution.login ?? null,
           name: contribution.name ?? null,
-          email: contribution.email.trim(),
+          email: contribution.email!.trim(), // Matched on its email above
           count: typeof contribution.count === 'number' ? contribution.count : null,
         }
       : null;

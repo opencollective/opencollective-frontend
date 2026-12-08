@@ -64,11 +64,11 @@ export function normalizeLocation(href: string): string {
     window.plausible =
       window.plausible ||
       function (...args) {
-        (window.plausible.q = window.plausible.q || []).push(args);
+        (window.plausible!.q = window.plausible!.q || []).push(args); // Only callable once set
       };
   }
 
-  let lastLocationPathName;
+  let lastLocationPathName: string | undefined;
 
   function trackPageView() {
     if (lastLocationPathName === location.pathname) {

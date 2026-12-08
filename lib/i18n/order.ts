@@ -1,4 +1,4 @@
-import { defineMessages } from 'react-intl';
+import { defineMessages, type IntlShape } from 'react-intl';
 
 import { ORDER_STATUS } from '../constants/order-status';
 import { ContributionFrequency } from '../graphql/types/v2/graphql';
@@ -66,8 +66,8 @@ const MESSAGES = defineMessages({
   },
 });
 
-export const i18nOrderStatus = (intl, status) => {
-  const i18nMsg = MESSAGES[status];
+export const i18nOrderStatus = (intl: IntlShape, status: string | null | undefined) => {
+  const i18nMsg = MESSAGES[status as keyof typeof MESSAGES];
   return i18nMsg ? intl.formatMessage(i18nMsg) : status;
 };
 
@@ -86,7 +86,7 @@ const I18nFrequencyMessages = defineMessages({
   },
 });
 
-export const i18nFrequency = (intl, frequency) => {
-  const i18nMsg = I18nFrequencyMessages[frequency];
+export const i18nFrequency = (intl: IntlShape, frequency: string | null | undefined) => {
+  const i18nMsg = I18nFrequencyMessages[frequency as ContributionFrequency];
   return i18nMsg ? intl.formatMessage(i18nMsg) : frequency;
 };

@@ -30,7 +30,7 @@ export default function useSetupIntent({
   account,
   host,
   skip,
-}: UseSetupIntentOptions): [StripeSetupIntent, Stripe, boolean, Error] {
+}: UseSetupIntentOptions): [StripeSetupIntent | null, Stripe | null, boolean, Error | null] {
   const apolloClient = useApolloClient();
   const [error, setError] = React.useState<Error | null>(null);
   const [loading, setLoading] = React.useState<boolean>(false);
@@ -60,23 +60,25 @@ export default function useSetupIntent({
         errorPolicy: 'all',
       });
 
-      if (createSetupIntentResp.errors?.length > 0) {
+      // `undefined > 0` is false
+      if ((createSetupIntentResp.errors?.length as number) > 0) {
         setError(new ApolloError({ graphQLErrors: createSetupIntentResp.errors }));
         setLoading(false);
         return;
       }
 
       const { setupIntentClientSecret, stripeAccountPublishableSecret, stripeAccount } =
-        createSetupIntentResp.data?.createSetupIntent ?? {};
-      const stripe = window.Stripe(stripeAccountPublishableSecret, stripeAccount ? { stripeAccount } : {});
+        createSetupIntentResp.data?.createSetupIntent ?? ({} as Partial<GraphQLSetupIntent>);
+      // `loadStripeJs` has resolved, so `window.Stripe` is defined. Stripe throws on a missing key or secret.
+      const stripe = window.Stripe!(stripeAccountPublishableSecret!, stripeAccount ? { stripeAccount } : {});
       setStripe(stripe);
 
       try {
-        const setupIntentResult = await stripe.retrieveSetupIntent(setupIntentClientSecret);
+        const setupIntentResult = await stripe.retrieveSetupIntent(setupIntentClientSecret!);
         if (setupIntentResult.error) {
           setError(new Error('Setup Intent Retrieve error', { cause: setupIntentResult.error }));
         } else {
-          (setupIntentResult.setupIntent as StripeSetupIntent).stripeAccount = stripeAccount;
+          (setupIntentResult.setupIntent as StripeSetupIntent).stripeAccount = stripeAccount!;
           setSetupIntent(setupIntentResult.setupIntent as StripeSetupIntent);
         }
       } catch (e) {

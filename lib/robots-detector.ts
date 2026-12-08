@@ -4,7 +4,7 @@ import { throttle } from 'lodash-es';
  * We don't have much information about the robots invalidating our sign in tokens yet,
  * except that they use older versions of Chrome.
  */
-export const isSuspiciousUserAgent = (userAgent: string = undefined): boolean => {
+export const isSuspiciousUserAgent = (userAgent: string | undefined = undefined): boolean => {
   if (!userAgent) {
     return false;
   }
@@ -16,7 +16,7 @@ export const isSuspiciousUserAgent = (userAgent: string = undefined): boolean =>
     return false;
   }
 
-  const chromeVersion = parseInt(regexResult[1]);
+  const chromeVersion = parseInt(regexResult[1]!); // The expression has a capture group
   return chromeVersion <= 72;
 };
 
@@ -27,7 +27,7 @@ export class RobotsDetector {
   static WATCHED_EVENTS = ['mousemove', 'keydown', 'touchstart'];
 
   isListening: boolean;
-  callback: () => void;
+  callback: (() => void) | null;
 
   constructor() {
     this.isListening = false;

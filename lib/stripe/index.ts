@@ -37,18 +37,34 @@ const getStripe = async (token?: string, stripeAccount?: string | string[]): Pro
     const stripeKey = token || getEnvVar('STRIPE_KEY');
     if (stripeKey) {
       await loadStripeJs();
-      stripeInstances[instanceId] = window.Stripe(stripeKey, stripeAccountId ? { stripeAccount: stripeAccountId } : {});
+      // `loadStripeJs` has resolved, so `window.Stripe` is defined
+      stripeInstances[instanceId] = window.Stripe!(
+        stripeKey,
+        stripeAccountId ? { stripeAccount: stripeAccountId } : {},
+      );
     } else {
       throw new Error("'STRIPE_KEY' is undefined.");
     }
   }
-  return stripeInstances[instanceId];
+  return stripeInstances[instanceId]!;
 };
 
 /**
  * Convert a stripe token as returned by `createToken` into a PaymentMethod object.
  */
-export const stripeTokenToPaymentMethod = ({ id, card }) => {
+type StripeTokenCard = {
+  last4?: string;
+  full_name?: string;
+  exp_month?: number;
+  exp_year?: number;
+  brand?: string;
+  country?: string;
+  funding?: string;
+  address_zip?: string | null;
+  fingerprint?: string;
+};
+
+export const stripeTokenToPaymentMethod = ({ id, card }: { id: string; card: StripeTokenCard }) => {
   return {
     name: card.last4,
     token: id,

@@ -1,4 +1,4 @@
-import { defineMessages } from 'react-intl';
+import { defineMessages, type IntlShape } from 'react-intl';
 
 import { VirtualCardRequestStatus } from '../graphql/types/v2/graphql';
 
@@ -17,7 +17,7 @@ const VirtualCardRequestStatusI18n = defineMessages({
   },
 });
 
-export const i18nVirtualCardRequestStatus = (intl, status) => {
-  const i18nMsg = VirtualCardRequestStatusI18n[status];
+export const i18nVirtualCardRequestStatus = (intl: IntlShape, status: string) => {
+  const i18nMsg = VirtualCardRequestStatusI18n[status as VirtualCardRequestStatus];
   return i18nMsg ? intl.formatMessage(i18nMsg) : status;
 };

@@ -20,5 +20,6 @@ export const getMicrodepositVerificationUrl = (paymentIntentResult: PaymentInten
     return null;
   }
 
-  return paymentIntent.next_action.verify_with_microdeposits?.hosted_verification_url || null;
+  // The check above only passes with a payment intent that has a next action
+  return paymentIntent!.next_action!.verify_with_microdeposits?.hosted_verification_url || null;
 };

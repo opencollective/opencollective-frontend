@@ -120,12 +120,17 @@ export function useTwoFactorAuthenticationPrompt() {
   return twoFactorAuthContext.prompt;
 }
 
-export function withTwoFactorAuthenticationPrompt(WrappedComponent) {
-  const withTwoFactorAuthenticationPrompt = function W(props) {
+type WrappableComponent<P> = React.ComponentType<P> & {
+  getInitialProps?: (context: never) => unknown;
+};
+
+export function withTwoFactorAuthenticationPrompt<P extends object>(WrappedComponent: WrappableComponent<P>) {
+  const Component = WrappedComponent as React.ComponentType<P & { twoFactorAuthPrompt: TwoFactorAuthPromptApi }>;
+  const withTwoFactorAuthenticationPrompt = function W(props: P) {
     return (
       <TwoFactorAuthContext.Consumer>
         {context => {
-          return <WrappedComponent {...props} twoFactorAuthPrompt={context.prompt} />;
+          return <Component {...props} twoFactorAuthPrompt={context.prompt} />;
         }}
       </TwoFactorAuthContext.Consumer>
     );
@@ -134,20 +139,21 @@ export function withTwoFactorAuthenticationPrompt(WrappedComponent) {
   return withTwoFactorAuthenticationPrompt;
 }
 
-export function withTwoFactorAuthentication(WrappedComponent) {
-  const withTwoFactorAuthentication = function W(props) {
+export function withTwoFactorAuthentication<P extends object>(WrappedComponent: WrappableComponent<P>) {
+  const Component = WrappedComponent as React.ComponentType<P & { twoFactorAuthContext: TwoFactorAuthContextValue }>;
+  const withTwoFactorAuthentication = function W(props: P) {
     return (
       <TwoFactorAuthProvider>
         <TwoFactorAuthContext.Consumer>
           {context => {
-            return <WrappedComponent {...props} twoFactorAuthContext={context} />;
+            return <Component {...props} twoFactorAuthContext={context} />;
           }}
         </TwoFactorAuthContext.Consumer>
       </TwoFactorAuthProvider>
     );
   };
 
-  withTwoFactorAuthentication.getInitialProps = async context => {
+  withTwoFactorAuthentication.getInitialProps = async (context: never) => {
     return WrappedComponent.getInitialProps ? await WrappedComponent.getInitialProps(context) : {};
   };
 

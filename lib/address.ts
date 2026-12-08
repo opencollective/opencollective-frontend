@@ -106,7 +106,8 @@ function parseFormatString(formatString: string): (keyof StructuredAddress)[] {
 }
 
 const i18nFieldLabel = (intl: IntlShape, name: string) => {
-  return i18nLabels[name] ? intl.formatMessage(i18nLabels[name]) : startCase(name);
+  const label = i18nLabels[name as keyof typeof i18nLabels];
+  return label ? intl.formatMessage(label) : startCase(name);
 };
 
 /**

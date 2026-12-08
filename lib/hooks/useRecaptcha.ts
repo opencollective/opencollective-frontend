@@ -6,8 +6,9 @@ const useRecaptcha = () => {
   const verify = async (): Promise<string> => {
     const grecaptcha = await getRecaptcha();
     return new Promise(resolve => {
-      grecaptcha.ready(() => {
-        grecaptcha.execute(getRecaptchaSiteKey(), { action: 'submit' }).then(resolve);
+      // `getRecaptcha` resolves once the script is loaded
+      grecaptcha!.ready(() => {
+        grecaptcha!.execute(getRecaptchaSiteKey()!, { action: 'submit' }).then(resolve);
       });
     });
   };

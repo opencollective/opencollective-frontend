@@ -19,11 +19,13 @@ import { FEATURES } from './allowed-features';
 import { hasAccountMoneyManagement } from './collective';
 import type LoggedInUser from './LoggedInUser';
 
+type StepAccount = NonNullable<WelcomeOrganizationQuery['account']>;
+
 export type Step = {
   id?: string;
-  if?: (account: WelcomeOrganizationQuery['account']) => boolean;
+  if?: (account: StepAccount) => boolean;
   title: string | ReactNode;
-  completed: boolean;
+  completed: boolean | undefined;
   description: string | ReactNode;
   requiresUpgrade?: boolean;
   action?: ReactNode;
@@ -35,9 +37,9 @@ export type Step = {
 };
 
 type MakeStepParams = {
-  account: WelcomeOrganizationQuery['account'];
+  account: StepAccount;
   router: AppRouterInstance;
-  LoggedInUser: LoggedInUser;
+  LoggedInUser: LoggedInUser | null | undefined;
 };
 
 type MakeStep = (params: MakeStepParams) => Step;
@@ -50,7 +52,7 @@ export type Category = {
   className?: string;
   steps?: Array<MakeStep>;
   onClick?: () => void;
-  if?: (account: WelcomeOrganizationQuery['account']) => boolean;
+  if?: (account: StepAccount) => boolean;
 };
 
 const RedirectButton = ({
@@ -78,7 +80,8 @@ const ALL_STEPS = {
   inviteAdmins: ({ account, router }) => ({
     id: 'invite-admins',
     title: <FormattedMessage defaultMessage="Invite additional admins" id="SetupGuide.InviteAdmins" />,
-    completed: account.admins?.totalCount >= 2 || account.adminInvites?.length > 0,
+    // The casts below keep the comparisons as they are: with a missing value, they are false
+    completed: (account.admins?.totalCount as number) >= 2 || (account.adminInvites?.length as number) > 0,
     description:
       account.type === 'COLLECTIVE' ? (
         <FormattedMessage
@@ -110,7 +113,7 @@ const ALL_STEPS = {
         id="SetupGuide.Stripe.Description"
       />
     ),
-    completed: account.connectedAccounts?.some(ca => ca.service === 'stripe'),
+    completed: account.connectedAccounts?.some(ca => ca!.service === 'stripe'),
     requiresUpgrade:
       'platformSubscription' in account &&
       account.platformSubscription?.plan?.features.RECEIVE_FINANCIAL_CONTRIBUTIONS === false,
@@ -160,7 +163,7 @@ const ALL_STEPS = {
         id="SetupGuide.Wise.Description"
       />
     ),
-    completed: account.connectedAccounts?.some(ca => ca.service === 'transferwise'),
+    completed: account.connectedAccounts?.some(ca => ca!.service === 'transferwise'),
     requiresUpgrade:
       'platformSubscription' in account && account.platformSubscription?.plan?.features.TRANSFERWISE === false,
     action: (
@@ -246,7 +249,8 @@ const ALL_STEPS = {
       />
     ),
     completed:
-      'host' in account && account.host?.accountingCategories?.nodes?.filter(c => c.appliesTo === 'HOST').length > 0,
+      'host' in account &&
+      (account.host?.accountingCategories?.nodes?.filter(c => c.appliesTo === 'HOST').length as number) > 0,
     requiresUpgrade:
       'platformSubscription' in account && account.platformSubscription?.plan?.features.CHART_OF_ACCOUNTS === false,
     action: (
@@ -269,8 +273,8 @@ const ALL_STEPS = {
   profilePage: ({ account, router }) => ({
     id: 'profile-page',
     title: <FormattedMessage defaultMessage="Create your public profile page" id="SetupGuide.PublicProfile" />,
-    if: (account: WelcomeOrganizationQuery['account']) =>
-      !account.isPrivate && account.features[FEATURES.PUBLIC_PROFILE] === 'ACTIVE',
+    if: (account: StepAccount) =>
+      !account.isPrivate && account.features[FEATURES.PUBLIC_PROFILE as 'PUBLIC_PROFILE'] === 'ACTIVE',
     description: (
       <FormattedMessage
         defaultMessage="Your public profile lets the world know you are active on the platform. It tells your story with a written description of your {type, select, ORGANIZATION {Organization} COLLECTIVE {Collective} other {Account}}, your mission and what are your goals using the platform."
@@ -306,10 +310,10 @@ const ALL_STEPS = {
       />
     ),
     id: 'enable-hosting',
-    completed: Boolean(account['hasHosting']),
+    completed: Boolean('hasHosting' in account && account.hasHosting),
     action: (
       <ToggleFiscalHostingButton account={account} refetchQueries={['WelcomeOrganization']} size="xs">
-        {account['hasHosting'] ? (
+        {'hasHosting' in account && account.hasHosting ? (
           <FormattedMessage defaultMessage="Disable fiscal hosting" id="SetupGuide.DisableEnableHosting" />
         ) : (
           <FormattedMessage defaultMessage="Enable fiscal hosting" id="SetupGuide.EnableHosting" />
@@ -389,7 +393,8 @@ const ALL_STEPS = {
     id: 'chart-of-accounts-for-collectives',
     completed:
       'host' in account &&
-      account.host?.accountingCategories?.nodes?.filter(c => c.appliesTo === 'HOSTED_COLLECTIVES').length > 0,
+      (account.host?.accountingCategories?.nodes?.filter(c => c.appliesTo === 'HOSTED_COLLECTIVES').length as number) >
+        0,
     requiresUpgrade:
       'platformSubscription' in account && account.platformSubscription?.plan?.features.CHART_OF_ACCOUNTS === false,
     action: (
@@ -411,8 +416,8 @@ const ALL_STEPS = {
   }),
   contributionPolicy: ({ account, router }) => ({
     title: <FormattedMessage defaultMessage="Set your contribution policy" id="SetupGuide.ContributionPolicy" />,
-    if: (account: WelcomeOrganizationQuery['account']) =>
-      account.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] !== 'UNSUPPORTED',
+    if: (account: StepAccount) =>
+      account.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS as 'RECEIVE_FINANCIAL_CONTRIBUTIONS'] !== 'UNSUPPORTED',
     description: (
       <FormattedMessage
         defaultMessage="Describe your contribution policy to align expectations and build trust with contributors."
@@ -445,19 +450,19 @@ const ALL_STEPS = {
     ),
     id: 'hosting-fees',
     // We use > 0 because the default value is 0.
-    completed: 'host' in account && account.host?.hostFeePercent > 0,
+    completed: 'host' in account && (account.host?.hostFeePercent as number) > 0,
     requiresUpgrade:
       'platformSubscription' in account && account.platformSubscription?.plan?.features.CHARGE_HOSTING_FEES === false,
     action: (
       <RedirectButton
         url={getDashboardRoute(account, 'fiscal-hosting')}
         router={router}
-        disabled={!account['hasHosting']}
+        disabled={!('hasHosting' in account && account.hasHosting)}
       >
         <FormattedMessage defaultMessage="Set up hosting fees" id="SetupGuide.HostingFees.Action" />
       </RedirectButton>
     ),
-    disabledMessage: !account['hasHosting'] && (
+    disabledMessage: !('hasHosting' in account && account.hasHosting) && (
       <FormattedMessage defaultMessage="Requires Fiscal Hosting" id="SetupGuide.RequiresFiscalHosting" />
     ),
     documentation: {
@@ -469,7 +474,7 @@ const ALL_STEPS = {
   }),
   hostApplications: ({ account, router }) => ({
     title: <FormattedMessage defaultMessage="Enable Collective applications" id="SetupGuide.HostApplications" />,
-    if: (account: WelcomeOrganizationQuery['account']) => !account.isPrivate,
+    if: (account: StepAccount) => !account.isPrivate,
     description: (
       <FormattedMessage
         defaultMessage="Open your doors to Collectives. Interested groups will be able to submit applications from your public profile page."
@@ -485,12 +490,12 @@ const ALL_STEPS = {
       <RedirectButton
         url={getDashboardRoute(account, 'fiscal-hosting')}
         router={router}
-        disabled={!account['hasHosting']}
+        disabled={!('hasHosting' in account && account.hasHosting)}
       >
         <FormattedMessage defaultMessage="Enable applications" id="SetupGuide.HostApplications.Action" />
       </RedirectButton>
     ),
-    disabledMessage: !account['hasHosting'] && (
+    disabledMessage: !('hasHosting' in account && account.hasHosting) && (
       <FormattedMessage defaultMessage="Requires Fiscal Hosting" id="SetupGuide.RequiresFiscalHosting" />
     ),
     documentation: {
@@ -545,7 +550,7 @@ const ALL_STEPS = {
         id="SetupGuide.SetupTiers.Description"
       />
     ),
-    completed: 'tiers' in account && account.tiers.nodes?.length > 0,
+    completed: 'tiers' in account && (account.tiers.nodes?.length as number) > 0,
     action: (
       <RedirectButton url={getDashboardRoute(account, 'tiers')} router={router}>
         <FormattedMessage defaultMessage="Set up tiers" id="SetupGuide.SetupTiers.Action" />
@@ -561,7 +566,7 @@ const ALL_STEPS = {
         id="SetupGuide.PublishUpdate.Description"
       />
     ),
-    completed: 'updates' in account && account.updates.nodes?.length > 0,
+    completed: 'updates' in account && (account.updates.nodes?.length as number) > 0,
     action: (
       <RedirectButton url={getDashboardRoute(account, 'updates')} router={router}>
         <FormattedMessage defaultMessage="Publish update" id="SetupGuide.PublishUpdate.Action" />
@@ -581,7 +586,7 @@ const ALL_STEPS = {
         id="SetupGuide.CreateProject.Description"
       />
     ),
-    completed: 'projects' in account && account.projects.nodes?.length > 0,
+    completed: 'projects' in account && (account.projects.nodes?.length as number) > 0,
     action: (
       <RedirectButton url={getDashboardRoute(account, 'accounts')} router={router}>
         <FormattedMessage defaultMessage="Create project" id="SetupGuide.CreateProject.Action" />
@@ -603,7 +608,7 @@ const ALL_STEPS = {
         id="SetupGuide.ApproveExpense.Description"
       />
     ),
-    completed: 'approvedExpenses' in account && account.approvedExpenses.nodes?.length > 0,
+    completed: 'approvedExpenses' in account && (account.approvedExpenses.nodes?.length as number) > 0,
     action: (
       <RedirectButton url={getDashboardRoute(account, 'expenses')} router={router}>
         <FormattedMessage defaultMessage="Approve expense" id="SetupGuide.ApproveExpense.Action" />
@@ -616,7 +621,7 @@ const ALL_STEPS = {
       url: 'https://documentation.opencollective.com/collectives/spending-money#receiving-incoming-expenses',
     },
   }),
-} as const;
+} satisfies Record<string, MakeStep>;
 
 export const ORGANIZATION_CATEGORIES: Record<string, Category> = {
   platformBasics: {
@@ -684,7 +689,7 @@ export const ORGANIZATION_CATEGORIES: Record<string, Category> = {
       />
     ),
     steps: [ALL_STEPS.moneyManagement, ALL_STEPS.stripe, ALL_STEPS.inviteAdmins, ALL_STEPS.contributionPolicy],
-    if: (account: WelcomeOrganizationQuery['account']) => !account.isPrivate,
+    if: (account: StepAccount) => !account.isPrivate,
   },
   expenseAutomations: {
     className: 'bg-yellow-50',
@@ -778,7 +783,7 @@ export const COLLECTIVE_CATEGORIES: Record<string, Category> = {
       />
     ),
     title: <FormattedMessage defaultMessage="Setup Public Profile" id="Welcome.Collective.SetupProfile" />,
-    if: (account: WelcomeOrganizationQuery['account']) => account.features[FEATURES.PUBLIC_PROFILE] === 'ACTIVE',
+    if: (account: StepAccount) => account.features[FEATURES.PUBLIC_PROFILE as 'PUBLIC_PROFILE'] === 'ACTIVE',
     description: (
       <FormattedMessage
         defaultMessage="Customise your public profile and increase discoverability"
@@ -796,8 +801,8 @@ export const COLLECTIVE_CATEGORIES: Record<string, Category> = {
   },
   fundraise: {
     className: 'bg-yellow-50',
-    if: (account: WelcomeOrganizationQuery['account']) =>
-      account.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] !== 'UNSUPPORTED',
+    if: (account: StepAccount) =>
+      account.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS as 'RECEIVE_FINANCIAL_CONTRIBUTIONS'] !== 'UNSUPPORTED',
     image: (
       <Image
         className="dark:hue-rotate-180 dark:invert"

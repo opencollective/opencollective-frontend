@@ -1,5 +1,7 @@
 import { forOwn, isEqual, isNil, isNull, isPlainObject, isUndefined, omitBy, pick, setWith } from 'lodash-es';
 
+import type { FilterComponentConfigs, Views } from './filter-types';
+
 /* 
   Will take values in a flat object and if the key has structure of `key[subkey]` turn those into nested objects
   Example, from this:
@@ -17,8 +19,8 @@ import { forOwn, isEqual, isNil, isNull, isPlainObject, isUndefined, omitBy, pic
     status: 'ACTIVE',
   ]
 */
-export function structureQueryValues(queryValues) {
-  const nestedValues = {};
+export function structureQueryValues(queryValues: object) {
+  const nestedValues: Record<string, unknown> = {};
 
   forOwn(queryValues, (value, key) => {
     // Check and extract 'mainKey' and 'subKey' from a structured key format 'mainKey[subKey]'
@@ -54,7 +56,7 @@ export function structureQueryValues(queryValues) {
 */
 
 export function destructureFilterValues(values: { [key: string]: any }): { [key: string]: string | string[] } {
-  const flatValues = {};
+  const flatValues: Record<string, string | string[]> = {};
 
   forOwn(values, (value, key) => {
     if (isPlainObject(value)) {
@@ -72,7 +74,11 @@ export function destructureFilterValues(values: { [key: string]: any }): { [key:
 // Fallback value to use in the URL query when the filter value is undefined but there is a default value from the view
 const ALL = 'ALL';
 
-export function getQueryValueFromFilterValue(filterValue, defaultFilterValue, defaultSchemaValue) {
+export function getQueryValueFromFilterValue(
+  filterValue: unknown,
+  defaultFilterValue: unknown,
+  defaultSchemaValue: unknown,
+) {
   // If the filter value being set is undefined (i.e. the intention is to clear the filter) but there is a default filter from `defaultFilterValues`
   // then we need to set something in the query string, otherwise the default "user configured" value will be set when reading the router query.
   // Use the defaultSchemaValue if it exists, otherwise use 'ALL' as the default value.
@@ -92,7 +98,7 @@ export function getQueryValueFromFilterValue(filterValue, defaultFilterValue, de
   }
 }
 
-export function getFilterValueFromQueryValue(queryValue, defaultFilterValue) {
+export function getFilterValueFromQueryValue(queryValue: unknown, defaultFilterValue: unknown) {
   if (queryValue === ALL) {
     return undefined;
   } else if (isUndefined(queryValue)) {
@@ -102,24 +108,39 @@ export function getFilterValueFromQueryValue(queryValue, defaultFilterValue) {
   }
 }
 
-export const filterShouldDisplay = (key, { values, filters, defaultSchemaValues, meta }) => {
+type FilterValues = Record<string, unknown>;
+
+type FilterOptions = {
+  values: FilterValues;
+  filters: FilterComponentConfigs;
+  defaultSchemaValues: FilterValues;
+  meta?: unknown;
+};
+
+export const filterShouldDisplay = (key: string, { values, filters, defaultSchemaValues, meta }: FilterOptions) => {
   return (
     key !== 'orderBy' && // orderBy is handled separately
     key !== 'sort' && // sort is handled separately
-    filters[key].hide?.({ meta }) !== true && // hide function should return false if it exists
-    (filters[key].static || // static filters should always be displayed
+    filters[key]!.hide?.({ meta }) !== true && // hide function should return false if it exists
+    (filters[key]!.static || // static filters should always be displayed
       values[key] !== defaultSchemaValues[key]) // don't show default schema values (will either be undefined or a value that can't be removed)
   );
 };
 
-export const filterShouldBeInAddFilterOptions = (key, { values, filters, defaultSchemaValues, meta }) =>
+export const filterShouldBeInAddFilterOptions = (
+  key: string,
+  { values, filters, defaultSchemaValues, meta }: FilterOptions,
+) =>
   (isUndefined(values[key]) || // the value of the filter should be undefined (otherwise it should render)
     values[key] === defaultSchemaValues[key]) && // OR equal to the default value
-  filters[key].hide?.({ meta }) !== true && // hide function should return false if it exists
-  !filters[key].static && // should not be static (otherwise it should render)
-  filters[key].Component; // should have a Component (otherwise no filter options available)
+  filters[key]!.hide?.({ meta }) !== true && // hide function should return false if it exists
+  !filters[key]!.static && // should not be static (otherwise it should render)
+  filters[key]!.Component; // should have a Component (otherwise no filter options available)
 
-const omitForViewMatching = (values, { filters, defaultSchemaValues }) => {
+const omitForViewMatching = (
+  values: FilterValues,
+  { filters, defaultSchemaValues }: Pick<FilterOptions, 'filters' | 'defaultSchemaValues'>,
+) => {
   return omitBy(
     values,
     (value, key) =>
@@ -131,11 +152,22 @@ const omitForViewMatching = (values, { filters, defaultSchemaValues }) => {
   );
 };
 
-export const getActiveViewId = (values, { filters, views, defaultSchemaValues, lockViewFilters }) => {
+export const getActiveViewId = (
+  values: FilterValues,
+  {
+    filters,
+    views,
+    defaultSchemaValues,
+    lockViewFilters,
+  }: Pick<FilterOptions, 'filters' | 'defaultSchemaValues'> & {
+    views?: Views<FilterValues>;
+    lockViewFilters?: boolean;
+  },
+) => {
   let currentViewValues = omitForViewMatching(values, { filters, defaultSchemaValues });
   if (lockViewFilters && views) {
     // remove all filters not part of the view filters
-    const viewFilterKeys = views.reduce((acc, view) => {
+    const viewFilterKeys = views.reduce<Set<string>>((acc, view) => {
       Object.keys(view.filter || {}).forEach(key => acc.add(key));
       return acc;
     }, new Set<string>());

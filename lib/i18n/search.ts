@@ -42,8 +42,9 @@ const i18nEntity = defineMessages({
   },
 });
 
-export const i18nSearchEntity = (intl, entity) => {
-  return i18nEntity[entity] ? intl.formatMessage(i18nEntity[entity]) : entity;
+export const i18nSearchEntity = (intl: IntlShape, entity: string) => {
+  const message = i18nEntity[entity as keyof typeof i18nEntity];
+  return message ? intl.formatMessage(message) : entity;
 };
 
 /**

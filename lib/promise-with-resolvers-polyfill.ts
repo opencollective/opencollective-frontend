@@ -8,8 +8,9 @@ if (typeof Promise.withResolvers !== 'function') {
     configurable: true,
     writable: true,
     value: function withResolvers<T>(): PromiseWithResolvers<T> {
-      let resolve: PromiseWithResolvers<T>['resolve'];
-      let reject: PromiseWithResolvers<T>['reject'];
+      // Assigned synchronously by the `Promise` executor
+      let resolve!: PromiseWithResolvers<T>['resolve'];
+      let reject!: PromiseWithResolvers<T>['reject'];
       const promise = new Promise<T>((res, rej) => {
         resolve = res;
         reject = rej;

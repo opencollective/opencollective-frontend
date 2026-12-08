@@ -1,3 +1,4 @@
+import type { ApolloCache } from '@apollo/client';
 import { get, mapValues, orderBy, partition, trim, truncate } from 'lodash-es';
 import slugify from 'slugify';
 
@@ -13,6 +14,7 @@ import { ProvidersWithRecurringPaymentSupport } from './constants/payment-method
 import MEMBER_ROLE from './constants/roles';
 import { FEATURES, getFeatureStatus } from './allowed-features';
 import { isSectionForAdminsOnly } from './collective-sections';
+import type LoggedInUser from './LoggedInUser';
 import { getCollectivePageRoute } from './url-helpers';
 
 /**
@@ -20,10 +22,10 @@ import { getCollectivePageRoute } from './url-helpers';
  * collective. If none matches, defaults to `CollectiveCategory.COLLECTIVE`
  */
 export const getCollectiveMainTag = (
-  hostCollectiveId: number = null,
-  tags: string[] = [],
-  type?: string,
-  settings = null,
+  hostCollectiveId: number | null = null,
+  tags: string[] | null = [],
+  type?: string | null,
+  settings: { fund?: unknown } | null = null,
 ) => {
   // All collectives from "Open Source Collective 501c3" are set to "Open source" category
   if (hostCollectiveId === OPENSOURCE_COLLECTIVE_ID) {
@@ -35,7 +37,8 @@ export const getCollectiveMainTag = (
     const tagWithCategory = tags.find(tag => CollectiveTagsCategories[tag]);
     if (tagWithCategory) {
       const category = CollectiveTagsCategories[tagWithCategory];
-      return CollectiveCategory[category];
+      // `CollectiveTagsCategories` is the inverted `CollectiveCategory`, so its values are the latter's keys
+      return CollectiveCategory[category as keyof typeof CollectiveCategory];
     }
   }
 
@@ -68,20 +71,32 @@ export const getCollectiveMainTag = (
  * so the submission pages ask them to sign in first and run this check again once they are.
  * The API enforces `disablePublicExpenseSubmission` on submission regardless.
  */
-export const expenseSubmissionAllowed = (collective, user): boolean => {
+export const expenseSubmissionAllowed = (
+  collective:
+    { slug?: string | null; type?: string | null; settings?: Record<string, unknown> | null } | null | undefined,
+  user:
+    | (Pick<LoggedInUser, 'isRoot' | 'isAdminOfCollectiveOrHost'> & {
+        memberOf?: Array<{ collective: { slug?: string } }>;
+      })
+    | null
+    | undefined,
+): boolean => {
   if (!collective?.settings?.disablePublicExpenseSubmission) {
     return true;
   }
   if (!user) {
     return true;
   }
-  if (user.isRoot || user.isAdminOfCollectiveOrHost(collective)) {
+  // The account queried by the calling pages has the fields that the permission check reads
+  if (user.isRoot || user.isAdminOfCollectiveOrHost(collective as Parameters<LoggedInUser['isAdminOfCollective']>[0])) {
     return true;
   }
   return Boolean(user.memberOf?.some(member => member.collective.slug === collective.slug));
 };
 
-export const getCollectiveTypeForUrl = (collective): string => {
+export const getCollectiveTypeForUrl = (
+  collective: { type?: string | null } | null | undefined,
+): string | undefined => {
   if (!collective) {
     return;
   }
@@ -94,8 +109,9 @@ export const getCollectiveTypeForUrl = (collective): string => {
   }
 };
 
-export const hostIsTaxDeductibleInTheUs = (host): boolean => {
-  return get(host, 'settings.taxDeductibleDonations');
+export const hostIsTaxDeductibleInTheUs = (host: { settings?: unknown } | null | undefined): boolean => {
+  const isTaxDeductible: unknown = get(host, 'settings.taxDeductibleDonations');
+  return isTaxDeductible as boolean; // A boolean setting, only used as a condition when missing
 };
 
 /**
@@ -125,9 +141,13 @@ export const suggestSlug = (value: string): string => {
   return trim(truncateSlugToAllowedLimit, '-');
 };
 
-export const getTopContributors = contributors => {
-  const topOrgs = [];
-  const topIndividuals = [];
+export const getTopContributors = <
+  T extends { isBacker?: boolean | null; totalAmountDonated?: number | null; type?: string | null },
+>(
+  contributors: T[],
+) => {
+  const topOrgs: T[] = [];
+  const topIndividuals: T[] = [];
 
   for (const contributor of contributors) {
     // We only care about financial contributors that donated $$$
@@ -139,9 +159,11 @@ export const getTopContributors = contributors => {
     if (contributor.type === CollectiveType.USER) {
       topIndividuals.push(contributor);
     } else if (
-      [CollectiveType.ORGANIZATION, CollectiveType.COLLECTIVE, CollectiveType.FUND, CollectiveType.VENDOR].includes(
-        contributor.type,
-      )
+      (
+        [CollectiveType.ORGANIZATION, CollectiveType.COLLECTIVE, CollectiveType.FUND, CollectiveType.VENDOR] as Array<
+          string | null | undefined
+        >
+      ).includes(contributor.type)
     ) {
       topOrgs.push(contributor);
     }
@@ -167,7 +189,20 @@ export const getTopContributors = contributors => {
   return [topOrgs.slice(0, takeNbOrgs), topIndividuals.slice(0, takeNbIndividuals)];
 };
 
-export const isEmptyCollectiveLocation = (account): boolean => {
+export const isEmptyCollectiveLocation = (
+  account:
+    | {
+        location?: {
+          name?: string | null;
+          address?: unknown;
+          country?: string | null;
+          lat?: number | null;
+          long?: number | null;
+        } | null;
+      }
+    | null
+    | undefined,
+): boolean => {
   if (!account?.location) {
     return true;
   } else {
@@ -176,11 +211,17 @@ export const isEmptyCollectiveLocation = (account): boolean => {
   }
 };
 
-export const getContributeRoute = (collective): string => {
+export const getContributeRoute = (
+  collective: Parameters<typeof getCollectivePageRoute>[0] & {
+    settings?: unknown;
+    tiers?: Array<{ slug?: string | null; id?: number | string }> | null;
+  },
+): string | null => {
   let pathname = `${getCollectivePageRoute(collective)}/donate`;
   if (get(collective, 'settings.disableCustomContributions', false)) {
-    if (collective.tiers && collective.tiers.length > 0) {
-      const tier = collective.tiers[0];
+    // `disableCustomContributions` was just read from `collective`, so it is set
+    if (collective!.tiers && collective!.tiers.length > 0) {
+      const tier = collective!.tiers[0];
       pathname = `${getCollectivePageRoute(collective)}/contribute/${tier.slug}-${tier.id}/checkout`;
     } else {
       return null;
@@ -190,21 +231,36 @@ export const getContributeRoute = (collective): string => {
 };
 
 /** Checks if recurring contributions are allowed for the user for a given collective **/
-export const canContributeRecurring = (collective, user): boolean => {
+export const canContributeRecurring = (
+  collective: {
+    legacyId?: number;
+    host?: { legacyId?: number; supportedPaymentMethods?: string[] | null } | null;
+  },
+  user:
+    | {
+        memberOf: Array<{
+          role: string;
+          collective?: { id?: number; host?: { id?: number } | null } | null;
+        }>;
+      }
+    | null
+    | undefined,
+): boolean => {
   // If the host has a payment method that supports recurring payments (PayPal, Credit Card, etc.)
-  const paymentProviderSupportRecurring = pm => ProvidersWithRecurringPaymentSupport.includes(pm);
-  if (collective.host.supportedPaymentMethods.some(paymentProviderSupportRecurring)) {
+  const paymentProviderSupportRecurring = (pm: string) => ProvidersWithRecurringPaymentSupport.includes(pm);
+  // Only called for accounts that can receive contributions, which have a host with its payment methods loaded
+  if (collective.host!.supportedPaymentMethods!.some(paymentProviderSupportRecurring)) {
     return true;
   }
 
   // Otherwise the only other option to contribute recurring is if the user is an admin of another collective under the same host
-  const hostId = collective.host.legacyId;
+  const hostId = collective.host!.legacyId;
   const collectiveId = collective.legacyId;
   return Boolean(
     user?.memberOf.some(
       member =>
         member.collective?.host?.id === hostId && // Must be under the same host
-        member.collective.id !== collectiveId && // Must not be the same collective
+        member.collective!.id !== collectiveId && // Must not be the same collective
         member.role === MEMBER_ROLE.ADMIN,
     ),
   );
@@ -214,7 +270,7 @@ export const canContributeRecurring = (collective, user): boolean => {
  * Displays the name string as "Legal name (Display name)" if legal name exists.
  * Example: Sudharaka (Suds)
  */
-export const formatAccountName = (displayName: string, legalName: string): string => {
+export const formatAccountName = (displayName: string, legalName: string | null | undefined): string => {
   if (!legalName) {
     return displayName;
   } else if (legalName === displayName || legalName.includes(displayName)) {
@@ -249,7 +305,9 @@ export const mergeName = ({
 };
 
 /* Returns true if the account has Money Management activated */
-export const hasAccountMoneyManagement = (account): boolean => {
+export const hasAccountMoneyManagement = (
+  account: { slug?: unknown; hasMoneyManagement?: boolean | null; isHost?: boolean | null } | null | undefined,
+): boolean | undefined => {
   if (typeof account?.hasMoneyManagement === 'boolean') {
     return account.hasMoneyManagement;
   } else if (typeof account?.isHost === 'boolean') {
@@ -261,16 +319,21 @@ export const hasAccountMoneyManagement = (account): boolean => {
  * Returns true if the account type can apply to a fiscal host (mirrors the `applyToHost` mutation check in the API).
  * Works with GQLV1 (Collectives) & GQLV2 (Accounts).
  */
-export const canApplyToFiscalHost = (account): boolean =>
-  ([CollectiveType.COLLECTIVE, CollectiveType.FUND] as string[]).includes(account?.type);
+export const canApplyToFiscalHost = (account: { type?: string | null } | null | undefined): boolean =>
+  ([CollectiveType.COLLECTIVE, CollectiveType.FUND] as Array<string | null | undefined>).includes(account?.type);
 
 /* Returns true if the account is an individual. Works with GQLV1 (Collectives) & GQLV2 (Accounts) */
-export const isIndividualAccount = (account): boolean => ['USER', 'INDIVIDUAL'].includes(account.type);
+export const isIndividualAccount = (account: { type?: string | null }): boolean =>
+  (['USER', 'INDIVIDUAL'] as Array<string | null | undefined>).includes(account.type);
 
 /* Returns true if the account is an organization.*/
-export const isOrganizationAccount = (account): boolean => ['ORGANIZATION'].includes(account.type);
+export const isOrganizationAccount = (account: { type?: string | null }): boolean =>
+  (['ORGANIZATION'] as Array<string | null | undefined>).includes(account.type);
 
-export const loggedInUserCanAccessFinancialData = (user, collective): boolean => {
+export const loggedInUserCanAccessFinancialData = (
+  user: LoggedInUser | null | undefined,
+  collective: Parameters<LoggedInUser['isAdminOfCollectiveOrHost']>[0] & Parameters<typeof isSectionForAdminsOnly>[0],
+): boolean | undefined => {
   if (!isSectionForAdminsOnly(collective, Sections.BUDGET)) {
     return true;
   } else if (!user) {
@@ -282,8 +345,8 @@ export const loggedInUserCanAccessFinancialData = (user, collective): boolean =>
 
 /** A small helper to get the integer legacy ID for a collective/account. Works with GQLV1 and GQLV2. */
 export const getLegacyIdForCollective = (
-  collective?: { id?: number | string; legacyId?: number } | null,
-): number | null => {
+  collective?: { id?: number | string | null; legacyId?: number | null } | null,
+): number | null | undefined => {
   if (!collective) {
     return null;
   } else if (typeof collective.id === 'number') {
@@ -297,7 +360,9 @@ export const getLegacyIdForCollective = (
  * A small helper that builds an AccountReferenceInput object from an account, regardless
  * if it's a GraphQLV1 or GraphQLV2 object.
  */
-export const getAccountReferenceInput = account => {
+type AccountIdentifiers = { id?: number | string | null; legacyId?: number | null; slug?: string | null };
+
+export const getAccountReferenceInput = (account: AccountIdentifiers | null | undefined) => {
   if (!account) {
     return null;
   } else if (typeof account.id === 'string') {
@@ -312,7 +377,10 @@ export const getAccountReferenceInput = account => {
 /**
  * A helper to check if two accounts are the same. Works with GQLV1 and GQLV2.
  */
-export const isSameAccount = (account1 = undefined, account2 = undefined): boolean => {
+export const isSameAccount = (
+  account1: AccountIdentifiers | null | undefined = undefined,
+  account2: AccountIdentifiers | null | undefined = undefined,
+): boolean => {
   if (!account1 || !account2) {
     return false;
   }
@@ -334,7 +402,13 @@ export const isSameAccount = (account1 = undefined, account2 = undefined): boole
 };
 
 /** Whether the expense account is the host org or a direct child (project/event). */
-export const isHostExpenseAccount = (host, account): boolean => {
+export const isHostExpenseAccount = (
+  host: AccountIdentifiers | null | undefined,
+  account:
+    | (AccountIdentifiers & { parent?: AccountIdentifiers | null; parentCollective?: AccountIdentifiers | null })
+    | null
+    | undefined,
+): boolean => {
   return isSameAccount(host, account) || isSameAccount(host, account?.parent || account?.parentCollective);
 };
 
@@ -342,16 +416,26 @@ export const isHostExpenseAccount = (host, account): boolean => {
  * Checks whether the account should be indexed on search engines.
  * Relies on the `account.features` field as populated by `NavbarFieldsFragment`.
  */
-export const shouldIndexAccountOnSearchEngines = (account): boolean => {
+export const shouldIndexAccountOnSearchEngines = (
+  account:
+    | {
+        type?: string | null;
+        isHost?: boolean | null;
+        isActive?: boolean | null;
+        features?: Record<string, string | null | undefined> | null;
+      }
+    | null
+    | undefined,
+): boolean => {
   if (!account) {
     // Account not loaded yet (e.g. when SSR failed to fetch it) or not found
     return false;
   } else if (isIndividualAccount(account) && !account.isHost) {
     // Never index user profiles
     return false;
-  } else if (['COLLECTIVE', 'FUND', 'EVENT', 'PROJECT'].includes(account.type)) {
+  } else if ((['COLLECTIVE', 'FUND', 'EVENT', 'PROJECT'] as Array<string | null | undefined>).includes(account.type)) {
     // Only index active collectives
-    return account.isActive;
+    return account.isActive as boolean; // Falsy when not loaded
   } else if (account.type === 'ORGANIZATION' || account.isHost) {
     // Only index organizations and hosts with some financial activity
     return getFeatureStatus(account, FEATURES.TRANSACTIONS) === 'ACTIVE';
@@ -364,7 +448,27 @@ export const shouldIndexAccountOnSearchEngines = (account): boolean => {
  * Returns the base metadata to pass to `Page` with things like title, description or image
  * properly set with the collective's info.
  */
-export const getCollectivePageMetadata = (collective = undefined) => {
+type CollectiveMetadataImages = {
+  slug?: string | null;
+  backgroundImageUrl?: string | null;
+  backgroundImage?: string | null;
+  imageUrl?: string | null;
+  image?: string | null;
+  twitterHandle?: string | null;
+};
+
+export const getCollectivePageMetadata = (
+  collective:
+    | (Parameters<typeof shouldIndexAccountOnSearchEngines>[0] &
+        CollectiveMetadataImages & {
+          name?: string | null;
+          description?: string | null;
+          parentCollective?: CollectiveMetadataImages | null;
+          parent?: CollectiveMetadataImages | null;
+        })
+    | null
+    | undefined = undefined,
+) => {
   const defaultImage = '/static/images/defaultBackgroundImage.png';
   if (collective) {
     const parent = collective.parentCollective || collective.parent;
@@ -395,7 +499,7 @@ export const getCollectivePageMetadata = (collective = undefined) => {
 
 const hasSomePrivateQueryParams = (): boolean => {
   if (typeof window === 'undefined') {
-    return undefined;
+    return undefined!; // Falsy on the server
   }
 
   const privateQueryParams = ['legalName', 'email', 'draftKey'];
@@ -416,7 +520,18 @@ export const isHeavyAccount = (accountSlug: string): boolean => {
  * boolean: vendors default to hidden (no public profile) unless `PUBLIC_PROFILE` is active, while
  * other accounts default to visible unless explicitly private/suspended/disabled/unsupported.
  */
-export const isHiddenAccount = (account): boolean => {
+export const isHiddenAccount = (
+  account:
+    | {
+        type?: string | null;
+        hasPublicProfile?: boolean | null;
+        features?: Record<string, string | null | undefined> | null;
+        isPrivate?: boolean | null;
+        isSuspended?: boolean | null;
+      }
+    | null
+    | undefined,
+): boolean => {
   if (!account) {
     return true;
   } else if (typeof account.hasPublicProfile === 'boolean') {
@@ -431,8 +546,9 @@ export const isHiddenAccount = (account): boolean => {
   return (
     account.features?.[FEATURES.PUBLIC_PROFILE] === 'UNSUPPORTED' ||
     account.features?.[FEATURES.PUBLIC_PROFILE] === 'DISABLED' ||
-    account.isPrivate ||
-    account.isSuspended
+    // Falsy when these fields aren't loaded
+    (account.isPrivate as boolean) ||
+    (account.isSuspended as boolean)
   );
 };
 
@@ -461,7 +577,7 @@ export const sortConnectedCollectives = (connectedCollectives, orderKeys: (strin
  * @param {Record<string, unknown>} newValues - The new values to update.
  */
 export const updateCollectiveInGraphQLV1Cache = async (
-  store,
+  store: Pick<ApolloCache<unknown>, 'modify' | 'identify'>,
   collectiveId: number,
   newValues: Record<string, unknown>,
   optimistic = true,
@@ -479,6 +595,8 @@ export const updateCollectiveInGraphQLV1Cache = async (
  * @param {{ settings?: { useAlternativeHostFeeNaming?: boolean } }} account
  * @returns {boolean}
  */
-export const checkUseAlternativeHostFeeNaming = (account): boolean => {
+export const checkUseAlternativeHostFeeNaming = (
+  account: { settings?: Record<string, unknown> | null } | null | undefined,
+): boolean => {
   return Boolean(account?.settings?.useAlternativeHostFeeNaming);
 };
