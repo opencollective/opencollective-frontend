@@ -1,14 +1,20 @@
 import React from 'react';
+import { gql, useQuery } from '@apollo/client';
 import { clsx } from 'clsx';
+import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
-import type { AccountHoverCardFieldsFragment } from '../../lib/graphql/types/v2/graphql';
+import { type AccountHoverCardFieldsFragment, MemberRole } from '../../lib/graphql/types/v2/graphql';
+import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
+import type LoggedInUser from '../../lib/LoggedInUser';
 import { cn } from '@/lib/utils';
 
 import { AccountHoverCard } from '../AccountHoverCard';
 import Avatar from '../Avatar';
 import DateTime from '../DateTime';
 import Image from '../Image';
+import Link from '../Link';
+import { Alert, AlertDescription } from '../ui/Alert';
 import { Button } from '../ui/Button';
 
 import DeclineExpenseInviteButton from './DeclineExpenseInviteButton';
@@ -22,6 +28,7 @@ type ExpenseInviteWelcomeProps = {
     createdByAccount?: AccountHoverCardFieldsFragment;
     draft?: {
       recipientNote?: string;
+      payee?: { slug?: string; name?: string };
     };
     permissions: {
       canDeclineExpenseInvite?: boolean;
@@ -32,7 +39,93 @@ type ExpenseInviteWelcomeProps = {
   onContinueSubmissionClick?: () => void;
 };
 
+export const expenseInvitePayeeAccountQuery = gql`
+  query ExpenseInvitePayeeAccount($slug: String!) {
+    account(slug: $slug) {
+      id
+      slug
+      name
+      ... on AccountWithParent {
+        parent {
+          id
+          slug
+        }
+      }
+      ... on AccountWithHost {
+        host {
+          id
+          slug
+        }
+      }
+    }
+  }
+`;
+
+type InvitePayeeAccount = {
+  slug: string;
+  parent?: { slug: string } | null;
+  host?: { slug: string } | null;
+};
+
+/**
+ * Mirrors the API check in `submitExpenseDraft` (`isAdminOfCollectiveOrHost`): admins of the account,
+ * of its parent or of its fiscal host can submit a draft addressed to an existing account.
+ */
+export const canSubmitDraftAsPayee = (user: LoggedInUser, account: InvitePayeeAccount): boolean => {
+  if (!user || !account) {
+    return false;
+  }
+
+  return (
+    user.isSelf(account) ||
+    user.hasRole(MemberRole.ADMIN, account) ||
+    Boolean(account.parent && user.hasRole(MemberRole.ADMIN, account.parent)) ||
+    Boolean(account.host && user.hasRole(MemberRole.ADMIN, account.host))
+  );
+};
+
+enum InvitePayeeAccess {
+  ALLOWED = 'ALLOWED',
+  LOADING = 'LOADING',
+  SIGN_IN_REQUIRED = 'SIGN_IN_REQUIRED',
+  NOT_ADMIN = 'NOT_ADMIN',
+}
+
+/**
+ * Drafts addressed to an existing account can only be submitted by one of its admins (see `submitExpenseDraft`
+ * in the API). Drafts for new users/organizations can be completed by anyone who has the draft key.
+ */
+const useInvitePayeeAccess = (payeeSlug: string | undefined): InvitePayeeAccess => {
+  const { LoggedInUser, loadingLoggedInUser } = useLoggedInUser();
+  const { data, loading, error } = useQuery(expenseInvitePayeeAccountQuery, {
+    variables: { slug: payeeSlug },
+    skip: !payeeSlug || !LoggedInUser,
+  });
+
+  if (!payeeSlug) {
+    return InvitePayeeAccess.ALLOWED;
+  } else if (loadingLoggedInUser) {
+    return InvitePayeeAccess.LOADING;
+  } else if (!LoggedInUser) {
+    return InvitePayeeAccess.SIGN_IN_REQUIRED;
+  } else if (LoggedInUser.collective?.slug === payeeSlug) {
+    return InvitePayeeAccess.ALLOWED;
+  } else if (loading) {
+    return InvitePayeeAccess.LOADING;
+  } else if (error || !data?.account) {
+    // The account is private and can't be seen by the current user, so they're not one of its admins
+    return InvitePayeeAccess.NOT_ADMIN;
+  } else {
+    return canSubmitDraftAsPayee(LoggedInUser, data.account) ? InvitePayeeAccess.ALLOWED : InvitePayeeAccess.NOT_ADMIN;
+  }
+};
+
 export default function ExpenseInviteWelcome(props: ExpenseInviteWelcomeProps) {
+  const router = useRouter();
+  const draftPayee = props.expense.draft?.payee;
+  const payeeAccess = useInvitePayeeAccess(props.onContinueSubmissionClick ? draftPayee?.slug : undefined);
+  const payeeName = <strong>{draftPayee?.name || draftPayee?.slug}</strong>;
+
   return (
     <div className={clsx('items-start gap-4 border-l-4 border-blue-400 bg-blue-50 px-6 py-6 md:flex', props.className)}>
       <Image
@@ -55,6 +148,29 @@ export default function ExpenseInviteWelcome(props: ExpenseInviteWelcomeProps) {
 
         <ExpenseInviteRecipientNote className="my-6" expense={props.expense} />
 
+        {payeeAccess === InvitePayeeAccess.SIGN_IN_REQUIRED && (
+          <Alert variant="info" className="my-4">
+            <AlertDescription>
+              <FormattedMessage
+                defaultMessage="This expense must be submitted by {account}. Please sign in as an admin of {account} to continue."
+                id="EE3IJQ"
+                values={{ account: payeeName }}
+              />
+            </AlertDescription>
+          </Alert>
+        )}
+        {payeeAccess === InvitePayeeAccess.NOT_ADMIN && (
+          <Alert variant="destructive" className="my-4">
+            <AlertDescription>
+              <FormattedMessage
+                defaultMessage="This expense must be submitted by {account}, and you are not an admin of it. Please sign in with an account that administers {account}, or ask one of its admins to submit it."
+                id="5Dipp6"
+                values={{ account: payeeName }}
+              />
+            </AlertDescription>
+          </Alert>
+        )}
+
         {(props.expense.permissions.canDeclineExpenseInvite || props.onContinueSubmissionClick) && (
           <div className="mt-2 flex gap-2">
             {props.expense.permissions.canDeclineExpenseInvite && (
@@ -66,9 +182,16 @@ export default function ExpenseInviteWelcome(props: ExpenseInviteWelcomeProps) {
                 />
               </div>
             )}
-            {props.onContinueSubmissionClick && (
+            {props.onContinueSubmissionClick && payeeAccess === InvitePayeeAccess.ALLOWED && (
               <Button size="sm" onClick={() => props.onContinueSubmissionClick()}>
                 <FormattedMessage defaultMessage="Continue submission" id="rfhXwf" />
+              </Button>
+            )}
+            {props.onContinueSubmissionClick && payeeAccess === InvitePayeeAccess.SIGN_IN_REQUIRED && (
+              <Button size="sm" asChild>
+                <Link href={{ pathname: '/signin', query: { next: router.asPath } }}>
+                  <FormattedMessage id="signIn" defaultMessage="Sign In" />
+                </Link>
               </Button>
             )}
           </div>
