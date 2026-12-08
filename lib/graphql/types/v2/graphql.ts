@@ -1257,6 +1257,7 @@ export enum ActivityAndClassesType {
   ORDER_UPDATED = 'ORDER_UPDATED',
   ORGANIZATION_COLLECTIVE_CREATED = 'ORGANIZATION_COLLECTIVE_CREATED',
   ORGANIZATION_CONVERTED_TO_COLLECTIVE = 'ORGANIZATION_CONVERTED_TO_COLLECTIVE',
+  ORGANIZATION_CONVERTED_TO_VENDOR = 'ORGANIZATION_CONVERTED_TO_VENDOR',
   PAYMENT_CREDITCARD_CONFIRMATION = 'PAYMENT_CREDITCARD_CONFIRMATION',
   PAYMENT_CREDITCARD_EXPIRING = 'PAYMENT_CREDITCARD_EXPIRING',
   PAYMENT_FAILED = 'PAYMENT_FAILED',
@@ -1473,6 +1474,7 @@ export enum ActivityType {
   ORDER_UPDATED = 'ORDER_UPDATED',
   ORGANIZATION_COLLECTIVE_CREATED = 'ORGANIZATION_COLLECTIVE_CREATED',
   ORGANIZATION_CONVERTED_TO_COLLECTIVE = 'ORGANIZATION_CONVERTED_TO_COLLECTIVE',
+  ORGANIZATION_CONVERTED_TO_VENDOR = 'ORGANIZATION_CONVERTED_TO_VENDOR',
   PAYMENT_CREDITCARD_CONFIRMATION = 'PAYMENT_CREDITCARD_CONFIRMATION',
   PAYMENT_CREDITCARD_EXPIRING = 'PAYMENT_CREDITCARD_EXPIRING',
   PAYMENT_FAILED = 'PAYMENT_FAILED',
@@ -6876,7 +6878,7 @@ export type Host = Account & AccountWithContributions & AccountWithPlatformSubsc
   /** Policies for the account. To see non-public policies you need to be admin and have the scope: "account". */
   policies: Policies;
   /**
-   * Returns a list of organizations that only transacted with this host and all its admins are also admins of this host.
+   * Returns the organizations that the current user can convert to vendors of this host.
    * @deprecated 2026-04-22: This field has moved to the Organization type
    */
   potentialVendors: AccountCollection;
@@ -9360,6 +9362,11 @@ export type Member = {
   inherited: Scalars['Boolean']['output'];
   /** Whether the membership is active. Warning: this definition is subject to change. */
   isActive: Scalars['Boolean']['output'];
+  /**
+   * Legacy ID as returned by API V1. Avoid relying on this field as it may be removed in the future.
+   * @deprecated 2026-11-30: use publicId
+   */
+  legacyId: Scalars['Int']['output'];
   /** The resource public id (ie: mem_xxxxxxxx) */
   publicId: Scalars['String']['output'];
   /** Custom user message from member to the collective */
@@ -9420,6 +9427,11 @@ export type MemberOf = {
   inherited: Scalars['Boolean']['output'];
   /** Whether the membership is active. Warning: this definition is subject to change. */
   isActive: Scalars['Boolean']['output'];
+  /**
+   * Legacy ID as returned by API V1. Avoid relying on this field as it may be removed in the future.
+   * @deprecated 2026-11-30: use publicId
+   */
+  legacyId: Scalars['Int']['output'];
   /** The resource public id (ie: mem_xxxxxxxx) */
   publicId: Scalars['String']['output'];
   /** Custom user message from member to the collective */
@@ -11628,7 +11640,7 @@ export type Organization = Account & AccountWithContributions & AccountWithPlatf
   /** Returns whether the host allows adding funds from all accounts */
   allowAddFundsFromAllAccounts: Scalars['Boolean']['output'];
   backgroundImageUrl?: Maybe<Scalars['String']['output']>;
-  /** Returns whether this organization can be a vendor of the specified host. This checks if the organization only transacted with this host and all its admins are also admins of the host. */
+  /** Returns whether the current user can convert this organization to a vendor of the specified host. */
   canBeVendorOf: Scalars['Boolean']['output'];
   /** Whether this account can have changelog updates */
   canHaveChangelogUpdates: Scalars['Boolean']['output'];
@@ -11770,7 +11782,7 @@ export type Organization = Account & AccountWithContributions & AccountWithPlatf
   platformSubscription?: Maybe<PlatformSubscription>;
   /** Policies for the account. To see non-public policies you need to be admin and have the scope: "account". */
   policies: Policies;
-  /** Returns a list of organizations that only transacted with this host and all its admins are also admins of this host. */
+  /** Returns the organizations that the current user can convert to vendors of this host. */
   potentialVendors: AccountCollection;
   /** The resource public id (ie: acc_xxxxxxxx) */
   publicId: Scalars['String']['output'];
@@ -12486,6 +12498,8 @@ export enum PaymentMethodType {
   BACS_DEBIT = 'BACS_DEBIT',
   BANCONTACT = 'BANCONTACT',
   BANK_TRANSFER = 'BANK_TRANSFER',
+  /** @deprecated This payment method type is not supported anymore */
+  BITCOIN = 'BITCOIN',
   COLLECTIVE = 'COLLECTIVE',
   CREDITCARD = 'CREDITCARD',
   CRYPTO = 'CRYPTO',
@@ -12511,6 +12525,8 @@ export enum PaymentMethodType {
   bancontact = 'bancontact',
   /** @deprecated Please use uppercase values */
   bank_transfer = 'bank_transfer',
+  /** @deprecated This payment method type is not supported anymore */
+  bitcoin = 'bitcoin',
   /** @deprecated Please use uppercase values */
   collective = 'collective',
   /** @deprecated Please use uppercase values */
@@ -12833,7 +12849,9 @@ export enum PlaidAccountType {
   /** Loan */
   loan = 'loan',
   /** Other */
-  other = 'other'
+  other = 'other',
+  /** Payroll */
+  payroll = 'payroll'
 }
 
 export type PlaidConnectAccountResponse = {
@@ -15517,6 +15535,8 @@ export type TierReferenceInput = {
 /** Stats about a tier */
 export type TierStats = {
   __typename?: 'TierStats';
+  /** Number of distinct accounts with a non-refunded contribution or added funds on this tier (same transaction kinds as `AccountStats.contributorsCount`) */
+  contributorsCount: Scalars['Int']['output'];
   id: Scalars['String']['output'];
   /** The resource public id (ie: tier_xxxxxxxx) */
   publicId: Scalars['String']['output'];
@@ -17079,8 +17099,8 @@ export type VirtualCardCollection = Collection & {
 
 export type VirtualCardInput = {
   data?: InputMaybe<Scalars['JSONObject']['input']>;
-  /** The public id identifying the virtual card (ie: vc_xxxxxxxx) */
-  id: Scalars['String']['input'];
+  /** The public id identifying the virtual card (ie: vc_xxxxxxxx). Not used by `assignNewVirtualCard`, which creates the card. */
+  id?: InputMaybe<Scalars['String']['input']>;
   last4?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   privateData?: InputMaybe<Scalars['JSONObject']['input']>;
