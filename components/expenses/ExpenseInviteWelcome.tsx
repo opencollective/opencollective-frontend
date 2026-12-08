@@ -95,36 +95,43 @@ enum InvitePayeeAccess {
  * Drafts addressed to an existing account can only be submitted by one of its admins (see `submitExpenseDraft`
  * in the API). Drafts for new users/organizations can be completed by anyone who has the draft key.
  */
-const useInvitePayeeAccess = (payeeSlug: string | undefined): InvitePayeeAccess => {
+const useInvitePayeeAccess = (
+  payeeSlug: string | undefined,
+): { access: InvitePayeeAccess; accountName: string | undefined } => {
   const { LoggedInUser, loadingLoggedInUser } = useLoggedInUser();
+  // Also fetched for logged-out visitors: drafts created from a slug don't store the payee's name
   const { data, loading, error } = useQuery(expenseInvitePayeeAccountQuery, {
     variables: { slug: payeeSlug },
-    skip: !payeeSlug || !LoggedInUser,
+    skip: !payeeSlug || loadingLoggedInUser,
   });
 
+  const accountName = data?.account?.name;
   if (!payeeSlug) {
-    return InvitePayeeAccess.ALLOWED;
+    return { access: InvitePayeeAccess.ALLOWED, accountName };
   } else if (loadingLoggedInUser) {
-    return InvitePayeeAccess.LOADING;
+    return { access: InvitePayeeAccess.LOADING, accountName };
   } else if (!LoggedInUser) {
-    return InvitePayeeAccess.SIGN_IN_REQUIRED;
+    return { access: InvitePayeeAccess.SIGN_IN_REQUIRED, accountName };
   } else if (LoggedInUser.collective?.slug === payeeSlug) {
-    return InvitePayeeAccess.ALLOWED;
+    return { access: InvitePayeeAccess.ALLOWED, accountName };
   } else if (loading) {
-    return InvitePayeeAccess.LOADING;
+    return { access: InvitePayeeAccess.LOADING, accountName };
   } else if (error || !data?.account) {
     // The account is private and can't be seen by the current user, so they're not one of its admins
-    return InvitePayeeAccess.NOT_ADMIN;
+    return { access: InvitePayeeAccess.NOT_ADMIN, accountName };
   } else {
-    return canSubmitDraftAsPayee(LoggedInUser, data.account) ? InvitePayeeAccess.ALLOWED : InvitePayeeAccess.NOT_ADMIN;
+    const canSubmit = canSubmitDraftAsPayee(LoggedInUser, data.account);
+    return { access: canSubmit ? InvitePayeeAccess.ALLOWED : InvitePayeeAccess.NOT_ADMIN, accountName };
   }
 };
 
 export default function ExpenseInviteWelcome(props: ExpenseInviteWelcomeProps) {
   const router = useRouter();
   const draftPayee = props.expense.draft?.payee;
-  const payeeAccess = useInvitePayeeAccess(props.onContinueSubmissionClick ? draftPayee?.slug : undefined);
-  const payeeName = <strong>{draftPayee?.name || draftPayee?.slug}</strong>;
+  const { access: payeeAccess, accountName } = useInvitePayeeAccess(
+    props.onContinueSubmissionClick ? draftPayee?.slug : undefined,
+  );
+  const payeeName = <strong>{accountName || draftPayee?.name || draftPayee?.slug}</strong>;
 
   return (
     <div

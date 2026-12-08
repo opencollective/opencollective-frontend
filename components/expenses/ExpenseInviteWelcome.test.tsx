@@ -1,6 +1,6 @@
 import React from 'react';
 import { MockedProvider } from '@apollo/client/testing';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 
 import LoggedInUser from '../../lib/LoggedInUser';
@@ -94,22 +94,28 @@ describe('ExpenseInviteWelcome', () => {
     expect(screen.getByRole('button', { name: /continue submission/i })).toBeInTheDocument();
   });
 
-  it('asks a logged out user to sign in as an admin when the draft is addressed to an existing account', () => {
+  it('asks a logged out user to sign in as an admin when the draft is addressed to an existing account', async () => {
+    // Drafts created from a slug don't store the payee's name: it comes from the account query
+    const expenseWithSlugOnly = { ...baseExpense, draft: { payee: { slug: 'existing-org' } } };
     render(
-      withRequiredProviders(
-        <ExpenseInviteWelcome
-          expense={expenseForExistingOrg}
-          draftKey="draft-key"
-          onContinueSubmissionClick={jest.fn()}
-        />,
-      ),
+      <MockedProvider mocks={[existingOrgMock]}>
+        <IntlProvider locale="en">
+          <ExpenseInviteWelcome
+            expense={expenseWithSlugOnly}
+            draftKey="draft-key"
+            onContinueSubmissionClick={jest.fn()}
+          />
+        </IntlProvider>
+      </MockedProvider>,
     );
 
     expect(screen.queryByRole('button', { name: /continue submission/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'This expense must be submitted by Existing Org. Please sign in as an admin of Existing Org to continue.',
-    );
     expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute('href', '/signin?next=%2F');
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'This expense must be submitted by Existing Org. Please sign in as an admin of Existing Org to continue.',
+      ),
+    );
   });
 
   it('blocks a logged in user who is not an admin of the existing payee account', async () => {
