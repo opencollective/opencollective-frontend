@@ -6,7 +6,12 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../../../lib/errors';
 import { formatFileSize } from '../../../../lib/file-utils';
-import { type Amount, Currency, type TransactionsImportRowCreateInput } from '../../../../lib/graphql/types/v2/graphql';
+import {
+  Currency,
+  type TransactionsImportRowCreateInput,
+  type UploadTransactionsImportMutation,
+  type UploadTransactionsImportMutationVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { applyCSVConfig, getDefaultCSVConfig, guessCSVColumnsConfig, parseTransactionsCSVFile } from './lib/parse-csv';
 import type { CSVConfig } from './lib/types';
 import { ACCEPTED_DATE_FORMATS, ACCEPTED_NUMBER_FORMATS } from './lib/types';
@@ -29,7 +34,12 @@ import { useToast } from '../../../ui/useToast';
 
 import { CSVColumnSelector } from './CSVColumnSelector';
 
-const AmountFormatSettingsDropdownMenuContent = ({ value, onChange }) => {
+type FormatSettingsProps = {
+  value: string | undefined;
+  onChange: (value: string) => void;
+};
+
+const AmountFormatSettingsDropdownMenuContent = ({ value, onChange }: FormatSettingsProps) => {
   return (
     <DropdownMenuContent>
       <DropdownMenuLabel>
@@ -47,7 +57,7 @@ const AmountFormatSettingsDropdownMenuContent = ({ value, onChange }) => {
   );
 };
 
-const DateFormatSettingsDropdownMenuContent = ({ value, onChange }) => {
+const DateFormatSettingsDropdownMenuContent = ({ value, onChange }: FormatSettingsProps) => {
   return (
     <DropdownMenuContent>
       <DropdownMenuLabel>
@@ -56,7 +66,8 @@ const DateFormatSettingsDropdownMenuContent = ({ value, onChange }) => {
       <DropdownMenuSeparator />
       <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
         {ACCEPTED_DATE_FORMATS.map(format => (
-          <DropdownMenuRadioItem key={format || 'Default'} value={format}>
+          // The ISO 8601 entry has no format, so its item gets no value
+          <DropdownMenuRadioItem key={format || 'Default'} value={format as string}>
             {!format ? 'Default (ISO 8601)' : format}
           </DropdownMenuRadioItem>
         ))}
@@ -93,11 +104,14 @@ const validateCSVConfig = (
   intl: IntlShape,
   parsedData: ParsingResultRow[],
   csvConfig: CSVConfig,
-): {
-  message: string;
-  rawValue?: string;
-  line?: number;
-} | null => {
+):
+  | {
+      message: string;
+      rawValue?: string;
+      line?: number;
+    }
+  | null
+  | undefined => {
   // Validate CSV config
   const columns = csvConfig.columns;
   if (!columns.date.target) {
@@ -137,13 +151,15 @@ const validateCSVConfig = (
     ) {
       return {
         line,
-        rawValue: row.rawValue[columns.credit.target] || row.rawValue[columns.debit.target],
+        // One of the two targets can be unset, in which case reading it returns `undefined`
+        rawValue: row.rawValue[columns.credit.target!] || row.rawValue[columns.debit.target!],
         message: intl.formatMessage({
           defaultMessage: 'Invalid amount format',
           id: 'transactionsImport.invalidAmountFormat',
         }),
       };
-    } else if (!Currency[row.amount.currency]) {
+      // The parsed currency can be any 3 letters code: this lookup is what validates it
+    } else if (!Currency[row.amount.currency as keyof typeof Currency]) {
       return {
         line,
         rawValue: row.rawValue[columns.date.target],
@@ -171,8 +187,11 @@ export const StepMapCSVColumns = ({
   const [nbRowsDisplayed, setNbRowsDisplayed] = React.useState(5);
   const [csvConfig, setCSVConfig] = React.useState<CSVConfig>(() => getDefaultCSVConfig(currency));
   const [parsingError, setParsingError] = React.useState<string | null>(null);
-  const [importTransactions, { loading }] = useMutation(uploadTransactionsImportMutation);
-  const parsedData = React.useMemo<TransactionsImportRowCreateInput[]>(
+  const [importTransactions, { loading }] = useMutation<
+    UploadTransactionsImportMutation,
+    UploadTransactionsImportMutationVariables
+  >(uploadTransactionsImportMutation);
+  const parsedData = React.useMemo<ParsingResultRow[]>(
     () => rawCSVData.map(row => applyCSVConfig(row, csvConfig)),
     [rawCSVData, csvConfig],
   );
@@ -219,7 +238,7 @@ export const StepMapCSVColumns = ({
   }
 
   const availableColumns = Object.keys(parsedData[0].rawValue).filter(Boolean);
-  const setColumnSetting = (column, setting, value) =>
+  const setColumnSetting = (column: keyof CSVConfig['columns'], setting: 'target' | 'format', value: string) =>
     setCSVConfig(prevConfig => {
       const newConfig = cloneDeep(prevConfig);
       set(newConfig, `columns.${column}.${setting}`, value);
@@ -264,7 +283,7 @@ export const StepMapCSVColumns = ({
               if (!parsedDate) {
                 return null;
               } else if (!parsedDate.isValid()) {
-                const rawValue = row.original.rawValue[csvConfig.columns.date.target];
+                const rawValue = row.original.rawValue[csvConfig.columns.date.target!];
                 return (
                   <span className="text-red-500">
                     <FormattedMessage defaultMessage="Invalid format" id="akLsfr" />: {rawValue}
@@ -297,7 +316,7 @@ export const StepMapCSVColumns = ({
             ),
 
             cell: ({ cell }) => {
-              const parsedAmount = cell.getValue() as Amount;
+              const parsedAmount = cell.getValue() as ParsingResultRow['amount'];
               if (!parsedAmount || parsedAmount.valueInCents <= 0) {
                 return null;
               }
@@ -326,7 +345,7 @@ export const StepMapCSVColumns = ({
             ),
 
             cell: ({ cell }) => {
-              const parsedAmount = cell.getValue() as Amount;
+              const parsedAmount = cell.getValue() as ParsingResultRow['amount'];
               if (!parsedAmount || parsedAmount.valueInCents >= 0) {
                 return null;
               }
@@ -390,7 +409,8 @@ export const StepMapCSVColumns = ({
                 variables: {
                   importId,
                   csvConfig,
-                  data: parsedData,
+                  // `validateCSVConfig` returned no error: every row has an amount with a known currency
+                  data: parsedData as TransactionsImportRowCreateInput[],
                   file,
                 },
               });

@@ -67,12 +67,13 @@ export const cols = {
         <div className="flex gap-[-4px]">
           {displayed.map(admin => (
             <AccountHoverCard
-              key={admin.id}
-              account={admin.account}
+              // The API returns no `null` members, and members always have an account
+              key={admin!.id}
+              account={admin!.account!}
               includeAdminMembership={{ accountSlug: account.slug }}
               trigger={
                 <div className="ml-[-8px] flex items-center first:ml-0">
-                  <Avatar collective={admin.account} radius={24} displayTitle={false} />
+                  <Avatar collective={admin!.account} radius={24} displayTitle={false} />
                 </div>
               }
             />
@@ -106,9 +107,10 @@ export const cols = {
     header: () => <FormattedMessage id="SubscriptionPlan" defaultMessage="Subscription Plan" />,
     cell: ({ row }) => {
       const account = row.original;
-      if ('platformSubscription' in account && account.platformSubscription.plan) {
-        const plan = account.platformSubscription.plan;
-        const startDate = account.platformSubscription.startDate;
+      // This column is only used in the list of platform subscribers, which all have a subscription
+      if ('platformSubscription' in account && account.platformSubscription!.plan) {
+        const plan = account.platformSubscription!.plan;
+        const startDate = account.platformSubscription!.startDate;
         return (
           <div>
             <div className="text-sm font-medium text-foreground">{plan.title}</div>
@@ -177,7 +179,7 @@ export const cols = {
     header: '',
     cell: ({ row, table }) => {
       const collective = row.original;
-      const { onClickEdit } = table.options.meta as any;
+      const { onClickEdit } = table.options.meta as { onClickEdit: (account: SubscriberFieldsFragment) => void };
       return (
         // Stop propagation since the row is clickable
         // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
@@ -221,7 +223,7 @@ const typeFilter = buildAccountTypeFilter({
 
 const lastTransactionDateFilter = {
   ...dateFilter,
-  toVariables: value => dateToVariables(value, 'lastTransaction'),
+  toVariables: (value: z.infer<typeof dateFilter.schema>) => dateToVariables(value, 'lastTransaction'),
   filter: {
     ...dateFilter.filter,
     labelMsg: defineMessage({ id: 'lastTransaction', defaultMessage: 'Last Transaction' }),

@@ -67,7 +67,7 @@ const InvoicesReceipts = ({
       alternativeReceipt.values.embeddedImage;
 
   // For Bill To
-  const getInExpenseTemplate = (account, field: string) =>
+  const getInExpenseTemplate = (account: Pick<Account, 'settings'>, field: string) =>
     get(account, `settings.invoice.expenseTemplates.default.${field}`);
   const [billTo, setBillTo] = React.useState<string | undefined>(getInExpenseTemplate(account, 'billTo'));
   const billToIsSaved = getInExpenseTemplate(account, 'billTo') === billTo;

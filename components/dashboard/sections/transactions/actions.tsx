@@ -6,7 +6,11 @@ import type React from 'react';
 import { useIntl } from 'react-intl';
 
 import type { GetActions } from '../../../../lib/actions/types';
-import type { TransactionDetailsQuery } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  RefundTransactionMutation,
+  RefundTransactionMutationVariables,
+  TransactionDetailsQuery,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { PaymentMethodService } from '../../../../lib/graphql/types/v2/graphql';
 import { useAsyncCall } from '../../../../lib/hooks/useAsyncCall';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
@@ -24,8 +28,8 @@ import type { TransactionsTableQueryNode } from './types';
 type TransactionActionKey = 'refund' | 'reject' | 'view-payment-processor' | 'view-transactions' | 'download';
 
 type UseTransactionActionsOptions = {
-  resetFilters?: (filters: Record<string, unknown>, redirectTo?: string) => void;
-  refetchList?: () => void;
+  resetFilters?: ((filters: Record<string, unknown>, redirectTo?: string) => void) | null;
+  refetchList?: (() => void) | null;
   redirectRelatedTransactionsTo?: string;
   excludeActions?: TransactionActionKey[];
   /**
@@ -73,7 +77,9 @@ export function useTransactionActions<T extends TransactionsTableQueryNode | Tra
   const { showModal, showConfirmationModal } = useModal();
   const { LoggedInUser } = useLoggedInUser();
   const { account: dashboardAccount } = useContext(DashboardContext);
-  const [refundTransaction] = useMutation(refundTransactionMutation);
+  const [refundTransaction] = useMutation<RefundTransactionMutation, RefundTransactionMutationVariables>(
+    refundTransactionMutation,
+  );
   const { callWith: downloadInvoiceWith } = useAsyncCall(saveInvoice, { useErrorToast: true });
   const excludedActions = new Set(excludeActions);
 
@@ -86,7 +92,7 @@ export function useTransactionActions<T extends TransactionsTableQueryNode | Tra
       return {};
     }
 
-    const isFiscalHostAdmin = LoggedInUser.isAdminOfCollective(transaction.host);
+    const isFiscalHostAdmin = LoggedInUser!.isAdminOfCollective(transaction.host);
     const isAddedFunds = transaction.kind === TransactionKind.ADDED_FUNDS;
     const isManualPayment =
       transaction.kind === TransactionKind.CONTRIBUTION &&
@@ -105,7 +111,7 @@ export function useTransactionActions<T extends TransactionsTableQueryNode | Tra
       refetch?.();
     };
 
-    const handleRefundTransaction = async props => {
+    const handleRefundTransaction = async (props?: { ignoreBalanceCheck?: boolean }) => {
       await refundTransaction({
         variables: { transaction: { id: transaction.id }, ignoreBalanceCheck: props?.ignoreBalanceCheck },
       });
@@ -197,7 +203,7 @@ export function useTransactionActions<T extends TransactionsTableQueryNode | Tra
         {
           key: 'view-payment-processor',
           label: intl.formatMessage({ defaultMessage: 'View in payment processor', id: 'NgSLbI' }),
-          href: transaction.paymentProcessorUrl,
+          href: transaction.paymentProcessorUrl!, // The action is filtered out without a URL
           openInNewTab: true,
           Icon: ExternalLink,
           if: Boolean(transaction.paymentProcessorUrl),

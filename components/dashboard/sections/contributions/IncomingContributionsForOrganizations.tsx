@@ -5,11 +5,17 @@ import { z } from 'zod';
 
 import type { Views } from '../../../../lib/filters/filter-types';
 import { gql } from '../../../../lib/graphql/helpers';
-import { OppositeAccountScope, OrderStatus } from '../../../../lib/graphql/types/v2/graphql';
+import { AccountOrdersFilter, OppositeAccountScope, OrderStatus } from '../../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import { isMulti } from '@/lib/filters/schemas';
-import type { AccountHoverCardFieldsFragment } from '@/lib/graphql/types/v2/graphql';
+import type {
+  AccountHoverCardFieldsFragment,
+  DashboardOrdersQuery,
+  DashboardOrdersQueryVariables,
+  HostFinancialContributionsMetadataQuery,
+  HostFinancialContributionsMetadataQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { PREVIEW_FEATURE_KEYS } from '@/lib/preview-features';
 
 import { DashboardContext } from '../../DashboardContext';
@@ -159,7 +165,7 @@ export default function IncomingContributionsForOrganizations({ accountSlug }: D
     manualPaymentProviders: account.manualPaymentProviders ?? account.host?.manualPaymentProviders ?? undefined,
   };
 
-  const queryFilter = useQueryFilter({
+  const queryFilter = useQueryFilter<typeof schema, DashboardOrdersQueryVariables, typeof filterMeta>({
     schema,
     toVariables: {
       ...toVariables,
@@ -171,7 +177,10 @@ export default function IncomingContributionsForOrganizations({ accountSlug }: D
     skipFiltersOnReset: ['hostContext'],
   });
 
-  const { data: metadata, refetch: refetchMetadata } = useQuery(hostFinancialContributionsMetadataQuery, {
+  const { data: metadata, refetch: refetchMetadata } = useQuery<
+    HostFinancialContributionsMetadataQuery,
+    HostFinancialContributionsMetadataQueryVariables
+  >(hostFinancialContributionsMetadataQuery, {
     variables: {
       slug: accountSlug,
       hostContext: account.hasHosting ? queryFilter.values.hostContext : undefined,
@@ -181,19 +190,22 @@ export default function IncomingContributionsForOrganizations({ accountSlug }: D
     fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
   });
 
-  const { data, loading, error, refetch } = useQuery(dashboardOrdersQuery, {
-    variables: {
-      slug: accountSlug,
-      filter: 'INCOMING',
-      ...(hasIncomingOutgoingReorg && { oppositeAccountScope: OppositeAccountScope.EXTERNAL }),
-      includeIncognito: true,
-      ...queryFilter.variables,
-      // An exact total takes seconds on hosts with more than a million contributions: only count the pages ahead
-      maxTotalCount: queryFilter.values.offset + MAX_COUNTED_CONTRIBUTIONS_AHEAD,
-    },
+  const { data, loading, error, refetch } = useQuery<DashboardOrdersQuery, DashboardOrdersQueryVariables>(
+    dashboardOrdersQuery,
+    {
+      variables: {
+        slug: accountSlug,
+        filter: AccountOrdersFilter.INCOMING,
+        ...(hasIncomingOutgoingReorg && { oppositeAccountScope: OppositeAccountScope.EXTERNAL }),
+        includeIncognito: true,
+        ...queryFilter.variables,
+        // An exact total takes seconds on hosts with more than a million contributions: only count the pages ahead
+        maxTotalCount: queryFilter.values.offset + MAX_COUNTED_CONTRIBUTIONS_AHEAD,
+      },
 
-    fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
-  });
+      fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
+    },
+  );
 
   const handleRefetch = React.useCallback(() => {
     refetch();
@@ -202,11 +214,14 @@ export default function IncomingContributionsForOrganizations({ accountSlug }: D
 
   const viewsWithCount = views.map(view => ({
     ...view,
-    count: metadata?.account?.[view.id]?.totalCount,
+    // The view IDs match the aliases of the metadata query, which the API always counts
+    count: metadata?.account?.[view.id as Exclude<ContributionsTab, ContributionsTab.ALL>]?.totalCount as
+      number | undefined,
   }));
 
   const currentViewCount = viewsWithCount.find(v => v.id === queryFilter.activeViewId)?.count;
-  const nbPlaceholders = currentViewCount < queryFilter.values.limit ? currentViewCount : queryFilter.values.limit;
+  // The count is `undefined` while loading, which compares as `false`
+  const nbPlaceholders = currentViewCount! < queryFilter.values.limit ? currentViewCount : queryFilter.values.limit;
 
   const orders = data?.account?.orders ?? { nodes: [], totalCount: 0 };
   return (

@@ -3,8 +3,13 @@ import { gql, useMutation } from '@apollo/client';
 import { AlarmClockOff, ArrowLeftRightIcon, CircleCheckBig, CircleX, LinkIcon, Pencil } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import type { GetActions } from '../../../../lib/actions/types';
-import type { ContributionDrawerQuery, ManagedOrderFieldsFragment } from '../../../../lib/graphql/types/v2/graphql';
+import type { Action, GetActions } from '../../../../lib/actions/types';
+import type {
+  ContributionDrawerQuery,
+  ContributionsExpireOrderMutation,
+  ContributionsExpireOrderMutationVariables,
+  ManagedOrderFieldsFragment,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { ContributionFrequency, OrderStatus, PaymentMethodType } from '../../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
 import { getDashboardRoute, getPermalinkUrl } from '../../../../lib/url-helpers';
@@ -57,7 +62,9 @@ export function useContributionActions<T extends ManagedOrderFieldsFragment | Co
   const { copy } = useClipboard();
   const { account: dashboardAccount } = React.useContext(DashboardContext);
 
-  const [expireOrder] = useMutation(expireOrderMutation);
+  const [expireOrder] = useMutation<ContributionsExpireOrderMutation, ContributionsExpireOrderMutationVariables>(
+    expireOrderMutation,
+  );
 
   const getActions: GetActions<T> = (
     order: T,
@@ -78,12 +85,12 @@ export function useContributionActions<T extends ManagedOrderFieldsFragment | Co
       `${dashboardAccount.hasHosting ? 'host-transactions' : 'transactions'}?orderId=${order.legacyId.toString()}`,
     );
 
-    const actions: ReturnType<GetActions<ManagedOrderFieldsFragment>> = {
+    const actions: { primary: Action[]; secondary: Action[] } = {
       primary: [],
       secondary: [],
     };
 
-    const isAdminOfOrder = LoggedInUser.isAdminOfCollective(order.fromAccount);
+    const isAdminOfOrder = LoggedInUser!.isAdminOfCollective(order.fromAccount);
     const isHostAdminOfToAccount = LoggedInUser?.isHostAdmin(order.toAccount);
     const canUpdateActiveOrder =
       order.frequency !== ContributionFrequency.ONETIME &&
@@ -94,13 +101,13 @@ export function useContributionActions<T extends ManagedOrderFieldsFragment | Co
         OrderStatus.CANCELLED,
         OrderStatus.REFUNDED,
         OrderStatus.REJECTED,
-      ].includes(order.status) &&
+      ].includes(order.status!) &&
       isAdminOfOrder;
 
     const canResume = order.status === OrderStatus.PAUSED && order.permissions.canResume;
     const canCancel = order.permissions.canCancel;
     const canMarkAsCompleted =
-      [OrderStatus.PENDING, OrderStatus.EXPIRED].includes(order.status) && order.permissions.canMarkAsPaid;
+      [OrderStatus.PENDING, OrderStatus.EXPIRED].includes(order.status!) && order.permissions.canMarkAsPaid;
     const canMarkAsExpired = order.status === OrderStatus.PENDING && order.permissions.canMarkAsExpired;
     const isExpectedFunds = !!order.pendingContributionData?.expectedAt;
 
@@ -118,7 +125,7 @@ export function useContributionActions<T extends ManagedOrderFieldsFragment | Co
       );
     };
 
-    if (![OrderStatus.PENDING, OrderStatus.EXPIRED].includes(order.status)) {
+    if (![OrderStatus.PENDING, OrderStatus.EXPIRED].includes(order.status!)) {
       actions.secondary.push({
         key: 'view-transactions',
         Icon: ArrowLeftRightIcon,

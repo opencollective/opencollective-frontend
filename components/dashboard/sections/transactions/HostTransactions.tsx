@@ -4,7 +4,14 @@ import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../../lib/filters/filter-types';
-import type { TransactionsTableQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  HostTransactionsMetaDataQuery,
+  HostTransactionsMetaDataQueryVariables,
+  PaymentMethodType,
+  TransactionKind,
+  TransactionsTableQuery,
+  TransactionsTableQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 
 import { accountingCategorySelectFieldsFragment } from '@/components/AccountingCategorySelect';
@@ -87,11 +94,14 @@ const hostTransactionsMetaDataQuery = gql`
 const HostTransactions = ({ accountSlug: hostSlug, account }: DashboardSectionProps) => {
   const intl = useIntl();
   const [displayExportCSVModal, setDisplayExportCSVModal] = React.useState(false);
-  const { data: metaData } = useQuery(hostTransactionsMetaDataQuery, {
-    variables: { slug: hostSlug },
+  const { data: metaData } = useQuery<HostTransactionsMetaDataQuery, HostTransactionsMetaDataQueryVariables>(
+    hostTransactionsMetaDataQuery,
+    {
+      variables: { slug: hostSlug },
 
-    fetchPolicy: 'cache-first',
-  });
+      fetchPolicy: 'cache-first',
+    },
+  );
 
   const views = [
     {
@@ -116,22 +126,27 @@ const HostTransactions = ({ accountSlug: hostSlug, account }: DashboardSectionPr
     filters,
     meta: {
       currency: account?.currency,
-      kinds: metaData?.transactions?.kinds,
+      // The API returns no `null` entries in these lists, and the filter treats `null` kinds as absent
+      kinds: metaData?.transactions?.kinds as TransactionKind[] | undefined,
       hostSlug: hostSlug,
-      paymentMethodTypes: metaData?.transactions?.paymentMethodTypes,
+      paymentMethodTypes: metaData?.transactions?.paymentMethodTypes as PaymentMethodType[] | undefined,
       manualPaymentProviders: metaData?.host?.manualPaymentProviders,
     },
     views,
   });
 
-  const { data, error, loading, refetch } = useQuery(transactionsTableQuery, {
-    variables: {
-      hostAccount: { slug: hostSlug },
-      includeIncognitoTransactions: true,
-      includeChildrenTransactions: true,
-      ...queryFilter.variables,
+  const { data, error, loading, refetch } = useQuery<TransactionsTableQuery, TransactionsTableQueryVariables>(
+    transactionsTableQuery,
+    {
+      variables: {
+        hostAccount: { slug: hostSlug },
+        includeIncognitoTransactions: true,
+        includeChildrenTransactions: true,
+        ...queryFilter.variables,
+        // `limit` and `offset` have schema defaults, so the filter variables always include them
+      } as TransactionsTableQueryVariables,
     },
-  });
+  );
   const { transactions } = data || {};
 
   return (

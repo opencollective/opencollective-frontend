@@ -77,7 +77,9 @@ export function DashboardPlatformSubscription(props: DashboardSectionProps) {
 
   const isFreeTier = activeSubscription?.plan?.pricing?.pricePerMonth?.valueInCents === 0;
 
-  const hasHosting = Boolean(query.data?.account?.['hasHosting']);
+  const hasHosting = Boolean(
+    query.data?.account && 'hasHosting' in query.data.account && query.data.account.hasHosting,
+  );
 
   React.useEffect(() => {
     if (!desiredFeature || !activeSubscription?.plan || !billing) {
@@ -222,7 +224,7 @@ export function DashboardPlatformSubscription(props: DashboardSectionProps) {
                 defaultMessage="Subscription will renew on {dueDate}"
                 id="28oT0p"
                 values={{
-                  dueDate: <FormattedDate dateStyle="medium" timeZone="UTC" value={billing.dueDate} />,
+                  dueDate: <FormattedDate dateStyle="medium" timeZone="UTC" value={billing!.dueDate} />,
                 }}
               />
             </div>
@@ -234,8 +236,9 @@ export function DashboardPlatformSubscription(props: DashboardSectionProps) {
         <Skeleton className="mb-8 h-56 w-full" />
       ) : billing?.subscriptions?.length === 0 ? null : (
         <div className="flex flex-col gap-4">
-          {billing?.subscriptions?.length > 0 &&
-            billing?.subscriptions.map(subscription => (
+          {/* A missing length compares as `false` */}
+          {(billing?.subscriptions?.length as number) > 0 &&
+            billing?.subscriptions!.map(subscription => (
               <PlatformSubscriptionCard
                 key={subscription.startDate}
                 subscription={subscription}

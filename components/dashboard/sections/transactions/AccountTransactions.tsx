@@ -5,7 +5,15 @@ import type { z } from 'zod';
 
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import type { FilterComponentConfigs, FiltersToVariables } from '@/lib/filters/filter-types';
-import type { Account, TransactionsTableQueryVariables } from '@/lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  AccountTransactionsMetaDataQuery,
+  AccountTransactionsMetaDataQueryVariables,
+  PaymentMethodType,
+  TransactionKind,
+  TransactionsTableQuery,
+  TransactionsTableQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { Button } from '../../../ui/Button';
@@ -106,38 +114,48 @@ const AccountTransactions = ({ accountSlug }: DashboardSectionProps) => {
   const { account } = React.useContext(DashboardContext);
 
   const [displayExportCSVModal, setDisplayExportCSVModal] = React.useState(false);
-  const { data: metaData } = useQuery(accountTransactionsMetaDataQuery, {
-    variables: { slug: accountSlug },
+  const { data: metaData } = useQuery<AccountTransactionsMetaDataQuery, AccountTransactionsMetaDataQueryVariables>(
+    accountTransactionsMetaDataQuery,
+    {
+      variables: { slug: accountSlug },
 
-    fetchPolicy: 'cache-first',
-  });
+      fetchPolicy: 'cache-first',
+    },
+  );
 
-  const queryFilter = useQueryFilter({
+  const metaAccount = metaData?.account;
+  const queryFilter = useQueryFilter<typeof schema, TransactionsTableQueryVariables, FilterMeta>({
     schema,
     toVariables,
     filters,
     meta: {
       currency: metaData?.account?.currency,
-      paymentMethodTypes: metaData?.transactions?.paymentMethodTypes,
-      kinds: metaData?.transactions?.kinds,
+      // The API returns no `null` entries in these lists, and the filter treats `null` kinds as absent
+      paymentMethodTypes: metaData?.transactions?.paymentMethodTypes as PaymentMethodType[] | undefined,
+      kinds: metaData?.transactions?.kinds as TransactionKind[] | undefined,
       accountSlug,
       childrenAccounts: account.childrenAccounts?.nodes ?? [],
       manualPaymentProviders:
-        metaData?.account?.manualPaymentProviders ?? metaData?.account?.host?.manualPaymentProviders,
+        (metaAccount && 'manualPaymentProviders' in metaAccount ? metaAccount.manualPaymentProviders : undefined) ??
+        (metaAccount && 'host' in metaAccount ? metaAccount.host?.manualPaymentProviders : undefined),
     },
   });
 
-  const { data, error, loading, refetch } = useQuery(transactionsTableQuery, {
-    variables: {
-      account: { slug: accountSlug },
-      includeIncognitoTransactions: true,
-      includeChildrenTransactions: true,
-      ...queryFilter.variables,
+  const { data, error, loading, refetch } = useQuery<TransactionsTableQuery, TransactionsTableQueryVariables>(
+    transactionsTableQuery,
+    {
+      variables: {
+        account: { slug: accountSlug },
+        includeIncognitoTransactions: true,
+        includeChildrenTransactions: true,
+        ...queryFilter.variables,
+        // `limit` and `offset` have schema defaults, so the filter variables always include them
+      } as TransactionsTableQueryVariables,
+      notifyOnNetworkStatusChange: true,
     },
-    notifyOnNetworkStatusChange: true,
-  });
+  );
 
-  const { transactions } = data || {};
+  const transactions = data?.transactions;
 
   return (
     <div className="flex flex-col gap-4">

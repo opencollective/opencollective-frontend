@@ -4,7 +4,11 @@ import { defineMessage, FormattedMessage } from 'react-intl';
 import { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../../lib/filters/filter-types';
-import type { Currency, TransactionsTableQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  Currency,
+  TransactionsTableQuery,
+  TransactionsTableQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
@@ -72,13 +76,17 @@ const AllTransactions = () => {
     },
   });
 
-  const { data, error, loading, refetch } = useQuery(transactionsTableQuery, {
-    variables: {
-      includeIncognitoTransactions: true,
-      includeChildrenTransactions: true,
-      ...queryFilter.variables,
+  const { data, error, loading, refetch } = useQuery<TransactionsTableQuery, TransactionsTableQueryVariables>(
+    transactionsTableQuery,
+    {
+      variables: {
+        includeIncognitoTransactions: true,
+        includeChildrenTransactions: true,
+        ...queryFilter.variables,
+        // `limit` and `offset` have schema defaults, so the filter variables always include them
+      } as TransactionsTableQueryVariables,
     },
-  });
+  );
   const { transactions } = data || {};
 
   return (

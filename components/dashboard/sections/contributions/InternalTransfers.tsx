@@ -4,7 +4,11 @@ import { defineMessage, FormattedMessage } from 'react-intl';
 import type { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../../lib/filters/filter-types';
-import type { Account, DashboardOrdersQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  DashboardOrdersQuery,
+  DashboardOrdersQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { AccountOrdersFilter, OppositeAccountScope } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 
@@ -67,7 +71,7 @@ const InternalTransfers = ({ accountSlug }: DashboardSectionProps) => {
   const { showModal } = useModal();
 
   const activeAccounts = React.useMemo(
-    () => [account, ...(account.childrenAccounts?.nodes?.filter(a => a.isActive) || [])],
+    () => [account, ...(account.childrenAccounts?.nodes?.filter((a: { isActive?: boolean }) => a.isActive) || [])],
     [account],
   );
 
@@ -81,7 +85,7 @@ const InternalTransfers = ({ accountSlug }: DashboardSectionProps) => {
     manualPaymentProviders: account.manualPaymentProviders ?? account.host?.manualPaymentProviders ?? undefined,
   };
 
-  const queryFilter = useQueryFilter({
+  const queryFilter = useQueryFilter<typeof schema, DashboardOrdersQueryVariables, FilterMeta>({
     schema,
     toVariables,
     meta: filterMeta,
@@ -94,15 +98,18 @@ const InternalTransfers = ({ accountSlug }: DashboardSectionProps) => {
     oppositeAccountScope: OppositeAccountScope.INTERNAL,
   };
 
-  const { data, loading, error, refetch } = useQuery(dashboardOrdersQuery, {
-    variables: {
-      ...baseVars,
-      includeIncognito: true,
-      includeChildrenAccounts: true,
-      ...queryFilter.variables,
+  const { data, loading, error, refetch } = useQuery<DashboardOrdersQuery, DashboardOrdersQueryVariables>(
+    dashboardOrdersQuery,
+    {
+      variables: {
+        ...baseVars,
+        includeIncognito: true,
+        includeChildrenAccounts: true,
+        ...queryFilter.variables,
+      },
+      fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
     },
-    fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
-  });
+  );
 
   const handleRefetch = React.useCallback(() => {
     refetch();

@@ -6,7 +6,7 @@ import { CSVTransactionsImport } from './CSVTransactionsImport';
 import { CSVTransactionsImportsTable } from './CSVTransactionsImportsTable';
 
 export const CSVTransactionsImports = ({ accountSlug, subpath }: DashboardSectionProps) => {
-  const importId = subpath[0];
+  const importId = subpath![0];
   if (importId) {
     return <CSVTransactionsImport accountSlug={accountSlug} importId={importId} />;
   } else {

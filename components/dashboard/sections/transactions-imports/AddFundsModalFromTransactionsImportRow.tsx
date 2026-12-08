@@ -19,7 +19,7 @@ const prettyPrintRawValues = (rawValue: Record<string, string>) => {
 };
 
 export const AddFundsModalFromImportRow = ({
-  collective,
+  collective = null,
   host,
   transactionsImport,
   row,
@@ -43,7 +43,7 @@ export const AddFundsModalFromImportRow = ({
       transactionsImportRow={row}
       collective={collective}
       initialValues={{
-        amount: row.amount.valueInCents,
+        amount: row.amount.valueInCents!,
         description: row.description,
         processedAt: row.date.split('T')[0],
         memo: `Imported from "${transactionsImport.source} - ${transactionsImport.name}". Row values:\n${prettyPrintRawValues(row.rawValue)}`,
