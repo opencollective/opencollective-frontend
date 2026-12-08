@@ -3,7 +3,7 @@ import React from 'react';
 import Dropzone, { DROPZONE_ACCEPT_CSV } from '../../../Dropzone';
 import { useStepper } from '../../../ui/Stepper';
 
-export const StepSelectCSV = ({ onFileSelected }) => {
+export const StepSelectCSV = ({ onFileSelected }: { onFileSelected: (file: File) => void }) => {
   const { nextStep } = useStepper();
 
   return (

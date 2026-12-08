@@ -6,6 +6,13 @@ import { Ban, Info, Link as Link2, Pencil, ShieldCheck } from 'lucide-react';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '@/lib/errors';
+import type {
+  SetSubscriberBlockStatusMutation,
+  SetSubscriberBlockStatusMutationVariables,
+  SubscriberDrawerQuery,
+  SubscriberDrawerQueryVariables,
+  SubscriberFieldsFragment,
+} from '@/lib/graphql/types/v2/graphql';
 import { ExpenseStatus, ExpenseType } from '@/lib/graphql/types/v2/graphql';
 import formatAccountType from '@/lib/i18n/account-type';
 
@@ -25,13 +32,18 @@ import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import LinkCollective from '../../../LinkCollective';
 import LoadingPlaceholder from '../../../LoadingPlaceholder';
 import { DataTable } from '../../../table/DataTable';
+import type { ColumnDef } from '../../../table/tableFeatures';
 import { Badge } from '../../../ui/Badge';
 import { InfoList, InfoListItem } from '../../../ui/InfoList';
 
 import { AccountStatusBadges } from './AccountStatusBadges';
 import { setSubscriberBlockStatusMutation, subscriberDrawerQuery } from './queries';
 
-const platformBillingsColumns = [
+type SubscriberExpense = NonNullable<
+  NonNullable<NonNullable<SubscriberDrawerQuery['account']>['expenses']['nodes']>[number]
+>;
+
+const platformBillingsColumns: ColumnDef<SubscriberExpense>[] = [
   {
     accessorKey: 'period',
     header: () => <FormattedMessage defaultMessage="Billing Period" id="Fields.billingPeriod" />,
@@ -59,7 +71,7 @@ const platformBillingsColumns = [
     accessorKey: 'amount',
     header: () => <FormattedMessage defaultMessage="Amount" id="Fields.amount" />,
     cell: ({ cell, row }) => {
-      const amount = cell.getValue();
+      const amount = cell.getValue() as SubscriberExpense['amount'];
       const billingData = row.original.platformBillingData;
       const additional = billingData?.additional;
 
@@ -196,7 +208,13 @@ const platformBillingsColumns = [
   },
 ];
 
-const SubscriberDrawer = ({ id, openPlanModal }) => {
+type SubscriberDrawerProps = {
+  id: string;
+  /** The account is missing while it loads */
+  openPlanModal: (account: SubscriberFieldsFragment | null | undefined) => void;
+};
+
+const SubscriberDrawer = ({ id, openPlanModal }: SubscriberDrawerProps) => {
   const intl = useIntl();
   const { toast } = useToast();
   const { showConfirmationModal } = useModal();
@@ -204,7 +222,7 @@ const SubscriberDrawer = ({ id, openPlanModal }) => {
     data,
     loading: isLoading,
     refetch,
-  } = useQuery(subscriberDrawerQuery, {
+  } = useQuery<SubscriberDrawerQuery, SubscriberDrawerQueryVariables>(subscriberDrawerQuery, {
     variables: { id },
 
     fetchPolicy: 'cache-and-network',
@@ -213,7 +231,10 @@ const SubscriberDrawer = ({ id, openPlanModal }) => {
   const isBlocked = Boolean(
     subscriber && 'platformSubscription' in subscriber && subscriber.platformSubscription?.isAccountOnHold,
   );
-  const [setBlockStatus, { loading: settingBlockStatus }] = useMutation(setSubscriberBlockStatusMutation);
+  const [setBlockStatus, { loading: settingBlockStatus }] = useMutation<
+    SetSubscriberBlockStatusMutation,
+    SetSubscriberBlockStatusMutationVariables
+  >(setSubscriberBlockStatusMutation);
 
   const toggleBlockStatus = () => {
     showConfirmationModal({
@@ -300,7 +321,8 @@ const SubscriberDrawer = ({ id, openPlanModal }) => {
                     {formatAccountType(intl, subscriber.type)}
                   </Badge>
                   <AccountStatusBadges account={subscriber} />
-                  {!subscriber.isActive && (
+                  {/* The query does not select `isActive` */}
+                  {!(subscriber as typeof subscriber & { isActive?: boolean }).isActive && (
                     <Badge size="sm">
                       <FormattedMessage id="Archived" defaultMessage="Archived" />
                     </Badge>
@@ -383,14 +405,14 @@ const SubscriberDrawer = ({ id, openPlanModal }) => {
                 value={
                   <div className="flex flex-wrap gap-4">
                     {subscriber.members?.nodes?.map(admin => (
-                      <div className="flex items-center whitespace-nowrap" key={admin.id}>
+                      <div className="flex items-center whitespace-nowrap" key={admin!.id}>
                         <LinkCollective
-                          collective={admin.account}
+                          collective={admin!.account!}
                           className="flex items-center gap-2 font-medium text-slate-700 hover:text-slate-700 hover:underline"
                           withHoverCard
                           hoverCardProps={{ includeAdminMembership: { accountSlug: subscriber.slug } }}
                         >
-                          <Avatar collective={admin.account} radius={24} /> {admin.account.name}
+                          <Avatar collective={admin!.account} radius={24} /> {admin!.account!.name}
                         </LinkCollective>
                       </div>
                     ))}
@@ -405,7 +427,8 @@ const SubscriberDrawer = ({ id, openPlanModal }) => {
                     <DataTable
                       innerClassName="text-xs text-muted-foreground"
                       columns={platformBillingsColumns}
-                      data={subscriber.expenses?.nodes || []}
+                      // The API returns no `null` expenses
+                      data={(subscriber.expenses?.nodes || []) as SubscriberExpense[]}
                       mobileTableView
                       compact
                       meta={{ intl }}

@@ -5,6 +5,10 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../../../lib/errors';
 import { usePrevious } from '../../../../lib/hooks/usePrevious';
+import type {
+  SyncTransactionsImportMutation,
+  SyncTransactionsImportMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import type { ButtonProps } from '../../../ui/Button';
 import { Button } from '../../../ui/Button';
@@ -34,7 +38,9 @@ export const TransactionsImportForceSyncButton = ({
 } & ButtonProps) => {
   const intl = useIntl();
   const { toast } = useToast();
-  const [syncTransactionsImport] = useMutation(syncTransactionsImportMutation);
+  const [syncTransactionsImport] = useMutation<SyncTransactionsImportMutation, SyncTransactionsImportMutationVariables>(
+    syncTransactionsImportMutation,
+  );
   const setHasRequestedSyncTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevIsSyncing = usePrevious(isSyncing);
 

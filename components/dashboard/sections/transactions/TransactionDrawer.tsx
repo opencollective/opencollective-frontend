@@ -7,6 +7,10 @@ import Link from 'next/link';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { GetActions } from '../../../../lib/actions/types';
+import type {
+  TransactionDetailsQuery,
+  TransactionDetailsQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { usePrevious } from '../../../../lib/hooks/usePrevious';
 import { i18nTransactionKind, i18nTransactionType } from '../../../../lib/i18n/transaction';
 import { getDashboardRoute } from '../../../../lib/url-helpers';
@@ -35,7 +39,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/Tooltip';
 import { ALL_SECTIONS } from '../../constants';
 import { DashboardContext } from '../../DashboardContext';
 
-import type { TransactionDetailsQueryNode } from './types';
+import type { TransactionDetailsQueryNode, TransactionsTableQueryNode } from './types';
 
 const transactionQuery = gql`
   query TransactionDetails(
@@ -274,10 +278,26 @@ const transactionQuery = gql`
   ${accountHoverCardFieldsFragment}
 `;
 
-export function TransactionDrawer({ open, onOpenChange, onCloseAutoFocus, transactionId, getActions }) {
+type TransactionDrawerProps = TransactionDetailsProps &
+  Pick<React.ComponentProps<typeof Sheet>, 'open' | 'onOpenChange'> & {
+    onCloseAutoFocus?: (e: never) => void;
+  };
+
+export function TransactionDrawer({
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
+  transactionId,
+  getActions,
+}: TransactionDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent data-cy="transactions-drawer" className="max-w-xl" onCloseAutoFocus={onCloseAutoFocus}>
+      <SheetContent
+        data-cy="transactions-drawer"
+        className="max-w-xl"
+        // `useDrawer` types the event as a React one, but only calls `preventDefault` on it
+        onCloseAutoFocus={onCloseAutoFocus as React.ComponentProps<typeof SheetContent>['onCloseAutoFocus']}
+      >
         <TransactionDetails transactionId={transactionId} getActions={getActions} />
       </SheetContent>
     </Sheet>
@@ -285,11 +305,15 @@ export function TransactionDrawer({ open, onOpenChange, onCloseAutoFocus, transa
 }
 
 interface TransactionDetailsProps {
-  transactionId: number;
-  getActions: GetActions<TransactionDetailsQueryNode>;
+  transactionId?: string | number;
+  /** Also receives the actions of the table, which read fields that both queries select */
+  getActions: GetActions<TransactionDetailsQueryNode | TransactionsTableQueryNode>;
 }
 
-const getExpenseUrl = (dashboardAccount, expense) => {
+const getExpenseUrl = (
+  dashboardAccount: React.ContextType<typeof DashboardContext>['account'],
+  expense: NonNullable<NonNullable<TransactionDetailsQueryNode>['expense']>,
+) => {
   if (dashboardAccount?.isHost && expense.host?.id === dashboardAccount.id) {
     return getDashboardRoute(expense.host, `${ALL_SECTIONS.HOST_PAYMENT_REQUESTS}/${expense.legacyId}`);
   } else if (dashboardAccount?.id === expense.account.id) {
@@ -303,15 +327,18 @@ function TransactionDetails({ transactionId, getActions }: TransactionDetailsPro
   const prevTransactionId = usePrevious(transactionId);
   const id = transactionId || prevTransactionId;
   const { account } = React.useContext(DashboardContext);
-  const { data, refetch, loading, error } = useQuery(transactionQuery, {
-    variables: {
-      transaction: { legacyId: Number(id) },
-      hostSlug: account?.slug,
-      includeFiscalHostNote: Boolean(account?.slug),
+  const { data, refetch, loading, error } = useQuery<TransactionDetailsQuery, TransactionDetailsQueryVariables>(
+    transactionQuery,
+    {
+      variables: {
+        transaction: { legacyId: Number(id) },
+        hostSlug: account?.slug,
+        includeFiscalHostNote: Boolean(account?.slug),
+      },
     },
-  });
+  );
   const { transaction } = data || { transaction: null };
-  const dropdownTriggerRef = React.useRef(undefined);
+  const dropdownTriggerRef = React.useRef<HTMLButtonElement>(undefined!);
   const actions = getActions(transaction, dropdownTriggerRef, refetch);
   const accountingCategory = transaction?.expense?.accountingCategory || transaction?.order?.accountingCategory;
   const hasBalanceCategoriesPreview = useHasBalanceCategoriesPreview();
@@ -684,12 +711,19 @@ function TransactionDetails({ transactionId, getActions }: TransactionDetailsPro
                       value={
                         <HoverCard>
                           <HoverCardTrigger asChild>
-                            <Link href={expenseUrl} className="underline hover:text-primary">
+                            <Link href={expenseUrl!} className="underline hover:text-primary">
                               {transaction?.expense.description}
                             </Link>
                           </HoverCardTrigger>
                           <HoverCardContent className="w-[420px] overflow-hidden p-0">
-                            <ExpenseBudgetItem isInverted expense={transaction?.expense} showAmountSign />
+                            <ExpenseBudgetItem
+                              isInverted
+                              // Typed as the full schema type, the transaction query selects what it renders
+                              expense={
+                                transaction?.expense as React.ComponentProps<typeof ExpenseBudgetItem>['expense']
+                              }
+                              showAmountSign
+                            />
                           </HoverCardContent>
                         </HoverCard>
                       }

@@ -1,8 +1,10 @@
 import React from 'react';
 import { Receipt } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
+import type { z } from 'zod';
 
 import type { Account, Amount, Expense } from '../../../../lib/graphql/types/v2/graphql';
+import type { useQueryFilterReturnType } from '../../../../lib/hooks/useQueryFilter';
 
 import Avatar from '../../../Avatar';
 import DateTime from '../../../DateTime';
@@ -28,11 +30,11 @@ export const SuggestedExpensesTable = <ExpenseType extends ExpenseForRow>({
   onCreateExpenseClick,
 }: {
   loading: boolean;
-  selectedExpense: ExpenseType;
+  selectedExpense: ExpenseType | null;
   setSelectedExpense: (expense: ExpenseType) => void;
   expenses: ExpenseType[];
   totalExpenses: number;
-  queryFilter: any;
+  queryFilter: Pick<useQueryFilterReturnType<z.ZodObject<z.ZodRawShape>, unknown>, 'hasFilters' | 'resetFilters'>;
   onCreateExpenseClick: () => void;
 }) => {
   return (
@@ -51,7 +53,7 @@ export const SuggestedExpensesTable = <ExpenseType extends ExpenseForRow>({
           <EmptyResults
             hasFilters={queryFilter.hasFilters}
             entityType="EXPENSES"
-            onResetFilters={() => queryFilter.resetFilters()}
+            onResetFilters={() => queryFilter.resetFilters({})}
             imageSize={120}
             otherActions={
               <Button data-cy="create-expense" variant="outline" onClick={onCreateExpenseClick}>

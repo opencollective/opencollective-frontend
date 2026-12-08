@@ -31,7 +31,7 @@ const schema = z.object({
 });
 
 export function HostContributionsReportView(props: DashboardSectionProps) {
-  const variables = deserializeReportSlug(props.subpath[0]);
+  const variables = deserializeReportSlug(props.subpath![0]);
 
   const intl = useIntl();
 
@@ -82,7 +82,7 @@ export function HostContributionsReportView(props: DashboardSectionProps) {
     filters: {},
   });
 
-  const navigateToReport = reportSlug => {
+  const navigateToReport = (reportSlug: string) => {
     queryFilter.setFilters({}, `/dashboard/${props.accountSlug}/reports/contributions/${reportSlug}`);
   };
 
@@ -112,7 +112,7 @@ export function HostContributionsReportView(props: DashboardSectionProps) {
           titleRoute={`/dashboard/${props.accountSlug}/reports/contributions`}
           subpathTitle={
             <ReportPeriodSelector
-              value={props.subpath[0]}
+              value={props.subpath![0]}
               onChange={navigateToReport}
               meta={{
                 hostCreatedAt: query.data?.host?.createdAt,
@@ -157,10 +157,10 @@ export function HostContributionsReportView(props: DashboardSectionProps) {
                       );
                       contributionsUrl.searchParams.set('sort[field]', 'LAST_CHARGED_AT');
                       contributionsUrl.searchParams.set('sort[direction]', 'DESC');
-                      if (variables.dateFrom && variables.dateTo) {
+                      if (variables!.dateFrom && variables!.dateTo) {
                         contributionsUrl.searchParams.set('chargeDate[type]', 'BETWEEN');
-                        contributionsUrl.searchParams.set('chargeDate[gte]', variables.dateFrom.slice(0, 10));
-                        contributionsUrl.searchParams.set('chargeDate[lte]', variables.dateTo.slice(0, 10));
+                        contributionsUrl.searchParams.set('chargeDate[gte]', variables!.dateFrom.slice(0, 10));
+                        contributionsUrl.searchParams.set('chargeDate[lte]', variables!.dateTo.slice(0, 10));
                       }
 
                       const transactionsUrl = new URL(
@@ -174,10 +174,10 @@ export function HostContributionsReportView(props: DashboardSectionProps) {
                         transactionsUrl.searchParams.set('excludeAccount', props.accountSlug); // managed transactions
                       }
 
-                      if (variables.dateFrom && variables.dateTo) {
+                      if (variables!.dateFrom && variables!.dateTo) {
                         transactionsUrl.searchParams.set('clearedAt[type]', 'BETWEEN');
-                        transactionsUrl.searchParams.set('clearedAt[gte]', variables.dateFrom.slice(0, 10));
-                        transactionsUrl.searchParams.set('clearedAt[lte]', variables.dateTo.slice(0, 10));
+                        transactionsUrl.searchParams.set('clearedAt[gte]', variables!.dateFrom.slice(0, 10));
+                        transactionsUrl.searchParams.set('clearedAt[lte]', variables!.dateTo.slice(0, 10));
                       }
 
                       transactionsUrl.searchParams.set('kind', 'CONTRIBUTION');
@@ -272,7 +272,9 @@ export function HostContributionsReportView(props: DashboardSectionProps) {
 }
 
 type AccountingCategoryLabelProps = {
-  accountingCategory: HostContributionsReportQuery['host']['hostContributionsReport']['nodes'][number]['accountingCategory'];
+  accountingCategory: NonNullable<
+    NonNullable<NonNullable<HostContributionsReportQuery['host']>['hostContributionsReport']>['nodes']
+  >[number]['accountingCategory'];
 };
 
 function AccountingCategoryLabel(props: AccountingCategoryLabelProps) {

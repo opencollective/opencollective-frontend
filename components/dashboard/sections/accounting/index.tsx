@@ -10,6 +10,8 @@ import type {
   AccountingCategory,
   AdminAccountingCategoriesQuery,
   AdminAccountingCategoriesQueryVariables,
+  EditAccountingCategoriesMutation,
+  EditAccountingCategoriesMutationVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { AccountingCategoryKind } from '../../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
@@ -83,7 +85,15 @@ const editAccountingCategoryMutation = gql`
   ${accountingCategorySelectFieldsFragment}
 `;
 
-function categoryToEditableFields(category: AccountingCategory) {
+type CategoryNode = NonNullable<
+  NonNullable<NonNullable<AdminAccountingCategoriesQuery['host']>['accountingCategories']>['nodes']
+>[number];
+
+type DeletableCategory = Pick<AccountingCategory, 'id' | 'name' | 'friendlyName'>;
+
+function categoryToEditableFields(
+  category: Partial<Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>>,
+) {
   const editableFields = [
     'kind',
     'code',
@@ -150,7 +160,7 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
   const { toast } = useToast();
 
   const [isCreateCategoryModalOpen, setIsCreateCategoryModalOpen] = React.useState(false);
-  const [deleteCategoryConfirmation, setDeleteCategoryConfirmation] = React.useState(null);
+  const [deleteCategoryConfirmation, setDeleteCategoryConfirmation] = React.useState<DeletableCategory | null>(null);
 
   const hasHosting = account.hasHosting;
 
@@ -196,7 +206,7 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
     [query.data?.host?.accountingCategories?.nodes],
   );
 
-  const filterFn: (c: (typeof categories)[number]) => boolean = React.useMemo(() => {
+  const filterFn: ((c: (typeof categories)[number]) => boolean) | null = React.useMemo(() => {
     if (
       !queryFilter.values.searchTerm &&
       !queryFilter.values.type &&
@@ -209,10 +219,15 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
     const termRegExp = queryFilter.values.searchTerm && new RegExp(queryFilter.values.searchTerm, 'i');
     return c => {
       return (
-        (!termRegExp || termRegExp.test(c.code) || termRegExp.test(c.name) || termRegExp.test(c.friendlyName)) &&
-        (!queryFilter.values.type || queryFilter.values.type.includes(getAccountingCategoryType(c.kind))) &&
-        (!queryFilter.values.kind || (queryFilter.values.kind as AccountingCategoryKind[]).includes(c.kind)) &&
-        (!queryFilter.values.hostOnly || (queryFilter.values.hostOnly === 'yes') === c.hostOnly)
+        // `test` accepts a missing friendly name, which it reads as the string "null"
+        (!termRegExp || termRegExp.test(c!.code) || termRegExp.test(c!.name) || termRegExp.test(c!.friendlyName!)) &&
+        // The conditional schema loses the type of this value
+        (!queryFilter.values.type ||
+          (queryFilter.values.type as ReturnType<typeof getAccountingCategoryType>[]).includes(
+            getAccountingCategoryType(c!.kind),
+          )) &&
+        (!queryFilter.values.kind || (queryFilter.values.kind as AccountingCategoryKind[]).includes(c!.kind!)) &&
+        (!queryFilter.values.hostOnly || (queryFilter.values.hostOnly === 'yes') === c!.hostOnly)
       );
     };
   }, [queryFilter.values]);
@@ -220,13 +235,13 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
   const sortFn: (a: (typeof categories)[number], b: (typeof categories)[number]) => number = React.useMemo(() => {
     return (a, b) => {
       if (queryFilter.values.orderBy === 'CODE,ASC') {
-        return a.code.localeCompare(b.code);
+        return a!.code.localeCompare(b!.code);
       } else if (queryFilter.values.orderBy === 'CODE,DESC') {
-        return b.code.localeCompare(a.code);
+        return b!.code.localeCompare(a!.code);
       } else if (queryFilter.values.orderBy === 'NAME,ASC') {
-        return a.name.localeCompare(b.name);
+        return a!.name.localeCompare(b!.name);
       } else if (queryFilter.values.orderBy === 'NAME,DESC') {
-        return b.name.localeCompare(a.name);
+        return b!.name.localeCompare(a!.name);
       }
     };
   }, [queryFilter.values.orderBy]);
@@ -245,17 +260,29 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
 
   const isAdmin = Boolean(LoggedInUser?.isAdminOfCollective(query.data?.host)); // Accountants can't edit accounting categories
 
-  const [editAccountingCategories] = useMutation(editAccountingCategoryMutation, {
+  const [editAccountingCategories] = useMutation<
+    EditAccountingCategoriesMutation,
+    EditAccountingCategoriesMutationVariables
+  >(editAccountingCategoryMutation, {
     variables: {
-      hostSlug: accountSlug,
-    },
+      hostSlug: accountSlug!,
+    } as EditAccountingCategoriesMutationVariables, // `categories` are passed on each call
   });
 
   const updateCategories = React.useCallback(
-    async (newCategories, onSuccess = null) => {
+    async (
+      newCategories: Array<Parameters<typeof categoryToEditableFields>[0] | CategoryNode>,
+      onSuccess: (() => void) | null = null,
+    ) => {
       try {
-        const cleanCategories = newCategories.map(categoryToEditableFields);
-        await editAccountingCategories({ variables: { categories: cleanCategories } });
+        // The API returns no `null` categories, and the form requires the fields of the input
+        const cleanCategories = newCategories.map(
+          categoryToEditableFields,
+        ) as EditAccountingCategoriesMutationVariables['categories'];
+        // `hostSlug` comes from the hook options
+        await editAccountingCategories({
+          variables: { categories: cleanCategories } as EditAccountingCategoriesMutationVariables,
+        });
         toast({ variant: 'success', message: intl.formatMessage({ id: 'saved', defaultMessage: 'Saved' }) });
         onSuccess?.();
       } catch (e) {
@@ -266,13 +293,13 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
     [intl, toast, editAccountingCategories],
   );
 
-  const onDelete = React.useCallback(async toDelete => {
+  const onDelete = React.useCallback(async (toDelete: DeletableCategory) => {
     setDeleteCategoryConfirmation(toDelete);
   }, []);
 
   const onConfirmDelete = React.useCallback(async () => {
     return await updateCategories(
-      categories.filter(c => c.id !== deleteCategoryConfirmation.id),
+      categories.filter(c => c!.id !== deleteCategoryConfirmation!.id), // Only confirmed from the modal
       () => {
         setDeleteCategoryConfirmation(null);
       },
@@ -281,7 +308,7 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
 
   const onEdit = React.useCallback(
     async (edited: Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>) => {
-      await updateCategories([...categories.filter(c => c.id !== edited.id), edited]);
+      await updateCategories([...categories.filter(c => c!.id !== edited.id), edited]);
     },
     [updateCategories, categories],
   );

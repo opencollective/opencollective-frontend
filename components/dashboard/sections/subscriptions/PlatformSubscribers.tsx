@@ -4,7 +4,11 @@ import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
-import type { SubscriberFieldsFragment } from '@/lib/graphql/types/v2/graphql';
+import type {
+  SubscriberFieldsFragment,
+  SubscribersQuery,
+  SubscribersQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { Sheet, SheetContent } from '@/components/ui/Sheet';
 
@@ -25,7 +29,7 @@ const PAGE_ROUTE = '/dashboard/root-actions/subscribers';
 
 const PlatformSubscribers = () => {
   const router = useRouter();
-  const queryFilter = useQueryFilter({
+  const queryFilter = useQueryFilter<typeof schema, SubscribersQueryVariables>({
     filters,
     schema,
     toVariables,
@@ -35,15 +39,16 @@ const PlatformSubscribers = () => {
     },
   });
 
-  const { data, error, loading } = useQuery(subscribersQuery, {
-    variables: { ...queryFilter.variables, isPlatformSubscriber: true },
+  const { data, error, loading } = useQuery<SubscribersQuery, SubscribersQueryVariables>(subscribersQuery, {
+    // `limit` and `offset` have schema defaults, so the filter variables always include them
+    variables: { ...queryFilter.variables, isPlatformSubscriber: true } as SubscribersQueryVariables,
     fetchPolicy: 'network-only',
   });
 
-  const [showPlanModal, setShowPlanModal] = React.useState<SubscriberFieldsFragment>(null);
+  const [showPlanModal, setShowPlanModal] = React.useState<SubscriberFieldsFragment | null | undefined>(null);
   const subscriberDrawer = router.query?.subpath?.[0];
   const openDrawer = React.useCallback(
-    id => {
+    (id: string) => {
       const qs = router.asPath.split('?')[1];
       router.push(`${PAGE_ROUTE}/${id}${qs ? `?${qs}` : ''}`, undefined, { shallow: true });
     },
@@ -63,14 +68,15 @@ const PlatformSubscribers = () => {
       <Filterbar {...queryFilter} />
       {error ? (
         <MessageBoxGraphqlError error={error} />
-      ) : !loading && !data.accounts?.nodes?.length ? (
+      ) : !loading && !data!.accounts?.nodes?.length ? (
         <EmptyResults hasFilters={queryFilter.hasFilters} onResetFilters={() => queryFilter.resetFilters({})} />
       ) : (
         <React.Fragment>
           <DataTable
             innerClassName="text-muted-foreground"
             columns={[cols.collective, cols.team, cols.moneyManaged, cols.plan, cols.status, cols.actions]}
-            data={data?.accounts?.nodes || []}
+            // The API returns no `null` accounts
+            data={(data?.accounts?.nodes || []) as SubscriberFieldsFragment[]}
             loading={loading}
             mobileTableView
             compact
@@ -80,7 +86,7 @@ const PlatformSubscribers = () => {
             getRowDataCy={row => `account-${row.original.slug}`}
             onClickRow={row => openDrawer(row.original.id)}
           />
-          <Pagination queryFilter={queryFilter} total={data?.accounts?.totalCount} />
+          <Pagination queryFilter={queryFilter} total={data?.accounts?.totalCount as number} />
         </React.Fragment>
       )}
       {!!showPlanModal && (

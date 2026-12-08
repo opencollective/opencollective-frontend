@@ -6,7 +6,12 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { integer } from '../../../../lib/filters/schemas';
-import type { TransactionsImport } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  Host,
+  OffPlatformConnectionsQuery,
+  OffPlatformConnectionsQueryVariables,
+  TransactionsImport,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { usePlaidConnectDialog } from '../../../../lib/hooks/usePlaidConnectDialog';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import { transactionImportListFieldsFragment } from './lib/graphql';
@@ -77,7 +82,10 @@ export const OffPlatformConnections = ({
   const [importsWithSyncRequest, setImportsWithSyncRequest] = React.useState<Set<string>>(() => new Set());
   const [selectedImportId, setSelectedImportId] = React.useState<string | null>(null);
   const [showNewConnectionDialog, setShowNewConnectionDialog] = React.useState(false);
-  const { data, loading, refetch, error, startPolling, stopPolling } = useQuery(offPlatformConnectionsQuery, {
+  const { data, loading, refetch, error, startPolling, stopPolling } = useQuery<
+    OffPlatformConnectionsQuery,
+    OffPlatformConnectionsQueryVariables
+  >(offPlatformConnectionsQuery, {
     variables: { accountSlug, ...queryFilter.variables },
     skip: isUpgradeRequired,
   });
@@ -85,16 +93,12 @@ export const OffPlatformConnections = ({
   // Derive from query data so the modal reflects updates (e.g. `lastSyncAt`) while polling
   const selectedImport = React.useMemo(
     () =>
-      selectedImportId
-        ? data?.host?.transactionsImports?.nodes?.find((node: TransactionsImport) => node.id === selectedImportId)
-        : null,
+      selectedImportId ? data?.host?.transactionsImports?.nodes?.find(node => node!.id === selectedImportId) : null,
     [data, selectedImportId],
   );
 
   // Poll while a sync was requested or is still running server-side, so `lastSyncAt`/`isSyncing` stay up to date
-  const hasSyncingImports = Boolean(
-    data?.host?.transactionsImports?.nodes?.some((node: TransactionsImport) => node.isSyncing),
-  );
+  const hasSyncingImports = Boolean(data?.host?.transactionsImports?.nodes?.some(node => node!.isSyncing));
   const shouldPoll = importsWithSyncRequest.size > 0 || hasSyncingImports;
   React.useEffect(() => {
     if (shouldPoll) {
@@ -136,7 +140,8 @@ export const OffPlatformConnections = ({
   }, []);
 
   const plaidConnectDialog = usePlaidConnectDialog({
-    host: data?.host,
+    // The hook is typed with the full schema type, the query selects what it reads
+    host: data?.host as Host,
     onConnectSuccess: onPlaidConnectSuccess,
     onUpdateSuccess: onPlaidUpdateSuccess,
     onOpen: onPlaidDialogOpen,
@@ -192,7 +197,8 @@ export const OffPlatformConnections = ({
         <div>
           <DataTable<TransactionsImport>
             loading={loading}
-            data={data?.host?.transactionsImports?.nodes}
+            // The table and the badges are typed with the full schema type, the query selects what they read
+            data={data?.host?.transactionsImports?.nodes as TransactionsImport[]}
             columns={[
               {
                 header: intl.formatMessage({ defaultMessage: 'Source', id: 'AddFundsModal.source' }),
@@ -248,13 +254,14 @@ export const OffPlatformConnections = ({
               },
             ]}
           />
-          <Pagination queryFilter={queryFilter} total={data?.host?.transactionsImports?.totalCount} />
+          <Pagination queryFilter={queryFilter} total={data?.host?.transactionsImports?.totalCount as number} />
         </div>
       )}
       {selectedImport && (
         <TransactionsImportSettingsModal
-          hostId={data.host.id}
-          transactionsImport={selectedImport}
+          hostId={data!.host!.id} // The selected import comes from this data
+          // The modal is typed with the full schema type, the query selects what it reads
+          transactionsImport={selectedImport as TransactionsImport}
           onOpenChange={() => setSelectedImportId(null)}
           plaidStatus={plaidConnectDialog.status}
           showPlaidDialog={plaidConnectDialog.show}
