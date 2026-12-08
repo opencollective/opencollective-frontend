@@ -1,11 +1,17 @@
 import React, { useCallback, useMemo } from 'react';
 import { useQuery } from '@apollo/client';
 import { isEmpty, omit, omitBy } from 'lodash-es';
+import type { NextRouter } from 'next/router';
 import { useRouter } from 'next/router';
+import type { ParsedUrlQuery, ParsedUrlQueryInput } from 'querystring';
 import { FormattedMessage } from 'react-intl';
 
 import { parseDateInterval } from '../../../../lib/date-utils';
 import { gql } from '../../../../lib/graphql/helpers';
+import type {
+  AccountActivityLogQuery,
+  AccountActivityLogQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 
 import Container from '../../../Container';
 import { Box } from '../../../Grid';
@@ -14,7 +20,7 @@ import MessageBox from '../../../MessageBox';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import Pagination from '../../../Pagination';
 
-import ActivitiesTable from './ActivitiesTable';
+import ActivitiesTable, { type ActivityLogActivity } from './ActivitiesTable';
 import ActivityDetailsDrawer from './ActivityDetailsDrawer';
 import ActivityFilters from './ActivityFilters';
 import { isSupportedActivityTypeFilter } from './ActivityTypeFilter';
@@ -159,22 +165,28 @@ const activityLogQuery = gql`
 
 const ACTIVITY_LIMIT = 25;
 
-const getQueryVariables = (accountSlug, router) => {
+const getQueryVariables = (
+  accountSlug: string,
+  router: NextRouter,
+): AccountActivityLogQueryVariables & { limit: number } => {
   const routerQuery = omit(router.query, ['slug', 'section']);
   const offset = parseInt(routerQuery.offset as string) || 0;
   const { period, type, account, limit } = routerQuery;
-  const { from: dateFrom, to: dateTo } = parseDateInterval(period);
+  // These come from single-valued URL parameters
+  const { from: dateFrom, to: dateTo } = parseDateInterval(period as string);
 
   // Account filters
-  let filteredAccounts = { slug: accountSlug };
-  let includeChildrenAccounts, includeHostedAccounts, excludeParentAccount;
+  let filteredAccounts: AccountActivityLogQueryVariables['account'] = { slug: accountSlug };
+  let includeChildrenAccounts: boolean | undefined;
+  let includeHostedAccounts: boolean | undefined;
+  let excludeParentAccount: boolean | undefined;
   if (account === '__CHILDREN_ACCOUNTS__') {
     includeChildrenAccounts = true;
     excludeParentAccount = true;
   } else if (account === '__HOSTED_ACCOUNTS__') {
     includeHostedAccounts = true;
   } else if (account) {
-    filteredAccounts = account.split(',').map(slug => ({ slug }));
+    filteredAccounts = (account as string).split(',').map(slug => ({ slug }));
     includeChildrenAccounts = true; // By default, we include children of selected accounts
   }
 
@@ -182,9 +194,10 @@ const getQueryVariables = (accountSlug, router) => {
     accountSlug,
     dateFrom,
     dateTo,
-    limit: limit ? parseInt(limit) : ACTIVITY_LIMIT,
+    limit: limit ? parseInt(limit as string) : ACTIVITY_LIMIT,
     offset,
-    type: type,
+    // Whatever is in the URL, the API validates it
+    type: type as AccountActivityLogQueryVariables['type'],
     account: filteredAccounts,
     includeChildrenAccounts,
     excludeParentAccount,
@@ -192,7 +205,7 @@ const getQueryVariables = (accountSlug, router) => {
   };
 };
 
-const getChangesThatRequireUpdate = (account, queryParams) => {
+const getChangesThatRequireUpdate = (account: AccountActivityLogQuery['account'], queryParams: ParsedUrlQuery) => {
   const changes: { type?: string | null } = {};
   if (!account) {
     return changes;
@@ -204,20 +217,24 @@ const getChangesThatRequireUpdate = (account, queryParams) => {
   return changes;
 };
 
-const ActivityLog = ({ accountSlug }) => {
+// `RootActivityLog` passes a URL parameter, hence the array type
+const ActivityLog = ({ accountSlug }: { accountSlug: string | string[] }) => {
   const router = useRouter();
-  const [selectedActivity, setSelectedActivity] = React.useState(null);
+  const [selectedActivity, setSelectedActivity] = React.useState<ActivityLogActivity | null>(null);
   const routerQuery = useMemo(() => omit(router.query, ['slug', 'section']), [router.query]);
   const offset = parseInt(routerQuery.offset as string) || 0;
-  const queryVariables = getQueryVariables(accountSlug, router);
-  const { data, loading, error } = useQuery(activityLogQuery, {
-    variables: queryVariables,
+  const queryVariables = getQueryVariables(accountSlug as string, router);
+  const { data, loading, error } = useQuery<AccountActivityLogQuery, AccountActivityLogQueryVariables>(
+    activityLogQuery,
+    {
+      variables: queryVariables,
 
-    fetchPolicy: 'network-only',
-  });
+      fetchPolicy: 'network-only',
+    },
+  );
 
   const handleUpdateFilters = useCallback(
-    queryParams => {
+    (queryParams: ParsedUrlQueryInput) => {
       const pathname = router.asPath.split('?')[0];
       return router.push({
         pathname,
@@ -238,7 +255,8 @@ const ActivityLog = ({ accountSlug }) => {
   return (
     <Box mt={3} fontSize="13px">
       <ActivityFilters
-        filters={routerQuery}
+        // Single-valued URL parameters
+        filters={routerQuery as Record<string, string>}
         onChange={queryParams => handleUpdateFilters({ ...queryParams, offset: null })}
         account={data?.account}
       />
@@ -270,11 +288,11 @@ const ActivityLog = ({ accountSlug }) => {
           )}
         </React.Fragment>
       )}
-      {data?.activities?.totalCount > ACTIVITY_LIMIT && (
+      {Number(data?.activities?.totalCount) > ACTIVITY_LIMIT && (
         <Container display="flex" justifyContent="center" fontSize="14px" my={3}>
           <Pagination
             offset={offset}
-            total={data.activities.totalCount}
+            total={data!.activities.totalCount!}
             limit={ACTIVITY_LIMIT}
             ignoredQueryParams={['slug', 'section']}
           />

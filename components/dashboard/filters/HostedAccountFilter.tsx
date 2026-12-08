@@ -8,8 +8,12 @@ import { gql } from '../../../lib/graphql/helpers';
 import type {
   Account,
   AccountFilterQuery,
+  AccountFilterQueryVariables,
   AccountHoverCardFieldsFragment,
+  HostedAccountFilterSearchQuery,
+  HostedAccountFilterSearchQueryVariables,
 } from '../../../lib/graphql/types/v2/graphql';
+import { OrderByFieldType, OrderDirection } from '../../../lib/graphql/types/v2/graphql';
 import { isMulti } from '@/lib/filters/schemas';
 
 import { AccountHoverCard, accountHoverCardFieldsFragment } from '../../AccountHoverCard';
@@ -36,7 +40,7 @@ export const AccountRenderer = (props: {
   };
   inOptionsList?: boolean; // For positioning the HoverCard to the right to prevent blocking options list
 }) => {
-  const { data } = useQuery<AccountFilterQuery>(accountFilterQuery, {
+  const { data } = useQuery<AccountFilterQuery, AccountFilterQueryVariables>(accountFilterQuery, {
     variables: { slug: props.account.slug },
     fetchPolicy: 'cache-first',
 
@@ -76,8 +80,9 @@ export const hostedAccountFilter: FilterConfig<z.infer<typeof schema>> = {
   filter: {
     labelMsg: defineMessage({ defaultMessage: 'Account', id: 'TwyMau' }),
     Component: HostedAccountFilter,
+    // Value renderers only get set values
     valueRenderer: ({ value, meta, ...props }) => (
-      <AccountRenderer account={{ slug: value }} inOptionsList={meta.inOptionsList} {...props} />
+      <AccountRenderer account={{ slug: value! }} inOptionsList={meta.inOptionsList} {...props} />
     ),
   },
 };
@@ -86,17 +91,22 @@ const multiSchema = isMulti(z.string()).optional();
 
 export const hostedAccountsFilter: FilterConfig<z.infer<typeof multiSchema>> = {
   schema: multiSchema,
-  toVariables: (value, key) => ({ [key]: value.map(slug => ({ slug })) }),
+  // Unset filters are omitted from the variables
+  toVariables: (value, key) => ({ [key]: value!.map(slug => ({ slug })) }),
   filter: {
-    labelMsg: hostedAccountFilter.filter.labelMsg,
+    // `hostedAccountFilter` is defined above with a `filter`
+    labelMsg: hostedAccountFilter.filter!.labelMsg,
     Component: props => <HostedAccountFilter isMulti {...props} />,
+    // Value renderers only get set values
     valueRenderer: ({ value, meta, ...props }) => (
-      <AccountRenderer account={{ slug: value }} inOptionsList={meta.inOptionsList} {...props} />
+      <AccountRenderer account={{ slug: value! }} inOptionsList={meta.inOptionsList} {...props} />
     ),
   },
 };
 
-const resultNodeToOption = account => ({
+type SearchResultNode = NonNullable<NonNullable<HostedAccountFilterSearchQuery['accounts']['nodes']>[number]>;
+
+const resultNodeToOption = (account: SearchResultNode) => ({
   label: <AccountRenderer account={account} inOptionsList />,
   keywords: [account.name],
   value: account.slug,
@@ -113,13 +123,18 @@ function HostedAccountFilter<V extends z.infer<typeof schema | typeof multiSchem
   ...props
 }: FilterComponentProps<V, HostedAccountFilterMeta> & { isMulti?: boolean }) {
   const defaultAccounts = React.useMemo(
-    () => meta.hostedAccounts?.map(resultNodeToOption) || [],
-    [meta.hostedAccounts],
+    () =>
+      // The pages using this filter set `meta`. Their `hostedAccounts` come with the hover card fields (incl. `slug`)
+      meta!.hostedAccounts?.map(account => resultNodeToOption(account as SearchResultNode)) || [],
+    [meta!.hostedAccounts],
   );
   const [options, setOptions] = React.useState<{ label: React.ReactNode; value: string }[]>(defaultAccounts);
 
-  const [search, { loading, data }] = useLazyQuery(hostedAccountFilterSearchQuery, {
-    variables: { hostSlug: meta.hostSlug },
+  const [search, { loading, data }] = useLazyQuery<
+    HostedAccountFilterSearchQuery,
+    HostedAccountFilterSearchQueryVariables
+  >(hostedAccountFilterSearchQuery, {
+    variables: { hostSlug: meta!.hostSlug },
     fetchPolicy: 'cache-first',
     notifyOnNetworkStatusChange: true,
   });
@@ -129,7 +144,7 @@ function HostedAccountFilter<V extends z.infer<typeof schema | typeof multiSchem
       search({
         variables: {
           searchTerm: searchTerm || undefined,
-          ...(!searchTerm && { orderBy: { field: 'ACTIVITY', direction: 'DESC' } }),
+          ...(!searchTerm && { orderBy: { field: OrderByFieldType.ACTIVITY, direction: OrderDirection.DESC } }),
         },
       });
     },
@@ -145,7 +160,8 @@ function HostedAccountFilter<V extends z.infer<typeof schema | typeof multiSchem
 
   React.useEffect(() => {
     if (!loading && data?.accounts?.nodes) {
-      setOptions(data.accounts.nodes.map(resultNodeToOption));
+      // The API returns no `null` list or nodes
+      setOptions(data.accounts.nodes!.map(node => resultNodeToOption(node!)));
     }
   }, [loading, data]);
 
@@ -153,7 +169,7 @@ function HostedAccountFilter<V extends z.infer<typeof schema | typeof multiSchem
     <ComboSelectFilter
       options={options}
       loading={loading}
-      searchFunc={meta.disableHostedAccountsSearch ? undefined : searchFunc}
+      searchFunc={meta!.disableHostedAccountsSearch ? undefined : searchFunc}
       {...props}
     />
   );

@@ -1,5 +1,6 @@
 import React from 'react';
 import { omitBy } from 'lodash-es';
+import type { IntlShape } from 'react-intl';
 import { defineMessage, useIntl } from 'react-intl';
 
 import { isIndividualAccount } from '../../../../lib/collective';
@@ -115,7 +116,9 @@ const ActivityCategories = {
   },
 };
 
-export const isSupportedActivityTypeFilter = (account, value) => {
+type FilteredAccount = { slug?: string; type?: string; isHost?: boolean };
+
+export const isSupportedActivityTypeFilter = (account: FilteredAccount | null | undefined, value: string) => {
   const allowedValues = new Set(Object.keys(ActivityTypes));
   if (account) {
     if (account.slug !== 'opensource') {
@@ -129,12 +132,15 @@ export const isSupportedActivityTypeFilter = (account, value) => {
   return !value || allowedValues.has(value);
 };
 
-const getOption = (intl, activityType) => ({
-  label: ActivityTypeI18n[activityType] ? intl.formatMessage(ActivityTypeI18n[activityType]) : activityType,
-  value: activityType,
-});
+const getOption = (intl: IntlShape, activityType: string) => {
+  const message = ActivityTypeI18n[activityType as keyof typeof ActivityTypeI18n];
+  return {
+    label: message ? intl.formatMessage(message) : activityType,
+    value: activityType,
+  };
+};
 
-const getOptions = (intl, account) => {
+const getOptions = (intl: IntlShape, account: FilteredAccount | null | undefined) => {
   // Uncomment the code below to see unclassified activities
   // const allClassified = flatten(Object.values(ActivityCategories).map(c => c.activities));
   // const unclassified = difference(Object.keys(ActivityTypes), allClassified);
@@ -163,13 +169,20 @@ const getOptions = (intl, account) => {
   ];
 };
 
-const ActivityTypeFilter = ({ account, onChange, value, ...props }) => {
+type ActivityTypeFilterProps = {
+  account: FilteredAccount | null | undefined;
+  onChange: (value: string | undefined) => void;
+  value: string | null | undefined;
+  inputId?: string;
+};
+
+const ActivityTypeFilter = ({ account, onChange, value, ...props }: ActivityTypeFilterProps) => {
   const intl = useIntl();
   const options = React.useMemo(() => getOptions(intl, account), [account]);
   return (
     <StyledSelectFilter<{ label: string; value?: string }>
       inputId="activity-type-filter"
-      onChange={({ value }) => onChange(value)}
+      onChange={option => onChange(option!.value)}
       isLoading={!account}
       disabled={!account}
       options={options}

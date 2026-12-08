@@ -36,6 +36,7 @@ import {
 
 import AccountSwitcher from './AccountSwitcher';
 import { DashboardContext } from './DashboardContext';
+import type { GroupMenuItem } from './menu-items';
 import { getMenuItems } from './menu-items';
 
 export function DashboardSidebar({ isLoading }: { isLoading: boolean }) {
@@ -48,7 +49,7 @@ export function DashboardSidebar({ isLoading }: { isLoading: boolean }) {
   const isSectionActive = (section: string) => {
     const sectionAndSubpath = subpath?.length > 0 ? `${selectedSection}/${subpath[0]}` : selectedSection;
 
-    return section && (sectionAndSubpath === section || selectedSection === section);
+    return Boolean(section && (sectionAndSubpath === section || selectedSection === section));
   };
 
   const closeMobileMenu = React.useCallback(() => {
@@ -188,7 +189,15 @@ const SidebarLink = React.forwardRef<
   );
 });
 
-function DashboardSidebarMenuGroup({ item, isSectionActive, onNavigate }) {
+function DashboardSidebarMenuGroup({
+  item,
+  isSectionActive,
+  onNavigate,
+}: {
+  item: GroupMenuItem;
+  isSectionActive: (section: string) => boolean;
+  onNavigate: () => void;
+}) {
   const { account } = React.useContext(DashboardContext);
   const { isMobile, state } = useSidebar();
   const [dropdownOpen, setDropdownOpen] = React.useState(false);

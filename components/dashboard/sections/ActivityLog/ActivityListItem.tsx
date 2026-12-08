@@ -4,6 +4,7 @@ import { styled } from 'styled-components';
 import DateTime from '../../../DateTime';
 import { Box, Flex } from '../../../Grid';
 
+import type { ActivityLogActivity } from './ActivitiesTable';
 import ActivityDescription from './ActivityDescription';
 import { ActivityUser } from './ActivityUser';
 
@@ -29,7 +30,7 @@ const DescriptionContainer = styled.div`
   white-space: normal;
 `;
 
-const ActivityListItem = ({ activity }) => {
+const ActivityListItem = ({ activity }: { activity: ActivityLogActivity }) => {
   return (
     <Box px="16px" py="14px">
       <DescriptionContainer>

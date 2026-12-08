@@ -8,8 +8,12 @@ import { gql } from '../../../lib/graphql/helpers';
 import type {
   Account,
   AccountFilterQuery,
+  AccountFilterQueryVariables,
   AccountHoverCardFieldsFragment,
+  HostsFilterSearchQuery,
+  HostsFilterSearchQueryVariables,
 } from '../../../lib/graphql/types/v2/graphql';
+import { OrderByFieldType, OrderDirection } from '../../../lib/graphql/types/v2/graphql';
 
 import { AccountHoverCard, accountHoverCardFieldsFragment } from '../../AccountHoverCard';
 import Avatar from '../../Avatar';
@@ -38,7 +42,7 @@ const AccountRenderer = ({
   };
   inOptionsList?: boolean; // For positioning the HoverCard to the right to prevent blocking options list
 }) => {
-  const { data } = useQuery<AccountFilterQuery>(accountFilterQuery, {
+  const { data } = useQuery<AccountFilterQuery, AccountFilterQueryVariables>(accountFilterQuery, {
     variables: { slug: account.slug },
     fetchPolicy: 'cache-first',
 
@@ -78,12 +82,15 @@ export const hostsFilter: FilterConfig<z.infer<typeof schema>> = {
     labelMsg: defineMessage({ defaultMessage: 'Host', id: 'Member.Role.HOST' }),
     Component: HostsFilter,
     valueRenderer: ({ value, meta, ...props }) => (
-      <AccountRenderer account={{ slug: value }} inOptionsList={meta?.inOptionsList} {...props} />
+      // Value renderers only get set values
+      <AccountRenderer account={{ slug: value! }} inOptionsList={meta?.inOptionsList} {...props} />
     ),
   },
 };
 
-const resultNodeToOption = account => ({
+type SearchResultNode = NonNullable<NonNullable<HostsFilterSearchQuery['accounts']['nodes']>[number]>;
+
+const resultNodeToOption = (account: SearchResultNode) => ({
   label: <AccountRenderer account={account} inOptionsList />,
   keywords: [account.name],
   value: account.slug,
@@ -92,17 +99,20 @@ const resultNodeToOption = account => ({
 function HostsFilter({ ...props }: FilterComponentProps<z.infer<typeof schema>, object>) {
   const [options, setOptions] = React.useState<{ label: React.ReactNode; value: string }[]>([]);
 
-  const [search, { loading, data }] = useLazyQuery(hostsFilterSearchQuery, {
-    fetchPolicy: 'cache-first',
-    notifyOnNetworkStatusChange: true,
-  });
+  const [search, { loading, data }] = useLazyQuery<HostsFilterSearchQuery, HostsFilterSearchQueryVariables>(
+    hostsFilterSearchQuery,
+    {
+      fetchPolicy: 'cache-first',
+      notifyOnNetworkStatusChange: true,
+    },
+  );
 
   const searchFunc = React.useCallback(
     (searchTerm: string) => {
       search({
         variables: {
           searchTerm,
-          ...(!searchTerm && { orderBy: { field: 'ACTIVITY', direction: 'DESC' } }),
+          ...(!searchTerm && { orderBy: { field: OrderByFieldType.ACTIVITY, direction: OrderDirection.DESC } }),
         },
       });
     },
@@ -111,7 +121,8 @@ function HostsFilter({ ...props }: FilterComponentProps<z.infer<typeof schema>, 
 
   React.useEffect(() => {
     if (!loading) {
-      setOptions(data?.accounts?.nodes.map(resultNodeToOption) || []);
+      // The API returns no `null` list or nodes
+      setOptions(data?.accounts?.nodes!.map(node => resultNodeToOption(node!)) || []);
     }
   }, [loading, data]);
 

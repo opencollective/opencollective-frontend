@@ -6,7 +6,11 @@ import { z } from 'zod';
 import type { FilterComponentProps, FilterConfig } from '@/lib/filters/filter-types';
 import { isMulti } from '@/lib/filters/schemas';
 import { gql } from '@/lib/graphql/helpers';
-import type { AccountHoverCardFieldsFragment, HostContext } from '@/lib/graphql/types/v2/graphql';
+import type {
+  ExpensePayeeFilterSearchQuery,
+  ExpensePayeeFilterSearchQueryVariables,
+  HostContext,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { accountHoverCardFieldsFragment } from '../../AccountHoverCard';
 import { type FilterValues as ExpenseFilterValues } from '../sections/expenses/filters';
@@ -52,8 +56,10 @@ export type ExpensePayeeFilterMeta = {
 
 const schema = isMulti(z.string()).optional();
 
-const resultNodeToOption = (account: Partial<AccountHoverCardFieldsFragment>) => ({
-  label: <AccountRenderer account={account as AccountHoverCardFieldsFragment & { slug: string }} inOptionsList />,
+type SearchResultNode = NonNullable<NonNullable<ExpensePayeeFilterSearchQuery['expenses']['payees']['nodes']>[number]>;
+
+const resultNodeToOption = (account: SearchResultNode) => ({
+  label: <AccountRenderer account={account} inOptionsList />,
   value: account.slug,
 });
 
@@ -68,20 +74,24 @@ function ExpensePayeeFilter({
   values,
   ...props
 }: FilterComponentProps<z.infer<typeof schema>, ExpensePayeeFilterMeta, RequiredFilterValueTypes>) {
-  const [options, setOptions] = React.useState<{ label: React.ReactNode; keywords: string[]; value: string }[]>([]);
-  const [search, { loading, data }] = useLazyQuery(expensePayeeFilterSearchQuery, {
+  const [options, setOptions] = React.useState<ReturnType<typeof resultNodeToOption>[]>([]);
+  const [search, { loading, data }] = useLazyQuery<
+    ExpensePayeeFilterSearchQuery,
+    ExpensePayeeFilterSearchQueryVariables
+  >(expensePayeeFilterSearchQuery, {
     fetchPolicy: 'cache-first',
     notifyOnNetworkStatusChange: true,
   });
 
+  // The pages using this filter set `meta`, and the filter bar always passes `values`
   const accountScope = React.useMemo(
     () =>
-      meta.accountSlug
-        ? { account: { slug: meta.accountSlug }, includeChildrenExpenses: true }
-        : meta.hostSlug
-          ? { host: { slug: meta.hostSlug } }
+      meta!.accountSlug
+        ? { account: { slug: meta!.accountSlug }, includeChildrenExpenses: true }
+        : meta!.hostSlug
+          ? { host: { slug: meta!.hostSlug } }
           : {},
-    [meta.accountSlug, meta.hostSlug],
+    [meta!.accountSlug, meta!.hostSlug],
   );
 
   const searchFunc = React.useCallback(
@@ -90,13 +100,13 @@ function ExpensePayeeFilter({
         variables: {
           ...accountScope,
           searchTerm: searchTerm || undefined,
-          hostContext: values.hostContext,
-          ...expenseStatusFilter.toVariables(values.status, 'status', meta),
-          ...expenseTypeFilter.toVariables(values.type, 'types', meta),
+          hostContext: values!.hostContext,
+          ...expenseStatusFilter.toVariables(values!.status, 'status', meta),
+          ...expenseTypeFilter.toVariables(values!.type, 'types', meta),
         },
       });
     },
-    [accountScope, meta, search, values.hostContext, values.status, values.type],
+    [accountScope, meta, search, values!.hostContext, values!.status, values!.type],
   );
 
   // Load initial options on mount
@@ -106,7 +116,8 @@ function ExpensePayeeFilter({
 
   React.useEffect(() => {
     if (!loading && data?.expenses?.payees?.nodes) {
-      setOptions(data.expenses.payees.nodes.map(resultNodeToOption));
+      // The API returns no `null` list or nodes
+      setOptions(data.expenses.payees.nodes!.map(node => resultNodeToOption(node!)));
     }
   }, [loading, data]);
 
@@ -118,7 +129,9 @@ export const expensePayeeFilter: FilterConfig<z.infer<typeof schema>> = {
   filter: {
     labelMsg: defineMessage({ defaultMessage: 'Payee', id: 'SecurityScope.Payee' }),
     Component: ExpensePayeeFilter,
-    valueRenderer: ({ value, ...props }) => <AccountRenderer account={{ slug: value }} {...props} />,
+    // Value renderers only get set values
+    valueRenderer: ({ value, ...props }) => <AccountRenderer account={{ slug: value! }} {...props} />,
   },
-  toVariables: (values, key) => ({ [key]: values.map(slug => ({ slug })) }),
+  // Unset filters are omitted from the variables
+  toVariables: (values, key) => ({ [key]: values!.map(slug => ({ slug })) }),
 };

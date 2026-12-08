@@ -4,6 +4,8 @@ import { has, isEmpty, pickBy, startCase } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
+import type { Activity } from '../../../../lib/graphql/types/v2/graphql';
+
 import { Flex } from '../../../Grid';
 import StyledTag from '../../../StyledTag';
 
@@ -18,13 +20,23 @@ type FieldDiff = {
   changes?: ValueDiff;
 };
 
-const diffValues = (prevValue, newValue): ValueDiff => {
+// The values are untyped JSON: the casts follow the `typeof` checks on either side
+const diffValues = (prevValue: unknown, newValue: unknown): ValueDiff => {
   if (typeof prevValue === 'string' || typeof newValue === 'string') {
-    return { type: 'string', diff: diffChars(prevValue ?? '', newValue ?? '') as ValueDiffPart[] };
+    return {
+      type: 'string',
+      diff: diffChars((prevValue ?? '') as string, (newValue ?? '') as string) as ValueDiffPart[],
+    };
   } else if (Array.isArray(prevValue) || Array.isArray(newValue)) {
-    return { type: 'array', diff: diffArrays(prevValue ?? [], newValue ?? []) as ValueDiffPart[] };
+    return {
+      type: 'array',
+      diff: diffArrays((prevValue ?? []) as unknown[], (newValue ?? []) as unknown[]) as ValueDiffPart[],
+    };
   } else if (typeof prevValue === 'object' || typeof newValue === 'object') {
-    return { type: 'object', diff: diffJson(prevValue ?? {}, newValue ?? {}) as ValueDiffPart[] };
+    return {
+      type: 'object',
+      diff: diffJson((prevValue ?? {}) as object, (newValue ?? {}) as object) as ValueDiffPart[],
+    };
   } else {
     return {
       type: 'default',
@@ -36,7 +48,7 @@ const diffValues = (prevValue, newValue): ValueDiff => {
   }
 };
 
-const deepCompare = (prev, next): FieldDiff[] => {
+const deepCompare = (prev: Record<string, unknown>, next: Record<string, unknown>): FieldDiff[] => {
   const removedKeys = Object.keys(prev).filter(key => !has(next, key));
   const addedKeys = Object.keys(next).filter(key => !has(prev, key));
   const changedValues = pickBy(next, (value, key) => !addedKeys.includes(key) && prev[key] !== value);
@@ -46,8 +58,9 @@ const deepCompare = (prev, next): FieldDiff[] => {
     ...Object.keys(changedValues).map(key => ({
       action: 'update' as const,
       key,
-      newValue: next[key],
-      prevValue: prev[key],
+      // Only rendered through `JSON.stringify`
+      newValue: next[key] as React.ReactNode,
+      prevValue: prev[key] as React.ReactNode,
       changes: diffValues(prev[key], next[key]),
     })),
   ];
@@ -104,11 +117,11 @@ const ValueContainer = styled.div`
   overflow-wrap: anywhere;
 `;
 
-const shouldUseInlineDiff = changes => {
+const shouldUseInlineDiff = (changes: ValueDiff | undefined) => {
   const diffLength = changes?.diff?.length ?? 0;
-  if (diffLength === 1 && (changes.diff[0].added || changes.diff[0].removed)) {
+  if (diffLength === 1 && (changes!.diff[0].added || changes!.diff[0].removed)) {
     return false; // When we only add or remove a value, it's clearer to just display old value / new value
-  } else if (diffLength === 2 && changes.diff[0].removed && changes.diff[1].added) {
+  } else if (diffLength === 2 && changes!.diff[0].removed && changes!.diff[1].added) {
     return false; // When we completely replace the value, it's clearer to just display old value / new value
   } else if (diffLength > 15) {
     return false; // When there are too many changes, it's clearer to just display old value / new value
@@ -117,7 +130,7 @@ const shouldUseInlineDiff = changes => {
   }
 };
 
-export const CollectiveEditedDetails = ({ activity }) => {
+export const CollectiveEditedDetails = ({ activity }: { activity: { data?: Activity['data'] } }) => {
   const { newData, previousData } = activity.data ?? {};
   const fullDiff = React.useMemo(() => deepCompare(previousData, newData), [newData, previousData]);
 
@@ -146,7 +159,7 @@ export const CollectiveEditedDetails = ({ activity }) => {
             <div>
               {useInlineDiff ? (
                 <InlineDiffContainer>
-                  {changes.diff.map((part, index) => (
+                  {changes!.diff.map((part, index) => (
                     // eslint-disable-next-line react/no-array-index-key
                     <React.Fragment key={index}>
                       {part.added ? (
@@ -157,9 +170,9 @@ export const CollectiveEditedDetails = ({ activity }) => {
                         <span>{part.value}</span>
                       )}
                       {/* Separate array values (e.g. for tags) with commas */}
-                      {changes.type === 'array' && index < changes.diff.length - 1 && ', '}
+                      {changes!.type === 'array' && index < changes!.diff.length - 1 && ', '}
                       {/* For numbers & unknown types, show as "Previous value → New value" */}
-                      {changes.type === 'default' && index < changes.diff.length - 1 && ' → '}
+                      {changes!.type === 'default' && index < changes!.diff.length - 1 && ' → '}
                     </React.Fragment>
                   ))}
                 </InlineDiffContainer>
