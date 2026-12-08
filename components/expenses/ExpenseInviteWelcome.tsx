@@ -1,12 +1,11 @@
 import React from 'react';
-import { gql, useQuery } from '@apollo/client';
+import { type ApolloError, gql, useQuery } from '@apollo/client';
 import { clsx } from 'clsx';
 import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
-import { type AccountHoverCardFieldsFragment, MemberRole } from '../../lib/graphql/types/v2/graphql';
+import { type AccountHoverCardFieldsFragment, AccountType } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
-import type LoggedInUser from '../../lib/LoggedInUser';
 import { cn } from '@/lib/utils';
 
 import { AccountHoverCard } from '../AccountHoverCard';
@@ -45,6 +44,7 @@ export const expenseInvitePayeeAccountQuery = gql`
       id
       slug
       name
+      type
       ... on AccountWithParent {
         parent {
           id
@@ -61,77 +61,74 @@ export const expenseInvitePayeeAccountQuery = gql`
   }
 `;
 
-type InvitePayeeAccount = {
-  slug: string;
-  parent?: { slug: string } | null;
-  host?: { slug: string } | null;
-};
-
-/**
- * Mirrors the API check in `submitExpenseDraft` (`isAdminOfCollectiveOrHost`): admins of the account,
- * of its parent or of its fiscal host can submit a draft addressed to an existing account.
- */
-export const canSubmitDraftAsPayee = (user: LoggedInUser, account: InvitePayeeAccount): boolean => {
-  if (!user || !account) {
-    return false;
-  }
-
-  return (
-    user.isSelf(account) ||
-    user.hasRole(MemberRole.ADMIN, account) ||
-    Boolean(account.parent && user.hasRole(MemberRole.ADMIN, account.parent)) ||
-    Boolean(account.host && user.hasRole(MemberRole.ADMIN, account.host))
-  );
-};
-
 enum InvitePayeeAccess {
   ALLOWED = 'ALLOWED',
   LOADING = 'LOADING',
   SIGN_IN_REQUIRED = 'SIGN_IN_REQUIRED',
   NOT_ADMIN = 'NOT_ADMIN',
+  LOOKUP_FAILED = 'LOOKUP_FAILED',
 }
 
+/** A completed lookup that says the account is missing, or private and hidden from the current user */
+const isAccountInaccessibleError = (error: ApolloError | undefined) =>
+  Boolean(error?.graphQLErrors?.some(e => ['NotFound', 'Forbidden'].includes(e.extensions?.code as string)));
+
 /**
- * Drafts addressed to an existing account can only be submitted by one of its admins (see `submitExpenseDraft`
- * in the API). Drafts for new users/organizations can be completed by anyone who has the draft key.
+ * Drafts addressed to an existing account can only be submitted by one of its admins, or by an admin of its
+ * parent or fiscal host (`isAdminOfCollectiveOrHost` in the API's `submitExpenseDraft`). Drafts for new
+ * users/organizations can be completed by anyone who has the draft key.
+ *
+ * Known gap: `Vendor` exposes neither `parent` nor `host` here, so a host admin completing a draft addressed to
+ * one of the host's vendors is blocked even though the API would accept it. Vendors are not offered as invitees.
  */
-const useInvitePayeeAccess = (
-  payeeSlug: string | undefined,
-): { access: InvitePayeeAccess; accountName: string | undefined } => {
+const useInvitePayeeAccess = (payeeSlug: string | undefined) => {
   const { LoggedInUser, loadingLoggedInUser } = useLoggedInUser();
   // Also fetched for logged-out visitors: drafts created from a slug don't store the payee's name
-  const { data, loading, error } = useQuery(expenseInvitePayeeAccountQuery, {
+  const { data, loading, error, refetch } = useQuery(expenseInvitePayeeAccountQuery, {
     variables: { slug: payeeSlug },
     skip: !payeeSlug || loadingLoggedInUser,
+    notifyOnNetworkStatusChange: true,
   });
 
-  const accountName = data?.account?.name;
+  const result = (access: InvitePayeeAccess) => ({ access, account: data?.account, refetch });
   if (!payeeSlug) {
-    return { access: InvitePayeeAccess.ALLOWED, accountName };
+    return result(InvitePayeeAccess.ALLOWED);
   } else if (loadingLoggedInUser) {
-    return { access: InvitePayeeAccess.LOADING, accountName };
+    return result(InvitePayeeAccess.LOADING);
   } else if (!LoggedInUser) {
-    return { access: InvitePayeeAccess.SIGN_IN_REQUIRED, accountName };
+    return result(InvitePayeeAccess.SIGN_IN_REQUIRED);
   } else if (LoggedInUser.collective?.slug === payeeSlug) {
-    return { access: InvitePayeeAccess.ALLOWED, accountName };
+    return result(InvitePayeeAccess.ALLOWED);
   } else if (loading) {
-    return { access: InvitePayeeAccess.LOADING, accountName };
-  } else if (error || !data?.account) {
-    // The account is private and can't be seen by the current user, so they're not one of its admins
-    return { access: InvitePayeeAccess.NOT_ADMIN, accountName };
+    return result(InvitePayeeAccess.LOADING);
+  } else if (error && !isAccountInaccessibleError(error)) {
+    // A network or server error doesn't tell whether the user can submit: let them retry
+    return result(InvitePayeeAccess.LOOKUP_FAILED);
+  } else if (!data?.account) {
+    return result(InvitePayeeAccess.NOT_ADMIN);
   } else {
-    const canSubmit = canSubmitDraftAsPayee(LoggedInUser, data.account);
-    return { access: canSubmit ? InvitePayeeAccess.ALLOWED : InvitePayeeAccess.NOT_ADMIN, accountName };
+    const canSubmit = LoggedInUser.isAdminOfCollectiveOrHost(data.account);
+    return result(canSubmit ? InvitePayeeAccess.ALLOWED : InvitePayeeAccess.NOT_ADMIN);
   }
 };
 
 export default function ExpenseInviteWelcome(props: ExpenseInviteWelcomeProps) {
   const router = useRouter();
+  const { logout } = useLoggedInUser();
   const draftPayee = props.expense.draft?.payee;
-  const { access: payeeAccess, accountName } = useInvitePayeeAccess(
-    props.onContinueSubmissionClick ? draftPayee?.slug : undefined,
-  );
-  const payeeName = <strong>{accountName || draftPayee?.name || draftPayee?.slug}</strong>;
+  const {
+    access: payeeAccess,
+    account,
+    refetch,
+  } = useInvitePayeeAccess(props.onContinueSubmissionClick ? draftPayee?.slug : undefined);
+  const payeeName = <strong>{account?.name || draftPayee?.name || draftPayee?.slug}</strong>;
+  const payeeType = account?.type === AccountType.INDIVIDUAL ? 'INDIVIDUAL' : 'OTHER';
+  const signInHref = { pathname: '/signin', query: { next: router.asPath } };
+  const switchAccount = async () => {
+    const next = router.asPath;
+    await logout({ skipQueryRefetch: true });
+    await router.push({ pathname: '/signin', query: { next } });
+  };
 
   return (
     <div
@@ -162,9 +159,9 @@ export default function ExpenseInviteWelcome(props: ExpenseInviteWelcomeProps) {
           <Alert variant="info" className="my-4">
             <AlertDescription>
               <FormattedMessage
-                defaultMessage="This expense must be submitted by {account}. Please sign in as an admin of {account} to continue."
-                id="EE3IJQ"
-                values={{ account: payeeName }}
+                defaultMessage="This expense must be submitted by {account}. {payeeType, select, INDIVIDUAL {Please sign in as {account} to continue.} other {Please sign in as an admin of {account} to continue.}}"
+                id="iWJsJW"
+                values={{ account: payeeName, payeeType }}
               />
             </AlertDescription>
           </Alert>
@@ -173,8 +170,19 @@ export default function ExpenseInviteWelcome(props: ExpenseInviteWelcomeProps) {
           <Alert variant="destructive" className="my-4">
             <AlertDescription>
               <FormattedMessage
-                defaultMessage="This expense must be submitted by {account}, and you are not an admin of it. Please sign in with an account that administers {account}, or ask one of its admins to submit it."
-                id="5Dipp6"
+                defaultMessage="This expense must be submitted by {account}. {payeeType, select, INDIVIDUAL {You are signed in with a different account: please sign in as {account} to continue.} other {You are not an admin of it: please sign in with an account that administers {account}, or ask one of its admins to submit it.}}"
+                id="EKMw5I"
+                values={{ account: payeeName, payeeType }}
+              />
+            </AlertDescription>
+          </Alert>
+        )}
+        {payeeAccess === InvitePayeeAccess.LOOKUP_FAILED && (
+          <Alert variant="destructive" className="my-4">
+            <AlertDescription>
+              <FormattedMessage
+                defaultMessage="We could not check whether you can submit this expense for {account}. Please try again."
+                id="R4nriJ"
                 values={{ account: payeeName }}
               />
             </AlertDescription>
@@ -199,9 +207,22 @@ export default function ExpenseInviteWelcome(props: ExpenseInviteWelcomeProps) {
             )}
             {props.onContinueSubmissionClick && payeeAccess === InvitePayeeAccess.SIGN_IN_REQUIRED && (
               <Button size="sm" asChild>
-                <Link href={{ pathname: '/signin', query: { next: router.asPath } }}>
+                <Link href={signInHref}>
                   <FormattedMessage id="signIn" defaultMessage="Sign In" />
                 </Link>
+              </Button>
+            )}
+            {props.onContinueSubmissionClick && payeeAccess === InvitePayeeAccess.NOT_ADMIN && (
+              <Button size="sm" variant="outline" onClick={switchAccount}>
+                <FormattedMessage defaultMessage="Sign in with a different account" id="oHGFwy" />
+              </Button>
+            )}
+            {props.onContinueSubmissionClick && payeeAccess === InvitePayeeAccess.LOOKUP_FAILED && (
+              <Button size="sm" variant="outline" onClick={() => refetch()}>
+                <FormattedMessage
+                  id="updatePaymentMethod.form.updatePaymentMethodError.btn"
+                  defaultMessage="Try again"
+                />
               </Button>
             )}
           </div>

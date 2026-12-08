@@ -1,12 +1,14 @@
 import React from 'react';
+import { InMemoryCache } from '@apollo/client';
 import { MockedProvider } from '@apollo/client/testing';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { GraphQLError } from 'graphql';
 import { IntlProvider } from 'react-intl';
 
 import LoggedInUser from '../../lib/LoggedInUser';
 import { withRequiredProviders } from '../../test/providers';
 
-import ExpenseInviteWelcome, { canSubmitDraftAsPayee, expenseInvitePayeeAccountQuery } from './ExpenseInviteWelcome';
+import ExpenseInviteWelcome, { expenseInvitePayeeAccountQuery } from './ExpenseInviteWelcome';
 
 const mockLoggedInUserContext: { LoggedInUser: LoggedInUser | null; loadingLoggedInUser: boolean } = {
   LoggedInUser: null,
@@ -42,9 +44,35 @@ const expenseForExistingOrg = {
 const existingOrgMock = {
   request: { query: expenseInvitePayeeAccountQuery, variables: { slug: 'existing-org' } },
   result: {
-    data: { account: { __typename: 'Organization', id: 'org-id', slug: 'existing-org', name: 'Existing Org' } },
+    data: {
+      account: {
+        __typename: 'Organization',
+        id: 'org-id',
+        slug: 'existing-org',
+        name: 'Existing Org',
+        type: 'ORGANIZATION',
+      },
+    },
   },
 };
+
+// Interface fragments (`... on AccountWithHost`) only match with the app's possible types
+const cache = () =>
+  new InMemoryCache({
+    possibleTypes: {
+      Account: ['Collective', 'Host', 'Individual', 'Organization', 'Vendor'],
+      AccountWithHost: ['Collective'],
+    },
+  });
+
+const renderWithMocks = (expense, mocks) =>
+  render(
+    <MockedProvider mocks={mocks} cache={cache()}>
+      <IntlProvider locale="en">
+        <ExpenseInviteWelcome expense={expense} draftKey="draft-key" onContinueSubmissionClick={jest.fn()} />
+      </IntlProvider>
+    </MockedProvider>,
+  );
 
 const makeUser = (memberOf = []) =>
   new LoggedInUser({ id: 1, CollectiveId: 1, collective: { id: 1, slug: 'some-user' }, memberOf });
@@ -133,9 +161,10 @@ describe('ExpenseInviteWelcome', () => {
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This expense must be submitted by Existing Org, and you are not an admin of it.',
+      'This expense must be submitted by Existing Org. You are not an admin of it: please sign in with an account that administers Existing Org',
     );
     expect(screen.queryByRole('button', { name: /continue submission/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign in with a different account' })).toBeInTheDocument();
   });
 
   it('lets an admin of the existing payee account continue', async () => {
@@ -155,16 +184,72 @@ describe('ExpenseInviteWelcome', () => {
     expect(await screen.findByRole('button', { name: /continue submission/i })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
-});
+  it('lets an admin of the payee fiscal host continue', async () => {
+    mockLoggedInUserContext.LoggedInUser = makeUser([{ role: 'ADMIN', collective: { slug: 'payee-host' } }]);
+    const hostedMock = {
+      request: { query: expenseInvitePayeeAccountQuery, variables: { slug: 'existing-org' } },
+      result: {
+        data: {
+          account: {
+            __typename: 'Collective',
+            id: 'collective-id',
+            slug: 'existing-org',
+            name: 'Existing Org',
+            type: 'COLLECTIVE',
+            host: { __typename: 'Host', id: 'host-id', slug: 'payee-host' },
+          },
+        },
+      },
+    };
+    renderWithMocks(expenseForExistingOrg, [hostedMock]);
 
-describe('canSubmitDraftAsPayee', () => {
-  it('allows admins of the account, of its parent or of its fiscal host', () => {
-    const account = { slug: 'project', parent: { slug: 'parent' }, host: { slug: 'host' } };
-    expect(canSubmitDraftAsPayee(makeUser(), account)).toBe(false);
-    expect(canSubmitDraftAsPayee(makeUser([{ role: 'MEMBER', collective: { slug: 'project' } }]), account)).toBe(false);
-    expect(canSubmitDraftAsPayee(makeUser([{ role: 'ADMIN', collective: { slug: 'project' } }]), account)).toBe(true);
-    expect(canSubmitDraftAsPayee(makeUser([{ role: 'ADMIN', collective: { slug: 'parent' } }]), account)).toBe(true);
-    expect(canSubmitDraftAsPayee(makeUser([{ role: 'ADMIN', collective: { slug: 'host' } }]), account)).toBe(true);
-    expect(canSubmitDraftAsPayee(makeUser(), { slug: 'some-user' })).toBe(true);
+    expect(await screen.findByRole('button', { name: /continue submission/i })).toBeInTheDocument();
+  });
+
+  it('asks to sign in as the payee itself when the draft is addressed to an existing individual', async () => {
+    const individualMock = {
+      request: { query: expenseInvitePayeeAccountQuery, variables: { slug: 'jane' } },
+      result: {
+        data: {
+          account: { __typename: 'Individual', id: 'jane-id', slug: 'jane', name: 'Jane Doe', type: 'INDIVIDUAL' },
+        },
+      },
+    };
+    renderWithMocks({ ...baseExpense, draft: { payee: { slug: 'jane' } } }, [individualMock]);
+
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'This expense must be submitted by Jane Doe. Please sign in as Jane Doe to continue.',
+      ),
+    );
+  });
+
+  it('offers a retry instead of blocking when the payee lookup fails', async () => {
+    mockLoggedInUserContext.LoggedInUser = makeUser([{ role: 'ADMIN', collective: { slug: 'existing-org' } }]);
+    const failingMock = {
+      request: { query: expenseInvitePayeeAccountQuery, variables: { slug: 'existing-org' } },
+      error: new Error('Network error'),
+    };
+    renderWithMocks(expenseForExistingOrg, [failingMock, existingOrgMock]);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We could not check whether you can submit this expense for Existing Org. Please try again.',
+    );
+    expect(screen.queryByRole('button', { name: /continue submission/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: /continue submission/i })).toBeInTheDocument();
+  });
+
+  it('blocks a logged in user who cannot see the private payee account', async () => {
+    mockLoggedInUserContext.LoggedInUser = makeUser();
+    const privateMock = {
+      request: { query: expenseInvitePayeeAccountQuery, variables: { slug: 'existing-org' } },
+      result: {
+        errors: [new GraphQLError('This account is private.', { extensions: { code: 'Forbidden' } })],
+      },
+    };
+    renderWithMocks(expenseForExistingOrg, [privateMock]);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('You are not an admin of it');
   });
 });
