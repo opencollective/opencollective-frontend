@@ -251,7 +251,7 @@ const PeriodFilter = ({ onChange, value, inputId, minDate = null, ...props }: Pe
     <PopupMenu
       placement="bottom-start"
       onClose={() => setTmpDateInterval(intervalFromValue)}
-      Button={({ onClick }) => (
+      renderButton={({ onClick }) => (
         <FilterButtonContainer onClick={onClick} id={inputId} data-cy="period-filter" {...props}>
           <Flex justifyContent="space-between" alignItems="center">
             <DateRange

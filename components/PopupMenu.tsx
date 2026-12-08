@@ -17,8 +17,19 @@ const Popup = styled(Box)<{ zIndex?: number }>`
   z-index: ${props => props.zIndex ?? 1000};
 `;
 
+type PopupMenuButtonProps = {
+  onMouseOver: () => void;
+  onClick: () => void;
+  onFocus: () => void;
+  popupOpen: boolean;
+};
+
 type PopupMenuProps = {
-  Button: React.ElementType;
+  /**
+   * Renders the button that toggles the menu. This is a render function rather than a component so that
+   * callers can pass an inline function without remounting the button on every render.
+   */
+  renderButton: (props: PopupMenuButtonProps) => React.ReactNode;
   children: React.ReactNode | ((args: { setOpen: React.Dispatch<React.SetStateAction<boolean>> }) => React.ReactNode);
   placement?: Placement;
   onClose?: () => void;
@@ -28,7 +39,7 @@ type PopupMenuProps = {
 };
 
 const PopupMenu = ({
-  Button,
+  renderButton,
   children,
   placement = 'bottom',
   onClose = undefined,
@@ -51,12 +62,12 @@ const PopupMenu = ({
 
   return (
     <Box ref={ref}>
-      <Button
-        onMouseOver={() => setOpen(true)}
-        onClick={() => setOpen(!isOpen)}
-        onFocus={() => setOpen(true)}
-        popupOpen={isOpen}
-      />
+      {renderButton({
+        onMouseOver: () => setOpen(true),
+        onClick: () => setOpen(!isOpen),
+        onFocus: () => setOpen(true),
+        popupOpen: isOpen,
+      })}
       {isOpen && (
         <Popper
           placement={placement || 'bottom'}

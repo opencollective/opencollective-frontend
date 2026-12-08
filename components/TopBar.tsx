@@ -158,7 +158,7 @@ const TopBar = ({ showSearch = true, showMenuItems = true, showProfileAndChangel
                       key={section.label.id}
                       zIndex={2000}
                       closingEvents={['focusin', 'mouseover']}
-                      Button={({ onMouseOver, onClick, popupOpen, onFocus }) => (
+                      renderButton={({ onMouseOver, onClick, popupOpen, onFocus }) => (
                         <NavButton onMouseOver={onMouseOver} onFocus={onFocus} onClick={onClick}>
                           <span className="whitespace-nowrap">
                             {intl.formatMessage(section.label)}
