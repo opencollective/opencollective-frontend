@@ -13,6 +13,7 @@ import { PayoutMethodFormContent, PayoutMethodRadioGroupItem } from './PayoutMet
 
 // Stand-in for the real payout method form: shows the host it gets and binds one input to the field it edits
 jest.mock('../../expenses/PayoutMethodForm', () => {
+  const { FormField } = jest.requireActual('../../FormField');
   const MockPayoutMethodForm = ({ fieldsPrefix, host }) => {
     const { values, setFieldValue } = useFormikContext<Record<string, unknown>>();
     const name = `${fieldsPrefix}.data.accountHolderName`;
@@ -24,6 +25,7 @@ jest.mock('../../expenses/PayoutMethodForm', () => {
           value={(get(values, name) as string) || ''}
           onChange={e => setFieldValue(name, e.target.value)}
         />
+        <FormField name={`${fieldsPrefix}.data.details.address.city`} label="City" />
       </div>
     );
   };
@@ -144,34 +146,75 @@ describe('PayoutMethodFormContent for a vendor without a saved payout method', (
   });
 });
 
+const host = { id: 'host-1', slug: 'host-with-wise', name: 'Host', transferwise: { availableCurrencies: [] } };
+
+const buildContentProps = (overrides: Record<string, unknown> = {}) =>
+  ({
+    setFieldTouched: jest.fn(),
+    setFieldValue: jest.fn(),
+    initialLoading: false,
+    actions: buildActions(),
+    isSubmitting: false,
+    payeeSlug: 'jane',
+    payoutMethodId: 'pm-1',
+    expenseTypeOption: 'INVOICE',
+    account: { id: 'col-1', slug: 'col', host },
+    host,
+    payee,
+    payoutMethods: [buildPayoutMethod('Jane')],
+    newPayoutMethodTypes: [],
+    recentlySubmittedExpenses: null,
+    isAdminOfPayee: true,
+    isAdminOfPayeeHost: false,
+    loggedInAccount: payee,
+    expense: null,
+    isPaypalConnectEnabled: false,
+    ...overrides,
+  }) as unknown as React.ComponentProps<typeof PayoutMethodFormContent>;
+
 describe('PayoutMethodFormContent', () => {
   it('passes the expense host to the form that edits a payout method', () => {
-    const host = { id: 'host-1', slug: 'host-with-wise', name: 'Host', transferwise: { availableCurrencies: [] } };
-    const props = {
-      setFieldTouched: jest.fn(),
-      setFieldValue: jest.fn(),
-      initialLoading: false,
-      actions: buildActions(),
-      isSubmitting: false,
-      payeeSlug: 'jane',
-      payoutMethodId: 'pm-1',
-      expenseTypeOption: 'INVOICE',
-      account: { id: 'col-1', slug: 'col', host },
-      host,
-      payee,
-      payoutMethods: [buildPayoutMethod('Jane')],
-      newPayoutMethodTypes: [],
-      recentlySubmittedExpenses: null,
-      isAdminOfPayee: true,
-      isAdminOfPayeeHost: false,
-      loggedInAccount: payee,
-      expense: null,
-      isPaypalConnectEnabled: false,
-    } as unknown as React.ComponentProps<typeof PayoutMethodFormContent>;
-
-    render(withRequiredProviders(<PayoutMethodFormContent {...props} />));
+    render(withRequiredProviders(<PayoutMethodFormContent {...buildContentProps()} />));
     fireEvent.click(screen.getByTitle('Edit payout method'));
     expect(screen.getByTestId('payout-method-form-host')).toHaveTextContent('host-with-wise');
+  });
+
+  describe('when the API rejected the payout method details on submission', () => {
+    const payoutMethodSubmissionError = {
+      payoutMethodId: 'pm-1',
+      message: 'Wise: Validation error: Please enter a city.',
+      fields: [{ path: 'address.city', message: 'Please enter a city.' }],
+    };
+
+    it('opens the payout method editor, explains the error and flags the rejected field', async () => {
+      render(
+        withRequiredProviders(<PayoutMethodFormContent {...buildContentProps({ payoutMethodSubmissionError })} />),
+      );
+
+      // The editor is open, without clicking "Edit"
+      expect(screen.getByTestId('account-holder-name')).toBeInTheDocument();
+      expect(screen.getByText(/could not be submitted because of the payout method details/)).toBeInTheDocument();
+      expect(screen.getByText('Wise: Validation error: Please enter a city.')).toBeInTheDocument();
+
+      await waitFor(() => expect(screen.getByText('Please enter a city.')).toBeInTheDocument());
+      expect(document.activeElement).toBe(
+        document.getElementById('input-editingPayoutMethod.data.details.address.city'),
+      );
+    });
+
+    it('leaves the other payout methods alone', () => {
+      render(
+        withRequiredProviders(
+          <PayoutMethodFormContent
+            {...buildContentProps({
+              payoutMethodSubmissionError: { ...payoutMethodSubmissionError, payoutMethodId: 'pm-2' },
+            })}
+          />,
+        ),
+      );
+      expect(screen.queryByTestId('account-holder-name')).not.toBeInTheDocument();
+      expect(screen.queryByText(/could not be submitted because of the payout method details/)).not.toBeInTheDocument();
+    });
   });
 });
 

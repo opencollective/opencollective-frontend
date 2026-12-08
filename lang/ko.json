@@ -3417,6 +3417,7 @@
   "PayoutMethod.Type.VirtualCard": "Virtual Card",
   "payoutMethodPolicyUpdated": "Payout method policy updated",
   "PayoutMethodsTable.archivedDescription": "Previously used payout methods. Details are no longer visible to your account and cannot be restored.",
+  "PayoutMethodSubmissionError.title": "The expense could not be submitted because of the payout method details. Please review them and submit again.",
   "Payouts": "Payouts",
   "PayPal.ConnectSuccess": "Your PayPal account has been connected.",
   "Paypal.Email": "PayPal 이메일",

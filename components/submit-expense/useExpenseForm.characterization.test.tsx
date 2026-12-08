@@ -41,6 +41,7 @@ import type { ExpenseFormWorld } from './testing/expense-form-test-utils';
 import {
   answerFormQuery,
   createMockApolloClient,
+  GraphQLErrorsResponse,
   mockLoggedInUser,
   mutationResult,
   renderExpenseFormHook,
@@ -508,6 +509,68 @@ describe('useExpenseForm (characterization)', () => {
       await setValues(result, validInvoiceItem);
       await submit(result);
       expect(onError).toHaveBeenCalledTimes(1);
+    });
+
+    it('points at the payout method when the API rejects its details', async () => {
+      const world = defaultWorld();
+      const mock = createMockApolloClient({
+        ExpenseFormSchema: answerFormQuery(world),
+        CreateExpenseFromDashboard: () => {
+          throw new GraphQLErrorsResponse([
+            {
+              message: 'Wise: Validation error: Please select a country. Please enter a city.',
+              extensions: {
+                code: 'transferwise.error.validation',
+                fields: [
+                  { path: 'address.country', message: 'Please select a country.' },
+                  { path: 'address.city', message: 'Please enter a city.' },
+                ],
+              },
+            },
+          ]);
+        },
+      });
+      const onError = jest.fn();
+      const { result } = renderExpenseFormHook(mock.client, {
+        initialValues: newExpenseValues({ payoutMethodId: 'pm-bank-usd' }),
+        startOptions: {},
+        onSuccess: jest.fn(),
+        onError,
+      });
+      await waitForFormReady(result);
+      await setValues(result, validInvoiceItem);
+      await submit(result);
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(result.current.status).toEqual({
+        payoutMethodError: {
+          payoutMethodId: 'pm-bank-usd',
+          message: 'Wise: Validation error: Please select a country. Please enter a city.',
+          fields: [
+            { path: 'address.country', message: 'Please select a country.' },
+            { path: 'address.city', message: 'Please enter a city.' },
+          ],
+        },
+      });
+    });
+
+    it('does not point at the payout method for other submission errors', async () => {
+      const world = defaultWorld();
+      const mock = createMockApolloClient({
+        ExpenseFormSchema: answerFormQuery(world),
+        CreateExpenseFromDashboard: () => {
+          throw new GraphQLErrorsResponse([{ message: 'Nope', extensions: { code: 'Forbidden' } }]);
+        },
+      });
+      const { result } = renderExpenseFormHook(mock.client, {
+        initialValues: newExpenseValues({ payoutMethodId: 'pm-bank-usd' }),
+        startOptions: {},
+        onSuccess: jest.fn(),
+        onError: jest.fn(),
+      });
+      await waitForFormReady(result);
+      await setValues(result, validInvoiceItem);
+      await submit(result);
+      expect(result.current.status?.payoutMethodError).toBeFalsy();
     });
   });
 
