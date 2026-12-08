@@ -1713,6 +1713,7 @@
   "Expense.Direction.Received": "Ontvangen",
   "Expense.Direction.Submitted": "Ingeleverd",
   "expense.draft": "Concept",
+  "expense.draftInvoiceDiscardedWarning": "The invoice provided with this invitation will not be included in the expense. Select \"Yes, I have an invoice\" to keep it.",
   "expense.editDetails": "Edit expense details",
   "expense.editNotes": "Edit notes",
   "expense.editPaidBy": "Edit paid by",

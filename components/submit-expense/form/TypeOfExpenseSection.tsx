@@ -5,7 +5,7 @@ import { pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { CollectiveType } from '../../../lib/constants/collectives';
-import { ExpenseLockableFields, ExpenseType } from '../../../lib/graphql/types/v2/graphql';
+import { ExpenseLockableFields, ExpenseStatus, ExpenseType } from '../../../lib/graphql/types/v2/graphql';
 import { attachmentDropzoneParams } from '../../expenses/lib/attachments';
 import { getPayeeChoice } from '../lib/payee-choice';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
@@ -13,6 +13,7 @@ import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import { FormField } from '@/components/FormField';
 
 import { MemoizedDropzone } from '../../Dropzone';
+import MessageBox from '../../MessageBox';
 import { Label } from '../../ui/Label';
 import { RadioGroup, RadioGroupCard } from '../../ui/RadioGroup';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/Tabs';
@@ -195,6 +196,9 @@ function getInvoiceFormProps(form: ExpenseForm) {
     isSubmitting: form.isSubmitting,
     ...pick(form.options, ['isAdminOfPayee', 'payee']),
     ...pick(form.values, ['invoiceFile', 'hasInvoiceOption', 'expenseTypeOption', 'invoiceInfo', 'payeeSlug']),
+    /** The inviter attached an invoice to the draft, which choosing "No" discards */
+    hasDraftInvoiceFile:
+      form.options.expense?.status === ExpenseStatus.DRAFT && Boolean(form.options.expense.draft?.invoiceFile),
   };
 }
 
@@ -314,7 +318,15 @@ export const InvoiceFormOption = memoWithGetFormProps(function InvoiceFormOption
             />
           </div>
         </TabsContent>
-        <TabsContent value={YesNoOption.NO}>
+        <TabsContent value={YesNoOption.NO} className="space-y-4">
+          {props.hasDraftInvoiceFile && (
+            <MessageBox type="warning">
+              <FormattedMessage
+                defaultMessage='The invoice provided with this invitation will not be included in the expense. Select "Yes, I have an invoice" to keep it.'
+                id="expense.draftInvoiceDiscardedWarning"
+              />
+            </MessageBox>
+          )}
           <FormField
             disabled={props.isSubmitting}
             name="invoiceInfo"

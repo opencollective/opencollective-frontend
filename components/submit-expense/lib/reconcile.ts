@@ -252,7 +252,9 @@ const hydrateFromExpense: Rule = {
       if (invoiceFile) {
         v.invoiceFile = invoiceFile.url;
         v.hasInvoiceOption = YesNoOption.YES;
-        v.invoiceNumber = expense.reference;
+        // Drafts keep the inviter's reference in `draft.reference`, which invitees can read even when
+        // they can't see `Expense.reference`
+        v.invoiceNumber = (isDraft && expense.draft?.reference) || expense.reference;
       } else {
         v.hasInvoiceOption = YesNoOption.NO;
       }
