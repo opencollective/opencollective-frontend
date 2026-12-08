@@ -13,6 +13,68 @@ import { loggedInAccountExpensePayoutFieldsFragment } from '../../expenses/graph
 import { getAccountQuerySlug, getPayeeChoice } from './payee-choice';
 import type { ExpenseFormStartOptions, ExpenseFormValues } from './types';
 
+const expenseFormPayoutMethodsFragment = gql`
+  fragment ExpenseFormPayoutMethods on PayoutMethod {
+    id
+    type
+    name
+    data
+    isSaved
+    canBeEdited
+    canBeDeleted
+    createdAt
+    updatedAt
+    isVerified
+  }
+`;
+
+const expenseVendorFieldsFragment = gql`
+  fragment ExpenseVendorFields on Vendor {
+    id
+    slug
+    name
+    type
+    hasPublicProfile
+    description
+    imageUrl(height: 64)
+    hasPayoutMethod
+    vendorInfo {
+      taxId
+      taxType
+    }
+    payoutMethods {
+      ...ExpenseFormPayoutMethods
+    }
+    canBeUsedWithAccounts {
+      id
+      legacyId
+      slug
+      name
+    }
+  }
+`;
+
+export const expenseVendorSearchQuery = gql`
+  query ExpenseVendorSearch(
+    $hostSlug: String!
+    $searchTerm: String
+    $canBeUsedWithAccounts: [AccountReferenceInput]
+    $limit: Int
+  ) {
+    host(slug: $hostSlug) {
+      id
+      vendors(searchTerm: $searchTerm, canBeUsedWithAccounts: $canBeUsedWithAccounts, limit: $limit) {
+        nodes {
+          ...ExpenseVendorFields
+        }
+      }
+    }
+  }
+
+  ${expenseFormPayoutMethodsFragment}
+  ${expenseVendorFieldsFragment}
+`;
+
 export const expenseFormSchemaQuery = gql`
   query ExpenseFormSchema(
     $collectiveSlug: String
@@ -220,19 +282,6 @@ export const expenseFormSchemaQuery = gql`
     }
   }
 
-  fragment ExpenseFormPayoutMethods on PayoutMethod {
-    id
-    type
-    name
-    data
-    isSaved
-    canBeEdited
-    canBeDeleted
-    createdAt
-    updatedAt
-    isVerified
-  }
-
   fragment ExpenseFormSchemaHostFields on Host {
     id
     legacyId
@@ -274,30 +323,6 @@ export const expenseFormSchemaQuery = gql`
       nodes {
         ...AccountingCategorySelectFields
       }
-    }
-  }
-
-  fragment ExpenseVendorFields on Vendor {
-    id
-    slug
-    name
-    type
-    hasPublicProfile
-    description
-    imageUrl(height: 64)
-    hasPayoutMethod
-    vendorInfo {
-      taxId
-      taxType
-    }
-    payoutMethods {
-      ...ExpenseFormPayoutMethods
-    }
-    canBeUsedWithAccounts {
-      id
-      legacyId
-      slug
-      name
     }
   }
 
@@ -421,6 +446,8 @@ export const expenseFormSchemaQuery = gql`
     }
   }
 
+  ${expenseFormPayoutMethodsFragment}
+  ${expenseVendorFieldsFragment}
   ${accountHoverCardFieldsFragment}
   ${accountingCategorySelectFieldsFragment}
 `;

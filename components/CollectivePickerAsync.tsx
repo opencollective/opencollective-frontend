@@ -1,4 +1,5 @@
 import React from 'react';
+import type { DocumentNode } from '@apollo/client';
 import { useLazyQuery } from '@apollo/client';
 import { debounce } from 'lodash-es';
 import type { IntlShape } from 'react-intl';
@@ -73,6 +74,9 @@ const collectivePickerSearchQuery = gqlV1 /* GraphQL */ `
 
 /** Throttle search function to limit invocations while typing */
 type SearchVariables = { term: string } & Record<string, unknown>;
+
+const defaultGetSearchResults = (data: { search?: { collectives?: PickerCollectives } } | undefined) =>
+  data?.search?.collectives;
 
 const makeThrottledSearch = () =>
   debounce(
@@ -162,7 +166,13 @@ type CollectivePickerAsyncProps = Omit<React.ComponentProps<typeof CollectivePic
   /** Search with an empty term on mount, to display results before the user types */
   preload?: boolean;
   filterResults?: (collectives: PickerCollectives) => PickerCollectives;
-  searchQuery?: typeof collectivePickerSearchQuery;
+  searchQuery?: DocumentNode;
+  /** Apollo context of the search, to query another API version than v1 */
+  searchContext?: Record<string, unknown>;
+  /** Variables of the search query for a term. Must be stable between renders. Default: the v1 search variables */
+  getSearchVariables?: (term: string) => Record<string, unknown>;
+  /** Where the results are in the response of the search query. Default: `data.search.collectives` */
+  getSearchResults?: (data: unknown) => PickerCollectives | undefined;
   /** Options displayed when the search term is empty */
   emptyCustomOptions?: React.ComponentProps<typeof CollectivePicker>['customOptions'];
   noCache?: boolean;
@@ -186,6 +196,9 @@ const CollectivePickerAsync = ({
   preload = false,
   filterResults = undefined,
   searchQuery = collectivePickerSearchQuery,
+  searchContext = API_V1_CONTEXT,
+  getSearchVariables = undefined,
+  getSearchResults = defaultGetSearchResults,
   invitable = false,
   emptyCustomOptions = [],
   noCache = false,
@@ -200,7 +213,7 @@ const CollectivePickerAsync = ({
   ...props
 }: CollectivePickerAsyncProps) => {
   const fetchPolicy = noCache ? 'network-only' : undefined;
-  const [searchCollectives, { loading, data }] = useLazyQuery(searchQuery, { context: API_V1_CONTEXT, fetchPolicy });
+  const [searchCollectives, { loading, data }] = useLazyQuery(searchQuery, { context: searchContext, fetchPolicy });
   const [term, setTerm] = React.useState<string | null>(null);
   const [isSearchPending, setIsSearchPending] = React.useState(false);
   const [resolvedSearchTerm, setResolvedSearchTerm] = React.useState<string | null>(null);
@@ -234,8 +247,9 @@ const CollectivePickerAsync = ({
     const apiResultsMatchTerm = resolvedSearchTerm === currentTerm;
 
     // If we have search results for the current term, use them
-    if ((term || preload) && apiResultsMatchTerm && data?.search?.collectives) {
-      const apiResults = [...data.search.collectives];
+    const searchResults = getSearchResults(data);
+    if ((term || preload) && apiResultsMatchTerm && searchResults) {
+      const apiResults = [...searchResults];
 
       // When loading is complete, we only need unique collectives
       if (!loading && filteredDefaultCollectives.length > 0) {
@@ -251,7 +265,7 @@ const CollectivePickerAsync = ({
 
     // When no search or results yet, show default collectives
     return filteredDefaultCollectives;
-  }, [term, preload, data, loading, filteredDefaultCollectives, resolvedSearchTerm]);
+  }, [term, preload, data, loading, filteredDefaultCollectives, resolvedSearchTerm, getSearchResults]);
 
   const filteredCollectives = filterResults ? filterResults(collectives) : collectives;
   const placeholder = getPlaceholder(intl, types, { useBeneficiaryForVendor });
@@ -265,26 +279,31 @@ const CollectivePickerAsync = ({
     if (term || preload) {
       setIsSearchPending(true);
       throttledSearch(
-        ({ variables }) => {
-          lastSearchedTermRef.current = variables.term;
+        ({ term: searchedTerm, variables }) => {
+          lastSearchedTermRef.current = searchedTerm;
           return Promise.resolve(searchCollectives({ variables })).finally(() => {
-            if (lastSearchedTermRef.current === variables.term) {
+            if (lastSearchedTermRef.current === searchedTerm) {
               setIsSearchPending(false);
-              setResolvedSearchTerm(variables.term);
+              setResolvedSearchTerm(searchedTerm);
             }
           });
         },
         {
           term: searchTerm,
-          types,
-          limit,
-          hostCollectiveIds,
-          parentCollectiveIds,
-          skipGuests,
-          includeArchived,
-          includeVendorsForHostId,
-          includeAllVendors,
-          vendorVisibleToAccountIds,
+          variables: getSearchVariables
+            ? getSearchVariables(searchTerm)
+            : {
+                term: searchTerm,
+                types,
+                limit,
+                hostCollectiveIds,
+                parentCollectiveIds,
+                skipGuests,
+                includeArchived,
+                includeVendorsForHostId,
+                includeAllVendors,
+                vendorVisibleToAccountIds,
+              },
         },
       );
     } else {
@@ -306,6 +325,7 @@ const CollectivePickerAsync = ({
     searchCollectives,
     skipGuests,
     includeVendorsForHostId,
+    getSearchVariables,
   ]);
 
   return (

@@ -1375,8 +1375,11 @@ Where the journeys differ from the Cypress source, and why:
   the completed search does not offer it (four journeys: scoped to another
   Collective, scoped to the host, other host, other host with a shared admin).
 - **Policy journeys assert on the opening list.** That is where the source
-  asserts host and vendor policies, and the four policy journeys keep it there;
-  they do not type a search.
+  asserts host and vendor policies, and the four policy journeys keep it there.
+  One more journey types a search: on the host open to all submitters, a
+  Collective admin does not find the vendor restricted to host admins. The
+  search uses the same v2 `host.vendors` field as the opening list, which
+  applies the policy.
 - **Project journeys rely on the preloaded list.** From a Project's form,
   typing the name of a vendor scoped to the parent Collective returns nothing
   from the API search; the vendor stays listed because the picker also filters

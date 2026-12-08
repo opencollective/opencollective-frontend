@@ -1,7 +1,7 @@
 import { scenarioTest } from '../../fixtures';
-import { expectVendorChoices, openVendorPicker } from '../../helpers/vendor-picker';
+import { expectVendorChoices, expectVendorNotFound, openVendorPicker } from '../../helpers/vendor-picker';
 
-// Each journey reads the picker as it opens. See docs/e2e.md for why none of them searches for a withheld vendor.
+// Each journey reads the picker as it opens, except the search one.
 const test = scenarioTest('vendor-host', { inputs: {}, actor: 'collectiveAdmin' });
 
 /** A host open to all submitters, with one vendor following it and two with stricter policies of their own. */
@@ -29,6 +29,12 @@ test.describe('host open to all submitters', () => {
     const { followsHost, hostAdminsOnly } = scenario.vendors;
     await openVendorPicker(page, scenario.accounts.collective);
     await expectVendorChoices(page, { offered: [followsHost], withheld: [hostAdminsOnly] });
+  });
+
+  test('Collective admin does not find by search a vendor restricted to host admins', async ({ page, scenario }) => {
+    const { hostAdminsOnly } = scenario.vendors;
+    await openVendorPicker(page, scenario.accounts.collective);
+    await expectVendorNotFound(page, hostAdminsOnly, { canCreate: false });
   });
 });
 

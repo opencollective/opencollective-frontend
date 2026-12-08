@@ -54,7 +54,10 @@ export async function openAddFundsSourcePicker(page: Page, hostedCollectivesUrl:
 export async function searchVendors(page: Page, term: string, picker: Picker = 'payee') {
   const answered = page.waitForResponse(response => {
     const request = response.request().postDataJSON?.();
-    return request?.operationName === 'CollectivePickerSearch' && request.variables?.term === term;
+    // The payee picker searches with v2 `host.vendors`; the Add Funds picker with the v1 `search`.
+    return picker === 'payee'
+      ? request?.operationName === 'ExpenseVendorSearch' && request.variables?.searchTerm === term
+      : request?.operationName === 'CollectivePickerSearch' && request.variables?.term === term;
   });
   await page.locator(`#${INPUT_ID[picker]}`).fill(term);
   await answered;
