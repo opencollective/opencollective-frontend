@@ -1,6 +1,8 @@
 import React from 'react';
+import type { DataValue } from '@apollo/client/react/hoc';
 import { graphql } from '@apollo/client/react/hoc';
 import { get } from 'lodash-es';
+import type { NextPageContext } from 'next';
 import { withRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
@@ -8,6 +10,7 @@ import hasFeature, { FEATURES } from '../lib/allowed-features';
 import { getCollectivePageMetadata, isHiddenAccount, shouldIndexAccountOnSearchEngines } from '../lib/collective';
 import { generateNotFoundError } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type { ConversationsPageQuery, ConversationsPageQueryVariables } from '../lib/graphql/types/v2/graphql';
 
 import CollectiveNavbar from '../components/collective-navbar';
 import { NAVBAR_CATEGORIES } from '../components/collective-navbar/constants';
@@ -35,27 +38,16 @@ import { withUser } from '../components/UserProvider';
 type ConversationsPageProps = {
   collectiveSlug: string;
   tag?: string;
-  data?: {
-    loading?: boolean;
-    error?: unknown;
-    account?: {
-      name?: string;
-      type?: string;
-      canContact?: boolean;
-      conversations?: { nodes?: Array<Record<string, unknown>> };
-      conversationsTags?: Array<{ tag: string }>;
-      settings?: { collectivePage?: { primaryColor?: string } };
-    };
-  };
+  data: DataValue<ConversationsPageQuery, ConversationsPageQueryVariables>;
   router: import('next/router').NextRouter;
 };
 
 class ConversationsPage extends React.Component<ConversationsPageProps> {
-  static getInitialProps({ query: { collectiveSlug, tag } }) {
+  static getInitialProps({ query: { collectiveSlug, tag } }: NextPageContext) {
     return { collectiveSlug, tag };
   }
 
-  getPageMetaData(collective) {
+  getPageMetaData(collective: ConversationsPageProps['data']['account']) {
     const baseMetadata = getCollectivePageMetadata(collective);
     if (collective) {
       return {
@@ -74,7 +66,7 @@ class ConversationsPage extends React.Component<ConversationsPageProps> {
   };
 
   /** Must only be called when dataIsReady */
-  renderConversations(conversations) {
+  renderConversations(conversations: React.ComponentProps<typeof ConversationsList>['conversations']) {
     const { collectiveSlug } = this.props;
     if (conversations.length > 0) {
       return <ConversationsList collectiveSlug={collectiveSlug} conversations={conversations} />;
@@ -239,12 +231,8 @@ const conversationsPageQuery = gql`
 
 const addConversationsPageData = graphql<
   ConversationsPageProps,
-  {
-    loading?: boolean;
-    error?: unknown;
-    account?: ConversationsPageProps['data']['account'];
-  },
-  { collectiveSlug?: string; tag?: string },
+  ConversationsPageQuery,
+  ConversationsPageQueryVariables,
   { data?: ConversationsPageProps['data'] }
 >(conversationsPageQuery, {
   options: {

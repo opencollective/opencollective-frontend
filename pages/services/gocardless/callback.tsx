@@ -9,6 +9,10 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { confettiFireworks } from '@/lib/confettis';
 import { i18nGraphqlException } from '@/lib/errors';
+import type {
+  ConnectGoCardlessAccountMutation,
+  ConnectGoCardlessAccountMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { getFromLocalStorage, LOCAL_STORAGE_KEYS, removeFromLocalStorage } from '@/lib/local-storage';
 import { getOffPlatformTransactionsRoute } from '@/lib/url-helpers';
 import { cn } from '@/lib/utils';
@@ -63,12 +67,15 @@ const getWindowData = () => {
 const GoCardlessOAuthCallbackPage = () => {
   const intl = useIntl();
   const router = useRouter();
-  const [apiError, setApiError] = React.useState<string>(null);
+  const [apiError, setApiError] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
   const ref = router.query['ref'] as string;
   const windowData = getWindowData();
 
-  const [connectGoCardlessAccount, { data }] = useMutation(connectGoCardlessAccountMutation);
+  const [connectGoCardlessAccount, { data }] = useMutation<
+    ConnectGoCardlessAccountMutation,
+    ConnectGoCardlessAccountMutationVariables
+  >(connectGoCardlessAccountMutation);
 
   React.useEffect(() => {
     const handleCallback = async () => {
@@ -83,7 +90,8 @@ const GoCardlessOAuthCallbackPage = () => {
           },
         });
 
-        const { transactionsImport } = result.data.connectGoCardlessAccount;
+        // The mutation rejects on errors, so it resolves with data
+        const { transactionsImport } = result.data!.connectGoCardlessAccount;
         const hostSlug = transactionsImport.account.slug;
 
         confettiFireworks(3000);

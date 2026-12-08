@@ -1,5 +1,6 @@
 import React from 'react';
 import { isEmpty, orderBy, partition, round, toNumber } from 'lodash-es';
+import type { InferGetServerSidePropsType } from 'next';
 import { useRouter } from 'next/router';
 import type { MessageValue } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
@@ -8,7 +9,7 @@ import { getSSRQueryHelpers } from '../lib/apollo-client';
 import { getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import dayjs from '../lib/dayjs';
 import { gql } from '../lib/graphql/helpers';
-import type { Account, AccountWithHost } from '../lib/graphql/types/v2/graphql';
+import type { OrderPageQuery, OrderPageQueryVariables } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 import { usePrevious } from '../lib/hooks/usePrevious';
 import { i18nTaxType } from '../lib/i18n/taxes';
@@ -190,7 +191,11 @@ const orderPageQuery = gql`
   ${confirmContributionFieldsFragment}
 `;
 
-const contributionPageQueryHelper = getSSRQueryHelpers<{ legacyId: number; collectiveSlug: string }>({
+const contributionPageQueryHelper = getSSRQueryHelpers<
+  OrderPageQueryVariables,
+  Record<string, unknown>,
+  OrderPageQuery
+>({
   query: orderPageQuery,
 
   fetchPolicy: 'network-only',
@@ -259,16 +264,21 @@ const OverdueTag = ({ children, ...props }: { children: React.ReactNode; [key: s
   </span>
 );
 
-const getTransactionsToDisplay = (account, transactions) => {
+type OrderTransaction = NonNullable<NonNullable<NonNullable<OrderPageQuery['order']>['transactions']>[number]>;
+
+const getTransactionsToDisplay = (
+  account: Pick<NonNullable<OrderPageQuery['account']>, 'id'>,
+  transactions: OrderTransaction[] | null | undefined,
+): OrderTransaction[] => {
   if (!transactions?.length) {
     return [];
   }
 
-  const isTipTransaction = t => ['PLATFORM_TIP', 'PLATFORM_TIP_DEBT'].includes(t.kind);
-  const isOwnAccount = t => t.account.id === account.id;
+  const isTipTransaction = (t: OrderTransaction) => ['PLATFORM_TIP', 'PLATFORM_TIP_DEBT'].includes(t.kind!);
+  const isOwnAccount = (t: OrderTransaction) => t.account!.id === account.id;
 
   const [tipTransactions, otherTransactions] = partition(transactions, isTipTransaction);
-  const accountTransactions = otherTransactions.filter(t => t.account.id === account.id);
+  const accountTransactions = otherTransactions.filter(t => t.account!.id === account.id);
   let tipTransactionsToDisplay = tipTransactions.filter(isOwnAccount);
   if (tipTransactionsToDisplay.length === 0 && tipTransactions.length > 0) {
     tipTransactionsToDisplay = tipTransactions.filter(t => t.kind === 'PLATFORM_TIP' && t.type === 'DEBIT');
@@ -279,7 +289,7 @@ const getTransactionsToDisplay = (account, transactions) => {
 
 // next.js export
 // ts-unused-exports:disable-next-line
-export default function OrderPage(props) {
+export default function OrderPage(props: InferGetServerSidePropsType<typeof getServerSideProps>) {
   const { LoggedInUser } = useLoggedInUser();
   const prevLoggedInUser = usePrevious(LoggedInUser);
   const [showCreatePendingOrderModal, setShowCreatePendingOrderModal] = React.useState(false);
@@ -288,7 +298,8 @@ export default function OrderPage(props) {
   const baseMetadata = getCollectivePageMetadata(queryResult.data?.account);
 
   const data = queryResult.data;
-  const account = data?.account as Account & AccountWithHost;
+  const account = data?.account;
+  const host = account && 'host' in account ? account.host : undefined;
   const order = data?.order;
   const error = queryResult.error;
 
@@ -323,11 +334,11 @@ export default function OrderPage(props) {
   return (
     <Page
       collective={account}
-      canonicalURL={`${getCollectivePageCanonicalURL(account)}/contributions/${queryResult.variables.legacyId}`}
+      canonicalURL={`${getCollectivePageCanonicalURL(account)}/contributions/${queryResult.variables!.legacyId}`}
       {...baseMetadata}
       title={intl.formatMessage(messages.title, {
         title: order?.description || 'Contribution',
-        id: queryResult.variables.legacyId,
+        id: queryResult.variables!.legacyId,
       })}
     >
       <CollectiveNavbar collective={account} isLoading={!account} selectedCategory={NAVBAR_CATEGORIES.BUDGET} />
@@ -638,7 +649,7 @@ export default function OrderPage(props) {
                                 <FormattedMessage id="contribution.edit" defaultMessage="Edit Contribution" />
                               </StyledButton>
                               <CreatePendingOrderModal
-                                hostSlug={account.host.slug}
+                                hostSlug={host!.slug} // Pending contributions that can be edited are to hosted accounts
                                 open={showCreatePendingOrderModal}
                                 setOpen={setShowCreatePendingOrderModal}
                                 onSuccess={() => queryResult.refetch()}
@@ -692,13 +703,13 @@ export default function OrderPage(props) {
                         amount={account.stats.balanceWithBlockedFunds.valueInCents}
                         amountClassName="text-foreground"
                       />
-                      {account.host && (
+                      {host && (
                         <p className="mt-2 text-xs text-gray-600">
                           <span className="text-[9px] font-semibold tracking-[0.06em] text-gray-500 uppercase">
                             <FormattedMessage id="Fiscalhost" defaultMessage="Fiscal Host" />
                           </span>
                           <br />
-                          <LinkCollective collective={account.host} />
+                          <LinkCollective collective={host} />
                         </p>
                       )}
                     </div>

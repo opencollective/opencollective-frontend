@@ -1,6 +1,7 @@
 import React from 'react';
 import { get } from 'lodash-es';
 import memoizeOne from 'memoize-one';
+import type { NextPageContext } from 'next';
 import type { NextRouter } from 'next/router';
 import { withRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
@@ -11,7 +12,9 @@ import { TierTypes } from '../lib/constants/tiers-types';
 import { EMPTY_ARRAY } from '../lib/constants/utils';
 import { sortEvents } from '../lib/events';
 import { API_V1_CONTEXT, gqlV1 } from '../lib/graphql/helpers';
+import type { AccountType } from '../lib/graphql/types/v2/graphql';
 import { ssrGraphQLQuery } from '../lib/graphql/with-ssr-query';
+import type LoggedInUser from '../lib/LoggedInUser';
 import { getCollectiveTicketsOrder, sortTickets, sortTiersForCollective } from '../lib/tier-utils';
 import { addParentToURLIfMissing, getCollectivePageRoute } from '../lib/url-helpers';
 import { getWebsiteUrl } from '../lib/utils';
@@ -38,28 +41,46 @@ import { withUser } from '../components/UserProvider';
 
 import Custom404 from './404';
 
+type Contributor = { isBacker?: boolean; tiersIds: (number | null)[] };
+
+/** The fields of the `ContributePage` query (GraphQL v1) that this page reads */
+type ContributePageCollective = {
+  slug: string;
+  name?: string;
+  type: AccountType;
+  isActive?: boolean;
+  host?: object | null;
+  parentCollective?: { slug: string };
+  parent?: { slug: string };
+  settings?: { collectivePage?: { primaryColor?: string } };
+  stats: { backers: object };
+  contributors: Contributor[];
+  tiers?: { id: number; type: string }[];
+  events?: { id: number; contributors: unknown[] }[];
+  projects?: { id: number; isActive?: boolean; contributors: unknown[] }[];
+  connectedCollectives?: { id: number; collective: { contributors: unknown[] } }[];
+};
+
+type WayToContribute = {
+  ContributeCardComponent: React.ElementType;
+  key: string;
+  props: Record<string, unknown>;
+};
+
 type ContributePageProps = {
   slug?: string;
-  verb?: string;
+  verb: string;
   data?: {
     loading?: boolean;
     error?: unknown;
-    Collective?: {
-      slug: string;
-      name?: string;
-      type?: string;
-      parentCollective?: { slug?: string };
-      parent?: { slug?: string };
-      settings?: { collectivePage?: { primaryColor?: string } };
-      [key: string]: unknown;
-    };
+    Collective?: ContributePageCollective;
   };
-  LoggedInUser?: { isAdminOfCollective?: (account: unknown) => boolean };
+  LoggedInUser?: LoggedInUser | null;
   router: NextRouter;
 };
 
 class ContributePage extends React.Component<ContributePageProps> {
-  static getInitialProps({ query: { collectiveSlug, verb } }) {
+  static getInitialProps({ query: { collectiveSlug, verb } }: NextPageContext) {
     return { slug: collectiveSlug, verb };
   }
 
@@ -80,11 +101,11 @@ class ContributePage extends React.Component<ContributePageProps> {
     }
   }
 
-  getFinancialContributorsWithoutTier = memoizeOne(contributors => {
+  getFinancialContributorsWithoutTier = memoizeOne((contributors: Contributor[]) => {
     return contributors.filter(c => c.isBacker && (c.tiersIds.length === 0 || c.tiersIds[0] === null));
   });
 
-  hasContributors = memoizeOne((collective, verb) => {
+  hasContributors = memoizeOne((collective: ContributePageCollective, verb: string) => {
     const hasFinancial = collective.contributors.some(c => c.isBacker);
     const hasEventContributors = collective.events?.some(event => event.contributors.length > 0);
     const hasProjectContributors = collective.projects?.some(project => project.contributors.length > 0);
@@ -106,7 +127,7 @@ class ContributePage extends React.Component<ContributePageProps> {
     }
   });
 
-  getPageMetadata(collective) {
+  getPageMetadata(collective: ContributePageCollective) {
     const baseMetadata = getCollectivePageMetadata(collective);
     if (!collective) {
       return { ...baseMetadata, title: 'Contribute', description: 'All the ways to contribute', noRobots: false };
@@ -121,12 +142,12 @@ class ContributePage extends React.Component<ContributePageProps> {
     }
   }
 
-  getWaysToContribute = memoizeOne((collective, verb) => {
+  getWaysToContribute = memoizeOne((collective: ContributePageCollective, verb: string): WayToContribute[] => {
     if (!collective) {
       return [];
     }
 
-    const waysToContribute = [];
+    const waysToContribute: WayToContribute[] = [];
     const canContribute = collective.isActive && collective.host;
     const hasContributors = this.hasContributors(collective, verb);
     const showAll = verb === 'contribute';
@@ -163,7 +184,7 @@ class ContributePage extends React.Component<ContributePageProps> {
 
       // Tickets
       const tickets = collective.tiers?.filter(t => t.type === TierTypes.TICKET);
-      if (tickets?.length > 0) {
+      if (tickets && tickets.length > 0) {
         const ticketOrderKeys = getCollectiveTicketsOrder(collective);
         const sortedTickets = sortTickets(tickets, ticketOrderKeys);
         sortedTickets.forEach(ticket => {
@@ -185,7 +206,8 @@ class ContributePage extends React.Component<ContributePageProps> {
     if (showAll || verb === 'projects') {
       const projects = collective.projects || [];
       if (projects.length > 0) {
-        const projectOrderKeys = get(collective.settings, PROJECTS_ORDER_KEY, EMPTY_ARRAY);
+        // The keys are only read, `EMPTY_ARRAY` is never mutated
+        const projectOrderKeys = get(collective.settings, PROJECTS_ORDER_KEY, EMPTY_ARRAY as never) as number[];
         const sortedProjects = sortProjects(projects, projectOrderKeys);
         sortedProjects.forEach(project => {
           waysToContribute.push({
@@ -221,7 +243,11 @@ class ContributePage extends React.Component<ContributePageProps> {
     if (showAll || verb === 'connected-collectives') {
       const connectedCollectives = collective.connectedCollectives || [];
       if (connectedCollectives.length > 0) {
-        const connectedCollectivesOrderKeys = get(collective.settings, CONNECTED_COLLECTIVES_ORDER_KEY, EMPTY_ARRAY);
+        const connectedCollectivesOrderKeys = get(
+          collective.settings,
+          CONNECTED_COLLECTIVES_ORDER_KEY,
+          EMPTY_ARRAY as never,
+        ) as number[];
         const sortedConnectedCollectives = sortConnectedCollectives(
           connectedCollectives,
           connectedCollectivesOrderKeys,
@@ -241,7 +267,7 @@ class ContributePage extends React.Component<ContributePageProps> {
     return waysToContribute;
   });
 
-  getTitle(verb, collectiveName) {
+  getTitle(verb: string, collectiveName: string | undefined) {
     switch (verb) {
       case 'events':
         return {
@@ -498,13 +524,13 @@ const contributePageQuery = gqlV1 /* GraphQL */ `
 const addContributePageData = ssrGraphQLQuery({
   query: contributePageQuery,
   context: API_V1_CONTEXT,
-  getVariablesFromProps: (props: Pick<ContributePageProps, 'slug' | 'verb'>) => ({
+  getVariablesFromProps: (props: Partial<Pick<ContributePageProps, 'slug' | 'verb'>>) => ({
     slug: props.slug,
     nbContributorsPerContributeCard: MAX_CONTRIBUTORS_PER_CONTRIBUTE_CARD,
-    includeTiers: ['contribute', 'tiers'].includes(props.verb),
-    includeEvents: ['contribute', 'events'].includes(props.verb),
-    includeProjects: ['contribute', 'projects'].includes(props.verb),
-    includeConnectedCollectives: ['contribute', 'connected-collectives'].includes(props.verb),
+    includeTiers: ['contribute', 'tiers'].includes(props.verb!),
+    includeEvents: ['contribute', 'events'].includes(props.verb!),
+    includeProjects: ['contribute', 'projects'].includes(props.verb!),
+    includeConnectedCollectives: ['contribute', 'connected-collectives'].includes(props.verb!),
   }),
 });
 

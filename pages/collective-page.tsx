@@ -7,8 +7,10 @@ import { createGlobalStyle } from 'styled-components';
 import type { Context } from '../lib/apollo-client';
 import { APOLLO_ERROR_PROP_NAME, APOLLO_QUERY_DATA_PROP_NAME, getSSRQueryHelpers } from '../lib/apollo-client';
 import { getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
+import type { GraphQLV1Collective } from '../lib/custom_typings/GraphQLV1';
 import { generateNotFoundError } from '../lib/errors';
 import { API_V1_CONTEXT } from '../lib/graphql/helpers';
+import type { AccountType } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
 import { FEATURES, getFeatureStatus } from '@/lib/allowed-features';
@@ -44,18 +46,55 @@ const getVariablesFromContext = ({ query }: Context) => {
 };
 
 const getPropsFromContext = (context: Context) => {
-  const {
-    query: { slug, status, step, mode, action },
-  } = context;
+  // Route and query parameters given only once, so they are strings
+  const { slug, status, step, mode, action } = context.query as {
+    slug?: string;
+    status?: string;
+    step?: string;
+    mode?: string;
+    action?: string;
+  };
 
   return { slug, status, step, mode, action };
+};
+
+type ContentProps = React.ComponentProps<typeof CollectivePageContent>;
+
+// TODO: Use the query auto-generated type when we move this to V2
+type CollectivePageData = {
+  Collective: ContentProps['collective'] &
+    React.ComponentProps<typeof CollectiveThemeProvider>['collective'] &
+    Pick<
+      ContentProps,
+      | 'coreContributors'
+      | 'financialContributors'
+      | 'tiers'
+      | 'events'
+      | 'projects'
+      | 'connectedCollectives'
+      | 'transactions'
+      | 'expenses'
+      | 'stats'
+      | 'updates'
+      | 'conversations'
+    > & {
+      slug: string;
+      id: number;
+      name: string;
+      type: AccountType;
+      isHost: boolean;
+      isIncognito?: boolean;
+      isGuest?: boolean;
+      host?: ContentProps['host'] & { slug: string };
+      parentCollective?: GraphQLV1Collective;
+      settings?: { whitelabelDomain?: string };
+    };
 };
 
 const collectivePageQueryHelper = getSSRQueryHelpers<
   ReturnType<typeof getVariablesFromContext>,
   ReturnType<typeof getPropsFromContext>,
-  // TODO: Use the query auto-generated type when we move this to V2
-  { Collective: { slug: string; id: number; name: string; type: string; isHost: boolean; host?: { slug: string } } }
+  CollectivePageData
 >({
   query: collectivePageQuery,
   context: API_V1_CONTEXT,
@@ -68,7 +107,8 @@ const collectivePageQueryHelper = getSSRQueryHelpers<
 // ts-unused-exports:disable-next-line
 export const getServerSideProps = async (context: Context) => {
   const result = await collectivePageQueryHelper.getServerSideProps(context);
-  const props = result['props'];
+  // Without `getRedirectFromContext`, the helper always returns props
+  const { props } = result as { props: Awaited<Extract<typeof result, { props: unknown }>['props']> };
   const error = props[APOLLO_ERROR_PROP_NAME];
   const data = props[APOLLO_QUERY_DATA_PROP_NAME];
   const notFound = !error && !data?.Collective;
@@ -128,7 +168,9 @@ export default function CollectivePage(props: InferGetServerSidePropsType<typeof
 
   const data = queryResult.data;
   const loading = queryResult.loading && !data?.Collective;
-  const collective = data?.Collective || data?.previousData?.Collective;
+  // `previousData` is on the query result, not on its data: this fallback never applies
+  const collective =
+    data?.Collective || (data as typeof data & { previousData?: typeof data })?.previousData?.Collective;
 
   useEffect(() => {
     addParentToURLIfMissing(router, collective);

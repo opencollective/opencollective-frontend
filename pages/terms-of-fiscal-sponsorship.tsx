@@ -2,8 +2,10 @@ import React from 'react';
 import type { InferGetServerSidePropsType } from 'next';
 import { useRouter } from 'next/router';
 
+import type { Context } from '../lib/apollo-client';
 import { getSSRQueryHelpers } from '../lib/apollo-client';
 import { gql } from '../lib/graphql/helpers';
+import type { HostTermsQuery, HostTermsQueryVariables } from '../lib/graphql/types/v2/graphql';
 
 import Loading from '../components/Loading';
 
@@ -17,9 +19,11 @@ const hostTermsQuery = gql`
   }
 `;
 
-const getVariablesFromContext = context => ({ hostCollectiveSlug: context.query.hostCollectiveSlug as string });
+const getVariablesFromContext = (context: Context): HostTermsQueryVariables => ({
+  hostCollectiveSlug: context.query.hostCollectiveSlug as string,
+});
 
-const tosQueryHelper = getSSRQueryHelpers<ReturnType<typeof getVariablesFromContext>>({
+const tosQueryHelper = getSSRQueryHelpers<HostTermsQueryVariables, Record<string, unknown>, HostTermsQuery>({
   query: hostTermsQuery,
   skipClientIfSSRThrows404: true,
   getVariablesFromContext,

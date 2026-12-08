@@ -1,5 +1,7 @@
 import React from 'react';
+import type { DataValue } from '@apollo/client/react/hoc';
 import { graphql } from '@apollo/client/react/hoc';
+import type { NextPageContext } from 'next';
 import { withRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
@@ -7,6 +9,10 @@ import hasFeature, { FEATURES } from '../lib/allowed-features';
 import { getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import { generateNotFoundError } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type {
+  CreateConversationPageQuery,
+  CreateConversationPageQueryVariables,
+} from '../lib/graphql/types/v2/graphql';
 
 import CollectiveNavbar from '../components/collective-navbar';
 import { NAVBAR_CATEGORIES } from '../components/collective-navbar/constants';
@@ -34,28 +40,15 @@ type CreateConversationPageProps = {
   LoggedInUser?: Record<string, unknown>;
   loadingLoggedInUser?: boolean;
   router: import('next/router').NextRouter;
-  data?: {
-    loading?: boolean;
-    error?: unknown;
-    account?: {
-      id?: string;
-      name?: string;
-      description?: string;
-      type?: string;
-      twitterHandle?: string;
-      imageUrl?: string;
-      conversationsTags?: Array<{ tag?: string }>;
-      settings?: { collectivePage?: { primaryColor?: string } };
-    };
-  };
+  data: DataValue<CreateConversationPageQuery, CreateConversationPageQueryVariables>;
 };
 
 class CreateConversationPage extends React.Component<CreateConversationPageProps> {
-  static getInitialProps({ query: { collectiveSlug, tag } }) {
+  static getInitialProps({ query: { collectiveSlug, tag } }: NextPageContext) {
     return { collectiveSlug, tag };
   }
 
-  getPageMetaData(collective) {
+  getPageMetaData(collective: CreateConversationPageProps['data']['account']) {
     const baseMetadata = getCollectivePageMetadata(collective);
     if (collective) {
       return { ...baseMetadata, title: `${collective.name} - New conversation` };
@@ -64,12 +57,12 @@ class CreateConversationPage extends React.Component<CreateConversationPageProps
     }
   }
 
-  onCreateSuccess = async conversation => {
+  onCreateSuccess = async (conversation: { id: string; slug: string }) => {
     const { collectiveSlug } = this.props;
     await this.props.router.push(`/${collectiveSlug}/conversations/${conversation.slug}-${conversation.id}`);
   };
 
-  getSuggestedTags(collective) {
+  getSuggestedTags(collective: CreateConversationPageProps['data']['account']) {
     const tagsStats = (collective && collective.conversationsTags) || null;
     return tagsStats && tagsStats.map(({ tag }) => tag);
   }
@@ -175,8 +168,8 @@ const createConversationPageQuery = gql`
 
 const addCreateConversationPageData = graphql<
   CreateConversationPageProps,
-  { account?: CreateConversationPageProps['data']['account']; loading?: boolean; error?: unknown },
-  { collectiveSlug?: string },
+  CreateConversationPageQuery,
+  CreateConversationPageQueryVariables,
   { data?: CreateConversationPageProps['data'] }
 >(createConversationPageQuery);
 

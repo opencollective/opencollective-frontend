@@ -1,5 +1,6 @@
 import React from 'react';
 import { Email } from '@styled-icons/material/Email';
+import type { NextPageContext } from 'next';
 import { FormattedMessage } from 'react-intl';
 
 import Container from '../components/Container';
@@ -21,11 +22,11 @@ type UnsubscribeEmailProps = {
 type UnsubscribeEmailState = { state?: string; errorMessage?: string };
 
 class UnsubscribeEmail extends React.Component<UnsubscribeEmailProps, UnsubscribeEmailState> {
-  static getInitialProps({ query }) {
+  static getInitialProps({ query }: NextPageContext) {
     return { email: query.email, slug: query.slug, type: query.type, token: query.token };
   }
 
-  constructor(props) {
+  constructor(props: UnsubscribeEmailProps) {
     super(props);
     this.state = {
       state: 'unsubscribing',
@@ -33,13 +34,14 @@ class UnsubscribeEmail extends React.Component<UnsubscribeEmailProps, Unsubscrib
   }
 
   async componentDidMount() {
-    let state, errorMessage, response;
+    let state: string, errorMessage: string | undefined, response: Promise<{ error?: { message: string } }> | undefined;
     await fetch(
       `/api/services/email/unsubscribe/${this.props.email}/${this.props.slug}/${this.props.type}/${this.props.token}`,
     ).then(res => {
       response = res.json();
     });
-    response.then(res => {
+    // Assigned in the `then` above; if `fetch` rejects we never get here
+    response!.then(res => {
       if (res.error) {
         state = 'error';
         errorMessage = res.error.message;
@@ -50,7 +52,7 @@ class UnsubscribeEmail extends React.Component<UnsubscribeEmailProps, Unsubscrib
     });
   }
 
-  getIconColor(state) {
+  getIconColor(state: string | undefined) {
     if (state === 'success') {
       return '#00A34C';
     } else if (state === 'error') {

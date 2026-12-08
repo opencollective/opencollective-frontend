@@ -1,9 +1,12 @@
 import React from 'react';
+import type { NextPageContext } from 'next';
 import type { NextRouter } from 'next/router';
 import { withRouter } from 'next/router';
 
 import { addCollectiveNavbarData } from '../lib/graphql/queries';
+import type { AccountType } from '../lib/graphql/types/v2/graphql';
 import { isHiddenAccount } from '@/lib/collective';
+import type LoggedInUser from '@/lib/LoggedInUser';
 import { addParentToURLIfMissing } from '@/lib/url-helpers';
 
 import CollectiveNavbar from '../components/collective-navbar';
@@ -19,13 +22,20 @@ type OrdersPageProps = {
   slug?: string;
   filter?: string;
   value?: string;
-  data?: { account?: Record<string, unknown>; loading?: boolean };
-  LoggedInUser?: { isAdminOfCollective?: (account: unknown) => boolean };
+  data?: {
+    account?: NonNullable<Parameters<typeof addParentToURLIfMissing>[1]> & {
+      type: AccountType;
+      slug: string;
+      parent?: { slug: string };
+    };
+    loading?: boolean;
+  };
+  LoggedInUser?: LoggedInUser | null;
   router: NextRouter;
 };
 
 class OrdersPage extends React.Component<OrdersPageProps> {
-  static getInitialProps({ query: { collectiveSlug, filter, value } }) {
+  static getInitialProps({ query: { collectiveSlug, filter, value } }: NextPageContext) {
     return { slug: collectiveSlug, filter, value };
   }
 

@@ -1,14 +1,21 @@
 import React from 'react';
-import type { ApolloError } from '@apollo/client';
 import { Query } from '@apollo/client/react/components';
+import type { DataValue } from '@apollo/client/react/hoc';
 import { graphql } from '@apollo/client/react/hoc';
 import { partition } from 'lodash-es';
+import type { NextPageContext } from 'next';
 import Head from 'next/head';
 import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
 import { CollectiveType } from '../lib/constants/collectives';
 import { gql } from '../lib/graphql/helpers';
+import type {
+  BannerIframeQuery,
+  BannerIframeQueryVariables,
+  BannerTopContributorsQuery,
+  BannerTopContributorsQueryVariables,
+} from '../lib/graphql/types/v2/graphql';
 import { getRequestIntl } from '../lib/i18n/request';
 import { parseToBoolean } from '../lib/utils';
 
@@ -223,29 +230,16 @@ const IFrameContainer = styled.div<{ linkColor?: unknown; a?: { color?: string }
   }
 `;
 
-type BannerContributor = { id?: string | number; type?: string };
-
-import type { Currency } from '../lib/graphql/types/v2/graphql';
-
-type BannerAccount = {
-  slug: string;
-  name?: string;
-  currency?: Currency;
-  contributors?: { totalCount?: number; nodes?: BannerContributor[] };
-  individualBackers?: { totalCount?: number };
-  organizationBackers?: { totalCount?: number };
-};
-
 type BannerIframeProps = {
   collectiveSlug?: string;
   id?: string;
   style?: string;
-  data?: { loading?: boolean; error?: ApolloError; account?: BannerAccount };
+  data?: DataValue<BannerIframeQuery, BannerIframeQueryVariables>;
   useNewFormat?: boolean;
 };
 
 class BannerIframe extends React.Component<BannerIframeProps> {
-  static getInitialProps({ query: { collectiveSlug, id, style, useNewFormat }, req, res }) {
+  static getInitialProps({ query: { collectiveSlug, id, style, useNewFormat }, req, res }: NextPageContext) {
     // Allow to be embedded as Iframe everywhere
     if (res) {
       const { locale } = getRequestIntl(req);
@@ -255,7 +249,7 @@ class BannerIframe extends React.Component<BannerIframeProps> {
       }
     }
 
-    return { collectiveSlug, id, style, useNewFormat: parseToBoolean(useNewFormat) };
+    return { collectiveSlug, id, style, useNewFormat: parseToBoolean(useNewFormat as string) };
   }
 
   componentDidMount() {
@@ -273,8 +267,8 @@ class BannerIframe extends React.Component<BannerIframeProps> {
     clearInterval(this.updateSizeInterval);
   }
 
-  node: HTMLDivElement;
-  updateSizeInterval: ReturnType<typeof setInterval>;
+  node!: HTMLDivElement | null;
+  updateSizeInterval!: ReturnType<typeof setInterval>;
 
   onSizeUpdate = () => {
     // Wait for the render to be completed by the browser
@@ -288,7 +282,7 @@ class BannerIframe extends React.Component<BannerIframeProps> {
     }
   };
 
-  sendMessageToParentWindow = (height, width) => {
+  sendMessageToParentWindow = (height: number, width: number) => {
     if (!window.parent) {
       return;
     }
@@ -297,8 +291,11 @@ class BannerIframe extends React.Component<BannerIframeProps> {
     window.parent.postMessage(message, '*');
   };
 
-  renderTopContributors = (collective: BannerAccount) => {
-    const [orgs, individuals] = partition(collective.contributors?.nodes ?? [], c => c.type !== CollectiveType.USER);
+  renderTopContributors = (collective: NonNullable<BannerTopContributorsQuery['account']>) => {
+    const [orgs, individuals] = partition(
+      ('contributors' in collective && collective.contributors?.nodes) || [],
+      c => c.type !== CollectiveType.USER,
+    );
     return <TopContributors organizations={orgs} individuals={individuals} currency={collective.currency} />;
   };
 
@@ -309,9 +306,10 @@ class BannerIframe extends React.Component<BannerIframeProps> {
           this.node = node;
         }}
       >
-        <Query
+        <Query<BannerTopContributorsQuery, BannerTopContributorsQueryVariables>
           query={topContributorsQuery}
-          variables={{ collectiveSlug: this.props.collectiveSlug }}
+          // The route always has a collective slug
+          variables={{ collectiveSlug: this.props.collectiveSlug! }}
           onCompleted={this.onSizeUpdate}
         >
           {({ data, error, loading }) =>
@@ -334,7 +332,10 @@ class BannerIframe extends React.Component<BannerIframeProps> {
                     <FormattedMessage
                       id="NewContributionFlow.Join"
                       defaultMessage="Join {numberOfContributors} other fellow contributors"
-                      values={{ numberOfContributors: data.account.contributors?.totalCount ?? 0 }}
+                      values={{
+                        numberOfContributors:
+                          ('contributors' in data.account && data.account.contributors?.totalCount) || 0,
+                      }}
                     />
                   </H3>
                   <StyledLink openInNewTab href={`https://opencollective.com/${this.props.collectiveSlug}`}>
@@ -367,7 +368,8 @@ class BannerIframe extends React.Component<BannerIframeProps> {
       style = {};
     }
 
-    if (data.loading) {
+    // The query is only skipped without a slug or with `useNewFormat`, which is handled above
+    if (data!.loading) {
       return (
         <div
           ref={node => {
@@ -379,19 +381,19 @@ class BannerIframe extends React.Component<BannerIframeProps> {
       );
     }
 
-    if (data.error) {
+    if (data!.error) {
       return (
         <div
           ref={node => {
             this.node = node;
           }}
         >
-          <MessageBoxGraphqlError error={data.error} />
+          <MessageBoxGraphqlError error={data!.error} />
         </div>
       );
     }
 
-    const collective = data.account;
+    const collective = data!.account;
     if (!collective) {
       return (
         <div
@@ -500,13 +502,13 @@ class BannerIframe extends React.Component<BannerIframeProps> {
 
 const addCollectiveBannerIframeData = graphql<
   BannerIframeProps,
-  { loading?: boolean; account?: BannerAccount },
-  { collectiveSlug?: string },
+  BannerIframeQuery,
+  BannerIframeQueryVariables,
   { data?: BannerIframeProps['data'] }
 >(bannerIframeQuery, {
   options: (props: BannerIframeProps) => {
     return {
-      variables: { collectiveSlug: props.collectiveSlug },
+      variables: { collectiveSlug: props.collectiveSlug! }, // Skipped without a slug
       skip: !props.collectiveSlug || props.useNewFormat,
     };
   },

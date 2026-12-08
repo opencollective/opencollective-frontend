@@ -8,7 +8,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { APOLLO_STATE_PROP_NAME, initClient } from '@/lib/apollo-client';
 import { expenseSubmissionAllowed, getCollectivePageMetadata, isHiddenAccount } from '@/lib/collective';
 import { generateNotFoundError } from '@/lib/errors';
-import type { CreateGrantPageQuery } from '@/lib/graphql/types/v2/graphql';
+import type { CreateGrantPageQuery, CreateGrantPageQueryVariables } from '@/lib/graphql/types/v2/graphql';
 import { ExpenseType } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getCollectivePageRoute } from '@/lib/url-helpers';
@@ -150,7 +150,7 @@ CreateGrantPage.getInitialProps = async (ctx: NextPageContext) => {
 
   const client = getApolloClient(ctx);
 
-  const queryResult = await client.query<CreateGrantPageQuery>({
+  const queryResult = await client.query<CreateGrantPageQuery, CreateGrantPageQueryVariables>({
     query: gql`
       query CreateGrantPage($collectiveSlug: String!) {
         account(slug: $collectiveSlug) {

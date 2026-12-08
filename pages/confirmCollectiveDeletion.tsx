@@ -4,6 +4,8 @@ import { themeGet } from '@styled-system/theme-get';
 import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
+import type { UserContextProps } from '../lib/hooks/useLoggedInUser';
+
 import Container from '../components/Container';
 import { Flex } from '../components/Grid';
 import Page from '../components/Page';
@@ -14,7 +16,7 @@ const Icon = styled(PaperPlane)`
   color: ${themeGet('colors.primary.300')};
 `;
 
-type ConfirmCollectiveDeletionProps = { type?: string; logout?: () => void };
+type ConfirmCollectiveDeletionProps = { type?: string; logout: UserContextProps['logout'] };
 
 class ConfirmCollectiveDeletion extends Component<ConfirmCollectiveDeletionProps> {
   static async getInitialProps({
@@ -22,7 +24,7 @@ class ConfirmCollectiveDeletion extends Component<ConfirmCollectiveDeletionProps
     query = {},
     router,
   }: {
-    res?: { statusCode?: number; setHeader?: (key: string, value: string) => void; end?: () => void };
+    res?: { statusCode?: number; setHeader: (key: string, value: string) => void; end: () => void };
     query?: { type?: string | string[] };
     router?: { push: (url: string) => void };
   }) {
@@ -46,7 +48,7 @@ class ConfirmCollectiveDeletion extends Component<ConfirmCollectiveDeletionProps
     }
   }
 
-  getCollectiveType(type) {
+  getCollectiveType(type: string | undefined) {
     switch (type) {
       case 'ORGANIZATION':
         return 'organization';

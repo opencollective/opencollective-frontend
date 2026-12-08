@@ -1,11 +1,16 @@
 import React, { Fragment } from 'react';
 import { useMutation } from '@apollo/client';
 import { Email } from '@styled-icons/material/Email';
+import type { Request } from 'express';
 import { useRouter } from 'next/router';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { useTheme } from 'styled-components';
 
 import { gql } from '../lib/graphql/helpers';
+import type {
+  ConfirmGuestAccountMutation,
+  ConfirmGuestAccountMutationVariables,
+} from '../lib/graphql/types/v2/graphql';
 import { removeGuestTokens } from '../lib/guest-accounts';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 
@@ -51,13 +56,17 @@ const ConfirmGuestPage = () => {
   const router = useRouter();
   const { login } = useLoggedInUser();
   const [status, setStatus] = React.useState(STATUS.SUBMITTING);
-  const [callConfirmGuestAccount, { error, data }] = useMutation(confirmGuestAccountMutation);
+  const [callConfirmGuestAccount, { error, data }] = useMutation<
+    ConfirmGuestAccountMutation,
+    ConfirmGuestAccountMutationVariables
+  >(confirmGuestAccountMutation);
   const { token, email } = router.query;
 
   const confirmGuestAccount = async () => {
     try {
       const response = await callConfirmGuestAccount({ variables: { email: email as string, token: token as string } });
-      const { accessToken, account } = response.data.confirmGuestAccount;
+      // The mutation rejects on errors, so it resolves with data
+      const { accessToken, account } = response.data!.confirmGuestAccount;
       removeGuestTokens([email as string]);
       setStatus(STATUS.SUCCESS);
       await login(accessToken);
@@ -144,7 +153,7 @@ const ConfirmGuestPage = () => {
   );
 };
 
-ConfirmGuestPage.getInitialProps = ({ req: { query } }) => {
+ConfirmGuestPage.getInitialProps = ({ req: { query } }: { req: Request }) => {
   return { token: query.token, email: query.email };
 };
 

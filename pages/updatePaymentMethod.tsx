@@ -1,5 +1,6 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
+import type { NextPageContext } from 'next';
 import { FormattedMessage } from 'react-intl';
 
 import { getIntervalFromContributionFrequency } from '../lib/date-utils';
@@ -170,8 +171,9 @@ const UpdatePaymentMethodPage = ({ paymentMethodId }: UpdatePaymentMethodPagePro
   );
 };
 
-UpdatePaymentMethodPage.getInitialProps = ({ query: { paymentMethodId } }) => {
-  return { paymentMethodId: parseInt(paymentMethodId) };
+UpdatePaymentMethodPage.getInitialProps = ({ query: { paymentMethodId } }: NextPageContext) => {
+  // A route parameter, always a single string
+  return { paymentMethodId: parseInt(paymentMethodId as string) };
 };
 
 // next.js export

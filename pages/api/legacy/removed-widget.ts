@@ -1,7 +1,7 @@
-import type { NextApiRequest } from 'next';
+import type { Response } from 'express';
+import type { NextApiRequest, NextApiResponse } from 'next';
 
-// `res` is the Express response object provided by the custom server (`server/index.ts`); express has
-// no types in this project, so it stays untyped until the server layer is migrated.
+// The custom server (`server/index.ts`) provides an Express response object, which has more methods
 
 // The "collectives" widget (`/:collectiveSlug/collectives.html` and `/:collectiveSlug/widget.html`) has been
 // removed (https://github.com/opencollective/opencollective/issues/9122). Pages may still embed it in an iframe:
@@ -27,7 +27,8 @@ const EMPTY_PAGE = `<!DOCTYPE html>
 
 // next.js export
 // ts-unused-exports:disable-next-line
-export default function handler(req: NextApiRequest, res) {
+export default function handler(req: NextApiRequest, apiResponse: NextApiResponse) {
+  const res = apiResponse as NextApiResponse & Pick<Response, 'set'>;
   // Embedded on other sites: without this, browsers block the frame (Helmet's SAMEORIGIN) and show an error
   res.removeHeader('X-Frame-Options');
   res.status(410);

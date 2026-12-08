@@ -4,6 +4,8 @@ import { useRouter } from 'next/router';
 
 import { generateNotFoundError } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type { CreateCollectiveHostQuery, CreateCollectiveHostQueryVariables } from '../lib/graphql/types/v2/graphql';
+import type { UserContextProps } from '../lib/hooks/useLoggedInUser';
 import { isHiddenAccount } from '@/lib/collective';
 
 import CreateCollective from '../components/create-collective';
@@ -40,14 +42,18 @@ const createCollectiveHostQuery = gql`
   }
 `;
 
-const CreateCollectivePage = ({ loadingLoggedInUser, LoggedInUser }) => {
+const CreateCollectivePage = ({ loadingLoggedInUser, LoggedInUser }: UserContextProps) => {
   const router = useRouter();
   const slug = router.query.hostCollectiveSlug || (router.query.category === 'opensource' ? 'opensource' : undefined);
   const skipQuery = !LoggedInUser || !slug;
-  const { loading, error, data } = useQuery(createCollectiveHostQuery, {
-    skip: skipQuery,
-    variables: { slug },
-  });
+  const { loading, error, data } = useQuery<CreateCollectiveHostQuery, CreateCollectiveHostQueryVariables>(
+    createCollectiveHostQuery,
+    {
+      skip: skipQuery,
+      // A single string; the query is skipped without it
+      variables: { slug: slug as string },
+    },
+  );
 
   if (loading || loadingLoggedInUser) {
     return <ErrorPage loading={true} />;

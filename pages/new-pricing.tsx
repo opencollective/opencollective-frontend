@@ -10,7 +10,11 @@ import type {
 import NewPricing, { pricingPageQuery } from '../components/new-pricing';
 import Page from '../components/Page';
 
-const pricingPageQueryHelpers = getSSRQueryHelpers({
+const pricingPageQueryHelpers = getSSRQueryHelpers<
+  PlatformSubscriptionTiersQueryVariables,
+  Record<string, unknown>,
+  PlatformSubscriptionTiersQuery
+>({
   query: pricingPageQuery,
   skipClientIfSSRThrows404: true,
 });

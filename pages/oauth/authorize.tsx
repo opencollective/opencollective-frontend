@@ -5,6 +5,7 @@ import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
 import { gql } from '../../lib/graphql/helpers';
+import type { OAuthAuthorizationQuery, OAuthAuthorizationQueryVariables } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 
 import EmbeddedPage from '../../components/EmbeddedPage';
@@ -42,7 +43,10 @@ const applicationQuery = gql`
 // See https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.1
 const REQUIRED_URL_PARAMS = ['response_type', 'client_id'];
 
-const isValidAuthorization = (authorization, requestedScopes) => {
+const isValidAuthorization = (
+  authorization: NonNullable<OAuthAuthorizationQuery['application']>['oAuthAuthorization'] | undefined,
+  requestedScopes: string[],
+) => {
   return (
     authorization &&
     new Date(authorization.expiresAt) > new Date() &&
@@ -57,7 +61,11 @@ const OAuthAuthorizePage = () => {
   const skipQuery = missingParams.length > 0;
   const queryVariables = { clientId: query['client_id'] as string };
   const queryParams = { skip: skipQuery, variables: queryVariables };
-  const { data, error, loading: isLoadingAuthorization } = useQuery(applicationQuery, queryParams);
+  const {
+    data,
+    error,
+    loading: isLoadingAuthorization,
+  } = useQuery<OAuthAuthorizationQuery, OAuthAuthorizationQueryVariables>(applicationQuery, queryParams);
   const isLoading = loadingLoggedInUser || isLoadingAuthorization;
   // Accept whitespace (OAuth 2.0 compliance) or comma (retro-compatibility)
   const requestedScopes = query.scope
@@ -103,7 +111,7 @@ const OAuthAuthorizePage = () => {
           <MessageBoxGraphqlError error={error} />
         ) : (
           <ApplicationApproveScreen
-            application={data.application}
+            application={data!.application} // The query has loaded without error
             redirectUri={query['redirect_uri']}
             codeChallenge={query['code_challenge']}
             codeChallengeMethod={query['code_challenge_method']}

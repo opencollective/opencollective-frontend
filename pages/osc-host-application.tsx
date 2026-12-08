@@ -8,6 +8,12 @@ import { defineMessages, useIntl } from 'react-intl';
 import { CollectiveType, IGNORED_TAGS } from '../lib/constants/collectives';
 import { i18nGraphqlException } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type {
+  OscCollectiveApplicationPageQuery,
+  OscCollectiveApplicationPageQueryVariables,
+  OscHostApplicationPageQuery,
+  OscHostApplicationPageQueryVariables,
+} from '../lib/graphql/types/v2/graphql';
 
 const ApplicationForm = dynamic(() => import('../components/osc-host-application/ApplicationForm'));
 import type { ApplicationFormValues } from '../components/osc-host-application/ApplicationForm';
@@ -136,10 +142,15 @@ const OSCHostApplication = ({
   const step = router.query.step || 'intro';
   const collectiveSlug = router.query.collectiveSlug;
 
-  const { data: hostData } = useQuery(oscHostApplicationPageQuery);
+  const { data: hostData } = useQuery<OscHostApplicationPageQuery, OscHostApplicationPageQueryVariables>(
+    oscHostApplicationPageQuery,
+  );
 
-  const { data, loading: loadingCollective } = useQuery(oscCollectiveApplicationQuery, {
-    variables: { slug: collectiveSlug },
+  const { data, loading: loadingCollective } = useQuery<
+    OscCollectiveApplicationPageQuery,
+    OscCollectiveApplicationPageQueryVariables
+  >(oscCollectiveApplicationQuery, {
+    variables: { slug: collectiveSlug as string }, // A single query parameter
     skip: !(LoggedInUser && collectiveSlug && step === 'form'),
     onError: error => {
       toast({
@@ -151,11 +162,12 @@ const OSCHostApplication = ({
   });
   const collective = data?.account;
   const canApplyWithCollective = collective && collective.isAdmin && collective.type === CollectiveType.COLLECTIVE;
-  const hasHost = collective && collective?.host?.id;
+  const host = collective && 'host' in collective ? collective.host : undefined;
+  const hasHost = collective && host?.id;
   const popularTags =
     hostData?.tagStats?.nodes
-      ?.map(({ tag }: { tag: string }) => tag)
-      .filter((tag: string) => !(IGNORED_TAGS as readonly string[]).includes(tag)) || [];
+      ?.map(({ tag }) => tag)
+      .filter(tag => !(IGNORED_TAGS as readonly string[]).includes(tag)) || [];
 
   React.useEffect(() => {
     if (step === 'form' && collectiveSlug && collective && (!canApplyWithCollective || hasHost)) {
@@ -167,7 +179,7 @@ const OSCHostApplication = ({
               collective.isActive
                 ? (messages['error.existingHost.description'] as MessageDescriptor)
                 : (messages['error.existingHostApplication.description'] as MessageDescriptor),
-              { hostName: collective.host.name },
+              { hostName: host!.name }, // `hasHost` is set
             )
           : intl.formatMessage(messages['error.unauthorized.description'] as MessageDescriptor, {
               name: collective.name,
@@ -218,7 +230,8 @@ const OSCHostApplication = ({
           loadingLoggedInUser={loadingLoggedInUser}
           LoggedInUser={LoggedInUser}
           collective={collective}
-          host={hostData?.account}
+          // `numberOfAdmins` is set on the policy when the policy is
+          host={hostData?.account as React.ComponentProps<typeof ApplicationForm>['host']}
           loadingCollective={loadingCollective}
           canApplyWithCollective={canApplyWithCollective && !hasHost}
           refetchLoggedInUser={refetchLoggedInUser}

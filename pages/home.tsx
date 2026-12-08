@@ -1,6 +1,7 @@
 import React from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 
+import type { Context } from '../lib/apollo-client';
 import { getRequestIntl } from '../lib/i18n/request';
 import { getWhitelabelProps } from '../lib/whitelabel';
 
@@ -41,7 +42,7 @@ export const HomePage = () => {
 
 // next.js export
 // ts-unused-exports:disable-next-line
-export const getServerSideProps = async context => {
+export const getServerSideProps = async (context: Context) => {
   const { req, res } = context;
 
   const whitelabel = getWhitelabelProps(context);
