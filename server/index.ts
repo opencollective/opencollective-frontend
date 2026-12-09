@@ -6,7 +6,9 @@ import helmet from 'helmet';
 import isEmpty from 'lodash-es/isEmpty.js';
 import next from 'next';
 import { EventEmitter } from 'node:events';
+import type { IncomingMessage } from 'node:http';
 import http from 'node:http';
+import type { Duplex } from 'node:stream';
 import throng from 'throng';
 
 import cloudflareIps from './cloudflare-ips.json' with { type: 'json' };
@@ -31,8 +33,9 @@ const hostname = process.env.HOSTNAME;
 // Next.js gets its own channel for WebSocket upgrades (e.g. hot reload), so it
 // never closes the Hyperwatch stream (workaround for Next.js 16.3)
 // Next only needs an event emitter here; its type expects the http.Server instance.
-const nextUpgrades = new EventEmitter() as Parameters<typeof next>[0]['httpServer'];
-const forwardUpgradeToNext = (req, socket, head) => nextUpgrades.emit('upgrade', req, socket, head);
+const nextUpgrades = new EventEmitter() as NonNullable<Parameters<typeof next>[0]['httpServer']>;
+const forwardUpgradeToNext = (req: IncomingMessage, socket: Duplex, head: Buffer) =>
+  nextUpgrades.emit('upgrade', req, socket, head);
 const nextApp = next({ dev, hostname, port: port ? Number(port) : undefined, webpack: true, httpServer: nextUpgrades });
 const nextRequestHandler = nextApp.getRequestHandler();
 
@@ -40,7 +43,7 @@ const workers = Number(process.env.WEB_CONCURRENCY) || 1;
 
 const desiredServiceLevel = Number(process.env.SERVICE_LEVEL) || 100;
 
-const start = id =>
+const start = (id: number) =>
   nextApp.prepare().then(async () => {
     logger.info(
       `Starting with NODE_ENV=${process.env.NODE_ENV} OC_ENV=${process.env.OC_ENV} API_URL=${process.env.API_URL}`,

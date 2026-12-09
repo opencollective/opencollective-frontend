@@ -1,9 +1,11 @@
 import React, { Component } from 'react';
+import type { ApolloCache, FetchResult } from '@apollo/client';
 import { gql } from '@apollo/client';
 import { themeGet } from '@styled-system/theme-get';
 import type { Router } from 'next/router';
 import { withRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
+import type { DefaultTheme } from 'styled-components';
 import { styled } from 'styled-components';
 
 // Open Collective Frontend imports
@@ -36,7 +38,7 @@ import TierVideo from './TierVideo';
 
 import BubblesSVG from './Bubbles.svg';
 
-const generateBackground = (theme, image) => {
+const generateBackground = (theme: DefaultTheme, image?: string) => {
   const color = theme.colors.primary[300];
   const gradient = `linear-gradient(0deg, ${theme.colors.primary[800]}, ${theme.colors.primary[400]})`;
   const imageCss = image ? `url(${image}), ` : '';
@@ -184,12 +186,16 @@ class TierPage extends Component<TierPageProps> {
    * Helper to plug the `InlineEditField` with the GraphQL V2 API. Fields take a GraphQLV1 tier as input,
    * use the GraphQLV2 API to update the tier, and update the cache for GraphQLV1 with the result.
    */
-  getGraphQLV2Bindings(graphqlV1FieldName, graphqlV2FieldName = graphqlV1FieldName) {
+  getGraphQLV2Bindings(graphqlV1FieldName: string, graphqlV2FieldName: string = graphqlV1FieldName) {
     const graphQLV1Tier = this.props.tier;
     return {
-      prepareVariables: (tier, newValue) => ({ id: tier.idV2, [graphqlV2FieldName]: newValue }),
+      prepareVariables: (tier: Record<string, unknown>, newValue: string) => ({
+        id: tier.idV2,
+        [graphqlV2FieldName]: newValue,
+      }),
       mutationOptions: {
-        update: (cache, { data: { editTier } }) => {
+        update: (cache: ApolloCache<unknown>, { data }: FetchResult<{ editTier: Record<string, unknown> }>) => {
+          const { editTier } = data!;
           cache.modify({
             id: cache.identify(graphQLV1Tier),
             fields: { [graphqlV1FieldName]: () => editTier[graphqlV2FieldName] },
@@ -366,7 +372,7 @@ class TierPage extends Component<TierPageProps> {
                               </P>
                               <P color="black.700" fontSize="14px" fontWeight="500" textAlign="right">
                                 <FormattedMoneyAmount
-                                  amount={tier.goal - amountRaised}
+                                  amount={tier.goal! - amountRaised}
                                   currency={tier.currency}
                                   interval={tier.interval !== INTERVALS.flexible ? tier.interval : null}
                                 />

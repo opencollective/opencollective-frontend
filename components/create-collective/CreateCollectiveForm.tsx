@@ -133,10 +133,13 @@ class CreateCollectiveForm extends React.Component<CreateCollectiveFormProps> {
   }
 
   render() {
-    const { intl, error, host, loading, popularTags, loggedInUser } = this.props;
+    const { error, host, loading, popularTags } = this.props;
+    // Injected by `injectIntl` and provided by the parent
+    const intl = this.props.intl!;
+    const loggedInUser = this.props.loggedInUser!;
     const hasHostTerms = this.hasHostTerms();
 
-    const initialValues = {
+    const initialValues: CreateCollectiveFormValues = {
       name: '',
       description: '',
       slug: '',
@@ -170,7 +173,7 @@ class CreateCollectiveForm extends React.Component<CreateCollectiveFormProps> {
 
     const submit = (values: CreateCollectiveFormValues) => {
       const { description, name, slug, message, tags, location, inviteMembers } = values;
-      return this.props.onSubmit({ collective: { name, description, slug, tags, location }, message, inviteMembers });
+      return this.props.onSubmit!({ collective: { name, description, slug, tags, location }, message, inviteMembers });
     };
 
     return (
@@ -212,10 +215,10 @@ class CreateCollectiveForm extends React.Component<CreateCollectiveFormProps> {
                 </Flex>
                 <div className="mt-6 flex justify-center">
                   <HostPricingInfoRow
-                    createdAt={host.createdAt}
-                    currency={host.currency}
-                    hostFeePercent={host.hostFeePercent}
-                    platformContributionAvailable={host.platformContributionAvailable}
+                    createdAt={host.createdAt!}
+                    currency={host.currency!}
+                    hostFeePercent={host.hostFeePercent!}
+                    platformContributionAvailable={host.platformContributionAvailable!}
                     useAlternativeHostFeeNaming={checkUseAlternativeHostFeeNaming(host)}
                   />
                 </div>
@@ -262,7 +265,7 @@ class CreateCollectiveForm extends React.Component<CreateCollectiveFormProps> {
                 {formik => {
                   const { values, touched, setFieldValue } = formik;
 
-                  const handleSlugChange = e => {
+                  const handleSlugChange = (e: React.ChangeEvent<HTMLInputElement>) => {
                     if (!touched.slug) {
                       setFieldValue('slug', suggestSlug(e.target.value));
                     }
@@ -332,9 +335,9 @@ class CreateCollectiveForm extends React.Component<CreateCollectiveFormProps> {
                           <Flex mt={1} width="100%">
                             <P my={2} fontSize="9px" textTransform="uppercase" color="black.700" letterSpacing="0.06em">
                               <FormattedMessage id="AddedAdministrators" defaultMessage="Added Administrators" />
-                              {host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins > 1 &&
+                              {(host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins ?? 0) > 1 &&
                                 ` (${1 + values.inviteMembers.length}/${
-                                  host.policies.COLLECTIVE_MINIMUM_ADMINS.numberOfAdmins
+                                  host.policies!.COLLECTIVE_MINIMUM_ADMINS!.numberOfAdmins
                                 })`}
                             </P>
                             <Flex flexGrow={1} alignItems="center">
@@ -376,11 +379,11 @@ class CreateCollectiveForm extends React.Component<CreateCollectiveFormProps> {
                               data-cy="admin-picker"
                               filterResults={collectives =>
                                 collectives.filter(
-                                  collective =>
+                                  (collective: { id: number | string }) =>
                                     !values.inviteMembers.some(invite => invite.memberAccount.id === collective.id),
                                 )
                               }
-                              onChange={option => {
+                              onChange={(option: { value: CreateCollectiveAdminInvite['memberAccount'] }) => {
                                 setFieldValue('inviteMembers', [
                                   ...values.inviteMembers,
                                   { role: 'ADMIN', memberAccount: option.value },
@@ -389,12 +392,12 @@ class CreateCollectiveForm extends React.Component<CreateCollectiveFormProps> {
                             />
                           </Box>
 
-                          {host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins > 1 && (
+                          {(host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins ?? 0) > 1 && (
                             <MessageBox type="info" mt={3} fontSize="13px">
                               <FormattedMessage
                                 defaultMessage="Your selected Fiscal Host requires you to add a minimum of {numberOfAdmins, plural, one {# admin} other {# admins} }. You can manage your admins from the Collective Settings."
                                 id="GTK0Wf"
-                                values={host.policies.COLLECTIVE_MINIMUM_ADMINS}
+                                values={host.policies!.COLLECTIVE_MINIMUM_ADMINS}
                               />
                             </MessageBox>
                           )}
@@ -412,7 +415,7 @@ class CreateCollectiveForm extends React.Component<CreateCollectiveFormProps> {
                         {({ field }) => (
                           <InputTypeLocation
                             {...field}
-                            onChange={value => {
+                            onChange={(value: unknown) => {
                               setFieldValue('location', value);
                             }}
                             placeholder={intl.formatMessage(messages.locationPlaceholder)}
@@ -517,11 +520,11 @@ class CreateCollectiveForm extends React.Component<CreateCollectiveFormProps> {
                                     id="Host.TOSCheckbox"
                                     defaultMessage="I agree with the <TOSLink>terms of service</TOSLink> of {hostName}"
                                     values={{
-                                      hostName: host.name,
+                                      hostName: host!.name,
                                       TOSLink: getI18nLink({
-                                        href: host.termsUrl,
+                                        href: host!.termsUrl,
                                         openInNewTabNoFollow: true,
-                                        onClick: e => e.stopPropagation(), // don't check the checkbox when clicking on the link
+                                        onClick: (e: React.MouseEvent) => e.stopPropagation(), // don't check the checkbox when clicking on the link
                                       }),
                                     }}
                                   />

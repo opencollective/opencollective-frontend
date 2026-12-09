@@ -8,6 +8,11 @@ import { isIndividualAccount } from '../../lib/collective';
 import dayjs from '../../lib/dayjs';
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  AuthorizedAppsQuery,
+  RevokeAuthorizationMutation,
+  RevokeAuthorizationMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
 
 import Avatar from '../Avatar';
 import Container from '../Container';
@@ -29,10 +34,21 @@ const revokeAuthorizationMutation = gql`
   }
 `;
 
-export const AuthorizedApp = ({ authorization, onRevoke }) => {
+type AuthorizedAppProps = {
+  authorization: NonNullable<
+    NonNullable<NonNullable<AuthorizedAppsQuery['loggedInAccount']>['oAuthAuthorizations']>['nodes']
+  >[number];
+  onRevoke: () => unknown;
+};
+
+export const AuthorizedApp = ({ authorization: authorizationOrNull, onRevoke }: AuthorizedAppProps) => {
+  const authorization = authorizationOrNull!; // Callers only render apps from the loaded list
   const intl = useIntl();
   const { toast } = useToast();
-  const [revokeAuthorization, { loading }] = useMutation(revokeAuthorizationMutation, {
+  const [revokeAuthorization, { loading }] = useMutation<
+    RevokeAuthorizationMutation,
+    RevokeAuthorizationMutationVariables
+  >(revokeAuthorizationMutation, {
     onCompleted: onRevoke,
   });
 
@@ -128,15 +144,15 @@ export const AuthorizedApp = ({ authorization, onRevoke }) => {
                     <FormattedMessage
                       defaultMessage="{count,plural,one {Scope} other {Scopes}}"
                       id="WC8ZBR"
-                      values={{ count: authorization.scope.length }}
+                      values={{ count: authorization.scope!.length }}
                     />
                   ),
                 }}
               />{' '}
-              {authorization.scope.sort().map((scope, index) => (
+              {authorization.scope!.sort().map((scope, index) => (
                 <React.Fragment key={scope}>
-                  <code>{startCase(scope)}</code>
-                  {index !== authorization.scope.length - 1 && ', '}
+                  <code>{startCase(scope!)}</code>
+                  {index !== authorization.scope!.length - 1 && ', '}
                 </React.Fragment>
               ))}
             </p>
@@ -152,7 +168,7 @@ export const AuthorizedApp = ({ authorization, onRevoke }) => {
           loading={loading}
           onClick={async () => {
             try {
-              await revokeAuthorization({ variables: { id: authorization.id } });
+              await revokeAuthorization({ variables: { id: authorization.id! } });
               toast({
                 variant: 'success',
                 message: intl.formatMessage(

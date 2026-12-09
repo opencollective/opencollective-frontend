@@ -6,6 +6,11 @@ import { FormattedDate, useIntl } from 'react-intl';
 import { CollectiveType } from '../../lib/constants/collectives';
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  ExpensesPickerSearchQuery,
+  MoveExpensesMutation,
+  MoveExpensesMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
 
 import CollectivePickerAsync from '../CollectivePickerAsync';
 import ConfirmationModal from '../ConfirmationModal';
@@ -22,6 +27,8 @@ import StyledTag from '../StyledTag';
 import { P, Span } from '../Text';
 import { useToast } from '../ui/useToast';
 
+import type { PickerAccount, PickerOption } from './types';
+
 const moveExpensesMutation = gql`
   mutation MoveExpenses($destinationAccount: AccountReferenceInput!, $expenses: [ExpenseReferenceInput!]!) {
     moveExpenses(destinationAccount: $destinationAccount, expenses: $expenses) {
@@ -30,14 +37,18 @@ const moveExpensesMutation = gql`
   }
 `;
 
+type ExpenseOption = {
+  value: NonNullable<NonNullable<ExpensesPickerSearchQuery['expenses']['nodes']>[number]>;
+};
+
 export default function MoveExpenses() {
   const intl = useIntl();
   const { toast } = useToast();
-  const [submitMoveExpenses] = useMutation(moveExpensesMutation);
+  const [submitMoveExpenses] = useMutation<MoveExpensesMutation, MoveExpensesMutationVariables>(moveExpensesMutation);
 
-  const [sourceAccount, setSourceAccount] = React.useState(null);
-  const [destinationAccount, setDestinationAccount] = React.useState(null);
-  const [selectedExpenses, setSelectedExpenses] = React.useState([]);
+  const [sourceAccount, setSourceAccount] = React.useState<PickerAccount | null>(null);
+  const [destinationAccount, setDestinationAccount] = React.useState<PickerAccount | null>(null);
+  const [selectedExpenses, setSelectedExpenses] = React.useState<ExpenseOption[]>([]);
 
   const [isConfirmationModelOpen, setIsConfirmationModelOpen] = React.useState(false);
 
@@ -51,7 +62,8 @@ export default function MoveExpenses() {
       const mutationVariables = {
         expenses: selectedExpensesInput,
         destinationAccount: {
-          legacyId: destinationAccount.id,
+          // The button is disabled until a destination is selected. Picker ids are numeric legacy ids
+          legacyId: destinationAccount!.id as number,
         },
       };
 
@@ -78,7 +90,7 @@ export default function MoveExpenses() {
             collective={sourceAccount}
             includeAllVendors
             isClearable
-            onChange={option => {
+            onChange={(option: PickerOption | null) => {
               setSourceAccount(option?.value || null);
             }}
           />
@@ -90,7 +102,7 @@ export default function MoveExpenses() {
           <ExpensesPickerAsync
             value={selectedExpenses}
             inputId={id}
-            onChange={options => setSelectedExpenses(options)}
+            onChange={(options: ExpenseOption[]) => setSelectedExpenses(options)}
             disabled={!sourceAccount}
             closeMenuOnSelect={false}
             account={sourceAccount}
@@ -110,7 +122,7 @@ export default function MoveExpenses() {
             disabled={selectedExpenses.length === 0}
             collective={destinationAccount}
             isClearable
-            onChange={option => {
+            onChange={(option: PickerOption | null) => {
               setDestinationAccount(option?.value || null);
             }}
           />
@@ -135,8 +147,8 @@ export default function MoveExpenses() {
         >
           <P>
             You&apos;re about to move {selectedExpenses.length} expenses to{' '}
-            <StyledLink as={Link} href={`/${destinationAccount.slug}`} openInNewTab>
-              {destinationAccount.name}
+            <StyledLink as={Link} href={`/${destinationAccount!.slug}`} openInNewTab>
+              {destinationAccount!.name}
             </StyledLink>
             .
           </P>
@@ -148,7 +160,14 @@ export default function MoveExpenses() {
                 borderTop={!index ? undefined : '1px solid lightgrey'}
                 p={2}
               >
-                <LinkExpense openInNewTab collective={expense.account} expense={expense}>
+                <LinkExpense
+                  openInNewTab
+                  // The query doesn't fetch the account `type` and `parent` that `LinkExpense` types as required
+                  collective={
+                    expense.account as { slug: string } as React.ComponentProps<typeof LinkExpense>['collective']
+                  }
+                  expense={expense}
+                >
                   <Flex alignItems="center">
                     <StyledTag ml={2} fontSize="11px">
                       #{expense.legacyId}

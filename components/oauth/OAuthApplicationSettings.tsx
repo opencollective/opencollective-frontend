@@ -9,6 +9,12 @@ import { styled } from 'styled-components';
 
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  OAuthApplicationQuery,
+  OAuthApplicationQueryVariables,
+  UpdateOAuthApplicationMutation,
+  UpdateOAuthApplicationMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import useClipboard from '../../lib/hooks/useClipboard';
 
 import { Flex } from '../Grid';
@@ -71,7 +77,7 @@ const CodeContainer = styled(Span)`
   margin-right: 8px;
 `;
 
-const ObfuscatedClientSecret = ({ secret }) => {
+const ObfuscatedClientSecret = ({ secret }: { secret: string | null | undefined }) => {
   const [show, setShow] = React.useState(false);
   const { isCopied, copy } = useClipboard();
   return (
@@ -84,7 +90,7 @@ const ObfuscatedClientSecret = ({ secret }) => {
           <FormattedMessage defaultMessage="Show" id="K7AkdL" />
         )}
       </StyledLink>
-      <Button data-cy="copy-secret-btn" size="xs" variant="outline" onClick={() => copy(secret)}>
+      <Button data-cy="copy-secret-btn" size="xs" variant="outline" onClick={() => copy(secret!)}>
         {isCopied ? <Check size={14} /> : <Copy size={14} />}
         {isCopied ? (
           <FormattedMessage id="Clipboard.Copied" defaultMessage="Copied!" />
@@ -98,13 +104,17 @@ const ObfuscatedClientSecret = ({ secret }) => {
 
 const LABEL_STYLES = { fontWeight: 700, fontSize: '16px', lineHeight: '24px' };
 
-const OAuthApplicationSettings = ({ backPath, id }) => {
+const OAuthApplicationSettings = ({ backPath, id }: { backPath: string; id: string }) => {
   const intl = useIntl();
   const router = useRouter();
   const { toast } = useToast();
   const [showDeleteModal, setShowDeleteModal] = React.useState(false);
-  const { data, loading, error } = useQuery(applicationQuery, { variables: { id } });
-  const [updateApplication] = useMutation(updateApplicationMutation);
+  const { data, loading, error } = useQuery<OAuthApplicationQuery, OAuthApplicationQueryVariables>(applicationQuery, {
+    variables: { id },
+  });
+  const [updateApplication] = useMutation<UpdateOAuthApplicationMutation, UpdateOAuthApplicationMutationVariables>(
+    updateApplicationMutation,
+  );
   return (
     <div data-cy="oauth-app-settings">
       <P mt={3} mb={4}>
@@ -120,11 +130,11 @@ const OAuthApplicationSettings = ({ backPath, id }) => {
         <div>
           <Flex width="100%" alignItems="center">
             <H3 fontSize="18px" fontWeight="700">
-              {data.application.name}
+              {data!.application!.name}
             </H3>
             <StyledHr ml={2} flex="1" borderColor="black.400" />
           </Flex>
-          {data.application.preAuthorize2FA && (
+          {data!.application!.preAuthorize2FA && (
             <MessageBox type="warning" withIcon mt={16}>
               <FormattedMessage
                 defaultMessage="This application can directly perform critical operations that would normally require 2FA."
@@ -142,14 +152,14 @@ const OAuthApplicationSettings = ({ backPath, id }) => {
                   <FormattedMessage defaultMessage="Client ID" id="U5+MBC" />
                 </P>
                 <CodeContainer data-cy="oauth-app-client-id" fontSize="14px" color="black.800" css={{}}>
-                  {data.application.clientId}
+                  {data!.application!.clientId}
                 </CodeContainer>
               </Flex>
               <Flex flexDirection="column" width="65%">
                 <P fontSize="15px" fontWeight="500" color="black.800" mb={2}>
                   <FormattedMessage defaultMessage="Client secret" id="B7p2EC" />
                 </P>
-                <ObfuscatedClientSecret secret={data.application.clientSecret} />
+                <ObfuscatedClientSecret secret={data!.application!.clientSecret} />
               </Flex>
             </Flex>
           </StyledCard>
@@ -169,21 +179,21 @@ const OAuthApplicationSettings = ({ backPath, id }) => {
             )}
           </P>
           <Formik
-            initialValues={data.application}
+            initialValues={data!.application!}
             validate={values => validateOauthApplicationValues(intl, values)}
             onSubmit={async (values, { resetForm }) => {
               try {
                 const filteredValues = pick(values, ['name', 'description', 'redirectUri']);
-                const applicationInput = { id: data.application.id, ...filteredValues };
+                const applicationInput = { id: data!.application!.id, ...filteredValues };
                 const result = await updateApplication({ variables: { application: applicationInput } });
                 toast({
                   variant: 'success',
                   message: intl.formatMessage(
                     { defaultMessage: 'Application "{name}" updated', id: 'NZ1C9t' },
-                    { name: result.data.updateApplication.name },
+                    { name: result.data!.updateApplication!.name },
                   ),
                 });
-                resetForm({ values: result.data.updateApplication });
+                resetForm({ values: result.data!.updateApplication! });
               } catch (e) {
                 toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
               }
@@ -266,7 +276,7 @@ const OAuthApplicationSettings = ({ backPath, id }) => {
           </Formik>
           {showDeleteModal && (
             <DeleteOAuthApplicationModal
-              application={data.application}
+              application={data!.application!}
               onClose={() => setShowDeleteModal(false)}
               onDelete={() => router.push(backPath)}
             />

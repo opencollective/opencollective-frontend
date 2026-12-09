@@ -1,6 +1,8 @@
 import React from 'react';
+import type { DocumentNode } from 'graphql';
 import dynamic from 'next/dynamic';
 
+import type { InlineEditFieldRenderProps } from '../InlineEditField';
 import InlineEditField from '../InlineEditField';
 import VideoPlayer from '../VideoPlayer';
 
@@ -11,7 +13,13 @@ const VideoLinkerBox = dynamic(() => import(/* webpackChunkName: 'VideoLinkerBox
  * Displays the video on the page, with an optional form to edit it
  * if user is allowed to do so.
  */
-const TierVideo = ({ tier, editMutation, canEdit, ...inlineEditFieldProps }) => {
+type TierVideoProps = {
+  tier: { videoUrl?: string | null };
+  editMutation: DocumentNode;
+  canEdit?: boolean;
+} & Omit<React.ComponentProps<typeof InlineEditField>, 'values' | 'mutation' | 'canEdit' | 'children'>;
+
+const TierVideo = ({ tier, editMutation, canEdit, ...inlineEditFieldProps }: TierVideoProps) => {
   return (
     <InlineEditField
       values={tier}
@@ -21,18 +29,19 @@ const TierVideo = ({ tier, editMutation, canEdit, ...inlineEditFieldProps }) => 
       buttonsMinWidth={150}
       {...inlineEditFieldProps}
     >
-      {({ isEditing, value, setValue, enableEditor, disableEditor }) => {
+      {({ isEditing, value, setValue, enableEditor, disableEditor }: InlineEditFieldRenderProps) => {
         if (isEditing || (!value && canEdit)) {
           return (
             <VideoLinkerBox
-              url={value}
-              onChange={setValue}
+              url={value as string | undefined} // The edited field is a string (see `InlineEditField`)
+              // `VideoLinkerBox` clears the video with `null`, which `setValue` (typed as taking a string) receives as-is
+              onChange={setValue as (url: string | null) => void}
               isEditing={isEditing}
               setEditing={isEditing ? disableEditor : enableEditor}
             />
           );
         } else {
-          return value ? <VideoPlayer url={value} /> : null;
+          return value ? <VideoPlayer url={value as string} /> : null;
         }
       }}
     </InlineEditField>

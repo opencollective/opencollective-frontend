@@ -65,7 +65,7 @@ class CreateConversationPage extends React.Component<CreateConversationPageProps
 
   getSuggestedTags(collective: CreateConversationPageProps['data']['account']) {
     const tagsStats = (collective && collective.conversationsTags) || null;
-    return tagsStats && tagsStats.map(({ tag }) => tag);
+    return tagsStats && tagsStats.map(stat => stat!.tag);
   }
 
   render() {

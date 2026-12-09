@@ -71,7 +71,7 @@ export const ERROR = {
 /** Arbitrary data attached to an error (GraphQL extensions, upload failure details...). */
 type OCErrorPayload = {
   code?: string;
-  searchTerm?: string;
+  searchTerm?: string | null;
   [key: string]: unknown;
 };
 
@@ -177,7 +177,7 @@ export const isErrorType = (error: unknown = undefined, errorType: string | unde
  * @param return404Status: If true, an exception will be thrown on server-side to force the render of the 404 page
  * @returns {OCError}
  */
-export const generateNotFoundError = (searchTerm: string | undefined = undefined): OCError => {
+export const generateNotFoundError = (searchTerm: string | null | undefined = undefined): OCError => {
   return createError(ERROR.NOT_FOUND, { payload: { searchTerm } });
 };
 

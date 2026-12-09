@@ -17,6 +17,7 @@ import {
 import { i18nPeriodFilterType } from '@/lib/i18n/period-compare-filter';
 
 import { columns } from '@/components/dashboard/sections/transactions/TransactionsTable';
+import type { TransactionsTableQueryNode } from '@/components/dashboard/sections/transactions/types';
 import { DataTable } from '@/components/table/DataTable';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import {
@@ -205,7 +206,8 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
               data-cy="transactions-table"
               innerClassName="table-fixed text-muted-foreground"
               columns={columns}
-              data={data?.transactions?.nodes || []}
+              // The API never returns null nodes
+              data={(data?.transactions?.nodes || []) as TransactionsTableQueryNode[]}
               loading={loading}
               nbPlaceholders={data?.transactions.limit || 5}
               mobileTableView

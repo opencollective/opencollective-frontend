@@ -4,6 +4,7 @@ import { useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type { BanAccountsMutation, BanAccountsMutationVariables } from '../../lib/graphql/types/v2/graphql';
 
 import CollectivePickerAsync from '../CollectivePickerAsync';
 import ConfirmationModal from '../ConfirmationModal';
@@ -17,6 +18,7 @@ import { Alert, AlertDescription, AlertTitle } from '../ui/Alert';
 import { useToast } from '../ui/useToast';
 
 import BanAccountsSummary from './BanAccountsSummary';
+import type { PickerOption } from './types';
 
 export const banAccountsMutation = gql`
   mutation BanAccounts($account: [AccountReferenceInput!]!, $dryRun: Boolean!, $includeAssociatedAccounts: Boolean!) {
@@ -41,17 +43,20 @@ export const banAccountsMutation = gql`
 `;
 
 const BanAccount = () => {
-  const [selectedAccountsOptions, setSelectedAccountsOptions] = React.useState([]);
+  const [selectedAccountsOptions, setSelectedAccountsOptions] = React.useState<PickerOption[]>([]);
   const [includeAssociatedAccounts, setIncludeAssociatedAccounts] = React.useState(true);
-  const [dryRunData, setDryRunData] = React.useState(null);
-  const [_banAccounts, { loading }] = useMutation(banAccountsMutation);
+  const [dryRunData, setDryRunData] = React.useState<BanAccountsMutation['banAccount'] | null>(null);
+  const [_banAccounts, { loading }] = useMutation<BanAccountsMutation, BanAccountsMutationVariables>(
+    banAccountsMutation,
+  );
   const { toast } = useToast();
   const intl = useIntl();
   const isValid = Boolean(selectedAccountsOptions?.length);
   const banAccounts = (dryRun = true) =>
     _banAccounts({
       variables: {
-        account: selectedAccountsOptions.map(a => ({ legacyId: a.value.id })),
+        // The picker options come from the v1 search, where the account id is the numeric legacy id
+        account: selectedAccountsOptions.map(a => ({ legacyId: a.value!.id as number })),
         includeAssociatedAccounts,
         dryRun,
       },
@@ -98,7 +103,7 @@ const BanAccount = () => {
         onClick={async () => {
           try {
             const result = await banAccounts(true);
-            setDryRunData(result.data.banAccount);
+            setDryRunData(result.data!.banAccount);
           } catch (e) {
             toast({
               variant: 'error',
@@ -122,8 +127,8 @@ const BanAccount = () => {
               setDryRunData(null);
               toast({
                 variant: 'success',
-                title: `Successfully banned ${result.data.banAccount.accounts.length} accounts`,
-                message: <P whiteSpace="pre-wrap">{result.data.banAccount.message}</P>,
+                title: `Successfully banned ${result.data!.banAccount.accounts.length} accounts`,
+                message: <P whiteSpace="pre-wrap">{result.data!.banAccount.message}</P>,
               });
             } catch (e) {
               toast({

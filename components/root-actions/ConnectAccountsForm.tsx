@@ -5,6 +5,7 @@ import { useIntl } from 'react-intl';
 import { CollectiveType } from '../../lib/constants/collectives';
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type { ConnectAccountsMutation, ConnectAccountsMutationVariables } from '../../lib/graphql/types/v2/graphql';
 
 import CollectivePickerAsync from '../CollectivePickerAsync';
 import DashboardHeader from '../dashboard/DashboardHeader';
@@ -13,6 +14,8 @@ import LinkCollective from '../LinkCollective';
 import StyledButton from '../StyledButton';
 import StyledInputField from '../StyledInputField';
 import { useToast } from '../ui/useToast';
+
+import type { PickerAccount, PickerOption } from './types';
 
 const connectAccountsMutation = gql`
   mutation ConnectAccounts($memberAccount: AccountReferenceInput!, $account: AccountReferenceInput!) {
@@ -31,9 +34,11 @@ const CONNECTED_ACCOUNT_ACCEPTED_TYPES = [
 ];
 
 const ConnectAccountsForm = () => {
-  const [submitConnectAccounts, { loading }] = useMutation(connectAccountsMutation);
-  const [memberAccount, setMemberAccount] = React.useState(null);
-  const [account, setAccount] = React.useState(null);
+  const [submitConnectAccounts, { loading }] = useMutation<ConnectAccountsMutation, ConnectAccountsMutationVariables>(
+    connectAccountsMutation,
+  );
+  const [memberAccount, setMemberAccount] = React.useState<PickerAccount | null>(null);
+  const [account, setAccount] = React.useState<PickerAccount | null>(null);
   const { toast } = useToast();
   const isValid = memberAccount && account;
   const intl = useIntl();
@@ -43,8 +48,9 @@ const ConnectAccountsForm = () => {
     try {
       await submitConnectAccounts({
         variables: {
-          memberAccount: { legacyId: memberAccount.id },
-          account: { legacyId: account.id },
+          // The submit button is disabled until both accounts are selected. Picker ids are numeric legacy ids
+          memberAccount: { legacyId: memberAccount!.id as number },
+          account: { legacyId: account!.id as number },
         },
       });
 
@@ -77,7 +83,7 @@ const ConnectAccountsForm = () => {
           {({ id }) => (
             <CollectivePickerAsync
               inputId={id}
-              onChange={option => setMemberAccount(option?.value || null)}
+              onChange={(option: PickerOption | null) => setMemberAccount(option?.value || null)}
               collective={memberAccount}
               types={CONNECTED_ACCOUNT_ACCEPTED_TYPES}
               isClearable
@@ -90,8 +96,10 @@ const ConnectAccountsForm = () => {
           {({ id }) => (
             <CollectivePickerAsync
               inputId={id}
-              onChange={option => setAccount(option?.value || null)}
-              filterResults={accounts => (!memberAccount ? accounts : accounts.filter(a => a.id !== memberAccount.id))}
+              onChange={(option: PickerOption | null) => setAccount(option?.value || null)}
+              filterResults={(accounts: PickerAccount[]) =>
+                !memberAccount ? accounts : accounts.filter(a => a.id !== memberAccount.id)
+              }
               collective={account}
               types={CONNECTED_ACCOUNT_ACCEPTED_TYPES}
               isClearable
@@ -113,7 +121,7 @@ const ConnectAccountsForm = () => {
   );
 };
 
-const getConnectCTA = (fromAccount, toAccount) => {
+const getConnectCTA = (fromAccount: PickerAccount | null, toAccount: PickerAccount | null) => {
   if (!fromAccount || !toAccount) {
     return 'Connect';
   } else {

@@ -233,7 +233,7 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
       // Remove user
       update(data, followersCountPath, count => count - 1);
       update(data, followersPath, followers => followers.filter((c: { id: string }) => c.id !== account.id));
-    } else if (get(data, followersPath, []).findIndex(c => c.id === account.id) === -1) {
+    } else if (get(data, followersPath, []).findIndex(c => c!.id === account.id) === -1) {
       // Add user (if not already there)
       update(data, followersCountPath, count => count + 1);
       update(data, followersPath, followers => {
@@ -253,7 +253,7 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
 
   getSuggestedTags(collective: ConversationPageAccount | undefined) {
     const tagsStats = (collective && collective.conversationsTags) || null;
-    return tagsStats && tagsStats.map(({ tag }) => tag);
+    return tagsStats && tagsStats.map(stat => stat!.tag);
   }
 
   handleTagsChange = (options: Array<{ value: string }> | null, setValue: (value: string[]) => void) => {
@@ -283,10 +283,10 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
         const newValues: Partial<ConversationPageQuery> = {};
 
         newValues.conversation = {
-          ...prev.conversation,
+          ...prev.conversation!,
           comments: {
-            ...fetchMoreResult.conversation.comments,
-            nodes: [...prev.conversation.comments.nodes, ...fetchMoreResult.conversation.comments.nodes],
+            ...fetchMoreResult.conversation!.comments,
+            nodes: [...prev.conversation!.comments.nodes!, ...fetchMoreResult.conversation!.comments.nodes!],
           },
         };
 

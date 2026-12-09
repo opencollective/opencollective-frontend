@@ -212,7 +212,7 @@ export default function CollectivePage(props: InferGetServerSidePropsType<typeof
         <React.Fragment>
           <CollectiveNotificationBar
             collective={collective}
-            host={collective.host}
+            host={collective!.host}
             status={status}
             LoggedInUser={LoggedInUser}
             refetch={queryResult.refetch}
@@ -221,18 +221,18 @@ export default function CollectivePage(props: InferGetServerSidePropsType<typeof
             {({ onPrimaryColorChange }) => (
               <CollectivePageContent
                 collective={collective}
-                host={collective.host}
-                coreContributors={collective.coreContributors}
-                financialContributors={collective.financialContributors}
-                tiers={collective.tiers}
-                events={collective.events}
-                projects={collective.projects}
-                connectedCollectives={collective.connectedCollectives}
-                transactions={collective.transactions}
-                expenses={collective.expenses}
-                stats={collective.stats}
-                updates={collective.updates}
-                conversations={collective.conversations}
+                host={collective!.host}
+                coreContributors={collective!.coreContributors}
+                financialContributors={collective!.financialContributors}
+                tiers={collective!.tiers}
+                events={collective!.events}
+                projects={collective!.projects}
+                connectedCollectives={collective!.connectedCollectives}
+                transactions={collective!.transactions}
+                expenses={collective!.expenses}
+                stats={collective!.stats}
+                updates={collective!.updates}
+                conversations={collective!.conversations}
                 LoggedInUser={LoggedInUser}
                 isAdmin={Boolean(LoggedInUser && LoggedInUser.isAdminOfCollective(collective))}
                 isHostAdmin={Boolean(LoggedInUser && LoggedInUser.isHostAdmin(collective))}

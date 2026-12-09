@@ -21,8 +21,8 @@ const deleteApplicationMutation = gql`
 `;
 
 type DeleteOAuthApplicationModalProps = {
-  application: { id: number | string; name?: string };
-  onDelete: (application: { id: number | string; name?: string }) => unknown;
+  application: { id: number | string; name?: string | null };
+  onDelete: (application: { id: number | string; name?: string | null }) => unknown;
   onClose: () => void;
 };
 
