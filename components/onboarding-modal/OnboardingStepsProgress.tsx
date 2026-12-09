@@ -19,7 +19,7 @@ const StepLabel = styled(Span).attrs({
 
 const steps = [{ name: 'Welcome' }, { name: 'Administrators' }, { name: 'Contact' }];
 
-const params = {
+const params: Record<number, string | undefined> = {
   0: undefined,
   1: 'administrators',
   2: 'contact-info',
