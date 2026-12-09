@@ -91,7 +91,7 @@ const SectionAbout = ({ collective, canEdit, intl }: SectionAboutProps) => {
               return (
                 <RichTextEditor
                   kind="ACCOUNT_LONG_DESCRIPTION"
-                  defaultValue={collective.longDescription}
+                  defaultValue={collective.longDescription ?? undefined}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setValue(e.target.value)}
                   placeholder={intl.formatMessage(messages.placeholder)}
                   toolbarTop={[56, 64]}

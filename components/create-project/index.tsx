@@ -1,4 +1,5 @@
 import React, { Component } from 'react';
+import type { MutationFunction } from '@apollo/client';
 import { graphql } from '@apollo/client/react/hoc';
 import type { Router } from 'next/router';
 import { withRouter } from 'next/router';
@@ -7,6 +8,7 @@ import { FormattedMessage } from 'react-intl';
 import { FEATURES, isFeatureEnabled } from '../../lib/allowed-features';
 import { getErrorFromGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type { CreateProjectMutation, CreateProjectMutationVariables } from '../../lib/graphql/types/v2/graphql';
 import type LoggedInUser from '../../lib/LoggedInUser';
 import { getCollectivePageRoute } from '../../lib/url-helpers';
 
@@ -20,9 +22,9 @@ import { withUser } from '../UserProvider';
 import Form from './Form';
 
 type CreateProjectProject = {
-  slug?: string;
-  name?: string;
-  description?: string;
+  slug: string;
+  name: string;
+  description: string;
 };
 
 type CreateProjectProps = {
@@ -35,16 +37,14 @@ type CreateProjectProps = {
   /** from withUser */
   LoggedInUser?: LoggedInUser;
   /** from withUser */
-  refetchLoggedInUser?: () => Promise<unknown>;
+  refetchLoggedInUser: () => Promise<unknown>;
   /** addCreateProjectMutation */
-  createProject?: (options: {
-    variables: { project: CreateProjectProject; parent: { slug?: string } };
-  }) => Promise<{ data?: { createProject?: { slug?: string } } }>;
+  createProject: MutationFunction<CreateProjectMutation, CreateProjectMutationVariables>;
   router: Router;
 };
 
 type CreateProjectState = {
-  error?: string;
+  error?: string | null;
   creating: boolean;
 };
 
@@ -64,13 +64,13 @@ class CreateProject extends Component<CreateProjectProps, CreateProjectState> {
     // try mutation
     try {
       const res = await this.props.createProject({
-        variables: { project, parent: { slug: this.props.parent.slug } },
+        variables: { project, parent: { slug: this.props.parent!.slug } },
       });
-      const createdProject = res.data.createProject;
+      const createdProject = res.data!.createProject!;
       await this.props.refetchLoggedInUser();
       this.props.router
         .push({
-          pathname: `/${this.props.parent.slug}/projects/${createdProject.slug}`,
+          pathname: `/${this.props.parent!.slug}/projects/${createdProject.slug}`,
           query: {
             status: 'projectCreated',
           },
@@ -144,9 +144,9 @@ const createProjectMutation = gql`
 
 const addCreateProjectMutation = graphql<
   Omit<CreateProjectProps, 'createProject'>,
-  Record<string, unknown>,
-  Record<string, unknown>,
-  { createProject?: CreateProjectProps['createProject'] }
+  CreateProjectMutation,
+  CreateProjectMutationVariables,
+  Pick<CreateProjectProps, 'createProject'>
 >(createProjectMutation, {
   name: 'createProject',
 });

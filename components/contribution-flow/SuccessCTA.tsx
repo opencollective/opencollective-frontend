@@ -167,7 +167,7 @@ const SuccessCTA = ({ type, email, account, isPrimary }: SuccessCTAProps & { isP
             </P>
             {isNewsletter && (
               <Box mt={2}>
-                <Newsletter defaultEmail={email} />
+                <Newsletter defaultEmail={email ?? undefined} />
               </Box>
             )}
           </Flex>

@@ -42,7 +42,8 @@ type CreateNewProps = {
 
 const CreateNew = ({ route, children, ...props }: CreateNewProps) => {
   return (
-    <CreateNewCard {...props} href={route}>
+    // route is only optional when rendered as another element, which does not use href
+    <CreateNewCard {...props} href={route!}>
       <Flex alignItems="center" justifyContent="center" height="100%">
         <Flex flexDirection="column" justifyContent="center" alignItems="center" height="100%">
           <StyledRoundButton buttonStyle="primary" fontSize={25}>

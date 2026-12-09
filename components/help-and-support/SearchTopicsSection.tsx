@@ -45,8 +45,11 @@ const SectionCard = styled(StyledCard)`
   }
 `;
 
-function getAllSections(items) {
-  return items.reduce((acc, item) => {
+type DocsSection = { id: string; path: string; title: string; body: string };
+type DocsSearchItem = { sections: DocsSection[] };
+
+function getAllSections(items: DocsSearchItem[]) {
+  return items.reduce<DocsSection[]>((acc, item) => {
     return [...acc, ...item.sections];
   }, []);
 }
@@ -74,11 +77,11 @@ const LoadingSearchResults = () => {
 
 const SearchTopics = () => {
   const intl = useIntl();
-  const innerRef = React.useRef(undefined);
-  const [refElement, setRefElement] = React.useState(null);
-  const [popperElement, setPopperElement] = React.useState(null);
+  const innerRef = React.useRef<HTMLDivElement>(null);
+  const [refElement, setRefElement] = React.useState<HTMLElement | null>(null);
+  const [popperElement, setPopperElement] = React.useState<HTMLElement | null>(null);
   const [showSearchResults, setShowSearchResults] = React.useState(false);
-  const [searchResults, setSearchResults] = React.useState([]);
+  const [searchResults, setSearchResults] = React.useState<DocsSearchItem[]>([]);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [isLoading, setIsLoading] = React.useState(false);
   const { toast } = useToast();
@@ -94,7 +97,7 @@ const SearchTopics = () => {
   });
   const sections = React.useMemo(() => getAllSections(searchResults), [searchResults]);
 
-  const search = async query => {
+  const search = async (query: string) => {
     if (!query) {
       setSearchResults([]);
       setIsLoading(false);
@@ -144,8 +147,8 @@ const SearchTopics = () => {
             showSearchButton
             searchButtonStyles={{ width: '32px', height: '32px' }}
             value={searchQuery}
-            onSubmit={e => e.preventDefault()}
-            onChange={query => {
+            onSubmit={(e: React.FormEvent<HTMLFormElement>) => e.preventDefault()}
+            onChange={(query: string) => {
               if (!showSearchResults) {
                 setShowSearchResults(true);
               }

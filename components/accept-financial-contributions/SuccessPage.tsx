@@ -2,6 +2,8 @@ import React from 'react';
 import { gql, useQuery } from '@apollo/client';
 import { FormattedMessage } from 'react-intl';
 
+import type { HostApplySuccessQuery, HostApplySuccessQueryVariables } from '../../lib/graphql/types/v2/graphql';
+
 import Avatar from '../Avatar';
 import Image from '../Image';
 import Link from '../Link';
@@ -32,10 +34,21 @@ const hostApplySuccessQuery = gql`
   }
 `;
 
-export const SuccessPage = ({ collective, hostSlug }) => {
-  const { data, error, loading } = useQuery(hostApplySuccessQuery, {
-    variables: { slug: collective.slug },
-  });
+type SuccessPageHost = { name?: string | null; slug: string };
+
+export const SuccessPage = ({
+  collective,
+  hostSlug,
+}: {
+  collective: { slug: string; isActive?: boolean | null; host?: SuccessPageHost | null };
+  hostSlug?: string;
+}) => {
+  const { data, error, loading } = useQuery<HostApplySuccessQuery, HostApplySuccessQueryVariables>(
+    hostApplySuccessQuery,
+    {
+      variables: { slug: collective.slug },
+    },
+  );
 
   if (loading) {
     return (
@@ -53,7 +66,7 @@ export const SuccessPage = ({ collective, hostSlug }) => {
 
   let host = collective.host;
   if (hostSlug) {
-    host = data.account.hostApplicationRequests.nodes.find(request => request.host.slug === hostSlug)?.host;
+    host = data.account!.hostApplicationRequests.nodes!.find(request => request!.host.slug === hostSlug)?.host;
   }
 
   // Handle case where host is null (e.g. visiting later, after the application has been rejected)
