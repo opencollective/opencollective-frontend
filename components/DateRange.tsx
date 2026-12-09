@@ -9,7 +9,15 @@ const OneLineDate = styled(DateTime)`
   display: inline-block;
 `;
 
-const getMessage = (from, to, dateStyle, timeStyle) => {
+type DateRangeValue = React.ComponentProps<typeof DateTime>['value'] | null | undefined;
+type DateRangeStyles = Pick<React.ComponentProps<typeof DateTime>, 'dateStyle' | 'timeStyle'>;
+
+const getMessage = (
+  from: DateRangeValue,
+  to: DateRangeValue,
+  dateStyle: DateRangeStyles['dateStyle'],
+  timeStyle: DateRangeStyles['timeStyle'],
+) => {
   if (!from && !to) {
     return <FormattedMessage id="DateRange.All" defaultMessage="All" />;
   } else if (from && to) {
@@ -38,7 +46,7 @@ const getMessage = (from, to, dateStyle, timeStyle) => {
       <FormattedMessage
         defaultMessage="Before {date}"
         id="U5sjCv"
-        values={{ date: <OneLineDate value={to} dateStyle={dateStyle} timeStyle={timeStyle} /> }}
+        values={{ date: <OneLineDate value={to!} dateStyle={dateStyle} timeStyle={timeStyle} /> }}
       />
     );
   }
@@ -54,7 +62,17 @@ const getMessage = (from, to, dateStyle, timeStyle) => {
  *
  * If isUTC is true, we also add a `(UTC)` to the end of the date.
  */
-export const DateRange = ({ from, to = undefined, isUTC = false, dateStyle = 'medium', timeStyle = undefined }) => {
+export const DateRange = ({
+  from,
+  to = undefined,
+  isUTC = false,
+  dateStyle = 'medium',
+  timeStyle = undefined,
+}: {
+  from?: DateRangeValue;
+  to?: DateRangeValue;
+  isUTC?: boolean;
+} & DateRangeStyles) => {
   const message = getMessage(from, to, dateStyle, timeStyle);
   if (!isUTC || (!from && !to)) {
     return message;

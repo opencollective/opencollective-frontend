@@ -140,7 +140,7 @@ type EditPublicMessagePopupProps = {
   cardRef: React.RefObject<HTMLElement | null>;
   onClose: () => void;
   message?: string;
-  intl?: IntlShape;
+  intl: IntlShape;
 };
 
 function EditPublicMessagePopup({

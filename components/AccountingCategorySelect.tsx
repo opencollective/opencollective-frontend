@@ -73,7 +73,7 @@ export type AccountingCategorySelectProps = {
 };
 
 type AccountingCategoryOption = {
-  key: string;
+  key: string | null;
   value: AccountingCategory | null;
   searchText: string;
   label: React.ReactNode;
@@ -92,8 +92,8 @@ const getSearchTextFromCategory = (category: AccountingCategory) => {
  * - Or they have the same code
  */
 const isSameCategory = (
-  category1: Pick<AccountingCategory, 'code' | 'id'> | null,
-  category2: Pick<AccountingCategory, 'code' | 'id'> | null,
+  category1: Pick<AccountingCategory, 'code' | 'id'> | null | undefined,
+  category2: Pick<AccountingCategory, 'code' | 'id'> | null | undefined,
 ): boolean => {
   return category1 === category2 || category1?.id === category2?.id || category1?.code === category2?.code;
 };
@@ -112,7 +112,7 @@ const getSelectionInfoForLabel = (
   category: Pick<AccountingCategory, 'friendlyName' | 'name' | 'code' | 'id'> | null,
   valuesByRole: Expense['valuesByRole'] = null,
 ): React.ReactNode | null => {
-  const roles = ['submitter', 'accountAdmin', 'hostAdmin'];
+  const roles = ['submitter', 'accountAdmin', 'hostAdmin'] as const;
   const rolesCategories = roles.map(field => get(valuesByRole, `${field}.accountingCategory`));
   if (!category || !rolesCategories.some(Boolean)) {
     return null;
@@ -142,7 +142,7 @@ const getSelectionInfoForLabel = (
 
 export const getCategoryLabel = (
   intl: IntlShape,
-  category: Pick<AccountingCategory, 'friendlyName' | 'name' | 'code' | 'id'>,
+  category: Pick<AccountingCategory, 'friendlyName' | 'name' | 'code' | 'id'> | null | undefined,
   showCode: boolean,
   valuesByRole: Expense['valuesByRole'] = null,
 ): React.ReactNode | null => {
@@ -178,10 +178,14 @@ export const getCategoryLabel = (
 /**
  * Returns true if the category is supported for the given expense type. Host admins can select any category.
  */
-const isSupportedExpenseCategory = (expenseType: ExpenseType, category: AccountingCategory, isHostAdmin: boolean) => {
+const isSupportedExpenseCategory = (
+  expenseType: ExpenseType | undefined,
+  category: AccountingCategory,
+  isHostAdmin: boolean,
+) => {
   return (
     category?.kind === AccountingCategoryKind.EXPENSE &&
-    (isHostAdmin || !category?.expensesTypes || category.expensesTypes.includes(expenseType))
+    (isHostAdmin || !category?.expensesTypes || (!!expenseType && category.expensesTypes.includes(expenseType)))
   );
 };
 
@@ -189,7 +193,7 @@ const getOptions = (
   intl: IntlShape,
   host: RequiredHostFields,
   kind: AccountingCategoryKind | `${AccountingCategoryKind}`,
-  expenseType: ExpenseType,
+  expenseType: ExpenseType | undefined,
   showCode: boolean,
   allowNone: boolean,
   valuesByRole: Expense['valuesByRole'],
@@ -199,16 +203,19 @@ const getOptions = (
   const contributionCategories = ['CONTRIBUTION', 'ADDED_FUNDS'];
   const balanceSheetCategories = ['BALANCE_ACCOUNT', 'CLEARING_ACCOUNT'];
   const possibleFields = ACCOUNTING_CATEGORY_HOST_FIELDS;
-  const categories = uniq([...possibleFields.map(field => get(host, `${field}.nodes`, [])).flat()]);
+  // Host categories come from `accountingCategorySelectFieldsFragment`, which selects every `AccountingCategory` field used here
+  const categories = uniq([
+    ...possibleFields.map(field => get(host, `${field}.nodes`, [])).flat(),
+  ]) as AccountingCategory[];
   const options: AccountingCategoryOption[] = [];
 
   // Show all categories to host admins, but only the ones that match the expense type to other users
   if (kind === AccountingCategoryKind.EXPENSE) {
     remove(categories, category => !isSupportedExpenseCategory(expenseType, category, isHostAdmin));
   } else if (contributionCategories.includes(kind)) {
-    remove(categories, category => !contributionCategories.includes(category.kind));
+    remove(categories, category => !(category.kind && contributionCategories.includes(category.kind)));
   } else if (balanceSheetCategories.includes(kind)) {
-    remove(categories, category => !balanceSheetCategories.includes(category.kind));
+    remove(categories, category => !(category.kind && balanceSheetCategories.includes(category.kind)));
   }
 
   const expectedAppliesTo = isHostExpenseAccount(host, account)
@@ -246,7 +253,7 @@ const getCleanInputData = (
 ): {
   description: string;
   items: string;
-  type: ExpenseType;
+  type: ExpenseType | undefined;
 } => {
   const cleanStr = (str: string) => (!str ? '' : str.trim().toLocaleLowerCase());
 
@@ -284,12 +291,13 @@ const useExpenseCategoryPredictionService = (
 
   // Trigger new fetch predictions, and hide the current ones if we don't get a response within 1s (to avoid flickering)
   React.useEffect(() => {
-    if (hasValidParams && host?.slug) {
+    if (hasValidParams && host?.slug && inputData.type) {
       const hidePredictionsTimeout = setTimeout(() => setShowPreviousPredictions(false), 1000);
       throttledFetchPredictions({
         hostSlug: host.slug,
         accountSlug: account.slug,
         ...inputData,
+        type: inputData.type,
         isHostExpense,
         includeHostOnly,
       }).then(() => {
@@ -310,7 +318,7 @@ const useExpenseCategoryPredictionService = (
     const filteredData = data.filter(prediction => prediction.confidence >= 0.1);
     const hostCategories =
       get(host, 'accountingCategories.nodes') || get(host, 'expenseAccountingCategories.nodes') || [];
-    const getHostCategoryFromCode = code => hostCategories.find(category => category.code === code);
+    const getHostCategoryFromCode = (code: string) => hostCategories.find(category => category.code === code);
     const mappedData = filteredData.map(prediction => getHostCategoryFromCode(prediction.code));
     return mappedData.filter(Boolean);
   }, [host, hasValidParams, data]);
@@ -389,7 +397,7 @@ const AccountingCategorySelect = ({
   );
   const hasPredictions = Boolean(predictions?.length);
 
-  const triggerChange = newCategory => {
+  const triggerChange = (newCategory: AccountingCategory | null) => {
     // Allow setting `null` that represents "I don't know"
     if (selectedCategory?.id !== newCategory?.id || (isNull(newCategory) && !isNull(selectedCategory))) {
       onChange(newCategory);

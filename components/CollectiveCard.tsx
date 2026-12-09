@@ -124,7 +124,7 @@ type CollectiveCardProps = {
   };
   membership?: CollectiveMembership;
   memberships?: CollectiveMembership[];
-  intl?: IntlShape;
+  intl: IntlShape;
   hideRoles?: boolean;
 };
 

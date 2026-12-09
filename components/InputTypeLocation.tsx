@@ -126,7 +126,7 @@ type InputTypeLocationValue = {
 
 type InputTypeLocationProps = {
   value?: InputTypeLocationValue;
-  intl?: IntlShape;
+  intl: IntlShape;
   className?: string;
   onChange: (location: InputTypeLocationValue | null) => void;
   options?: Record<string, unknown>;

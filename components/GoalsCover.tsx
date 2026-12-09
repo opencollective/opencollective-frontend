@@ -176,7 +176,7 @@ type GoalsCoverProps = {
     };
   };
   interpolation?: 'linear' | 'logarithm' | 'auto';
-  intl?: IntlShape;
+  intl: IntlShape;
 };
 
 type GoalsCoverState = {

@@ -12,7 +12,10 @@ import { gql } from '../lib/graphql/helpers';
 import type {
   AccountHoverCardFieldsFragment,
   Amount,
+  HostFiscalHostNoteQuery,
+  HostFiscalHostNoteQueryVariables,
   UserContextualMembershipsQuery,
+  UserContextualMembershipsQueryVariables,
 } from '../lib/graphql/types/v2/graphql';
 import { getCollectivePageRoute } from '../lib/url-helpers';
 import { KycVerificationStatus } from '@/lib/graphql/types/v2/graphql';
@@ -257,14 +260,14 @@ const getInfoItems = (account): InfoItemProps[] => {
         />
       ),
     },
-  ].filter(Boolean);
+  ].filter((item): item is InfoItemProps => !!item);
 };
 
-const getInfoItemsFromMembershipData = (data: UserContextualMembershipsQuery): InfoItemProps[] => {
+const getInfoItemsFromMembershipData = (data: UserContextualMembershipsQuery | undefined): InfoItemProps[] => {
   const hasKycVerification = Object.values(
     (data?.account && 'kycStatus' in data.account && data.account.kycStatus) || {},
   ).some(kyc => kyc?.['status'] === KycVerificationStatus.VERIFIED);
-  return [
+  const items: Array<InfoItemProps | false> = [
     ...(data?.account?.hostAdminMemberships?.nodes?.map(membership => ({
       Icon: Building,
       info: (
@@ -272,21 +275,21 @@ const getInfoItemsFromMembershipData = (data: UserContextualMembershipsQuery): I
           defaultMessage="Admin of {account} since {date}"
           id="M0vlyv"
           values={{
-            account: <Link href={`/${membership.account.slug}`}>@{membership.account.slug}</Link>,
-            date: <FormattedDate dateStyle="medium" value={membership.since} />,
+            account: <Link href={`/${membership?.account?.slug}`}>@{membership?.account?.slug}</Link>,
+            date: <FormattedDate dateStyle="medium" value={membership?.since} />,
           }}
         />
       ),
     })) || []),
-    ...(data?.account?.accountAdminMemberships?.nodes.map(membership => ({
+    ...(data?.account?.accountAdminMemberships?.nodes?.map(membership => ({
       Icon: Users,
       info: (
         <FormattedMessage
           defaultMessage="Admin of {account} since {date}"
           id="M0vlyv"
           values={{
-            account: <Link href={`/${membership.account.slug}`}>@{membership.account.slug}</Link>,
-            date: <FormattedDate dateStyle="medium" value={membership.since} />,
+            account: <Link href={`/${membership?.account?.slug}`}>@{membership?.account?.slug}</Link>,
+            date: <FormattedDate dateStyle="medium" value={membership?.since} />,
           }}
         />
       ),
@@ -295,7 +298,8 @@ const getInfoItemsFromMembershipData = (data: UserContextualMembershipsQuery): I
       Icon: BadgeCheck,
       info: 'KYC Verified',
     },
-  ].filter(Boolean);
+  ];
+  return items.filter((item): item is InfoItemProps => !!item);
 };
 
 type InfoItemProps = {
@@ -322,7 +326,7 @@ export const AccountHoverCard = ({
 
   const isIndividual = account ? isIndividualAccount(account) : false;
   const isVendor = account?.type === 'VENDOR';
-  const hoverTimeoutRef = React.useRef(null);
+  const hoverTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const [hasBeenHovered, setHasBeenHovered] = React.useState(false);
 
   /*
@@ -330,27 +334,33 @@ export const AccountHoverCard = ({
       It is triggered after the hover card trigger has been hovered for 100ms (or the hovercard has been opened, after a default delay of 700ms)
       This aims to prevent unnecessary queries when the hover card is not intended to be opened, while still trying to fetch the data before the hover card is actually opened
   */
-  const { data, loading } = useQuery(userContextualMembershipsQuery, {
-    variables: {
-      userSlug: account?.slug,
-      accountSlug,
-      hostSlug,
-      getHostAdmin: !!hostSlug,
-      getAccountAdmin: !!accountSlug && accountSlug !== hostSlug, // Don't fetch account admin membership if the account is also the host
+  const { data, loading } = useQuery<UserContextualMembershipsQuery, UserContextualMembershipsQueryVariables>(
+    userContextualMembershipsQuery,
+    {
+      variables: {
+        userSlug: account?.slug,
+        accountSlug,
+        hostSlug,
+        getHostAdmin: !!hostSlug,
+        getAccountAdmin: !!accountSlug && accountSlug !== hostSlug, // Don't fetch account admin membership if the account is also the host
+      },
+      // Skip query if account is not an individual, if there no accountSlug or hostSlug in `includeAdminMembership`, or if the hover card is not open or hovered
+      skip: !isIndividual || !account?.slug || !(accountSlug || hostSlug) || !(open || hasBeenHovered),
+      fetchPolicy: 'cache-first',
     },
-    // Skip query if account is not an individual, if there no accountSlug or hostSlug in `includeAdminMembership`, or if the hover card is not open or hovered
-    skip: !isIndividual || !account?.slug || !(accountSlug || hostSlug) || !(open || hasBeenHovered),
-    fetchPolicy: 'cache-first',
-  });
+  );
 
   // Fiscal host notes are host-private: only fetch them when the hover card is used in a host context.
   const noteHostSlug = hostSlug || dashboardAccount?.slug;
-  const { data: noteData } = useQuery(hostFiscalHostNoteQuery, {
-    variables: { accountSlug: account?.slug, hostSlug: noteHostSlug },
-    skip: !account?.slug || !noteHostSlug || isVendor || !(open || hasBeenHovered),
-    fetchPolicy: 'cache-first',
-    errorPolicy: 'ignore',
-  });
+  const { data: noteData } = useQuery<HostFiscalHostNoteQuery, HostFiscalHostNoteQueryVariables>(
+    hostFiscalHostNoteQuery,
+    {
+      variables: { accountSlug: account?.slug, hostSlug: noteHostSlug },
+      skip: !account?.slug || !noteHostSlug || isVendor || !(open || hasBeenHovered),
+      fetchPolicy: 'cache-first',
+      errorPolicy: 'ignore',
+    },
+  );
 
   const handleMouseEnter = () => {
     hoverTimeoutRef.current = setTimeout(() => {

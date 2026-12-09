@@ -4,6 +4,11 @@ import { debounce } from 'lodash-es';
 import { FormattedDate } from 'react-intl';
 
 import { gql } from '../lib/graphql/helpers';
+import type {
+  ExpensesPickerSearchQuery,
+  ExpensesPickerSearchQueryVariables,
+  ExpenseStatusFilter,
+} from '../lib/graphql/types/v2/graphql';
 
 import Avatar from './Avatar';
 import { Flex } from './Grid';
@@ -31,14 +36,18 @@ const expensesSearchQuery = gql`
   }
 `;
 
-const getOptionsFromExpenses = expenses => {
+type PickerExpense = NonNullable<NonNullable<ExpensesPickerSearchQuery['expenses']['nodes']>[number]>;
+
+const getOptionsFromExpenses = (expenses?: ReadonlyArray<PickerExpense | null> | null) => {
   if (!expenses?.length) {
     return [];
   } else {
-    return expenses.map(expense => ({
-      value: expense,
-      label: `#${expense.legacyId} - ${expense.description}`,
-    }));
+    return expenses
+      .filter((expense): expense is PickerExpense => Boolean(expense))
+      .map(expense => ({
+        value: expense,
+        label: `#${expense.legacyId} - ${expense.description}`,
+      }));
   }
 };
 
@@ -47,7 +56,7 @@ const throttledSearch = debounce((searchFunc, variables) => {
   return searchFunc({ variables });
 }, 750);
 
-const getAccountInput = account => {
+const getAccountInput = (account?: { id?: string | number; legacyId?: number; slug?: string } | null) => {
   if (!account) {
     return null;
   } else if (typeof account.id === 'string') {
@@ -78,11 +87,25 @@ const formatOptionLabel = option => {
 /**
  * Fetches expenses based on user search input.
  */
-const ExpensesPickerAsync = ({ inputId, noCache = false, account = undefined, status = undefined, ...props }) => {
+const ExpensesPickerAsync = ({
+  inputId,
+  noCache = false,
+  account = undefined,
+  status = undefined,
+  ...props
+}: {
+  inputId?: string;
+  noCache?: boolean;
+  account?: Parameters<typeof getAccountInput>[0];
+  status?: ExpenseStatusFilter[];
+} & Record<string, unknown>) => {
   const fetchPolicy: 'network-only' | undefined = noCache ? 'network-only' : undefined;
   const variables = { account: getAccountInput(account), status };
   const queryParameters = { fetchPolicy, variables };
-  const [searchExpenses, { loading, data }] = useLazyQuery(expensesSearchQuery, queryParameters);
+  const [searchExpenses, { loading, data }] = useLazyQuery<
+    ExpensesPickerSearchQuery,
+    ExpensesPickerSearchQueryVariables
+  >(expensesSearchQuery, queryParameters);
   const [searchTerm, setSearchTerm] = React.useState('');
   const options = React.useMemo(() => getOptionsFromExpenses(data?.expenses?.nodes), [data?.expenses?.nodes]);
 

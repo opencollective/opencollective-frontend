@@ -35,7 +35,7 @@ type InputTypeCountryProps = {
   /** If true, we'll try to autodetect country form the IP */
   autoDetect?: boolean;
   /** From injectIntl */
-  intl?: IntlShape;
+  intl: IntlShape;
   /** Is this input required? */
   required?: boolean;
   /** Custom options **/
@@ -66,7 +66,7 @@ class InputTypeCountry extends Component<InputTypeCountryProps> {
 
   countryNames: ReturnType<typeof getIntlDisplayNames>;
 
-  generateCountryLabel(locale, countryCode) {
+  generateCountryLabel(locale: string, countryCode: string) {
     const countryName = this.countryNames.of(countryCode);
     const emoji = getEmojiByCountryCode(countryCode);
     return (
@@ -87,7 +87,7 @@ class InputTypeCountry extends Component<InputTypeCountryProps> {
       };
     });
 
-    return [...this.props.customOptions, ...orderBy(options, 'country')];
+    return [...(this.props.customOptions ?? []), ...orderBy(options, 'country')];
   });
 
   getSelectedOption = memoizeOne((locale, country) => {
@@ -96,7 +96,7 @@ class InputTypeCountry extends Component<InputTypeCountryProps> {
     }
 
     const code = country.toUpperCase();
-    const customOption = this.props.customOptions.find(customOption => customOption.value === code);
+    const customOption = this.props.customOptions?.find(customOption => customOption.value === code);
     return (
       customOption || {
         value: code,

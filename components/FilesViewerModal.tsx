@@ -255,13 +255,13 @@ export default function FilesViewerModal({
   useKeyBoardShortcut({ callback: onArrowLeft, keyMatch: ARROW_LEFT_KEY });
 
   const selectedItem = files?.length ? files?.[selectedIndex] : null;
-  const [failedImageUrl, setFailedImageUrl] = useState<string>(null);
+  const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
 
   const nbFiles = files?.length || 0;
   const hasMultipleFiles = nbFiles > 1;
-  const contentWrapperRef = React.useRef(null);
+  const contentWrapperRef = React.useRef<HTMLDivElement>(null);
 
-  const renderFile = (file: ViewerFile, contentWrapperRef) => {
+  const renderFile = (file: ViewerFile, contentWrapperRef: React.RefObject<HTMLDivElement | null>) => {
     const { url, name } = file;
     const fileKind = getFileKind(file);
     const renderUnavailable = () => (

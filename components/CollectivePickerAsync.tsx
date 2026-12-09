@@ -72,9 +72,18 @@ const collectivePickerSearchQuery = gqlV1 /* GraphQL */ `
 `;
 
 /** Throttle search function to limit invocations while typing */
-const makeThrottledSearch = () => debounce((searchFunc, variables) => searchFunc({ variables }), 750);
+type SearchVariables = { term: string } & Record<string, unknown>;
 
-const isSameCollective = (a, b) => {
+const makeThrottledSearch = () =>
+  debounce(
+    (searchFunc: (args: { variables: SearchVariables }) => unknown, variables: SearchVariables) =>
+      searchFunc({ variables }),
+    750,
+  );
+
+type SameCollectiveCandidate = { id?: string | number; slug?: string } | null | undefined;
+
+const isSameCollective = (a: SameCollectiveCandidate, b: SameCollectiveCandidate) => {
   if (a?.id && b?.id && a.id === b.id) {
     return true;
   }
@@ -133,11 +142,12 @@ const getPlaceholder = (
   } else {
     // Format by passing a map of entities like { entity1: 'Collectives' }
     return intl.formatMessage(
-      Messages[`searchForType_${nbTypes}`],
+      // `nbTypes` is 2 or 3 here: the other cases are handled above
+      Messages[`searchForType_${nbTypes}` as 'searchForType_2' | 'searchForType_3'],
       types.reduce<Record<string, string>>((i18nParams, type, index) => {
         i18nParams[`entity${index + 1}`] = formatCollectiveType(intl, type, 100, { useBeneficiaryForVendor });
         return i18nParams;
-      }, {}),
+      }, {}) as never,
     );
   }
 };
@@ -191,11 +201,11 @@ const CollectivePickerAsync = ({
 }: CollectivePickerAsyncProps) => {
   const fetchPolicy = noCache ? 'network-only' : undefined;
   const [searchCollectives, { loading, data }] = useLazyQuery(searchQuery, { context: API_V1_CONTEXT, fetchPolicy });
-  const [term, setTerm] = React.useState(null);
+  const [term, setTerm] = React.useState<string | null>(null);
   const [isSearchPending, setIsSearchPending] = React.useState(false);
-  const [resolvedSearchTerm, setResolvedSearchTerm] = React.useState(null);
-  const lastSearchedTermRef = React.useRef(null);
-  const throttledSearchRef = React.useRef(null);
+  const [resolvedSearchTerm, setResolvedSearchTerm] = React.useState<string | null>(null);
+  const lastSearchedTermRef = React.useRef<string | null>(null);
+  const throttledSearchRef = React.useRef<ReturnType<typeof makeThrottledSearch> | null>(null);
   if (!throttledSearchRef.current) {
     throttledSearchRef.current = makeThrottledSearch();
   }
@@ -247,7 +257,8 @@ const CollectivePickerAsync = ({
 
   // If preload is true, trigger a first query on mount or when one of the query param changes
   React.useEffect(() => {
-    const throttledSearch = throttledSearchRef.current;
+    // Always set during the first render
+    const throttledSearch = throttledSearchRef.current!;
     const searchTerm = term || '';
 
     if (term || preload) {
@@ -303,14 +314,14 @@ const CollectivePickerAsync = ({
       collectives={filteredCollectives}
       groupByType={!types || types.length > 1}
       filterOption={() => true /** Filtering is done by the API */}
-      sortFunc={collectives => collectives /** Already sorted by the API */}
+      sortFunc={(collectives: NonNullable<PickerCollectives>) => collectives /** Already sorted by the API */}
       placeholder={placeholder}
       types={types}
       useSearchIcon={true}
       isSearchable
       // Only displays the invite option if no results were found:
       invitable={invitable}
-      onInputChange={newTerm => {
+      onInputChange={(newTerm: string) => {
         setTerm(newTerm.trim());
       }}
       customOptions={!term ? emptyCustomOptions : []}
