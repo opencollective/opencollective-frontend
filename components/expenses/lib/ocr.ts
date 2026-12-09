@@ -1,7 +1,7 @@
 import type { FormikProps } from 'formik';
 import { cloneDeep, get, isNil, set } from 'lodash-es';
 
-import type { Account, UploadFileResult } from '../../../lib/graphql/types/v2/graphql';
+import type { Account, AmountInput, UploadFileResult } from '../../../lib/graphql/types/v2/graphql';
 
 import type { ExpenseFormValues, ExpenseItemFormValues } from '../types/FormValues';
 
@@ -69,7 +69,7 @@ export const updateExpenseFormWithUploadResult = (
   form: FormikProps<ExpenseFormValues>,
   uploadResults: UploadFileResult[],
   /** Keep this to null to append items at the end */
-  itemIndexesToReplace: number[] = null,
+  itemIndexesToReplace: number[] | null = null,
 ) => {
   const formValues = cloneDeep(form.values);
   const resultsThatReplaceItems = uploadResults.slice(0, itemIndexesToReplace?.length || 0);
@@ -80,13 +80,14 @@ export const updateExpenseFormWithUploadResult = (
   if (uniqueOCRResult) {
     // Expense title/description
     if (!form.values.description) {
-      formValues.description = uniqueOCRResult.parsingResult.expense.description;
+      // `uniqueOCRResult` was found among the results that have a parsed expense
+      formValues.description = uniqueOCRResult.parsingResult!.expense!.description;
     }
   }
 
   // Replace items specified with `itemIndexesToReplace`
   resultsThatReplaceItems.forEach((uploadResult, idx) => {
-    updateExpenseItemWithUploadResult(formValues, uploadResult, itemIndexesToReplace[idx]);
+    updateExpenseItemWithUploadResult(formValues, uploadResult, itemIndexesToReplace![idx]);
   });
 
   // Append other items at the end
@@ -107,7 +108,9 @@ export const updateExpenseFormWithUploadResult = (
   return true;
 };
 
-export const filterParsableItems = (items: UploadFileResult['parsingResult']['expense']['items']) => {
+export const filterParsableItems = (
+  items: NonNullable<NonNullable<UploadFileResult['parsingResult']>['expense']>['items'],
+) => {
   if (!items) {
     return [];
   } else {
@@ -136,12 +139,14 @@ const compareItemOCRValue = (
   ocrValue: any;
 } => {
   const existingValue = item[field as keyof ExpenseItemFormValues];
-  const checkValue = ocrValue => {
+  const checkValue = (ocrValue: unknown) => {
     if (isNil(existingValue) || isNil(ocrValue)) {
       return { hasMismatch: false, ocrValue };
     } else if (field === 'amountV2') {
-      const hasCurrencyMismatch = ocrValue.currency !== existingValue?.['currency'];
-      const hasAmountMismatch = existingValue?.['valueInCents'] !== ocrValue.valueInCents;
+      // The OCR mapping for `amountV2` points to the parsed amount
+      const ocrAmount = ocrValue as AmountInput;
+      const hasCurrencyMismatch = ocrAmount.currency !== existingValue?.['currency'];
+      const hasAmountMismatch = existingValue?.['valueInCents'] !== ocrAmount.valueInCents;
       return {
         hasCurrencyMismatch,
         hasAmountMismatch,
@@ -149,14 +154,18 @@ const compareItemOCRValue = (
         ocrValue,
       };
     } else if (field === 'incurredAt') {
-      const normalizeDateStr = dateStr => dateStr.split('T')[0];
-      return { hasMismatch: normalizeDateStr(ocrValue) !== normalizeDateStr(existingValue), ocrValue };
+      const normalizeDateStr = (dateStr: string) => dateStr.split('T')[0];
+      // Dates are ISO strings at runtime, both the parsed one and the form value (although typed as Date)
+      return {
+        hasMismatch: normalizeDateStr(ocrValue as string) !== normalizeDateStr(existingValue as string),
+        ocrValue,
+      };
     } else {
       return { hasMismatch: existingValue !== ocrValue, ocrValue };
     }
   };
 
-  const ocrValue = get(item, ITEM_OCR_FIELD_MAPPING[field as keyof ExpenseItemFormValues]);
+  const ocrValue = get(item, ITEM_OCR_FIELD_MAPPING[field as ExpenseItemFields]);
   return checkValue(ocrValue);
 };
 
@@ -164,7 +173,7 @@ type ExpenseOCRValuesComparison = Record<FieldsWithOCRSupport, { hasMismatch: bo
 
 export const compareItemOCRValues = (item: ExpenseItemFormValues): ExpenseOCRValuesComparison => {
   return Object.keys(ITEM_OCR_FIELD_MAPPING).reduce((result, field) => {
-    result[field as keyof ExpenseItemFormValues] = compareItemOCRValue(
+    result[field as FieldsWithOCRSupport] = compareItemOCRValue(
       item,
       field as Omit<keyof ExpenseItemFormValues, `_${string}`>,
     );

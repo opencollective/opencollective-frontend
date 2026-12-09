@@ -27,6 +27,7 @@ import {
   getTaxAmount,
   isTaxRateValid,
 } from '../../expenses/lib/utils';
+import type { Attachment } from '../lib/types';
 import { DISABLE_ANIMATIONS } from '@/lib/animations';
 import { cn } from '@/lib/utils';
 
@@ -55,6 +56,14 @@ import { type ExpenseForm } from '../useExpenseForm';
 import { FormSectionContainer } from './FormSectionContainer';
 import { memoWithGetFormProps } from './helper';
 import { privateInfoYouCollectiveAndHost } from './PrivateInfoMessages';
+
+type ItemExchangeRate = NonNullable<
+  NonNullable<NonNullable<ExpenseForm['values']['expenseItems']>[number]['amount']>['exchangeRate']
+>;
+type DropzoneProps = React.ComponentProps<typeof Dropzone>;
+type UploadedGraphQLResults = Parameters<NonNullable<DropzoneProps['onGraphQLSuccess']>>[0];
+type UploadedFile = Parameters<NonNullable<DropzoneProps['onSuccess']>>[0];
+type RejectedMessage = Parameters<NonNullable<DropzoneProps['onReject']>>[0];
 
 type ExpenseItemsSectionProps = {
   form: ExpenseForm;
@@ -192,7 +201,7 @@ export const ExpenseItemsForm = memoWithGetFormProps(function ExpenseItemsForm(
           data-cy="expense-add-item-btn"
           onClick={() =>
             setFieldValue('expenseItems', [
-              ...expenseItems,
+              ...expenseItems!,
               {
                 key: uuid(),
                 description: '',
@@ -202,7 +211,7 @@ export const ExpenseItemsForm = memoWithGetFormProps(function ExpenseItemsForm(
                   valueInCents: 0,
                   currency:
                     props.referenceCurrency ||
-                    props.availableReferenceCurrencies[0] ||
+                    props.availableReferenceCurrencies![0] ||
                     props.expenseCurrency ||
                     props.collectiveCurrency,
                 },
@@ -255,7 +264,7 @@ export const ExpenseItemsForm = memoWithGetFormProps(function ExpenseItemsForm(
                 amount={
                   props.hasTax && props.tax && isTaxRateValid(props.tax.rate)
                     ? getTaxAmount(props.totalInvoicedInExpenseCurrency, props.tax) +
-                      props.totalInvoicedInExpenseCurrency
+                      props.totalInvoicedInExpenseCurrency!
                     : props.totalInvoicedInExpenseCurrency
                 }
                 precision={2}
@@ -289,7 +298,7 @@ type ExpenseItemProps = {
   isAmountLocked?: boolean;
   isDateLocked?: boolean;
   isDescriptionLocked?: boolean;
-  item: ExpenseForm['values']['expenseItems'][number];
+  item: NonNullable<ExpenseForm['values']['expenseItems']>[number];
   isSubjectToTax?: boolean;
 } & ReturnType<typeof getExpenseItemProps>;
 
@@ -340,38 +349,42 @@ const ExpenseItem = memoWithGetFormProps(function ExpenseItem(props: ExpenseItem
 
   const { setFieldValue, setItemCurrency } = props;
 
-  const onCurrencyChange = React.useCallback(v => setItemCurrency(props.index, v), [props.index, setItemCurrency]);
+  const onCurrencyChange = React.useCallback(
+    (v: string) => setItemCurrency(props.index, v),
+    [props.index, setItemCurrency],
+  );
 
   const onGraphQLSuccess = React.useCallback(
-    uploadResults => {
+    (uploadResults: UploadedGraphQLResults) => {
       setFieldValue(`expenseItems.${props.index}.attachment`, uploadResults[0].file);
     },
     [setFieldValue, props.index],
   );
 
   const onSuccess = React.useCallback(
-    file => {
-      setFieldValue(`expenseItems.${props.index}.attachment`, file);
+    (file: UploadedFile) => {
+      // The dropzone is not multi: it reports a single uploaded file
+      setFieldValue(`expenseItems.${props.index}.attachment`, file as Attachment);
     },
     [setFieldValue, props.index],
   );
 
   const onReject = React.useCallback(
-    msg => {
+    (msg: RejectedMessage) => {
       toast({ variant: 'error', message: msg });
     },
     [toast],
   );
 
   const onAmountChange = React.useCallback(
-    v => {
+    (v: number) => {
       setFieldValue(`expenseItems.${props.index}.amount.valueInCents`, v);
     },
     [setFieldValue, props.index],
   );
 
   const onExchangeRateChange = React.useCallback(
-    exchangeRate => {
+    (exchangeRate: ItemExchangeRate) => {
       setFieldValue(`expenseItems.${props.index}.amount.exchangeRate`, exchangeRate);
     },
     [setFieldValue, props.index],
@@ -484,11 +497,13 @@ const ExpenseItem = memoWithGetFormProps(function ExpenseItem(props: ExpenseItem
                     {...field}
                     currencyDisplay="FULL"
                     hasCurrencyPicker={props.allowDifferentItemCurrency}
-                    currency={item.amount.currency}
+                    currency={item.amount!.currency}
                     onCurrencyChange={onCurrencyChange}
-                    value={item.amount.valueInCents}
+                    value={item.amount!.valueInCents}
                     onChange={onAmountChange}
-                    exchangeRate={item.amount.currency !== props.expenseCurrency && get(item, `amount.exchangeRate`, 0)}
+                    exchangeRate={
+                      item.amount!.currency !== props.expenseCurrency && get(item, `amount.exchangeRate`, 0)
+                    }
                     minFxRate={
                       (item.amount?.referenceExchangeRate && 'value' in item.amount.referenceExchangeRate
                         ? item.amount.referenceExchangeRate.value || 0
@@ -514,13 +529,13 @@ const ExpenseItem = memoWithGetFormProps(function ExpenseItem(props: ExpenseItem
                     className="mt-2 text-muted-foreground"
                     {...getExpenseExchangeRateWarningOrError(
                       intl,
-                      item.amount.exchangeRate,
-                      item.amount.referenceExchangeRate,
+                      item.amount!.exchangeRate,
+                      item.amount!.referenceExchangeRate,
                     )}
                     exchangeRate={
-                      (item.amount.exchangeRate || {
+                      (item.amount!.exchangeRate || {
                         source: CurrencyExchangeRateSourceType.USER,
-                        fromCurrency: item.amount.currency as Currency,
+                        fromCurrency: item.amount!.currency as Currency,
                         toCurrency: props.expenseCurrency,
                       }) as CurrencyExchangeRateInput
                     }
@@ -557,14 +572,14 @@ export const AdditionalAttachments = memoWithGetFormProps(function AdditionalAtt
   const { additionalAttachments, setFieldValue } = props;
 
   const onGraphQLSuccess = React.useCallback(
-    uploadResults => {
+    (uploadResults: UploadedGraphQLResults) => {
       setFieldValue('additionalAttachments', [...(additionalAttachments || []), ...uploadResults.map(up => up.file)]);
     },
     [setFieldValue, additionalAttachments],
   );
 
   const onReject = React.useCallback(
-    msg => {
+    (msg: RejectedMessage) => {
       toast({ variant: 'error', message: msg });
     },
     [toast],
@@ -636,7 +651,7 @@ const i18nTaxRate = (intl: IntlShape, taxType: TaxType, rate: number) => {
 const ReferenceCurrencySelector = React.memo(function ReferenceCurrencySelector(props: {
   setFieldValue: ExpenseForm['setFieldValue'];
   isSubmitting: ExpenseForm['isSubmitting'];
-  referenceCurrency: Currency;
+  referenceCurrency?: Currency | null;
   availableReferenceCurrencies: Currency[];
   payoutMethodCurrency?: Currency;
 }) {
@@ -797,7 +812,7 @@ const Taxes = React.memo(function Taxes(props: {
                     value: field.value,
                     label: i18nTaxRate(intl, props.taxType, field.value),
                   }}
-                  onChange={({ value }) => props.setFieldValue('tax.rate', value)}
+                  onChange={option => props.setFieldValue('tax.rate', option!.value)}
                   options={[0, GST_RATE_PERCENT / 100].map(rate => ({
                     value: rate,
                     label: i18nTaxRate(intl, props.taxType, rate),

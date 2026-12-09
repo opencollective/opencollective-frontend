@@ -432,7 +432,7 @@ export const expenseFormSchemaQuery = gql`
 export function getFormQueryVariables(
   values: ExpenseFormValues,
   startOptions: ExpenseFormStartOptions,
-  loggedInUser: LoggedInUser,
+  loggedInUser: LoggedInUser | null,
 ): ExpenseFormSchemaQueryVariables {
   const collectiveSlug = getAccountQuerySlug(values.accountSlug);
   const payeeSlug = getPayeeChoice(values).querySlug;

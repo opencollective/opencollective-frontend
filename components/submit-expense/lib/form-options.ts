@@ -45,14 +45,14 @@ export function deriveFormOptions(
   query: ExpenseFormQueryResult,
   values: ExpenseFormValues,
   startOptions: ExpenseFormStartOptions,
-  loggedInUser: LoggedInUser,
+  loggedInUser: LoggedInUser | null,
 ): DerivedExpenseFormOptions {
   const options: DerivedExpenseFormOptions = {};
 
   try {
     const expense = query.data?.expense;
     if (expense) {
-      options.expense = query.data.expense;
+      options.expense = expense;
     }
 
     const recentlySubmittedExpenses = query.data?.recentlySubmittedExpenses;
@@ -112,10 +112,15 @@ export function deriveFormOptions(
       options.host = host;
       options.isPaypalConnectEnabled = host.features?.PAYPAL_CONNECT !== 'DISABLED';
       options.vendorsForAccount =
-        'vendorsForAccount' in host ? (host.vendorsForAccount?.['nodes'] as ExpenseVendorFieldsFragment[]) || [] : [];
+        'vendorsForAccount' in host
+          ? // `vendorsForAccount` is aliased from the vendors field in the form query
+            (host.vendorsForAccount as { nodes?: ExpenseVendorFieldsFragment[] } | null | undefined)?.nodes || []
+          : [];
       const isInviteePayeeFlow = options.expense?.status === ExpenseStatus.DRAFT && !options.loggedInAccount;
 
-      const userCanUseVendors = options.isHostAdmin || ('vendors' in host && host.vendors?.['totalCount'] > 0);
+      const userCanUseVendors =
+        options.isHostAdmin ||
+        ('vendors' in host && ((host.vendors as { totalCount?: number } | null | undefined)?.totalCount ?? 0) > 0);
       options.showVendorsOption = isInviteePayeeFlow ? false : userCanUseVendors;
       options.expenseTags = host.expensesTags;
       options.isAccountingCategoryRequired = userMustSetAccountingCategory(loggedInUser, account, host);
@@ -239,8 +244,8 @@ export function deriveFormOptions(
 
     if (expenseType === ExpenseType.INVOICE) {
       // Preserve tax type from existing expense if it has taxes
-      if (options.expense?.taxes?.length > 0) {
-        options.taxType = options.expense.taxes[0].type;
+      if ((options.expense?.taxes?.length ?? 0) > 0) {
+        options.taxType = options.expense!.taxes![0].type;
       } else if (accountHasVAT(account as Account, host as Account)) {
         options.taxType = TaxType.VAT;
       } else if (accountHasGST(host || account)) {
@@ -248,7 +253,7 @@ export function deriveFormOptions(
       }
     }
 
-    if (options.expenseCurrency && values.expenseItems?.length > 0) {
+    if (options.expenseCurrency && (values.expenseItems?.length ?? 0) > 0) {
       const { totalInvoiced } = computeExpenseAmounts(
         options.expenseCurrency,
         (values.expenseItems || []).map(ei => ({
