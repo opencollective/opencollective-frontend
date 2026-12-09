@@ -158,7 +158,7 @@ type ProcessedExpense = ApproveModalProps['expense'] &
   React.ComponentProps<typeof MarkExpenseAsUnpaidButton>['expense'] &
   React.ComponentProps<typeof ConfirmProcessExpenseModal>['expense'] & {
     createdByAccount?: { legacyId?: number };
-    securityChecks?: unknown[];
+    securityChecks?: React.ComponentProps<typeof SecurityChecksButton>['expense']['securityChecks'];
   };
 
 type ProcessExpenseButtonsProps = {

@@ -19,7 +19,7 @@ import { margin } from 'styled-system';
 
 import expenseTypes from '../../lib/constants/expenseTypes';
 import useProcessExpense from '../../lib/expenses/useProcessExpense';
-import type { ExpensePermissions } from '../../lib/graphql/types/v2/graphql';
+import type { ExpensePermissions, LegalDocument } from '../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus, ExpenseType } from '../../lib/graphql/types/v2/graphql';
 import useClipboard from '../../lib/hooks/useClipboard';
 import useKeyboardKey, { H, I } from '../../lib/hooks/useKeyboardKey';
@@ -91,7 +91,7 @@ const getTransactionsUrl = (
 ) => {
   if (dashboardAccount?.isHost && expense?.host?.id === dashboardAccount.id) {
     return getDashboardRoute(expense.host, `host-transactions?expenseId=${expense.legacyId}`);
-  } else if (dashboardAccount?.slug === expense?.account.slug) {
+  } else if (dashboardAccount?.slug === expense?.account!.slug) {
     return getDashboardRoute(expense.account, `transactions?expenseId=${expense.legacyId}`);
   }
   return null;
@@ -106,13 +106,13 @@ type DuplicableExpense = {
   host?: AdministeredAccount;
 };
 
-export const shouldShowDuplicateExpenseButton = (LoggedInUser: LoggedInUser, expense: DuplicableExpense) => {
+export const shouldShowDuplicateExpenseButton = (LoggedInUser: LoggedInUser | null, expense: DuplicableExpense) => {
   if (!LoggedInUser || !expense) {
     return false;
   }
 
   return (
-    ([ExpenseType.INVOICE, ExpenseType.RECEIPT] as string[]).includes(expense.type) &&
+    ([ExpenseType.INVOICE, ExpenseType.RECEIPT] as Array<string | undefined>).includes(expense.type) &&
     expense.status !== ExpenseStatus.DRAFT &&
     (LoggedInUser.CollectiveId === expense.createdByAccount?.legacyId ||
       LoggedInUser.isAdminOfCollective(expense.account) ||
@@ -162,10 +162,10 @@ const ExpenseMoreActionsButton = ({
   onCloneModalOpenChange,
   ...props
 }: ExpenseMoreActionsButtonProps) => {
-  const [processModal, setProcessModal] = React.useState<ConfirmProcessExpenseModalType>();
+  const [processModal, setProcessModal] = React.useState<ConfirmProcessExpenseModalType | null>();
   const [hasDeleteConfirm, setDeleteConfirm] = React.useState(false);
   const [isExpenseFlowOpen, setIsExpenseFlowOpen] = React.useState(false);
-  const [duplicateExpenseId, setDuplicateExpenseId] = React.useState(null);
+  const [duplicateExpenseId, setDuplicateExpenseId] = React.useState<number | null>(null);
   const { isCopied, copy } = useClipboard();
   const { account } = React.useContext(DashboardContext);
   const { toast } = useToast();
@@ -236,7 +236,7 @@ const ExpenseMoreActionsButton = ({
                 buttonStyle="dangerSecondary"
                 data-cy="spam-button"
                 onClick={async () => {
-                  const isSubmitter = expense.createdByAccount.legacyId === LoggedInUser?.CollectiveId;
+                  const isSubmitter = expense.createdByAccount!.legacyId === LoggedInUser?.CollectiveId;
 
                   if (isSubmitter) {
                     toast({
@@ -332,14 +332,17 @@ const ExpenseMoreActionsButton = ({
             )}
             {!props.hasAttachedInvoiceFile &&
               permissions.canSeeInvoiceInfo &&
-              ([expenseTypes.INVOICE, expenseTypes.SETTLEMENT, expenseTypes.PLATFORM_BILLING] as string[]).includes(
-                expense?.type,
-              ) && (
+              (
+                [expenseTypes.INVOICE, expenseTypes.SETTLEMENT, expenseTypes.PLATFORM_BILLING] as Array<
+                  string | undefined
+                >
+              ).includes(expense?.type) && (
                 <ExpenseInvoiceDownloadHelper expense={expense} collective={expense.account} onError={onError}>
                   {({ isLoading, downloadInvoice }) => (
                     <Action
                       loading={isLoading}
-                      onClick={downloadInvoice}
+                      // `downloadInvoice` is only null for the expense types excluded by the condition above
+                      onClick={downloadInvoice!}
                       disabled={processExpense.loading || isDisabled}
                       data-cy="download-expense-invoice-btn"
                     >
@@ -354,7 +357,7 @@ const ExpenseMoreActionsButton = ({
                 </ExpenseInvoiceDownloadHelper>
               )}
             {permissions.canDownloadTaxForm &&
-              get(expense, 'receivedTaxForms.nodes', [])
+              (get(expense, 'receivedTaxForms.nodes', []) as LegalDocument[])
                 .filter(doc => Boolean(doc.documentLink))
                 .map(taxForm => (
                   <DownloadLegalDocument key={taxForm.id} legalDocument={taxForm} account={expense.payee}>

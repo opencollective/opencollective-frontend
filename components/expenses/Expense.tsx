@@ -18,6 +18,8 @@ import type {
   AccountWithHost,
   CommentFieldsFragment,
   Expense as ExpenseType,
+  ExpensePageQuery,
+  ExpensePageQueryVariables,
 } from '../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
@@ -46,7 +48,7 @@ import ExpenseSummary from './ExpenseSummary';
 import PrivateCommentsMessage from './PrivateCommentsMessage';
 import TaxFormMessage from './TaxFormMessage';
 
-const getVariableFromProps = props => {
+const getVariableFromProps = (props: { legacyExpenseId?: number; draftKey?: string }) => {
   const firstOfCurrentYear = dayjs(new Date(new Date().getFullYear(), 0, 1))
     .utc(true)
     .toISOString();
@@ -91,7 +93,7 @@ interface ExpenseProps {
   loading?: boolean;
   error?: any;
   refetch?: () => void;
-  fetchMore?: FetchMoreFunction<unknown, unknown>;
+  fetchMore?: FetchMoreFunction<ExpensePageQuery, ExpensePageQueryVariables>;
   onClose?: () => void;
   isRefetchingDataForUser?: boolean;
   drawerActionsContainer?: object;
@@ -160,10 +162,10 @@ function Expense(props: ExpenseProps) {
     setIsSubmissionFlowOpen(true);
   }, [data?.expense?.account, data?.expense?.legacyId, data?.expense?.type, draftKey, router]);
 
-  const [state, setState] = useState({
+  const [state, setState] = useState<{ showFilesViewerModal: boolean | undefined; error?: unknown }>({
     showFilesViewerModal: false,
   });
-  const [openUrl, setOpenUrl] = useState(router.query.attachmentUrl as string);
+  const [openUrl, setOpenUrl] = useState<string | null>(router.query.attachmentUrl as string);
   const [replyingToComment, setReplyingToComment] = useState<CommentFieldsFragment | null>(null);
 
   const drawerActionsContainer = useDrawerActionsContainer();
@@ -202,8 +204,8 @@ function Expense(props: ExpenseProps) {
     const { client } = props;
     const query = expensePageQuery;
     const variables = getVariableFromProps(props);
-    const data = cloneDeep(client.readQuery({ query, variables }));
-    return [data, query, variables];
+    const data = cloneDeep(client!.readQuery<ExpensePageQuery, ExpensePageQueryVariables>({ query, variables }))!;
+    return [data, query, variables] as const;
   };
 
   const onDelete = async expense => {
@@ -214,38 +216,40 @@ function Expense(props: ExpenseProps) {
     return router.replace(`${parentCollectiveSlugRoute}${collectiveTypeRoute}${collective.slug}/expenses`);
   };
 
-  const onCommentAdded = comment => {
+  const onCommentAdded = (comment: CommentFieldsFragment) => {
     //  Add comment to cache if not already fetched
     const [data, query, variables] = clonePageQueryCacheData();
     update(data, 'expense.comments.nodes', comments => uniqBy([...comments, comment], 'id'));
     update(data, 'expense.comments.totalCount', totalCount => totalCount + 1);
-    client.writeQuery({ query, variables, data });
+    client!.writeQuery({ query, variables, data });
   };
 
-  const onCommentDeleted = comment => {
+  const onCommentDeleted = (comment: CommentFieldsFragment) => {
     const [data, query, variables] = clonePageQueryCacheData();
-    update(data, 'expense.comments.nodes', comments => comments.filter(c => c.id !== comment.id));
+    update(data, 'expense.comments.nodes', (comments: CommentFieldsFragment[]) =>
+      comments.filter(c => c.id !== comment.id),
+    );
     update(data, 'expense.comments.totalCount', totalCount => totalCount - 1);
-    client.writeQuery({ query, variables, data });
+    client!.writeQuery({ query, variables, data });
   };
 
   const fetchMoreComments = async () => {
     // refetch before fetching more as comments added to the cache can change the offset
-    await refetch();
-    await fetchMore({
+    await refetch!();
+    await fetchMore!({
       variables: { legacyExpenseId, draftKey, offset: get(data, 'expense.comments.nodes', []).length },
-      updateQuery: (prev: unknown, { fetchMoreResult }) => {
+      updateQuery: (prev, { fetchMoreResult }) => {
         if (!fetchMoreResult) {
           return prev;
         }
 
-        const resultExpense = fetchMoreResult['expense'] as { comments: { nodes: Comment[] } };
+        const resultExpense = fetchMoreResult.expense!;
         const newValues = {
           expense: {
-            ...prev['expense'],
+            ...prev.expense,
             comments: {
               ...resultExpense.comments,
-              nodes: [...prev['expense'].comments.nodes, ...resultExpense.comments.nodes],
+              nodes: [...prev.expense!.comments!.nodes!, ...resultExpense.comments!.nodes!],
             },
           },
         };
@@ -254,7 +258,7 @@ function Expense(props: ExpenseProps) {
     });
   };
 
-  const openFileViewer = url => {
+  const openFileViewer = (url: string) => {
     setOpenUrl(url);
     setState({ ...state, showFilesViewerModal: true });
   };
@@ -408,7 +412,7 @@ function Expense(props: ExpenseProps) {
           onClose={submitted => {
             setIsSubmissionFlowOpen(false);
             if (submitted) {
-              refetch();
+              refetch!();
             }
           }}
           expenseId={legacyExpenseId}

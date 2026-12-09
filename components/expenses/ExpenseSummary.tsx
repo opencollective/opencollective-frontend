@@ -642,11 +642,11 @@ const ExpenseSummary = ({
                   })
                 }
               >
-                {({ isLoading, downloadInvoice }: { isLoading: boolean; downloadInvoice: () => void }) => (
+                {({ isLoading, downloadInvoice }) => (
                   <Button
                     variant="outline"
                     loading={isLoading}
-                    onClick={downloadInvoice}
+                    onClick={downloadInvoice || undefined}
                     data-cy="download-expense-invoice-btn"
                   >
                     <Download size="16px" />
