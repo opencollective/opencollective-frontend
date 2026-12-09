@@ -13,6 +13,7 @@ const FilterButton = styled(StyledButton).attrs({
 })<{
   height: string | number;
   padding: string | number;
+  'data-selected'?: boolean;
 }>`
   font-size: 14px;
   font-weight: 400;

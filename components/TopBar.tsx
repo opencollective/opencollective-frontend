@@ -25,7 +25,11 @@ import SearchModal from './Search';
 import SearchIcon from './SearchIcon';
 import TopBarMobileMenu from './TopBarMobileMenu';
 
-const TopBarIcon = ({ provider }) => {
+const TopBarIcon = ({
+  provider,
+}: {
+  provider?: { slug?: string; name?: string; logo?: { url?: string; width?: number } | null } | null;
+}) => {
   return (
     <Link href={`/${provider?.slug || ''}`}>
       <div className="flex items-center">
@@ -54,7 +58,7 @@ const GoToDashboardButton = () => {
   const parentSlug = Array.isArray(parentSlugParams) ? parentSlugParams[0] : parentSlugParams;
   const collectiveSlug = Array.isArray(slugParams) ? slugParams[0] : slugParams;
 
-  const hasDashboardForSlug = slug =>
+  const hasDashboardForSlug = (slug?: string) =>
     LoggedInUser?.hasRole([MemberRole.ADMIN, MemberRole.ACCOUNTANT, MemberRole.COMMUNITY_MANAGER], { slug });
 
   return (
@@ -207,9 +211,9 @@ const TopBar = ({ showSearch = true, showMenuItems = true, showProfileAndChangel
           )}
         </div>
         {useSearchCommandMenu ? (
-          <SearchCommand open={showSearchModal} setOpen={open => setShowSearchModal(open)} />
+          <SearchCommand open={showSearchModal} setOpen={(open: boolean) => setShowSearchModal(open)} />
         ) : (
-          <SearchModal open={showSearchModal} setOpen={open => setShowSearchModal(open)} />
+          <SearchModal open={showSearchModal} setOpen={(open: boolean) => setShowSearchModal(open)} />
         )}
       </div>
 

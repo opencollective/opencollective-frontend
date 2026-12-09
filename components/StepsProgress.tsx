@@ -262,7 +262,13 @@ const PieHalfCircleRight = styled(PieHalfCircle)`
         `}
 `;
 
-const getBubbleContent = (idx: number, checked: boolean, disabled: boolean, focused: boolean, loading: boolean) => {
+const getBubbleContent = (
+  idx: number,
+  checked: boolean | undefined,
+  disabled: boolean | undefined,
+  focused: boolean | undefined,
+  loading: boolean | undefined,
+) => {
   if (loading) {
     // `color` is not declared by `SpinnerProps` but is forwarded to the underlying icon at runtime
     return (

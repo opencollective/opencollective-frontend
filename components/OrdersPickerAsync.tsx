@@ -1,9 +1,16 @@
 import React from 'react';
+import type { LazyQueryExecFunction } from '@apollo/client';
 import { useLazyQuery } from '@apollo/client';
 import { debounce } from 'lodash-es';
 import { FormattedDate } from 'react-intl';
 
 import { gql } from '../lib/graphql/helpers';
+import type {
+  AccountOrdersFilter,
+  AccountReferenceInput,
+  OrdersPickerSearchQuery,
+  OrdersPickerSearchQueryVariables,
+} from '../lib/graphql/types/v2/graphql';
 
 import Avatar from './Avatar';
 import { Flex } from './Grid';
@@ -60,11 +67,13 @@ const ordersSearchQuery = gql`
   }
 `;
 
-const getOptionsFromOrders = orders => {
+type OrderNode = NonNullable<NonNullable<OrdersPickerSearchQuery['orders']['nodes']>[number]>;
+
+const getOptionsFromOrders = (orders?: OrderNode[] | null) => {
   if (!orders?.length) {
     return [];
   } else {
-    return orders.map(order => ({
+    return orders.map((order: OrderNode) => ({
       value: order,
       label: `#${order.legacyId} - ${order.description}`,
     }));
@@ -72,11 +81,19 @@ const getOptionsFromOrders = orders => {
 };
 
 /** Throttle search function to limit invocations while typing */
-const throttledSearch = debounce((searchFunc, variables) => {
-  return searchFunc({ variables });
-}, 750);
+const throttledSearch = debounce(
+  (
+    searchFunc: LazyQueryExecFunction<OrdersPickerSearchQuery, OrdersPickerSearchQueryVariables>,
+    variables: OrdersPickerSearchQueryVariables,
+  ) => {
+    return searchFunc({ variables });
+  },
+  750,
+);
 
-const getAccountInput = account => {
+type OrdersPickerAccount = { id?: string | number; legacyId?: number; slug?: string };
+
+const getAccountInput = (account?: OrdersPickerAccount | null): AccountReferenceInput | null => {
   if (!account) {
     return null;
   } else if (typeof account.id === 'string') {
@@ -90,7 +107,9 @@ const getAccountInput = account => {
   }
 };
 
-const formatOptionLabel = option => {
+const formatOptionLabel = (data: unknown) => {
+  // The options are built by `getOptionsFromOrders`
+  const option = data as { value: OrderNode };
   return (
     <Flex alignItems="center">
       <Avatar collective={option.value.fromAccount} size={24} />
@@ -107,6 +126,14 @@ const formatOptionLabel = option => {
 /**
  * A specialization of `CollectivePicker` that fetches the data based on user search.
  */
+type OrdersPickerAsyncProps = Omit<React.ComponentProps<typeof StyledSelect>, 'options' | 'filterOption'> & {
+  noCache?: boolean;
+  account?: OrdersPickerAccount | null;
+  /** Values of the `AccountOrdersFilter` enum, e.g. `"INCOMING"` */
+  filter?: `${AccountOrdersFilter}`;
+  includeIncognito?: boolean;
+};
+
 const OrdersPickerAsync = ({
   inputId,
   noCache = false,
@@ -114,11 +141,19 @@ const OrdersPickerAsync = ({
   filter = undefined,
   includeIncognito = undefined,
   ...props
-}) => {
+}: OrdersPickerAsyncProps) => {
   const fetchPolicy: 'network-only' | undefined = noCache ? 'network-only' : undefined;
-  const variables = { includeIncognito, filter, account: getAccountInput(account) };
+  // The enum values are equal to their names, which is what the string literal type of `filter` holds
+  const variables = {
+    includeIncognito,
+    filter: filter as AccountOrdersFilter | undefined,
+    account: getAccountInput(account),
+  };
   const queryParameters = { fetchPolicy, variables };
-  const [searchOrders, { loading, data }] = useLazyQuery(ordersSearchQuery, queryParameters);
+  const [searchOrders, { loading, data }] = useLazyQuery<OrdersPickerSearchQuery, OrdersPickerSearchQueryVariables>(
+    ordersSearchQuery,
+    queryParameters,
+  );
   const [searchTerm, setSearchTerm] = React.useState('');
   const options = React.useMemo(() => getOptionsFromOrders(data?.orders?.nodes), [data?.orders?.nodes]);
 
@@ -136,7 +171,7 @@ const OrdersPickerAsync = ({
       useSearchIcon={true}
       options={options}
       filterOption={() => true /** Filtering is done by the API */}
-      onInputChange={newTerm => setSearchTerm(newTerm.trim())}
+      onInputChange={(newTerm: string) => setSearchTerm(newTerm.trim())}
       formatOptionLabel={formatOptionLabel}
       {...props}
     />

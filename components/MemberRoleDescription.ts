@@ -1,10 +1,11 @@
+import type { MessageDescriptor } from 'react-intl';
 import { defineMessages, useIntl } from 'react-intl';
 
 import roles from '../lib/constants/roles';
 
 import I18nFormatters from './I18nFormatters';
 
-const ROLES_DETAILS = defineMessages({
+const ROLES_DETAILS: Record<string, MessageDescriptor> = defineMessages({
   [roles.ADMIN]: {
     defaultMessage:
       '<strong>Admins</strong> can edit settings, approve expenses, and receive activity notifications (such as when a new expense is submitted). They are the active managers of a Collective.',
@@ -27,11 +28,11 @@ const ROLES_DETAILS = defineMessages({
   },
 });
 
-export const hasRoleDescription = role => {
+export const hasRoleDescription = (role: string) => {
   return Boolean(ROLES_DETAILS[role]);
 };
 
-const MemberRoleDescription = ({ role }) => {
+const MemberRoleDescription = ({ role }: { role: string }) => {
   const intl = useIntl();
   return hasRoleDescription(role) ? intl.formatMessage(ROLES_DETAILS[role], I18nFormatters) : null;
 };

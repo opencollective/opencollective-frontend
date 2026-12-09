@@ -66,7 +66,7 @@ type SignInProps = {
 };
 
 type SignInState = {
-  error?: string;
+  error?: string | null;
   showError: boolean;
   unknownEmail?: boolean;
 };
@@ -118,7 +118,7 @@ export default class SignIn extends React.Component<SignInProps, SignInState> {
     );
   }
 
-  getSignInPageHeading(unknownEmail: boolean) {
+  getSignInPageHeading(unknownEmail?: boolean) {
     if (this.props.isOAuth && unknownEmail) {
       return <FormattedMessage defaultMessage="Sign in to your Open Collective account" id="sAWx+H" />;
     } else if (this.props.isOAuth || this.props.whitelabelProvider) {
@@ -128,7 +128,7 @@ export default class SignIn extends React.Component<SignInProps, SignInState> {
     }
   }
 
-  getSignInPageSubHeading(oAuthAppName: string) {
+  getSignInPageSubHeading(oAuthAppName?: string) {
     if (this.props.isOAuth) {
       return (
         <FormattedMessage defaultMessage="and connect with {oAuthAppName}" id="boQlk1" values={{ oAuthAppName }} />

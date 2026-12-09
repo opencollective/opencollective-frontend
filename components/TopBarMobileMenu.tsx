@@ -44,7 +44,7 @@ type MobileMenuItem = {
 };
 
 const TopBarMobileMenu = ({ closeMenu }: { closeMenu: () => void }) => {
-  const innerRef = React.useRef(undefined);
+  const innerRef = React.useRef<HTMLDivElement>(null);
   const { LoggedInUser } = useLoggedInUser();
   useGlobalBlur(innerRef, isOutside => {
     if (isOutside) {

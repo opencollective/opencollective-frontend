@@ -64,12 +64,27 @@ type PayWithPaypalButtonProps = {
   subscriptionStartDate?: string;
 };
 
+type PaypalActions = {
+  subscription: { create: (options: Record<string, unknown>) => Promise<string> };
+  order: { create: (options: Record<string, unknown>) => Promise<string> };
+};
+
+type PaypalButtonOptions = {
+  env: string | undefined;
+  style: Record<string, unknown>;
+  onError: () => void;
+  intent: 'subscription' | 'authorize' | null;
+  createSubscription: ((data: unknown, actions: PaypalActions) => Promise<string>) | null;
+  createOrder: ((data: unknown, actions: PaypalActions) => Promise<string>) | null;
+  onApprove: ((data: { subscriptionID?: string; orderID?: string }) => void) | null;
+};
+
 /**
  * Encapsulate Paypal button logic so we don't have to deal with refs in parent
  * components.
  */
 class PayWithPaypalButton extends Component<PayWithPaypalButtonProps, { isLoading: boolean }> {
-  constructor(props) {
+  constructor(props: PayWithPaypalButtonProps) {
     super(props);
     this.paypalTarget = React.createRef();
     this.state = { isLoading: true };
@@ -79,7 +94,7 @@ class PayWithPaypalButton extends Component<PayWithPaypalButtonProps, { isLoadin
     this.initialize();
   }
 
-  componentDidUpdate(oldProps) {
+  componentDidUpdate(oldProps: PayWithPaypalButtonProps) {
     if (
       Boolean(this.props.interval) !== Boolean(oldProps.interval) ||
       Boolean(oldProps.data?.loading) !== Boolean(this.props.data?.loading) ||
@@ -106,7 +121,7 @@ class PayWithPaypalButton extends Component<PayWithPaypalButtonProps, { isLoadin
   };
 
   isRecurring = () => {
-    return ([INTERVALS.month, INTERVALS.year] as string[]).includes(this.props.interval);
+    return ([INTERVALS.month, INTERVALS.year] as Array<string | undefined>).includes(this.props.interval);
   };
 
   async initialize() {
@@ -138,12 +153,13 @@ class PayWithPaypalButton extends Component<PayWithPaypalButtonProps, { isLoadin
     }
 
     const options = this.getOptions();
-    paypal.Buttons(options).render(this.paypalTarget.current);
+    // The SDK script was loaded just above, `Buttons` throws here (as before) if it is not available
+    paypal!.Buttons(options).render(this.paypalTarget.current);
     this.setState({ isLoading: false });
   }
 
   getOptions() {
-    const options = {
+    const options: PaypalButtonOptions = {
       env: getEnvVar('PAYPAL_ENVIRONMENT'),
       style: { ...PayWithPaypalButton.defaultStyle, ...this.props.style },
       onError: () =>

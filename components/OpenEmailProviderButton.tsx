@@ -5,7 +5,7 @@ import Container from './Container';
 import StyledLink from './StyledLink';
 
 /** Returns info about email's provider, or null if unknown provider */
-const getProvider = email => {
+const getProvider = (email?: string) => {
   const providers = [
     {
       name: 'Gmail',
@@ -26,7 +26,13 @@ const getProvider = email => {
  * If email is recognized as a known provider (GMail/Hotmail), a button will be displayed
  * with a link to directly open user's inbox. Otherwise, this will return null;
  */
-const OpenEmailProviderButton = ({ email, children }) => {
+const OpenEmailProviderButton = ({
+  email,
+  children,
+}: {
+  email?: string;
+  children: (button: React.ReactNode) => React.ReactNode;
+}) => {
   const provider = getProvider(email);
   return !provider
     ? null

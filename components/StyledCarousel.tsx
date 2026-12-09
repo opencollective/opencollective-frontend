@@ -92,7 +92,7 @@ const StyledCarousel = ({
   const [direction, setDirection] = useState('');
   const [sliding, setSliding] = useState(false);
 
-  const getOrder = itemIndex => {
+  const getOrder = (itemIndex: number) => {
     const numItems = children.length || 1;
     if (numItems === 2) {
       return itemIndex;
@@ -118,7 +118,7 @@ const StyledCarousel = ({
     performSliding('prev', activeIndex - 1);
   };
 
-  const performSliding = (direction, activeIndex) => {
+  const performSliding = (direction: string, activeIndex: number) => {
     setDirection(direction);
     setActiveIndex(activeIndex);
     setSliding(true);
@@ -140,7 +140,7 @@ const StyledCarousel = ({
     }
   };
 
-  const handleOnClickIndicator = index => {
+  const handleOnClickIndicator = (index: number) => {
     if (index > activeIndex) {
       performSliding('next', index);
       return;

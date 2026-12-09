@@ -9,7 +9,7 @@ import injectIntl from '@/lib/injectIntl';
 type Props = {
   hasUnsavedChanges?: boolean;
   children?: React.ReactNode;
-  intl?: IntlShape;
+  intl: IntlShape;
 };
 
 /**
@@ -20,14 +20,15 @@ type Props = {
  * See `lib/hooks/warnIfUnsavedChanges.ts` for the hook version of this component.
  */
 class WarnIfUnsavedChanges extends React.Component<Props> {
+  // `Router.router` is set once Next.js is initialized, which is always the case in mounted components
   componentDidMount() {
     window.addEventListener('beforeunload', this.beforeunload);
-    Router.router.events.on('routeChangeStart', this.routeChangeStart);
+    Router.router!.events.on('routeChangeStart', this.routeChangeStart);
   }
 
   componentWillUnmount() {
     window.removeEventListener('beforeunload', this.beforeunload);
-    Router.router.events.off('routeChangeStart', this.routeChangeStart);
+    Router.router!.events.off('routeChangeStart', this.routeChangeStart);
   }
 
   messages: Record<string, MessageDescriptor> = defineMessages({
@@ -44,7 +45,7 @@ class WarnIfUnsavedChanges extends React.Component<Props> {
   routeChangeStart = () => {
     const { hasUnsavedChanges, intl } = this.props;
     if (hasUnsavedChanges && !confirm(intl.formatMessage(this.messages.warning))) {
-      Router.router.events.emit('routeChangeError'); // For NProgress to stop the loading indicator
+      Router.router!.events.emit('routeChangeError'); // For NProgress to stop the loading indicator
       throw new IgnorableError('Abort page navigation');
     }
   };

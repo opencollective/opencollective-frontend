@@ -1,6 +1,7 @@
 // TODO: Replace uses of `components/ConfirmationModal.js` with this file
 
 import React from 'react';
+import type { CheckedState } from '@radix-ui/react-checkbox';
 import type { LucideIcon } from 'lucide-react';
 import { defineMessages, useIntl } from 'react-intl';
 
@@ -40,13 +41,15 @@ const confirmBtnMsgs = defineMessages({
   },
 });
 
+type ConfirmationState = Record<string, CheckedState>;
+
 export interface ConfirmationModalProps extends BaseModalProps {
   title: React.ReactNode;
   description?: React.ReactNode;
   children?: React.ReactNode;
   variant?: 'default' | 'destructive';
   type?: 'confirm' | 'delete' | 'remove';
-  onConfirm: (state?) => void | Promise<any>;
+  onConfirm: (state?: ConfirmationState) => void | Promise<any>;
   confirmLabel?: React.ReactNode;
   ConfirmIcon?: LucideIcon;
   onCancel?: () => void;
@@ -75,11 +78,13 @@ const ConfirmationModal = ({
   const [submitting, setSubmitting] = React.useState(false);
   const { formatMessage } = useIntl();
   const handleClose = () => setOpen(false);
-  const [state, setState] = React.useState(
-    checks ? checks.reduce((acc, check) => ({ ...acc, [check.id]: check.default || false }), {}) : undefined,
+  const [state, setState] = React.useState<ConfirmationState | undefined>(
+    checks
+      ? checks.reduce<ConfirmationState>((acc, check) => ({ ...acc, [check.id]: check.default || false }), {})
+      : undefined,
   );
 
-  const onCloseAutoFocus = e => {
+  const onCloseAutoFocus = (e: Event) => {
     if (onCloseFocusRef?.current) {
       e.preventDefault();
       onCloseFocusRef.current.focus();
@@ -97,7 +102,11 @@ const ConfirmationModal = ({
         {checks &&
           checks.map(({ label, id }) => (
             <div key={id} className="flex items-center">
-              <Checkbox id={id} checked={state[id]} onCheckedChange={check => setState(s => ({ ...s, [id]: check }))} />
+              <Checkbox
+                id={id}
+                checked={state?.[id]}
+                onCheckedChange={check => setState(s => ({ ...s, [id]: check }))}
+              />
               <label htmlFor={id} className="ml-2 cursor-pointer text-sm">
                 {label}
               </label>

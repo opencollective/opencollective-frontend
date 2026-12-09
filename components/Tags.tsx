@@ -5,6 +5,7 @@ import { styled } from 'styled-components';
 
 import { i18nGraphqlException } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type { SetTagsMutation, SetTagsMutationVariables } from '../lib/graphql/types/v2/graphql';
 
 import { expenseTagsQuery, UNTAGGED_VALUE } from './dashboard/filters/ExpenseTagsFilter';
 import { useToast } from './ui/useToast';
@@ -30,16 +31,17 @@ const setTagsMutation = gql`
 /**
  * Display expense tags, with the ability to edit them. Triggers a migration whenever a tag changes.
  */
-const TagsForAdmins = ({ expense, order, suggestedTags }) => {
-  const [setTags, { loading }] = useMutation(setTagsMutation);
+const TagsForAdmins = ({ expense, order, suggestedTags }: Pick<TagsProps, 'expense' | 'order' | 'suggestedTags'>) => {
+  const [setTags, { loading }] = useMutation<SetTagsMutation, SetTagsMutationVariables>(setTagsMutation);
   const tagList = expense?.tags || order?.tags;
   const { toast } = useToast();
   const intl = useIntl();
 
   const onChange = React.useCallback(
-    async tags => {
+    async (tags: Array<{ label: string; value: string }>) => {
       try {
-        const referencedObject = expense ? { expense: { id: expense.id } } : { order: { id: order.id } };
+        // Either an expense or an order is provided to edit the tags of
+        const referencedObject = expense ? { expense: { id: expense.id } } : { order: { id: order!.id } };
         await setTags({ variables: { ...referencedObject, tags: tags.map(tag => tag.value) } });
       } catch (e) {
         toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
@@ -67,7 +69,13 @@ const Tag = styled(StyledTag).attrs({
 })``;
 
 type TagsProps = {
-  expense?: { id?: string; legacyId?: number; type?: string; tags?: (string | null)[] } | null;
+  expense?: {
+    id?: string;
+    legacyId?: number;
+    type?: string;
+    tags?: (string | null)[];
+    account?: { slug?: string } | null;
+  } | null;
   order?: { id?: string; legacyId?: number; tags?: (string | null)[] } | null;
   limit?: number;
   getTagProps?: (tag: string) => Record<string, unknown>;

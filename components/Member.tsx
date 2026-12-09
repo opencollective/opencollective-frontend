@@ -42,11 +42,11 @@ const MemberContainer = styled.div`
 type MemberAccount = {
   id?: number | string;
   type?: string;
-  slug?: string;
-  name?: string;
-  description?: string;
-  company?: string;
-  isIncognito?: boolean;
+  slug?: string | null;
+  name?: string | null;
+  description?: string | null;
+  company?: string | null;
+  isIncognito?: boolean | null;
   user?: { email?: string };
   /** Present on member entries: the account of the member */
   member?: MemberAccount;
@@ -54,15 +54,15 @@ type MemberAccount = {
 
 type MemberMembership = MemberAccount & {
   collective?: MemberProps['collective'];
-  member?: MemberAccount;
-  tier?: { name?: string };
+  member: MemberAccount;
+  tier?: { name?: string | null };
   role?: string;
   createdAt?: string;
-  stats?: { totalDonations?: number };
+  stats?: { totalDonations?: number | null };
 };
 
 type MemberProps = {
-  member: MemberAccount;
+  member: MemberMembership;
   collective: {
     id?: number | string;
     slug?: string;
@@ -71,7 +71,7 @@ type MemberProps = {
     currency?: Currency;
   };
   viewMode?: string;
-  intl?: IntlShape;
+  intl: IntlShape;
   className?: string;
 };
 
@@ -113,10 +113,11 @@ class Member extends React.Component<MemberProps> {
       return <div />;
     }
 
+    const roleMessage = membership.role ? this.messages[membership.role] : undefined;
     const tierName = membership.tier
       ? singular(membership.tier.name)
-      : this.messages[membership.role]
-        ? intl.formatMessage(this.messages[membership.role])
+      : roleMessage
+        ? intl.formatMessage(roleMessage)
         : membership.role;
     let memberSinceStr = '';
     if (tierName) {
@@ -129,7 +130,7 @@ class Member extends React.Component<MemberProps> {
     const className = this.props.className || '';
     const totalDonationsStr = membership.stats
       ? `${intl.formatMessage(this.messages['membership.totalDonations'])}: ${formatCurrency(
-          membership.stats.totalDonations,
+          membership.stats.totalDonations ?? null,
           collective.currency,
           { precision: 0, locale: intl.locale },
         )}`

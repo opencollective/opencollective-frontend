@@ -113,18 +113,23 @@ class UserProvider extends React.Component<Props, State> {
 
     this.setState({ LoggedInUser: null, errorLoggedInUser: null });
     // Clear the Apollo store without automatically refetching queries
-    await this.props.client.clearStore();
+    // `client` and `router` are injected by `withApollo` and `withRouter`
+    await this.props.client!.clearStore();
 
     // By default, we refetch all queries to make sure we don't display stale data
     if (!skipQueryRefetch) {
-      await this.props.client.reFetchObservableQueries();
+      await this.props.client!.reFetchObservableQueries();
     } else {
       // Send any request to API to clear rootRedirectDashboard cookie
-      await this.props.client.query({ query: loggedInUserQuery, context: API_V1_CONTEXT, fetchPolicy: 'network-only' });
+      await this.props.client!.query({
+        query: loggedInUserQuery,
+        context: API_V1_CONTEXT,
+        fetchPolicy: 'network-only',
+      });
     }
 
     if (redirect) {
-      this.props.router.push({
+      this.props.router!.push({
         pathname: redirect,
       });
     }
@@ -188,7 +193,7 @@ class UserProvider extends React.Component<Props, State> {
               twoFactorAuthenticationType: result.type,
             });
             if (result.type === 'recovery_code') {
-              this.props.router.replace({
+              this.props.router!.replace({
                 pathname: '/dashboard/[slug]/user-security',
                 query: { slug: LoggedInUser.collective.slug },
               });
