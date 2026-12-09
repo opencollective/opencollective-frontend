@@ -13,11 +13,11 @@ import Link from './Link';
  */
 type LinkContributorProps = {
   contributor: {
-    name?: string;
-    collectiveSlug?: string;
-    isGuest?: boolean;
-    isIncognito?: boolean;
-    hasPublicProfile?: boolean;
+    name?: string | null;
+    collectiveSlug?: string | null;
+    isGuest?: boolean | null;
+    isIncognito?: boolean | null;
+    hasPublicProfile?: boolean | null;
   };
   children?: React.ReactNode;
 };

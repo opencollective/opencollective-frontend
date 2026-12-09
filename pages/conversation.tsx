@@ -215,7 +215,7 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
     }
   };
 
-  onCommentDeleted = (comment: { id: string }) => {
+  onCommentDeleted = (comment: { id?: string | null }) => {
     const [data, query, variables] = this.clonePageQueryCacheData();
     update(data, 'conversation.comments.nodes', comments =>
       comments.filter((c: { id: string }) => c.id !== comment.id),

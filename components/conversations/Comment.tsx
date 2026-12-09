@@ -14,6 +14,7 @@ import EmojiReactionPicker from './EmojiReactionPicker';
 import CommentReactions from './EmojiReactions';
 import { editCommentMutation } from './graphql';
 import SmallComment from './SmallComment';
+import type { CommentProps, CommentPropsWithVariant } from './types';
 import { getCommentHighlightClassName, useCommentAnchor } from './useCommentAnchor';
 
 /**
@@ -31,7 +32,7 @@ const Comment = ({
   reactions,
   canReply,
   onReplyClick,
-}) => {
+}: CommentProps) => {
   const [isEditing, setEditing] = React.useState(false);
   const hasActions = !isEditing;
   const { ref, anchorHash, isHighlighted } = useCommentAnchor(comment);
@@ -77,19 +78,27 @@ const Comment = ({
           canDelete={canDelete}
           isEditing={isEditing}
           showEditIcon={false}
-          prepareVariables={(comment, html) => ({ comment: { id: comment.id, html } })}
+          prepareVariables={(comment: { id: string }, html: string) => ({ comment: { id: comment.id, html } })}
           disableEditor={() => setEditing(false)}
           warnIfUnsavedChanges
           required
         >
-          {({ isEditing, setValue, setUploading }) =>
+          {({
+            isEditing,
+            setValue,
+            setUploading,
+          }: {
+            isEditing: boolean;
+            setValue: (draft: string) => void;
+            setUploading?: (uploading: boolean) => void;
+          }) =>
             !isEditing ? (
-              <HTMLContent content={comment.html} fontSize="13px" data-cy="comment-body" />
+              <HTMLContent content={comment.html ?? undefined} fontSize="13px" data-cy="comment-body" />
             ) : (
               <RichTextEditor
                 kind="COMMENT"
-                defaultValue={comment.html}
-                onChange={e => setValue(e.target.value)}
+                defaultValue={comment.html ?? undefined}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setValue(e.target.value)}
                 fontSize="13px"
                 autoFocus
                 setUploading={setUploading}
@@ -109,11 +118,7 @@ const Comment = ({
   );
 };
 
-/**
- *
- * @param {import('./types').CommentPropsWithVariant} props
- */
-export default function CommentComponent(props) {
+export default function CommentComponent(props: CommentPropsWithVariant) {
   if (props.variant === 'small') {
     return <SmallComment {...props} />;
   }

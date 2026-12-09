@@ -19,9 +19,7 @@ const OutlineContainer = styled(Container)`
 import Image from '../../Image';
 import Link from '../../Link';
 
-const SectionEmpty = props => {
-  const { collective } = props;
-
+const SectionEmpty = ({ collective }: { collective: { name: string } }) => {
   return (
     <Box py={5}>
       <ContainerSectionContent>

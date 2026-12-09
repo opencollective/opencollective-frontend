@@ -20,8 +20,10 @@ import { expenseSubmissionAllowed, getContributeRoute, isIndividualAccount } fro
 import { getFilteredSectionsForCollective, isSectionEnabled } from '../../lib/collective-sections';
 import { CollectiveType } from '../../lib/constants/collectives';
 import { gql } from '../../lib/graphql/helpers';
+import type { AccountPermissionsQuery, AccountPermissionsQueryVariables } from '../../lib/graphql/types/v2/graphql';
 import useGlobalBlur from '../../lib/hooks/useGlobalBlur';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
+import type LoggedInUser from '../../lib/LoggedInUser';
 import { getCollectivePageRoute, getDashboardRoute } from '../../lib/url-helpers';
 import theme from '@/lib/theme';
 
@@ -287,21 +289,51 @@ const CloseMenuIcon = styled(Close).attrs({ size: 28 })`
   }
 `;
 
-const isFeatureAvailable = (collective, feature) => {
+type NavbarCollective = Parameters<typeof getNavBarMenu>[1] &
+  Parameters<typeof getFilteredSectionsForCollective>[0] &
+  Parameters<typeof expenseSubmissionAllowed>[0] &
+  Parameters<typeof getContributeRoute>[0] &
+  Parameters<typeof getDashboardRoute>[0] &
+  React.ComponentProps<typeof NavBarCategory>['collective'] &
+  React.ComponentProps<typeof LinkCollective>['collective'] &
+  React.ComponentProps<typeof CollectiveNavbarActionsMenu>['collective'] &
+  NonNullable<Parameters<LoggedInUser['isAdminOfCollective']>[0]> &
+  NonNullable<Parameters<LoggedInUser['isHostAdmin']>[0]> & {
+    features?: Record<string, string | null | undefined> | null;
+    isActive?: boolean | null;
+    host?: unknown;
+  };
+
+type NavbarSections = Parameters<typeof isSectionEnabled>[0];
+
+type CallsToAction = Record<string, boolean | null | undefined>;
+
+const isFeatureAvailable = (collective: NavbarCollective, feature: string) => {
   const status = get(collective.features, feature);
   return status === 'ACTIVE' || status === 'AVAILABLE';
 };
 
-const getHasContribute = (collective, sections, isAdmin) => {
+const getHasContribute = (
+  collective: NavbarCollective,
+  sections: NavbarSections,
+  isAdmin: boolean | null | undefined,
+) => {
   return (
-    [CollectiveType.FUND, CollectiveType.PROJECT].includes(collective.type) &&
+    ([CollectiveType.FUND, CollectiveType.PROJECT] as Array<string | null | undefined>).includes(collective.type) &&
     collective.isActive &&
     getContributeRoute(collective) &&
     isSectionEnabled(sections, Sections.CONTRIBUTE, isAdmin)
   );
 };
 
-const getDefaultCallsToActions = (collective, sections, isAdmin, LoggedInUser, isAllowedAddFunds, isHostAdmin) => {
+const getDefaultCallsToActions = (
+  collective: NavbarCollective | null | undefined,
+  sections: NavbarSections,
+  isAdmin: boolean | null | undefined,
+  LoggedInUser: LoggedInUser | null | undefined,
+  isAllowedAddFunds: boolean,
+  isHostAdmin: boolean | undefined,
+): CallsToAction => {
   if (!collective || collective.type === CollectiveType.VENDOR) {
     return {};
   }
@@ -325,7 +357,12 @@ const getDefaultCallsToActions = (collective, sections, isAdmin, LoggedInUser, i
 /**
  * Returns the main CTA that should be displayed as a button outside of the action menu in this component.
  */
-const getMainAction = (collective, callsToAction, LoggedInUser, onOpenSubmitExpenseModalClick = () => {}) => {
+const getMainAction = (
+  collective: NavbarCollective | null | undefined,
+  callsToAction: string[] | null | undefined,
+  LoggedInUser: LoggedInUser | null | undefined,
+  onOpenSubmitExpenseModalClick = () => {},
+) => {
   if (!collective || !callsToAction) {
     return null;
   }
@@ -335,7 +372,8 @@ const getMainAction = (collective, callsToAction, LoggedInUser, onOpenSubmitExpe
     return {
       type: NAVBAR_ACTION_TYPE.CONTRIBUTE,
       component: (
-        <Link href={getContributeRoute(collective)}>
+        // `hasContribute` is only set when there is somewhere to contribute to, i.e. the route exists
+        <Link href={getContributeRoute(collective)!}>
           <ActionButton tabIndex={-1}>
             <Planet size="1em" />
             <Span ml={2}>
@@ -373,7 +411,7 @@ const getMainAction = (collective, callsToAction, LoggedInUser, onOpenSubmitExpe
           LoggedInUser={LoggedInUser}
           onOpenSubmitExpenseModalClick={onOpenSubmitExpenseModalClick}
         >
-          {btnProps => {
+          {(btnProps: { href?: string; onClick?: () => void }) => {
             const button = (
               <ActionButton
                 tabIndex={-1}
@@ -448,8 +486,33 @@ export const NAVBAR_HEIGHT = [56, 64];
 /**
  * The NavBar that displays all the individual sections.
  */
+/**
+ * Pages select the account with only a subset of the fields of `parent`, `parentCollective` and `host` (e.g. without
+ * their slug). The helpers used by the navbar read them with optional chaining.
+ */
+type NavbarCollectiveInput = Omit<Partial<NavbarCollective>, 'parent' | 'parentCollective' | 'host'> & {
+  parent?: unknown;
+  parentCollective?: unknown;
+  host?: unknown;
+};
+
+type CollectiveNavbarProps = {
+  collective?: NavbarCollectiveInput | null;
+  isAdmin?: boolean | null;
+  isLoading?: boolean;
+  sections?: NavbarSections;
+  selectedCategory?: string | null;
+  callsToAction?: CallsToAction;
+  onCollectiveClick?: () => void;
+  isInHero?: boolean;
+  onlyInfos?: boolean;
+  useAnchorsForCategories?: boolean;
+  showSelectedCategoryOnMobile?: boolean;
+  onSubmitExpenseModalOpenChange?: (open: boolean) => void;
+};
+
 const CollectiveNavbar = ({
-  collective,
+  collective: collectiveProp,
   isAdmin = undefined,
   isLoading = false,
   sections: sectionsFromParent = undefined,
@@ -461,20 +524,25 @@ const CollectiveNavbar = ({
   useAnchorsForCategories = false,
   showSelectedCategoryOnMobile = false,
   onSubmitExpenseModalOpenChange = undefined,
-}) => {
+}: CollectiveNavbarProps) => {
   const router = useRouter();
   const intl = useIntl();
   const [isExpanded, setExpanded] = React.useState(false);
   const { LoggedInUser } = useLoggedInUser();
+  const collective = collectiveProp as NavbarCollective | null | undefined;
   isAdmin = isAdmin || LoggedInUser?.isAdminOfCollective(collective);
   const isHostAdmin = LoggedInUser?.isHostAdmin(collective);
-  const { data, loading: dataLoading } = useQuery(accountPermissionsQuery, {
-    variables: { slug: collective?.slug },
-    skip: !collective?.slug || !LoggedInUser,
-  });
+  const { data, loading: dataLoading } = useQuery<AccountPermissionsQuery, AccountPermissionsQueryVariables>(
+    accountPermissionsQuery,
+    {
+      // The query is skipped without a slug
+      variables: { slug: collective?.slug ?? '' },
+      skip: !collective?.slug || !LoggedInUser,
+    },
+  );
 
   const [isSubmitExpenseModalOpen, _setIsSubmitExpenseModalOpen] = React.useState(false);
-  const setIsSubmitExpenseModalOpen = open => {
+  const setIsSubmitExpenseModalOpen = (open: boolean) => {
     _setIsSubmitExpenseModalOpen(open);
     onSubmitExpenseModalOpenChange?.(open);
   };
@@ -492,12 +560,16 @@ const CollectiveNavbar = ({
   const actionsArray = Object.keys(pickBy(callsToAction, Boolean));
   const mainAction = getMainAction(collective, actionsArray, LoggedInUser, () => setIsSubmitExpenseModalOpen(true));
   const secondAction =
-    actionsArray.length === 2 &&
-    getMainAction(collective, without(actionsArray, mainAction?.type), LoggedInUser, () =>
-      setIsSubmitExpenseModalOpen(true),
-    );
-  const navbarRef = useRef(undefined);
-  const mainContainerRef = useRef(undefined);
+    actionsArray.length === 2
+      ? getMainAction(
+          collective,
+          mainAction ? without(actionsArray, mainAction.type) : actionsArray,
+          LoggedInUser,
+          () => setIsSubmitExpenseModalOpen(true),
+        )
+      : null;
+  const navbarRef = useRef<HTMLDivElement>(null);
+  const mainContainerRef = useRef<HTMLDivElement>(null);
 
   /** This is to close the navbar dropdown menus (desktop)/slide-out menu (tablet)/non-collapsible menu (mobile)
    * when we click a category header to scroll down to (i.e. Connect) or sub-section page to open (i.e. Updates) */
@@ -543,14 +615,14 @@ const CollectiveNavbar = ({
                       <FormattedMessage
                         id="NavBar.ThisIsCollective"
                         defaultMessage="This is {collectiveName}'s page"
-                        values={{ collectiveName: collective.name }}
+                        values={{ collectiveName: collective!.name }}
                       />
                     </CollectiveName>
                     <CollectiveName collective={collective} display={['none', 'block']} />
                   </React.Fragment>
                 ) : selectedCategory && showSelectedCategoryOnMobile ? (
                   <MobileCategoryContainer>
-                    <NavBarCategory collective={collective} category={selectedCategory} />
+                    <NavBarCategory collective={collective!} category={selectedCategory} />
                   </MobileCategoryContainer>
                 ) : (
                   <CollectiveName collective={collective} onClick={onCollectiveClick} />
@@ -588,10 +660,11 @@ const CollectiveNavbar = ({
                 {loading ? (
                   <LoadingPlaceholder height={34} minWidth={100} maxWidth={200} my={15} />
                 ) : (
-                  getNavBarMenu(intl, collective, sections).map(({ category, links }) => (
+                  // Without a collective, the navbar is loading
+                  getNavBarMenu(intl, collective!, sections).map(({ category, links }) => (
                     <NavBarCategoryDropdown
                       key={category}
-                      collective={collective}
+                      collective={collective!}
                       category={category}
                       links={links}
                       isSelected={selectedCategory === category}
@@ -619,7 +692,7 @@ const CollectiveNavbar = ({
                 {!loading && (
                   <CollectiveNavbarActionsMenu
                     onOpenSubmitExpenseModalClick={() => setIsSubmitExpenseModalOpen(true)}
-                    collective={collective}
+                    collective={collective!}
                     callsToAction={callsToAction}
                     hiddenActionForNonMobile={mainAction?.type}
                     LoggedInUser={LoggedInUser}
@@ -652,7 +725,7 @@ const CollectiveNavbar = ({
               onClose={(isSubmitted, hasSelectedViewAll) => {
                 setIsSubmitExpenseModalOpen(false);
                 if (isSubmitted && hasSelectedViewAll) {
-                  router.push(`/dashboard/${LoggedInUser.collective.slug}/submitted-expenses`);
+                  router.push(`/dashboard/${LoggedInUser!.collective.slug}/submitted-expenses`);
                 }
               }}
               submitExpenseTo={collective?.slug}

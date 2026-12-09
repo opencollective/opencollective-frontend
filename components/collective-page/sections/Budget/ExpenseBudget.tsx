@@ -6,11 +6,16 @@ import { PieChart } from '@styled-icons/material/PieChart';
 import { Timeline } from '@styled-icons/material/Timeline';
 import { capitalize, sumBy } from 'lodash-es';
 import dynamic from 'next/dynamic';
+import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { alignSeries, extractSeriesFromTimeSeries } from '../../../../lib/charts';
 import { formatCurrency, formatValueAsCurrency } from '../../../../lib/currency-utils';
 import { gql } from '../../../../lib/graphql/helpers';
+import type {
+  BudgetSectionExpenseQuery,
+  BudgetSectionExpenseQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { getCollectivePageRoute } from '../../../../lib/url-helpers';
 
 import { Box, Flex } from '../../../Grid';
@@ -33,7 +38,7 @@ import {
   TagMarker,
 } from './common';
 
-const makeLabel = (intl, label) => {
+const makeLabel = (intl: IntlShape, label: string) => {
   return label === 'OTHERS_COMBINED'
     ? intl.formatMessage({ id: 'Tags.OthersCombined', defaultMessage: 'Others Combined' })
     : label;
@@ -81,16 +86,27 @@ export const budgetSectionExpenseQuery = gql`
   }
 `;
 
-const ExpenseBudget = ({ collective, defaultTimeInterval, ...props }) => {
-  const [tmpDateInterval, setTmpDateInterval] = React.useState(defaultTimeInterval);
-  const [graphType, setGraphType] = React.useState(GRAPH_TYPES.LIST);
-  const { data, loading } = useQuery(budgetSectionExpenseQuery, {
-    variables: { slug: collective.slug, ...tmpDateInterval },
-  });
+const ExpenseBudget = ({
+  collective,
+  defaultTimeInterval,
+  ...props
+}: {
+  collective: { slug: string; currency: string };
+  defaultTimeInterval: Pick<BudgetSectionExpenseQueryVariables, 'from' | 'to'>;
+} & React.ComponentProps<typeof Flex>) => {
+  const [tmpDateInterval, setTmpDateInterval] =
+    React.useState<Pick<BudgetSectionExpenseQueryVariables, 'from' | 'to'>>(defaultTimeInterval);
+  const [graphType, setGraphType] = React.useState<(typeof GRAPH_TYPES)[keyof typeof GRAPH_TYPES]>(GRAPH_TYPES.LIST);
+  const { data, loading } = useQuery<BudgetSectionExpenseQuery, BudgetSectionExpenseQueryVariables>(
+    budgetSectionExpenseQuery,
+    {
+      variables: { slug: collective.slug, ...tmpDateInterval },
+    },
+  );
   const intl = useIntl();
 
-  const timeUnit = data?.account?.stats.expensesTagsTimeSeries.timeUnit;
-  const { series } = extractSeriesFromTimeSeries(data?.account?.stats.expensesTagsTimeSeries.nodes, {
+  const timeUnit = data?.account?.stats!.expensesTagsTimeSeries.timeUnit;
+  const { series } = extractSeriesFromTimeSeries(data?.account?.stats!.expensesTagsTimeSeries.nodes, {
     x: 'date',
     y: 'amount.value',
     group: 'label',
@@ -134,7 +150,7 @@ const ExpenseBudget = ({ collective, defaultTimeInterval, ...props }) => {
                 <FormattedMessage id="ExpensesPaid" defaultMessage="Expenses paid" />
               </P>
               <P fontSize="16px" lineHeight="24px" fontWeight="500" mt="4px">
-                {sumBy(data?.account?.stats.expensesTags, 'count')}
+                {sumBy(data?.account?.stats!.expensesTags, 'count')}
               </P>
             </Box>
             <Box width="50%">
@@ -142,7 +158,7 @@ const ExpenseBudget = ({ collective, defaultTimeInterval, ...props }) => {
                 <FormattedMessage id="AmountDisbursed" defaultMessage="Amount disbursed" />
               </P>
               <P fontSize="16px" lineHeight="24px" fontWeight="500" mt="4px">
-                {formatValueAsCurrency(data?.account?.stats.totalAmountDisbursed, { absolute: true })}
+                {formatValueAsCurrency(data?.account?.stats!.totalAmountDisbursed, { absolute: true })}
               </P>
             </Box>
           </StatsCardContent>
@@ -162,14 +178,14 @@ const ExpenseBudget = ({ collective, defaultTimeInterval, ...props }) => {
                 <FormattedMessage key={2} id="Label.NumberOfExpenses" defaultMessage="# of Expenses" />,
                 <FormattedMessage key={3} id="Fields.amount" defaultMessage="Amount" />,
               ]}
-              rows={data?.account?.stats.expensesTags.map((expenseTag, i) =>
-                makeBudgetTableRow(expenseTag.label + expenseTag.count, [
-                  <React.Fragment key={expenseTag.label}>
+              rows={data?.account?.stats!.expensesTags!.map((expenseTag, i) =>
+                makeBudgetTableRow(expenseTag!.label + expenseTag!.count, [
+                  <React.Fragment key={expenseTag!.label}>
                     <TagMarker color={COLORS[i % COLORS.length]} />
-                    {makeLabel(intl, expenseTag.label)}
+                    {makeLabel(intl, expenseTag!.label)}
                   </React.Fragment>,
-                  expenseTag.count,
-                  formatCurrency(expenseTag.amount.valueInCents, expenseTag.amount.currency),
+                  expenseTag!.count,
+                  formatCurrency(expenseTag!.amount.valueInCents, expenseTag!.amount.currency!),
                 ]),
               )}
             />
@@ -198,9 +214,9 @@ const ExpenseBudget = ({ collective, defaultTimeInterval, ...props }) => {
             <Box mt={4}>
               <BudgetPieChart
                 currency={collective.currency}
-                items={data?.account?.stats.expensesTags.map(expenseTag => ({
-                  label: capitalize(makeLabel(intl, expenseTag.label)),
-                  value: expenseTag.amount.value,
+                items={data?.account?.stats!.expensesTags!.map(expenseTag => ({
+                  label: capitalize(makeLabel(intl, expenseTag!.label)),
+                  value: expenseTag!.amount.value,
                 }))}
               />
             </Box>

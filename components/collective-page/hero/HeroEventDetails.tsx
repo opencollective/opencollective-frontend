@@ -19,8 +19,15 @@ import HeroNote from './HeroNote';
 
 const FormattedDateProps = (
   value: string,
-  timeZone: string,
-): { value: string; weekday: 'long'; day: 'numeric'; month: 'long'; year: 'numeric'; timeZone: string } => ({
+  timeZone: string | undefined,
+): {
+  value: string;
+  weekday: 'long';
+  day: 'numeric';
+  month: 'long';
+  year: 'numeric';
+  timeZone: string | undefined;
+} => ({
   value,
   weekday: 'long',
   day: 'numeric',
@@ -29,15 +36,18 @@ const FormattedDateProps = (
   timeZone,
 });
 
-const FormattedTimeProps = (value: string, timeZone: string): { value: string; timeZone: string } => ({
+const FormattedTimeProps = (
+  value: string,
+  timeZone: string | undefined,
+): { value: string; timeZone: string | undefined } => ({
   value,
   timeZone,
 });
 
 type TimerangeProps = {
-  startsAt?: string;
+  startsAt: string;
   endsAt?: string;
-  timezone: string;
+  timezone?: string;
   isSameDay?: boolean;
 };
 
@@ -64,12 +74,12 @@ const Timerange = ({ startsAt, endsAt, timezone, isSameDay }: TimerangeProps) =>
 
 type HeroEventDetailsProps = {
   host?: { id: number; name: string };
-  displayedConnectedAccount?: { collective: { id: number; name: string; slug: string } };
+  displayedConnectedAccount?: { collective: { id: number; name: string; slug: string } } | null;
   collective: {
     id: number;
     startsAt?: string;
     endsAt?: string;
-    timezone?: string;
+    timezone?: string | null;
     location?: { name?: string };
     parentCollective?: { id: number; name: string; slug: string };
     isApproved?: boolean;
@@ -86,7 +96,7 @@ class HeroEventDetails extends React.Component<HeroEventDetailsProps> {
     }
   }
 
-  isSameDay(startsAt, endsAt, timezone) {
+  isSameDay(startsAt: string, endsAt: string | undefined, timezone: string | undefined) {
     if (!endsAt) {
       return true;
     }
@@ -162,8 +172,8 @@ class HeroEventDetails extends React.Component<HeroEventDetailsProps> {
                 defaultMessage="Created by: {CollectiveLink}"
                 values={{
                   CollectiveLink: (
-                    <Link key="collective-link" href={`/${parentCollective.slug}`}>
-                      {parentCollective.name}
+                    <Link key="collective-link" href={`/${parentCollective!.slug}`}>
+                      {parentCollective!.name}
                     </Link>
                   ),
                 }}

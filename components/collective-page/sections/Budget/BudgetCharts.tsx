@@ -12,7 +12,7 @@ import { COLORS } from './common';
 
 type Series = { name: string; data: { x: string; y: number }[] }[];
 
-const formatBudgetDate = (value: string, timeUnit: string) => {
+const formatBudgetDate = (value: string, timeUnit: string | undefined) => {
   if (timeUnit === 'YEAR') {
     return String(dayjs(value).utc().year());
   } else if (timeUnit === 'MONTH') {
@@ -36,7 +36,7 @@ export const BudgetTimeChart = ({
   type: 'area' | 'bar';
   series: Series;
   currency: string;
-  timeUnit: string;
+  timeUnit?: string;
 }) => {
   const intl = useIntl();
   // Series names are free text (tags), so we key them by index
@@ -87,7 +87,7 @@ export const BudgetTimeChart = ({
               formatter={(value, name, item) => (
                 <BudgetTooltipItem
                   color={item.color}
-                  label={config[name]?.label}
+                  label={name ? config[name]?.label : undefined}
                   value={formatAmountForLegend(value, currency, intl.locale, false)}
                 />
               )}
@@ -124,7 +124,7 @@ export const BudgetPieChart = ({
   currency,
 }: {
   /** Undefined while the data is missing, e.g. when the query failed */
-  items?: { label: string; value: number }[];
+  items?: { label: string; value?: number | null }[];
   currency: string;
 }) => {
   const intl = useIntl();
@@ -172,6 +172,10 @@ export const BudgetPieChart = ({
           strokeWidth={1}
           isAnimationActive={false}
           label={({ percent, cx, cy, midAngle, outerRadius }) => {
+            // Always given by recharts for the labels of a pie
+            if (percent === undefined || midAngle === undefined) {
+              return null;
+            }
             if (percent < 0.04) {
               return null;
             }
@@ -201,7 +205,7 @@ export const BudgetPieChart = ({
   );
 };
 
-const BudgetTooltipItem = ({ color, label, value }: { color: string; label: React.ReactNode; value: string }) => (
+const BudgetTooltipItem = ({ color, label, value }: { color?: string; label: React.ReactNode; value: string }) => (
   <div className="flex w-full items-center gap-2">
     <div className="h-2.5 w-2.5 shrink-0 rounded-[2px]" style={{ backgroundColor: color }} />
     <span className="flex-1 text-muted-foreground">{label}</span>

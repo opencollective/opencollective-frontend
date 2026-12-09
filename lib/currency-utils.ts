@@ -71,7 +71,7 @@ export const roundCentsAmount = (amountInCents: number, currency: Currency | str
 };
 
 export function formatCurrency(
-  amount: Amount | number | null,
+  amount: Amount | number | null | undefined,
   currency: Currency = Currency.USD,
   options: Options = {},
 ): string {
@@ -130,7 +130,7 @@ export function formatCurrency(
   }
 }
 
-export const formatValueAsCurrency = (value: Amount, options: Options = {}): string => {
+export const formatValueAsCurrency = (value: Amount | null | undefined, options: Options = {}): string => {
   if (!value) {
     return '--.--';
   }

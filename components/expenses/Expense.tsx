@@ -13,7 +13,12 @@ import { getCollectiveTypeForUrl } from '../../lib/collective';
 import CommentType from '../../lib/constants/commentTypes';
 import expenseTypes from '../../lib/constants/expenseTypes';
 import { getFilesFromExpense } from '../../lib/expenses';
-import type { Account, AccountWithHost, Expense as ExpenseType } from '../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  AccountWithHost,
+  CommentFieldsFragment,
+  Expense as ExpenseType,
+} from '../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { useWindowResize, VIEWPORTS } from '../../lib/hooks/useWindowResize';
@@ -159,7 +164,7 @@ function Expense(props: ExpenseProps) {
     showFilesViewerModal: false,
   });
   const [openUrl, setOpenUrl] = useState(router.query.attachmentUrl as string);
-  const [replyingToComment, setReplyingToComment] = useState(null);
+  const [replyingToComment, setReplyingToComment] = useState<CommentFieldsFragment | null>(null);
 
   const drawerActionsContainer = useDrawerActionsContainer();
 

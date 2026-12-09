@@ -16,7 +16,9 @@ const messages = defineMessages<{ andXOthers: { count: MessageValue; usersList: 
   },
 });
 
-const getFollwersNotDisplayedNames = (followers, maxNbDisplayed) => {
+type Follower = React.ComponentProps<typeof Avatar>['collective'] & { id: string; name?: string | null };
+
+const getFollwersNotDisplayedNames = (followers: Follower[], maxNbDisplayed: number) => {
   if (followers.length <= maxNbDisplayed) {
     return null;
   } else {
@@ -30,7 +32,17 @@ const getFollwersNotDisplayedNames = (followers, maxNbDisplayed) => {
 /**
  * A small list of avatars with a count next to it.
  */
-const FollowersAvatars = ({ followers, totalCount, avatarRadius = 24, maxNbDisplayed = 5 }) => {
+const FollowersAvatars = ({
+  followers,
+  totalCount,
+  avatarRadius = 24,
+  maxNbDisplayed = 5,
+}: {
+  followers?: Follower[] | null;
+  totalCount: number;
+  avatarRadius?: number;
+  maxNbDisplayed?: number;
+}) => {
   const { formatMessage } = useIntl();
 
   if (!followers || !followers.length) {
@@ -55,7 +67,7 @@ const FollowersAvatars = ({ followers, totalCount, avatarRadius = 24, maxNbDispl
           title={
             followers.length < totalCount
               ? formatMessage(messages.andXOthers, { count: nbNotFetched, usersList: usersNotDisplayedNames })
-              : usersNotDisplayedNames
+              : (usersNotDisplayedNames ?? undefined)
           }
         >
           +&nbsp;{nbNotDisplayed}

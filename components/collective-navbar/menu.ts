@@ -1,3 +1,4 @@
+import type { IntlShape } from 'react-intl';
 import { defineMessages } from 'react-intl';
 
 import hasFeature, { FEATURES } from '../../lib/allowed-features';
@@ -63,7 +64,21 @@ const titles = defineMessages({
   },
 });
 
-const addSectionLink = (intl, links, collective, sections, section) => {
+type NavBarSections = Parameters<typeof hasSection>[0];
+
+type NavBarCollective = Parameters<typeof getCollectivePageRoute>[0] &
+  Parameters<typeof hasFeature>[0] &
+  Parameters<typeof isIndividualAccount>[0] & { slug: string; isHost?: boolean | null };
+
+export type NavBarLink = { route: string; title: string; hide?: boolean };
+
+const addSectionLink = (
+  intl: IntlShape,
+  links: NavBarLink[],
+  collective: NavBarCollective,
+  sections: NavBarSections,
+  section: string,
+) => {
   if (hasSection(sections, section)) {
     links.push({
       route: `/${collective.slug}#section-${section}`,
@@ -76,8 +91,13 @@ const addSectionLink = (intl, links, collective, sections, section) => {
 /**
  * Builds all menu entries, based on categories & enabled features
  */
-const getCategoryMenuLinks = (intl, collective, sections, category) => {
-  const links = [];
+const getCategoryMenuLinks = (
+  intl: IntlShape,
+  collective: NavBarCollective,
+  sections: NavBarSections,
+  category: string,
+) => {
+  const links: NavBarLink[] = [];
   const collectivePageRoute = getCollectivePageRoute(collective);
 
   if (category === NAVBAR_CATEGORIES.ABOUT) {
@@ -157,8 +177,8 @@ const getCategoryMenuLinks = (intl, collective, sections, category) => {
   return links;
 };
 
-export const getNavBarMenu = (intl, collective, sections) => {
-  const menu = [];
+export const getNavBarMenu = (intl: IntlShape, collective: NavBarCollective, sections: NonNullable<NavBarSections>) => {
+  const menu: Array<{ category: string; links: NavBarLink[] }> = [];
   sections.forEach(({ type, name }) => {
     if (type === 'CATEGORY') {
       const links = getCategoryMenuLinks(intl, collective, sections, name);

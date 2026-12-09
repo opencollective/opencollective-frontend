@@ -20,7 +20,14 @@ const AcceptRejectButtons = ({
   disabled = false,
   disabledMessage = undefined,
   blockActions = false,
-  customButton = undefined,
+  customButton = undefined as
+    | ((props: {
+        onClick: () => void;
+        disabled?: boolean;
+        loading?: boolean;
+        children: React.ReactNode;
+      }) => React.ReactNode)
+    | undefined,
   editCollectiveMutation = undefined,
 }) => {
   const { LoggedInUser } = useLoggedInUser();

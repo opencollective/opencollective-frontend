@@ -169,19 +169,19 @@ const StyledChevronDown = styled(ChevronDown)`
 const ITEM_PADDING = '11px 14px';
 
 type CollectiveNavbarActionsMenuProps = {
-  collective: { slug: string; host?: { slug?: string } };
+  collective: { slug: string; host?: unknown };
   callsToAction?: {
-    hasSubmitExpense?: boolean;
-    hasRequestGrant?: boolean;
-    hasManageSubscriptions?: boolean;
-    hasContribute?: boolean;
-    addFunds?: boolean;
-    hasContact?: boolean;
-    hasApply?: boolean;
-    [key: string]: boolean;
+    hasSubmitExpense?: boolean | null;
+    hasRequestGrant?: boolean | null;
+    hasManageSubscriptions?: boolean | null;
+    hasContribute?: boolean | null;
+    addFunds?: boolean | null;
+    hasContact?: boolean | null;
+    hasApply?: boolean | null;
+    [key: string]: boolean | null | undefined;
   };
   hiddenActionForNonMobile?: string;
-  LoggedInUser?: object;
+  LoggedInUser?: object | null;
   onOpenSubmitExpenseModalClick?: () => void;
 };
 
@@ -211,7 +211,7 @@ const CollectiveNavbarActionsMenu = ({
     >
       <Box px={1}>
         <ActionsDropdown trigger="click" $isHiddenOnNonMobile={enabledCTAs.length <= 2}>
-          {({ triggerProps, dropdownProps }) => (
+          {({ triggerProps, dropdownProps }: { triggerProps: object; dropdownProps: object }) => (
             <React.Fragment>
               <Flex alignItems="center">
                 <Box display={['block', 'none']} width={'32px'} ml={2}>
@@ -267,7 +267,8 @@ const CollectiveNavbarActionsMenu = ({
                     )}
                     {callsToAction.hasContribute && (
                       <MenuItem isHiddenOnMobile={hiddenActionForNonMobile === NAVBAR_ACTION_TYPE.CONTRIBUTE}>
-                        <StyledLink as={Link} href={getContributeRoute(collective)}>
+                        {/* `hasContribute` is only set when there is somewhere to contribute to, i.e. the route exists */}
+                        <StyledLink as={Link} href={getContributeRoute(collective)!}>
                           <Container p={ITEM_PADDING}>
                             <Planet size="20px" />
                             <FormattedMessage id="menu.contributeMoney" defaultMessage="Contribute Money" />
