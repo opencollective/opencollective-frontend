@@ -16,7 +16,9 @@ type QueriedEvent = Extract<QueriedAccount, { __typename?: 'Event' }>;
 
 /** The account receiving the contribution */
 export type ContributionFlowCollective = QueriedAccount &
-  Partial<Pick<QueriedEvent, 'parent' | 'platformContributionAvailable' | 'endsAt' | 'contributors'>> & {
+  Partial<
+    Pick<QueriedEvent, 'parent' | 'platformContributionAvailable' | 'endsAt' | 'contributors' | 'contributionPolicy'>
+  > & {
     /** The schema allows a missing name, but accounts have one */
     name: string;
     /** The pages show `ContributionBlocker` instead of the flow when there is no host */
@@ -100,7 +102,7 @@ export type ContributionFlowStepSummary = {
   taxType?: string;
   percentage?: number;
   amount?: number;
-  countryISO?: string;
+  countryISO?: string | null;
   number?: string | null;
 };
 

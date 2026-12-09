@@ -35,7 +35,7 @@ const Illustration = styled.img`
   object-fit: cover;
 `;
 
-const CommunityTypesToTags = {
+const CommunityTypesToTags: Record<string, string[]> = {
   'Open Source': ['open source', 'opensource', 'open-source'],
   'Mutual Aid': ['mutual aid', 'covid', 'covid-19'],
   Education: ['education', 'meetup', 'tech meetup'],
@@ -86,7 +86,7 @@ export default function AcceptContributionsThroughAFiscalHost(props: StartAccept
     setSelectedCurrency(currencyOptions[0]);
   }, [debouncedSearchTerm]);
 
-  const communityTags = selectedCommunityType.reduce((tags, community) => {
+  const communityTags = selectedCommunityType.reduce<string[]>((tags, community) => {
     return [...tags, ...CommunityTypesToTags[community]];
   }, []);
 
@@ -181,7 +181,8 @@ export default function AcceptContributionsThroughAFiscalHost(props: StartAccept
               value={selectedCurrency}
               inputId="currency-input"
               options={currencyOptions}
-              onChange={setSelectedCurrency}
+              // The select is not clearable, so the selected option is never null
+              onChange={option => setSelectedCurrency(option!)}
             />
           </Box>
         </Flex>
@@ -222,7 +223,7 @@ const AlreadyHostedMessage = ({ collective }: { collective: Collective }) => (
         <FormattedMessage
           defaultMessage="This collective is already hosted by {hostName}."
           id="error.existingHost.description"
-          values={{ hostName: collective.host.name }}
+          values={{ hostName: collective.host!.name }}
         />
       </AlertTitle>
       <AlertDescription>

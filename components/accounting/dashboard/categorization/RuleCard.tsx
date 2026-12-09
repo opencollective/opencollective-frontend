@@ -39,7 +39,7 @@ export function RuleCard(props: RuleCardProps) {
     transition,
   };
 
-  const selectedCategory = props.host.accountingCategories.nodes.find(c => c.id === rule.categoryId);
+  const selectedCategory = props.host!.accountingCategories.nodes.find(c => c.id === rule.categoryId);
 
   return (
     <Card

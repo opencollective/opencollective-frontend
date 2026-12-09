@@ -5,7 +5,7 @@ import { H4, P } from '../Text';
 
 import FAQ, { Content, Entry, Separator, Title } from './FAQ';
 
-const PricingFAQ = props => (
+const PricingFAQ = (props: Omit<React.ComponentProps<typeof FAQ>, 'ref'>) => (
   <FAQ
     withNewButtons
     {...props}

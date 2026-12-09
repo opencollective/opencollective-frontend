@@ -2,7 +2,7 @@ import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
 import type { GetActions } from '../../lib/actions/types';
-import type { Agreement } from '../../lib/graphql/types/v2/graphql';
+import type { Agreement, AgreementViewFieldsFragment } from '../../lib/graphql/types/v2/graphql';
 
 import { AccountHoverCard } from '../AccountHoverCard';
 import Avatar from '../Avatar';
@@ -27,7 +27,8 @@ const columns: ColumnDef<Agreement>[] = [
     meta: { className: 'w-40 sm:w-56' },
 
     cell: ({ cell }) => {
-      const account = cell.getValue() as Agreement['account'];
+      // The agreements are fetched with the AgreementViewFields fragment, which includes AccountHoverCardFields
+      const account = cell.getValue() as AgreementViewFieldsFragment['account'];
       return (
         <AccountHoverCard
           account={account}

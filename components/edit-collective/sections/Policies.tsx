@@ -356,7 +356,8 @@ const Policies = ({ collective }: PoliciesProps) => {
     validate(values: PoliciesFormValues) {
       const errors: Record<string, string> = {};
       const contributionPolicyText = stripHTML(values.contributionPolicy);
-      const expensePolicyText = stripHTML(values.expensePolicy);
+      // `sanitize-html` returns an empty string for an undefined policy
+      const expensePolicyText = stripHTML(values.expensePolicy!);
 
       if (contributionPolicyText.length > CONTRIBUTION_POLICY_MAX_LENGTH) {
         errors.contributionPolicy = formatMessage(valueMessages.contributionPolicyError, {
