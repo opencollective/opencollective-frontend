@@ -42,7 +42,10 @@ export const PaymentMethodTypeLabel = ({ type }: { type?: string | null }) => {
   };
   return (
     (type && LABELS[type]) ||
-    i18nPaymentMethodType(intl, type) || <FormattedMessage id="user.Unknown" defaultMessage="Unknown" />
+    // `undefined` is looked up as is, it is not the same as `null`
+    i18nPaymentMethodType(intl, type as string | null) || (
+      <FormattedMessage id="user.Unknown" defaultMessage="Unknown" />
+    )
   );
 };
 

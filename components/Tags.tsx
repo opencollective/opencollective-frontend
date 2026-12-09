@@ -33,7 +33,8 @@ const setTagsMutation = gql`
  */
 const TagsForAdmins = ({ expense, order, suggestedTags }: Pick<TagsProps, 'expense' | 'order' | 'suggestedTags'>) => {
   const [setTags, { loading }] = useMutation<SetTagsMutation, SetTagsMutationVariables>(setTagsMutation);
-  const tagList = expense?.tags || order?.tags;
+  // Tags are never null in practice, the API types them as nullable list items
+  const tagList = (expense?.tags || order?.tags) as string[] | null | undefined;
   const { toast } = useToast();
   const intl = useIntl();
 
@@ -54,14 +55,14 @@ const TagsForAdmins = ({ expense, order, suggestedTags }: Pick<TagsProps, 'expen
     return (
       <AutocompleteEditTags
         disabled={loading}
-        value={tagList}
+        value={tagList ?? undefined}
         query={expenseTagsQuery}
         variables={{ account: { slug: expense?.account?.slug } }}
         onChange={onChange}
       />
     );
   }
-  return <EditTags disabled={loading} value={tagList} suggestedTags={suggestedTags} onChange={onChange} />;
+  return <EditTags disabled={loading} value={tagList ?? undefined} suggestedTags={suggestedTags} onChange={onChange} />;
 };
 
 const Tag = styled(StyledTag).attrs({
@@ -101,7 +102,8 @@ const Tags = ({
   showUntagged = false,
 }: TagsProps) => {
   const intl = useIntl();
-  const tagList = expense?.tags || order?.tags;
+  // Tags are never null in practice, the API types them as nullable list items
+  const tagList = (expense?.tags || order?.tags) as string[] | null | undefined;
 
   const renderTag = ({ tag, label }: { tag: string; label?: React.ReactNode }) => {
     const extraTagProps = getTagProps?.(tag) || {};

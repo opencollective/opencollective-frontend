@@ -51,7 +51,10 @@ const getFileKind = (file: ViewerFile): 'csv' | 'pdf' | 'image' | 'other' => {
     return 'csv';
   } else if (contentType === 'application/pdf' || extension === 'pdf') {
     return 'pdf';
-  } else if (contentType?.startsWith('image/') || (!contentType && !NON_IMAGE_EXTENSIONS.includes(extension))) {
+  } else if (
+    contentType?.startsWith('image/') ||
+    (!contentType && !NON_IMAGE_EXTENSIONS.includes(extension as string))
+  ) {
     return 'image';
   } else {
     return 'other';
@@ -221,7 +224,8 @@ export default function FilesViewerModal({
   setOpenFileUrl,
 }: FilesViewerModalProps) {
   const intl = useIntl();
-  const initialIndex = openFileUrl ? files?.findIndex(f => f.url === openFileUrl) : 0;
+  // `undefined` only without files, in which case the index is never used
+  const initialIndex = (openFileUrl ? files?.findIndex(f => f.url === openFileUrl) : 0)!;
   const [selectedIndex, setSelectedIndex] = useState(initialIndex);
 
   React.useEffect(() => {
@@ -272,7 +276,7 @@ export default function FilesViewerModal({
     if (fileKind === 'csv') {
       content = <CSVPreview key={url} url={url} renderFallback={renderUnavailable} />;
     } else if (fileKind === 'pdf') {
-      content = <PDFViewer pdfUrl={url} contentWrapperRef={contentWrapperRef} />;
+      content = <PDFViewer pdfUrl={url} contentWrapperRef={contentWrapperRef as React.RefObject<HTMLDivElement>} />;
     } else if (fileKind === 'image' && failedImageUrl !== url) {
       content = (
         <img
@@ -352,7 +356,7 @@ export default function FilesViewerModal({
                 content={intl.formatMessage({ id: 'Download', defaultMessage: 'Download' })}
                 delayHide={0}
               >
-                <ButtonLink href={generateDownloadUrlForFileUrl(selectedItem?.url)} download target="_blank">
+                <ButtonLink href={generateDownloadUrlForFileUrl(selectedItem?.url as string)} download target="_blank">
                   <Download size={24} />
                 </ButtonLink>
               </StyledTooltip>

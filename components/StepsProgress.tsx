@@ -192,7 +192,7 @@ const PieProgressWrapper = styled.div`
 `;
 
 type PieProps = {
-  pieSize?: number;
+  pieSize: number;
   progress?: number;
 };
 
@@ -267,7 +267,7 @@ const getBubbleContent = (
   checked: boolean | undefined,
   disabled: boolean | undefined,
   focused: boolean | undefined,
-  loading: boolean | undefined,
+  loading: boolean | null | undefined,
 ) => {
   if (loading) {
     // `color` is not declared by `SpinnerProps` but is forwarded to the underlying icon at runtime
@@ -299,7 +299,7 @@ type Step = {
 type StepsProgressProps = {
   steps: Step[];
   disabledStepNames?: string[];
-  children?: (props: { step: Step; checked: boolean; focused: boolean }) => React.ReactNode;
+  children?: (props: { step: Step; checked: boolean | undefined; focused: boolean }) => React.ReactNode;
   focus?: Step | null;
   loadingStep?: Step | null;
   onStepSelect?: (step: Step) => void;

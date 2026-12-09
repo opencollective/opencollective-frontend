@@ -35,7 +35,8 @@ const getSettingsKeys = (messageId: string, accountId?: string | number | null) 
 };
 
 const getIsDismissedLocally = ({ globalKey, scopedKey }: { globalKey: string; scopedKey?: string }) => {
-  return getFromLocalStorage(globalKey) || getFromLocalStorage(scopedKey);
+  // Without a scoped key, this reads the (unset) "undefined" key
+  return getFromLocalStorage(globalKey) || getFromLocalStorage(scopedKey as string);
 };
 
 const getIsDismissedInSettings = (settings: unknown, globalKey: string, scopedKey?: string) => {
@@ -48,7 +49,7 @@ const getIsDismissedInSettings = (settings: unknown, globalKey: string, scopedKe
     return globalSetting;
   }
 
-  return get(settings, scopedKey, false);
+  return get(settings, scopedKey as string, false);
 };
 
 type DismissibleMessageProps = {

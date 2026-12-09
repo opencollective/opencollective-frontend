@@ -40,7 +40,7 @@ const SearchBar = ({ onSubmit, defaultValue, placeholder, ...props }: SearchBarP
       placeholder={placeholder || intl.formatMessage(messages.searchPlaceholder)}
       value={value}
       onChange={setValue}
-      onSubmit={event => {
+      onSubmit={(event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
         // The submitted form has an input named "q"
         const searchInput = event.currentTarget.elements.namedItem('q') as HTMLInputElement;

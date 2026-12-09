@@ -272,7 +272,7 @@ class SignInOrJoinFree extends React.Component<SignInOrJoinFreeProps, SignInOrJo
       this.setState({
         submitting: false,
         signupSessionId: response.sessionId,
-        email: data.email,
+        email: data.email!,
         name: data.name,
         newsletterOptIn: data.newsletterOptIn,
       });
@@ -287,8 +287,11 @@ class SignInOrJoinFree extends React.Component<SignInOrJoinFreeProps, SignInOrJo
   };
 
   showSignupError(error: { type?: string; message?: string } | string | null) {
+    // `null` disables the generic fallback, so that the error message is used
     const message =
-      (typeof error === 'string' ? error : formatErrorMessage(this.props.intl, error, null) || error?.message) ||
+      (typeof error === 'string'
+        ? error
+        : formatErrorMessage(this.props.intl, error, null as never) || error?.message) ||
       formatErrorMessage(this.props.intl, createError(ERROR.UNKNOWN));
     toast({ variant: 'error', message });
   }
@@ -309,7 +312,8 @@ class SignInOrJoinFree extends React.Component<SignInOrJoinFreeProps, SignInOrJo
 
   resendSignupCode = async () => {
     const { email, signupSessionId } = this.state;
-    const response = await resendOTP({ email, sessionId: signupSessionId });
+    // The code step is only displayed with a session
+    const response = await resendOTP({ email, sessionId: signupSessionId! });
     if (this.state.signupSessionId !== signupSessionId) {
       return; // The visitor went back and started another sign-up meanwhile
     } else if (response.success) {
@@ -336,7 +340,7 @@ class SignInOrJoinFree extends React.Component<SignInOrJoinFreeProps, SignInOrJo
 
     this.setState({ submitting: true });
     const { email, signupSessionId } = this.state;
-    const response = await verifyEmail({ email, otp, sessionId: signupSessionId });
+    const response = await verifyEmail({ email, otp, sessionId: signupSessionId! });
     if (!response.success) {
       if (response.error?.type === 'NOT_FOUND') {
         this.restartSignup();

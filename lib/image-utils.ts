@@ -70,11 +70,15 @@ function resizeImage(imageUrl: string, { width, height, query, baseUrl }: ImageO
   return `${getBaseImagesUrl() || baseUrl || ''}/proxy/images?src=${encodeURIComponent(imageUrl)}${queryurl}`;
 }
 
-function isValidImageUrl(src: string): boolean {
+function isValidImageUrl(src: string | null | undefined): src is string {
   return Boolean(src && (src.substr(0, 1) === '/' || src.substr(0, 4).toLowerCase() === 'http'));
 }
 
-export function imagePreview(src: string, defaultImage: string, options: ImageOptions = { width: 640 }): string | null {
+export function imagePreview(
+  src: string,
+  defaultImage: string | null | undefined,
+  options: ImageOptions = { width: 640 },
+): string | null {
   if (typeof options.width === 'string') {
     options.width = Number(options.width.replace(/rem/, '')) * 10;
   }

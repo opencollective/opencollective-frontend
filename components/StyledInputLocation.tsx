@@ -84,7 +84,7 @@ const StyledInputLocation = ({
             inputId={id}
             value={location?.country}
             autoDetect={autoDetectCountry}
-            onChange={country => {
+            onChange={(country: string) => {
               onChange({ ...(location || DEFAULT_LOCATION), country });
               if (setUseFallback) {
                 setUseFallback(false);

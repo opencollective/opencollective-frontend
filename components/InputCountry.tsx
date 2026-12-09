@@ -41,7 +41,8 @@ const InputCountry = (props: InputCountryProps) => {
         value: code,
         label: generateCountryLabel(code),
         country: countryNames.of(code),
-        keywords: [code, countryNames.of(code)],
+        // Every ISO country code has a display name
+        keywords: [code, countryNames.of(code)!],
       };
     });
     return orderBy(options, 'country');
@@ -62,7 +63,8 @@ const InputCountry = (props: InputCountryProps) => {
         defaultMessage: 'Please select your country',
         id: 'InputTypeCountry.placeholder',
       })}
-      value={props.value}
+      // `ComboSelect` forwards the value to a controlled select: `null` is kept as is
+      value={props.value as string | undefined}
       disabled={props.disabled}
       onChange={onChange}
       isSearchable

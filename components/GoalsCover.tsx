@@ -2,6 +2,7 @@ import React from 'react';
 import { debounce, get, maxBy, sortBy, truncate } from 'lodash-es';
 import type { IntlShape } from 'react-intl';
 import { defineMessages, FormattedMessage } from 'react-intl';
+import type { DefaultTheme } from 'styled-components';
 import styled, { css } from 'styled-components';
 import { v4 as uuid } from 'uuid';
 
@@ -12,10 +13,11 @@ import injectIntl from '@/lib/injectIntl';
 import Container from './Container';
 import { fadeIn } from './StyledKeyframes';
 
-const getProgressColor = theme => theme.colors.primary[600];
-const getEmptyProgressColor = theme => (theme.isDark ? theme.colors.black[300] : '#e2e2e2');
+const getProgressColor = (theme: DefaultTheme) => theme.colors.primary[600];
+const getEmptyProgressColor = (theme: DefaultTheme) => (theme.isDark ? theme.colors.black[300] : '#e2e2e2');
 /** Background of the goals area, also used behind labels to hide the lines below them */
-export const getGoalsCoverBackground = theme => (theme.isDark ? theme.colors.black[50] : 'rgb(245, 247, 250)');
+export const getGoalsCoverBackground = (theme: DefaultTheme) =>
+  theme.isDark ? theme.colors.black[50] : 'rgb(245, 247, 250)';
 const MAX_TITLE_LENGTH = 32;
 
 type Goal = {
@@ -45,7 +47,7 @@ const GoalContainer = styled.div<{ goal: Goal; index: number }>`
   color: ${props => props.theme.colors.black[700]};
   border-right: 1px solid
     ${props => (props.goal.isReached ? getProgressColor(props.theme) : getEmptyProgressColor(props.theme))};
-  width: ${props => `${props.goal.progress * 100}%`};
+  width: ${props => `${props.goal.progress! * 100}%`};
   z-index: ${props => (['balance', 'yearlyBudget'].includes(props.goal.slug) ? 310 : (20 - props.index) * 10)};
   transition: ${props =>
     !props.goal.animateProgress
@@ -238,7 +240,7 @@ class GoalsCover extends React.Component<GoalsCoverProps, GoalsCoverState> {
 
   getCurrentProgress = () => {
     const maxGoal = maxBy(get(this.props.collective, 'settings.goals', []), g => (g.title ? g.amount : 0));
-    return maxGoal ? this.getMaxCurrentAchievement() / maxGoal.amount : 1.0;
+    return maxGoal ? this.getMaxCurrentAchievement() / maxGoal.amount! : 1.0;
   };
 
   getInterpolation = () => {
@@ -246,7 +248,7 @@ class GoalsCover extends React.Component<GoalsCoverProps, GoalsCoverState> {
   };
 
   /** Returns a percentage (0.0-1.0) that represent X position */
-  getTranslatedPercentage(x) {
+  getTranslatedPercentage(x: number) {
     const interpolation = this.getInterpolation();
     if (interpolation === 'logarithm' || (interpolation === 'auto' && this.getCurrentProgress() <= 0.3)) {
       // See https://www.desmos.com/calculator/30pua5xx7q
@@ -272,7 +274,7 @@ class GoalsCover extends React.Component<GoalsCoverProps, GoalsCoverState> {
   /** Returns the main goals current progress, either max balance or annual budget */
   getMaxCurrentAchievement() {
     const { collective } = this.props;
-    return Math.max(get(collective, 'stats.balance'), get(collective, 'stats.yearlyBudget', 0));
+    return Math.max(get(collective, 'stats.balance')!, get(collective, 'stats.yearlyBudget', 0));
   }
 
   /**
@@ -298,7 +300,7 @@ class GoalsCover extends React.Component<GoalsCoverProps, GoalsCoverState> {
 
     // Add yearly and monthly budgets
     if (
-      get(collective, 'stats.yearlyBudget') > 0 &&
+      (get(collective, 'stats.yearlyBudget') ?? 0) > 0 &&
       get(collective, 'stats.yearlyBudget') !== get(collective, 'stats.balance')
     ) {
       if (hasMonthlyGoal) {
@@ -306,7 +308,7 @@ class GoalsCover extends React.Component<GoalsCoverProps, GoalsCoverState> {
           this.createGoal('monthlyBudget', {
             animateProgress: true,
             title: intl.formatMessage(this.messages['bar.monthlyBudget']),
-            amount: get(collective, 'stats.yearlyBudget') / 12,
+            amount: get(collective, 'stats.yearlyBudget')! / 12,
             precision: 0,
             position: 'below',
             isReached: true,
@@ -328,7 +330,7 @@ class GoalsCover extends React.Component<GoalsCoverProps, GoalsCoverState> {
 
     // Animate only the most advanced one
     if (goals.length === 2) {
-      if (goals[0].amount <= goals[1].amount) {
+      if (goals[0].amount! <= goals[1].amount!) {
         goals[0].animateProgress = false;
       } else {
         goals[1].animateProgress = false;
@@ -404,8 +406,8 @@ class GoalsCover extends React.Component<GoalsCoverProps, GoalsCoverState> {
     }
 
     // Get position and distance between the markers
-    const prevX = this.percentageToPx(availWidth, this.getTranslatedPercentage(prevGoal.amount / maxAmount));
-    const curX = this.percentageToPx(availWidth, this.getTranslatedPercentage(goal.amount / maxAmount));
+    const prevX = this.percentageToPx(availWidth, this.getTranslatedPercentage(prevGoal.amount! / maxAmount));
+    const curX = this.percentageToPx(availWidth, this.getTranslatedPercentage(goal.amount! / maxAmount));
     const prevWidth = this.getGoalLabelWidthInPx(prevGoal);
     // If goal is at the far left of the graphic, label will be moved to the right
     const xLabelOffset = prevX - prevWidth;
@@ -460,25 +462,25 @@ class GoalsCover extends React.Component<GoalsCoverProps, GoalsCoverState> {
     const initialGoals = this.getInitialGoals();
     const customGoals = this.getCustomGoals(maxCustomGoalsToShow);
     const goals = sortBy([...initialGoals, ...customGoals], 'amount');
-    const maxAmount = maxBy(goals, g => g.amount).amount;
+    const maxAmount = maxBy(goals, g => g.amount)!.amount!;
     const maxAchievedYet = this.getMaxCurrentAchievement();
 
     // Set goals positions
     for (let i = 0; i < goals.length; i++) {
       const isLastGoal = i === goals.length - 1;
       const goal = goals[i];
-      goal.progress = this.getTranslatedPercentage(goal.amount / maxAmount);
-      goal.isReached = goal.isReached || maxAchievedYet > goal.amount;
+      goal.progress = this.getTranslatedPercentage(goal.amount! / maxAmount);
+      goal.isReached = goal.isReached || maxAchievedYet > goal.amount!;
       goal.hidden = false;
 
       const prevGoals = goals.slice(0, i);
-      const overlapWithPrev = goal => this.overlapWithPrev(availWidth, maxAmount, prevGoals, goal);
+      const overlapWithPrev = (goal: Goal) => this.overlapWithPrev(availWidth, maxAmount, prevGoals, goal);
       const { prevGoal, overlap } = overlapWithPrev(goal);
 
       // -- Overlap 😱 --
       if (overlap > 0) {
         // 1st strategy: we change the level by 1
-        const newLevel = Number(!prevGoal.level);
+        const newLevel = Number(!prevGoal!.level);
         if (overlapWithPrev({ ...goal, level: newLevel }).overlap === 0) {
           goal.level = newLevel;
           if (goal.position === 'above') {
@@ -490,12 +492,13 @@ class GoalsCover extends React.Component<GoalsCoverProps, GoalsCoverState> {
           // Will not shift at less than 0% or more than 100%
           if (!isLastGoal) {
             goal.isOverlapping = true;
-            const newProgress = goal.progress + this.pxToPercentage(availWidth, overlap);
+            const newProgress = goal.progress! + this.pxToPercentage(availWidth, overlap);
             goal.progress = newProgress <= 1 ? newProgress : 1;
           } else {
-            prevGoal.isOverlapping = true;
-            const newProgress = prevGoal.progress - this.pxToPercentage(availWidth, overlap);
-            prevGoal.progress = newProgress >= 0 ? newProgress : 0;
+            // An overlap is only found with a previous goal
+            prevGoal!.isOverlapping = true;
+            const newProgress = prevGoal!.progress! - this.pxToPercentage(availWidth, overlap);
+            prevGoal!.progress = newProgress >= 0 ? newProgress : 0;
           }
         }
       }
@@ -517,7 +520,7 @@ class GoalsCover extends React.Component<GoalsCoverProps, GoalsCoverState> {
     return { goals, maxAmount, maxLevelAbove, hasCustomGoals: customGoals.length > 0 };
   }
 
-  getDivTitle(title: string, description: string) {
+  getDivTitle(title?: string, description?: string) {
     if (title && description) {
       return `${title}\n\n${description}`;
     } else {

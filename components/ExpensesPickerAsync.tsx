@@ -70,10 +70,11 @@ const getAccountInput = (account?: { id?: string | number; legacyId?: number; sl
   }
 };
 
-const formatOptionLabel = option => {
+const formatOptionLabel = (option: { value: PickerExpense }) => {
   return (
     <Flex alignItems="center">
-      <Avatar collective={option.value.fromAccount} size={24} />
+      {/* The query does not select `fromAccount`, so no account is passed (kept as is) */}
+      <Avatar collective={(option.value as { fromAccount?: undefined }).fromAccount} size={24} />
       <StyledTag ml={2} fontSize="11px">
         #{option.value.legacyId}
       </StyledTag>

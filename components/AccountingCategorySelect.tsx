@@ -72,6 +72,9 @@ export type AccountingCategorySelectProps = {
   selectFirstOptionIfSingle?: boolean;
 };
 
+// Options that hold a category (all but the "I don't know" one), keyed by the category id
+type OptionWithCategory = { key: string; value: AccountingCategory; searchText: string; label: React.ReactNode };
+
 type AccountingCategoryOption = {
   key: string | null;
   value: AccountingCategory | null;
@@ -198,7 +201,7 @@ const getOptions = (
   allowNone: boolean,
   valuesByRole: Expense['valuesByRole'],
   isHostAdmin: boolean,
-  account: Pick<Account, 'id'> & { parent?: Pick<Account, 'id'> },
+  account: (Pick<Account, 'id'> & { parent?: Pick<Account, 'id'> }) | undefined,
 ): AccountingCategoryOption[] => {
   const contributionCategories = ['CONTRIBUTION', 'ADDED_FUNDS'];
   const balanceSheetCategories = ['BALANCE_ACCOUNT', 'CLEARING_ACCOUNT'];
@@ -255,7 +258,7 @@ const getCleanInputData = (
   items: string;
   type: ExpenseType | undefined;
 } => {
-  const cleanStr = (str: string) => (!str ? '' : str.trim().toLocaleLowerCase());
+  const cleanStr = (str?: string) => (!str ? '' : str.trim().toLocaleLowerCase());
 
   return {
     type: get(expenseValues, 'type'),
@@ -274,9 +277,9 @@ const getCleanInputData = (
  * - Errors are ignored (the UI should not break if the prediction service is down)
  */
 const useExpenseCategoryPredictionService = (
-  enabled: boolean,
+  enabled: boolean | undefined,
   host: RequiredHostFields,
-  account: Pick<Account, 'slug'> & { parent?: Pick<Account, 'id'> },
+  account: (Pick<Account, 'slug'> & { parent?: Pick<Account, 'id'> }) | undefined,
   expenseValues?: AccountingCategorySelectProps['expenseValues'],
   isHostExpense?: boolean,
   includeHostOnly?: boolean,
@@ -295,7 +298,7 @@ const useExpenseCategoryPredictionService = (
       const hidePredictionsTimeout = setTimeout(() => setShowPreviousPredictions(false), 1000);
       throttledFetchPredictions({
         hostSlug: host.slug,
-        accountSlug: account.slug,
+        accountSlug: account!.slug, // `hasValidParams` implies `account`
         ...inputData,
         type: inputData.type,
         isHostExpense,
@@ -320,7 +323,7 @@ const useExpenseCategoryPredictionService = (
       get(host, 'accountingCategories.nodes') || get(host, 'expenseAccountingCategories.nodes') || [];
     const getHostCategoryFromCode = (code: string) => hostCategories.find(category => category.code === code);
     const mappedData = filteredData.map(prediction => getHostCategoryFromCode(prediction.code));
-    return mappedData.filter(Boolean);
+    return mappedData.filter((category): category is NonNullable<typeof category> => Boolean(category));
   }, [host, hasValidParams, data]);
 
   // Store previous predictions to keep showing them while loading
@@ -422,11 +425,16 @@ const AccountingCategorySelect = ({
 
   const suggestedOptions = React.useMemo(() => {
     if (suggestedCategoryIds?.length) {
-      return options.filter(option => suggestedCategoryIds.includes(option.value?.id));
+      return options.filter(
+        (option): option is OptionWithCategory => !!option.value && suggestedCategoryIds.includes(option.value.id),
+      );
     }
     return !predictions.length
       ? []
-      : options.filter(option => predictions.some(prediction => prediction.code === option.value?.code));
+      : options.filter(
+          (option): option is OptionWithCategory =>
+            !!option.value && predictions.some(prediction => prediction.code === option.value?.code),
+        );
   }, [options, predictions, suggestedCategoryIds]);
 
   const useSeparatePredictionsCommandGroup = Boolean(

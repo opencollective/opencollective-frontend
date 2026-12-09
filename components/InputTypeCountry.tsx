@@ -17,6 +17,7 @@ import { Span } from './Text';
 type CountryOption = {
   label?: React.ReactNode;
   value?: string;
+  country?: string;
 };
 
 type InputTypeCountryProps = {
@@ -105,7 +106,7 @@ class InputTypeCountry extends Component<InputTypeCountryProps> {
     );
   });
 
-  filterOptions(candidate, input) {
+  filterOptions(candidate: { data: CountryOption }, input: string) {
     if (input) {
       return (
         candidate.data.country?.toLowerCase()?.includes(input.toLowerCase()) ||
@@ -124,13 +125,14 @@ class InputTypeCountry extends Component<InputTypeCountryProps> {
       : { value: this.getSelectedOption(selectLocale, value) };
 
     return (
-      <StyledSelect
+      <StyledSelect<CountryOption>
         name={name}
         inputId={inputId}
         minWidth={150}
         options={this.getOptions(selectLocale)}
         filterOption={this.filterOptions}
-        onChange={({ value }) => onChange(value)}
+        // The select is not clearable and every option has a value
+        onChange={option => onChange(option!.value!)}
         {...valueProps}
         placeholder={<FormattedMessage id="InputTypeCountry.placeholder" defaultMessage="Please select your country" />}
         data-cy="country-select"

@@ -37,7 +37,8 @@ type DateTimeProps = {
 const DateTime = ({ value, dateStyle, timeStyle, omitTimeIfMidnight, timeZone, ...props }: DateTimeProps) => {
   const intl = useIntl();
   const [title, setTitle] = React.useState<string>();
-  const date = React.useMemo(() => getDateFromValue(value), [value]);
+  // A value is always given, an empty one crashes below
+  const date = React.useMemo(() => getDateFromValue(value)!, [value]);
 
   if (omitTimeIfMidnight && timeStyle) {
     timeStyle = date.getUTCHours() === 0 && date.getUTCMinutes() === 0 ? undefined : timeStyle;
@@ -51,7 +52,12 @@ const DateTime = ({ value, dateStyle, timeStyle, omitTimeIfMidnight, timeZone, .
       onMouseEnter={() => setTitle(generateDateTitle(intl, date))}
       suppressHydrationWarning
     >
-      <FormattedDate dateStyle={dateStyle || 'long'} timeStyle={timeStyle} value={date} timeZone={timeZone} />
+      <FormattedDate
+        dateStyle={dateStyle || 'long'}
+        timeStyle={timeStyle ?? undefined}
+        value={date}
+        timeZone={timeZone}
+      />
     </time>
   );
 };

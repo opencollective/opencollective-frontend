@@ -135,7 +135,7 @@ export default class StyledTextarea extends React.PureComponent<Props> {
 
   componentDidMount() {
     if (this.props.autoSize) {
-      this._adjustHeight(this.textareaRef.current);
+      this._adjustHeight(this.textareaRef.current!);
     }
   }
 

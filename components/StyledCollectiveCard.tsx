@@ -18,7 +18,7 @@ import StyledLink from './StyledLink';
 import StyledTag from './StyledTag';
 import { P, Span } from './Text';
 
-const MaskSVG = props => (
+const MaskSVG = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
     width="216"
@@ -116,14 +116,35 @@ const StyledBackgroundMask = styled(MaskSVG)`
   position: absolute;
 `;
 
-const getBackground = collective => {
+type CardCollective = React.ComponentProps<typeof LinkCollective>['collective'] &
+  React.ComponentProps<typeof AccountTrustBadge>['account'] & {
+    backgroundImageUrl?: string | null;
+    settings?: unknown;
+    isFrozen?: boolean | null;
+    website?: string | null;
+    location?: { country?: string | null } | null;
+    tags?: string[] | null;
+    host?: { id?: number | null } | null;
+    parent?: { backgroundImageUrl?: string | null } | null;
+    parentCollective?: { backgroundImageUrl?: string | null } | null;
+  };
+
+const getBackground = (collective: NonNullable<CardCollective>) => {
   const parent = collective.parentCollective || collective.parent;
   const backgroundImage = collective.backgroundImageUrl || parent?.backgroundImageUrl;
   const primaryColor = get(collective.settings, 'collectivePage.primaryColor', '#1776E1');
   return backgroundImage ? `url(${backgroundImage}) 0 0 / cover no-repeat, ${primaryColor}` : primaryColor;
 };
 
-const CollectiveContainer = ({ useLink, collective, children }) => {
+const CollectiveContainer = ({
+  useLink,
+  collective,
+  children,
+}: {
+  useLink: boolean;
+  collective: CardCollective;
+  children: React.ReactElement;
+}) => {
   if (useLink) {
     return (
       <LinkCollective className="max-w-[85%]" collective={collective}>
@@ -133,6 +154,18 @@ const CollectiveContainer = ({ useLink, collective, children }) => {
   } else {
     return children;
   }
+};
+
+type StyledCollectiveCardProps = Omit<React.ComponentProps<typeof StyledCard>, 'children'> & {
+  collective: NonNullable<CardCollective>;
+  tag?: React.ReactNode;
+  bodyHeight?: number | string;
+  children?: React.ReactNode;
+  borderRadius?: number | string;
+  showWebsite?: boolean;
+  useLink?: boolean;
+  bodyProps?: React.ComponentProps<typeof Container>;
+  childrenContainerProps?: React.ComponentProps<typeof Container>;
 };
 
 /**
@@ -147,7 +180,7 @@ const StyledCollectiveCard = ({
   showWebsite,
   useLink = true,
   ...props
-}) => {
+}: StyledCollectiveCardProps) => {
   const intl = useIntl();
   return (
     <StyledCard
@@ -183,7 +216,13 @@ const StyledCollectiveCard = ({
           <Container p={3}>
             <div className="mt-4 flex items-center gap-2">
               <CollectiveContainer useLink={useLink} collective={collective}>
-                <P fontSize="16px" fontWeight="bold" color="black.800" title={collective.name} truncateOverflow>
+                <P
+                  fontSize="16px"
+                  fontWeight="bold"
+                  color="black.800"
+                  title={collective.name ?? undefined}
+                  truncateOverflow
+                >
                   {collective.name}
                 </P>
               </CollectiveContainer>
@@ -214,7 +253,7 @@ const StyledCollectiveCard = ({
               ) : tag === undefined ? (
                 <StyledTag display="inline-block" variant="rounded-right">
                   <I18nCollectiveTags
-                    tags={getCollectiveMainTag(get(collective, 'host.id'), collective.tags, collective.type)}
+                    tags={getCollectiveMainTag(collective.host?.id, collective.tags, collective.type)}
                   />
                 </StyledTag>
               ) : (

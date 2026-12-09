@@ -109,7 +109,8 @@ const UploadedFilePreview = ({
 }: UploadedFilePreviewProps) => {
   let content;
   const fileExtension = getFileExtensionFromUrl(url);
-  const isText = ['csv', 'txt'].includes(fileExtension) || fileType === 'text/csv' || fileType === 'text/plain';
+  const isText =
+    ['csv', 'txt'].includes(fileExtension as string) || fileType === 'text/csv' || fileType === 'text/plain';
   const isPdf = fileExtension === 'pdf' || fileType === 'application/pdf';
 
   if (isLoading) {
@@ -169,7 +170,7 @@ const UploadedFilePreview = ({
 
   return (
     <MainContainer color="black.700" {...props} maxWidth={size} {...getContainerAttributes()}>
-      <CardContainer size={size} maxHeight={maxHeight} title={fileName} border={border}>
+      <CardContainer size={size} maxHeight={maxHeight} title={fileName ?? undefined} border={border}>
         {content}
       </CardContainer>
       {showFileName && (

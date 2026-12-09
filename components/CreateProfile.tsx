@@ -307,7 +307,7 @@ const CreateProfile = ({
                 {inputProps => (
                   <StyledInput
                     {...inputProps}
-                    {...getFieldProps(inputProps.name)}
+                    {...getFieldProps(inputProps.name!)} // `name` falls back to `htmlFor`, always set here
                     value={name}
                     placeholder="e.g., John Doe"
                   />
@@ -327,7 +327,7 @@ const CreateProfile = ({
                 {inputProps => (
                   <StyledInput
                     {...inputProps}
-                    {...getFieldProps(inputProps.name)}
+                    {...getFieldProps(inputProps.name!)} // `name` falls back to `htmlFor`, always set here
                     type="email"
                     placeholder="e.g., yourname@yourhost.com"
                     value={email}

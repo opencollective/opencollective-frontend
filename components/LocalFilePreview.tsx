@@ -8,7 +8,7 @@ import StyledLink from './StyledLink';
 
 type LocalFilePreviewProps = {
   file: File;
-  size: number;
+  size?: number;
   alignItems?: 'flex-start' | 'center';
 };
 

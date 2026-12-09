@@ -69,14 +69,16 @@ const ordersSearchQuery = gql`
 
 type OrderNode = NonNullable<NonNullable<OrdersPickerSearchQuery['orders']['nodes']>[number]>;
 
-const getOptionsFromOrders = (orders?: OrderNode[] | null) => {
+const getOptionsFromOrders = (orders?: ReadonlyArray<OrderNode | null> | null) => {
   if (!orders?.length) {
     return [];
   } else {
-    return orders.map((order: OrderNode) => ({
-      value: order,
-      label: `#${order.legacyId} - ${order.description}`,
-    }));
+    return orders
+      .filter((order): order is OrderNode => Boolean(order))
+      .map(order => ({
+        value: order,
+        label: `#${order.legacyId} - ${order.description}`,
+      }));
   }
 };
 

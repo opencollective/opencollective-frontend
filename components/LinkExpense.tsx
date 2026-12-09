@@ -35,7 +35,8 @@ const LinkExpense = ({ collective, expense, onClick, className, ...props }: Link
     ? {
         onClick: (e: React.MouseEvent<HTMLAnchorElement>) => {
           e.preventDefault();
-          onClick(expenseId);
+          // An expense has a `legacyId` or an `id`
+          onClick(expenseId!);
         },
       }
     : {};

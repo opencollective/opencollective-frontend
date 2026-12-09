@@ -20,7 +20,7 @@ type LinkProps = {
   tabIndex?: number;
   href?: string | NextLinkProps['href'];
   target?: string;
-  animate?: unknown;
+  animate?: React.ComponentProps<typeof Scrollchor>['animate'];
   className?: string;
   title?: string;
   onClick?: React.MouseEventHandler<HTMLAnchorElement>;
