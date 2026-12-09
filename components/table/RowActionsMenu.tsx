@@ -1,4 +1,5 @@
 import React from 'react';
+import type { RowData } from '@tanstack/react-table';
 import { MoreHorizontal, PanelRightOpen } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
@@ -60,13 +61,17 @@ export function DropdownActionItem({ action }: { action: Action }) {
 
   return item;
 }
-interface RowActionsMenuProps<TData> {
+interface RowActionsMenuProps<TData extends RowData> {
   table: Table<TData>;
   row: Row<TData>;
   actionsMenuTriggerRef: React.MutableRefObject<HTMLButtonElement>;
 }
 
-export function RowActionsMenu<TData>({ row, actionsMenuTriggerRef, table }: RowActionsMenuProps<TData>) {
+export function RowActionsMenu<TData extends RowData>({
+  row,
+  actionsMenuTriggerRef,
+  table,
+}: RowActionsMenuProps<TData>) {
   const { LoggedInUser } = useLoggedInUser();
   const hasQuickActionsPreviewEnabled = LoggedInUser?.hasPreviewFeatureEnabled(
     PREVIEW_FEATURE_KEYS.TABLE_QUICK_ACTIONS,

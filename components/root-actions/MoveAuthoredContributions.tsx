@@ -1,11 +1,18 @@
 import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
+import type { IntlShape } from 'react-intl';
 import { useIntl } from 'react-intl';
 
 import { isIndividualAccount } from '../../lib/collective';
 import { formatCurrency } from '../../lib/currency-utils';
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  AuthoredOrdersRootQuery,
+  AuthoredOrdersRootQueryVariables,
+  MoveAuthoredContributionsMutation,
+  MoveAuthoredContributionsMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
 
 import Avatar from '../Avatar';
 import { FLAG_COLLECTIVE_PICKER_COLLECTIVE } from '../CollectivePicker';
@@ -25,6 +32,8 @@ import StyledSelect from '../StyledSelect';
 import StyledTag from '../StyledTag';
 import { Label, P, Span } from '../Text';
 import { useToast } from '../ui/useToast';
+
+import type { PickerAccount, PickerOption } from './types';
 
 const moveOrdersFieldsFragment = gql`
   fragment MoveOrdersFields on Order {
@@ -80,34 +89,33 @@ const moveAuthoredContributionsMutation = gql`
   ${moveOrdersFieldsFragment}
 `;
 
+type OrderNode = NonNullable<NonNullable<AuthoredOrdersRootQuery['orders']['nodes']>[number]>;
+
 type OrderOption = {
-  value: {
-    id?: number | string;
-    legacyId?: number;
-    description?: string;
-    createdAt?: string;
-    amount?: { valueInCents?: number; currency?: string };
-    fromAccount?: Record<string, unknown>;
-    toAccount?: { slug?: string };
-  };
+  value: OrderNode;
+  label?: string;
 };
 
-const getOrdersOptionsFromData = (intl, data): OrderOption[] => {
+/** The profile the contributions are moved to: either an account, or the incognito profile of the current account */
+type NewFromAccount = PickerAccount & { useIncognitoProfile?: boolean };
+
+const getOrdersOptionsFromData = (intl: IntlShape, data: AuthoredOrdersRootQuery | undefined): OrderOption[] => {
   if (!data?.orders) {
     return [];
   }
 
-  return data.orders.nodes.map(order => {
+  // The API doesn't return null orders in this list
+  return (data.orders.nodes as OrderNode[]).map(order => {
     const date = intl.formatDate(order.createdAt);
-    const amount = formatCurrency(order.amount.valueInCents, order.amount.currency, { locale: intl.locale });
+    const amount = formatCurrency(order.amount.valueInCents, order.amount.currency!, { locale: intl.locale });
     return {
       value: order,
-      label: `${date} - ${amount} contribution to @${order.toAccount.slug} (#${order.legacyId})`,
+      label: `${date} - ${amount} contribution to @${order.toAccount!.slug} (#${order.legacyId})`,
     };
   });
 };
 
-const getCallToAction = (selectedOrdersOptions, newFromAccount) => {
+const getCallToAction = (selectedOrdersOptions: ReadonlyArray<OrderOption>, newFromAccount: NewFromAccount | null) => {
   if (newFromAccount?.isIncognito) {
     return `Mark ${selectedOrdersOptions.length} contributions as incognito`;
   } else {
@@ -116,7 +124,7 @@ const getCallToAction = (selectedOrdersOptions, newFromAccount) => {
   }
 };
 
-const getToAccountCustomOptions = fromAccount => {
+const getToAccountCustomOptions = (fromAccount: PickerAccount | null) => {
   if (!fromAccount) {
     return [];
   }
@@ -139,27 +147,30 @@ const getToAccountCustomOptions = fromAccount => {
   ];
 };
 
-const formatOrderOption = (option, intl) => {
+const formatOrderOption = (option: OrderOption, intl: IntlShape) => {
   const order = option.value;
   return (
-    <Flex alignItems="center" title={order.description}>
+    <Flex alignItems="center" title={order.description ?? undefined}>
       <Avatar collective={order.fromAccount} size={24} />
       <StyledTag fontSize="10px" mx={2} minWidth={75}>
         {intl.formatDate(order.createdAt)}
       </StyledTag>
       <Span fontSize="13px">
-        {formatCurrency(order.amount.valueInCents, order.amount.currency, { locale: intl.locale })} contribution to @
-        {order.toAccount.slug} (#{order.legacyId})
+        {formatCurrency(order.amount.valueInCents, order.amount.currency!, { locale: intl.locale })} contribution to @
+        {order.toAccount!.slug} (#{order.legacyId})
       </Span>
     </Flex>
   );
 };
 
-const getOrdersQueryOptions = selectedProfile => {
+const getOrdersQueryOptions = (selectedProfile: PickerAccount | null) => {
   return {
     skip: !selectedProfile,
 
-    variables: selectedProfile ? { account: { legacyId: selectedProfile.id } } : null,
+    // Picker ids are numeric legacy ids. The query is skipped (with null variables) until a profile is selected
+    variables: (selectedProfile
+      ? { account: { legacyId: selectedProfile.id as number } }
+      : null) as AuthoredOrdersRootQueryVariables,
     fetchPolicy: 'network-only' as const,
   };
 };
@@ -168,8 +179,8 @@ const MoveAuthoredContributions = () => {
   // Local state and hooks
   const intl = useIntl();
   const { toast } = useToast();
-  const [fromAccount, setFromAccount] = React.useState(null);
-  const [newFromAccount, setNewFromAccount] = React.useState(null);
+  const [fromAccount, setFromAccount] = React.useState<PickerAccount | null>(null);
+  const [newFromAccount, setNewFromAccount] = React.useState<NewFromAccount | null>(null);
   const [hasConfirmationModal, setHasConfirmationModal] = React.useState(false);
   const [hasConfirmed, setHasConfirmed] = React.useState(false);
   const [selectedOrdersOptions, setSelectedOrderOptions] = React.useState<ReadonlyArray<OrderOption>>([]);
@@ -179,24 +190,27 @@ const MoveAuthoredContributions = () => {
   const hasConfirmCheckbox = !newFromAccount?.useIncognitoProfile;
 
   // GraphQL
-  const { data, loading, error: ordersQueryError } = useQuery(ordersQuery, getOrdersQueryOptions(fromAccount));
+  const {
+    data,
+    loading,
+    error: ordersQueryError,
+  } = useQuery<AuthoredOrdersRootQuery, AuthoredOrdersRootQueryVariables>(
+    ordersQuery,
+    getOrdersQueryOptions(fromAccount),
+  );
   const allOptions = React.useMemo(() => getOrdersOptionsFromData(intl, data), [intl, data]);
-  const [submitMoveContributions] = useMutation(moveAuthoredContributionsMutation);
+  const [submitMoveContributions] = useMutation<
+    MoveAuthoredContributionsMutation,
+    MoveAuthoredContributionsMutationVariables
+  >(moveAuthoredContributionsMutation);
   const moveContributions = async () => {
     try {
       // Prepare variables
       const ordersInputs = selectedOrdersOptions.map(({ value }) => ({ id: value.id }));
-      const mutationVariables: {
-        orders: Array<{ id?: number | string }>;
-        fromAccount?: { legacyId?: number };
-        makeIncognito?: boolean;
-      } = { orders: ordersInputs };
-      if (newFromAccount.useIncognitoProfile) {
-        mutationVariables.fromAccount = { legacyId: fromAccount.id };
-        mutationVariables.makeIncognito = true;
-      } else {
-        mutationVariables.fromAccount = { legacyId: newFromAccount.id };
-      }
+      // The button is disabled until both accounts are selected. Picker ids are numeric legacy ids
+      const mutationVariables: MoveAuthoredContributionsMutationVariables = newFromAccount!.useIncognitoProfile
+        ? { orders: ordersInputs, fromAccount: { legacyId: fromAccount!.id as number }, makeIncognito: true }
+        : { orders: ordersInputs, fromAccount: { legacyId: newFromAccount!.id as number } };
 
       // Submit
       await submitMoveContributions({ variables: mutationVariables });
@@ -227,7 +241,7 @@ const MoveAuthoredContributions = () => {
             includeAllVendors
             collective={fromAccount}
             isClearable
-            onChange={option => {
+            onChange={(option: PickerOption | null) => {
               setFromAccount(option?.value || null);
               setSelectedOrderOptions([]);
               setNewFromAccount(null);
@@ -273,7 +287,7 @@ const MoveAuthoredContributions = () => {
             collective={newFromAccount}
             includeAllVendors
             isClearable
-            onChange={option => setNewFromAccount(option?.value || null)}
+            onChange={(option: PickerOption | null) => setNewFromAccount(option?.value || null)}
             disabled={!fromAccount}
             customOptions={toAccountCustomOptions}
             skipGuests={false}
@@ -311,7 +325,7 @@ const MoveAuthoredContributions = () => {
             {selectedOrdersOptions.map((option, index) => (
               <Container
                 key={option.value.id}
-                title={option.value.description}
+                title={option.value.description ?? undefined}
                 borderTop={!index ? undefined : '1px solid lightgrey'}
                 p={2}
               >

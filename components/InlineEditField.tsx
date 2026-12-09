@@ -50,7 +50,7 @@ const messages = defineMessages({
   },
 });
 
-type InlineEditFieldRenderProps = {
+export type InlineEditFieldRenderProps = {
   value?: React.ReactNode;
   isEditing: boolean;
   maxLength?: number;

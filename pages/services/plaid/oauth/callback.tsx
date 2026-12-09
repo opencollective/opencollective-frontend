@@ -31,7 +31,7 @@ const getWindowData = () => {
     return {};
   } else {
     try {
-      const plaidToken = JSON.parse(getFromLocalStorage(LOCAL_STORAGE_KEYS.PLAID_LINK_TOKEN));
+      const plaidToken = JSON.parse(getFromLocalStorage(LOCAL_STORAGE_KEYS.PLAID_LINK_TOKEN)!);
       return {
         receivedRedirectUri: window.location.href,
         accessToken: plaidToken.token,
@@ -78,7 +78,7 @@ const PlaidOAuthCallbackPage = () => {
               publicToken,
               linkToken: windowData.accessToken,
               host: { id: windowData.hostId },
-              sourceName: metadata.institution.name,
+              sourceName: metadata.institution!.name,
               name: metadata.accounts.map(a => a.name).join(', '),
             },
           });

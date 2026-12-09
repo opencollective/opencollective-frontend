@@ -4,7 +4,7 @@ import logger from './logger.ts';
 
 let redisClient: ReturnType<typeof createClient> | null;
 
-async function createRedisClient(): Promise<ReturnType<typeof createClient> | null> {
+async function createRedisClient(): Promise<ReturnType<typeof createClient> | null | undefined> {
   if (!redisClient) {
     const url = process.env.REDIS_URL;
     if (!url) {
@@ -12,7 +12,7 @@ async function createRedisClient(): Promise<ReturnType<typeof createClient> | nu
     }
 
     const redisOptions: RedisClientOptions = { url };
-    if (redisOptions.url.includes('rediss://')) {
+    if (url.includes('rediss://')) {
       redisOptions.socket = { tls: true, rejectUnauthorized: false };
     }
 

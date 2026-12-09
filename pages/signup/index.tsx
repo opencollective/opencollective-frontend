@@ -212,7 +212,7 @@ export default function SignupPage(props: { query?: ParsedUrlQuery }) {
           ) : (
             <React.Fragment>
               {[SignupSteps.EMAIL_INPUT, SignupSteps.VERIFY_OTP].includes(step) && (
-                <EmailVerificationSteps step={step} nextStep={nextStep} nextActionFlow={nextActionFlow} />
+                <EmailVerificationSteps step={step} nextStep={nextStep} nextActionFlow={nextActionFlow ?? undefined} />
               )}
               {step === SignupSteps.COMPLETE_PROFILE && <CompleteProfileSteps step={step} nextStep={nextStep} />}
               {step === SignupSteps.CREATE_ORG && (

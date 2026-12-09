@@ -161,10 +161,10 @@ export default function UpdatePage(props: InferGetServerSidePropsType<typeof get
         const newValues: Partial<UpdatePageQuery> = {};
 
         newValues.update = {
-          ...prev.update,
+          ...prev.update!,
           comments: {
-            ...fetchMoreResult.update.comments,
-            nodes: [...prev.update.comments.nodes, ...fetchMoreResult.update.comments.nodes],
+            ...fetchMoreResult.update!.comments,
+            nodes: [...prev.update!.comments!.nodes!, ...fetchMoreResult.update!.comments!.nodes!],
           },
         };
 
@@ -183,7 +183,7 @@ export default function UpdatePage(props: InferGetServerSidePropsType<typeof get
     <Page
       collective={account}
       title={update.title}
-      description={stripHTML(update.summary)}
+      description={stripHTML(update.summary!)}
       canonicalURL={`${getCollectivePageCanonicalURL(account)}/updates/${updateSlug}`}
       metaTitle={`${update.title} - ${account.name}`}
       noRobots={!shouldIndexAccountOnSearchEngines(account)}

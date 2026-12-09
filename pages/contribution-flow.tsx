@@ -87,7 +87,11 @@ class NewContributionFlowPage extends React.Component<{
   }
 
   loadExternalScripts() {
-    const supportedPaymentMethods = get(this.props.data, 'account.host.supportedPaymentMethods', []);
+    const supportedPaymentMethods: Array<PaymentMethodLegacyType | null> = get(
+      this.props.data,
+      'account.host.supportedPaymentMethods',
+      [],
+    );
     if (supportedPaymentMethods.includes(PaymentMethodLegacyType.CREDIT_CARD)) {
       this.props.loadStripe();
     }
@@ -122,7 +126,7 @@ class NewContributionFlowPage extends React.Component<{
       return (
         <ContributionFlowContainer
           collective={account}
-          host={'host' in account ? account.host : undefined}
+          host={'host' in account! ? account.host : undefined}
           tier={tier}
           contributorProfiles={me?.contributorProfiles || []}
           error={error}
