@@ -26,7 +26,7 @@ type OnboardingContentBoxProps = {
   slug?: string;
   step: number;
   collective: { id: number; name?: string };
-  memberInvitations?: Array<{
+  memberInvitations: Array<{
     role?: string;
     memberAccount: { id: number; name?: string; imageUrl?: string; slug?: string };
   }>;
@@ -34,14 +34,14 @@ type OnboardingContentBoxProps = {
     collective: OnboardingAdmin['member'];
     memberOf: Array<{ id: number; role?: string; collective: { id: number } }>;
   };
-  updateAdmins?: (admins: OnboardingAdmin[]) => void;
+  updateAdmins: (admins: OnboardingAdmin[]) => void;
   /** @ignore from injectIntl */
-  intl?: IntlShape;
-  values?: { socialLinks?: SocialLink[] };
+  intl: IntlShape;
+  values: { socialLinks?: SocialLink[] };
   errors?: { socialLinks?: string };
-  touched?: { socialLinks?: boolean };
-  setFieldValue?: (field: string, value: unknown) => void;
-  setFieldTouched?: (field: string, isTouched?: boolean) => void;
+  touched: { socialLinks?: boolean };
+  setFieldValue: (field: string, value: unknown) => void;
+  setFieldTouched: (field: string, isTouched?: boolean) => void;
 };
 
 type OnboardingContentBoxState = {
@@ -159,7 +159,7 @@ class OnboardingContentBox extends React.Component<OnboardingContentBoxProps, On
                 types={['USER']}
                 data-cy="admin-picker"
                 menuPortalTarget={null}
-                onChange={option => {
+                onChange={(option: { value: OnboardingAdmin['member'] }) => {
                   // only assign admins if they are not in the list already
                   const duplicates = admins.filter(admin => admin.member.id === option.value.id);
                   this.setState(

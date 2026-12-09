@@ -88,7 +88,7 @@ export const CustomPaymentMethodsList = ({
                 <CardHeader className="flex items-center justify-between">
                   <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                     {(() => {
-                      const IconComponent = getManualPaymentProviderIconComponent(provider);
+                      const IconComponent = getManualPaymentProviderIconComponent(provider)!; // Never null: there is a fallback icon
                       return <IconComponent className="h-5 w-5" />;
                     })()}
                     {provider.name}

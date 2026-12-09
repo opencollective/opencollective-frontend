@@ -74,7 +74,10 @@ export default function TwoFactorAuthenticationModal() {
     setTwoFactorCode('');
     try {
       const authenticationResponse = await simplewebauthn.startAuthentication({
-        optionsJSON: prompt.authenticationOptions.webauthn,
+        // The server sends the WebAuthn request options
+        optionsJSON: prompt.authenticationOptions!.webauthn as Parameters<
+          typeof simplewebauthn.startAuthentication
+        >[0]['optionsJSON'],
       });
       const base64AuthenticationResponse = Buffer.from(JSON.stringify(authenticationResponse), 'utf8').toString(
         'base64',
@@ -107,11 +110,11 @@ export default function TwoFactorAuthenticationModal() {
     setSelectedMethod(null);
 
     if (selectedMethod !== 'recovery_code') {
-      setLocalStorage(LOCAL_STORAGE_KEYS.PREFERRED_TWO_FACTOR_METHOD, selectedMethod);
+      setLocalStorage(LOCAL_STORAGE_KEYS.PREFERRED_TWO_FACTOR_METHOD, selectedMethod as string | null);
     }
 
     prompt.resolveAuth({
-      type: selectedMethod,
+      type: selectedMethod as string,
       code,
     });
 
@@ -266,7 +269,7 @@ function AuthenticatorOption(props: {
   );
 }
 
-function RecoveryCodeOptions(props: { value: string; onChange: (string) => void; disabled: boolean }) {
+function RecoveryCodeOptions(props: { value: string; onChange: (value: string) => void; disabled: boolean }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-balance text-muted-foreground">

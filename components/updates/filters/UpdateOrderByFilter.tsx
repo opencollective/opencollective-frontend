@@ -33,7 +33,7 @@ type UpdateOrderByFilterProps = {
 
 const UpdateOrderByFilter = ({ value, onChange, ...props }: UpdateOrderByFilterProps) => {
   const intl = useIntl();
-  const getOption = value => ({ label: intl.formatMessage(labels[value]), value });
+  const getOption = (value: keyof typeof labels) => ({ label: intl.formatMessage(labels[value]), value });
   const options = [getOption('most-recent'), getOption('oldest')];
 
   return (
@@ -43,8 +43,8 @@ const UpdateOrderByFilter = ({ value, onChange, ...props }: UpdateOrderByFilterP
       </FilterLabel>
       <StyledSelectFilter
         inputId="update-filter-sort-by"
-        value={labels[value] ? getOption(value) : options[0]}
-        onChange={({ value }) => onChange(value)}
+        value={labels[value as keyof typeof labels] ? getOption(value as keyof typeof labels) : options[0]}
+        onChange={option => onChange(option!.value)}
         options={options}
         {...props}
       />
