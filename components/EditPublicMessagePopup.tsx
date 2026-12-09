@@ -165,7 +165,7 @@ function EditPublicMessagePopup({
       {(submitMessage, { loading, error }) => (
         <Popper
           referenceElement={cardRef.current ?? undefined}
-          placement={width < 780 ? 'bottom' : 'right'}
+          placement={width !== undefined && width < 780 ? 'bottom' : 'right'}
           modifiers={REACT_POPPER_MODIFIERS}
         >
           {({ ref, style, placement, arrowProps }) => (

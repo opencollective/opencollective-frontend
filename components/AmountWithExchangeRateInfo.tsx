@@ -23,7 +23,7 @@ type AmountWithExchangeRateInfoProps = {
     value?: number | null;
     valueInCents?: number | null;
   };
-  amountClassName?: string;
+  amountClassName?: string | null;
   showCurrencyCode?: boolean;
   invertIconPosition?: boolean;
   warning?: React.ReactNode;
@@ -130,10 +130,10 @@ const AmountWithExchangeRateInfo = ({
       <Flex flexWrap="nowrap" alignItems="center" flexDirection={invertIconPosition ? 'row-reverse' : 'row'} gap="4px">
         <div className={cn('flex flex-row gap-1 whitespace-nowrap', amountWrapperClassName)}>
           <FormattedMoneyAmount
-            amount={valueInCents ?? Math.round(value * 100)}
+            amount={valueInCents ?? Math.round(value! * 100)}
             currency={currency}
             precision={2}
-            amountClassName={amountClassName || null}
+            amountClassName={amountClassName || undefined}
             showCurrencyCode={showCurrencyCode}
             isApproximate={exchangeRate?.isApproximate}
             currencyCodeClassName={currencyCodeClassName}

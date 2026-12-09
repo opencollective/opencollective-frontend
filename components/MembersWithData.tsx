@@ -293,27 +293,25 @@ const addMembersData = graphql<OwnProps, BannerMembersQuery, BannerMembersQueryV
   props: ({ data }) => ({
     data,
     fetchMore: () => {
-      return data.fetchMore({
+      // The "load more" button is only rendered once the data is loaded
+      return data!.fetchMore({
         variables: {
-          // The "load more" button is only rendered once the members nodes are loaded
-          offset: data.account!.members.nodes!.length,
+          offset: data!.account!.members.nodes!.length,
           limit: MEMBERS_PER_PAGE,
         },
         updateQuery: (previousResult, { fetchMoreResult }) => {
           if (!fetchMoreResult?.account) {
             return previousResult;
           }
+          const previousAccount = previousResult.account!;
           return {
             ...previousResult,
             account: {
-              ...previousResult.account,
+              ...previousAccount,
               members: {
-                ...previousResult.account.members,
+                ...previousAccount.members,
                 totalCount: fetchMoreResult.account.members.totalCount,
-                nodes: [
-                  ...(previousResult.account.members.nodes ?? []),
-                  ...(fetchMoreResult.account.members.nodes ?? []),
-                ],
+                nodes: [...(previousAccount.members.nodes ?? []), ...(fetchMoreResult.account.members.nodes ?? [])],
               },
             },
           };

@@ -110,7 +110,7 @@ const TopBarMobileMenu = ({ closeMenu }: { closeMenu: () => void }) => {
                     </CollapsibleContent>
                   </Collapsible>
                 ) : (
-                  <Link href={menuItem.href} onClick={closeMenu}>
+                  <Link href={menuItem.href!} onClick={closeMenu}>
                     <FormattedMessage {...menuItem.label} />
                   </Link>
                 )}

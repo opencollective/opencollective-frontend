@@ -154,7 +154,7 @@ const Captcha = React.forwardRef<HCaptcha, CaptchaProps>(
     } else if (provider === PROVIDERS.TURNSTILE) {
       captcha = (
         <Turnstile
-          sitekey={TURNSTILE_SITE_KEY}
+          sitekey={TURNSTILE_SITE_KEY!} // Required when the Turnstile provider is used
           onVerify={token => handleVerify({ provider, token })}
           onError={handleTurnstileError}
           appearance="execute"

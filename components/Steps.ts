@@ -31,9 +31,9 @@ type StepsProps = {
   /** A function that gets passed everything needed to show the current step */
   children: (props: {
     currentStep: BuiltStep;
-    prevStep: BuiltStep;
-    nextStep: BuiltStep;
-    lastValidStep: BuiltStep;
+    prevStep: BuiltStep | null;
+    nextStep: BuiltStep | null;
+    lastValidStep: BuiltStep | null;
     isValidating: boolean;
     lastVisitedStep: BuiltStep;
     steps: BuiltStep[];
@@ -89,10 +89,11 @@ export default class Steps extends React.Component<StepsProps, StepsState> {
     }
   };
 
-  onInvalidStep = (step: BuiltStep, lastValidStep: BuiltStep) => {
+  onInvalidStep = (step: BuiltStep | null, lastValidStep: BuiltStep | null) => {
     const firstStep = this.getStepByIndex(0);
     const targetStep = lastValidStep ? this.getStepByIndex(lastValidStep.index + 1) : firstStep;
-    return this.goToStep(targetStep, { ignoreValidation: true });
+    // `goToStep` reads `step.index`: a missing step is not expected here
+    return this.goToStep(targetStep!, { ignoreValidation: true });
   };
 
   markStepAsVisited = (step: Step) => {
@@ -124,7 +125,7 @@ export default class Steps extends React.Component<StepsProps, StepsState> {
     return this.buildStep(steps[lastValidStepIdx], lastValidStepIdx);
   }
 
-  getLastVisitedStep(lastVisitedStep: BuiltStep) {
+  getLastVisitedStep(lastVisitedStep: BuiltStep | null) {
     const lastVisitedStepIdx = findLastIndex(
       this.props.steps,
       s => this.state.visited.has(s.name),
@@ -135,23 +136,24 @@ export default class Steps extends React.Component<StepsProps, StepsState> {
     return this.buildStep(this.props.steps[returnedStepIdx], returnedStepIdx);
   }
 
-  getStepByIndex(stepIdx: number): BuiltStep {
+  getStepByIndex(stepIdx: number): BuiltStep | null {
     return stepIdx === -1 || stepIdx >= this.props.steps.length
       ? null
       : this.buildStep(this.props.steps[stepIdx], stepIdx);
   }
 
-  getStepByName(stepName: string): BuiltStep {
+  getStepByName(stepName: string): BuiltStep | null {
     return this.getStepByIndex(this.props.steps.findIndex(s => s.name === stepName));
   }
 
-  validateCurrentStep = async (action: string = null) => {
+  validateCurrentStep = async (action: string | null = null) => {
     const currentStep = this.getStepByName(this.props.currentStepName);
     if (!currentStep) {
       return false;
     } else if (currentStep.validate) {
       this.setState({ isValidating: true });
-      const result = await currentStep.validate(action);
+      // `null` (no action) is forwarded as is
+      const result = await currentStep.validate(action as string | undefined);
       this.setState({ isValidating: false });
       if (!result) {
         return false;
@@ -167,7 +169,8 @@ export default class Steps extends React.Component<StepsProps, StepsState> {
 
   /** Go to the next step. Will be blocked if current step is not validated. */
   goNext = async () => {
-    const currentStep = this.getStepByName(this.props.currentStepName);
+    // The current step always exists when the buttons are displayed
+    const currentStep = this.getStepByName(this.props.currentStepName)!;
     if (currentStep.index === this.props.steps.length - 1) {
       if (await this.validateCurrentStep()) {
         return this.props.onComplete();
@@ -198,14 +201,15 @@ export default class Steps extends React.Component<StepsProps, StepsState> {
   goToStep = async (step: AnyStep, opts: { ignoreValidation?: boolean; action?: string } = {}) => {
     const currentStep = this.getStepByName(this.props.currentStepName);
     let ignoreValidation = opts.ignoreValidation;
-    if (step.index < currentStep?.index) {
+    // Raw steps have no index: `undefined` is never lower than another index
+    if ((step.index as number) < (currentStep?.index as number)) {
       opts.action = 'prev';
 
       if (!ignoreValidation) {
         // Ignore validation when going back if it's a new step
         const lastValidStep = this.getLastCompletedStep();
         const lastVisitedStep = this.getLastVisitedStep(lastValidStep);
-        ignoreValidation = lastVisitedStep.index === currentStep.index;
+        ignoreValidation = lastVisitedStep.index === currentStep!.index;
       }
     }
 

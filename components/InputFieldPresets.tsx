@@ -47,7 +47,7 @@ class InputFieldPresets extends React.Component<Props, State> {
   }
 
   onChange() {
-    this.props.onChange(this.state.values);
+    this.props.onChange!(this.state.values);
   }
 
   renderSingleInput(defaultValue: number | null, index: number) {

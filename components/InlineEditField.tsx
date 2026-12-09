@@ -156,7 +156,7 @@ class InlineEditField extends Component<InlineEditFieldProps, InlineEditFieldSta
 
   renderContent(
     field: string,
-    canEdit: boolean,
+    canEdit: boolean | undefined,
     value: React.ReactNode,
     placeholder: React.ReactNode,
     children: (props: InlineEditFieldRenderProps) => React.ReactNode,
@@ -208,7 +208,7 @@ class InlineEditField extends Component<InlineEditFieldProps, InlineEditFieldSta
               <EditIcon size={24} onClick={this.enableEditor} data-cy={`InlineEditField-Trigger-${field}`} />
             </Container>
           )}
-          {this.renderContent(field, canEdit, value, placeholder, children)}
+          {this.renderContent(field, canEdit, value, placeholder, children!)}
         </Container>
       );
     } else {

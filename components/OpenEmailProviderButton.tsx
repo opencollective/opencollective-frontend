@@ -19,7 +19,7 @@ const getProvider = (email?: string) => {
     },
   ];
 
-  return providers.find(provider => provider.regexp.test(email));
+  return providers.find(provider => provider.regexp.test(email as string));
 };
 
 /**

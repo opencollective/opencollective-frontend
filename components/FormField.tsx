@@ -58,7 +58,7 @@ export function FormField({
   autoFocus?: boolean;
   ref?: React.ForwardedRef<HTMLInputElement>;
   onFocus?: () => void;
-  onChange?: (e) => void;
+  onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   isFastField?: boolean;
 }) {
   const intl = useIntl();

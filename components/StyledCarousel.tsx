@@ -152,7 +152,7 @@ const StyledCarousel = ({
   };
 
   const renderRightController = () => {
-    const numItems = children.length - 1;
+    const numItems = children.length! - 1;
 
     return (
       <ControllerButton size={40} mx={1} onClick={() => handleSwipe(true)} disabled={activeIndex === numItems}>
@@ -193,7 +193,7 @@ const StyledCarousel = ({
       <Container width={1} display="flex" alignItems="center" justifyContent={'center'}>
         {showArrowController && controllerPosition === 'bottom' && renderLeftController()}
         <Flex mx={3} my={3}>
-          {Array.from({ length: children.length }, (_, i) => (
+          {Array.from({ length: children.length ?? 0 }, (_, i) => (
             <Indicator key={i} active={i === activeIndex} mx={1} onClick={() => handleOnClickIndicator(i)} />
           ))}
         </Flex>

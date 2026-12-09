@@ -60,7 +60,7 @@ const PopupMenu = ({
       {isOpen && (
         <Popper
           placement={placement || 'bottom'}
-          referenceElement={ref?.current}
+          referenceElement={ref.current ?? undefined}
           modifiers={[
             {
               name: 'offset',

@@ -42,7 +42,7 @@ const StyledInputPercentage = ({
       onBlur={e => {
         const roundedValue = round(parseFloat(e.target.value), 2);
         const newValue = clamp ? lodashClamp(roundedValue, 0, 100) : roundedValue;
-        onChange(isNaN(newValue) ? value : newValue);
+        onChange(isNaN(newValue) ? (value as number) : newValue);
         if (onBlur) {
           onBlur(e);
         }

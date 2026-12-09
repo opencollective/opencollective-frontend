@@ -318,7 +318,7 @@ export default function CreateEventForm({
                 {({ field }) => (
                   <LocationInput
                     value={field.value}
-                    onChange={location => {
+                    onChange={(location: unknown) => {
                       setFieldValue('location', location);
                     }}
                     placeholder=""

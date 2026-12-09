@@ -51,7 +51,7 @@ const Tabs = <Id extends string>({ tabs, selectedId, onChange, ...props }: TabsP
   if (viewport === VIEWPORTS.XSMALL) {
     return (
       // The select items values are the tab ids
-      <Select onValueChange={val => onChange(val as Id)} value={selectedId ?? ''}>
+      <Select onValueChange={val => onChange!(val as Id)} value={selectedId ?? ''}>
         <SelectTrigger data-cy={`view-${selectedId}`} className={selectedId && 'font-medium text-primary'}>
           <SelectValue
             className="font-bold"

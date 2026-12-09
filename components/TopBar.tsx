@@ -59,7 +59,9 @@ const GoToDashboardButton = () => {
   const collectiveSlug = Array.isArray(slugParams) ? slugParams[0] : slugParams;
 
   const hasDashboardForSlug = (slug?: string) =>
-    LoggedInUser?.hasRole([MemberRole.ADMIN, MemberRole.ACCOUNTANT, MemberRole.COMMUNITY_MANAGER], { slug });
+    LoggedInUser?.hasRole([MemberRole.ADMIN, MemberRole.ACCOUNTANT, MemberRole.COMMUNITY_MANAGER], {
+      slug: slug as string,
+    });
 
   return (
     <Button
@@ -124,7 +126,7 @@ const TopBar = ({ showSearch = true, showMenuItems = true, showProfileAndChangel
     debouncedSetShowMobileMenu(state => !state);
   };
 
-  const showMenu = showMenuItems ?? (!whitelabel || whitelabel?.links?.length > 0);
+  const showMenu = showMenuItems ?? (!whitelabel || (whitelabel.links?.length ?? 0) > 0);
 
   const menuItems = parseToBoolean(getEnvVar('NEW_PRICING')) ? newMarketingTopbarItems : legacyTopBarItems;
   const useSearchCommandMenu = LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SEARCH_COMMAND);

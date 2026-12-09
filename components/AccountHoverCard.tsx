@@ -160,10 +160,19 @@ const hostFiscalHostNoteQuery = gql`
   }
 `;
 
-const getInfoItems = (account): InfoItemProps[] => {
+// Callers may pass more than the fragment selects (emails, hostAgreements...), and `host`/`parent`/`approvedAt` only exist on some account types
+type InfoItemsAccount = AccountHoverCardProps['account'] & {
+  emails?: string[] | null;
+  approvedAt?: string | Date | null;
+  hostAgreements?: { totalCount: number } | null;
+  parent?: { slug: string; hasPublicProfile?: boolean } | null;
+  host?: { slug: string; hasPublicProfile?: boolean } | null;
+};
+
+const getInfoItems = (account: InfoItemsAccount): InfoItemProps[] => {
   const parentRoute = account.parent && getCollectivePageRoute(account.parent);
   const hostRoute = account.host && getCollectivePageRoute(account.host);
-  return [
+  const items: Array<InfoItemProps | false | null | undefined> = [
     ...(account?.emails?.map(email => ({
       Icon: Mail,
       info: (
@@ -205,7 +214,7 @@ const getInfoItems = (account): InfoItemProps[] => {
           />
         ),
       },
-    account.hostAgreements?.totalCount > 0 && {
+    (account.hostAgreements?.totalCount ?? 0) > 0 && {
       Icon: FileText,
       info: (
         <FormattedMessage
@@ -213,8 +222,9 @@ const getInfoItems = (account): InfoItemProps[] => {
           id="Zh9ojg"
           values={{
             hostAgreementsCount: account.hostAgreements?.totalCount,
+            // `host` is always set when the account has host agreements
             AgreementsLink: chunks => (
-              <Link href={`/dashboard/${account.host.slug}/host-agreements?account=${account.slug}`}>{chunks}</Link>
+              <Link href={`/dashboard/${account.host!.slug}/host-agreements?account=${account.slug}`}>{chunks}</Link>
             ),
           }}
         />
@@ -260,7 +270,8 @@ const getInfoItems = (account): InfoItemProps[] => {
         />
       ),
     },
-  ].filter((item): item is InfoItemProps => !!item);
+  ];
+  return items.filter((item): item is InfoItemProps => !!item);
 };
 
 const getInfoItemsFromMembershipData = (data: UserContextualMembershipsQuery | undefined): InfoItemProps[] => {

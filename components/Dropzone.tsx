@@ -408,7 +408,8 @@ const Dropzone = ({
                       onKeyDown={event => {
                         if (event.key === 'Enter') {
                           event.preventDefault();
-                          dropProps.onClick(null);
+                          // react-dropzone reads the event to check if its propagation was stopped, so a `null` event throws
+                          dropProps.onClick!(null!);
                         }
                       }}
                     >

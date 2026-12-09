@@ -9,8 +9,10 @@ import type {
   DropdownIndicatorProps,
   GroupBase,
   GroupHeadingProps,
+  MultiValueProps,
   OptionProps,
   Props as ReactSelectProps,
+  Theme as ReactSelectTheme,
   ValueContainerProps,
 } from 'react-select';
 import Select, { components as ReactSelectComponents } from 'react-select';
@@ -25,6 +27,7 @@ import Container from './Container';
 import { Flex } from './Grid';
 import SearchIcon from './SearchIcon';
 import StyledHr from './StyledHr';
+import type { StyledTagProps } from './StyledTag';
 import StyledTag from './StyledTag';
 import { P } from './Text';
 
@@ -77,7 +80,9 @@ const SelectContainer = ({ innerProps, ...props }: ContainerProps) => (
   />
 );
 
-const MultiValue = ({ children, removeProps, ...props }) => {
+const MultiValue = ({ children, removeProps, ...props }: MultiValueProps) => {
+  // react-select types the remove handlers for a `div`, they are spread on the tag's close button
+  const closeButtonProps = removeProps as Record<string, unknown> as StyledTagProps['closeButtonProps'];
   let title: string | undefined;
   if (typeof children === 'string') {
     title = children;
@@ -86,7 +91,7 @@ const MultiValue = ({ children, removeProps, ...props }) => {
 
   if ((props.selectProps as CustomSelectProps).useCompactMode) {
     return (
-      <StyledTag m="4px" variant="rounded" maxHeight="24px" closeButtonProps={removeProps}>
+      <StyledTag m="4px" variant="rounded" maxHeight="24px" closeButtonProps={closeButtonProps}>
         <Container maxWidth={16} overflow="hidden" title={(props.data as { label?: string }).label || title}>
           {children}
         </Container>
@@ -94,7 +99,7 @@ const MultiValue = ({ children, removeProps, ...props }) => {
     );
   } else {
     return (
-      <StyledTag m="4px" variant="rounded-right" maxHeight="none" closeButtonProps={removeProps} title={title}>
+      <StyledTag m="4px" variant="rounded-right" maxHeight="none" closeButtonProps={closeButtonProps} title={title}>
         {children}
       </StyledTag>
     );
@@ -175,7 +180,7 @@ const GroupHeading = ({ children, ...props }: GroupHeadingProps) => (
 const customComponents = { SelectContainer, Option, MultiValue, GroupHeading, ValueContainer };
 const searchableCustomComponents = { ...customComponents, DropdownIndicator: DropdownSearchIndicator };
 
-const getComponents = (components, useSearchIcon) => {
+const getComponents = (components: StyledSelectProps['components'], useSearchIcon?: boolean) => {
   const baseComponents = useSearchIcon ? searchableCustomComponents : customComponents;
   if (!components) {
     return baseComponents;
@@ -187,33 +192,34 @@ const getComponents = (components, useSearchIcon) => {
 /**
  * Adapts react-select's colors to the dark theme.
  */
-const getDarkSelectTheme = (selectTheme, theme: DefaultTheme) => baseTheme => {
-  const base = typeof selectTheme === 'function' ? selectTheme(baseTheme) : { ...baseTheme, ...selectTheme };
-  const { black, white, primary, red } = theme.colors;
-  return {
-    ...base,
-    colors: {
-      ...base.colors,
-      neutral0: white.full,
-      neutral5: black[50],
-      neutral10: black[100],
-      neutral20: black[300],
-      neutral30: black[400],
-      neutral40: black[500],
-      neutral50: black[500],
-      neutral60: black[600],
-      neutral70: black[700],
-      neutral80: black[800],
-      neutral90: black[900],
-      primary: primary[500],
-      primary75: primary[400],
-      primary50: primary[200],
-      primary25: primary[100],
-      danger: red[500],
-      dangerLight: red[100],
-    },
+const getDarkSelectTheme =
+  (selectTheme: StyledSelectProps['theme'], theme: DefaultTheme) => (baseTheme: ReactSelectTheme) => {
+    const base = typeof selectTheme === 'function' ? selectTheme(baseTheme) : { ...baseTheme, ...selectTheme };
+    const { black, white, primary, red } = theme.colors;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        neutral0: white.full,
+        neutral5: black[50],
+        neutral10: black[100],
+        neutral20: black[300],
+        neutral30: black[400],
+        neutral40: black[500],
+        neutral50: black[500],
+        neutral60: black[600],
+        neutral70: black[700],
+        neutral80: black[800],
+        neutral90: black[900],
+        primary: primary[500],
+        primary75: primary[400],
+        primary50: primary[200],
+        primary25: primary[100],
+        danger: red[500],
+        dangerLight: red[100],
+      },
+    };
   };
-};
 
 /**
  * Binds our custom theme and wordings to a regular `react-select`'s `Select`.
@@ -422,4 +428,4 @@ const StyledSelect: StyledSelectCustomComponent = makeStyledSelect(Select);
 /**
  * @deprecated Use `ui/Select` instead
  */
-export default injectIntl(StyledSelect, { forwardRef: true }) as undefined as StyledSelectCustomComponent;
+export default injectIntl(StyledSelect, { forwardRef: true }) as StyledSelectCustomComponent;

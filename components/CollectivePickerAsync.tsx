@@ -223,7 +223,8 @@ const CollectivePickerAsync = ({
 
     const normalizedTerm = term.toLowerCase();
     return defaultCollectives.filter(
-      c => c.name?.toLowerCase().includes(normalizedTerm) || c.slug?.toLowerCase().includes(normalizedTerm),
+      (c: { name?: string; slug?: string }) =>
+        c.name?.toLowerCase().includes(normalizedTerm) || c.slug?.toLowerCase().includes(normalizedTerm),
     );
   }, [defaultCollectives, term]);
 
@@ -238,7 +239,7 @@ const CollectivePickerAsync = ({
 
       // When loading is complete, we only need unique collectives
       if (!loading && filteredDefaultCollectives.length > 0) {
-        filteredDefaultCollectives.forEach(c => {
+        filteredDefaultCollectives.forEach((c: NonNullable<SameCollectiveCandidate>) => {
           if (!apiResults.some(r => isSameCollective(r, c))) {
             apiResults.push(c);
           }

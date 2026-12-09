@@ -161,7 +161,7 @@ class ErrorPage extends React.Component<ErrorPageProps, ErrorPageState> {
     const expandError = process.env.OC_ENV !== 'production';
     const fontSize = process.env.OC_ENV && ['ci', 'e2e', 'test'].includes(process.env.OC_ENV) ? 22 : 13;
     const toBase64 = (str: string) => Buffer.from(str).toString('base64');
-    const formatStacktrace = () => (process.env.OC_ENV === 'production' ? toBase64(stackTrace) : stackTrace);
+    const formatStacktrace = () => (process.env.OC_ENV === 'production' ? toBase64(stackTrace!) : stackTrace);
     return (
       <div className="flex w-full flex-col items-center justify-center px-4 py-8" data-cy="not-found">
         <div className="flex w-full max-w-md flex-col items-center gap-6">

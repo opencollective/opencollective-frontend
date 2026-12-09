@@ -40,16 +40,19 @@ type StyledAvatarProps = SpaceProps &
     backgroundSize?: string;
   };
 
-const BaseAvatar = props => (
+// Loosely typed on purpose: callers pass their own props (`account`, `collective`...) through `styled`
+const BaseAvatar = (
+  props: Record<string, unknown> & { src?: string; backgroundSize?: string; style?: React.CSSProperties },
+) => (
   <Flex
     style={{
       ...props.style,
-      backgroundImage: props.src ? `url(${props.src})` : null,
+      backgroundImage: props.src ? `url(${props.src})` : undefined,
       backgroundSize: props.backgroundSize || 'cover',
-      backgroundColor: props.backgroundColor,
-      color: props.color,
+      backgroundColor: props.backgroundColor as string | undefined,
+      color: props.color as string | undefined,
     }}
-    {...props}
+    {...(props as React.ComponentProps<typeof Flex>)}
   />
 );
 
@@ -88,7 +91,7 @@ const getImageHeightFromRadius = (radius: string | number | (string | number)[])
 const Avatar = ({
   collective = null,
   src = undefined,
-  type = 'USER',
+  type: typeProp = 'USER',
   radius = 42,
   name = undefined,
   useIcon = false,
@@ -118,6 +121,7 @@ const Avatar = ({
   className?: string;
   style?: React.CSSProperties;
 } & Omit<React.ComponentProps<typeof StyledAvatar>, 'type' | 'name'>) => {
+  let type: string | null | undefined = typeProp;
   let child = children;
   const isIndividual = type === 'INDIVIDUAL' || type === 'USER';
 

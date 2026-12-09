@@ -155,7 +155,7 @@ ${totalDonationsStr}`;
       <MemberContainer>
         <Container className={`${className} ${member.type} viewMode-${viewMode}`}>
           {viewMode === 'USER' && (
-            <LinkCollective collective={this.props.member.member} target="_top" title={title}>
+            <LinkCollective collective={this.props.member.member} target="_top" title={title ?? undefined}>
               <Flex mt={2}>
                 <Avatar collective={member} radius={45} className="noFrame" />
                 <Container padding="0.65rem" paddingTop="0" textAlign="left" overflow="hidden" display="none">

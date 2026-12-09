@@ -136,7 +136,7 @@ class HorizontalScroller extends React.PureComponent<HorizontalScrollerProps, Ho
   };
 
   getScrollDistance() {
-    const offsetWidth = this.ref.current.offsetWidth;
+    const offsetWidth = this.ref.current!.offsetWidth;
     if (this.props.getScrollDistance) {
       return this.props.getScrollDistance(offsetWidth);
     } else {

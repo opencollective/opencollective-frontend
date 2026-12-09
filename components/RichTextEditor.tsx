@@ -287,7 +287,7 @@ type TrixLib = {
 };
 
 type RichTextEditorState = {
-  id: string;
+  id: string | undefined;
   value: string;
   text: string;
   error: any;
@@ -568,7 +568,8 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
       const sanitizedLink = embedLink.replace(/["\\]/g, ''); // Small security enhancement, prevents going out of `src`
       const videoServices = ['youtube', 'vimeo'];
       let attachmentData: { contentType: string; content: string };
-      if (videoServices.includes(service)) {
+      // `embedLink` is only built for a known service
+      if (videoServices.includes(service as string)) {
         attachmentData = {
           contentType: '--embed-iframe-video',
           content: `<iframe src="${sanitizedLink}?showinfo=0" width="100%" height="394" frameborder="0" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"/>`,
@@ -585,13 +586,13 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
   };
 
   // The `trix-change` event is forwarded as is to `onChange`, whose type declares a React change event
-  handleChange = e => {
+  handleChange = (e: { target: unknown }) => {
     // Trigger content formatters
     this.autolink();
 
     // Notify parent function
     if (this.props.onChange) {
-      this.props.onChange(e);
+      this.props.onChange(e as React.ChangeEvent<HTMLInputElement>);
     }
 
     // Reset errors
@@ -601,7 +602,7 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
 
     // If showing count, we have to store the text value in state
     if (this.props.showCount) {
-      this.setState({ text: e.target.innerText });
+      this.setState({ text: (e.target as HTMLElement).innerText });
     }
   };
 
@@ -630,7 +631,7 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
       // Nothing to upload if there's no file
       const url = get(attachment, 'attachment.attributes.values.url');
 
-      if (!/https:\/\/opencollective-(production|staging)\.s3[.-]us-west-1\.amazonaws\.com/.test(url)) {
+      if (!/https:\/\/opencollective-(production|staging)\.s3[.-]us-west-1\.amazonaws\.com/.test(url as string)) {
         attachment.remove(); // Remove unknown stuff, usually when copy-pasting HTML
       }
 
@@ -653,7 +654,7 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
       this.setState({ error: 'File upload failed' });
       attachment.remove();
     };
-    uploadImageWithXHR(attachment.file, this.props.kind, { onProgress, onSuccess, onFailure });
+    uploadImageWithXHR(attachment.file, this.props.kind!, { onProgress, onSuccess, onFailure });
     return e;
   };
 
