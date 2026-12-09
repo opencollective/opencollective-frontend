@@ -291,7 +291,7 @@ export const columns: ColumnDef<TransactionsTableQueryNode>[] = columnHelper.col
 
   columnHelper.accessor('netAmount.currency', {
     id: 'currency',
-    header: null,
+    header: '',
     meta: { className: 'w-12', labelMsg: defineMessage({ defaultMessage: 'Currency', id: 'Currency' }) },
     cell: ({ cell }) => {
       const value = cell.getValue();

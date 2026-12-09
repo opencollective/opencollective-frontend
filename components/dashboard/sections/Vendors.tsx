@@ -261,7 +261,7 @@ const getColumns = ({ isVendor, host }: { isVendor: boolean; host: VendorsHost |
                 <TooltipTrigger asChild>
                   <a
                     href={`mailto:${contact.email}`}
-                    aria-label={contact.name}
+                    aria-label={contact.name ?? undefined}
                     className="inline-flex text-muted-foreground"
                     onClick={event => event.stopPropagation()}
                   >
@@ -646,7 +646,7 @@ const Vendors = ({ accountSlug, subpath }: DashboardSectionProps) => {
       {createEditVendor && (
         <StyledModal onClose={() => setCreateEditVendor(false)}>
           <VendorForm
-            host={host}
+            host={host!}
             supportsTaxForm={host!.requiredLegalDocuments.includes(LegalDocumentType.US_TAX_FORM)}
             onSuccess={() => {
               setCreateEditVendor(false);

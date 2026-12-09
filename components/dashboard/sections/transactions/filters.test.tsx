@@ -194,8 +194,8 @@ describe('transactions filters', () => {
         );
         expect(out).toHaveProperty('dateFrom');
         expect(out).toHaveProperty('dateTo');
-        expect(out.dateFrom).toContain('2024-06-01');
-        expect(out.dateTo).toContain('2024-06-01');
+        expect(out!.dateFrom).toContain('2024-06-01');
+        expect(out!.dateTo).toContain('2024-06-01');
       });
     });
 
@@ -214,8 +214,8 @@ describe('transactions filters', () => {
         );
         expect(out).toHaveProperty('clearedFrom');
         expect(out).toHaveProperty('clearedTo');
-        expect(out.clearedFrom).toContain('2024-01-15');
-        expect(out.clearedTo).toContain('2024-01-15');
+        expect(out!.clearedFrom).toContain('2024-01-15');
+        expect(out!.clearedTo).toContain('2024-01-15');
       });
     });
 

@@ -13,7 +13,7 @@ type FilterToVariables<FilterValue, K = string, M = any, QV = any, FilterValues 
   key: K,
   meta: M,
   values?: FilterValues,
-) => Partial<QV>;
+) => Partial<QV> | undefined;
 
 export type FiltersToVariables<FilterValues, QueryVariables, FilterMeta = any> = {
   [K in keyof FilterValues]: FilterToVariables<FilterValues[K], K, FilterMeta, QueryVariables, FilterValues>;
@@ -55,6 +55,7 @@ type StandaloneFilter<FilterValue, Meta = any> = {
   static: true;
   Component?: never;
   StandaloneComponent: (props: FilterComponentProps<FilterValue, Meta>) => React.ReactNode;
+  valueRenderer?: ValueRenderer<FilterValue, Meta>;
 };
 
 type FilterComponentConfig<FilterValue, Meta = any> = {

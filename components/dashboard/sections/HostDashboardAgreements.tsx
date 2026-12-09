@@ -205,9 +205,9 @@ const HostDashboardAgreements = ({ accountSlug: hostSlug }: DashboardSectionProp
 
       <AgreementDrawer
         open={agreementDrawerOpen}
-        agreement={agreementInDrawer}
+        agreement={agreementInDrawer ?? undefined}
         canEdit={canEdit}
-        hostLegacyId={data?.host!.legacyId} // legacyId required by CollectivePickerAsync
+        hostLegacyId={data?.host!.legacyId as number} // legacyId required by CollectivePickerAsync
         isEditing={isEditingAgreement}
         getActions={getActions}
         onClose={() => {

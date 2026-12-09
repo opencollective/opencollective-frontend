@@ -200,9 +200,10 @@ function AccountingCategoryEditingDrawerView(props: AccountingCategoryEditingDra
   const intl = useIntl();
   const initialValues = React.useMemo(() => {
     return {
-      name: props.accountingCategory?.name,
+      // The drawer edits an existing category, which always has a name and a code
+      name: props.accountingCategory?.name as string,
       friendlyName: props.accountingCategory?.friendlyName,
-      code: props.accountingCategory?.code,
+      code: props.accountingCategory?.code as string,
       kind: {
         value: props.accountingCategory?.kind ?? AccountingCategoryKind.EXPENSE,
         label: intl.formatMessage(
