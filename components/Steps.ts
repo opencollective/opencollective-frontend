@@ -57,9 +57,9 @@ type StepsState = {
  * A stepper component to manage state and validations for multi-steps processes.
  */
 export default class Steps extends React.Component<StepsProps, StepsState> {
-  state = {
+  state: StepsState = {
     /** A set of visited steps */
-    visited: new Set([]),
+    visited: new Set<string>(),
     /** True if an async `validate` is currently running */
     isValidating: false,
   };

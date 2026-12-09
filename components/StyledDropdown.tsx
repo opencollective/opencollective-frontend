@@ -56,7 +56,7 @@ export const DropdownArrow = styled('div')`
  * @deprecated Use `ui/DropdownMenu` instead
  */
 export const Dropdown = styled(({ children, trigger, ...props }) => {
-  const dropdownRef = useRef(undefined);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const [isDisplayed, setDisplayed] = React.useState(false);
   const closeDropdown = React.useCallback(() => {
     if (isDisplayed) {

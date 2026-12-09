@@ -139,7 +139,7 @@ export default class StyledTextarea extends React.PureComponent<Props> {
     }
   }
 
-  textareaRef: React.RefObject<HTMLTextAreaElement>;
+  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
 
   _adjustHeight(target: HTMLTextAreaElement) {
     // Reset height to 0 so component will auto-size

@@ -16,13 +16,15 @@ import { Span } from './Text';
 
 type PaymentMethodTypeWithIconProps = {
   isLoading?: boolean;
-  type?: string;
+  type?: string | null;
   iconSize?: string | number;
   color?: string;
   iconOnly?: boolean;
 };
 
-const ICONS = {
+type PaymentMethodIconProps = { color?: string; size?: string | number };
+
+const ICONS: Record<string, (props: PaymentMethodIconProps) => React.ReactElement> = {
   [PAYMENT_METHOD_TYPE.GIFTCARD]: ({ color, ...props }) => <GiftCard color={color || '#9D9FA3'} {...props} />,
   [PAYMENT_METHOD_TYPE.CREDITCARD]: ({ color, ...props }) => <CreditCard color={color || '#9D9FA3'} {...props} />,
   [PAYMENT_METHOD_TYPE.PAYMENT]: ({ color, ...props }) => <PaypalIcon color={color || '#192f86'} {...props} />,
@@ -31,15 +33,16 @@ const ICONS = {
   OTHER: ({ color, ...props }) => <OtherIcon color={color || '#9D9FA3'} {...props} />,
 };
 
-export const PaymentMethodTypeLabel = ({ type }) => {
+export const PaymentMethodTypeLabel = ({ type }: { type?: string | null }) => {
   const intl = useIntl();
-  const LABELS = {
+  const LABELS: Record<string, string> = {
     [PAYMENT_METHOD_TYPE.PAYMENT]: 'PayPal',
     [PAYMENT_METHOD_TYPE.SUBSCRIPTION]: 'PayPal',
     [PAYMENT_METHOD_TYPE.PAYMENT_INTENT]: 'Stripe Payment Intent',
   };
   return (
-    LABELS[type] || i18nPaymentMethodType(intl, type) || <FormattedMessage id="user.Unknown" defaultMessage="Unknown" />
+    (type && LABELS[type]) ||
+    i18nPaymentMethodType(intl, type) || <FormattedMessage id="user.Unknown" defaultMessage="Unknown" />
   );
 };
 
@@ -54,7 +57,7 @@ const PaymentMethodTypeWithIcon = ({
     return <LoadingPlaceholder height={15} width={90} />;
   }
 
-  const Icon = ICONS[type] || ICONS.OTHER;
+  const Icon = (type && ICONS[type]) || ICONS.OTHER;
   const Label = <PaymentMethodTypeLabel type={type} />;
 
   if (iconOnly) {

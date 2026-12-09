@@ -199,7 +199,8 @@ const MoveReceivedContributions = () => {
           <OrdersPickerAsync
             value={selectedOrdersOptions}
             inputId={id}
-            onChange={options => setSelectedOrderOptions(options)}
+            // The picker is multi-select: it passes the list of selected options
+            onChange={options => setSelectedOrderOptions(options as ReadonlyArray<OrderOption>)}
             disabled={!receiverAccount}
             closeMenuOnSelect={false}
             account={receiverAccount}

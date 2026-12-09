@@ -42,7 +42,8 @@ const SearchBar = ({ onSubmit, defaultValue, placeholder, ...props }: SearchBarP
       onChange={setValue}
       onSubmit={event => {
         event.preventDefault();
-        const searchInput = event.target.elements.q;
+        // The submitted form has an input named "q"
+        const searchInput = event.currentTarget.elements.namedItem('q') as HTMLInputElement;
         onSubmit(searchInput.value || null);
       }}
       onClearFilter={handleClearFilter}

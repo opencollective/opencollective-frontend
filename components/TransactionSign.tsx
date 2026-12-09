@@ -2,7 +2,7 @@ import React from 'react';
 
 import { Span } from './Text';
 
-const TransactionSign = ({ isCredit }) => {
+const TransactionSign = ({ isCredit }: { isCredit?: boolean }) => {
   return (
     <Span
       data-cy="transaction-sign"

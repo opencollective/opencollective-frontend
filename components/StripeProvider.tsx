@@ -17,7 +17,7 @@ type State = {
   stripe: Stripe | null;
 };
 
-const StripeLoaderContext = React.createContext({
+const StripeLoaderContext = React.createContext<{ isStripeLoaded?: boolean; loadStripe: () => void | Promise<void> }>({
   isStripeLoaded: false,
   loadStripe() {},
 });

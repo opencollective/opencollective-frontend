@@ -64,7 +64,14 @@ const MainFormContainer = styled.div`
  * A good way to use it is to wrap it with `InlineEditField`. You can
  * check `components/tier-page/TierVideo.js` for an example.
  */
-const VideoLinkerBox = ({ url, onChange, isEditing, setEditing }) => {
+type VideoLinkerBoxProps = {
+  url?: string | null;
+  onChange: (url: string | null) => void;
+  isEditing: boolean;
+  setEditing: (isEditing: boolean) => void;
+};
+
+const VideoLinkerBox = ({ url, onChange, isEditing, setEditing }: VideoLinkerBoxProps) => {
   return !isEditing ? (
     <VideoPlaceholder onClick={() => setEditing(true)}>
       <VideoPlus size="50%" />

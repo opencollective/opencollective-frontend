@@ -8,7 +8,7 @@ import { i18nSearchCount } from '../lib/i18n/search';
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/Select';
 
-const abbreviateNumber = number => {
+const abbreviateNumber = (number: number) => {
   if (number >= 1000000000) {
     return `${(number / 1000000000).toFixed(1)}B`;
   } else if (number >= 1000000) {

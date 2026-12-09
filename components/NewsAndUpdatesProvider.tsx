@@ -9,7 +9,7 @@ const NewsAndUpdatesContext = React.createContext<NewsAndUpdatesContextValue>({
   setShowNewsAndUpdates: () => {},
 });
 
-const NewsAndUpdatesProvider = ({ children }) => {
+const NewsAndUpdatesProvider = ({ children }: { children: React.ReactNode }) => {
   const [showNewsAndUpdates, setShowNewsAndUpdates] = useState(false);
 
   const context = {

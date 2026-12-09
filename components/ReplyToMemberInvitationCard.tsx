@@ -5,6 +5,11 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type {
+  MemberInvitationsPageQuery,
+  ReplyToMemberInvitationMutation,
+  ReplyToMemberInvitationMutationVariables,
+} from '../lib/graphql/types/v2/graphql';
 import formatMemberRole from '../lib/i18n/member-role';
 import { formatDate } from '../lib/utils';
 import roles from '@/lib/constants/roles';
@@ -54,19 +59,35 @@ const replyToMemberInvitationMutation = gql`
  * A card with actions for users to accept or decline an invitation to join the members
  * of a collective.
  */
-const ReplyToMemberInvitationCard = ({ invitation, isSelected, refetchLoggedInUser, redirectOnAccept }) => {
+type ReplyToMemberInvitationCardProps = {
+  invitation: NonNullable<NonNullable<MemberInvitationsPageQuery['memberInvitations']>[number]>;
+  isSelected?: boolean;
+  redirectOnAccept?: boolean;
+  /** Injected by `withUser` */
+  refetchLoggedInUser: () => Promise<unknown>;
+};
+
+const ReplyToMemberInvitationCard = ({
+  invitation,
+  isSelected,
+  refetchLoggedInUser,
+  redirectOnAccept,
+}: ReplyToMemberInvitationCardProps) => {
   const intl = useIntl();
   const { formatMessage } = intl;
   const router = useRouter();
-  const hostTermsUrl = invitation.account.host?.termsUrl;
+  const hostTermsUrl = 'host' in invitation.account ? invitation.account.host?.termsUrl : undefined;
   const [acceptedTOS, setAcceptedTOS] = React.useState(!hostTermsUrl); // Automatically accepts the TOS if there is no TOS URL
-  const [accepted, setAccepted] = React.useState();
+  const [accepted, setAccepted] = React.useState<boolean | undefined>();
   const [isSubmitting, setSubmitting] = React.useState(false);
-  const [sendReplyToInvitation, { error, data }] = useMutation(replyToMemberInvitationMutation);
+  const [sendReplyToInvitation, { error, data }] = useMutation<
+    ReplyToMemberInvitationMutation,
+    ReplyToMemberInvitationMutationVariables
+  >(replyToMemberInvitationMutation);
   const isDisabled = isSubmitting;
   const hasReplied = data && typeof data.replyToMemberInvitation !== 'undefined';
 
-  const buildReplyToInvitation = accept => async () => {
+  const buildReplyToInvitation = (accept: boolean) => async () => {
     setSubmitting(true);
     setAccepted(accept);
     await sendReplyToInvitation({ variables: { invitation: { id: invitation.id }, accept } });
@@ -150,9 +171,9 @@ const ReplyToMemberInvitationCard = ({ invitation, isSelected, refetchLoggedInUs
                     defaultMessage="I agree with the <TOSLink>terms of fiscal sponsorship</TOSLink>."
                     values={{
                       TOSLink: getI18nLink({
-                        href: invitation.account.host.termsUrl,
+                        href: hostTermsUrl,
                         openInNewTabNoFollow: true,
-                        onClick: e => e.stopPropagation(), // don't check the checkbox when clicking on the link
+                        onClick: (e: React.MouseEvent) => e.stopPropagation(), // don't check the checkbox when clicking on the link
                       }),
                     }}
                   />

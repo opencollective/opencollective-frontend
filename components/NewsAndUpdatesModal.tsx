@@ -1,8 +1,10 @@
 import React from 'react';
+import type { ApolloError } from '@apollo/client';
 import { Query } from '@apollo/client/react/components';
 import { FormattedDate, FormattedMessage } from 'react-intl';
 
 import { gql } from '../lib/graphql/helpers';
+import type { ChangelogUpdatesQuery, ChangelogUpdatesQueryVariables } from '../lib/graphql/types/v2/graphql';
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/Dialog';
 import { Separator } from './ui/Separator';
@@ -34,11 +36,16 @@ const newsAndUpdatesQuery = gql`
   }
 `;
 
-const renderStyledCarousel = (data, loading, error, onClose) => {
+const renderStyledCarousel = (
+  data: ChangelogUpdatesQuery | undefined,
+  loading: boolean,
+  error: ApolloError | undefined,
+  onClose: () => void,
+) => {
   if (loading === false && data) {
     return (
       <StyledCarousel contentPosition="left">
-        {data.updates.nodes.map(update => (
+        {(data.updates.nodes ?? []).map(update => (
           <div key={update.id} className="px-3">
             <span className="text-sm text-muted-foreground">
               <FormattedDate value={update.publishedAt} day="numeric" month="long" year="numeric" />
@@ -110,7 +117,7 @@ const renderStyledCarousel = (data, loading, error, onClose) => {
   }
 };
 
-const NewsAndUpdatesModal = ({ open, setOpen }) => {
+const NewsAndUpdatesModal = ({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) => {
   const onClose = () => setOpen(false);
   return (
     <Dialog open={open} onOpenChange={open => setOpen(open)}>
@@ -137,7 +144,7 @@ const NewsAndUpdatesModal = ({ open, setOpen }) => {
         </DialogHeader>
         <Separator className="my-3" />
         <div className="px-0 pb-6">
-          <Query query={newsAndUpdatesQuery}>
+          <Query<ChangelogUpdatesQuery, ChangelogUpdatesQueryVariables> query={newsAndUpdatesQuery}>
             {({ data, loading, error }) => renderStyledCarousel(data, loading, error, onClose)}
           </Query>
         </div>
