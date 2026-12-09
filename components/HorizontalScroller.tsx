@@ -102,7 +102,7 @@ class HorizontalScroller extends React.PureComponent<HorizontalScrollerProps, Ho
     }
   }
 
-  ref: React.RefObject<HTMLDivElement>;
+  ref: React.RefObject<HTMLDivElement | null>;
 
   updateScrollInfo = debounceScroll(() => {
     if (!this.ref.current) {

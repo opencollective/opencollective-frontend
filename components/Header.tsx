@@ -53,7 +53,7 @@ type HeaderProps = {
   /** If true, a no-robots meta will be added to the page */
   noRobots?: boolean;
   /** @ignore from injectIntl */
-  intl?: IntlShape;
+  intl: IntlShape;
   LoggedInUser?: Record<string, unknown>;
   loading?: boolean;
 };

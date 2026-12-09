@@ -4,7 +4,7 @@ import LoadingGrid from '../components/LoadingGrid';
 
 import { Flex } from './Grid';
 
-const Loading = props => {
+const Loading = (props: React.ComponentProps<typeof Flex>) => {
   return (
     <div className="Loading" data-testid="loading-grid">
       <Flex justifyContent={['center', 'center', 'flex-start']} flexWrap="wrap" {...props}>

@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import type { FormikProps } from 'formik';
+import type { FieldProps, FormikProps } from 'formik';
 import { FastField, Field } from 'formik';
 import { pickBy } from 'lodash-es';
 import type { InputHTMLAttributes } from 'react';
@@ -68,7 +68,7 @@ export function FormField({
 
   return (
     <FieldComponent name={name} validate={validate}>
-      {({ field, form, meta }) => {
+      {({ field, form, meta }: FieldProps) => {
         const hasError = Boolean(meta.error && (meta.touched || form.submitCount)) || Boolean(customError);
         const error = customError || meta.error;
 

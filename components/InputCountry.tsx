@@ -21,7 +21,7 @@ const InputCountry = (props: InputCountryProps) => {
   const countryNames = useMemo(() => getIntlDisplayNames(intl.locale, 'region'), [intl.locale]);
 
   const generateCountryLabel = useCallback(
-    countryCode => {
+    (countryCode: string) => {
       const countryName = countryNames.of(countryCode);
       const emoji = getEmojiByCountryCode(countryCode);
       return (
@@ -49,7 +49,7 @@ const InputCountry = (props: InputCountryProps) => {
 
   const { onChange: onChangeCallback } = props;
   const onChange = React.useCallback(
-    value => {
+    (value: string) => {
       onChangeCallback(value);
     },
     [onChangeCallback],

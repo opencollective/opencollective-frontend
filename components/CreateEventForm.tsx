@@ -1,5 +1,4 @@
 import React from 'react';
-import type { MutationResult } from '@apollo/client';
 import { useMutation } from '@apollo/client';
 import { Form } from 'formik';
 import type { IntlShape } from 'react-intl';
@@ -11,7 +10,7 @@ import dayjs from '../lib/dayjs';
 import { RICH_ERROR_MESSAGES } from '../lib/form-utils';
 import { i18nGraphqlException } from '@/lib/errors';
 import { gql } from '@/lib/graphql/helpers';
-import type { Account, CreateEventMutation } from '@/lib/graphql/types/v2/graphql';
+import type { Account, CreateEventMutation, CreateEventMutationVariables } from '@/lib/graphql/types/v2/graphql';
 
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
@@ -131,11 +130,13 @@ export default function CreateEventForm({
 }: {
   parent: Pick<Account, 'id' | 'slug' | 'legacyId'>;
   loading: boolean;
-  onSuccess: (event: NonNullable<MutationResult<CreateEventMutation>['data']['createEvent']>) => Promise<void>;
+  onSuccess: (event: NonNullable<CreateEventMutation['createEvent']>) => Promise<void>;
 }) {
   const { toast } = useToast();
   const intl = useIntl();
-  const [createEvent, { loading: mutationLoading }] = useMutation(createEventMutation);
+  const [createEvent, { loading: mutationLoading }] = useMutation<CreateEventMutation, CreateEventMutationVariables>(
+    createEventMutation,
+  );
   const eventSchema = React.useMemo(() => getSchema(intl), [intl]);
   const timezoneOptions = React.useMemo(
     () =>
@@ -170,7 +171,8 @@ export default function CreateEventForm({
             startsAt: dayjs.tz(values.startsAt, values.timezone).utc().toISOString(),
             endsAt: dayjs.tz(values.endsAt, values.timezone).utc().toISOString(),
             timezone: values.timezone,
-            location: values.location,
+            // The location input returns the country as an ISO code, which is what `LocationInput.country` expects
+            location: values.location as CreateEventMutationVariables['event']['location'],
             privateInstructions: values.privateInstructions,
             settings: { disableCustomContributions: true },
           },

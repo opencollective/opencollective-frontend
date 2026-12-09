@@ -91,11 +91,11 @@ export function imagePreview(src: string, defaultImage: string, options: ImageOp
   return null;
 }
 
-export function getAvatarBorderRadius(collectiveType: string): string {
+export function getAvatarBorderRadius(collectiveType: string | null | undefined): string {
   return collectiveType === 'USER' || collectiveType === 'INDIVIDUAL' ? '50%' : '25%';
 }
 
-type CollectiveWithImage = { slug?: string; imageUrl?: string | null; image?: string | null };
+type CollectiveWithImage = { slug?: string | null; imageUrl?: string | null; image?: string | null };
 
 function createCollectiveImageUrl(collective: CollectiveWithImage, params: CollectiveImageParams = {}): string {
   const sections: Array<string | number> = [getBaseImagesUrl()!, collective.slug!];

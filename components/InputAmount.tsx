@@ -27,8 +27,8 @@ const formatCurrencyName = (currency, currencyDisplay) => {
   }
 };
 
-const parseValueFromEvent = (e, precision, ignoreComma = false) => {
-  let value = e.target.value as string;
+const parseValueFromEvent = (e: { target: { value: string } }, precision: number, ignoreComma = false) => {
+  let value = e.target.value;
   if (value === '') {
     return null;
   }
@@ -63,9 +63,10 @@ const getValue = (value, rawValue, isEmpty) => {
 // };
 
 /** Prevent changing the value when scrolling on the input */
-const ignoreOnWheel = e => {
+const ignoreOnWheel = (e: React.WheelEvent<HTMLInputElement>) => {
   e.preventDefault();
-  e.target.blur();
+  // The listener is attached to the input
+  (e.target as HTMLInputElement).blur();
 };
 
 /** Returns the minimum width for an amount input, auto-adjusting to the number of digits */
@@ -112,7 +113,7 @@ const ConvertedAmountInput = ({
   const value = getValue(targetAmount, rawValue, false);
   const isBaseAmountInvalid = isNaN(baseAmount) || isNil(baseAmount);
 
-  const getLimitAmountFromFxRate = fxRate => {
+  const getLimitAmountFromFxRate = (fxRate: number) => {
     return round(((baseAmount || 0) * fxRate) / 100.0, precision);
   };
 

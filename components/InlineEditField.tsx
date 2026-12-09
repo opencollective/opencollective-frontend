@@ -97,7 +97,7 @@ type InlineEditFieldProps = {
   /** Editing the top value. */
   topEdit?: number;
   /** @ignore from injectIntl */
-  intl?: IntlShape;
+  intl: IntlShape;
 };
 
 type InlineEditFieldState = {

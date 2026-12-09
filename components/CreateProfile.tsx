@@ -52,7 +52,11 @@ const SecondaryAction = ({ children, loading, onSecondaryAction, asLink }: Secon
   );
 };
 
-const NewsletterCheckBox = ({ onChange, checked }) => {
+// Values come from text inputs (strings) or checkboxes (booleans)
+type FieldChangeEvent = { target: { name?: string; value?: string | boolean } };
+type CheckBoxChangeHandler = (event: FieldChangeEvent) => void;
+
+const NewsletterCheckBox = ({ onChange, checked }: { onChange: CheckBoxChangeHandler; checked?: boolean }) => {
   const intl = useIntl();
   return (
     <StyledCheckbox
@@ -64,7 +68,7 @@ const NewsletterCheckBox = ({ onChange, checked }) => {
   );
 };
 
-const TOSCheckBox = ({ onChange, checked }) => {
+const TOSCheckBox = ({ onChange, checked }: { onChange: CheckBoxChangeHandler; checked?: boolean }) => {
   return (
     <StyledCheckbox
       onChange={({ checked, name }) => onChange({ target: { name, value: checked } })}
@@ -78,13 +82,21 @@ const TOSCheckBox = ({ onChange, checked }) => {
             TOSLink: getI18nLink({
               href: '/tos',
               openInNewTabNoFollow: true,
-              onClick: e => e.stopPropagation(), // don't check the checkbox when clicking on the link
+              onClick: (e: React.MouseEvent) => e.stopPropagation(), // don't check the checkbox when clicking on the link
             }),
           }}
         />
       }
     />
   );
+};
+
+type FormState = {
+  errors?: Record<string, string | null>;
+  name?: string;
+  newsletterOptIn?: boolean;
+  tosOptIn?: boolean;
+  [fieldName: string]: unknown;
 };
 
 const useForm = ({
@@ -102,40 +114,43 @@ const useForm = ({
   tosOptIn?: boolean;
   errors?: Record<string, string>;
 }) => {
-  const [state, setState] = useState({ errors, name, newsletterOptIn, tosOptIn });
+  const [state, setState] = useState<FormState>({ errors, name, newsletterOptIn, tosOptIn });
 
   return {
-    getFieldProps: name => ({
-      defaultValue: state[name] || '',
+    getFieldProps: (name: string) => ({
+      // Only the text inputs use `defaultValue`, and their state is a string
+      defaultValue: (state[name] as string | undefined) || '',
       fontSize: '14px',
       lineHeight: '20px',
       type: 'text',
       width: 1,
-      onChange: ({ target }) => {
+      onChange: ({ target }: FieldChangeEvent) => {
         // Email state is not local so any changes should be handled separately
         let value = target.value;
         if (target.name === 'email') {
           value = undefined;
-          onEmailChange(target.value);
+          onEmailChange(target.value as string);
         } else {
-          onFieldChange(target.name, value);
+          onFieldChange(target.name as string, value as string);
         }
         setState({
           ...state,
-          [target.name]: value,
-          errors: { ...state.errors, [target.name]: null },
+          [target.name as string]: value,
+          errors: { ...state.errors, [target.name as string]: null },
         });
       },
-      onInvalid: event => {
+      onInvalid: (event: React.FormEvent<HTMLInputElement>) => {
         event.persist();
         event.preventDefault();
+        // The `invalid` event is dispatched on the input
+        const input = event.target as HTMLInputElement;
         setState({
           ...state,
-          errors: { ...state.errors, [event.target.name]: event.target.validationMessage },
+          errors: { ...state.errors, [input.name]: input.validationMessage },
         });
       },
     }),
-    getFieldError: name => {
+    getFieldError: (name: string) => {
       if (state.errors && state.errors[name]) {
         return state.errors[name];
       }
@@ -143,6 +158,29 @@ const useForm = ({
     state,
   };
 };
+
+type CreateProfileProps = {
+  email: string;
+  name?: string;
+  newsletterOptIn?: boolean;
+  tosOptIn?: boolean;
+  submitting?: boolean;
+  errors?: Record<string, string>;
+  onEmailChange: (email: string) => void;
+  onFieldChange: (name: string, value: unknown) => void;
+  onSubmit: (values: {
+    name?: string;
+    newsletterOptIn?: boolean;
+    tosOptIn?: boolean;
+    email: string;
+    captcha?: { token?: string; provider?: string };
+  }) => void;
+  onSecondaryAction: (() => void) | string;
+  emailAlreadyExists?: boolean;
+  isOAuth?: boolean;
+  oAuthAppName?: string;
+  oAuthAppImage?: string;
+} & Omit<React.ComponentProps<typeof StyledCard>, 'onSubmit'>;
 
 const CreateProfile = ({
   email,
@@ -160,9 +198,9 @@ const CreateProfile = ({
   oAuthAppName,
   oAuthAppImage,
   ...props
-}) => {
+}: CreateProfileProps) => {
   const { formatMessage } = useIntl();
-  const [captchaResult, setCaptchaResult] = React.useState<{ token?: string; provider?: string }>(null);
+  const [captchaResult, setCaptchaResult] = React.useState<{ token?: string; provider?: string } | null>(null);
   const { getFieldError, getFieldProps, state } = useForm({
     onEmailChange,
     onFieldChange,

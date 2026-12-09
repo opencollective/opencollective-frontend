@@ -4,7 +4,7 @@ import { FormattedMessage } from 'react-intl';
 
 import StyledLink from './StyledLink';
 
-const CollapsableText = ({ text, maxLength }) => {
+const CollapsableText = ({ text, maxLength }: { text?: string | null; maxLength: number }) => {
   const [isCollapsed, setCollapsed] = React.useState(true);
   if (!text) {
     return null;

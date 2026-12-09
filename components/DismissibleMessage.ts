@@ -27,18 +27,18 @@ const dismissMessageMutation = gql`
   }
 `;
 
-const getSettingsKeys = (messageId, accountId) => {
+const getSettingsKeys = (messageId: string, accountId?: string | number | null) => {
   return {
     globalKey: `${DISMISSABLE_HELP_MESSAGE_KEY}.${messageId}`,
     scopedKey: !accountId ? undefined : `${DISMISSABLE_HELP_MESSAGE_KEY}.${messageId}.account_${accountId}`,
   };
 };
 
-const getIsDismissedLocally = ({ globalKey, scopedKey }) => {
+const getIsDismissedLocally = ({ globalKey, scopedKey }: { globalKey: string; scopedKey?: string }) => {
   return getFromLocalStorage(globalKey) || getFromLocalStorage(scopedKey);
 };
 
-const getIsDismissedInSettings = (settings, globalKey, scopedKey) => {
+const getIsDismissedInSettings = (settings: unknown, globalKey: string, scopedKey?: string) => {
   const globalSetting = get(settings, globalKey);
 
   if (!globalSetting) {

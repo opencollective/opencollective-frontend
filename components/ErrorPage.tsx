@@ -58,7 +58,7 @@ class ErrorPage extends React.Component<ErrorPageProps, ErrorPageState> {
   getErrorComponent() {
     const { error, data, loading, log = true } = this.props;
 
-    if (log && get(data, 'error')) {
+    if (log && data?.error) {
       if (data.error.message !== 'Test error') {
         // That might not be the right place to log the error. Remove?
         // eslint-disable-next-line no-console
@@ -159,7 +159,7 @@ class ErrorPage extends React.Component<ErrorPageProps, ErrorPageState> {
     const message = get(this.props, 'data.error.message');
     const stackTrace = get(this.props, 'data.error.stack');
     const expandError = process.env.OC_ENV !== 'production';
-    const fontSize = ['ci', 'e2e', 'test'].includes(process.env.OC_ENV) ? 22 : 13;
+    const fontSize = process.env.OC_ENV && ['ci', 'e2e', 'test'].includes(process.env.OC_ENV) ? 22 : 13;
     const toBase64 = (str: string) => Buffer.from(str).toString('base64');
     const formatStacktrace = () => (process.env.OC_ENV === 'production' ? toBase64(stackTrace) : stackTrace);
     return (

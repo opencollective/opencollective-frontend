@@ -19,9 +19,10 @@ import { FiscalHostNoteIndicator, FiscalHostNoteTooltip } from './FiscalHostNote
 import type { FlexProps } from './Grid';
 import { Flex } from './Grid';
 
-const getInitials = name => name.split(' ').reduce((result, value) => result + value.slice(0, 1).toUpperCase(), '');
+const getInitials = (name: string) =>
+  name.split(' ').reduce((result: string, value: string) => result + value.slice(0, 1).toUpperCase(), '');
 
-const COLLECTIVE_TYPE_ICON = {
+const COLLECTIVE_TYPE_ICON: Partial<Record<string, React.ElementType>> = {
   [CollectiveType.EVENT]: Calendar,
   [CollectiveType.PROJECT]: TestTube2,
   ROOT: UserCog,
@@ -105,9 +106,9 @@ const Avatar = ({
     fiscalHostNote?: { type: 'WARNING' | 'INFO' | 'POSITIVE'; note?: string | null } | null;
   } | null;
   src?: string;
-  type?: string;
+  type?: string | null;
   radius?: string | number | (string | number)[];
-  name?: string;
+  name?: string | null;
   useIcon?: boolean;
   children?: React.ReactNode;
   displayTitle?: boolean;
@@ -116,7 +117,7 @@ const Avatar = ({
   animationDuration?: number;
   className?: string;
   style?: React.CSSProperties;
-} & React.ComponentProps<typeof StyledAvatar>) => {
+} & Omit<React.ComponentProps<typeof StyledAvatar>, 'type' | 'name'>) => {
   let child = children;
   const isIndividual = type === 'INDIVIDUAL' || type === 'USER';
 
@@ -133,7 +134,7 @@ const Avatar = ({
     } else if (collective.isGuest && shouldUseDefaultGuestAvatar(collective.name)) {
       src = defaultImage.GUEST;
     } else if (useIcon) {
-      const Icon = COLLECTIVE_TYPE_ICON[type];
+      const Icon = type ? COLLECTIVE_TYPE_ICON[type] : undefined;
       if (Icon) {
         child = <Icon size={radius} />;
       }
@@ -143,13 +144,19 @@ const Avatar = ({
   }
   if (!src && !child) {
     if (isIndividual && !isEmpty(name)) {
-      child = <span>{getInitials(name)}</span>;
+      child = <span>{getInitials(name ?? '')}</span>;
     }
   }
 
   const fiscalHostNote = collective?.fiscalHostNote;
   const avatar = (
-    <StyledAvatar size={radius} type={type} src={src} title={displayTitle ? name : undefined} {...styleProps}>
+    <StyledAvatar
+      size={radius}
+      type={type ?? undefined}
+      src={src}
+      title={displayTitle ? (name ?? undefined) : undefined}
+      {...styleProps}
+    >
       {child}
     </StyledAvatar>
   );
@@ -192,7 +199,7 @@ const Avatar = ({
   );
 };
 
-const shouldUseDefaultGuestAvatar = name => {
+const shouldUseDefaultGuestAvatar = (name: string | null | undefined) => {
   return !name || name === 'Guest';
 };
 
@@ -224,12 +231,12 @@ export const ContributorAvatar = ({
 };
 
 /** A simple avatar for incognito users */
-export const IncognitoAvatar = avatarProps => {
+export const IncognitoAvatar = (avatarProps: Omit<React.ComponentProps<typeof StyledAvatar>, 'type' | 'src'>) => {
   return <StyledAvatar {...avatarProps} type={CollectiveType.USER} src={defaultImage.ANONYMOUS} />;
 };
 
 /** A simple avatar for guest users */
-export const GuestAvatar = avatarProps => {
+export const GuestAvatar = (avatarProps: Omit<React.ComponentProps<typeof StyledAvatar>, 'type' | 'src'>) => {
   return <StyledAvatar {...avatarProps} type={CollectiveType.USER} src={defaultImage.GUEST} />;
 };
 

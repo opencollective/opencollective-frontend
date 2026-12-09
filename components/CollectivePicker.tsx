@@ -67,7 +67,7 @@ export const DefaultCollectiveLabel = (
   { value: collective }: { value?: Collective | null },
   context?: { selectValue?: CollectiveOption[] },
 ) => {
-  const selected = (context?.selectValue ?? []).some(o => o.value.slug === collective.slug);
+  const selected = (context?.selectValue ?? []).some(o => o.value?.slug === collective?.slug);
   return !collective ? (
     <Span fontSize="12px" lineHeight="18px" color="black.500">
       <FormattedMessage defaultMessage="No collective" id="159cQ8" />
@@ -105,7 +105,7 @@ const { USER, ORGANIZATION, COLLECTIVE, FUND, EVENT, PROJECT, VENDOR } = Collect
 
 const sortedAccountTypes = [VENDOR, 'INDIVIDUAL', USER, ORGANIZATION, COLLECTIVE, FUND, EVENT, PROJECT];
 
-const isSameCollective = (a, b) => {
+const isSameCollective = (a?: Collective | null, b?: Collective | null) => {
   if (a?.id && b?.id && a.id === b.id) {
     return true;
   }
@@ -115,13 +115,13 @@ const isSameCollective = (a, b) => {
   return false;
 };
 
-const getCollectivesFromOptions = options => {
-  const collectives = [];
+const getCollectivesFromOptions = (options: CollectiveOption[]) => {
+  const collectives: Array<Collective | null | undefined> = [];
   options.forEach(option => {
     if (option[FLAG_COLLECTIVE_PICKER_COLLECTIVE]) {
       collectives.push(option.value);
     } else if (option.options) {
-      option.options.forEach(subOption => {
+      option.options.forEach((subOption: CollectiveOption) => {
         if (subOption[FLAG_COLLECTIVE_PICKER_COLLECTIVE]) {
           collectives.push(subOption.value);
         }
@@ -131,7 +131,8 @@ const getCollectivesFromOptions = options => {
   return collectives;
 };
 
-const isCollectiveInList = (collective, collectives) => collectives.some(c => isSameCollective(collective, c));
+const isCollectiveInList = (collective: Collective, collectives: Array<Collective | null | undefined>) =>
+  collectives.some(c => isSameCollective(collective, c));
 
 type Collective = {
   id?: number | string;
@@ -173,7 +174,7 @@ type CollectivePickerProps = Omit<
 > & {
   inputId?: string;
   /** @ignore from injectIntl */
-  intl?: IntlShape;
+  intl: IntlShape;
   collectives?: Collective[];
   creatable?: boolean | string[];
   customOptions?: CollectiveOption[];
@@ -217,9 +218,9 @@ type CollectivePickerProps = Omit<
 };
 
 type CollectivePickerState = {
-  createFormCollectiveType: string;
-  displayInviteMenu: boolean;
-  menuIsOpen: boolean;
+  createFormCollectiveType: string | null;
+  displayInviteMenu: boolean | null;
+  menuIsOpen: boolean | null;
   createdCollectives: Collective[];
   searchText: string;
   showCreatedCollective?: boolean;
@@ -238,7 +239,7 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
     getDefaultOptions: () => undefined,
     getOptions: () => undefined,
     formatOptionLabel: DefaultCollectiveLabel,
-    sortFunc: collectives => sortBy(collectives, 'name'),
+    sortFunc: (collectives: Collective[]) => sortBy(collectives, 'name'),
   };
 
   constructor(props: CollectivePickerProps) {
@@ -255,9 +256,9 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
     searchText: '',
   };
 
-  containerRef: React.RefObject<HTMLDivElement>;
+  containerRef: React.RefObject<HTMLDivElement | null>;
 
-  selectRef: React.RefObject<SelectInstance<unknown, boolean>>;
+  selectRef: React.RefObject<SelectInstance<unknown, boolean> | null>;
 
   /**
    * Function to generate a single select option
@@ -399,12 +400,12 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
     }
   };
 
-  onInputChange = newTerm => {
+  onInputChange = (newTerm: string) => {
     this.props.onInputChange?.(newTerm);
     this.setState({ searchText: newTerm });
   };
 
-  setCreateFormCollectiveType = type => {
+  setCreateFormCollectiveType = (type: string) => {
     if (typeof this.props.onCreateClick === 'function') {
       this.props.onChange?.({ label: null, value: null });
       this.setState({ menuIsOpen: false });
@@ -414,7 +415,7 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
     }
   };
 
-  getMenuIsOpen(menuIsOpenFromProps: boolean) {
+  getMenuIsOpen(menuIsOpenFromProps?: boolean) {
     if (this.state.createFormCollectiveType || this.props.isDisabled) {
       return false;
     } else if (typeof menuIsOpenFromProps !== 'undefined') {
@@ -454,7 +455,7 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
 
   onNewCollectiveOptionCreated = (collective: Collective) => {
     this.onInputChange('');
-    this.selectRef.current.blur();
+    this.selectRef.current?.blur();
     const { onChange } = this.props;
     if (onChange) {
       onChange({ label: collective.name, value: collective, isNew: true });

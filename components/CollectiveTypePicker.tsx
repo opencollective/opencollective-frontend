@@ -8,7 +8,7 @@ import { Box, Flex, Grid } from './Grid';
 import StyledButton from './StyledButton';
 
 /** Return the caption associated to a given collective type */
-const getTypeCaption = (type, { useBeneficiaryForVendor = false }) => {
+const getTypeCaption = (type: string, { useBeneficiaryForVendor = false }: { useBeneficiaryForVendor?: boolean }) => {
   if (type === CollectiveType.USER) {
     return <FormattedMessage id="User.InviteNew" defaultMessage="Invite new User" />;
   } else if (type === CollectiveType.ORGANIZATION) {
@@ -33,6 +33,10 @@ const CollectiveTypePicker = ({
   types = [CollectiveType.USER, CollectiveType.COLLECTIVE, CollectiveType.ORGANIZATION],
   onChange,
   useBeneficiaryForVendor,
+}: {
+  types?: string[];
+  onChange: (type: string) => void;
+  useBeneficiaryForVendor?: boolean;
 }) => {
   const isSingleType = types.length === 1;
   return (
