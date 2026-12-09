@@ -5,7 +5,7 @@ import FAQ, { Content, Entry, Title } from './FAQ';
 
 type CreateConversationFAQProps = {
   defaultOpen?: boolean;
-  title?: string;
+  title?: string | null;
   withBorderLeft?: boolean;
 };
 

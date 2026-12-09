@@ -11,11 +11,16 @@ import { P } from '../../Text';
 import ContainerSectionContent from '../ContainerSectionContent';
 import SectionTitle from '../SectionTitle';
 
-const isEmptyOnlineLocation = event => {
+type LocationEvent = Parameters<typeof isEmptyCollectiveLocation>[0] & {
+  location?: { name?: string | null; url?: string | null } | null;
+  privateInstructions?: string | null;
+};
+
+const isEmptyOnlineLocation = (event: LocationEvent) => {
   return event.location?.name === 'Online' && !event.location.url && !event.privateInstructions;
 };
 
-const Location = ({ collective: event, refetch }) => {
+const Location = ({ collective: event, refetch }: { collective: LocationEvent; refetch: () => Promise<unknown> }) => {
   const { LoggedInUser } = useLoggedInUser();
   const prevLoggedInUser = React.useRef(LoggedInUser);
 
@@ -37,7 +42,11 @@ const Location = ({ collective: event, refetch }) => {
         <SectionTitle textAlign="center">
           <FormattedMessage id="SectionLocation.Title" defaultMessage="Location" />
         </SectionTitle>
-        <LocationComponent location={event.location} showTitle={false} />
+        <LocationComponent
+          // Only the fields displayed by the location are selected, null values are handled like missing ones
+          location={(event.location ?? undefined) as React.ComponentProps<typeof LocationComponent>['location']}
+          showTitle={false}
+        />
         {event.privateInstructions && (
           <Container maxWidth={700} mx="auto" mt={4}>
             <P fontWeight="bold" fontSize="18px">

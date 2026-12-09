@@ -6,12 +6,19 @@ import { CollectiveType } from '../../../lib/constants/collectives';
 
 import ContainerSectionContent from '../ContainerSectionContent';
 import SectionTitle from '../SectionTitle';
+import type { TopContributor } from '../TopContributors';
 import TopContributors from '../TopContributors';
 
 /**
  * Top financial contributors widget.
  */
-const SectionTopFinancialContributors = ({ collective, financialContributors }) => {
+const SectionTopFinancialContributors = ({
+  collective,
+  financialContributors,
+}: {
+  collective: { type: string; currency?: string | null };
+  financialContributors: TopContributor[];
+}) => {
   const isEvent = collective.type === CollectiveType.EVENT;
   const [topOrganizations, topIndividuals] = getTopContributors(financialContributors);
 

@@ -3,6 +3,8 @@ import { Mail } from '@styled-icons/feather/Mail';
 import { get } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 
+import type LoggedInUser from '../../../lib/LoggedInUser';
+
 import ContactCollectiveBtn from '../../ContactCollectiveBtn';
 import Container from '../../Container';
 import ContributorCard from '../../ContributorCard';
@@ -15,7 +17,20 @@ const COLLECTIVE_CARD_WIDTH = 144;
 /**
  * Our Team section for the About section category
  */
-const SectionOurTeam = ({ collective, coreContributors, LoggedInUser }) => {
+const SectionOurTeam = ({
+  collective,
+  coreContributors,
+  LoggedInUser,
+}: {
+  collective: {
+    id: number;
+    slug: string;
+    currency?: React.ComponentProps<typeof ContributorCard>['currency'];
+    canContact?: boolean;
+  } & React.ComponentProps<typeof ContactCollectiveBtn>['collective'];
+  coreContributors: Array<React.ComponentProps<typeof ContributorCard>['contributor']>;
+  LoggedInUser?: LoggedInUser | null;
+}) => {
   const loggedUserCollectiveId = get(LoggedInUser, 'CollectiveId');
 
   return (
