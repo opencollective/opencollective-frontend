@@ -284,7 +284,9 @@ export const formatAccountName = (displayName: string, legalName: string | null 
  * Splits a name in 3 parts: firstName, middle name and lastName.
  * @warning By nature, this function cannot be 100% accurate and shouldn't be used for automated processes.
  */
-export const splitName = (name: string): { firstName?: string; middleName: string; lastName?: string } => {
+export const splitName = (
+  name: string | null | undefined,
+): { firstName?: string; middleName: string; lastName?: string } => {
   const parts = (name ?? '').trim().split(/\s+/);
   const firstName = parts.shift();
   const lastName = parts.pop();

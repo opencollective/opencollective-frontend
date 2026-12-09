@@ -210,7 +210,7 @@ export const getOffPlatformTransactionsRoute = (hostSlug: string, importId: stri
   }
 };
 
-export const getCSVTransactionsImportRoute = (hostSlug: string, importId = null) => {
+export const getCSVTransactionsImportRoute = (hostSlug: string, importId: string | null = null) => {
   const base = `/dashboard/${hostSlug}/ledger-csv-imports`;
   if (importId) {
     return `${base}/${importId}`;

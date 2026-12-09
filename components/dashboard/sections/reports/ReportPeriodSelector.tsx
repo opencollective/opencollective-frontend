@@ -129,7 +129,8 @@ export const ReportPeriodSelector = ({
   value,
   meta,
 }: FilterComponentProps<z.infer<typeof reportSlugSchema>, FilterMeta>) => {
-  const variables = deserializeReportSlug(value);
+  // The filter value is a valid period slug
+  const variables = deserializeReportSlug(value)!;
   const currentYear = dayjs.utc().year();
   const [selectedYear, setSelectedYear] = React.useState(dayjs.utc(variables.dateTo).year());
   const [selectedTimeUnit, setSelectedTimeUnit] = React.useState(variables.timeUnit);

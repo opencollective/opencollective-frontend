@@ -78,7 +78,8 @@ const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
     Component: ({ meta, ...props }) => {
       return (
         <ComboSelectFilter
-          options={meta.childrenAccounts.map(account => ({
+          // `meta` and `childrenAccounts` are only set when the account has children accounts
+          options={meta!.childrenAccounts!.map(account => ({
             value: account.slug,
             label: <AccountRenderer account={account} inOptionsList />,
           }))}

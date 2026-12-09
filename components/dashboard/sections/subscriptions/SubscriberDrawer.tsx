@@ -192,7 +192,7 @@ const platformBillingsColumns: ColumnDef<SubscriberExpense>[] = [
   },
   {
     accessorKey: 'action',
-    header: null,
+    header: '',
     meta: { className: 'text-right' },
     cell: ({ row }) => {
       const expense = row.original;

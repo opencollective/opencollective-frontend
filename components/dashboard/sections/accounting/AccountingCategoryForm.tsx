@@ -518,7 +518,7 @@ export function AccountingCategoryForm(props: AccountingCategoryFormProps) {
           >
             <RichTextEditor
               {...formik.getFieldProps('instructions')}
-              defaultValue={formik.values.instructions}
+              defaultValue={formik.values.instructions ?? undefined}
               withBorders
               showCount
               version="simplified"
