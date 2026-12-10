@@ -58,4 +58,27 @@ describe('FilesViewerModal', () => {
     fireEvent.error(screen.getByRole('img', { name: 'Receipt' }));
     expect(screen.getByText('Preview is not available for this file.')).toBeInTheDocument();
   });
+
+  it('fades in the backdrop when opened from a drawer, without relying on the `window.open` global', () => {
+    // `window.open` is not defined when rendering on the server
+    const originalOpen = window.open;
+    window.open = undefined;
+    try {
+      render(
+        withRequiredProviders(
+          <FilesViewerModal
+            allowOutsideInteraction
+            files={[{ url: 'https://example.com/receipt.png' }]}
+            onClose={jest.fn()}
+          />,
+        ),
+      );
+
+      const backdrop = document.querySelector('.backdrop-blur-xs');
+      expect(backdrop).toHaveClass('animate-in', 'fade-in-0');
+      expect(backdrop).not.toHaveClass('animate-out');
+    } finally {
+      window.open = originalOpen;
+    }
+  });
 });

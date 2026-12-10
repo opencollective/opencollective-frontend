@@ -213,7 +213,7 @@ const ExpenseMoreActionsButton = ({
     <React.Fragment>
       <PopupMenu
         placement="bottom-start"
-        Button={({ onClick }) => (
+        renderButton={({ onClick }) => (
           <StyledButton
             data-cy="more-actions"
             onClick={onClick}
