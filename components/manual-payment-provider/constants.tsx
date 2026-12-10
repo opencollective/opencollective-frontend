@@ -64,6 +64,9 @@ export type TEMPLATE_VARIABLES =
 /** Default payment reference template when none is configured. */
 export const DEFAULT_REFERENCE_TEMPLATE = '{contributionId}';
 
+/** Must match the API limit (EPC QR code remittance field) */
+export const REFERENCE_TEMPLATE_MAX_LENGTH = 140;
+
 type TemplateVariableInfo = { variable: TEMPLATE_VARIABLES; description: React.ReactNode };
 
 /** Variables usable in both the payment reference template and the instructions */

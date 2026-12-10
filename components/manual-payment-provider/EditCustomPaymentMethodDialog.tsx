@@ -14,7 +14,11 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { InputGroup } from '../ui/Input';
 import { Label } from '../ui/Label';
 
-import { DEFAULT_REFERENCE_TEMPLATE, EDIT_DIALOG_UNIFIED_VARIABLES_OTHER } from './constants';
+import {
+  DEFAULT_REFERENCE_TEMPLATE,
+  EDIT_DIALOG_UNIFIED_VARIABLES_OTHER,
+  REFERENCE_TEMPLATE_MAX_LENGTH,
+} from './constants';
 import { CustomPaymentMethodIconInput } from './CustomPaymentMethodIconInput';
 import { CustomPaymentMethodTemplateEditor } from './CustomPaymentMethodTemplateEditor';
 import {
@@ -185,6 +189,7 @@ export const EditCustomPaymentMethodDialog = ({
                     placeholder={DEFAULT_REFERENCE_TEMPLATE}
                     error={Boolean(errors.referenceTemplate && touched.referenceTemplate)}
                     data-cy="custom-payment-reference-template"
+                    maxLength={REFERENCE_TEMPLATE_MAX_LENGTH}
                   />
                   <PaymentReferenceTemplatePreviewHint
                     referenceTemplate={values.referenceTemplate}

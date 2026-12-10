@@ -33,7 +33,11 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Label } from '../ui/Label';
 import { useToast } from '../ui/useToast';
 
-import { DEFAULT_REFERENCE_TEMPLATE, EDIT_DIALOG_UNIFIED_VARIABLES_BANK } from './constants';
+import {
+  DEFAULT_REFERENCE_TEMPLATE,
+  EDIT_DIALOG_UNIFIED_VARIABLES_BANK,
+  REFERENCE_TEMPLATE_MAX_LENGTH,
+} from './constants';
 import { CustomPaymentMethodTemplateEditor } from './CustomPaymentMethodTemplateEditor';
 import {
   ManualPaymentDialogTemplateVariablesCollapsible,
@@ -325,6 +329,7 @@ export const EditCustomBankPaymentMethodDialog = ({
                   placeholder={DEFAULT_REFERENCE_TEMPLATE}
                   error={Boolean(errors.referenceTemplate && touched.referenceTemplate)}
                   data-cy="bank-transfer-reference-template"
+                  maxLength={REFERENCE_TEMPLATE_MAX_LENGTH}
                 />
                 <PaymentReferenceTemplatePreviewHint
                   referenceTemplate={values.referenceTemplate}
