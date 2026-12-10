@@ -52,7 +52,7 @@ const rootUnhostAccountMutation = gql`
   }
 `;
 
-/** Accounts returned by the v1 search used by the picker, which includes the host */
+/** Accounts returned by the search of the picker, which includes the host */
 type UnhostPickerAccount = PickerAccount & { host?: { name?: string; slug?: string } | null };
 
 const UnhostAccountForm = () => {

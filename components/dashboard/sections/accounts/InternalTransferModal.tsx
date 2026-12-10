@@ -221,9 +221,11 @@ export default function InternalTransferModal({
                         includeArchived={true}
                         parentCollectiveIds={[parentAccount?.legacyId]}
                         searchQuery={fromCollectiveSearchQuery}
-                        onChange={({ value }: { value: { id?: string | number } }) => {
+                        onChange={({ value }: { value: { id?: string | number; legacyId?: number } }) => {
                           setFieldValue('fromAccount', value);
-                          if (form.values?.toAccount?.id === value?.id) {
+                          // The accounts of the search have the legacy id as `id`, those of the default list the v2 one
+                          const toAccount = form.values?.toAccount;
+                          if (toAccount && (toAccount.legacyId || toAccount.id) === (value?.legacyId || value?.id)) {
                             setFieldValue('toAccount', null);
                           }
                         }}

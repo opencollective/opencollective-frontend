@@ -1,4 +1,4 @@
-/** An account, as returned by the collective picker (v1 search: `id` is the numeric legacy id) */
+/** An account, as returned by the collective picker (`id` is the numeric legacy id, as in the v1 search) */
 export type PickerAccount = {
   id?: number | string;
   legacyId?: number;

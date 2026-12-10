@@ -74,7 +74,7 @@ type SearchedAccount = {
  * type of the v1 search this picker used to call (the v2 id and type are for `AccountReferenceInput` and `AccountType`).
  * The legacy id stays in `legacyId` too.
  */
-const toPickerCollective = ({ hasTwoFactorAuth, ...account }: SearchedAccount) => {
+const buildPickerCollective = ({ hasTwoFactorAuth, ...account }: SearchedAccount) => {
   const collective = {
     ...account,
     id: account.legacyId,
@@ -83,9 +83,22 @@ const toPickerCollective = ({ hasTwoFactorAuth, ...account }: SearchedAccount) =
   if (account.type === AccountType.INDIVIDUAL) {
     return { ...collective, isTwoFactorAuthEnabled: hasTwoFactorAuth };
   } else if (account.type === AccountType.ORGANIZATION) {
-    // `host` is the organization itself as a host, not a fiscal host it would have
+    // `host` is the organization itself as a host, not a fiscal host it would have. Without it the flag is unknown,
+    // not `false`: the API only gives it for the organizations that manage money.
     const { host, ...organization } = collective;
-    return { ...organization, isTrustedHost: Boolean(host?.isTrustedHost) };
+    return host ? { ...organization, isTrustedHost: Boolean(host.isTrustedHost) } : organization;
+  }
+  return collective;
+};
+
+const pickerCollectives = new WeakMap<SearchedAccount, ReturnType<typeof buildPickerCollective>>();
+
+/** One collective per account of the search: the select recognizes the selected options by identity */
+const toPickerCollective = (account: SearchedAccount) => {
+  let collective = pickerCollectives.get(account);
+  if (!collective) {
+    collective = buildPickerCollective(account);
+    pickerCollectives.set(account, collective);
   }
   return collective;
 };
@@ -188,7 +201,7 @@ type PickerCollectives = React.ComponentProps<typeof CollectivePicker>['collecti
 
 type CollectivePickerAsyncProps = Omit<React.ComponentProps<typeof CollectivePicker>, 'collectives'> & {
   limit?: number;
-  /** A single ID works too: GraphQL coerces it to a list */
+  /** A single ID works too */
   hostCollectiveIds?: number | number[];
   parentCollectiveIds?: number[];
   /** Search with an empty term on mount, to display results before the user types */
@@ -196,8 +209,8 @@ type CollectivePickerAsyncProps = Omit<React.ComponentProps<typeof CollectivePic
   filterResults?: (collectives: PickerCollectives) => PickerCollectives;
   /**
    * A GraphQL v2 query to search with, instead of `CollectivePickerSearch`. An `accounts` query declaring the
-   * variables it needs among the default ones works as is, to select other fields. Any other query comes with
-   * `getSearchVariables` and `getSearchResults`.
+   * variables it needs among the default ones works as is, to select other fields: `legacyId` and `type` must be
+   * among them. Any other query comes with `getSearchVariables` and `getSearchResults`.
    */
   searchQuery?: DocumentNode;
   /** Variables of the search query for a term. Must be stable between renders. Default: the variables of `accounts` */

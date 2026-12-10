@@ -34,23 +34,29 @@ const account = (typename: string, legacyId: number, fields: Record<string, unkn
   ...fields,
 });
 
-/** Renders the picker with an API answering `data` to every operation, and returns the operations it received */
-const renderPicker = (props: Partial<React.ComponentProps<typeof CollectivePickerAsync>>, data: unknown) => {
+type PickerProps = Partial<React.ComponentProps<typeof CollectivePickerAsync>>;
+
+/** Renders the picker with an API answering `data` to every operation */
+const setupPicker = (props: PickerProps, data: unknown) => {
   const operations: Operation[] = [];
   const link = new ApolloLink(operation => {
     operations.push(operation);
     return Observable.of({ data });
   });
   const client = new ApolloClient({ link, cache: new InMemoryCache() });
-  render(
+  const picker = (pickerProps: PickerProps) => (
     <ApolloProvider client={client}>
       <IntlProvider locale="en" messages={{}}>
-        <CollectivePickerAsync inputId="picker" preload {...props} />
+        <CollectivePickerAsync inputId="picker" preload {...pickerProps} />
       </IntlProvider>
-    </ApolloProvider>,
+    </ApolloProvider>
   );
-  return operations;
+  const { rerender } = render(picker(props));
+  return { operations, rerender: (pickerProps: PickerProps) => rerender(picker(pickerProps)) };
 };
+
+/** Renders the picker and returns the operations the API received */
+const renderPicker = (props: PickerProps, data: unknown) => setupPicker(props, data).operations;
 
 // The search is debounced
 const SEARCH_TIMEOUT = { timeout: 3000 };
@@ -98,8 +104,24 @@ describe('CollectivePickerAsync', () => {
     expect(individual).not.toHaveProperty('hasTwoFactorAuth');
     expect(host).toMatchObject({ id: 20, type: 'ORGANIZATION', isHost: true, isTrustedHost: true });
     expect(host).not.toHaveProperty('host');
-    expect(organization).toMatchObject({ id: 21, type: 'ORGANIZATION', isTrustedHost: false });
+    // The flag of an organization that is not a host is not known: it must not read as `false`
+    expect(organization).toMatchObject({ id: 21, type: 'ORGANIZATION' });
+    expect(organization).not.toHaveProperty('isTrustedHost');
+    expect(organization).not.toHaveProperty('host');
     expect(collective).toMatchObject({ id: 30, legacyId: 30, type: 'COLLECTIVE', slug: 'account-30' });
+  });
+
+  it('keeps the same collective for an account when it goes through the results again', async () => {
+    const data = { accounts: { __typename: 'AccountCollection', nodes: [account('Collective', 30)] } };
+    const { rerender } = setupPicker({}, data);
+    await waitFor(() => expect(lastCollectives()).toHaveLength(1), SEARCH_TIMEOUT);
+    const collectives = lastCollectives();
+
+    rerender({ defaultCollectives: [] });
+
+    // The select matches the selected options with the results by identity
+    expect(lastCollectives()).not.toBe(collectives);
+    expect(lastCollectives()[0]).toBe(collectives[0]);
   });
 
   it('leaves out the filters that are not set', async () => {
