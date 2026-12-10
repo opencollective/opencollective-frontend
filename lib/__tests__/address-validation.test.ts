@@ -82,6 +82,16 @@ describe('normalizeStructuredAddress', () => {
     });
   });
 
+  it('drops the fields the country format does not display', () => {
+    // lib-address marks the SG state as optional, but the SG format has no state
+    expect(
+      normalizeStructuredAddress('SG', { address1: '1 Raffles Place', zone: 'Singapore', postalCode: '12345' }),
+    ).toEqual({
+      address1: '1 Raffles Place',
+      postalCode: '12345',
+    });
+  });
+
   it('keeps a free-text state where the country has no list of states', () => {
     expect(normalizeStructuredAddress('PG', { zone: 'NCD' })).toEqual({ zone: 'NCD' });
   });
