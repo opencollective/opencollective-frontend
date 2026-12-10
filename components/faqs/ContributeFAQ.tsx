@@ -1,6 +1,7 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
+import type { ContributionFlowCollective } from '../contribution-flow/types';
 import { Box } from '../Grid';
 import HTMLContent from '../HTMLContent';
 import { getI18nLink } from '../I18nFormatters';
@@ -12,7 +13,14 @@ import FAQ, { Content, Entry, Title } from './FAQ';
 /**
  * FAQ associated to the new contribution flow.
  */
-const ContributeFAQ = ({ collective, ...props }) => (
+// The parent only has a contribution policy when it is an account with contributions
+const getParentContributionPolicy = (collective: ContributionFlowCollective) =>
+  collective.parent && 'contributionPolicy' in collective.parent ? collective.parent.contributionPolicy : undefined;
+
+const ContributeFAQ = ({
+  collective,
+  ...props
+}: { collective: ContributionFlowCollective } & Omit<React.ComponentProps<typeof FAQ>, 'ref'>) => (
   <FAQ withBorderLeft withNewButtons {...props}>
     <Entry>
       <Title>
@@ -48,7 +56,7 @@ const ContributeFAQ = ({ collective, ...props }) => (
         />
       </Content>
     </Entry>
-    {(collective.contributionPolicy || collective.parent?.contributionPolicy) && (
+    {(collective.contributionPolicy || getParentContributionPolicy(collective)) && (
       <Entry>
         <Title>
           <FormattedMessage
@@ -59,9 +67,9 @@ const ContributeFAQ = ({ collective, ...props }) => (
         </Title>
         <Content>
           {collective.contributionPolicy && <HTMLContent fontSize="13px" content={collective.contributionPolicy} />}
-          {collective.parent?.contributionPolicy &&
-            collective.parent.contributionPolicy !== collective.contributionPolicy && (
-              <HTMLContent fontSize="13px" content={collective.parent?.contributionPolicy} />
+          {getParentContributionPolicy(collective) &&
+            getParentContributionPolicy(collective) !== collective.contributionPolicy && (
+              <HTMLContent fontSize="13px" content={getParentContributionPolicy(collective)} />
             )}
         </Content>
       </Entry>

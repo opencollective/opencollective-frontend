@@ -105,14 +105,14 @@ class StyledUpdate extends Component<
     }
 
     try {
-      await this.props.deleteUpdate({ variables: { id: this.props.update.id } });
+      await this.props.deleteUpdate!({ variables: { id: this.props.update.id } });
       this.props.router.push(`/${this.props.collective.slug}`);
     } catch (err) {
       toast({ variant: 'error', message: i18nGraphqlException(this.props.intl, err) });
     }
   };
 
-  renderUpdateMeta(update, isAdmin, editable) {
+  renderUpdateMeta(update: StyledUpdateProps['update'], isAdmin: boolean | undefined, editable: boolean | undefined) {
     const { intl, collective } = this.props;
     const { mode } = this.state;
     const fromAccount = update.fromCollective || update.fromAccount;
@@ -195,7 +195,7 @@ class StyledUpdate extends Component<
     }
   }
 
-  renderSummary(update) {
+  renderSummary(update: StyledUpdateProps['update']) {
     const { collective, isReloadingData } = this.props;
     return (
       <React.Fragment>

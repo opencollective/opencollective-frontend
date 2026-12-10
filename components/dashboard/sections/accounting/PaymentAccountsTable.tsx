@@ -197,7 +197,7 @@ const PaymentAccountRow = ({
   subtitle: React.ReactNode;
   extra?: React.ReactNode;
   value: ReturnType<typeof getCategoryOption>;
-  options: ReturnType<typeof getCategoryOption>[];
+  options: NonNullable<ReturnType<typeof getCategoryOption>>[];
   onChange: (option: { value: string } | null) => void;
   disabled: boolean;
 }) => (
@@ -252,7 +252,11 @@ export const PaymentAccountsTable = ({ hostSlug, isAdmin }: { hostSlug: string; 
   const [instructionsProvider, setInstructionsProvider] = React.useState<PaymentProvider | null>(null);
 
   const categoryOptions = React.useMemo(
-    () => (data?.host?.balanceAccountingCategories?.nodes || []).map(getCategoryOption),
+    () =>
+      // The API returns no `null` categories, so every option is set
+      (data?.host?.balanceAccountingCategories?.nodes || []).map(getCategoryOption) as NonNullable<
+        ReturnType<typeof getCategoryOption>
+      >[],
     [data],
   );
 

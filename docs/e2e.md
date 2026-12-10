@@ -1370,17 +1370,20 @@ Where the journeys differ from the Cypress source, and why:
   order the checks; the helper always waits for the offered vendor first.
 - **Searching for the withheld vendor (added).** The source only reads the
   list the picker opens with, which the form loads with its own query. A user
-  can also type, which asks a different API. The scope and foreign-host
+  can also type, which sends a search of its own. The scope and foreign-host
   journeys therefore also search for the withheld vendor by name and check
   the completed search does not offer it (four journeys: scoped to another
   Collective, scoped to the host, other host, other host with a shared admin).
 - **Policy journeys assert on the opening list.** That is where the source
-  asserts host and vendor policies, and the four policy journeys keep it there;
-  they do not type a search.
-- **Project journeys rely on the preloaded list.** From a Project's form,
-  typing the name of a vendor scoped to the parent Collective returns nothing
-  from the API search; the vendor stays listed because the picker also filters
-  its preloaded five. This is not asserted.
+  asserts host and vendor policies, and the four policy journeys keep it there.
+  One more journey types a search: on the host open to all submitters, a
+  Collective admin does not find the vendor restricted to host admins. The
+  search uses the same v2 `host.vendors` field as the opening list, which
+  applies the policy.
+- **Project journeys assert on the opening list.** From a Project's form, a
+  vendor scoped to the parent Collective is offered: `host.vendors` also
+  returns the vendors usable with the parent of the account. The search goes
+  through the same field; these journeys do not type one.
 - **Add Funds: the "hides" half is not carried over.** The source types the
   usable vendor's name and then checks that a vendor scoped to another
   Collective is not shown. That vendor does not match the typed name, so it

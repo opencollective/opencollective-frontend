@@ -16,7 +16,7 @@ const EmojiLabel = styled(Span)`
   margin: 4px 8px 4px 0;
 `;
 
-const EmojiReactions = ({ reactions }) => {
+const EmojiReactions = ({ reactions }: { reactions: Record<string, number> }) => {
   return Object.keys(reactions)
     .sort()
     .map(emoji => {

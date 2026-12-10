@@ -2,16 +2,18 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 
+import { ActivityType } from '../../lib/graphql/types/v2/graphql';
+
 import { ACTIVITIES_INFO, getActivityMessage } from './activity-helpers';
 
 const renderDetails = data =>
   render(
     <IntlProvider locale="en">
-      <div>{ACTIVITIES_INFO.COLLECTIVE_EXPENSE_UPDATED.renderDetails(data)}</div>
+      <div>{ACTIVITIES_INFO.COLLECTIVE_EXPENSE_UPDATED.renderDetails?.(data)}</div>
     </IntlProvider>,
   );
 
-const getTitle = data => getActivityMessage({ type: 'COLLECTIVE_EXPENSE_UPDATED', data })?.defaultMessage;
+const getTitle = data => getActivityMessage({ type: ActivityType.COLLECTIVE_EXPENSE_UPDATED, data })?.defaultMessage;
 
 const bankAccount = (id, city, accountNumber) => ({
   id,
@@ -63,7 +65,7 @@ describe('COLLECTIVE_EXPENSE_UPDATED activity', () => {
   it('shows nothing misleading when details are hidden from the user', () => {
     const data = { isSystem: true, expense: { status: 'PENDING' } };
     expect(getTitle(data)).toBe('Expense updated');
-    expect(ACTIVITIES_INFO.COLLECTIVE_EXPENSE_UPDATED.renderDetails(data)).toBeNull();
+    expect(ACTIVITIES_INFO.COLLECTIVE_EXPENSE_UPDATED.renderDetails?.(data)).toBeNull();
   });
 
   it('still flags re-submitted expenses', () => {

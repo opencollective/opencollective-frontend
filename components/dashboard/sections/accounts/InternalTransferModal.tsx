@@ -17,7 +17,6 @@ import type {
   InternalTransferMutationVariables,
 } from '@/lib/graphql/types/v2/graphql';
 import { ContributionFrequency, Currency } from '@/lib/graphql/types/v2/graphql';
-import { fromCollectiveSearchQuery } from '@/lib/graphql/v1/queries';
 
 import CollectivePickerAsync from '@/components/CollectivePickerAsync';
 
@@ -37,6 +36,37 @@ const transferFundsFormValuesSchema = z.object({
   toAccount: z.object({ id: z.union([z.string(), z.number()]).optional(), name: z.string().optional() }), // accountReferenceInput
   amount: z.object({ valueInCents: z.number().min(1), currency: z.nativeEnum(Currency) }),
 });
+
+// The search of the "From account" picker, with the balance available to transfer
+const fromCollectiveSearchQuery = gql`
+  query FromCollectiveSearch(
+    $searchTerm: String
+    $limit: Int!
+    $parent: [AccountReferenceInput]
+    $includeArchived: Boolean
+  ) {
+    accounts(searchTerm: $searchTerm, limit: $limit, parent: $parent, includeArchived: $includeArchived) {
+      nodes {
+        id
+        legacyId
+        type
+        slug
+        name
+        currency
+        imageUrl(height: 64)
+        isActive
+        isArchived
+        stats {
+          id
+          balance(withBlockedFunds: true) {
+            valueInCents
+            currency
+          }
+        }
+      }
+    }
+  }
+`;
 
 const internalTransferMutation = gql`
   mutation InternalTransfer($order: OrderCreateInput!) {
@@ -173,17 +203,8 @@ export default function InternalTransferModal({
           innerRef={formikRef}
         >
           {({ setFieldValue, values }) => {
-            const fromAccount = values.fromAccount as AccountsDashboardQuery['account'] & {
-              stats?: { balanceWithBlockedFunds?: number };
-            };
-            const availableBalance = fromAccount?.stats?.balance
-              ? fromAccount?.stats?.balance
-              : fromAccount?.stats?.balanceWithBlockedFunds
-                ? {
-                    currency: fromAccount.currency,
-                    valueInCents: fromAccount.stats.balanceWithBlockedFunds,
-                  }
-                : null;
+            const fromAccount = values.fromAccount as AccountsDashboardQuery['account'];
+            const availableBalance = fromAccount?.stats?.balance ?? null;
 
             return (
               <Form>
@@ -200,9 +221,11 @@ export default function InternalTransferModal({
                         includeArchived={true}
                         parentCollectiveIds={[parentAccount?.legacyId]}
                         searchQuery={fromCollectiveSearchQuery}
-                        onChange={({ value }: { value: { id?: string | number } }) => {
+                        onChange={({ value }: { value: { id?: string | number; legacyId?: number } }) => {
                           setFieldValue('fromAccount', value);
-                          if (form.values?.toAccount?.id === value?.id) {
+                          // The accounts of the search have the legacy id as `id`, those of the default list the v2 one
+                          const toAccount = form.values?.toAccount;
+                          if (toAccount && (toAccount.legacyId || toAccount.id) === (value?.legacyId || value?.id)) {
                             setFieldValue('toAccount', null);
                           }
                         }}

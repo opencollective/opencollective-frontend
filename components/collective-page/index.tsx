@@ -34,34 +34,36 @@ import SectionContainer from './SectionContainer';
 import sectionsWithoutPaddingBottom from './SectionsWithoutPaddingBottom';
 
 type CollectivePageProps = {
-  collective: HeroCollective;
+  collective: HeroCollective &
+    NonNullable<React.ComponentProps<typeof CollectiveNavbar>['collective']> &
+    React.ComponentProps<typeof SectionParticipants>['collective'];
   host?: HeroHost;
-  financialContributors?: React.ComponentProps<typeof SectionContributors>['financialContributors'];
-  coreContributors?: React.ComponentProps<typeof SectionContributors>['coreContributors'];
+  financialContributors: React.ComponentProps<typeof SectionContributors>['financialContributors'];
+  coreContributors: React.ComponentProps<typeof SectionContributors>['coreContributors'];
   topOrganizations?: unknown[];
   topIndividuals?: unknown[];
-  tiers?: Array<Record<string, unknown>>;
+  tiers: Array<Record<string, unknown> & { id: number | string }>;
   transactions?: unknown[];
   conversations?: unknown;
   expenses?: unknown[];
   updates?: unknown[];
-  events?: Array<{ id: number; contributors?: unknown[] }>;
-  projects?: Array<{ id: number; isArchived?: boolean; isActive?: boolean; contributors?: object[] }>;
-  connectedCollectives?: Array<{ id: number; collective: { id: number } }>;
+  events: Array<{ id: number; contributors: unknown[] }>;
+  projects: Array<{ id: number; isArchived?: boolean; isActive?: boolean; contributors?: object[] }>;
+  connectedCollectives: Array<{ id: number; collective: { id: number } }>;
   LoggedInUser?: LoggedInUser;
   isAdmin: boolean;
   isHostAdmin: boolean;
   isRoot: boolean;
   onPrimaryColorChange: (color: string | null) => void;
-  stats: { backers?: { all?: number } };
+  stats: { backers: { all: number } };
   status?: 'collectiveCreated' | 'collectiveArchived';
   step?: string;
   mode?: string;
   action?: string;
-  refetch?: (...args: unknown[]) => Promise<unknown>;
+  refetch: (...args: unknown[]) => Promise<unknown>;
 };
 
-type CollectivePageState = { isFixed: boolean; selectedCategory: string };
+type CollectivePageState = { isFixed: boolean; selectedCategory: string | null };
 
 /**
  * This is the collective page main layout, holding different blocks together
@@ -86,7 +88,7 @@ class CollectivePage extends Component<CollectivePageProps, CollectivePageState>
     window.removeEventListener('scroll', this.onScroll);
   }
 
-  sectionCategoriesRefs: Record<string, HTMLElement> = {};
+  sectionCategoriesRefs: Record<string, HTMLElement | null> = {};
   sectionsContainerRef = React.createRef<HTMLDivElement>();
 
   getSections = memoizeOne((collective, isAdmin, isHostAdmin) => {
@@ -136,7 +138,7 @@ class CollectivePage extends Component<CollectivePageProps, CollectivePageState>
     window.scrollTo(0, 0);
   };
 
-  renderSection(section, version = undefined) {
+  renderSection(section: string, version: unknown = undefined) {
     switch (section) {
       case Sections.UPDATES:
         return <SectionUpdates collective={this.props.collective} isAdmin={this.props.isAdmin} />;

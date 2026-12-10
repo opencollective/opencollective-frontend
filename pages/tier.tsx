@@ -136,13 +136,13 @@ const TierPage = (pageProps: InferGetServerSidePropsType<typeof getServerSidePro
           <Loading />
         </div>
       ) : (
-        <CollectiveThemeProvider collective={data.Tier.collective}>
+        <CollectiveThemeProvider collective={data!.Tier!.collective}>
           <TierPageContent
             LoggedInUser={LoggedInUser}
-            collective={data.Tier.collective}
-            tier={data.Tier}
-            contributors={data.Tier.contributors}
-            contributorsStats={data.Tier.stats.contributors}
+            collective={data!.Tier!.collective}
+            tier={data!.Tier!}
+            contributors={data!.Tier!.contributors}
+            contributorsStats={data!.Tier!.stats.contributors}
             redirect={Array.isArray(redirect) ? redirect[0] : redirect}
           />
         </CollectiveThemeProvider>

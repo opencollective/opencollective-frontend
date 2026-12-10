@@ -1,8 +1,12 @@
 import hyperwatch from '@hyperwatch/hyperwatch';
+import type { Express, NextFunction, Response } from 'express';
 import expressBasicAuth from 'express-basic-auth';
+import type { IncomingMessage, Server } from 'node:http';
+import type { Duplex } from 'node:stream';
 
 import logger from './logger.ts';
 import redisProvider from './redis-provider.ts';
+import type { HyperwatchRequest } from './types.ts';
 import { parseToBooleanDefaultFalse } from './utils.ts';
 
 const {
@@ -13,7 +17,10 @@ const {
   REDIS_URL: redisServerUrl,
 } = process.env;
 
-const load = async (app, { server, fallback }) => {
+const load = async (
+  app: Express,
+  { server, fallback }: { server: Server; fallback: (req: IncomingMessage, socket: Duplex, head: Buffer) => unknown },
+) => {
   if (parseToBooleanDefaultFalse(enabled) !== true) {
     return false;
   }
@@ -62,7 +69,7 @@ const load = async (app, { server, fallback }) => {
 
   const expressInput = input.express.create({ name: 'Hyperwatch Express Middleware' });
 
-  app.use((req, res, next) => {
+  app.use((req, res: Response, next: NextFunction) => {
     // `req.ip` is a getter-only property on Express's request prototype, so plain
     // assignment throws in strict mode (ESM). Shadow it with a fallback instead.
     // Fix "Invalid message: data.request should have required property 'address'"
@@ -74,18 +81,19 @@ const load = async (app, { server, fallback }) => {
 
   app.use(expressInput.middleware());
 
-  app.use((req, res, next) => {
-    req.hyperwatch.getIdentityOrIp = async () => {
-      let log = req.hyperwatch.augmentedLog;
+  app.use((expressReq, res: Response, next: NextFunction) => {
+    const req = expressReq as HyperwatchRequest; // `hyperwatch` is set by the Hyperwatch express input
+    req.hyperwatch!.getIdentityOrIp = async () => {
+      let log = req.hyperwatch!.augmentedLog;
       if (!log) {
-        log = req.hyperwatch.augmentedLog = await req.hyperwatch.getAugmentedLog({ fast: true });
+        log = req.hyperwatch!.augmentedLog = await req.hyperwatch!.getAugmentedLog({ fast: true });
       }
       return log.getIn(['identity']) || log.getIn(['request', 'address']);
     };
-    req.hyperwatch.getIdentity = async () => {
-      let log = req.hyperwatch.augmentedLog;
+    req.hyperwatch!.getIdentity = async () => {
+      let log = req.hyperwatch!.augmentedLog;
       if (!log) {
-        log = req.hyperwatch.augmentedLog = await req.hyperwatch.getAugmentedLog({ fast: true });
+        log = req.hyperwatch!.augmentedLog = await req.hyperwatch!.getAugmentedLog({ fast: true });
       }
       return log.getIn(['identity']);
     };

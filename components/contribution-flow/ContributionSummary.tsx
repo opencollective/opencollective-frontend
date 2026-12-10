@@ -262,7 +262,11 @@ const ContributionSummary = ({
                 values={{ item: <FormattedMessage defaultMessage="Next charge date" id="1u4k2w" /> }}
               />{' '}
               <FormattedDate
-                value={getNextChargeDate(new Date(), stepDetails.interval, stepPayment?.paymentMethod?.service)!}
+                value={getNextChargeDate(
+                  new Date(),
+                  stepDetails.interval,
+                  stepPayment?.paymentMethod?.service ?? undefined,
+                )!}
                 day="numeric"
                 month="long"
                 year="numeric"

@@ -37,11 +37,11 @@ export function sortNodesByScore<N extends { id?: string }>(
   }
 
   const scoreById = new Map(scores.map(({ id, score }) => [id, score]));
-  if (!nodes.every(node => scoreById.has(node.id))) {
+  if (!nodes.every(node => scoreById.has(node.id!))) {
     return nodes;
   }
 
-  return [...nodes].sort((a, b) => scoreById.get(b.id) - scoreById.get(a.id));
+  return [...nodes].sort((a, b) => scoreById.get(b.id!)! - scoreById.get(a.id!)!);
 }
 
 export function getHighlightsFields<T extends string>(
@@ -92,7 +92,11 @@ export function useGetLinkProps() {
           const account = data;
           const peopleProfileLink = getProfileUrl(account);
           let href: string;
-          if (account.type === CollectiveType.VENDOR && 'parent' in account && account.parent.slug === workspace.slug) {
+          if (
+            account.type === CollectiveType.VENDOR &&
+            'parent' in account &&
+            account.parent!.slug === workspace.slug
+          ) {
             href = getDashboardRoute(workspace, `vendors/${account.id}`);
           } else if (peopleProfileLink) {
             href = peopleProfileLink;
@@ -125,7 +129,7 @@ export function useGetLinkProps() {
             (workspace?.isHost && 'host' in transaction && transaction.host?.slug === workspace.slug)
           ) {
             href = getDashboardRoute(workspace, `host-transactions?openTransactionId=${transaction.legacyId}`);
-          } else if (transaction.account.slug === workspace.slug) {
+          } else if (transaction.account!.slug === workspace.slug) {
             href = getDashboardRoute(workspace, `transactions?openTransactionId=${transaction.legacyId}`);
           } else if (LoggedInUser?.isRoot) {
             href = getDashboardRoute(
@@ -139,7 +143,7 @@ export function useGetLinkProps() {
         },
         [SearchEntity.COMMENTS]: data => {
           const comment = data;
-          return { href: getCommentUrl(comment as Comment, LoggedInUser) };
+          return { href: getCommentUrl(comment as Comment, LoggedInUser!) };
         },
         [SearchEntity.ORDERS]: (data, entity) => {
           const order = data;
@@ -158,7 +162,7 @@ export function useGetLinkProps() {
         [SearchEntity.HOST_APPLICATIONS]: (data, entity) => {
           const hostApplication = data;
           return {
-            href: getHostApplicationDashboardUrl(hostApplication as HostApplication, LoggedInUser),
+            href: getHostApplicationDashboardUrl(hostApplication as HostApplication, LoggedInUser!),
             onClick: () => addToRecent({ id: hostApplication.id, entity }),
           };
         },
@@ -191,7 +195,11 @@ export const getVisibleErrors = (
     return [{ key: 'network', error }]; // Network error
   }
 
-  const field = entity === SearchEntity.ALL ? null : SEARCH_ENTITY_RESULT_FIELDS[entity];
+  const field =
+    entity === SearchEntity.ALL
+      ? null
+      : // Entities without results fields (e.g. dashboard tools) have no entry, which gives undefined
+        (SEARCH_ENTITY_RESULT_FIELDS as Partial<Record<SearchEntity, string>>)[entity];
   return error.graphQLErrors
     .filter(graphQLError => {
       const [root, results, errorField] = graphQLError.path || [];

@@ -31,7 +31,8 @@ const schema = z.object({
 });
 
 export function HostContributionsReportView(props: DashboardSectionProps) {
-  const variables = deserializeReportSlug(props.subpath![0]);
+  // The report routes are built from valid period slugs
+  const variables = deserializeReportSlug(props.subpath![0])!;
 
   const intl = useIntl();
 

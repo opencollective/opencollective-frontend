@@ -102,7 +102,7 @@ export function UserPicker({
       )
     : [];
 
-  const handleOpenChange = nextOpen => {
+  const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
     if (!nextOpen) {
       setSearch('');

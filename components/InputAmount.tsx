@@ -15,7 +15,10 @@ import { Separator } from '@/components/ui/Separator';
 
 import CurrencyPicker from './CurrencyPicker';
 
-const formatCurrencyName = (currency, currencyDisplay) => {
+const formatCurrencyName = (
+  currency: CurrencyEnum | undefined,
+  currencyDisplay: InputAmountProps['currencyDisplay'],
+) => {
   if (!currency) {
     return '---';
   } else if (currencyDisplay === 'SYMBOL') {
@@ -27,8 +30,8 @@ const formatCurrencyName = (currency, currencyDisplay) => {
   }
 };
 
-const parseValueFromEvent = (e, precision, ignoreComma = false) => {
-  let value = e.target.value as string;
+const parseValueFromEvent = (e: { target: { value: string } }, precision: number, ignoreComma = false) => {
+  let value = e.target.value;
   if (value === '') {
     return null;
   }
@@ -50,12 +53,13 @@ const parseValueFromEvent = (e, precision, ignoreComma = false) => {
 };
 
 /** Formats value is valid, fallbacks on rawValue otherwise */
-const getValue = (value, rawValue, isEmpty) => {
+const getValue = (value: number | null | undefined, rawValue: string | number, isEmpty: boolean) => {
   if (isEmpty) {
     return '';
   }
 
-  return isNaN(value) || value === null ? rawValue : value / 100;
+  // `undefined` is NaN once coerced
+  return isNaN(value as number) || value === null ? rawValue : (value as number) / 100;
 };
 
 // const getError = (curVal, minAmount, required) => {
@@ -63,17 +67,18 @@ const getValue = (value, rawValue, isEmpty) => {
 // };
 
 /** Prevent changing the value when scrolling on the input */
-const ignoreOnWheel = e => {
+const ignoreOnWheel = (e: React.WheelEvent<HTMLInputElement>) => {
   e.preventDefault();
-  e.target.blur();
+  // The listener is attached to the input
+  (e.target as HTMLInputElement).blur();
 };
 
 /** Returns the minimum width for an amount input, auto-adjusting to the number of digits */
-const useAmountInputMinWidth = (value, max = 1000000000) => {
-  const prevValue = React.useRef(value);
+const useAmountInputMinWidth = (value: string | number | null | undefined, max = 1000000000) => {
+  const prevValue = React.useRef<string | number | null | undefined>(value);
 
   // Do not change size if value becomes invalid (to prevent jumping)
-  if (typeof value?.toFixed !== 'function') {
+  if (typeof value !== 'number') {
     return prevValue.current || '0.7em';
   }
 
@@ -85,12 +90,12 @@ const useAmountInputMinWidth = (value, max = 1000000000) => {
 };
 
 interface ConvertedAmountInputProps {
-  exchangeRate?: {
+  exchangeRate: {
     toCurrency: CurrencyEnum;
     value: number;
   };
   onChange?(...args: unknown[]): unknown;
-  baseAmount?: number;
+  baseAmount?: number | null;
   minFxRate?: number;
   maxFxRate?: number;
   inputId: string;
@@ -110,9 +115,9 @@ const ConvertedAmountInput = ({
   const [rawValue, setRawValue] = React.useState(targetAmount / 100 || '');
   const minWidth = useAmountInputMinWidth(targetAmount / 100);
   const value = getValue(targetAmount, rawValue, false);
-  const isBaseAmountInvalid = isNaN(baseAmount) || isNil(baseAmount);
+  const isBaseAmountInvalid = isNil(baseAmount) || isNaN(baseAmount);
 
-  const getLimitAmountFromFxRate = fxRate => {
+  const getLimitAmountFromFxRate = (fxRate: number) => {
     return round(((baseAmount || 0) * fxRate) / 100.0, precision);
   };
 
@@ -131,7 +136,8 @@ const ConvertedAmountInput = ({
         step={1 / 10 ** precision} // Precision=2 -> 0.01, Precision=0 -> 1
         min={minFxRate ? getLimitAmountFromFxRate(minFxRate) : 1 / 10 ** precision}
         max={maxFxRate ? getLimitAmountFromFxRate(maxFxRate) : undefined}
-        value={isBaseAmountInvalid ? '' : isEditing ? rawValue : value.toFixed(precision)}
+        // Not editing: the converted amount is a number (the raw value is only used for invalid amounts)
+        value={isBaseAmountInvalid ? '' : isEditing ? rawValue : (value as number).toFixed(precision)}
         onWheel={ignoreOnWheel}
         required
         placeholder={!precision ? '--' : `--.${'-'.repeat(precision)}`}
@@ -141,10 +147,10 @@ const ConvertedAmountInput = ({
           setRawValue(e.target.value);
           const convertedAmount = e.target.value ? parseFloat(e.target.value.replaceAll(',', '.')) : 0;
           if (!convertedAmount) {
-            onChange({ ...exchangeRate, value: null });
+            onChange!({ ...exchangeRate, value: null });
           } else {
             const newFxRate = round((convertedAmount * 100) / (baseAmount || 1), 8);
-            onChange({
+            onChange!({
               ...exchangeRate,
               value: newFxRate,
               source: 'USER',
@@ -166,8 +172,9 @@ const MAX_VALIDATION_LIMIT = 100000000000;
 
 type InputAmountProps = Omit<
   React.ComponentProps<typeof InputGroup>,
-  'value' | 'defaultValue' | 'onChange' | 'min' | 'max' | 'prepend' | 'append'
+  'value' | 'defaultValue' | 'onChange' | 'min' | 'max' | 'prepend' | 'append' | 'className'
 > & {
+  className?: string | null;
   currency?: string;
   currencyDisplay?: 'SYMBOL' | 'CODE' | 'FULL';
   /** In cents */
@@ -203,7 +210,7 @@ const InputAmount = ({
   name = 'amount',
   min = 0,
   max = MAX_VALIDATION_LIMIT,
-  precision = (ZERO_DECIMAL_CURRENCIES as readonly string[]).includes(currency) ? 0 : 2,
+  precision = (ZERO_DECIMAL_CURRENCIES as readonly string[]).includes(currency as string) ? 0 : 2,
   defaultValue = undefined,
   value,
   onBlur = undefined,
@@ -237,17 +244,22 @@ const InputAmount = ({
     minMaxValidityValues,
   );
 
-  const dispatchValue = (e, parsedValue) => {
+  // `parsedValue` is `null` (empty), `NaN` (invalid) or a numeric string with the expected precision
+  const dispatchValue = (
+    e: React.ChangeEvent<HTMLInputElement> | React.FocusEvent<HTMLInputElement>,
+    parsedValue: string | number | null,
+  ) => {
     setRawValue(e.target.value);
     e.target.setCustomValidity('');
     if (onChange) {
       const valueWithIgnoredComma = parseValueFromEvent(e, precision, true);
-      if (parsedValue === null || isNaN(parsedValue)) {
-        onChange(parsedValue, e);
+      if (parsedValue === null || isNaN(parsedValue as number)) {
+        onChange(parsedValue as number | null, e);
       } else if (!e.target.checkValidity() || parsedValue !== valueWithIgnoredComma) {
-        onChange(isNaN(e.target.value) ? NaN : null, e);
+        onChange(isNaN(Number(e.target.value)) ? NaN : null, e);
       } else {
-        const numericValue = floatAmountToCents(parsedValue);
+        // The numeric string is coerced; `null` and `NaN` are handled above
+        const numericValue = floatAmountToCents(parsedValue as number) as number;
         if (numericValue < min || numericValue > max) {
           e.target.setCustomValidity(minMaxValidityMsg);
         }
@@ -266,14 +278,15 @@ const InputAmount = ({
       prepend={
         !hasCurrencyPicker ? (
           <div className="flex items-center p-2 text-sm whitespace-nowrap">
-            {formatCurrencyName(currency, currencyDisplay)}
+            {/* The currency is one of the supported currency codes */}
+            {formatCurrencyName(currency as CurrencyEnum | undefined, currencyDisplay)}
           </div>
         ) : (
           <CurrencyPicker
             data-cy={`${props.id}-currency-picker`}
             data-testid={`${props.id}-currency-picker`}
             id={`${props.id}-currency-picker`}
-            onChange={onCurrencyChange}
+            onChange={onCurrencyChange!}
             value={currency}
             availableCurrencies={availableCurrencies}
             disabled={disabled}
@@ -292,7 +305,8 @@ const InputAmount = ({
             <Separator orientation="vertical" className="h-6" />
             <ConvertedAmountInput
               inputId={`${props.id}-converted-input`}
-              exchangeRate={exchangeRate}
+              // `canUseExchangeRate` requires an exchange rate
+              exchangeRate={exchangeRate!}
               onChange={onExchangeRateChange}
               baseAmount={value}
               minFxRate={minFxRate}

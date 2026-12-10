@@ -64,12 +64,12 @@ if ((process.env.OC_ENV || process.env.NODE_ENV || 'development') === 'developme
   defaults.GRAPHQL_BENCHMARK = true;
 }
 
-if (['production', 'staging'].includes(process.env.OC_ENV)) {
+if (['production', 'staging'].includes(process.env.OC_ENV as string)) {
   defaults.API_PROXY = false;
   defaults.WISE_PLATFORM_COLLECTIVE_SLUG = 'opencollective';
 }
 
-if (['e2e'].includes(process.env.OC_ENV)) {
+if (['e2e'].includes(process.env.OC_ENV as string)) {
   defaults.API_URL = 'http://localhost:3060';
   defaults.API_KEY = 'dvl-1510egmf4a23d80342403fb599qd';
 }

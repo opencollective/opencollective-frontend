@@ -24,7 +24,7 @@ interface FormattedMoneyAmountProps {
   /** How many numbers should we display after the comma */
   precision?: number | 'auto';
   /** An interval that goes with the amount */
-  interval?: (typeof INTERVALS)[keyof typeof INTERVALS];
+  interval?: (typeof INTERVALS)[keyof typeof INTERVALS] | null;
   /** ContributionFrequency from GQLV2 */
   frequency?: TierFrequency | `${TierFrequency}`;
   formatWithSeparators?: boolean;

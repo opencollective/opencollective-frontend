@@ -17,6 +17,11 @@ jest.mock('trix', () => ({
   },
 }));
 
+type TestEditor = ReturnType<RichTextEditor['getEditor']>;
+
+/** A Trix editor stub that only implements what the test needs */
+const asEditor = (stub: Partial<TestEditor>) => stub as TestEditor;
+
 describe('RichTextEditor', () => {
   const defaultProps = {
     id: 'rich-text-editor-test',
@@ -89,7 +94,7 @@ describe('RichTextEditor', () => {
     it('inserts a youtube iframe with referrer policy for YouTube error 153', () => {
       const { ref } = renderEditor();
       const insertAttachment = jest.fn();
-      jest.spyOn(ref.current, 'getEditor').mockReturnValue({ insertAttachment });
+      jest.spyOn(ref.current, 'getEditor').mockReturnValue(asEditor({ insertAttachment }));
 
       ref.current.embedIframe('https://www.youtube.com/watch?v=G2IWYXxO324');
 
@@ -109,7 +114,7 @@ describe('RichTextEditor', () => {
     it('does not add referrer policy for anchor.fm embeds', () => {
       const { ref } = renderEditor();
       const insertAttachment = jest.fn();
-      jest.spyOn(ref.current, 'getEditor').mockReturnValue({ insertAttachment });
+      jest.spyOn(ref.current, 'getEditor').mockReturnValue(asEditor({ insertAttachment }));
 
       ref.current.embedIframe('https://anchor.fm/my-podcast/embed/episodes/my-episode-e123abc');
 
@@ -161,7 +166,7 @@ describe('RichTextEditor', () => {
         ref.current.handleChange({ target: { innerText: text } });
         depth--;
       });
-      jest.spyOn(ref.current, 'getEditor').mockReturnValue(editor);
+      jest.spyOn(ref.current, 'getEditor').mockReturnValue(asEditor(editor));
 
       ref.current.handleChange({ target: { innerText: text } });
 

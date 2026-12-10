@@ -4,6 +4,7 @@ import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
 import { exportRSVPs } from '../../../lib/export_file';
+import type LoggedInUser from '../../../lib/LoggedInUser';
 import { TierType } from '@/lib/graphql/types/v2/graphql';
 
 import { Box } from '../../Grid';
@@ -35,14 +36,29 @@ const StyledAdminActions = styled.div`
   }
 `;
 
-const Participants = ({ collective: event, LoggedInUser, refetch }) => {
+type ParticipantsEvent = Parameters<typeof exportRSVPs>[0] & Parameters<LoggedInUser['canEditEvent']>[0];
+
+type ParticipantOrder = ParticipantsEvent['orders'][number] & {
+  tier?: { type?: string; name?: string } | null;
+  fromCollective: { id?: number } & ParticipantsEvent['orders'][number]['fromCollective'];
+};
+
+const Participants = ({
+  collective: event,
+  LoggedInUser,
+  refetch,
+}: {
+  collective: ParticipantsEvent & { orders: ParticipantOrder[] };
+  LoggedInUser?: LoggedInUser | null;
+  refetch: () => Promise<unknown>;
+}) => {
   const [isRefetched, setIsRefetched] = React.useState(false);
   const orders = [...event.orders]
     .filter(order => order.tier && order.tier.type === TierType.TICKET)
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-  const guestOrders = [];
-  const sponsorOrders = [];
+  const guestOrders: ParticipantOrder[] = [];
+  const sponsorOrders: ParticipantOrder[] = [];
   orders.forEach(order => {
     if (get(order, 'tier.name', '').match(/sponsor/i)) {
       sponsorOrders.push(order);
@@ -63,10 +79,7 @@ const Participants = ({ collective: event, LoggedInUser, refetch }) => {
   );
 
   const sponsors = sponsorOrders.map(order => {
-    const sponsorCollective = Object.assign({}, order.fromCollective);
-    sponsorCollective.tier = order.tier;
-    sponsorCollective.createdAt = new Date(order.createdAt);
-    return sponsorCollective;
+    return Object.assign({}, order.fromCollective, { tier: order.tier, createdAt: new Date(order.createdAt) });
   });
 
   const canEditEvent = LoggedInUser && LoggedInUser.canEditEvent(event);

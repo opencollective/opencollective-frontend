@@ -182,7 +182,7 @@ const StyledInputField = ({
             })
           : children}
       </Flex>
-      {error && typeof error === 'string' && (
+      {typeof error === 'string' && error && (
         <Box pt={2} lineHeight="1em">
           <ExclamationCircle color="#E03F6A" size={16} />
           <Span ml={1} color="black.700" fontSize="0.9em" css={{ verticalAlign: 'middle' }}>

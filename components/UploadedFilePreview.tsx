@@ -109,7 +109,8 @@ const UploadedFilePreview = ({
 }: UploadedFilePreviewProps) => {
   let content;
   const fileExtension = getFileExtensionFromUrl(url);
-  const isText = ['csv', 'txt'].includes(fileExtension) || fileType === 'text/csv' || fileType === 'text/plain';
+  const isText =
+    ['csv', 'txt'].includes(fileExtension as string) || fileType === 'text/csv' || fileType === 'text/plain';
   const isPdf = fileExtension === 'pdf' || fileType === 'application/pdf';
 
   if (isLoading) {
@@ -137,7 +138,9 @@ const UploadedFilePreview = ({
     content = <img src="/static/images/mime-pdf.png" alt={alt || fileName || 'PDF file'} />;
   } else {
     const resizeWidth = Array.isArray(size) ? max(size) : size;
-    content = <img src={imagePreview(url, null, { width: resizeWidth })} alt={alt || fileName} />;
+    content = (
+      <img src={imagePreview(url, null, { width: resizeWidth }) ?? undefined} alt={(alt || fileName) ?? undefined} />
+    );
   }
 
   const getContainerAttributes = () => {
@@ -150,11 +153,11 @@ const UploadedFilePreview = ({
         as: 'div',
         role: 'button',
         tabIndex: 0,
-        onClick: e => {
+        onClick: (e: React.SyntheticEvent) => {
           e.stopPropagation();
           openFileViewer(url);
         },
-        onKeyDown: e => {
+        onKeyDown: (e: React.KeyboardEvent) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             e.stopPropagation();
@@ -167,7 +170,7 @@ const UploadedFilePreview = ({
 
   return (
     <MainContainer color="black.700" {...props} maxWidth={size} {...getContainerAttributes()}>
-      <CardContainer size={size} maxHeight={maxHeight} title={fileName} border={border}>
+      <CardContainer size={size} maxHeight={maxHeight} title={fileName ?? undefined} border={border}>
         {content}
       </CardContainer>
       {showFileName && (

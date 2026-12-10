@@ -74,7 +74,7 @@ const CancelModal = (props: Omit<EditOrderModalProps, 'action'>) => {
 
   const [submitCancellation] = useMutation(cancelRecurringContributionMutation);
 
-  const onSubmit = async values => {
+  const onSubmit = async (values: { order: { id: string }; reason: string; reasonCode: string }) => {
     try {
       await submitCancellation({
         variables: values,
@@ -136,7 +136,7 @@ const CancelModal = (props: Omit<EditOrderModalProps, 'action'>) => {
             {({ value, radio }) => (
               <Box data-cy={value} my={1} fontSize="13px" fontWeight={400}>
                 <Span mx={2}>{radio}</Span>
-                <Span>{intl.formatMessage(i18nReasons[value])}</Span>
+                <Span>{intl.formatMessage(i18nReasons[value as keyof typeof i18nReasons])}</Span>
               </Box>
             )}
           </StyledRadioList>
@@ -187,7 +187,7 @@ const EditAmountModal = (props: Omit<EditOrderModalProps, 'action'>) => {
   const tiers = get(data, 'account.tiers.nodes', null);
   const disableCustomContributions = get(data, 'account.settings.disableCustomContributions', false);
   const contributeOptionsState = useContributeOptions(props.order, tiers, tiersLoading, disableCustomContributions);
-  const hasTierOptions = tiers?.some(tier => tier.interval !== null);
+  const hasTierOptions = tiers?.some((tier: { interval?: string | null }) => tier.interval !== null);
   const {
     amountOptions,
     inputAmountValue,
@@ -203,7 +203,10 @@ const EditAmountModal = (props: Omit<EditOrderModalProps, 'action'>) => {
   const newTotalAmount = newAmount + (props.order.platformTipAmount?.valueInCents || 0);
 
   // When we change the amount option (One of the presets or Other)
-  const setSelectedAmountOption = ({ label, value }) => {
+  const setSelectedAmountOption = ({
+    label,
+    value,
+  }: NonNullable<typeof contributeOptionsState.selectedAmountOption>) => {
     // Always set "Other" input value to the last one selected
     // "Other" itself doesn't have a pre-defined value
     if (label !== OTHER_LABEL) {
@@ -270,9 +273,9 @@ const EditAmountModal = (props: Omit<EditOrderModalProps, 'action'>) => {
                         <StyledSelect
                           inputId={`tier-amount-select-${props.order.id}`}
                           data-cy="tier-amount-select"
-                          onChange={setSelectedAmountOption}
+                          onChange={option => setSelectedAmountOption(option!)}
                           value={selectedAmountOption}
-                          options={amountOptions}
+                          options={amountOptions!}
                           my={2}
                           minWidth={150}
                           isSearchable={false}
@@ -356,8 +359,8 @@ const EditAmountModal = (props: Omit<EditOrderModalProps, 'action'>) => {
               tier={selectedTier}
               style={{ height: 47, size: 'responsive' }}
               subscriptionStartDate={getSubscriptionStartDate(props.order)}
-              onError={e => toast({ variant: 'error', title: e.message })}
-              onSuccess={({ subscriptionId }) =>
+              onError={(e: { message: string }) => toast({ variant: 'error', title: e.message })}
+              onSuccess={({ subscriptionId }: { subscriptionId?: string }) =>
                 updateOrder(selectedTier, selectedAmountOption, inputAmountValue, subscriptionId)
               }
             />
@@ -366,7 +369,7 @@ const EditAmountModal = (props: Omit<EditOrderModalProps, 'action'>) => {
               variant="outline"
               loading={isSubmittingOrder}
               data-cy="recurring-contribution-update-order-button"
-              onClick={() => updateOrder(selectedTier, selectedAmountOption, inputAmountValue)}
+              onClick={() => updateOrder(selectedTier, selectedAmountOption!, inputAmountValue)}
               className="w-full"
             >
               <FormattedMessage id="actions.update" defaultMessage="Update" />
@@ -457,8 +460,10 @@ const EditPlatformTipModal = (props: Omit<EditOrderModalProps, 'action'>) => {
               tier={props.order.tier}
               style={{ height: 47, size: 'responsive' }}
               subscriptionStartDate={getSubscriptionStartDate(props.order)}
-              onError={e => toast({ variant: 'error', title: e.message })}
-              onSuccess={({ subscriptionId }) => updatePlatformTip(tipAmount, subscriptionId)}
+              onError={(e: { message: string }) => toast({ variant: 'error', title: e.message })}
+              onSuccess={({ subscriptionId }: { subscriptionId?: string }) =>
+                updatePlatformTip(tipAmount, subscriptionId)
+              }
             />
           ) : (
             <Button
@@ -578,7 +583,8 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
     setSubmitting(true);
     try {
       if (option.id === 'stripe-payment-element' && 'stripe' in option) {
-        const res = await option.elements.submit();
+        // The Stripe payment element sets all of these once it is ready
+        const res = await option.elements!.submit();
         if (res.error) {
           toast({ variant: 'error', message: res.error.message });
           handleClose();
@@ -587,12 +593,12 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
 
         const returnUrl = new URL(`${window.location.origin}/dashboard/${props.accountSlug}/outgoing-contributions`);
         returnUrl.searchParams.set('orderId', props.order.id);
-        returnUrl.searchParams.set('stripeAccount', option.setupIntent.stripeAccount);
+        returnUrl.searchParams.set('stripeAccount', option.setupIntent!.stripeAccount);
         returnUrl.searchParams.set('action', 'editPaymentMethod');
 
-        const setupResponse = await option.stripe.confirmSetup({
-          clientSecret: option.setupIntent.client_secret,
-          elements: option.elements,
+        const setupResponse = await option.stripe!.confirmSetup({
+          clientSecret: option.setupIntent!.client_secret!,
+          elements: option.elements!,
           redirect: 'if_required',
           confirmParams: {
             expand: ['payment_method'],
@@ -610,12 +616,12 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
           const paymentMethodResponse = await addStripePaymentMethodFromSetupIntent({
             variables: {
               setupIntent: {
-                id: option.setupIntent.id,
-                stripeAccount: option.setupIntent.stripeAccount,
+                id: option.setupIntent!.id,
+                stripeAccount: option.setupIntent!.stripeAccount,
               },
             },
           });
-          paymentMethodId = paymentMethodResponse.data.addStripePaymentMethodFromSetupIntent.id;
+          paymentMethodId = paymentMethodResponse.data!.addStripePaymentMethodFromSetupIntent.id;
         } catch (e) {
           toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
           return;
@@ -634,7 +640,7 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
   }, [option, handleClose, handleSuccess, intl]);
 
   const onPaypalSubscription = React.useCallback(
-    async paypalSubscriptionId => {
+    async (paypalSubscriptionId: string | undefined) => {
       setSubmitting(true);
       try {
         const success = await updatePaymentMethod({
@@ -666,9 +672,9 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
           },
         });
         setOption({
-          id: response.data.addStripePaymentMethodFromSetupIntent.id,
-          name: response.data.addStripePaymentMethodFromSetupIntent.name,
-          type: response.data.addStripePaymentMethodFromSetupIntent.type,
+          id: response.data!.addStripePaymentMethodFromSetupIntent.id!,
+          name: response.data!.addStripePaymentMethodFromSetupIntent.name,
+          type: response.data!.addStripePaymentMethodFromSetupIntent.type,
         });
       } catch (e) {
         toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
@@ -751,8 +757,9 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
             value={option}
             onChange={setOption}
             order={order}
-            host={order.toAccount && 'host' in order.toAccount ? order.toAccount.host : null}
-            account={order?.fromAccount}
+            // The picker reads `host?.slug`, so a missing host is tolerated at runtime
+            host={(order.toAccount && 'host' in order.toAccount ? order.toAccount.host : null)!}
+            account={order.fromAccount!}
           />
         )}
         <div className="mt-4 flex flex-wrap justify-between">
@@ -768,8 +775,8 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
               style={{ height: 45, size: 'small' }}
               subscriptionStartDate={getSubscriptionStartDate(props.order)}
               isSubmitting={isSubmitting}
-              onError={e => toast({ variant: 'error', title: e.message })}
-              onSuccess={({ subscriptionId }) => {
+              onError={(e: { message: string }) => toast({ variant: 'error', title: e.message })}
+              onSuccess={({ subscriptionId }: { subscriptionId?: string }) => {
                 onPaypalSubscription(subscriptionId);
               }}
             />

@@ -33,7 +33,7 @@ const DebitCreditGradient = styled.div<{ isCredit?: boolean }>`
 `;
 
 /** Displays a debit entry in the list */
-export const DebitItem = ({ children, ...props }) => {
+export const DebitItem = ({ children, ...props }: React.ComponentProps<typeof DebitCreditItem>) => {
   return (
     <DebitCreditItem {...props}>
       <DebitCreditGradient isCredit={false} />
@@ -43,7 +43,7 @@ export const DebitItem = ({ children, ...props }) => {
 };
 
 /** Displays a credit entry in the list */
-export const CreditItem = ({ children, ...props }) => {
+export const CreditItem = ({ children, ...props }: React.ComponentProps<typeof DebitCreditItem>) => {
   return (
     <DebitCreditItem {...props}>
       <DebitCreditGradient isCredit />

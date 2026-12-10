@@ -20,6 +20,7 @@ import { styled } from 'styled-components';
 
 import { addAuthTokenToHeader } from '../../lib/api';
 import { ERROR, formatErrorType } from '../../lib/errors';
+import type { OAuthAuthorizationQuery } from '../../lib/graphql/types/v2/graphql';
 import { useAsyncCall } from '../../lib/hooks/useAsyncCall';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 
@@ -109,21 +110,23 @@ const SCOPES_INFO = {
   */
 };
 
+type OAuthApplication = NonNullable<OAuthAuthorizationQuery['application']>;
+
 const fetchAuthorize = (
-  application,
-  redirectUri = null,
-  state = null,
-  scopes = null,
-  codeChallenge = null,
-  codeChallengeMethod = null,
+  application: OAuthApplication,
+  redirectUri: string | null | undefined = null,
+  state: string | null | undefined = null,
+  scopes: string[] | null = null,
+  codeChallenge: string | null | undefined = null,
+  codeChallengeMethod: string | null | undefined = null,
   allowed = false,
 ) => {
   const authorizeParams = new URLSearchParams({
     /* eslint-disable camelcase */
     response_type: 'code',
-    client_id: application.clientId,
+    client_id: String(application.clientId),
     redirect_uri: redirectUri || application.redirectUri,
-    state,
+    state: String(state), // URLSearchParams stringifies a missing state as "null" or "undefined"
     /* eslint-enable camelcase */
   });
 
@@ -131,8 +134,8 @@ const fetchAuthorize = (
     authorizeParams.set('allowed', 'false');
   } else {
     if (codeChallenge || codeChallengeMethod) {
-      authorizeParams.set('code_challenge', codeChallenge);
-      authorizeParams.set('code_challenge_method', codeChallengeMethod);
+      authorizeParams.set('code_challenge', String(codeChallenge));
+      authorizeParams.set('code_challenge_method', String(codeChallengeMethod));
     }
 
     if (scopes && scopes.length > 0) {
@@ -151,14 +154,24 @@ const fetchAuthorize = (
   });
 };
 
-const prepareScopes = scopes => {
+const prepareScopes = (scopes: string | undefined): (keyof typeof SCOPES_INFO)[] => {
   return (
     scopes
       // Accept whitespace (OAuth 2.0 compliance) or comma (retro-compatibility)
       ?.split(/[\s,]+/)
-      .filter(scope => has(SCOPES_INFO, scope))
+      .filter((scope): scope is keyof typeof SCOPES_INFO => has(SCOPES_INFO, scope))
       .sort() || []
   );
+};
+
+type ApplicationApproveScreenProps = {
+  application: OAuthApplication;
+  redirectUri?: string;
+  autoApprove?: boolean | null;
+  state?: string;
+  codeChallenge?: string;
+  codeChallengeMethod?: string;
+  scope?: string;
 };
 
 export const ApplicationApproveScreen = ({
@@ -169,7 +182,7 @@ export const ApplicationApproveScreen = ({
   codeChallenge,
   codeChallengeMethod,
   scope,
-}) => {
+}: ApplicationApproveScreenProps) => {
   const { LoggedInUser, logout } = useLoggedInUser();
   const intl = useIntl();
   const router = useRouter();
@@ -252,7 +265,7 @@ export const ApplicationApproveScreen = ({
                 />
               </P>
               <Flex alignItems="center">
-                <Avatar collective={LoggedInUser.collective} size={32} />
+                <Avatar collective={LoggedInUser!.collective} size={32} />
                 <P fontSize="16px" color="black.700" ml={3}>
                   <FormattedMessage
                     defaultMessage="Verify your identity on {service}"
@@ -262,8 +275,8 @@ export const ApplicationApproveScreen = ({
                   <br />
                   <p className="mt-1 text-sm">
                     <strong>
-                      {LoggedInUser.collective.name || LoggedInUser.collective.legalName} (@
-                      {LoggedInUser.collective.slug})
+                      {LoggedInUser!.collective.name || LoggedInUser!.collective.legalName} (@
+                      {LoggedInUser!.collective.slug})
                     </strong>
                     {'. '}
                     <FormattedMessage

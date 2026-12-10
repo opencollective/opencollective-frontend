@@ -7,9 +7,21 @@ import { Button } from '../ui/Button';
 
 import ExpenseConfirmDeletion from './ExpenseConfirmDeletionModal';
 
-const DeleteExpenseButton = ({ expense, onDelete, buttonProps, isDisabled = undefined, onModalToggle }) => {
+const DeleteExpenseButton = <T extends { id: string }>({
+  expense,
+  onDelete,
+  buttonProps,
+  isDisabled = undefined,
+  onModalToggle,
+}: {
+  expense: T;
+  onDelete?: (expense: T) => void | Promise<void>;
+  buttonProps?: Omit<React.ComponentProps<typeof Button>, 'onClick'>;
+  isDisabled?: boolean;
+  onModalToggle?: (isOpen: boolean) => void;
+}) => {
   const [hasDeleteConfirm, setDeleteConfirm] = React.useState(false);
-  const showDeleteConfirm = isOpen => {
+  const showDeleteConfirm = (isOpen: boolean) => {
     setDeleteConfirm(isOpen);
     onModalToggle?.(isOpen);
   };

@@ -170,7 +170,7 @@ export const ConfirmContributionForm = ({
   const defaultTaxPercent = (order.tax?.rate as number) * 100 || 0;
   const defaultPlatformTip = order.platformTipAmount?.valueInCents || 0;
   const amountInitiated = order.amount.valueInCents! + defaultPlatformTip; // The API always sets it
-  const currency = order.amount.currency;
+  const currency = order.amount.currency!; // The API always sets it
   const [amountReceived, setAmountReceived] = useState(initialValues['amountReceived'] ?? amountInitiated);
   const [platformTip, setPlatformTip] = useState(defaultPlatformTip);
   const [paymentProcessorFee, setPaymentProcessorFee] = useState(0);
@@ -288,7 +288,7 @@ export const ConfirmContributionForm = ({
               data-cy="amount-received"
               className="w-[142px]"
               currency={currency}
-              onChange={value => setAmountReceived(value)}
+              onChange={value => setAmountReceived(value!)} // `null` for an empty input, counted as 0 in the arithmetic below
               value={amountReceived}
               required
             />
@@ -306,7 +306,7 @@ export const ConfirmContributionForm = ({
               data-cy="payment-processor-fee"
               className="w-[142px]"
               currency={currency}
-              onChange={value => setPaymentProcessorFee(value)}
+              onChange={value => setPaymentProcessorFee(value!)} // `null` for an empty input, counted as 0 in the arithmetic below
               value={paymentProcessorFee}
             />
           </Flex>
@@ -323,7 +323,7 @@ export const ConfirmContributionForm = ({
               data-cy="platform-tip"
               className="w-[142px]"
               currency={currency}
-              onChange={value => setPlatformTip(value)}
+              onChange={value => setPlatformTip(value!)} // `null` for an empty input, counted as 0 in the arithmetic below
               value={platformTip}
               min={platformTip ? 0 : undefined}
               max={amountReceived ? amountReceived : undefined}
@@ -340,7 +340,7 @@ export const ConfirmContributionForm = ({
                   <FormattedMessage
                     defaultMessage="{taxName} rate"
                     id="Gsyrfa"
-                    values={{ taxName: i18nTaxType(intl, order.tax?.type || applicableTax, 'full') }}
+                    values={{ taxName: i18nTaxType(intl, (order.tax?.type || applicableTax)!, 'full') }}
                   />
                 </Label>
                 <StyledInputPercentage
@@ -468,7 +468,7 @@ export const ConfirmContributionForm = ({
           {Boolean(taxAmount) && (
             <Flex justifyContent={['center', 'right']} alignItems="center" flexWrap={['wrap', 'nowrap']}>
               <Span fontSize="12px" lineHeight="20px" fontWeight="500">
-                {i18nTaxType(intl, order.tax?.type || applicableTax, 'full')}
+                {i18nTaxType(intl, (order.tax?.type || applicableTax)!, 'full')}
               </Span>
               <Box fontSize="14px" lineHeight="24px" fontWeight="700" ml="16px">
                 <FormattedMoneyAmount amount={taxAmount} currency={currency} precision={2} />

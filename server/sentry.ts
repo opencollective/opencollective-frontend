@@ -32,11 +32,11 @@ const updateScopeWithNextContext = (scope: Scope, ctx?: NextContext): void => {
       scope.setExtra('pathname', pathname);
     } else {
       scope.setTag('ssr', true);
-      scope.setExtra('url', req.url);
-      scope.setExtra('method', req.method);
-      scope.setExtra('headers', req.headers);
-      scope.setExtra('params', req.params);
-      scope.setExtra('query', req.query);
+      scope.setExtra('url', req!.url);
+      scope.setExtra('method', req!.method);
+      scope.setExtra('headers', req!.headers);
+      scope.setExtra('params', req!.params);
+      scope.setExtra('query', req!.query);
     }
 
     if (errorInfo) {

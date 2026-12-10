@@ -243,6 +243,7 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
       } else if (queryFilter.values.orderBy === 'NAME,DESC') {
         return b!.name.localeCompare(a!.name);
       }
+      return 0;
     };
   }, [queryFilter.values.orderBy]);
 

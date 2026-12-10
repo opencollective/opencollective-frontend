@@ -491,9 +491,9 @@ const UpdateOrderPopUp = ({ contribution, onCloseEdit }: PopUpProps) => {
     setSelectedContributeOption,
   } = contributeOptionsState;
   const selectedTier = selectedContributeOption?.isCustom ? null : selectedContributeOption;
-  const isPaypal = contribution.paymentMethod.service === PAYMENT_METHOD_SERVICE.PAYPAL;
+  const isPaypal = contribution.paymentMethod!.service === PAYMENT_METHOD_SERVICE.PAYPAL;
   const newAmount = selectedAmountOption?.label === OTHER_LABEL ? inputAmountValue : selectedAmountOption?.value;
-  const newTotalAmount = newAmount + (contribution.platformTipAmount?.valueInCents || 0);
+  const newTotalAmount = newAmount! + (contribution.platformTipAmount?.valueInCents || 0);
 
   // When we change the amount option (One of the presets or Other)
   const setSelectedAmountOption = ({ label, value }: AmountOption) => {
@@ -552,7 +552,7 @@ const UpdateOrderPopUp = ({ contribution, onCloseEdit }: PopUpProps) => {
                         <StyledSelect
                           inputId={`tier-amount-select-${contribution.id}`}
                           data-cy="tier-amount-select"
-                          onChange={setSelectedAmountOption}
+                          onChange={(option: AmountOption | null) => setSelectedAmountOption(option!)}
                           value={selectedAmountOption}
                           options={amountOptions}
                           my={2}
@@ -675,7 +675,7 @@ export const UpdatePlatformTipPopUp = ({ contribution, onCloseEdit }: PopUpProps
     }
   }, [orderAmount, storedTipAmount, orderCurrency]);
   const { isSubmittingPlatformTip, updatePlatformTip } = useUpdatePlatformTip({ contribution, onSuccess: onCloseEdit });
-  const isPaypal = contribution.paymentMethod.service === PAYMENT_METHOD_SERVICE.PAYPAL;
+  const isPaypal = contribution.paymentMethod!.service === PAYMENT_METHOD_SERVICE.PAYPAL;
   const totalAmount = contribution.totalAmount.valueInCents - storedTipAmount + tipAmount;
 
   return (

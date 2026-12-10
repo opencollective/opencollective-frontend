@@ -359,7 +359,7 @@ export default function OrderPage(props: InferGetServerSidePropsType<typeof getS
                     status: order.status,
                     account: (
                       <LinkCollective collective={order.toAccount} className="underline">
-                        {order.toAccount.name}
+                        {order.toAccount!.name}
                       </LinkCollective>
                     ),
                   }}
@@ -468,16 +468,16 @@ export default function OrderPage(props: InferGetServerSidePropsType<typeof getS
                       <OrderDetails>
                         <FormattedMessage id="Contact" defaultMessage="Contact" />
                         <span>
-                          {order.pendingContributionData.fromAccountInfo.name}
+                          {order.pendingContributionData!.fromAccountInfo.name}
 
-                          {order.pendingContributionData.fromAccountInfo.email && (
+                          {order.pendingContributionData!.fromAccountInfo.email && (
                             <React.Fragment>
                               &nbsp;(
                               <StyledLink
-                                href={`mailto:${order.pendingContributionData.fromAccountInfo.email}`}
+                                href={`mailto:${order.pendingContributionData!.fromAccountInfo.email}`}
                                 openInNewTab
                               >
-                                {order.pendingContributionData.fromAccountInfo.email}
+                                {order.pendingContributionData!.fromAccountInfo.email}
                               </StyledLink>
                               )
                             </React.Fragment>
@@ -524,13 +524,13 @@ export default function OrderPage(props: InferGetServerSidePropsType<typeof getS
                               id="U5Xeen"
                               values={{
                                 taxType: i18nTaxType(intl, order.tax?.type || 'Tax', 'long'),
-                                rate: order.tax?.rate * 100,
+                                rate: (order.tax?.rate as number) * 100, // `NaN` when there's no tax, as before
                               }}
                             />
                             <FormattedMoneyAmount
                               currency={order.amount.currency}
                               precision={2}
-                              amount={-order.taxAmount.valueInCents}
+                              amount={-order.taxAmount!.valueInCents!}
                             />
                           </TransactionDetails>
                         )}
@@ -541,8 +541,8 @@ export default function OrderPage(props: InferGetServerSidePropsType<typeof getS
                               currency={order.amount.currency}
                               precision={2}
                               amount={
-                                (order.amount.valueInCents - (order.taxAmount?.valueInCents || 0)) *
-                                (order.hostFeePercent / -100)
+                                (order.amount.valueInCents! - (order.taxAmount?.valueInCents || 0)) *
+                                (order.hostFeePercent! / -100)
                               }
                             />
                             <FormattedMessage
@@ -555,8 +555,8 @@ export default function OrderPage(props: InferGetServerSidePropsType<typeof getS
                           <TransactionDetails>
                             <FormattedMessage defaultMessage="Expected Platform Tip" id="20RyRD" />
                             <FormattedMoneyAmount
-                              currency={order.platformTipAmount.currency}
-                              amount={-order.platformTipAmount.valueInCents}
+                              currency={order.platformTipAmount!.currency}
+                              amount={-order.platformTipAmount!.valueInCents!}
                             />
                           </TransactionDetails>
                         )}
@@ -687,20 +687,20 @@ export default function OrderPage(props: InferGetServerSidePropsType<typeof getS
               )}
             </div>
             <div className="hidden min-w-[270px] justify-center pt-4 sm:flex lg:justify-start lg:pt-20 xl:justify-end">
-              {account.isActive && (
+              {account!.isActive && (
                 <div className="px-2">
                   <h5 className="mb-3 capitalize">
                     <FormattedMessage
                       id="CollectiveBalance"
                       defaultMessage="{type, select, COLLECTIVE {Collective balance} EVENT {Event balance} ORGANIZATION {Organization balance} FUND {Fund balance} PROJECT {Project balance} other {Account balance}}"
-                      values={{ type: account.type || '' }}
+                      values={{ type: account!.type || '' }}
                     />
                   </h5>
                   <div className="border-l border-gray-300 pl-3 text-xl text-gray-500" data-cy="collective-balance">
                     <div>
                       <FormattedMoneyAmount
-                        currency={account.stats.balanceWithBlockedFunds.currency}
-                        amount={account.stats.balanceWithBlockedFunds.valueInCents}
+                        currency={account!.stats!.balanceWithBlockedFunds.currency}
+                        amount={account!.stats!.balanceWithBlockedFunds.valueInCents}
                         amountClassName="text-foreground"
                       />
                       {host && (

@@ -8,18 +8,20 @@ import ActivityLog from '../dashboard/sections/ActivityLog';
 import { Box } from '../Grid';
 import StyledInputField from '../StyledInputField';
 
+import type { PickerOption } from './types';
+
 const RootActivityLog = () => {
   const router = useRouter();
   const accountSlug = router.query.account;
 
-  const handleAccountChange = ({ value }) => {
+  const handleAccountChange = ({ value }: PickerOption) => {
     const basePath = router.asPath.split('?')[0];
     router.push(
       {
         pathname: basePath,
-        query: { ...omit(router.query, ['slug', 'section']), account: value.slug },
+        query: { ...omit(router.query, ['slug', 'section']), account: value!.slug },
       },
-      null,
+      undefined, // Same as null for Next.js: both fall back to the url
       { scroll: false },
     );
   };

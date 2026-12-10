@@ -252,7 +252,8 @@ const PaypalConnectButton = ({
       if (err instanceof Error && !graphQLErrors?.length) {
         onError(err);
       } else {
-        onError(new Error(i18nGraphqlException(intl, err)));
+        // i18nGraphqlException can return null: new Error(null) gives the message "null", like String(null)
+        onError(new Error(String(i18nGraphqlException(intl, err))));
       }
     } finally {
       setIsLoading(false);

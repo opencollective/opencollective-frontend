@@ -10,7 +10,9 @@ import StyledRoundButton from '../../components/StyledRoundButton';
 
 import { Flex } from '../Grid';
 
-const params = {
+type StepParams = { disabled: boolean; routerStepBack?: string; routerStepForward?: string };
+
+const params: Record<number, StepParams> = {
   0: {
     disabled: true,
     routerStepForward: 'administrators',
@@ -38,7 +40,7 @@ type OnboardingNavButtonsProps = {
 };
 
 class OnboardingNavButtons extends React.Component<OnboardingNavButtonsProps> {
-  getStepParams = (step: number, param: 'disabled' | 'routerStepBack' | 'routerStepForward') => {
+  getStepParams = <K extends keyof StepParams>(step: number, param: K): StepParams[K] => {
     return params[step][param];
   };
 

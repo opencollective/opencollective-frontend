@@ -2,6 +2,7 @@ import React from 'react';
 import { useMutation } from '@apollo/client';
 import { FormattedMessage } from 'react-intl';
 
+import type { EditAccountSettingMutation, EditAccountSettingMutationVariables } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 import type { PreviewFeature } from '../lib/preview-features';
 import { PREVIEW_FEATURE_KEYS } from '../lib/preview-features';
@@ -39,9 +40,11 @@ const FeatureListItem = ({
 const useTogglePreviewFeature = (feature: PreviewFeature, onManualFeatureUpdate: () => void) => {
   const { LoggedInUser, updateLoggedInUserFromCache } = useLoggedInUser();
   const [loading, setLoading] = React.useState(false);
-  const [submitEditSettings] = useMutation(editAccountSettingsMutation);
+  const [submitEditSettings] = useMutation<EditAccountSettingMutation, EditAccountSettingMutationVariables>(
+    editAccountSettingsMutation,
+  );
 
-  const togglePreviewFeature = async checked => {
+  const togglePreviewFeature = async (checked: boolean) => {
     setLoading(true);
     if ('setIsEnabled' in feature && typeof feature.setIsEnabled === 'function') {
       feature.setIsEnabled(checked);
@@ -49,14 +52,14 @@ const useTogglePreviewFeature = (feature: PreviewFeature, onManualFeatureUpdate:
     } else {
       await submitEditSettings({
         variables: {
-          account: { slug: LoggedInUser.collective.slug },
+          account: { slug: LoggedInUser!.collective.slug },
           key: `earlyAccess.${feature.key}`,
           value: checked,
         },
         update: (cache, { data }) => {
           cache.modify({
-            id: cache.identify(LoggedInUser.collective),
-            fields: { settings: () => data.editAccountSetting.settings },
+            id: cache.identify(LoggedInUser!.collective),
+            fields: { settings: () => data!.editAccountSetting.settings },
           });
           updateLoggedInUserFromCache();
         },
@@ -65,7 +68,7 @@ const useTogglePreviewFeature = (feature: PreviewFeature, onManualFeatureUpdate:
     setLoading(false);
   };
 
-  return { togglePreviewFeature, loading, isChecked: LoggedInUser.hasPreviewFeatureEnabled(feature.key) };
+  return { togglePreviewFeature, loading, isChecked: LoggedInUser!.hasPreviewFeatureEnabled(feature.key) };
 };
 
 const DependentFeatureToggle = ({
@@ -213,7 +216,7 @@ const PreviewFeaturesModal = ({ open, setOpen }: { open: boolean; setOpen: (open
                       <FeatureListItem
                         key={feature.key}
                         feature={feature}
-                        enabled={LoggedInUser.hasPreviewFeatureEnabled(feature.key)}
+                        enabled={LoggedInUser!.hasPreviewFeatureEnabled(feature.key)}
                         selected={selectedKey === feature.key}
                         onClick={() => setSelectedKey(feature.key)}
                       />

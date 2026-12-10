@@ -1,70 +1,57 @@
 import React from 'react';
+import type { DocumentNode } from '@apollo/client';
 import { useLazyQuery } from '@apollo/client';
-import { debounce } from 'lodash-es';
+import { castArray, debounce } from 'lodash-es';
 import type { IntlShape } from 'react-intl';
 import { defineMessages, useIntl } from 'react-intl';
 
 import { CollectiveType } from '../lib/constants/collectives';
-import { API_V1_CONTEXT, gqlV1 } from '../lib/graphql/helpers';
+import { gql } from '../lib/graphql/helpers';
+import { AccountType } from '../lib/graphql/types/v2/graphql';
 import formatCollectiveType from '../lib/i18n/collective-type';
 
 import CollectivePicker from './CollectivePicker';
 
-const collectivePickerSearchQuery = gqlV1 /* GraphQL */ `
+const collectivePickerSearchQuery = gql`
   query CollectivePickerSearch(
-    $term: String!
-    $types: [TypeOfCollective]
-    $limit: Int
-    $hostCollectiveIds: [Int]
-    $parentCollectiveIds: [Int]
+    $searchTerm: String
+    $type: [AccountType]
+    $limit: Int!
+    $host: [AccountReferenceInput]
+    $parent: [AccountReferenceInput]
     $skipGuests: Boolean
     $includeArchived: Boolean
-    $includeVendorsForHostId: Int
-    $includeAllVendors: Boolean
-    $vendorVisibleToAccountIds: [Int]
+    $includeVendorsForHost: AccountReferenceInput
   ) {
-    search(
-      term: $term
-      types: $types
+    accounts(
+      searchTerm: $searchTerm
+      type: $type
       limit: $limit
-      hostCollectiveIds: $hostCollectiveIds
-      parentCollectiveIds: $parentCollectiveIds
+      host: $host
+      parent: $parent
       skipGuests: $skipGuests
       includeArchived: $includeArchived
-      includeVendorsForHostId: $includeVendorsForHostId
-      includeAllVendors: $includeAllVendors
-      vendorVisibleToAccountIds: $vendorVisibleToAccountIds
+      includeVendorsForHost: $includeVendorsForHost
     ) {
-      id
-      collectives {
+      nodes {
         id
+        legacyId
         type
         slug
         name
         currency
-        location {
-          id
-          address
-          country
-        }
         imageUrl(height: 64)
-        hostFeePercent
         isActive
         isArchived
         isHost
-        ... on Vendor {
-          hasPayoutMethod
-          visibleToAccounts {
-            id
-            slug
-            name
-          }
-        }
-        ... on User {
-          isTwoFactorAuthEnabled
+        ... on Individual {
+          hasTwoFactorAuth
         }
         ... on Organization {
-          isTrustedHost
+          host {
+            id
+            isTrustedHost
+          }
         }
       }
     }
@@ -72,9 +59,76 @@ const collectivePickerSearchQuery = gqlV1 /* GraphQL */ `
 `;
 
 /** Throttle search function to limit invocations while typing */
-const makeThrottledSearch = () => debounce((searchFunc, variables) => searchFunc({ variables }), 750);
+type SearchRequest = { term: string; variables: Record<string, unknown> };
 
-const isSameCollective = (a, b) => {
+type SearchedAccount = {
+  legacyId: number;
+  type: string;
+  hasTwoFactorAuth?: boolean | null;
+  host?: { isTrustedHost?: boolean } | null;
+  [key: string]: unknown;
+};
+
+/**
+ * An account of the v2 `accounts` query, as the callers of the picker expect it: with the legacy `id` and the `USER`
+ * type of the v1 search this picker used to call (the v2 id and type are for `AccountReferenceInput` and `AccountType`).
+ * The legacy id stays in `legacyId` too.
+ */
+const buildPickerCollective = ({ hasTwoFactorAuth, ...account }: SearchedAccount) => {
+  const collective = {
+    ...account,
+    id: account.legacyId,
+    type: account.type === AccountType.INDIVIDUAL ? CollectiveType.USER : account.type,
+  };
+  if (account.type === AccountType.INDIVIDUAL) {
+    return { ...collective, isTwoFactorAuthEnabled: hasTwoFactorAuth };
+  } else if (account.type === AccountType.ORGANIZATION) {
+    // `host` is the organization itself as a host, not a fiscal host it would have. Without it the flag is unknown,
+    // not `false`: the API only gives it for the organizations that manage money.
+    const { host, ...organization } = collective;
+    return host ? { ...organization, isTrustedHost: Boolean(host.isTrustedHost) } : organization;
+  }
+  return collective;
+};
+
+const pickerCollectives = new WeakMap<SearchedAccount, ReturnType<typeof buildPickerCollective>>();
+
+/** One collective per account of the search: the select recognizes the selected options by identity */
+const toPickerCollective = (account: SearchedAccount) => {
+  let collective = pickerCollectives.get(account);
+  if (!collective) {
+    collective = buildPickerCollective(account);
+    pickerCollectives.set(account, collective);
+  }
+  return collective;
+};
+
+const defaultGetSearchResults = (data: { accounts?: { nodes?: SearchedAccount[] } } | undefined) =>
+  data?.accounts?.nodes?.map(toPickerCollective) as PickerCollectives | undefined;
+
+/**
+ * The `type` filter of the search. A search without types leaves vendors out: to include those of every host, all the
+ * types are listed.
+ */
+const toAccountTypes = (types: readonly string[] | null | undefined, includeAllVendors: boolean) => {
+  if (types) {
+    return types.map(type => (type === CollectiveType.USER ? AccountType.INDIVIDUAL : type));
+  }
+  return includeAllVendors ? Object.values(AccountType) : undefined;
+};
+
+/** One id, a list of ids or nothing, to the references of a v2 filter */
+const toAccountReferences = (legacyIds: number | number[] | null | undefined) => {
+  const references = castArray(legacyIds ?? []).map(legacyId => ({ legacyId }));
+  return references.length > 0 ? references : undefined;
+};
+
+const makeThrottledSearch = () =>
+  debounce((searchFunc: (request: SearchRequest) => unknown, request: SearchRequest) => searchFunc(request), 750);
+
+type SameCollectiveCandidate = { id?: string | number; slug?: string } | null | undefined;
+
+const isSameCollective = (a: SameCollectiveCandidate, b: SameCollectiveCandidate) => {
   if (a?.id && b?.id && a.id === b.id) {
     return true;
   }
@@ -133,11 +187,12 @@ const getPlaceholder = (
   } else {
     // Format by passing a map of entities like { entity1: 'Collectives' }
     return intl.formatMessage(
-      Messages[`searchForType_${nbTypes}`],
+      // `nbTypes` is 2 or 3 here: the other cases are handled above
+      Messages[`searchForType_${nbTypes}` as 'searchForType_2' | 'searchForType_3'],
       types.reduce<Record<string, string>>((i18nParams, type, index) => {
         i18nParams[`entity${index + 1}`] = formatCollectiveType(intl, type, 100, { useBeneficiaryForVendor });
         return i18nParams;
-      }, {}),
+      }, {}) as never,
     );
   }
 };
@@ -146,13 +201,25 @@ type PickerCollectives = React.ComponentProps<typeof CollectivePicker>['collecti
 
 type CollectivePickerAsyncProps = Omit<React.ComponentProps<typeof CollectivePicker>, 'collectives'> & {
   limit?: number;
-  /** A single ID works too: GraphQL coerces it to a list */
+  /** A single ID works too */
   hostCollectiveIds?: number | number[];
   parentCollectiveIds?: number[];
   /** Search with an empty term on mount, to display results before the user types */
   preload?: boolean;
   filterResults?: (collectives: PickerCollectives) => PickerCollectives;
-  searchQuery?: typeof collectivePickerSearchQuery;
+  /**
+   * A GraphQL v2 query to search with, instead of `CollectivePickerSearch`. An `accounts` query declaring the
+   * variables it needs among the default ones works as is, to select other fields: `legacyId` and `type` must be
+   * among them. Any other query comes with `getSearchVariables` and `getSearchResults`.
+   */
+  searchQuery?: DocumentNode;
+  /** Variables of the search query for a term. Must be stable between renders. Default: the variables of `accounts` */
+  getSearchVariables?: (term: string) => Record<string, unknown>;
+  /**
+   * Where the results are in the response of the search query. Default: `data.accounts.nodes`, with the legacy `id`
+   * and the `USER` type that the callers of the picker expect
+   */
+  getSearchResults?: (data: unknown) => PickerCollectives | undefined;
   /** Options displayed when the search term is empty */
   emptyCustomOptions?: React.ComponentProps<typeof CollectivePicker>['customOptions'];
   noCache?: boolean;
@@ -161,6 +228,7 @@ type CollectivePickerAsyncProps = Omit<React.ComponentProps<typeof CollectivePic
   includeVendorsForHostId?: number;
   /** Collectives displayed before the API results, filtered by the search term */
   defaultCollectives?: PickerCollectives;
+  /** Search the vendors of every host, when no `types` are set. Only root actions use it */
   includeAllVendors?: boolean;
 };
 
@@ -176,6 +244,8 @@ const CollectivePickerAsync = ({
   preload = false,
   filterResults = undefined,
   searchQuery = collectivePickerSearchQuery,
+  getSearchVariables = undefined,
+  getSearchResults = defaultGetSearchResults,
   invitable = false,
   emptyCustomOptions = [],
   noCache = false,
@@ -190,12 +260,12 @@ const CollectivePickerAsync = ({
   ...props
 }: CollectivePickerAsyncProps) => {
   const fetchPolicy = noCache ? 'network-only' : undefined;
-  const [searchCollectives, { loading, data }] = useLazyQuery(searchQuery, { context: API_V1_CONTEXT, fetchPolicy });
-  const [term, setTerm] = React.useState(null);
+  const [searchCollectives, { loading, data }] = useLazyQuery(searchQuery, { fetchPolicy });
+  const [term, setTerm] = React.useState<string | null>(null);
   const [isSearchPending, setIsSearchPending] = React.useState(false);
-  const [resolvedSearchTerm, setResolvedSearchTerm] = React.useState(null);
-  const lastSearchedTermRef = React.useRef(null);
-  const throttledSearchRef = React.useRef(null);
+  const [resolvedSearchTerm, setResolvedSearchTerm] = React.useState<string | null>(null);
+  const lastSearchedTermRef = React.useRef<string | null>(null);
+  const throttledSearchRef = React.useRef<ReturnType<typeof makeThrottledSearch> | null>(null);
   if (!throttledSearchRef.current) {
     throttledSearchRef.current = makeThrottledSearch();
   }
@@ -213,7 +283,8 @@ const CollectivePickerAsync = ({
 
     const normalizedTerm = term.toLowerCase();
     return defaultCollectives.filter(
-      c => c.name?.toLowerCase().includes(normalizedTerm) || c.slug?.toLowerCase().includes(normalizedTerm),
+      (c: { name?: string; slug?: string }) =>
+        c.name?.toLowerCase().includes(normalizedTerm) || c.slug?.toLowerCase().includes(normalizedTerm),
     );
   }, [defaultCollectives, term]);
 
@@ -223,12 +294,13 @@ const CollectivePickerAsync = ({
     const apiResultsMatchTerm = resolvedSearchTerm === currentTerm;
 
     // If we have search results for the current term, use them
-    if ((term || preload) && apiResultsMatchTerm && data?.search?.collectives) {
-      const apiResults = [...data.search.collectives];
+    const searchResults = getSearchResults(data);
+    if ((term || preload) && apiResultsMatchTerm && searchResults) {
+      const apiResults = [...searchResults];
 
       // When loading is complete, we only need unique collectives
       if (!loading && filteredDefaultCollectives.length > 0) {
-        filteredDefaultCollectives.forEach(c => {
+        filteredDefaultCollectives.forEach((c: NonNullable<SameCollectiveCandidate>) => {
           if (!apiResults.some(r => isSameCollective(r, c))) {
             apiResults.push(c);
           }
@@ -240,39 +312,43 @@ const CollectivePickerAsync = ({
 
     // When no search or results yet, show default collectives
     return filteredDefaultCollectives;
-  }, [term, preload, data, loading, filteredDefaultCollectives, resolvedSearchTerm]);
+  }, [term, preload, data, loading, filteredDefaultCollectives, resolvedSearchTerm, getSearchResults]);
 
   const filteredCollectives = filterResults ? filterResults(collectives) : collectives;
   const placeholder = getPlaceholder(intl, types, { useBeneficiaryForVendor });
 
   // If preload is true, trigger a first query on mount or when one of the query param changes
   React.useEffect(() => {
-    const throttledSearch = throttledSearchRef.current;
+    // Always set during the first render
+    const throttledSearch = throttledSearchRef.current!;
     const searchTerm = term || '';
 
     if (term || preload) {
       setIsSearchPending(true);
       throttledSearch(
-        ({ variables }) => {
-          lastSearchedTermRef.current = variables.term;
+        ({ term: searchedTerm, variables }) => {
+          lastSearchedTermRef.current = searchedTerm;
           return Promise.resolve(searchCollectives({ variables })).finally(() => {
-            if (lastSearchedTermRef.current === variables.term) {
+            if (lastSearchedTermRef.current === searchedTerm) {
               setIsSearchPending(false);
-              setResolvedSearchTerm(variables.term);
+              setResolvedSearchTerm(searchedTerm);
             }
           });
         },
         {
           term: searchTerm,
-          types,
-          limit,
-          hostCollectiveIds,
-          parentCollectiveIds,
-          skipGuests,
-          includeArchived,
-          includeVendorsForHostId,
-          includeAllVendors,
-          vendorVisibleToAccountIds,
+          variables: getSearchVariables
+            ? getSearchVariables(searchTerm)
+            : {
+                searchTerm,
+                type: toAccountTypes(types, includeAllVendors),
+                limit,
+                host: toAccountReferences(hostCollectiveIds),
+                parent: toAccountReferences(parentCollectiveIds),
+                skipGuests,
+                includeArchived,
+                includeVendorsForHost: includeVendorsForHostId ? { legacyId: includeVendorsForHostId } : undefined,
+              },
         },
       );
     } else {
@@ -286,7 +362,6 @@ const CollectivePickerAsync = ({
     limit,
     hostCollectiveIds,
     parentCollectiveIds,
-    vendorVisibleToAccountIds,
     includeArchived,
     includeAllVendors,
     term,
@@ -294,6 +369,7 @@ const CollectivePickerAsync = ({
     searchCollectives,
     skipGuests,
     includeVendorsForHostId,
+    getSearchVariables,
   ]);
 
   return (
@@ -303,14 +379,14 @@ const CollectivePickerAsync = ({
       collectives={filteredCollectives}
       groupByType={!types || types.length > 1}
       filterOption={() => true /** Filtering is done by the API */}
-      sortFunc={collectives => collectives /** Already sorted by the API */}
+      sortFunc={(collectives: NonNullable<PickerCollectives>) => collectives /** Already sorted by the API */}
       placeholder={placeholder}
       types={types}
       useSearchIcon={true}
       isSearchable
       // Only displays the invite option if no results were found:
       invitable={invitable}
-      onInputChange={newTerm => {
+      onInputChange={(newTerm: string) => {
         setTerm(newTerm.trim());
       }}
       customOptions={!term ? emptyCustomOptions : []}

@@ -69,7 +69,7 @@ const BalanceAccountingCategoryPill = ({
 }: {
   host: PillHost;
   account?: Pick<Account, 'id' | 'slug'>;
-  selectedCategory: PillCategory | null;
+  selectedCategory: PillCategory | null | undefined;
   canEdit: boolean;
   loading?: boolean;
   /** When set, rendered as a muted prefix; only shows when the pill itself renders */

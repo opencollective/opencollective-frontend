@@ -61,7 +61,7 @@ const UpdatePaymentMethodContent = ({ paymentMethodId }: { paymentMethodId: numb
   }
 
   const paymentMethod = data?.paymentMethod;
-  const orders = paymentMethod?.orders.nodes || [];
+  const orders = paymentMethod?.orders!.nodes || [];
   if (!orders.length) {
     return (
       <div className="flex flex-col items-center gap-4">
@@ -105,19 +105,19 @@ const UpdatePaymentMethodContent = ({ paymentMethodId }: { paymentMethodId: numb
       <ul className="flex flex-col gap-3" data-cy="update-payment-method-orders">
         {orders.map(order => (
           <li
-            key={order.id}
+            key={order!.id}
             className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white p-4"
             data-cy="update-payment-method-order"
           >
             <div className="flex flex-col gap-1">
-              <LinkCollective collective={order.toAccount} className="font-medium" openInNewTab />
+              <LinkCollective collective={order!.toAccount} className="font-medium" openInNewTab />
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <FormattedMoneyAmount
-                  amount={order.totalAmount.valueInCents}
-                  currency={order.totalAmount.currency}
-                  interval={getIntervalFromContributionFrequency(order.frequency)}
+                  amount={order!.totalAmount.valueInCents}
+                  currency={order!.totalAmount.currency}
+                  interval={getIntervalFromContributionFrequency(order!.frequency)}
                 />
-                {order.status === 'ERROR' && (
+                {order!.status === 'ERROR' && (
                   <Badge type="error" size="sm">
                     <FormattedMessage defaultMessage="Payment failed" id="qV+TFm" />
                   </Badge>
@@ -136,7 +136,7 @@ const UpdatePaymentMethodContent = ({ paymentMethodId }: { paymentMethodId: numb
           setOpen={open => !open && setEditedOrder(null)}
           order={editedOrder}
           // The dashboard of the payment method owner, also for contributions made from its incognito profile
-          accountSlug={paymentMethod.account?.slug || editedOrder.fromAccount.slug}
+          accountSlug={paymentMethod!.account?.slug || editedOrder.fromAccount!.slug}
           action="editPaymentMethod"
           onSuccess={() => {
             setHasUpdatedOrders(true);

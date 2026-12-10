@@ -6,7 +6,7 @@ import { accountHoverCardFieldsFragment } from '@/components/AccountHoverCard';
 import { kycStatusFieldsFragment, kycVerificationFieldsFragment } from '@/components/kyc/graphql';
 import { vendorFieldsFragment } from '@/components/vendors/queries';
 
-import { hostedCollectiveFieldsFragment } from '../collectives/queries';
+import { hostedCollectiveChildFieldsFragment, hostedCollectiveFieldsFragment } from '../collectives/queries';
 import { legalDocumentFieldsFragment } from '../legal-documents/HostDashboardTaxForms';
 
 export const peopleHostDashboardQuery = gql`
@@ -307,11 +307,12 @@ export const communityAccountDetailQuery = gql`
           ...CommunityAccountDetailTransaction
         }
       }
-      # Extra fields on children (merged with HostedCollectiveFields' childrenAccounts):
-      # the host enables the same row actions (MoreActionsMenu) as the main account.
+      # Fields of the Accounts tab (HostedCollectiveFields only has the children's type): the host enables the same
+      # row actions (MoreActionsMenu) as the main account.
       childrenAccounts {
         nodes {
           id
+          ...HostedCollectiveChildFields
           ... on AccountWithHost {
             host {
               id
@@ -387,6 +388,7 @@ export const communityAccountDetailQuery = gql`
   ${vendorFieldsFragment}
   # AccountHoverCardFields is embedded in hostedCollectiveFieldsFragment (kept once in the document)
   ${hostedCollectiveFieldsFragment}
+  ${hostedCollectiveChildFieldsFragment}
 `;
 
 export const communityAccountOverviewQuery = gql`

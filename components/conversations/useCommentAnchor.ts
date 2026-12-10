@@ -10,7 +10,8 @@ const HIGHLIGHT_DURATION = 3000;
 export const useCommentAnchor = (comment: { id?: string | null; createdAt?: string | Date | null }) => {
   const ref = React.useRef<HTMLDivElement>(null);
   const [isHighlighted, setHighlighted] = React.useState(false);
-  const anchorHash = `comment-${new Date(comment.createdAt).getTime()}`;
+  // `createdAt` is always set on API comments, a missing value would only give an invalid date
+  const anchorHash = `comment-${new Date(comment.createdAt as string | Date).getTime()}`;
 
   React.useEffect(() => {
     const targetHashes = comment.id ? [anchorHash, `comment-${comment.id}`] : [anchorHash];

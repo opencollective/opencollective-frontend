@@ -119,7 +119,7 @@ export function RuleForm(props: RuleFormProps) {
           />
         </Label>
         <AccountingCategorySelect
-          host={props.host}
+          host={props.host!}
           kind={AccountingCategoryKind.CONTRIBUTION}
           selectedCategory={props.host?.accountingCategories?.nodes?.find(
             c => c.id === get(formikContext.values, `${prefix}categoryId`),

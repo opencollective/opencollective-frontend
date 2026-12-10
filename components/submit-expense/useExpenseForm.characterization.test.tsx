@@ -167,7 +167,7 @@ describe('useExpenseForm (characterization)', () => {
     it('derives payout methods, currencies and flags for a collective with a Host', async () => {
       const { form } = await setup({ values: newExpenseValues({ payoutMethodId: 'pm-bank-usd' }) });
       const { options } = form.current;
-      expect(options.account.slug).toBe('collective');
+      expect(options.account?.slug).toBe('collective');
       expect(options.host.slug).toBe('host-one');
       expect(options.payee.slug).toBe('jane');
       expect(options.isAdminOfPayee).toBe(true);
@@ -1304,8 +1304,8 @@ describe('useExpenseForm (characterization)', () => {
       const otherWorld = defaultWorld();
       otherWorld.accounts.collective = collective({ name: 'Another collective' });
       const second = await setup({ world: otherWorld });
-      expect(first.form.current.options.account.name).toBe('collective');
-      expect(second.form.current.options.account.name).toBe('Another collective');
+      expect(first.form.current.options.account?.name).toBe('collective');
+      expect(second.form.current.options.account?.name).toBe('Another collective');
     });
   });
 

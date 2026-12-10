@@ -20,7 +20,7 @@ type LinkProps = {
   tabIndex?: number;
   href?: string | NextLinkProps['href'];
   target?: string;
-  animate?: unknown;
+  animate?: React.ComponentProps<typeof Scrollchor>['animate'];
   className?: string;
   title?: string;
   onClick?: React.MouseEventHandler<HTMLAnchorElement>;
@@ -33,14 +33,13 @@ type LinkProps = {
 } & NextLinkProps;
 
 const Link = ({ href, children, className, openInNewTab, innerRef, onClick, title, ...props }: LinkProps) => {
-  const isHash = href && constructRoutePath(href).startsWith('#');
+  const route = href ? constructRoutePath(href) : undefined;
   const isIframe = useMemo(() => typeof window !== 'undefined' && window.self !== window.top, []);
 
-  if (isHash) {
-    const route = constructRoutePath(href);
+  if (route?.startsWith('#')) {
     const afterAnimate = () => {
       if (window.history) {
-        history.pushState({ ...history.state, as: location.pathname + route }, undefined, route);
+        history.pushState({ ...history.state, as: location.pathname + route }, '', route);
       }
     };
     return (

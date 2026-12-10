@@ -1,5 +1,5 @@
 import React from 'react';
-import { size } from 'lodash-es';
+import { compact, size } from 'lodash-es';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 
@@ -67,7 +67,7 @@ const ContributorName = styled.div`
  * Returns the flex-basis as a string in `px` based on the percentage of
  * contributors that belongs in this column.
  */
-const getFlexBasisForCol = (nbContributors, totalContributors) => {
+const getFlexBasisForCol = (nbContributors: number, totalContributors: number) => {
   const baseSpaceBetween = 0.1;
   const maxPercentage = 0.75;
   const percentageNbContributors = nbContributors / totalContributors;
@@ -86,7 +86,37 @@ const getFlexBasisForCol = (nbContributors, totalContributors) => {
  * Shows a list of contributors with the section title. Auto-size based on number
  * of contributors.
  */
-const ContributorsBlock = ({ title, contributors, totalNbContributors, currency, showTitle }) => {
+/** Contributor, from either the API V1 or V2 */
+export type TopContributor = {
+  id: string | number;
+  name: string;
+  image?: string | null;
+  collectiveSlug?: string | null;
+  type?: string | null;
+  isIncognito?: boolean | null;
+  isGuest?: boolean | null;
+  hasPublicProfile?: boolean | null;
+  isBacker?: boolean | null;
+  isAdmin?: boolean | null;
+  isCore?: boolean | null;
+  roles?: Array<string | null> | null;
+  since?: string | number | Date;
+  totalAmountDonated?: number | null;
+};
+
+const ContributorsBlock = ({
+  title,
+  contributors,
+  totalNbContributors,
+  currency,
+  showTitle,
+}: {
+  title: React.ReactNode;
+  contributors: TopContributor[];
+  totalNbContributors: number;
+  currency?: string | null;
+  showTitle: boolean;
+}) => {
   const intl = useIntl();
   const isFillingFullscreen = contributors.length === totalNbContributors && contributors.length === 20;
   return (
@@ -102,7 +132,11 @@ const ContributorsBlock = ({ title, contributors, totalNbContributors, currency,
             <AvatarWithRank>
               <span>{idx + 1}</span>
               <LinkContributor contributor={contributor}>
-                <ContributorAvatar contributor={contributor} radius={32} />
+                <ContributorAvatar
+                  // The avatar only reads the fields of `TopContributor`, that can be missing for some contributors
+                  contributor={contributor as React.ComponentProps<typeof ContributorAvatar>['contributor']}
+                  radius={32}
+                />
               </LinkContributor>
             </AvatarWithRank>
             <Box flex="1 1" maxWidth="calc(100% - 63px)">
@@ -138,7 +172,8 @@ const ContributorsBlock = ({ title, contributors, totalNbContributors, currency,
                 ) : contributor.isCore ? (
                   formatMemberRole(intl, 'MEMBER')
                 ) : (
-                  formatMemberRole(intl, contributor.roles[0])
+                  // Contributors that donated nothing and are not part of the team have a role
+                  formatMemberRole(intl, contributor.roles![0]!)
                 )}
               </P>
             </Box>
@@ -153,9 +188,20 @@ const ContributorsBlock = ({ title, contributors, totalNbContributors, currency,
  * Shows two columns as leaderboards for organizations and individuals
  * financial contributions.
  */
-const TopContributors = ({ organizations, individuals, currency }) => {
-  const nbOrgs = size(organizations);
-  const nbIndividuals = size(individuals);
+const TopContributors = ({
+  organizations,
+  individuals,
+  currency,
+}: {
+  organizations: Array<TopContributor | null>;
+  individuals: Array<TopContributor | null>;
+  currency?: string | null;
+}) => {
+  // Nodes of the collections are never null
+  const orgs = compact(organizations);
+  const individualContributors = compact(individuals);
+  const nbOrgs = size(orgs);
+  const nbIndividuals = size(individualContributors);
   const totalNbContributors = nbOrgs + nbIndividuals;
   const hasBothTypes = Boolean(nbOrgs && nbIndividuals);
 
@@ -168,7 +214,7 @@ const TopContributors = ({ organizations, individuals, currency }) => {
   const BlockIndividuals = nbIndividuals > 0 && (
     <ContributorsBlock
       currency={currency}
-      contributors={individuals}
+      contributors={individualContributors}
       totalNbContributors={totalNbContributors}
       title={<FormattedMessage id="TopContributors.Individuals" defaultMessage="Individuals" />}
       showTitle={hasBothTypes}
@@ -178,7 +224,7 @@ const TopContributors = ({ organizations, individuals, currency }) => {
   const BlockOrgs = nbOrgs > 0 && (
     <ContributorsBlock
       currency={currency}
-      contributors={organizations}
+      contributors={orgs}
       totalNbContributors={totalNbContributors}
       title={<FormattedMessage id="TopContributors.Organizations" defaultMessage="Organizations" />}
       showTitle={hasBothTypes}

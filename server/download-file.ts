@@ -1,3 +1,4 @@
+import type { Request, Response } from 'express';
 import { pipeline } from 'node:stream';
 import { promisify } from 'node:util';
 import fetch from 'node-fetch';
@@ -21,8 +22,8 @@ const isValidRESTApiUrl = (parsedURL: URL, isProd: boolean): boolean => {
 /* Helper to enable downloading files that are on S3 since Chrome and Firefox does 
    not allow cross-origin downloads when using the download attribute on an anchor tag, 
    see https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#attr-download. */
-async function downloadFileHandler(req, res): Promise<void> {
-  const { url } = req.query;
+async function downloadFileHandler(req: Request, res: Response): Promise<Response | void> {
+  const url = req.query.url as string | undefined; // A repeated parameter (array) was never handled
   if (!url) {
     return res.status(400).json({ error: 'Missing url parameter' });
   }
@@ -61,7 +62,7 @@ async function downloadFileHandler(req, res): Promise<void> {
     }
   }
 
-  res.setHeader('Content-Type', response.headers.get('Content-Type'));
+  res.setHeader('Content-Type', response.headers.get('Content-Type')!);
   res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
   await streamPipeline(response.body, res);
 }

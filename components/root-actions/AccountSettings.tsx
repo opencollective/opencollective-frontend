@@ -72,6 +72,7 @@ const AccountSettings = () => {
             onChange={setSelectedAccountOption}
             includeDeleted={true}
             includeArchived={true}
+            skipGuests={false}
             value={selectedAccountOption}
             noCache
           />
@@ -167,7 +168,8 @@ const AccountSettings = () => {
                   variables: {
                     account: { slug: selectedAccountOption?.value?.slug },
                     isArchived: archivedFlag,
-                    isTrustedHost: trustedHostFlag,
+                    // Only hosts have the checkbox, and the flag of the other accounts is not loaded
+                    isTrustedHost: selectedAccountOption?.value?.isHost ? trustedHostFlag : undefined,
                     isTwoFactorAuthEnabled: twoFactorEnabledFlag,
                   },
                 });

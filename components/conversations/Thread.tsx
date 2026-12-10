@@ -1,9 +1,11 @@
 import React from 'react';
 import { NotepadText } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
+import type { DefaultTheme } from 'styled-components';
 import styled, { withTheme } from 'styled-components';
 
 import { CommentType } from '../../lib/graphql/types/v2/graphql';
+import type LoggedInUser from '../../lib/LoggedInUser';
 import { cn } from '../../lib/utils';
 
 import Container from '../Container';
@@ -17,6 +19,7 @@ import { getActivityIcon, isSupportedActivity } from './activity-helpers';
 import Comment from './Comment';
 import SmallThread from './SmallThread';
 import ThreadActivity from './ThreadActivity';
+import type { SmallThreadProps, ThreadProps, ThreadPropsWithVariant } from './types';
 
 const CommentIcon = styled(CommentIconLib).attrs({
   size: 16,
@@ -26,6 +29,13 @@ const CommentIcon = styled(CommentIconLib).attrs({
 /**
  * A thread is meant to display comments and activities in a chronological order.
  */
+type DefaultThreadProps = ThreadProps & {
+  /** Injected by `withUser` */
+  LoggedInUser?: LoggedInUser | null;
+  /** Injected by `withTheme` */
+  theme: DefaultTheme;
+};
+
 const Thread = ({
   collective,
   items,
@@ -35,7 +45,7 @@ const Thread = ({
   hasMore,
   fetchMore,
   getClickedComment,
-}) => {
+}: DefaultThreadProps) => {
   const [loading, setLoading] = React.useState(false);
 
   if (!items || items.length === 0) {
@@ -46,7 +56,8 @@ const Thread = ({
 
   const handleLoadMore = async () => {
     setLoading(true);
-    await fetchMore();
+    // Only called from the "load more" button, displayed when `fetchMore` is defined
+    await fetchMore!();
     setLoading(false);
   };
 
@@ -110,12 +121,10 @@ const Thread = ({
 
 const DefaultThreadVariant = React.memo(withUser(withTheme(Thread)));
 
-/**
- *
- * @param {import('./types').ThreadPropsWithVariant} props
- */
-export default function ThreadComponent(props) {
-  if (props.variant === 'small') {
+const isSmallThread = (props: ThreadPropsWithVariant): props is SmallThreadProps => props.variant === 'small';
+
+export default function ThreadComponent(props: ThreadPropsWithVariant) {
+  if (isSmallThread(props)) {
     return <SmallThread {...props} />;
   }
 

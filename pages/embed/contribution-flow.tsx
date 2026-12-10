@@ -108,7 +108,11 @@ class EmbedContributionFlowPage extends React.Component<{
   }
 
   loadExternalScripts() {
-    const supportedPaymentMethods = get(this.props.data, 'account.host.supportedPaymentMethods', []);
+    const supportedPaymentMethods: Array<PaymentMethodLegacyType | null> = get(
+      this.props.data,
+      'account.host.supportedPaymentMethods',
+      [],
+    );
     if (supportedPaymentMethods.includes(PaymentMethodLegacyType.CREDIT_CARD)) {
       this.props.loadStripe();
     }
@@ -143,7 +147,7 @@ class EmbedContributionFlowPage extends React.Component<{
           <ContributionFlowContainer
             isEmbed
             collective={account}
-            host={'host' in account ? account.host : undefined}
+            host={'host' in account! ? account.host : undefined}
             tier={tier}
             error={this.props.error}
             contributorProfiles={me?.contributorProfiles || []}

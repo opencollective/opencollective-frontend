@@ -44,7 +44,15 @@ const PRESET_COLORS = [
 /** Ensure the color is formatted like #123456 */
 const validateColor = (value: string): boolean => isHexColor(value) && value.length === 7;
 
-const CollectiveColorPicker = ({ collective, onChange, onClose, theme }) => {
+type CollectiveColorPickerProps = {
+  collective: { id: number; settings?: Record<string, unknown> };
+  onChange: (color: string | null) => void;
+  onClose: () => void;
+  /** Injected by `withTheme` */
+  theme: { colors: { primary: Record<string, string> } };
+};
+
+const CollectiveColorPicker = ({ collective, onChange, onClose, theme }: CollectiveColorPickerProps) => {
   const color = theme.colors.primary.base || theme.colors.primary[500];
   const [textValue, setTextValue] = React.useState(color.replace('#', ''));
   const [showError, setShowError] = React.useState(false);

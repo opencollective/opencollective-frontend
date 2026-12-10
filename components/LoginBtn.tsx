@@ -48,7 +48,7 @@ class LoginBtn extends React.Component<Props> {
       const platformSignInUrl = new URL(`${process.env.WEBSITE_URL}/signin`);
       platformSignInUrl.searchParams.set(
         'next',
-        typeof window !== 'undefined' ? window.location.href : this.props.whitelabel.domain,
+        typeof window !== 'undefined' ? window.location.href : String(this.props.whitelabel.domain),
       );
       return (
         <a

@@ -1,6 +1,10 @@
+import type { Express, NextFunction, Request, Response } from 'express';
+
+import type { LimiterOptions } from './express-limiter.ts';
 import expressLimiter from './express-limiter.ts';
 import logger from './logger.ts';
 import { createRedisClient } from './redis.ts';
+import type { HyperwatchRequest } from './types.ts';
 import { parseToBooleanDefaultFalse } from './utils.ts';
 
 const enabled = parseToBooleanDefaultFalse(process.env.RATE_LIMITING_ENABLED);
@@ -10,7 +14,7 @@ const simulate = parseToBooleanDefaultFalse(process.env.RATE_LIMITING_SIMULATE);
 const total = Number(process.env.RATE_LIMITING_TOTAL) || 20;
 const expire = Number(process.env.RATE_LIMITING_EXPIRE) || 60;
 
-const load = async app => {
+const load = async (app: Express) => {
   if (!enabled) {
     return;
   }
@@ -21,12 +25,12 @@ const load = async app => {
     return;
   }
 
-  const whitelist = req =>
+  const whitelist = (req: Request) =>
     req.url.match(/^\/_/) || req.url.match(/^\/static/) || req.url.match(/^\/api/) || req.url.match(/^\/favicon\.ico/)
       ? true
       : false;
 
-  const lookup = async (req, res, opts, next) => {
+  const lookup = async (req: HyperwatchRequest, res: Response, opts: LimiterOptions, next: () => unknown) => {
     if (!whitelist(req)) {
       if (!req.identityOrIp && req.hyperwatch) {
         req.identityOrIp = await req.hyperwatch.getIdentityOrIp();
@@ -40,7 +44,7 @@ const load = async app => {
     return next();
   };
 
-  const onRateLimited = (req, res, next) => {
+  const onRateLimited = (req: Request, res: Response, next: NextFunction) => {
     logger.info(`Rate limit exceeded for '${req.ip}' '${req.headers['user-agent']}'`);
     if (simulate) {
       next();

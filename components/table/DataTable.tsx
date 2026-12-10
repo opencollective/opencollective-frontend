@@ -1,5 +1,11 @@
 import React from 'react';
-import type { ColumnVisibilityState, OnChangeFn, RowSelectionState, SortingState } from '@tanstack/react-table';
+import type {
+  ColumnVisibilityState,
+  OnChangeFn,
+  RowData,
+  RowSelectionState,
+  SortingState,
+} from '@tanstack/react-table';
 import { flexRender, useTable } from '@tanstack/react-table';
 import { cva } from 'class-variance-authority';
 import { clsx } from 'clsx';
@@ -18,7 +24,7 @@ import { RowActionsMenu } from './RowActionsMenu';
 import type { CellContext as TanCellContext, ColumnDef, Row, TableMeta } from './tableFeatures';
 import { dataTableFeatures } from './tableFeatures';
 
-interface DataTableProps<TData> {
+interface DataTableProps<TData extends RowData> {
   columns: ColumnDef<TData>[];
   data: TData[];
   loading?: boolean;
@@ -32,7 +38,7 @@ interface DataTableProps<TData> {
     event?: React.MouseEvent,
   ) => void;
   openDrawer?: (row: Row<TData>, actionsMenuTriggerRef?: React.RefObject<HTMLElement>) => void;
-  onHoverRow?: (row: Row<TData>) => void;
+  onHoverRow?: (row: Row<TData> | null) => void;
   rowHasIndicator?: (row: Row<TData>) => boolean;
   className?: string;
   innerClassName?: string;
@@ -58,7 +64,7 @@ interface DataTableProps<TData> {
 
 const defaultGetRowId = (data: any) => data.id;
 
-export function DataTable<TData>({
+export function DataTable<TData extends RowData>({
   columns,
   data,
   loading,
@@ -211,7 +217,7 @@ export function DataTable<TData>({
   );
 }
 
-function DataTableRow({
+function DataTableRow<TData extends RowData>({
   row,
   getRowClassName,
   onClickRow,
@@ -220,9 +226,18 @@ function DataTableRow({
   tableProps,
   compact,
   onHoverRow,
+}: {
+  row: Row<TData>;
+  getRowClassName?: DataTableProps<TData>['getRowClassName'];
+  onClickRow?: DataTableProps<TData>['onClickRow'];
+  getRowDataCy?: DataTableProps<TData>['getRowDataCy'];
+  rowHasIndicator?: DataTableProps<TData>['rowHasIndicator'];
+  tableProps: { fullWidth?: boolean };
+  compact?: boolean;
+  onHoverRow?: DataTableProps<TData>['onHoverRow'];
 }) {
   // Reference that can be picked up by the actions column, to enable returning focus when closing a drawer or modal opened from actions menu
-  const actionsMenuTriggerRef = React.useRef(null);
+  const actionsMenuTriggerRef = React.useRef<HTMLElement>(null);
   return (
     <TableRow
       data-cy={getRowDataCy?.(row) || `datatable-row-${row.id}`}

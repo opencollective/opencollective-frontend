@@ -4,6 +4,12 @@ import { Manager, Popper, Reference } from 'react-popper';
 import styled, { css } from 'styled-components';
 
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  AddEmojiReactionMutation,
+  AddEmojiReactionMutationVariables,
+  RemoveEmojiReactionMutation,
+  RemoveEmojiReactionMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import useGlobalBlur from '../../lib/hooks/useGlobalBlur';
 
 import { Flex } from '../Grid';
@@ -74,29 +80,50 @@ const ReactionButton = styled(StyledRoundButton).attrs<{ isSelected?: boolean }>
     `}
 `;
 
-const getOptimisticResponse = (entity, emoji, isAdding) => {
+type ReactionCounts = Record<string, number>;
+
+type ReactionEntity =
+  | { __typename: 'Update'; id: string; reactions?: ReactionCounts | null; userReactions?: Array<string | null> | null }
+  | {
+      __typename?: 'Comment';
+      id?: string | null;
+      reactions?: ReactionCounts | null;
+      userReactions?: Array<string | null> | null;
+    };
+
+/** Splits the updated entity in the `update` and `comment` fields of the mutation response */
+const getEntityResponse = (
+  entity: ReactionEntity,
+  reactions: ReactionCounts,
+  userReactions: Array<string | null>,
+): Pick<AddEmojiReactionMutation['addEmojiReaction'], 'update' | 'comment'> => {
+  if (entity.__typename === 'Update') {
+    return { update: { __typename: entity.__typename, id: entity.id, reactions, userReactions }, comment: null };
+  } else {
+    return { comment: { __typename: entity.__typename, id: entity.id, reactions, userReactions }, update: null };
+  }
+};
+
+function getOptimisticResponse(entity: ReactionEntity, emoji: string, isAdding: true): AddEmojiReactionMutation;
+function getOptimisticResponse(entity: ReactionEntity, emoji: string, isAdding: false): RemoveEmojiReactionMutation;
+function getOptimisticResponse(
+  entity: ReactionEntity,
+  emoji: string,
+  isAdding: boolean,
+): AddEmojiReactionMutation | RemoveEmojiReactionMutation {
   const userReactions = entity.userReactions || [];
-  const { __typename } = entity;
-  const fieldName = __typename === 'Update' ? 'update' : 'comment';
-  const fieldNameOpposite = __typename === 'Update' ? 'comment' : 'update';
   if (isAdding) {
-    const newCount = (entity.reactions[emoji] || 0) + 1;
+    const newCount = (entity.reactions?.[emoji] || 0) + 1;
 
     return {
-      __typename: 'Mutation',
+      __typename: 'Mutation' as const,
       addEmojiReaction: {
-        __typename: 'EmojiReactionsResponse',
-        [fieldName]: {
-          __typename,
-          id: entity.id,
-          reactions: { ...entity.reactions, [emoji]: newCount },
-          userReactions: [...userReactions, emoji],
-        },
-        [fieldNameOpposite]: null,
+        __typename: 'EmojiReactionResponse' as const,
+        ...getEntityResponse(entity, { ...entity.reactions, [emoji]: newCount }, [...userReactions, emoji]),
       },
     };
   } else {
-    const newCount = (entity.reactions[emoji] || 0) - 1;
+    const newCount = (entity.reactions?.[emoji] || 0) - 1;
     const reactions = { ...entity.reactions, [emoji]: newCount };
 
     if (!reactions[emoji]) {
@@ -104,31 +131,37 @@ const getOptimisticResponse = (entity, emoji, isAdding) => {
     }
 
     return {
-      __typename: 'Mutation',
+      __typename: 'Mutation' as const,
       removeEmojiReaction: {
-        __typename: 'EmojiReactionsResponse',
-        [fieldName]: {
-          __typename,
-          id: entity.id,
+        __typename: 'EmojiReactionResponse' as const,
+        ...getEntityResponse(
+          entity,
           reactions,
-          userReactions: userReactions.filter(userEmoji => userEmoji !== emoji),
-        },
-        [fieldNameOpposite]: null,
+          userReactions.filter(userEmoji => userEmoji !== emoji),
+        ),
       },
     };
   }
-};
+}
 
 /**
  * A component to render the reaction picker on comments.
  */
-const EmojiReactionPicker = ({ comment = null, update = null }) => {
+const EmojiReactionPicker = ({
+  comment = null,
+  update = null,
+}: {
+  comment?: (ReactionEntity & { __typename?: 'Comment' }) | null;
+  update?: (ReactionEntity & { __typename: 'Update' }) | null;
+}) => {
   const emojiFirstRow = ['👍️', '👎', '😀', '🎉'];
   const emojiSecondRow = ['😕', '❤️', '🚀', '👀'];
   const [open, setOpen] = React.useState(false);
-  const wrapperRef = React.useRef(undefined);
-  const [addReaction] = useMutation(addReactionMutation);
-  const [removeReaction] = useMutation(removeReactionMutation);
+  const wrapperRef = React.useRef<HTMLDivElement>(null);
+  const [addReaction] = useMutation<AddEmojiReactionMutation, AddEmojiReactionMutationVariables>(addReactionMutation);
+  const [removeReaction] = useMutation<RemoveEmojiReactionMutation, RemoveEmojiReactionMutationVariables>(
+    removeReactionMutation,
+  );
 
   useGlobalBlur(wrapperRef, outside => {
     if (outside) {
@@ -136,8 +169,8 @@ const EmojiReactionPicker = ({ comment = null, update = null }) => {
     }
   });
 
-  const getReactionBtnProps = emoji => {
-    let isSelected;
+  const getReactionBtnProps = (emoji: string) => {
+    let isSelected: boolean | undefined;
     if (comment) {
       isSelected = comment.userReactions?.includes(emoji);
     } else if (update) {
@@ -148,17 +181,23 @@ const EmojiReactionPicker = ({ comment = null, update = null }) => {
       isSelected,
       onClick: () => {
         setOpen(false);
-        const action = isSelected ? removeReaction : addReaction;
+        const toggleReaction = (
+          entity: ReactionEntity,
+          reference: Pick<AddEmojiReactionMutationVariables, 'comment' | 'update'>,
+        ) =>
+          isSelected
+            ? removeReaction({
+                variables: { emoji, ...reference },
+                optimisticResponse: getOptimisticResponse(entity, emoji, false),
+              })
+            : addReaction({
+                variables: { emoji, ...reference },
+                optimisticResponse: getOptimisticResponse(entity, emoji, true),
+              });
         if (comment) {
-          return action({
-            variables: { emoji: emoji, comment: { id: comment.id } },
-            optimisticResponse: getOptimisticResponse(comment, emoji, !isSelected),
-          });
+          return toggleReaction(comment, { comment: { id: comment.id } });
         } else if (update) {
-          return action({
-            variables: { emoji: emoji, update: { id: update.id } },
-            optimisticResponse: getOptimisticResponse(update, emoji, !isSelected),
-          });
+          return toggleReaction(update, { update: { id: update.id } });
         }
       },
     };

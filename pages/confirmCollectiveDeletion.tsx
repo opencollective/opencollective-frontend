@@ -37,7 +37,7 @@ class ConfirmCollectiveDeletion extends Component<ConfirmCollectiveDeletionProps
       res.setHeader('Location', '/');
       res.end();
     } else {
-      router.push('/home');
+      router!.push('/home'); // Without a response, this is a client-side navigation: the router is always there
     }
     return {};
   }

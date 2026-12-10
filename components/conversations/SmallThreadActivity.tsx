@@ -24,11 +24,12 @@ export default function SmallThreadActivity(props: SmallThreadActivityProps) {
 
   const activityColors = getActivityColors(props.activity.type, theme);
   const message = getActivityMessage(props.activity);
+  const activityInfo = props.activity.type ? ACTIVITIES_INFO[props.activity.type] : undefined;
   const details =
-    ACTIVITIES_INFO[props.activity.type]?.renderDetails?.(props.activity.data) ||
+    activityInfo?.renderDetails?.(props.activity.data) ||
     props.activity.data?.message ||
     props.activity.data?.error?.message;
-  const DataRenderer = ACTIVITIES_INFO[props.activity.type]?.DataRenderer;
+  const DataRenderer = activityInfo?.DataRenderer;
 
   return (
     <div
@@ -42,7 +43,8 @@ export default function SmallThreadActivity(props: SmallThreadActivityProps) {
             <div className="timeline-indicator absolute -top-4 -bottom-4 left-5 -z-10 border-l" />
             {props.activity.individual ? (
               <AccountHoverCard
-                account={props.activity.individual}
+                // Activities queries select the hover card fields of the individual
+                account={props.activity.individual as React.ComponentProps<typeof AccountHoverCard>['account']}
                 trigger={
                   <div className="relative">
                     <Avatar collective={props.activity.individual} radius={40} />

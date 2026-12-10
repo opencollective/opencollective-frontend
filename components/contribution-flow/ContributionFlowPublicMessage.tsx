@@ -131,7 +131,7 @@ const ContributionFlowPublicMessage = ({ order, publicMessage }: ContributionFlo
                       <FormattedMessage id="contribute.publicMessage.postingAs" defaultMessage="Posting as" />
                     </P>
                     <Box minWidth={0}>
-                      <P fontSize="12px" truncateOverflow title={stepProfile.name}>
+                      <P fontSize="12px" truncateOverflow title={stepProfile.name ?? undefined}>
                         {truncate(stepProfile.name as string, { length: 25 })}
                       </P>
                     </Box>

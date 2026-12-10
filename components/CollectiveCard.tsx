@@ -124,7 +124,7 @@ type CollectiveCardProps = {
   };
   membership?: CollectiveMembership;
   memberships?: CollectiveMembership[];
-  intl?: IntlShape;
+  intl: IntlShape;
   hideRoles?: boolean;
 };
 
@@ -185,7 +185,8 @@ class CollectiveCard extends React.Component<CollectiveCardProps> {
       return tierName;
     };
 
-    const membershipDates = memberships.map(m => m.createdAt);
+    // Memberships come from the API with their creation date
+    const membershipDates = memberships.map(m => m.createdAt as string);
     membershipDates.sort((a, b) => {
       return new Date(a).getTime() - new Date(b).getTime();
     });
@@ -195,7 +196,7 @@ class CollectiveCard extends React.Component<CollectiveCardProps> {
 
     const coverStyle: React.CSSProperties = {};
     const backgroundImage = imagePreview(
-      collective.backgroundImage || get(collective, 'parentCollective.backgroundImage'),
+      collective.backgroundImage || get(collective, 'parentCollective.backgroundImage') || '',
       defaultBackgroundImage['COLLECTIVE'],
       { width: 400 },
     );
@@ -268,7 +269,7 @@ class CollectiveCard extends React.Component<CollectiveCardProps> {
             </Container>
           </Container>
           <Container fontSize="0.7rem" width="100%" minHeight="3.75rem" textAlign="center">
-            {collective.type === 'COLLECTIVE' && backersCount > 0 && (
+            {collective.type === 'COLLECTIVE' && backersCount !== undefined && backersCount > 0 && (
               <StatsWrapper>
                 <div className="backers">
                   <ValueWrapper>{backersCount}</ValueWrapper>
@@ -283,8 +284,8 @@ class CollectiveCard extends React.Component<CollectiveCardProps> {
                 <div className="yearlyBudget">
                   <ValueWrapper>
                     <Currency
-                      value={collective.stats.yearlyBudget.valueInCents}
-                      currency={collective.stats.yearlyBudget.currency}
+                      value={collective.stats!.yearlyBudget!.valueInCents!}
+                      currency={collective.stats!.yearlyBudget!.currency!}
                     />
                   </ValueWrapper>
                   <LabelWrapper>
@@ -293,31 +294,34 @@ class CollectiveCard extends React.Component<CollectiveCardProps> {
                 </div>
               </StatsWrapper>
             )}
-            {collective.memberOf && collective.memberOf.totalCount > 0 && collective.type === 'ORGANIZATION' && (
-              <StatsWrapper>
-                <div className="backers">
-                  <ValueWrapper>{collective.memberOf.totalCount}</ValueWrapper>
-                  <LabelWrapper>
-                    <FormattedMessage
-                      id="collective.card.memberOf.count"
-                      defaultMessage="Contributor to {n, plural, one {Collective} other {Collectives}}"
-                      values={{ n: collective.memberOf.totalCount }}
-                    />
-                  </LabelWrapper>
-                </div>
-                <div className="yearlyBudget">
-                  <ValueWrapper>
-                    <Currency
-                      value={collective.stats.totalAmountSpent.valueInCents}
-                      currency={collective.stats.totalAmountSpent.currency}
-                    />
-                  </ValueWrapper>
-                  <LabelWrapper>
-                    <FormattedMessage id="AmountContributed" defaultMessage="Contributed" />
-                  </LabelWrapper>
-                </div>
-              </StatsWrapper>
-            )}
+            {collective.memberOf &&
+              collective.memberOf.totalCount !== undefined &&
+              collective.memberOf.totalCount > 0 &&
+              collective.type === 'ORGANIZATION' && (
+                <StatsWrapper>
+                  <div className="backers">
+                    <ValueWrapper>{collective.memberOf.totalCount}</ValueWrapper>
+                    <LabelWrapper>
+                      <FormattedMessage
+                        id="collective.card.memberOf.count"
+                        defaultMessage="Contributor to {n, plural, one {Collective} other {Collectives}}"
+                        values={{ n: collective.memberOf.totalCount }}
+                      />
+                    </LabelWrapper>
+                  </div>
+                  <div className="yearlyBudget">
+                    <ValueWrapper>
+                      <Currency
+                        value={collective.stats!.totalAmountSpent!.valueInCents!}
+                        currency={collective.stats!.totalAmountSpent!.currency!}
+                      />
+                    </ValueWrapper>
+                    <LabelWrapper>
+                      <FormattedMessage id="AmountContributed" defaultMessage="Contributed" />
+                    </LabelWrapper>
+                  </div>
+                </StatsWrapper>
+              )}
             {!hideRoles && roles.size > 0 && (
               <MembershipWrapper>
                 <Container
@@ -358,12 +362,12 @@ class CollectiveCard extends React.Component<CollectiveCardProps> {
             {memberships.map(
               membership =>
                 membership.role === 'BACKER' &&
-                get(membership, 'stats.totalDonations') > 0 && (
+                (get(membership, 'stats.totalDonations') ?? 0) > 0 && (
                   <MembershipWrapper key={membership.id}>
                     <Container fontSize="1.25rem">
                       <Currency
-                        value={get(membership, 'stats.totalDonations')}
-                        currency={get(membership, 'collective.currency')}
+                        value={get(membership, 'stats.totalDonations')!}
+                        currency={get(membership, 'collective.currency')!}
                       />
                     </Container>
                     <FormattedMessage id="membership.totalDonations.title" defaultMessage="Amount contributed" />

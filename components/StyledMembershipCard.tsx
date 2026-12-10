@@ -1,8 +1,10 @@
 import React from 'react';
+import type { IntlShape } from 'react-intl';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
 import roles from '../lib/constants/roles';
 import { formatCurrency } from '../lib/currency-utils';
+import { Currency } from '../lib/graphql/types/v2/graphql';
 import formatMemberRole from '../lib/i18n/member-role';
 import injectIntl from '@/lib/injectIntl';
 
@@ -11,10 +13,22 @@ import { Box } from './Grid';
 import StyledCollectiveCard from './StyledCollectiveCard';
 import { P, Span } from './Text';
 
+type StyledMembershipCardProps = Omit<React.ComponentProps<typeof StyledCollectiveCard>, 'collective'> & {
+  membership: {
+    account: React.ComponentProps<typeof StyledCollectiveCard>['collective'] & {
+      stats: { contributorsCount?: number | null };
+    };
+    since?: string | Date | number;
+    role?: string | null;
+    totalDonations?: { valueInCents?: number | null; currency?: Currency | null } | null;
+  };
+  intl: IntlShape;
+};
+
 /**
  * A card to show a user's membership.
  */
-const StyledMembershipCard = ({ membership, intl, ...props }) => {
+const StyledMembershipCard = ({ membership, intl, ...props }: StyledMembershipCardProps) => {
   const { locale } = useIntl();
   const { account, since, role } = membership;
   return (
@@ -47,10 +61,14 @@ const StyledMembershipCard = ({ membership, intl, ...props }) => {
                 {
                   /** Ideally we should breakdown amounts donated per currency, but for now
                       the API only returns the total amount in collective's currency. */
-                  formatCurrency(membership.totalDonations.valueInCents, membership.totalDonations.currency || 'USD', {
-                    precision: 0,
-                    locale,
-                  })
+                  formatCurrency(
+                    membership.totalDonations.valueInCents,
+                    membership.totalDonations.currency || Currency.USD,
+                    {
+                      precision: 0,
+                      locale,
+                    },
+                  )
                 }
               </Span>
             </P>

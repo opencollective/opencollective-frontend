@@ -53,8 +53,8 @@ type StyledAmountPickerProps = {
  * A money amount picker that shows a button set to pick between presets.
  */
 const StyledAmountPicker = ({ presets, currency, value, onChange }: StyledAmountPickerProps) => {
-  const hasPresets = presets?.length > 0;
-  const options: Array<number | string> = hasPresets ? [...presets, OTHER_AMOUNT_KEY] : [OTHER_AMOUNT_KEY];
+  const hasPresets = presets !== undefined && presets.length > 0;
+  const options: Array<number | string> = presets && hasPresets ? [...presets, OTHER_AMOUNT_KEY] : [OTHER_AMOUNT_KEY];
 
   return (
     <Flex width="100%">

@@ -30,20 +30,21 @@ const MainContainer = styled(Container)`
 
 type Contributor = {
   id: string;
+  name: string;
   since: string;
   roles?: string[];
   isCore: boolean;
   isBacker: boolean;
   totalAmountDonated: number;
   type?: string;
-  tiersIds?: number[];
+  tiersIds: number[];
 };
 
 type SectionContributorsProps = {
-  collective?: { id: number; slug?: string; name: string; type: string; currency?: string };
-  stats: { backers?: { all?: number } };
-  coreContributors?: Contributor[];
-  financialContributors?: Contributor[];
+  collective: { id: number; slug?: string; name: string; type: string; currency?: string };
+  stats: { backers: { all: number } };
+  coreContributors: Contributor[];
+  financialContributors: Contributor[];
 };
 
 /**
@@ -70,14 +71,14 @@ export default class SectionContributors extends React.PureComponent<
     this.setState({ filter });
 
     // whenever the filter is changed, scroll is set to point to the initial item
-    this.contributorsGridRef.current.scrollToCell({
+    this.contributorsGridRef.current?.scrollToCell({
       columnIndex: 0,
       rowIndex: 0,
     });
   };
 
   // Memoize filtering functions as they can get expensive if there are a lot of contributors
-  getContributorsFilters = memoizeOne((coreContributors, financialContributors) => {
+  getContributorsFilters = memoizeOne((coreContributors: Contributor[], financialContributors: Contributor[]) => {
     if (financialContributors.length && coreContributors.length) {
       return ContributorsFilter.FILTERS_LIST;
     } else {
@@ -85,19 +86,21 @@ export default class SectionContributors extends React.PureComponent<
     }
   });
 
-  filterContributors = memoizeOne((coreContributors, financialContributors, filter) => {
-    // Return the proper list
-    if (filter === ContributorsFilter.CONTRIBUTOR_FILTERS.CORE) {
-      return coreContributors;
-    } else if (filter === ContributorsFilter.CONTRIBUTOR_FILTERS.FINANCIAL) {
-      return financialContributors;
-    } else {
-      const coreContributorsIds = new Set(coreContributors.map(c => c.id));
-      return [...coreContributors, ...financialContributors.filter(c => !coreContributorsIds.has(c.id))];
-    }
-  });
+  filterContributors = memoizeOne(
+    (coreContributors: Contributor[], financialContributors: Contributor[], filter: ContributorsFilterValue) => {
+      // Return the proper list
+      if (filter === ContributorsFilter.CONTRIBUTOR_FILTERS.CORE) {
+        return coreContributors;
+      } else if (filter === ContributorsFilter.CONTRIBUTOR_FILTERS.FINANCIAL) {
+        return financialContributors;
+      } else {
+        const coreContributorsIds = new Set(coreContributors.map(c => c.id));
+        return [...coreContributors, ...financialContributors.filter(c => !coreContributorsIds.has(c.id))];
+      }
+    },
+  );
 
-  getTitleFontSize(collectiveName) {
+  getTitleFontSize(collectiveName: string) {
     if (collectiveName.length < 15) {
       return 48;
     } else if (collectiveName.length < 20) {

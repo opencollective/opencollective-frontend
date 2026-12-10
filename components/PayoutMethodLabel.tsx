@@ -60,7 +60,7 @@ export function PayoutMethodLabel(props: PayoutMethodLabelProps) {
   }
 
   if (!defaultLabel) {
-    defaultLabel = i18nPayoutMethodType(intl, pm.type);
+    defaultLabel = i18nPayoutMethodType(intl, pm.type ?? '');
   }
 
   return (

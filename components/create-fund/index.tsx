@@ -1,4 +1,5 @@
 import React, { Component } from 'react';
+import type { MutationFunction } from '@apollo/client';
 import { graphql } from '@apollo/client/react/hoc';
 import { omit, pick } from 'lodash-es';
 import type { Router } from 'next/router';
@@ -8,6 +9,7 @@ import { FormattedMessage } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type { CreateFundMutation, CreateFundMutationVariables } from '../../lib/graphql/types/v2/graphql';
 import injectIntl from '@/lib/injectIntl';
 
 import { Box, Flex } from '../Grid';
@@ -33,17 +35,15 @@ type CreateFundHost = {
 type CreateFundProps = {
   host?: CreateFundHost;
   /** @ignore from injectIntl */
-  intl?: IntlShape;
+  intl: IntlShape;
   /** from withUser */
   LoggedInUser?: Record<string, unknown>;
   /** from withUser */
-  refetchLoggedInUser?: () => Promise<unknown>;
+  refetchLoggedInUser: () => Promise<unknown>;
   /** from withRouter */
   router: Router;
   /** addCreateFundMutation */
-  createFund?: (options: {
-    variables: { fund: Partial<CreateFundFormValues>; host: Partial<CreateFundHost> };
-  }) => Promise<{ data: { createFund: { slug: string } } }>;
+  createFund: MutationFunction<CreateFundMutation, CreateFundMutationVariables>;
 };
 
 type CreateFundState = {
@@ -63,7 +63,7 @@ class CreateFund extends Component<CreateFundProps, CreateFundState> {
     this.createFund = this.createFund.bind(this);
   }
 
-  getHost(): CreateFundHost {
+  getHost(): CreateFundHost | undefined {
     if (this.props.router.query.category === 'opensource') {
       return {
         slug: 'opensource',
@@ -97,12 +97,16 @@ class CreateFund extends Component<CreateFundProps, CreateFundState> {
     // try mutation
     try {
       const res = await this.props.createFund({
-        variables: { fund: omit(fund, ['tos', 'hostTos']), host: pick(host, ['slug']) },
+        variables: {
+          // omit only drops keys that the form values never have
+          fund: omit(fund, ['tos', 'hostTos']) as CreateFundFormValues,
+          host: pick(host, ['slug']),
+        },
       });
       await this.props.refetchLoggedInUser();
       this.props.router
         .push({
-          pathname: `/${res.data.createFund.slug}`,
+          pathname: `/${res.data!.createFund!.slug}`,
           query: {
             status: 'fundCreated',
           },
@@ -162,7 +166,12 @@ const createFundMutation = gql`
   }
 `;
 
-const addCreateFundMutation = graphql(createFundMutation, {
+const addCreateFundMutation = graphql<
+  Omit<CreateFundProps, 'createFund'>,
+  CreateFundMutation,
+  CreateFundMutationVariables,
+  Pick<CreateFundProps, 'createFund'>
+>(createFundMutation, {
   name: 'createFund',
 });
 

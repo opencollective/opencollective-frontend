@@ -6,7 +6,7 @@ import SearchForm from './SearchForm';
 /*
  * A modal that appears on top of the page containing a search field.
  */
-const SearchModal = ({ open, setOpen }) => {
+const SearchModal = ({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) => {
   const intl = useIntl();
   const onClose = () => setOpen(false);
   return (
