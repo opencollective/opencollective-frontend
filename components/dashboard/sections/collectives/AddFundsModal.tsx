@@ -1,16 +1,13 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { accountHasGST, accountHasVAT, TaxType } from '@opencollective/taxes';
-import { InfoCircle } from '@styled-icons/boxicons-regular/InfoCircle';
 import { Form, Formik } from 'formik';
-import { get, isEmpty } from 'lodash-es';
-import { ArrowLeft, Lock, Unlock } from 'lucide-react';
+import { clamp, get, isEmpty, round } from 'lodash-es';
+import { ArrowLeft, Lock, Plus, Unlock } from 'lucide-react';
 import type { IntlShape } from 'react-intl';
-import { FormattedMessage, useIntl } from 'react-intl';
-import { css, styled } from 'styled-components';
+import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import { getLegacyIdForCollective } from '../../../../lib/collective';
-import { formatCurrency } from '../../../../lib/currency-utils';
 import { getCurrentLocalDateStr } from '../../../../lib/date-utils';
 import { requireFields } from '../../../../lib/form-utils';
 import { API_V1_CONTEXT, gql } from '../../../../lib/graphql/helpers';
@@ -32,11 +29,17 @@ import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
 import { i18nTaxType } from '../../../../lib/i18n/taxes';
 import { require2FAForAdmins } from '../../../../lib/policies';
 import { getCollectivePageRoute } from '../../../../lib/url-helpers';
+import { cn } from '@/lib/utils';
 
+import { FormField } from '@/components/FormField';
+import { InfoTooltipIcon } from '@/components/InfoTooltipIcon';
+import { Badge } from '@/components/ui/Badge';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { FormSectionTitle } from '@/components/ui/FormSectionTitle';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
+import { Input, InputGroup } from '@/components/ui/Input';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Switch } from '@/components/ui/Switch';
+import { Textarea } from '@/components/ui/Textarea';
 import { quickCreateVendorCollectivePickerOptions } from '@/components/vendors/QuickCreateVendorCollectiveOption';
 import { useQuickCreateVendor } from '@/components/vendors/useQuickCreateVendor';
 
@@ -54,61 +57,18 @@ import CollectivePicker, { CUSTOM_OPTIONS_POSITION, DefaultCollectiveLabel } fro
 import CollectivePickerAsync from '../../../CollectivePickerAsync';
 import Container from '../../../Container';
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
-import { Flex } from '../../../Grid';
 import InputAmount from '../../../InputAmount';
 import Link from '../../../Link';
 import LinkCollective from '../../../LinkCollective';
 import MessageBox from '../../../MessageBox';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
-import StyledHr from '../../../StyledHr';
-import StyledInput from '../../../StyledInput';
-import StyledInputFormikField from '../../../StyledInputFormikField';
-import StyledInputPercentage from '../../../StyledInputPercentage';
 import StyledLink from '../../../StyledLink';
-import StyledModal, { ModalBody, ModalHeader } from '../../../StyledModal';
 import StyledSelect from '../../../StyledSelect';
-import StyledTextarea from '../../../StyledTextarea';
-import StyledTooltip from '../../../StyledTooltip';
 import { TaxesFormikFields, validateTaxInput } from '../../../taxes/TaxesFormikFields';
-import { P, Span } from '../../../Text';
+import { Span } from '../../../Text';
 import { TwoFactorAuthRequiredMessage } from '../../../TwoFactorAuthRequiredMessage';
 import { Button } from '../../../ui/Button';
 import { TransactionsImportRowDetails } from '../transactions-imports/TransactionsImportRowDetailsAccordion';
-
-const AddFundsModalContainer = styled(StyledModal)<{ $showSuccessModal?: boolean }>`
-  width: 100%;
-  max-width: 576px;
-  padding: 24px 24px 16px 32px;
-  ${props =>
-    props.$showSuccessModal &&
-    css`
-      background-image: url('/static/images/platform-tip-background.png');
-      background-repeat: no-repeat;
-      background-size: 100%;
-      background-position: left 0 top 0;
-    `}
-`;
-
-const AmountDetailsLine = ({
-  label,
-  value,
-  currency,
-  isLargeAmount,
-}: {
-  label: React.ReactNode;
-  value: number;
-  currency?: string;
-  isLargeAmount?: boolean;
-}) => (
-  <Flex justifyContent="space-between" alignItems="center">
-    <Span fontSize="12px" lineHeight="18px" fontWeight="500">
-      <FormattedMessage id="withColon" defaultMessage="{item}:" values={{ item: label }} />
-    </Span>
-    <Span fontSize={isLargeAmount ? '18px' : '12px'} lineHeight={isLargeAmount ? '27px' : '18px'} fontWeight="500">
-      <FormattedMoneyAmount amount={value} currency={currency} />
-    </Span>
-  </Flex>
-);
 
 const addFundsOrderFieldsFragment = gql`
   fragment AddFundsOrderFields on Order {
@@ -435,14 +395,35 @@ const getInitialValues = (values: Partial<AddFundsFormValues>) =>
     ...values,
   }) as AddFundsFormValues;
 
+// Each required field says what is missing, rather than a repeated "This field is required"
+const requiredFieldMessages = defineMessages({
+  fromAccount: { defaultMessage: 'Select the source of the funds.', id: 'AddFundsModal.error.fromAccount' },
+  amount: { defaultMessage: 'Enter the amount received.', id: 'AddFundsModal.error.amount' },
+  processedAt: { defaultMessage: 'Enter the effective date.', id: 'AddFundsModal.error.processedAt' },
+  description: { defaultMessage: 'Enter a description.', id: 'AddFundsModal.error.description' },
+  'add-funds-confirm-checkbox': {
+    defaultMessage: 'Tick this box to continue.',
+    id: 'AddFundsModal.error.confirm',
+  },
+});
+
+/** Required fields in the order of the form, with the id of the control to focus when one is missing */
+const REQUIRED_FIELDS: Array<[keyof typeof requiredFieldMessages, string]> = [
+  ['fromAccount', 'addFunds-fromAccount'],
+  ['amount', 'addFunds-amount'],
+  ['processedAt', 'addFunds-processedAt'],
+  ['description', 'addFunds-description'],
+  ['add-funds-confirm-checkbox', 'add-funds-confirm-checkbox'],
+];
+
 const validate = (intl: IntlShape, values: AddFundsFormValues) => {
-  const errors: Record<string, unknown> = requireFields(values, [
-    'amount',
-    'fromAccount',
-    'description',
-    'processedAt',
-    'add-funds-confirm-checkbox',
-  ]);
+  const errors: Record<string, unknown> = {};
+  const missingFields = requireFields(values, ['amount', 'fromAccount', 'description', 'processedAt']);
+  for (const [field] of REQUIRED_FIELDS) {
+    if (missingFields[field] || (field === 'add-funds-confirm-checkbox' && !values[field])) {
+      errors[field] = intl.formatMessage(requiredFieldMessages[field]);
+    }
+  }
   const taxErrors = validateTaxInput(intl, values.tax, { requireTaxIdNumber: false });
   if (!isEmpty(taxErrors)) {
     errors['tax'] = taxErrors;
@@ -480,15 +461,11 @@ const getTiersOptions = (intl: IntlShape, tiers?: Pick<Tier, 'id' | 'legacyId' |
     },
     ...tiers.map(tier => ({
       value: tier,
-      label: `#${tier.legacyId} - ${tier.name}`,
+      // The id only tells apart tiers with the same name
+      label: tiers.filter(t => t.name === tier.name).length > 1 ? `${tier.name} (#${tier.legacyId})` : tier.name,
     })),
   ];
 };
-
-const Field = styled(StyledInputFormikField).attrs({
-  labelFontSize: '16px',
-  labelFontWeight: '700',
-})``;
 
 const checkCanAddHostFee = (account?: { id: string; host?: { id: string } | null; parent?: { id: string } | null }) => {
   // No host, or no account, no host fees
@@ -534,6 +511,9 @@ const AddFundsModalContentWithCollective = ({
 }) => {
   const intl = useIntl();
   const [isAmountLocked, setIsAmountLocked] = React.useState(Boolean(initialValues?.amount));
+  const [showMemo, setShowMemo] = React.useState(Boolean(initialValues?.memo));
+  // Nothing is flagged while the form is filled for the first time: validation starts with the first submit attempt
+  const [hasTriedToSubmit, setHasTriedToSubmit] = React.useState(false);
   const {
     data,
     loading,
@@ -611,14 +591,18 @@ const AddFundsModalContentWithCollective = ({
 
   if (loading) {
     return (
-      <div className="space-y-8 py-8">
+      <div className="space-y-8 px-10 py-8">
         <Skeleton className="h-16" />
         <Skeleton className="h-16" />
         <Skeleton className="h-16" />
       </div>
     );
   } else if (fetchAccountError) {
-    return <MessageBoxGraphqlError my={2} error={fetchAccountError} />;
+    return (
+      <div className="px-10 pt-4 pb-6">
+        <MessageBoxGraphqlError error={fetchAccountError} />
+      </div>
+    );
   }
 
   return (
@@ -633,6 +617,8 @@ const AddFundsModalContentWithCollective = ({
         ...initialValues,
       })}
       enableReinitialize={true}
+      validateOnChange={hasTriedToSubmit}
+      validateOnBlur={hasTriedToSubmit}
       validate={values => validate(intl, values)}
       onSubmit={async (values, formik) => {
         if (!fundDetails.showSuccessModal) {
@@ -713,18 +699,51 @@ const AddFundsModalContentWithCollective = ({
         const paymentProcessorFee = values.paymentProcessorFee || 0;
         const hostFee = Math.round((values.amount - taxAmount) * (hostFeePercent! / 100));
         const loading = isLoading || isSubmitting;
+        const recipientName = values.account?.name || toCollective!.name;
+        // What the summary under the net amount deducts from the gross amount
+        const deductions = [
+          {
+            key: 'tax',
+            amount: taxAmount,
+            label: values.tax?.rate
+              ? `${i18nTaxType(intl, values.tax.type, 'long')} (${Math.round(values.tax.rate * 100)}%)`
+              : null,
+          },
+          {
+            key: 'hostFee',
+            amount: canAddHostFee ? hostFee : 0,
+            label: `${intl.formatMessage({ id: 'HostFee', defaultMessage: 'Host fee' })} (${hostFeePercent || 0}%)`,
+          },
+          {
+            key: 'paymentProcessorFee',
+            amount: paymentProcessorFee,
+            label: intl.formatMessage({ id: 'contribution.paymentFee', defaultMessage: 'Payment processor fee' }),
+          },
+        ].filter(deduction => Boolean(deduction.amount));
 
         if (!fundDetails.showSuccessModal) {
           return (
-            <Form data-cy="add-funds-form" className="flex h-full flex-col overflow-y-hidden">
+            <Form
+              data-cy="add-funds-form"
+              className="flex h-full flex-col overflow-y-hidden"
+              onSubmitCapture={() => {
+                setHasTriedToSubmit(true);
+                // Bring the first missing field into view
+                const errors = validate(intl, values);
+                const firstMissing = REQUIRED_FIELDS.find(([field]) => errors[field]);
+                if (firstMissing) {
+                  document.getElementById(firstMissing[1])?.focus();
+                }
+              }}
+            >
               {onSelectOtherAccount && (
-                <div className="flex">
+                <div className="flex px-10 pt-2">
                   <Button
                     type="button"
                     variant="link"
                     onClick={onSelectOtherAccount}
                     data-cy="add-funds-select-other-account"
-                    className="mb-3 p-0"
+                    className="p-0"
                   >
                     <ArrowLeft size={16} />
                     <FormattedMessage id="AddFundsModal.selectOtherAccount" defaultMessage="Select another account" />
@@ -732,451 +751,400 @@ const AddFundsModalContentWithCollective = ({
                 </div>
               )}
 
-              <div className="w-full grow space-y-8 overflow-y-auto pb-4">
-                <AddFundsFormSection title={<FormattedMessage defaultMessage="To" id="To" />}>
-                  <Field
-                    name="collective"
-                    htmlFor="addFunds-collective"
-                    label={<FormattedMessage defaultMessage="Collective" id="Collective" />}
-                    mt={3}
-                  >
-                    {() => (
-                      <AccountHoverCard
-                        // Rendered after loading, with the hover card fields selected by the query
-                        account={toCollective as React.ComponentProps<typeof AccountHoverCard>['account']}
-                        trigger={
-                          <div className="flex items-center gap-2">
-                            <Avatar collective={toCollective} radius={20} />
-                            <span>{toCollective!.name}</span>
-                          </div>
-                        }
-                      />
-                    )}
-                  </Field>
-                  {accountOptions.length > 0 && (
-                    <Field
-                      name="account"
-                      htmlFor="addFunds-account"
-                      label={<FormattedMessage defaultMessage="Account" id="TwyMau" />}
-                      mt={3}
-                    >
-                      {({ form, field }) => (
-                        <CollectivePicker
-                          inputId={field.id}
-                          data-cy="add-funds-recipient"
-                          error={field.error}
-                          onBlur={() => form.setFieldTouched(field.name, true)}
-                          onChange={({ value }: { value: PickedAccount }) => form.setFieldValue(field.name, value)}
-                          collective={values.account}
-                          collectives={[toCollective, ...accountOptions]}
-                          menuPortalTarget={null}
-                          customOptionsPosition={CUSTOM_OPTIONS_POSITION.TOP}
-                          formatOptionLabel={(
-                            option: { value: PickedAccount },
-                            context: Parameters<typeof DefaultCollectiveLabel>[1],
-                          ) => {
-                            if (option.value.slug === toCollective!.slug) {
-                              return DefaultCollectiveLabel(
-                                {
-                                  value: {
-                                    ...option.value,
-                                    name: intl.formatMessage({
-                                      defaultMessage: 'Main account',
-                                      id: 'AccountType.MainAccount',
-                                    }),
-                                  },
-                                },
-                                context,
-                              );
-                            }
-                            return DefaultCollectiveLabel({ value: option.value }, context);
-                          }}
-                        />
-                      )}
-                    </Field>
-                  )}
-                  {tiersOptions.length > 1 && (
-                    <Field
-                      name="tier"
-                      htmlFor="addFunds-tier"
-                      label={<FormattedMessage defaultMessage="Tier" id="b07w+D" />}
-                      mt={3}
-                      required={false}
-                    >
-                      {({ form, field }) => (
-                        <StyledSelect
-                          inputId={field.id}
-                          data-cy="add-funds-tier"
-                          error={field.error}
-                          onBlur={() => form.setFieldTouched(field.name, true)}
-                          onChange={({ value }) => form.setFieldValue(field.name, value)}
-                          isLoading={loading}
-                          options={tiersOptions}
-                          isSearchable={tiersOptions.length > 10}
-                          value={tiersOptions.find(option =>
-                            !values.tier ? option.value === null : option.value?.id === values.tier.id,
-                          )}
-                        />
-                      )}
-                    </Field>
-                  )}
-                </AddFundsFormSection>
+              {/* Under the title and out of the scrolling area. Account names have no length limit: the row truncates. */}
+              <div className="flex min-w-0 items-center gap-2 border-b px-10 pt-2 pb-5 text-sm">
+                <span className="shrink-0 text-slate-600">
+                  <FormattedMessage defaultMessage="To" id="To" />
+                </span>
+                <AccountHoverCard
+                  // Rendered after loading, with the hover card fields selected by the query
+                  account={toCollective as React.ComponentProps<typeof AccountHoverCard>['account']}
+                  trigger={
+                    <div className="flex min-w-0 items-center gap-2 font-semibold">
+                      <Avatar collective={toCollective} radius={20} />
+                      <span className="truncate" title={toCollective!.name ?? undefined}>
+                        {toCollective!.name}
+                      </span>
+                    </div>
+                  }
+                />
+              </div>
 
-                <AddFundsFormSection title={<FormattedMessage defaultMessage="From" id="dM+p3/" />}>
-                  <Field
-                    name="fromAccount"
-                    htmlFor="addFunds-fromAccount"
-                    label={
-                      host?.allowAddFundsFromAllAccounts ? (
-                        <FormattedMessage defaultMessage="Source" id="AddFundsModal.source" />
-                      ) : (
-                        <FormattedMessage defaultMessage="Vendor" id="dU1t5Z" />
-                      )
-                    }
-                    mt={3}
-                  >
-                    {({ form, field }) => (
-                      <div>
-                        <CollectivePickerAsync
-                          loading={isCreatingVendor}
-                          inputId={field.id}
-                          data-cy="add-funds-source"
-                          types={host?.allowAddFundsFromAllAccounts ? ['VENDOR', 'ORGANIZATION'] : ['VENDOR']}
-                          error={field.error}
-                          onBlur={() => form.setFieldTouched(field.name, true)}
-                          onChange={({ value }: { value: PickedAccount }) => {
-                            form.setFieldValue(field.name, value);
-                          }}
-                          collective={values.fromAccount}
-                          menuPortalTarget={null}
-                          includeVendorsForHostId={host?.legacyId || undefined}
-                          vendorVisibleToAccountIds={account?.legacyId ? [account.legacyId] : undefined}
-                          creatable={['VENDOR']}
-                          HostCollectiveId={host?.legacyId}
-                          {...quickCreateVendorCollectivePickerOptions(createVendorFromSearch)}
-                          formatOptionLabel={(
-                            option: { value: PickedAccount },
-                            context: Parameters<typeof DefaultCollectiveLabel>[1] & { context?: string },
-                          ) => {
-                            if (context.context === 'value') {
-                              return (
-                                <div className="flex items-center justify-between gap-2">
-                                  {DefaultCollectiveLabel(option, context)}
-                                  <Button
-                                    type="button"
-                                    variant="link"
-                                    size="sm"
-                                    className="p-0"
-                                    onMouseDown={e => {
-                                      e.stopPropagation();
-                                      e.preventDefault();
-                                      form.setFieldValue('fromAccount', null);
-                                    }}
-                                  >
-                                    <FormattedMessage defaultMessage="Remove" id="Remove" />
-                                  </Button>
-                                </div>
-                              );
-                            }
-
-                            return DefaultCollectiveLabel(option, context);
-                          }}
-                        />
-                      </div>
+              <div className="w-full grow space-y-6 overflow-y-auto px-10 py-6">
+                {(accountOptions.length > 0 || tiersOptions.length > 1) && (
+                  <div
+                    className={cn(
+                      'grid grid-cols-1 gap-4',
+                      accountOptions.length > 0 && tiersOptions.length > 1 && 'sm:grid-cols-2',
                     )}
-                  </Field>
-                </AddFundsFormSection>
-                <AddFundsFormSection title={<FormattedMessage defaultMessage="Amounts and fees" id="bg5yQv" />}>
-                  <Field
-                    name="amount"
-                    htmlFor="addFunds-amount"
-                    label={<FormattedMessage defaultMessage="Gross Amount" id="bwZInO" />}
-                    required
-                    flex="1 1"
                   >
-                    {({ form, field }) => (
-                      <div>
-                        <div className="flex justify-between gap-2 [&>div]:w-full">
-                          <InputAmount
-                            id={field.id}
-                            data-cy="add-funds-amount"
-                            className="max-w-full"
-                            currency={currency}
+                    {accountOptions.length > 0 && (
+                      <FormField
+                        name="account"
+                        htmlFor="addFunds-account"
+                        label={<FormattedMessage defaultMessage="Account" id="TwyMau" />}
+                      >
+                        {({ form, field }) => (
+                          <CollectivePicker
+                            inputId={field.id}
+                            data-cy="add-funds-recipient"
                             error={field.error}
-                            value={field.value}
-                            onChange={value => form.setFieldValue(field.name, value)}
                             onBlur={() => form.setFieldTouched(field.name, true)}
-                            disabled={isAmountLocked}
+                            onChange={({ value }: { value: PickedAccount }) => form.setFieldValue(field.name, value)}
+                            collective={values.account}
+                            collectives={[toCollective, ...accountOptions]}
+                            menuPortalTarget={null}
+                            customOptionsPosition={CUSTOM_OPTIONS_POSITION.TOP}
+                            formatOptionLabel={(
+                              option: { value: PickedAccount },
+                              context: Parameters<typeof DefaultCollectiveLabel>[1],
+                            ) => {
+                              if (option.value.slug === toCollective!.slug) {
+                                return DefaultCollectiveLabel(
+                                  {
+                                    value: {
+                                      ...option.value,
+                                      name: intl.formatMessage({
+                                        defaultMessage: 'Main account',
+                                        id: 'AccountType.MainAccount',
+                                      }),
+                                    },
+                                  },
+                                  context,
+                                );
+                              }
+                              return DefaultCollectiveLabel({ value: option.value }, context);
+                            }}
                           />
-                          {initialValues?.amount ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="h-[38px]"
-                              onClick={() => setIsAmountLocked(locked => !locked)}
-                              disabled={initialValues.amount !== values.amount}
-                              aria-label={isAmountLocked ? 'Unlock amount field' : 'Lock amount field'}
-                            >
-                              {isAmountLocked ? <Unlock size={18} /> : <Lock size={18} />}
-                            </Button>
-                          ) : null}
-                        </div>
-                        {initialValues?.amount ? (
-                          isAmountLocked ? (
-                            <span className="mt-1 text-xs text-gray-500">
-                              <FormattedMessage defaultMessage="Unlock the field to edit the amount." id="hmdkRP" />
-                            </span>
-                          ) : (
-                            initialValues.amount !== values.amount && (
-                              <span className="mt-1 text-xs text-gray-500">
-                                <FormattedMessage
-                                  defaultMessage="The initial amount was {amount}."
-                                  id="6hEUR9"
-                                  values={{
-                                    amount: formatCurrency(initialValues.amount, currency, { locale: intl.locale }),
-                                  }}
-                                />
-                                {' - '}
+                        )}
+                      </FormField>
+                    )}
+                    {tiersOptions.length > 1 && (
+                      <FormField
+                        name="tier"
+                        htmlFor="addFunds-tier"
+                        label={<FormattedMessage defaultMessage="Tier" id="b07w+D" />}
+                        required={false}
+                      >
+                        {({ form, field }) => (
+                          <StyledSelect
+                            inputId={field.id}
+                            data-cy="add-funds-tier"
+                            error={field.error}
+                            onBlur={() => form.setFieldTouched(field.name, true)}
+                            onChange={({ value }) => form.setFieldValue(field.name, value)}
+                            isLoading={loading}
+                            options={tiersOptions}
+                            isSearchable={tiersOptions.length > 10}
+                            value={tiersOptions.find(option =>
+                              !values.tier ? option.value === null : option.value?.id === values.tier.id,
+                            )}
+                          />
+                        )}
+                      </FormField>
+                    )}
+                  </div>
+                )}
+                <FormField
+                  name="fromAccount"
+                  htmlFor="addFunds-fromAccount"
+                  label={<FormattedMessage defaultMessage="Received from" id="AddFundsModal.receivedFrom" />}
+                  hint={
+                    host?.allowAddFundsFromAllAccounts ? (
+                      <FormattedMessage
+                        defaultMessage="Never pick your own organization."
+                        id="AddFundsModal.fromAccount.hint"
+                      />
+                    ) : undefined
+                  }
+                >
+                  {({ form, field }) => (
+                    <div>
+                      <CollectivePickerAsync
+                        loading={isCreatingVendor}
+                        inputId={field.id}
+                        data-cy="add-funds-source"
+                        types={host?.allowAddFundsFromAllAccounts ? ['VENDOR', 'ORGANIZATION'] : ['VENDOR']}
+                        error={field.error}
+                        onBlur={() => form.setFieldTouched(field.name, true)}
+                        onChange={({ value }: { value: PickedAccount }) => {
+                          form.setFieldValue(field.name, value);
+                        }}
+                        collective={values.fromAccount}
+                        menuPortalTarget={null}
+                        includeVendorsForHostId={host?.legacyId || undefined}
+                        vendorVisibleToAccountIds={account?.legacyId ? [account.legacyId] : undefined}
+                        creatable={['VENDOR']}
+                        HostCollectiveId={host?.legacyId}
+                        {...quickCreateVendorCollectivePickerOptions(createVendorFromSearch)}
+                        formatOptionLabel={(
+                          option: { value: PickedAccount },
+                          context: Parameters<typeof DefaultCollectiveLabel>[1] & { context?: string },
+                        ) => {
+                          if (context.context === 'value') {
+                            return (
+                              <div className="flex items-center justify-between gap-2">
+                                {DefaultCollectiveLabel(option, context)}
                                 <Button
+                                  type="button"
                                   variant="link"
-                                  size="xs"
-                                  className="p-0 text-xs"
-                                  onClick={() => {
-                                    formik.setFieldValue('amount', initialValues.amount);
-                                    setIsAmountLocked(true);
+                                  size="sm"
+                                  className="p-0"
+                                  onMouseDown={e => {
+                                    e.stopPropagation();
+                                    e.preventDefault();
+                                    form.setFieldValue('fromAccount', null);
                                   }}
                                 >
-                                  <FormattedMessage defaultMessage="Revert" id="amT0Gh" />
+                                  <FormattedMessage defaultMessage="Remove" id="Remove" />
                                 </Button>
-                              </span>
-                            )
-                          )
-                        ) : null}
-                      </div>
-                    )}
-                  </Field>
-
-                  {canAddHostFee && (
-                    <div className="rounded-md border border-gray-200 bg-white p-4">
-                      <div className="flex items-center justify-between">
-                        <label htmlFor="hasHostFee">
-                          <div className="flex items-center gap-2 text-base font-bold">
-                            <FormattedMessage defaultMessage="Host Fee" id="NJsELs" />
-                            <StyledTooltip
-                              content={() => (
-                                <FormattedMessage
-                                  id="AddFundsModal.hostFee.tooltip"
-                                  defaultMessage="The default host fee percentage is set up in your host settings. The host fee is charged by the fiscal host to the collectives for the financial services provided."
-                                />
-                              )}
-                            >
-                              <InfoCircle size={16} />
-                            </StyledTooltip>
-                          </div>
-                          <div className="text-sm text-gray-500">
-                            <FormattedMessage defaultMessage="Collect host fees" id="o9dDdX" />
-                          </div>
-                        </label>
-                        <Switch
-                          id="hasHostFee"
-                          name="hostHostFee"
-                          checked={formik.values.hasHostFee}
-                          onCheckedChange={checked => {
-                            formik.setFieldValue('hasHostFee', checked);
-                            if (!checked) {
-                              formik.setFieldValue('hostFeePercent', 0);
-                            } else {
-                              formik.setFieldValue('hostFeePercent', defaultHostFeePercent);
-                            }
-                          }}
-                        />
-                      </div>
-
-                      {formik.values.hasHostFee && (
-                        <Field
-                          name="hostFeePercent"
-                          htmlFor="addFunds-hostFeePercent"
-                          className="mt-4 flex justify-end"
-                        >
-                          {({ form, field }) => (
-                            <StyledInputPercentage
-                              id={field.id}
-                              placeholder={defaultHostFeePercent?.toString()}
-                              value={field.value}
-                              error={field.error}
-                              onChange={value => form.setFieldValue(field.name, value)}
-                              onBlur={() => form.setFieldTouched(field.name, true)}
-                            />
-                          )}
-                        </Field>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="rounded-md border border-gray-200 bg-white p-4">
-                    <div className="flex items-center justify-between">
-                      <label htmlFor="hasPaymentProcessorFee">
-                        <div className="flex items-center gap-2 text-base font-bold">
-                          <FormattedMessage defaultMessage="Payment Processor Fee" id="pzs6YY" />
-                        </div>
-                        <div className="text-sm text-gray-500">
-                          <FormattedMessage defaultMessage="Deduct fee amount" id="ue3ZR1" />
-                        </div>
-                      </label>
-                      <Switch
-                        id="hasPaymentProcessorFee"
-                        name="hasPaymentProcessorFee"
-                        checked={formik.values.hasPaymentProcessorFee}
-                        onCheckedChange={checked => {
-                          formik.setFieldValue('hasPaymentProcessorFee', checked);
-                          if (!checked) {
-                            formik.setFieldValue('paymentProcessorFee', 0);
+                              </div>
+                            );
                           }
+
+                          return DefaultCollectiveLabel(option, context);
                         }}
                       />
                     </div>
+                  )}
+                </FormField>
+                <FormField
+                  name="amount"
+                  htmlFor="addFunds-amount"
+                  label={<FormattedMessage defaultMessage="Amount received" id="u6JRVj" />}
+                  hint={
+                    applicableTax ? (
+                      <FormattedMessage
+                        defaultMessage="Gross amount, {taxName} included, before fees are deducted."
+                        id="AddFundsModal.amount.hintWithTax"
+                        values={{ taxName: i18nTaxType(intl, applicableTax, 'short') }}
+                      />
+                    ) : (
+                      <FormattedMessage
+                        defaultMessage="Gross amount, before fees are deducted."
+                        id="AddFundsModal.amount.hint"
+                      />
+                    )
+                  }
+                  required
+                >
+                  {({ form, field }) => (
+                    <div>
+                      <div className="flex justify-between gap-2 [&>div]:w-full">
+                        <InputAmount
+                          id={field.id}
+                          data-cy="add-funds-amount"
+                          className="max-w-full"
+                          currency={currency}
+                          currencyDisplay="FULL"
+                          error={field.error}
+                          value={field.value}
+                          onChange={value => form.setFieldValue(field.name, value)}
+                          onBlur={() => form.setFieldTouched(field.name, true)}
+                          disabled={isAmountLocked}
+                        />
+                        {initialValues?.amount ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-[38px]"
+                            onClick={() => setIsAmountLocked(locked => !locked)}
+                            disabled={initialValues.amount !== values.amount}
+                            aria-label={isAmountLocked ? 'Unlock amount field' : 'Lock amount field'}
+                          >
+                            {isAmountLocked ? <Unlock size={18} /> : <Lock size={18} />}
+                          </Button>
+                        ) : null}
+                      </div>
+                      {initialValues?.amount ? (
+                        isAmountLocked ? (
+                          <span className="mt-1 text-sm text-muted-foreground">
+                            <FormattedMessage defaultMessage="Unlock the field to edit the amount." id="hmdkRP" />
+                          </span>
+                        ) : (
+                          initialValues.amount !== values.amount && (
+                            <span className="mt-1 text-sm text-muted-foreground">
+                              <FormattedMessage
+                                defaultMessage="The initial amount was {amount}."
+                                id="6hEUR9"
+                                values={{
+                                  amount: <FormattedMoneyAmount amount={initialValues.amount} currency={currency} />,
+                                }}
+                              />
+                              {' - '}
+                              <Button
+                                variant="link"
+                                size="xs"
+                                className="p-0 text-sm"
+                                onClick={() => {
+                                  formik.setFieldValue('amount', initialValues.amount);
+                                  setIsAmountLocked(true);
+                                }}
+                              >
+                                <FormattedMessage defaultMessage="Revert" id="amT0Gh" />
+                              </Button>
+                            </span>
+                          )
+                        )
+                      ) : null}
+                    </div>
+                  )}
+                </FormField>
 
+                <div className="divide-y rounded-lg border">
+                  {canAddHostFee && (
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                      <Switch
+                        id="hasHostFee"
+                        name="hostHostFee"
+                        checked={formik.values.hasHostFee}
+                        onCheckedChange={checked => {
+                          formik.setFieldValue('hasHostFee', checked);
+                          if (!checked) {
+                            formik.setFieldValue('hostFeePercent', 0);
+                          } else {
+                            formik.setFieldValue('hostFeePercent', defaultHostFeePercent);
+                          }
+                        }}
+                      />
+                      <label htmlFor="hasHostFee" className="min-w-40 flex-1">
+                        <div className="flex items-center gap-2 text-sm font-semibold">
+                          <FormattedMessage defaultMessage="Host fee" id="HostFee" />
+                          <InfoTooltipIcon size={14}>
+                            <FormattedMessage
+                              id="AddFundsModal.hostFee.tooltip"
+                              defaultMessage="The default host fee percentage is set up in your host settings. The host fee is charged by the fiscal host to the collectives for the financial services provided."
+                            />
+                          </InfoTooltipIcon>
+                        </div>
+                        <div className="text-sm text-muted-foreground">
+                          <FormattedMessage
+                            defaultMessage="Charged to the collective"
+                            id="AddFundsModal.hostFee.description"
+                          />
+                        </div>
+                      </label>
+                      {formik.values.hasHostFee && (
+                        <FormField name="hostFeePercent" htmlFor="addFunds-hostFeePercent" className="w-40">
+                          {({ form, field }) => (
+                            <InputGroup
+                              id={field.id}
+                              className="w-full"
+                              aria-label={intl.formatMessage({ defaultMessage: 'Host fee', id: 'HostFee' })}
+                              append="%"
+                              type="number"
+                              min="0"
+                              max="100"
+                              step="0.01"
+                              placeholder={defaultHostFeePercent?.toString()}
+                              value={isNaN(field.value ?? NaN) ? '' : field.value}
+                              error={field.error}
+                              onChange={e => form.setFieldValue(field.name, parseFloat(e.target.value))}
+                              onWheel={e => {
+                                // Scrolling the form must not change the value
+                                e.currentTarget.blur();
+                              }}
+                              onBlur={e => {
+                                const rounded = round(parseFloat(e.target.value), 2);
+                                form.setFieldValue(field.name, isNaN(rounded) ? field.value : clamp(rounded, 0, 100));
+                                form.setFieldTouched(field.name, true);
+                              }}
+                            />
+                          )}
+                        </FormField>
+                      )}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                    <Switch
+                      id="hasPaymentProcessorFee"
+                      name="hasPaymentProcessorFee"
+                      checked={formik.values.hasPaymentProcessorFee}
+                      onCheckedChange={checked => {
+                        formik.setFieldValue('hasPaymentProcessorFee', checked);
+                        if (!checked) {
+                          formik.setFieldValue('paymentProcessorFee', 0);
+                        }
+                      }}
+                    />
+                    <label htmlFor="hasPaymentProcessorFee" className="min-w-40 flex-1">
+                      <div className="text-sm font-semibold">
+                        <FormattedMessage defaultMessage="Payment processor fee" id="contribution.paymentFee" />
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        <FormattedMessage
+                          defaultMessage="Deduct a fee the processor already took"
+                          id="AddFundsModal.paymentProcessorFee.description"
+                        />
+                      </div>
+                    </label>
                     {formik.values.hasPaymentProcessorFee && (
-                      <Field
-                        name="paymentProcessorFee"
-                        htmlFor="addFunds-paymentProcessorFee"
-                        flex="1 1"
-                        className="mt-4 flex justify-end"
-                        required={false}
-                      >
+                      <FormField name="paymentProcessorFee" htmlFor="addFunds-paymentProcessorFee" className="w-40">
                         {({ form, field }) => (
                           <InputAmount
                             id={field.id}
                             data-cy="add-funds-paymentProcessorFee"
-                            className="max-w-full"
+                            aria-label={intl.formatMessage({
+                              id: 'contribution.paymentFee',
+                              defaultMessage: 'Payment processor fee',
+                            })}
                             currency={currency}
+                            currencyDisplay="FULL"
                             error={field.error}
                             value={field.value}
                             onChange={value => form.setFieldValue(field.name, value)}
                             onBlur={() => form.setFieldTouched(field.name, true)}
                           />
                         )}
-                      </Field>
+                      </FormField>
                     )}
                   </div>
+                </div>
 
-                  {applicableTax && (
-                    <TaxesFormikFields
-                      taxType={applicableTax}
-                      formik={formik}
-                      formikValuePath="tax"
-                      isOptional
-                      dispatchDefaultValueOnMount={false}
-                      labelProps={{ fontSize: '16px', fontWeight: '700' }}
-                      idNumberLabelRenderer={shortTaxTypeLabel =>
-                        intl.formatMessage(
-                          { defaultMessage: "Source's {taxName} identifier", id: 'TNecsq' },
-                          { taxName: shortTaxTypeLabel },
-                        )
-                      }
-                    />
-                  )}
-                  <p className="text-md leading-4 font-bold">
-                    <FormattedMessage defaultMessage="Summary" id="Summary" />
-                  </p>
-                  <div className="rounded-lg border border-gray-200 bg-white p-4">
-                    <AmountDetailsLine
-                      value={values.amount || 0}
-                      currency={currency}
-                      label={<FormattedMessage id="AddFundsModal.fundingAmount" defaultMessage="Funding amount" />}
-                    />
-                    {Boolean(values.tax?.rate) && (
-                      <React.Fragment>
-                        <AmountDetailsLine
-                          value={-taxAmount}
-                          currency={currency}
-                          label={`${i18nTaxType(intl, values.tax.type, 'long')} (${Math.round(values.tax.rate * 100)}%)`}
-                        />
-                        <StyledHr my={1} borderColor="black.200" />
-                        <AmountDetailsLine
-                          value={(values.amount || 0) - taxAmount}
-                          currency={currency}
-                          label={
-                            <FormattedMessage
-                              defaultMessage="Gross amount without {taxName}"
-                              id="dcUpWf"
-                              values={{ taxName: i18nTaxType(intl, values.tax.type, 'short') }}
-                            />
-                          }
-                        />
-                        {canAddHostFee && <StyledHr my={1} borderColor="black.200" />}
-                      </React.Fragment>
-                    )}
-                    {canAddHostFee && (
-                      <AmountDetailsLine
-                        value={!hostFee ? 0 : -hostFee}
-                        currency={currency}
-                        label={
-                          <FormattedMessage
-                            id="AddFundsModal.hostFees"
-                            defaultMessage="Host fee charged to collective ({hostFees})"
-                            values={{ hostFees: `${hostFeePercent || 0}%` }}
-                          />
-                        }
-                      />
-                    )}
-                    {Boolean(paymentProcessorFee) && (
-                      <AmountDetailsLine
-                        value={-paymentProcessorFee}
-                        currency={currency}
-                        label={<FormattedMessage defaultMessage="Payment Processor Fee" id="pzs6YY" />}
-                      />
-                    )}
-                    <StyledHr my={2} borderColor="black.300" />
-                    <AmountDetailsLine
-                      value={values.amount - hostFee - taxAmount - (values.paymentProcessorFee || 0)}
-                      currency={currency}
-                      label={
-                        <FormattedMessage
-                          id="AddFundsModal.netAmount"
-                          defaultMessage="Net amount received by collective"
-                        />
-                      }
-                      isLargeAmount
-                    />
-                  </div>
-                </AddFundsFormSection>
-
-                <AddFundsFormSection title={<FormattedMessage defaultMessage="Accounting" id="home.accounting" />}>
-                  <Field
+                {applicableTax && (
+                  <TaxesFormikFields
+                    taxType={applicableTax}
+                    formik={formik}
+                    formikValuePath="tax"
+                    isOptional
+                    dispatchDefaultValueOnMount={false}
+                    labelProps={{ fontSize: '14px', fontWeight: '500' }}
+                    idNumberLabelRenderer={shortTaxTypeLabel =>
+                      intl.formatMessage(
+                        { defaultMessage: "Source's {taxName} identifier", id: 'TNecsq' },
+                        { taxName: shortTaxTypeLabel },
+                      )
+                    }
+                  />
+                )}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <FormField
                     name="processedAt"
                     htmlFor="addFunds-processedAt"
                     inputType="date"
                     label={
-                      <span>
-                        <FormattedMessage defaultMessage="Effective Date" id="Gh3Obs" />
-                        {` `}
-                        <StyledTooltip
-                          content={() => (
-                            <FormattedMessage
-                              defaultMessage="The date funds were cleared on your bank, Wise, PayPal, Stripe or any other external account holding these funds."
-                              id="s3O6iq"
-                            />
-                          )}
-                        >
-                          <InfoCircle size={16} />
-                        </StyledTooltip>
+                      <span className="inline-flex items-center gap-1.5">
+                        <FormattedMessage defaultMessage="Effective date" id="AddFundsModal.effectiveDate" />
+                        <InfoTooltipIcon size={14}>
+                          <FormattedMessage
+                            defaultMessage="The date funds were cleared on your bank, Wise, PayPal, Stripe or any other external account holding these funds."
+                            id="s3O6iq"
+                          />
+                        </InfoTooltipIcon>
                       </span>
                     }
-                    mt={3}
                   >
-                    {({ field }) => <StyledInput data-cy="add-funds-processedAt" {...field} />}
-                  </Field>
+                    {({ field }) => <Input data-cy="add-funds-processedAt" {...field} />}
+                  </FormField>
                   {(account?.host?.orderAccountingCategories?.nodes?.length as number) > 0 && (
-                    <Field
+                    <FormField
                       name="accountingCategory"
                       htmlFor="addFunds-accountingCategory"
                       required={false}
                       label={
                         <FormattedMessage id="AddFundsModal.accountingCategory" defaultMessage="Accounting category" />
                       }
-                      mt={3}
                     >
                       {({ form, field }) => (
                         <AccountingCategorySelect
@@ -1192,15 +1160,14 @@ const AddFundsModalContentWithCollective = ({
                           buttonClassName="max-w-[auto]"
                         />
                       )}
-                    </Field>
+                    </FormField>
                   )}
                   {balanceCategories.hasPreview && (balanceCategories.enabled || matchedBankAccountCategory) && (
-                    <Field
+                    <FormField
                       name="balanceAccountingCategory"
                       htmlFor="addFunds-balanceAccountingCategory"
                       required={false}
                       label={<FormattedMessage defaultMessage="Received in" id="4Nv47+" />}
-                      mt={3}
                     >
                       {({ form, field }) => (
                         <div data-cy="add-funds-balance-accounting-category">
@@ -1223,7 +1190,7 @@ const AddFundsModalContentWithCollective = ({
                             )
                           )}
                           {Boolean(matchedBankAccountCategory) && (
-                            <p className="mt-1 text-xs text-muted-foreground">
+                            <p className="mt-1 text-sm text-muted-foreground">
                               <FormattedMessage
                                 defaultMessage="This is set by the bank account of the matched transaction. You can change it in the bank connection settings."
                                 id="blDEUf"
@@ -1232,117 +1199,163 @@ const AddFundsModalContentWithCollective = ({
                           )}
                         </div>
                       )}
-                    </Field>
+                    </FormField>
                   )}
-                  <Field
-                    name="description"
-                    htmlFor="addFunds-description"
-                    label={<FormattedMessage id="Fields.description" defaultMessage="Description" />}
-                    mt={3}
-                  >
-                    {({ field }) => <StyledInput data-cy="add-funds-description" {...field} />}
-                  </Field>
-                  <Field
+                  {receiptTemplateTitles.length > 1 && (
+                    <FormField
+                      name="invoiceTemplate"
+                      htmlFor="addFunds-invoiceTemplate"
+                      label={<FormattedMessage defaultMessage="Choose receipt" id="cyMx/0" />}
+                    >
+                      {({ form, field }) => (
+                        <StyledSelect
+                          id={field.id}
+                          options={receiptTemplateTitles}
+                          defaultValue={receiptTemplateTitles[0]}
+                          onChange={value => form.setFieldValue(field.name, value)}
+                        />
+                      )}
+                    </FormField>
+                  )}
+                </div>
+                <FormField
+                  name="description"
+                  htmlFor="addFunds-description"
+                  label={
+                    <span className="inline-flex items-center gap-2">
+                      <FormattedMessage id="Fields.description" defaultMessage="Description" />
+                      <Badge type="outline" size="xs" round className="px-2">
+                        <FormattedMessage defaultMessage="Public" id="Public" />
+                      </Badge>
+                    </span>
+                  }
+                  placeholder={intl.formatMessage({
+                    defaultMessage: 'Shown on the public transaction',
+                    id: 'AddFundsModal.description.placeholder',
+                  })}
+                >
+                  {({ field }) => <Input data-cy="add-funds-description" {...field} />}
+                </FormField>
+                {showMemo || values.memo ? (
+                  <FormField
                     name="memo"
                     htmlFor="addFunds-memo"
                     isPrivate
                     label={<FormattedMessage defaultMessage="Memo" id="D5NqQO" />}
                     required={false}
-                    mt={3}
                   >
-                    {({ field }) => <StyledTextarea data-cy="add-funds-memo" {...field} />}
-                  </Field>
-                  {receiptTemplateTitles.length > 1 && (
-                    <Container width="100%">
-                      <Field
-                        name="invoiceTemplate"
-                        htmlFor="addFunds-invoiceTemplate"
-                        label={<FormattedMessage defaultMessage="Choose receipt" id="cyMx/0" />}
-                        mt={3}
-                      >
-                        {({ form, field }) => (
-                          <StyledSelect
-                            id={field.id}
-                            options={receiptTemplateTitles}
-                            defaultValue={receiptTemplateTitles[0]}
-                            onChange={value => form.setFieldValue(field.name, value)}
-                          />
-                        )}
-                      </Field>
-                    </Container>
-                  )}
-                </AddFundsFormSection>
+                    {({ field }) => (
+                      <Textarea
+                        data-cy="add-funds-memo"
+                        autoFocus={showMemo}
+                        className="h-auto"
+                        rows={2}
+                        {...field}
+                        placeholder={intl.formatMessage({
+                          defaultMessage: 'Check number, bank reference: only host admins see this',
+                          id: 'AddFundsModal.memo.placeholder',
+                        })}
+                        value={field.value ?? ''}
+                      />
+                    )}
+                  </FormField>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="p-0"
+                    data-cy="add-funds-add-memo"
+                    onClick={() => setShowMemo(true)}
+                  >
+                    <Plus size={16} />
+                    <FormattedMessage defaultMessage="Add a private memo" id="AddFundsModal.addMemo" />
+                  </Button>
+                )}
 
-                <P fontSize="12px" lineHeight="18px" color="black.700" mt={2}>
-                  {isEdit ? (
-                    <Field
-                      id="add-funds-confirm-checkbox"
-                      name="add-funds-confirm-checkbox"
-                      required
-                      data-cy="add-funds-confirm-checkbox"
-                    >
-                      {({ field }) => (
-                        <div className="flex items-start gap-2">
-                          <Checkbox
-                            id={field.id}
-                            checked={field.value}
-                            onCheckedChange={checked => formik.setFieldValue(field.name, checked === true)}
-                          />
-                          <label htmlFor={field.id} className="flex cursor-pointer items-start gap-2 select-none">
-                            <FormattedMessage
-                              id="AddFundsModal.editDisclaimer"
-                              defaultMessage="By clicking edit funds, you're reverting the existing related transactions (including any fees incurred by them) and creating new ones."
-                            />
-                          </label>
-                        </div>
-                      )}
-                    </Field>
-                  ) : (
-                    <Field
-                      id="add-funds-confirm-checkbox"
-                      name="add-funds-confirm-checkbox"
-                      required
-                      data-cy="add-funds-confirm-checkbox"
-                    >
-                      {({ field }) => (
-                        <div className="flex items-start gap-2">
-                          <Checkbox
-                            id={field.id}
-                            checked={field.value}
-                            onCheckedChange={checked => formik.setFieldValue(field.name, checked === true)}
-                          />
-                          <label htmlFor={field.id} className="flex cursor-pointer items-start gap-2 select-none">
-                            <FormattedMessage
-                              defaultMessage="I confirm that by clicking 'Add Funds', I am responsible for managing {amount} on behalf of this collective"
-                              id="Evxi/Q"
-                              values={{ amount: formatCurrency(values.amount, currency, { locale: intl.locale }) }}
-                            />
-                          </label>
-                        </div>
-                      )}
-                    </Field>
-                  )}
-                </P>
                 {fundError && <MessageBoxGraphqlError error={fundError} mt={3} fontSize="13px" />}
               </div>
-              <div className="border-t-dark-400 flex justify-between gap-4 border-t border-solid pt-4">
-                <Button onClick={handleClose} type="button" variant="outline">
-                  <FormattedMessage id="actions.cancel" defaultMessage="Cancel" />
-                </Button>
-                <Button data-cy="add-funds-submit-btn" type="submit" loading={loading}>
-                  {isEdit ? (
-                    <FormattedMessage id="menu.editFunds" defaultMessage="Edit Funds" />
-                  ) : (
-                    <FormattedMessage id="menu.addFunds" defaultMessage="Add Funds" />
-                  )}{' '}
-                </Button>
+              <div className="space-y-4 rounded-b-lg border-t bg-slate-50 px-10 py-5">
+                <div className="min-w-0">
+                  <div className="truncate text-sm text-muted-foreground">
+                    <FormattedMessage
+                      defaultMessage="{account} receives"
+                      id="AddFundsModal.accountReceives"
+                      values={{ account: recipientName }}
+                    />
+                  </div>
+                  <div className="text-3xl font-bold tracking-tight tabular-nums" data-cy="add-funds-net-amount">
+                    <FormattedMoneyAmount
+                      amount={(values.amount || 0) - hostFee - taxAmount - paymentProcessorFee}
+                      currency={currency}
+                    />
+                  </div>
+                  {deductions.length > 0 && (
+                    <div className="mt-1 grid w-fit grid-cols-[auto_auto] gap-x-4 text-sm text-muted-foreground tabular-nums">
+                      <span>
+                        <FormattedMessage defaultMessage="Received" id="z/wUXE" />
+                      </span>
+                      <span className="text-right">
+                        <FormattedMoneyAmount amount={values.amount || 0} currency={currency} />
+                      </span>
+                      {deductions.map(deduction => (
+                        <React.Fragment key={deduction.key}>
+                          <span>{deduction.label}</span>
+                          <span className="text-right">
+                            <FormattedMoneyAmount amount={-deduction.amount} currency={currency} />
+                          </span>
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-3">
+                  <div className="flex-1 text-sm max-sm:min-w-64 sm:whitespace-nowrap">
+                    <FormField name="add-funds-confirm-checkbox" htmlFor="add-funds-confirm-checkbox" required>
+                      {({ field }) => (
+                        <div className="flex items-start gap-2">
+                          <Checkbox
+                            id={field.id}
+                            checked={Boolean(field.value)}
+                            onCheckedChange={checked => formik.setFieldValue(field.name, checked === true)}
+                          />
+                          <label htmlFor={field.id} className="cursor-pointer leading-snug select-none">
+                            {isEdit ? (
+                              <FormattedMessage
+                                defaultMessage="I confirm that the existing transactions and fees will be reverted and replaced."
+                                id="AddFundsModal.confirmEdit"
+                              />
+                            ) : (
+                              <FormattedMessage
+                                defaultMessage="I confirm that I am responsible for managing these funds."
+                                id="AddFundsModal.confirm"
+                              />
+                            )}
+                          </label>
+                        </div>
+                      )}
+                    </FormField>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <Button onClick={handleClose} type="button" variant="outline">
+                      <FormattedMessage id="actions.cancel" defaultMessage="Cancel" />
+                    </Button>
+                    <Button data-cy="add-funds-submit-btn" type="submit" loading={loading}>
+                      {isEdit ? (
+                        <FormattedMessage defaultMessage="Edit funds" id="Kbjd3f" />
+                      ) : (
+                        <FormattedMessage defaultMessage="Add funds" id="sx0aSl" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
               </div>
             </Form>
           );
         } else {
           return (
-            <Form>
-              <ModalBody data-cy="funds-added">
+            <Form className="px-10 pb-6">
+              <div data-cy="funds-added" className="mt-2.5 mb-8">
                 <Container>
                   <h3 className="mt-4 text-xl text-black">
                     <FormattedMessage id="AddFundsModal.FundsAdded" defaultMessage="Funds Added ✅" />
@@ -1351,7 +1364,9 @@ const AddFundsModalContentWithCollective = ({
                     <FormattedMessage id="AddFundsModal.YouAdded" defaultMessage="You added:" />
                     <ul className="mt-2 list-inside list-disc pl-3 break-words">
                       <li>
-                        <strong>{`${fundDetails.fundAmount! / 100} ${currency}`}</strong>
+                        <strong>
+                          <FormattedMoneyAmount amount={fundDetails.fundAmount} currency={currency} />
+                        </strong>
                       </li>
                       {fundDetails.taxAmount && (
                         <li>
@@ -1360,11 +1375,7 @@ const AddFundsModalContentWithCollective = ({
                             id="9kR30C"
                             values={{
                               amount: (
-                                <FormattedMoneyAmount
-                                  amount={fundDetails.taxAmount.valueInCents}
-                                  currency={currency}
-                                  showCurrencyCode={false}
-                                />
+                                <FormattedMoneyAmount amount={fundDetails.taxAmount.valueInCents} currency={currency} />
                               ),
                               feeType: i18nTaxType(intl, get(fundDetails.taxes, '0.type') || 'Tax', 'long'),
                               feeRate: `${get(fundDetails.taxes, '0.percentage')}%`,
@@ -1381,7 +1392,6 @@ const AddFundsModalContentWithCollective = ({
                               amount: (
                                 <FormattedMoneyAmount
                                   currency={currency}
-                                  showCurrencyCode={false}
                                   amount={
                                     (fundDetails.fundAmount! - (fundDetails.taxAmount?.valueInCents || 0)) *
                                     (fundDetails.hostFeePercent / 100)
@@ -1403,7 +1413,6 @@ const AddFundsModalContentWithCollective = ({
                               amount: (
                                 <FormattedMoneyAmount
                                   currency={currency}
-                                  showCurrencyCode={false}
                                   amount={-fundDetails.paymentProcessorFee.valueInCents}
                                 />
                               ),
@@ -1471,7 +1480,7 @@ const AddFundsModalContentWithCollective = ({
                     </StyledLink>
                   </Container>
                 </Container>
-              </ModalBody>
+              </div>
               <div className="flex justify-center gap-4">
                 {!fundDetails.showSuccessModal && (
                   <Button onClick={handleClose} type="button">
@@ -1534,114 +1543,119 @@ const AddFundsModal = ({
   };
 
   return (
-    <AddFundsModalContainer
-      key="add-funds-modal"
-      {...props}
-      onClose={handleClose}
-      $showSuccessModal={fundDetails.showSuccessModal}
+    <Dialog
+      open
+      onOpenChange={open => {
+        if (!open) {
+          handleClose();
+        }
+      }}
     >
-      {selectedCollective && !props.editOrderId ? (
-        <ModalHeader className="mb-4" onClose={handleClose}>
-          <FormattedMessage defaultMessage="Add Funds" id="menu.addFunds" />
-        </ModalHeader>
-      ) : (
-        <ModalHeader onClose={handleClose} mb={3}>
-          {props.editOrderId ? (
-            <FormattedMessage id="menu.editFunds" defaultMessage="Edit Funds" />
-          ) : (
-            <FormattedMessage id="menu.addFunds" defaultMessage="Add Funds" />
-          )}
-        </ModalHeader>
-      )}
-
-      {transactionsImportRow && (
-        <TransactionsImportRowDetails transactionsImportRow={transactionsImportRow} className="mb-4" />
-      )}
-
-      {!LoggedInUser ? (
-        <MessageBox type="error" withIcon>
-          <FormattedMessage defaultMessage="You need to be logged in to add funds" id="J37Qbv" />
-        </MessageBox>
-      ) : require2FAForAdmins(host) && !LoggedInUser.hasTwoFactorAuth ? (
-        <TwoFactorAuthRequiredMessage borderWidth={0} noTitle />
-      ) : hasConfirmedCollective ? (
-        <AddFundsModalContentWithCollective
-          // An account is always selected once confirmed
-          collective={selectedCollective!}
-          fundDetails={fundDetails}
-          setFundDetails={setFundDetails}
-          handleClose={handleClose}
-          initialValues={initialValues}
-          onSelectOtherAccount={!collective ? () => setHasConfirmedCollective(false) : undefined}
-          onSuccess={onSuccess}
-          transactionsImportRow={transactionsImportRow}
-          {...props}
-        />
-      ) : !host ? (
-        <MessageBox type="error" withIcon>
-          <FormattedMessage defaultMessage="Host is required for adding funds" id="EGiXCI" />
-        </MessageBox>
-      ) : (
-        <div>
-          <label htmlFor="add-funds-collective-picker" className="mt-2 text-base font-bold">
-            <FormattedMessage defaultMessage="Select an account to add funds to:" id="addFunds.selectCollective" />
-          </label>
-          {collective ? (
-            <CollectivePicker
-              inputId="add-funds-collective-picker"
-              collectives={collective}
-              collective={selectedCollective}
-              mt={2}
-              onChange={({ value }: { value: PickedAccount }) => {
-                setSelectedCollective(value);
-              }}
-            />
-          ) : (
-            <CollectivePickerAsync
-              inputId="add-funds-collective-picker"
-              customOptions={[
-                {
-                  label: intl.formatMessage({ defaultMessage: 'Fiscal Host', id: 'Fiscalhost' }),
-                  options: [{ value: host, label: <DefaultCollectiveLabel value={host} /> }],
-                },
-              ]}
-              mt={2}
-              // `host` is set here, so it has an ID
-              hostCollectiveIds={getLegacyIdForCollective(host) as number}
-              types={['COLLECTIVE', 'PROJECT', 'EVENT', 'FUND']}
-              getDefaultOptions={(buildOption: (account: PickedAccount | null) => unknown) =>
-                buildOption(selectedCollective)
+      <DialogContent
+        className="gap-0 p-0 sm:max-w-[720px]"
+        style={
+          fundDetails.showSuccessModal
+            ? {
+                backgroundImage: "url('/static/images/platform-tip-background.png')",
+                backgroundRepeat: 'no-repeat',
+                backgroundSize: '100%',
+                backgroundPosition: 'left 0 top 0',
               }
-              onChange={({ value }: { value: PickedAccount }) => {
-                setSelectedCollective(value);
-              }}
-            />
-          )}
-          <div className="mt-8 flex justify-between gap-4">
-            <Button onClick={handleClose} variant="outline" type="button">
-              <FormattedMessage id="actions.cancel" defaultMessage="Cancel" />
-            </Button>
-            <Button onClick={() => setHasConfirmedCollective(true)} disabled={!selectedCollective}>
-              <FormattedMessage defaultMessage="Continue" id="actions.continue" />
-            </Button>
+            : undefined
+        }
+      >
+        <DialogHeader className="px-10 pt-7">
+          <DialogTitle className="text-2xl">
+            {props.editOrderId ? (
+              <FormattedMessage defaultMessage="Edit funds" id="Kbjd3f" />
+            ) : (
+              <FormattedMessage defaultMessage="Add funds" id="sx0aSl" />
+            )}
+          </DialogTitle>
+        </DialogHeader>
+
+        {transactionsImportRow && (
+          <TransactionsImportRowDetails transactionsImportRow={transactionsImportRow} className="mx-10 mt-4" />
+        )}
+
+        {!LoggedInUser ? (
+          <div className="px-10 pt-4 pb-6">
+            <MessageBox type="error" withIcon>
+              <FormattedMessage defaultMessage="You need to be logged in to add funds" id="J37Qbv" />
+            </MessageBox>
           </div>
-        </div>
-      )}
-    </AddFundsModalContainer>
+        ) : require2FAForAdmins(host) && !LoggedInUser.hasTwoFactorAuth ? (
+          <div className="px-10 pt-4 pb-6">
+            <TwoFactorAuthRequiredMessage borderWidth={0} noTitle />
+          </div>
+        ) : hasConfirmedCollective ? (
+          <AddFundsModalContentWithCollective
+            // An account is always selected once confirmed
+            collective={selectedCollective!}
+            fundDetails={fundDetails}
+            setFundDetails={setFundDetails}
+            handleClose={handleClose}
+            initialValues={initialValues}
+            onSelectOtherAccount={!collective ? () => setHasConfirmedCollective(false) : undefined}
+            onSuccess={onSuccess}
+            transactionsImportRow={transactionsImportRow}
+            {...props}
+          />
+        ) : !host ? (
+          <div className="px-10 pt-4 pb-6">
+            <MessageBox type="error" withIcon>
+              <FormattedMessage defaultMessage="Host is required for adding funds" id="EGiXCI" />
+            </MessageBox>
+          </div>
+        ) : (
+          <div className="px-10 pt-4 pb-6">
+            <label htmlFor="add-funds-collective-picker" className="text-sm font-medium">
+              <FormattedMessage defaultMessage="Select an account to add funds to:" id="addFunds.selectCollective" />
+            </label>
+            {collective ? (
+              <CollectivePicker
+                inputId="add-funds-collective-picker"
+                collectives={collective}
+                collective={selectedCollective}
+                mt={2}
+                onChange={({ value }: { value: PickedAccount }) => {
+                  setSelectedCollective(value);
+                }}
+              />
+            ) : (
+              <CollectivePickerAsync
+                inputId="add-funds-collective-picker"
+                customOptions={[
+                  {
+                    label: intl.formatMessage({ defaultMessage: 'Fiscal Host', id: 'Fiscalhost' }),
+                    options: [{ value: host, label: <DefaultCollectiveLabel value={host} /> }],
+                  },
+                ]}
+                mt={2}
+                // `host` is set here, so it has an ID
+                hostCollectiveIds={getLegacyIdForCollective(host) as number}
+                types={['COLLECTIVE', 'PROJECT', 'EVENT', 'FUND']}
+                getDefaultOptions={(buildOption: (account: PickedAccount | null) => unknown) =>
+                  buildOption(selectedCollective)
+                }
+                onChange={({ value }: { value: PickedAccount }) => {
+                  setSelectedCollective(value);
+                }}
+              />
+            )}
+            <div className="mt-8 flex justify-between gap-4">
+              <Button onClick={handleClose} variant="outline" type="button">
+                <FormattedMessage id="actions.cancel" defaultMessage="Cancel" />
+              </Button>
+              <Button onClick={() => setHasConfirmedCollective(true)} disabled={!selectedCollective}>
+                <FormattedMessage defaultMessage="Continue" id="actions.continue" />
+              </Button>
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 };
 
 export default AddFundsModal;
-
-type AddFundsFormSectionProps = React.PropsWithChildren & {
-  title: string | React.ReactNode;
-};
-
-function AddFundsFormSection({ title, children }: AddFundsFormSectionProps) {
-  return (
-    <div className="rounded-lg">
-      <FormSectionTitle>{title}</FormSectionTitle>
-      <div className="space-y-4">{children}</div>
-    </div>
-  );
-}
