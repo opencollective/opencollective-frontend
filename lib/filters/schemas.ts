@@ -1,14 +1,14 @@
 import { z } from 'zod';
 
 // Handles parsing from single value into array
-export function isMulti<T>(value: z.ZodType<T, any, any>) {
+export function isMulti<T>(value: z.ZodType<T>) {
   const singleValueToArray = value.transform((val: T) => [val]);
   const enumArray = z.array(value);
   return z.union([singleValueToArray, enumArray]);
 }
 
 // Allow filter values to be null in order to enable running the toVariables function even if the filter value is not set
-export function isNullable(value: z.ZodType<any, any>) {
+export function isNullable<T>(value: z.ZodType<T>) {
   return z
     .union([
       z

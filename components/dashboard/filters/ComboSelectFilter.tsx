@@ -270,15 +270,15 @@ const TypedComboSelectFilter = ComboSelectFilter as <V extends SelectValue>(
 
 export default React.memo(ComboSelectFilter) as typeof TypedComboSelectFilter;
 
-type ZodDefaultOrOptional<T extends z.ZodTypeAny> = z.ZodDefault<T> | z.ZodOptional<T>;
+type ZodDefaultOrOptional<T extends z.ZodType> = z.ZodDefault<T> | z.ZodOptional<T>;
 
 export function buildComboSelectFilter<
-  Options extends [string, ...string[]],
+  Options extends Readonly<Record<string, string | number>>,
   Schema extends ZodDefaultOrOptional<z.ZodEnum<Options> | z.ZodArray<z.ZodEnum<Options>>>,
 >(
   schema: Schema,
   labelMsg: MessageDescriptor,
-  i18nLabels: Record<z.infer<z.ZodEnum<Options>>, MessageDescriptor>,
+  i18nLabels: Record<Options[keyof Options], MessageDescriptor>,
 ): FilterConfig<z.infer<Schema>> {
   const schemaWithoutDefault = 'removeDefault' in schema ? schema.removeDefault() : schema.unwrap();
 
@@ -286,7 +286,7 @@ export function buildComboSelectFilter<
   const schemaEnum = isMulti ? schemaWithoutDefault.element : schemaWithoutDefault;
 
   return {
-    schema: isMulti ? schema.or(schemaEnum.transform(val => [val])) : schema,
+    schema: (isMulti ? schema.or(schemaEnum.transform(val => [val])) : schema) as unknown as z.ZodType<z.infer<Schema>>,
     filter: {
       labelMsg,
       Component: ({ intl, ...props }) => (
@@ -295,7 +295,7 @@ export function buildComboSelectFilter<
           options={schemaEnum.options
             .map(value => {
               // `options` are the enum's values, which are the keys of `i18nLabels`
-              const label = intl.formatMessage(i18nLabels[value as Options[number]] as MessageDescriptor);
+              const label = intl.formatMessage(i18nLabels[value as Options[keyof Options]] as MessageDescriptor);
               return {
                 value,
                 label,
@@ -309,7 +309,7 @@ export function buildComboSelectFilter<
       // The generic indexed access is deferred, which the react-intl 12 overloads cannot resolve: widen to a plain descriptor
       // Value renderers always receive `intl`
       valueRenderer: ({ value, intl }) =>
-        intl!.formatMessage(i18nLabels[value as Options[number]] as MessageDescriptor),
+        intl!.formatMessage(i18nLabels[value as Options[keyof Options]] as MessageDescriptor),
     },
   };
 }

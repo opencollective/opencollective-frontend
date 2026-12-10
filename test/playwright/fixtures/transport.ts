@@ -33,6 +33,7 @@ const accountScenario = z.object({
 const graphScenario = z.object({
   ...envelope,
   actors: z.record(
+    z.string(),
     z.object({
       id: z.string(),
       legacyId: z.number(),
@@ -43,37 +44,42 @@ const graphScenario = z.object({
     }),
   ),
   accounts: z.record(
+    z.string(),
     z.object({ id: z.string(), legacyId: z.number(), slug: z.string(), name: z.string(), type: z.string() }),
   ),
   expenses: z.record(
+    z.string(),
     z.object({ id: z.string(), legacyId: z.number(), description: z.string(), status: z.string(), url: z.string() }),
   ),
   /** Vendors arranged by the vendor recipes; other recipes arrange none. */
   vendors: z
-    .record(z.object({ id: z.string(), legacyId: z.number(), slug: z.string(), name: z.string(), type: z.string() }))
+    .record(
+      z.string(),
+      z.object({ id: z.string(), legacyId: z.number(), slug: z.string(), name: z.string(), type: z.string() }),
+    )
     .default({}),
-  urls: z.record(z.string()),
+  urls: z.record(z.string(), z.string()),
 });
 
 /** `recurring-contribution`: the multi-party shape, plus the Collective's tiers and the contribution. */
 const contributionScenario = graphScenario.extend({
-  tiers: z.record(z.object({ legacyId: z.number(), name: z.string() })),
+  tiers: z.record(z.string(), z.object({ legacyId: z.number(), name: z.string() })),
   contribution: z.object({ legacyId: z.number(), id: z.string() }),
 });
 
 /** `stripe-contribution`: the multi-party shape, plus the tiers it arranged (possibly none). */
 const stripeContributionScenario = graphScenario.extend({
-  tiers: z.record(z.object({ legacyId: z.number(), name: z.string(), slug: z.string() })),
+  tiers: z.record(z.string(), z.object({ legacyId: z.number(), name: z.string(), slug: z.string() })),
 });
 
 /** `contribution-flow`: the multi-party shape, plus the tiers it arranged (possibly none). */
 const contributionFlowScenario = graphScenario.extend({
-  tiers: z.record(z.object({ legacyId: z.number(), name: z.string() })),
+  tiers: z.record(z.string(), z.object({ legacyId: z.number(), name: z.string() })),
 });
 
 /** `collective-admin`: the multi-party shape, plus the default tiers of the Collective. */
 const collectiveScenario = graphScenario.extend({
-  tiers: z.record(z.object({ legacyId: z.number(), slug: z.string(), name: z.string() })),
+  tiers: z.record(z.string(), z.object({ legacyId: z.number(), slug: z.string(), name: z.string() })),
 });
 
 /**
@@ -333,7 +339,7 @@ type Contracts = {
   };
 };
 
-const schemas: Record<Recipe, z.ZodTypeAny> = {
+const schemas: Record<Recipe, z.ZodType<{ recipe: string; requestId: string; attempt: unknown }>> = {
   'account-profile': accountScenario,
   'account-conversation': accountScenario,
   'expense-submission': graphScenario,

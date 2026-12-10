@@ -58,7 +58,7 @@ const schema = z.object({
       includedCollectives: z.number().min(0),
       includedExpensesPerMonth: z.number().min(0),
     }),
-    features: z.record(z.enum(AVAILABLE_FEATURES), z.boolean()),
+    features: z.partialRecord(z.enum(AVAILABLE_FEATURES), z.boolean()),
   }),
 });
 

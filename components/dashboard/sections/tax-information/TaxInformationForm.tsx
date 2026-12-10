@@ -56,13 +56,13 @@ interface TaxFormDefinition<ZodSchema extends z.ZodType<any, any, any>> {
   component: React.ComponentType<{
     formik: FormikProps<z.infer<ZodSchema>>;
   }>;
-  getSchema: (baseValues: BaseFormValues) => ZodSchema;
+  getSchema: (baseValues: Partial<BaseFormValues>) => ZodSchema;
   valuesToResetOnBaseFormChange?: string[];
   getInitialValues: (
     schema: ZodSchema,
     user: LoggedInUser,
     account: AccountFromTaxInformationQuery,
-    baseValues: BaseFormValues,
+    baseValues: Partial<BaseFormValues>,
   ) => z.infer<ZodSchema>;
 }
 
