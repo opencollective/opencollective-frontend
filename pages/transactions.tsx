@@ -49,7 +49,7 @@ const transactionsPageQueryHelper = getSSRQueryHelpers<
   TransactionsPageQuery
 >({
   query: transactionsPageQuery,
-  getPropsFromContext: ctx => ({ query: ctx.query as TransactionsPageProps['query'] }),
+  getPropsFromContext: ctx => ({ query: ctx.query as unknown as TransactionsPageProps['query'] }),
   getVariablesFromContext: ctx => ({
     // `limit` always has a value, from the default of the filters schema
     ...(getSSRVariablesFromQuery({

@@ -79,7 +79,7 @@ const settingsSchema = z.object({
   feePercent: z.number().min(0).max(100),
   canSeePayout: z.boolean(),
   expenseCustom: z.boolean(),
-  expenseTypes: z.record(z.boolean()),
+  expenseTypes: z.record(z.string(), z.boolean()),
 });
 
 type SettingsValues = z.infer<typeof settingsSchema>;

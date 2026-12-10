@@ -159,9 +159,9 @@ const hostExpenseFormValuesSchema = z
   .object({
     type: z.enum(Object.values(SUPPORTED_EXPENSE_TYPES) as [ExpenseType, ...ExpenseType[]]),
     description: z.string().min(3),
-    payee: z.object({}),
-    account: z.object({}),
-    accountingCategory: z.object({}).optional().nullable(),
+    payee: z.looseObject({}),
+    account: z.looseObject({}),
+    accountingCategory: z.looseObject({}).optional().nullable(),
     balanceAccountingCategory: z.object({ value: z.string() }).optional().nullable(),
     incurredAt: z.string(),
     amount: z.object({ valueInCents: z.number(), currency: z.nativeEnum(Currency) }),

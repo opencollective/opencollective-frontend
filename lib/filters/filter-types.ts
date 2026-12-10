@@ -3,7 +3,7 @@ import type { IntlShape, MessageDescriptor } from 'react-intl';
 import type { z } from 'zod';
 
 export type FilterConfig<FilterValue> = {
-  schema: z.ZodType<FilterValue, any, any>;
+  schema: z.ZodType<FilterValue>;
   filter?: FilterComponentConfig<FilterValue>;
   toVariables?: FilterToVariables<FilterValue>;
 };
@@ -12,11 +12,12 @@ type FilterToVariables<FilterValue, K = string, M = any, QV = any, FilterValues 
   value: FilterValue,
   key: K,
   meta: M,
-  values?: FilterValues,
+  values?: Partial<FilterValues>,
 ) => Partial<QV> | undefined;
 
+// Keys are optional: with strictNullChecks off, Zod 3 inferred every filter value key as optional
 export type FiltersToVariables<FilterValues, QueryVariables, FilterMeta = any> = {
-  [K in keyof FilterValues]: FilterToVariables<FilterValues[K], K, FilterMeta, QueryVariables, FilterValues>;
+  [K in keyof FilterValues]?: FilterToVariables<FilterValues[K], K, FilterMeta, QueryVariables, FilterValues>;
 };
 
 export type FilterComponentProps<FilterValue, Meta = Record<string, any>, FilterValues = Record<string, any>> = {
@@ -47,9 +48,12 @@ type DropdownFilter<FilterValue, Meta> = {
   valueRenderer?: ValueRenderer<FilterValue, Meta>;
 };
 
-export type SetFilter<FV> = <K extends keyof FV>(filter: K, value: FV[K], resetPagination?: boolean) => void;
-export type SetFilters<FV> = (filters: Partial<FV>, newPath?: string) => void;
-export type resetFilters<FV> = (filters: Partial<FV>, newPath?: string) => void;
+// Method signatures (bivariant), so that the filters of a larger schema can be passed where a subset of its keys is read
+export type SetFilter<FV> = {
+  bivarianceHack<K extends keyof FV>(filter: K, value: FV[K], resetPagination?: boolean): void;
+}['bivarianceHack'];
+export type SetFilters<FV> = { bivarianceHack(filters: Partial<FV>, newPath?: string): void }['bivarianceHack'];
+export type resetFilters<FV> = { bivarianceHack(filters: Partial<FV>, newPath?: string): void }['bivarianceHack'];
 
 type StandaloneFilter<FilterValue, Meta = any> = {
   static: true;

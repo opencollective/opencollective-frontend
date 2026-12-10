@@ -332,7 +332,7 @@ const useMatchCreditDialogQueryFilter = (
     };
 
     // Assigned by one of the two branches below
-    let schema: z.ZodObject<z.ZodRawShape>;
+    let schema: z.ZodObject<Record<string, z.ZodType<any>>>; // Loosely typed, as it is the union of two filter schemas
     const toVariables: FiltersToVariables<
       z.infer<typeof schema>,
       FindOrderMatchForOffPlatformCreditQueryVariables | FindExpenseMatchForOffPlatformCreditQueryVariables,

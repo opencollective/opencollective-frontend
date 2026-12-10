@@ -60,7 +60,7 @@ export function getSSRVariablesFromQuery<S extends z.ZodObject<z.ZodRawShape>, G
     if (toVariables?.[key]) {
       apiVariables = {
         ...apiVariables,
-        ...toVariables[key](value, key, meta!, values),
+        ...toVariables[key](value as z.infer<S>[string], key, meta!, values),
       };
     } else {
       apiVariables = {
@@ -152,7 +152,7 @@ export default function useQueryFilter<S extends z.ZodObject<z.ZodRawShape>, GQL
       if (opts.toVariables?.[key]) {
         apiVariables = {
           ...apiVariables,
-          ...opts.toVariables[key](value, key, opts.meta!, values),
+          ...opts.toVariables[key](value as z.infer<S>[string], key, opts.meta!, values),
         };
       } else {
         apiVariables = {
@@ -264,7 +264,7 @@ export default function useQueryFilter<S extends z.ZodObject<z.ZodRawShape>, GQL
 function addFilterValidationErrorToast(error: z.ZodError, intl: IntlShape) {
   let errorMessage = '';
 
-  forEach(error.errors, error => {
+  forEach(error.issues, error => {
     errorMessage = `${errorMessage} ${error.path.join(', ')}: ${error.message} \n`;
   });
 

@@ -57,7 +57,7 @@ const validInvoice = (overrides: Partial<ExpenseFormValues> = {}): ExpenseFormVa
 
 /** Validates the values and returns the errors the way the form reports them */
 const errorsFor = (schemaOptions: Omit<ExpenseFormOptions, 'schema'>, values: ExpenseFormValues, pick?) => {
-  const result = buildFormSchema(schemaOptions, intl, pick).safeParse(values, { errorMap: getCustomZodErrorMap(intl) });
+  const result = buildFormSchema(schemaOptions, intl, pick).safeParse(values, { error: getCustomZodErrorMap(intl) });
   const errors = {};
   if (!result.success) {
     result.error.issues.forEach(issue => set(errors, issue.path, issue.message));

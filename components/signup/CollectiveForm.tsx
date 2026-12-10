@@ -39,26 +39,24 @@ const collectiveSignupMutation = gql`
 `;
 
 const createCollectiveSchema = z.object({
-  collective: z
-    .object({
-      name: z.string().min(5).max(255),
-      slug: z.string().min(5).max(255),
-      description: z.string().min(10).max(255),
-      tags: z.array(z.string()).optional().nullable(),
-      location: z
-        .object({
-          name: z.string().optional().nullable(),
-          address: z.string().max(255).optional().nullable(),
-          country: z.string().length(2).optional().nullable(),
-          lat: z.number().optional().nullable(),
-          long: z.number().optional().nullable(),
-          structured: z.object({}).passthrough().optional().nullable(),
-        })
-        .optional()
-        .nullable(),
-      settings: z.object({}).passthrough().optional().nullable(),
-    })
-    .required(),
+  collective: z.object({
+    name: z.string().min(5).max(255),
+    slug: z.string().min(5).max(255),
+    description: z.string().min(10).max(255),
+    tags: z.array(z.string()).optional().nullable(),
+    location: z
+      .object({
+        name: z.string().optional().nullable(),
+        address: z.string().max(255).optional().nullable(),
+        country: z.string().length(2).optional().nullable(),
+        lat: z.number().optional().nullable(),
+        long: z.number().optional().nullable(),
+        structured: z.object({}).passthrough().optional().nullable(),
+      })
+      .optional()
+      .nullable(),
+    settings: z.object({}).passthrough().optional().nullable(),
+  }),
 });
 
 type CreateCollectiveValuesSchema = z.infer<typeof createCollectiveSchema>;
