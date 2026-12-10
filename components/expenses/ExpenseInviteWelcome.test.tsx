@@ -10,10 +10,20 @@ import { withRequiredProviders } from '../../test/providers';
 
 import ExpenseInviteWelcome, { expenseInvitePayeeAccountQuery } from './ExpenseInviteWelcome';
 
-const mockLoggedInUserContext: { LoggedInUser: LoggedInUser | null; loadingLoggedInUser: boolean } = {
+const mockLoggedInUserContext: {
+  LoggedInUser: LoggedInUser | null;
+  loadingLoggedInUser: boolean;
+  logout: jest.Mock;
+} = {
   LoggedInUser: null,
   loadingLoggedInUser: false,
+  logout: jest.fn(),
 };
+
+const mockRouterPush = jest.fn();
+jest.mock('next/router', () => ({
+  useRouter: () => ({ asPath: '/', push: mockRouterPush }),
+}));
 
 jest.mock('../../lib/hooks/useLoggedInUser', () => ({
   __esModule: true,
@@ -165,6 +175,22 @@ describe('ExpenseInviteWelcome', () => {
     );
     expect(screen.queryByRole('button', { name: /continue submission/i })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign in with a different account' })).toBeInTheDocument();
+  });
+
+  it('still goes to the sign in page when switching accounts and the logout request fails', async () => {
+    mockLoggedInUserContext.LoggedInUser = makeUser();
+    mockLoggedInUserContext.logout.mockRejectedValueOnce(new Error('Network error'));
+    renderWithMocks(expenseForExistingOrg, [existingOrgMock]);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with a different account' }));
+
+    await waitFor(() =>
+      expect(mockRouterPush).toHaveBeenCalledWith({
+        pathname: '/signin',
+        query: { next: '/' },
+      }),
+    );
+    expect(mockLoggedInUserContext.logout).toHaveBeenCalledWith({ skipQueryRefetch: true });
   });
 
   it('lets an admin of the existing payee account continue', async () => {

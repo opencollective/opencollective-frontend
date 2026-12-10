@@ -126,7 +126,11 @@ export default function ExpenseInviteWelcome(props: ExpenseInviteWelcomeProps) {
   const signInHref = { pathname: '/signin', query: { next: router.asPath } };
   const switchAccount = async () => {
     const next = router.asPath;
-    await logout({ skipQueryRefetch: true });
+    try {
+      await logout({ skipQueryRefetch: true });
+    } catch {
+      // Credentials are cleared locally before the request that can fail, so the user is already signed out
+    }
     await router.push({ pathname: '/signin', query: { next } });
   };
 
