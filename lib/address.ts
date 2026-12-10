@@ -189,3 +189,49 @@ export function getAddressFormFields(
 
   return { fields, optionalFields };
 }
+
+type StructuredAddressErrorCode = 'required' | 'format';
+
+/**
+ * Checks a structured address against the country's address format, like the API does when it formats the address
+ * (`server/lib/address` in opencollective-api): required fields, state codes and the format of the zip when there is
+ * one. Returns the errors by field, empty when the address is valid or the country is unknown.
+ */
+export function getStructuredAddressErrors(
+  countryCode: string,
+  structured: StructuredAddress,
+): Partial<Record<keyof StructuredAddress, StructuredAddressErrorCode>> {
+  const fieldRequirements = getCountryFields(countryCode) as ReturnType<typeof _typeGetCountryFields>;
+  const countryData = getCountryData(countryCode) as CountryData;
+  if (!fieldRequirements || !countryData) {
+    return {};
+  }
+
+  const errors: Partial<Record<keyof StructuredAddress, StructuredAddressErrorCode>> = {};
+  for (const ocFieldName of OC_ADDRESS_FIELDS) {
+    const libFieldName = FIELD_NAME_MAP[ocFieldName];
+    const requirement = fieldRequirements[libFieldName as keyof typeof fieldRequirements];
+    if (requirement === 'required' && !structured[ocFieldName]?.trim()) {
+      errors[ocFieldName] = 'required';
+    }
+  }
+
+  const subRegions = countryData.sub_regions || [];
+  const zone = structured.zone?.trim();
+  if (!errors.zone && zone && subRegions.length > 0 && !subRegions.some(region => region.key === zone)) {
+    errors.zone = 'format';
+  }
+
+  const zip = structured.postalCode?.trim();
+  if (zip && countryData.zip) {
+    const subRegionZip = subRegions.find(region => region.key === zone)?.zip;
+    if (
+      !new RegExp(`^(?:${countryData.zip})$`).test(zip) ||
+      (subRegionZip && !new RegExp(`^(?:${subRegionZip})`).test(zip))
+    ) {
+      errors.postalCode = 'format';
+    }
+  }
+
+  return errors;
+}

@@ -3,12 +3,14 @@ import { useMutation, useQuery } from '@apollo/client';
 import { getApplicableTaxesForCountry, TaxType } from '@opencollective/taxes';
 import type { FormikProps } from 'formik';
 import { Form } from 'formik';
-import { compact, get, isEqual, isNil, isUndefined, pick } from 'lodash-es';
+import { compact, get, isEqual, isNil, isPlainObject, isUndefined, omitBy, pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { i18nGraphqlException } from '../../../lib/errors';
+import { RICH_ERROR_MESSAGES } from '../../../lib/form-utils';
 import { API_V1_CONTEXT, gql } from '../../../lib/graphql/helpers';
+import { getStructuredAddressErrors, type StructuredAddress } from '@/lib/address';
 import { Currency as CurrencyOptions } from '@/lib/constants/currency';
 import { VAT_OPTIONS } from '@/lib/constants/vat';
 import dayjs from '@/lib/dayjs';
@@ -204,6 +206,13 @@ const formSchema = z.union([
 
 type FormValuesSchema = z.infer<typeof formSchema>;
 
+const getComparableAddress = (
+  location: { country?: string | null; structured?: object | null } | null | undefined,
+) => ({
+  country: location?.country || null,
+  structured: omitBy(location?.structured || {}, value => isNil(value) || value === ''),
+});
+
 const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 'slug'> }) => {
   const intl = useIntl();
   const { showConfirmationModal } = useModal();
@@ -263,6 +272,37 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
                 : undefined,
           },
     [account],
+  );
+
+  // Individuals fill a structured address: check it against their country's format, so that a missing state
+  // (required in India, Canada...) or a badly formatted postal code is reported inline before submitting
+  const schema = useMemo(
+    () =>
+      formSchema.superRefine((values, ctx) => {
+        const { location } = values;
+        if (
+          values.type !== INDIVIDUAL ||
+          !location?.country ||
+          !location.structured ||
+          // Do not block other edits on an address saved before this check existed
+          isEqual(getComparableAddress(location), getComparableAddress(get(initialValues, 'location'))) ||
+          !Object.values(location.structured).some(value => typeof value === 'string' && value.trim())
+        ) {
+          return;
+        }
+
+        const errors = getStructuredAddressErrors(location.country, location.structured as StructuredAddress);
+        for (const [field, code] of Object.entries(errors)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['location', 'structured', field],
+            message: intl.formatMessage(
+              code === 'required' ? RICH_ERROR_MESSAGES.requiredValue : RICH_ERROR_MESSAGES.format,
+            ),
+          });
+        }
+      }),
+    [initialValues, intl],
   );
 
   const onSubmit = async (values: FormValuesSchema) => {
@@ -351,13 +391,13 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
 
   return (
     <FormikZod<FormValuesSchema>
-      schema={formSchema}
+      schema={schema}
       onSubmit={onSubmit}
       // Empty without an account, as while loading, when the form isn't rendered
       initialValues={initialValues as FormValuesSchema}
       innerRef={formikRef}
     >
-      {({ setFieldValue, values, dirty }) => {
+      {({ setFieldValue, values, dirty, errors }) => {
         const taxes = getApplicableTaxesForCountry(
           // Without any country there are no applicable taxes
           (values.location?.country || get(account, 'location.country') || get(account, 'host.location.country'))!,
@@ -450,13 +490,15 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
             )}
             <FormField
               name="location"
+              // Errors on the structured address are shown below each address field
+              showError={!isPlainObject(get(errors, 'location'))}
               label={
                 account.type !== INDIVIDUAL ? (
                   <FormattedMessage defaultMessage="Location" id="SectionLocation.Title" />
                 ) : null
               }
             >
-              {({ field }) =>
+              {({ field, form, meta }) =>
                 account.type !== INDIVIDUAL ? (
                   isLoadingGoogleMaps ? (
                     <Skeleton className="h-10 w-full" />
@@ -471,6 +513,7 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
                   <UserLocationInput
                     {...field}
                     location={field.value}
+                    errors={isPlainObject(meta.error) && (meta.touched || form.submitCount) ? meta.error : undefined}
                     onChange={(location: object | null) => setFieldValue(field.name, location)}
                   />
                 )
