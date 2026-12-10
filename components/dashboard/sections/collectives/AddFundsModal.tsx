@@ -409,6 +409,9 @@ const requiredFieldMessages = defineMessages({
 });
 
 /** Required fields in the order of the form, with the id of the control to focus when one is missing */
+// Inputs alone on their row take one column of the two-column grids; label, hint and error keep the full row
+const ONE_COLUMN_WIDTH = 'sm:w-[calc(50%-0.5rem)]';
+
 const REQUIRED_FIELDS: Array<[keyof typeof requiredFieldMessages, string]> = [
   ['fromAccount', 'addFunds-fromAccount'],
   ['amount', 'addFunds-amount'],
@@ -897,7 +900,7 @@ const AddFundsModalContentWithCollective = ({
                   }
                 >
                   {({ form, field }) => (
-                    <div>
+                    <div className={ONE_COLUMN_WIDTH}>
                       <CollectivePickerAsync
                         loading={isCreatingVendor}
                         inputId={field.id}
@@ -968,8 +971,7 @@ const AddFundsModalContentWithCollective = ({
                 >
                   {({ form, field }) => (
                     <div>
-                      {/* One column of the accounting grid below: an amount does not need the full width */}
-                      <div className="flex justify-between gap-2 sm:w-[calc(50%-0.5rem)] [&>div]:w-full">
+                      <div className={cn('flex justify-between gap-2 [&>div]:w-full', ONE_COLUMN_WIDTH)}>
                         <InputAmount
                           id={field.id}
                           data-cy="add-funds-amount"
