@@ -9,6 +9,11 @@ import { border } from 'styled-system';
 import { isIndividualAccount } from '../../lib/collective';
 import { CollectiveType } from '../../lib/constants/collectives';
 import { formatCurrency, getCurrencySymbol } from '../../lib/currency-utils';
+import type {
+  BudgetSectionAccountFieldsFragment,
+  BudgetSectionForIndividualQuery,
+  Currency,
+} from '../../lib/graphql/types/v2/graphql';
 
 import Container from '../Container';
 import DefinedTerm, { Terms } from '../DefinedTerm';
@@ -29,7 +34,10 @@ const StatTitle = styled(Container).attrs(props => ({
   align-items: center;
 `;
 
-const StatAmount = ({ amount, ...props }) => (
+const StatAmount = ({
+  amount,
+  ...props
+}: { amount?: number | null } & Omit<React.ComponentProps<typeof FormattedMoneyAmount>, 'amount'>) => (
   <P fontSize="16px" lineHeight="24px" color="black.700">
     {/* Pass null instead of 0 to make sure we display `--.--` */}
     <FormattedMoneyAmount amountClassName="font-bold" amount={amount || null} {...props} />
@@ -55,16 +63,30 @@ const StatContainer = styled.div<{ $isMain?: boolean; borderTop?: unknown }>`
   ${border}
 `;
 
-const BudgetStats = ({ collective, stats, horizontal = false }) => {
+type AccountStats = NonNullable<BudgetSectionAccountFieldsFragment['stats']>;
+
+type IndividualStats = NonNullable<NonNullable<BudgetSectionForIndividualQuery['account']>['stats']>;
+
+type BudgetStatsProps = {
+  collective: { type: string; isHost?: boolean | null; currency?: Currency };
+  /** Which of the two shapes is given depends on whether the account is an individual (see `isIndividual`) */
+  stats?: AccountStats | IndividualStats | null;
+  horizontal?: boolean;
+};
+
+const BudgetStats = ({ collective, stats, horizontal = false }: BudgetStatsProps) => {
   const { locale } = useIntl();
 
   if (!stats) {
     return null;
   }
 
+  // Callers query the individual fields only for individual accounts, and the others for the rest
+  const accountStats = stats as AccountStats;
+  const individualStats = stats as IndividualStats;
   const isFund = collective.type === CollectiveType.FUND;
   // Fund donors expect to see what they gave, so Funds show contributions before fees and count fees as disbursed
-  const totalRaised = isFund ? stats.totalAmountRaised : stats.totalNetAmountRaised;
+  const totalRaised = isFund ? accountStats.totalAmountRaised : accountStats.totalNetAmountRaised;
   const isIndividual = !collective.isHost && isIndividualAccount(collective);
   const borderTop = ['1px solid #dcdee0', 'none', horizontal ? null : '1px solid #dcdee0'];
 
@@ -88,24 +110,28 @@ const BudgetStats = ({ collective, stats, horizontal = false }) => {
                 width="12px"
                 textAlign="center"
               >
-                {getCurrencySymbol(collective.currency)}
+                {getCurrencySymbol(collective.currency!)}
               </Container>
-              {![CollectiveType.PROJECT, CollectiveType.EVENT].includes(collective.type) ? (
+              {!([CollectiveType.PROJECT, CollectiveType.EVENT] as string[]).includes(collective.type) ? (
                 <DefinedTerm
                   term={Terms.BALANCE}
                   textTransform="uppercase"
                   color="black.700"
                   extraTooltipContent={
-                    stats.consolidatedBalance && (
+                    accountStats.consolidatedBalance && (
                       <Fragment>
                         <Box mt={2}>
                           <FormattedMessage
                             id="budgetSection-balance-consolidated"
                             defaultMessage="Total consolidated including Projects and Events: {amount}"
                             values={{
-                              amount: formatCurrency(stats.consolidatedBalance.valueInCents || 0, collective.currency, {
-                                locale,
-                              }),
+                              amount: formatCurrency(
+                                accountStats.consolidatedBalance.valueInCents || 0,
+                                collective.currency,
+                                {
+                                  locale,
+                                },
+                              ),
                             }}
                           />
                         </Box>
@@ -119,7 +145,7 @@ const BudgetStats = ({ collective, stats, horizontal = false }) => {
                 </Span>
               )}
             </StatTitle>
-            <StatAmount amount={stats.balance.valueInCents} currency={collective.currency} />
+            <StatAmount amount={accountStats.balance.valueInCents} currency={collective.currency} />
           </StatContainer>
           <StatContainer borderTop={borderTop}>
             <StatTitle>
@@ -140,8 +166,8 @@ const BudgetStats = ({ collective, stats, horizontal = false }) => {
                         defaultMessage="Total contributed before fees: {amount}"
                         values={{
                           amount: formatCurrency(
-                            stats.totalAmountRaised.valueInCents || 0,
-                            stats.totalAmountRaised.currency,
+                            accountStats.totalAmountRaised.valueInCents || 0,
+                            accountStats.totalAmountRaised.currency ?? undefined,
                             {
                               locale,
                             },
@@ -164,50 +190,60 @@ const BudgetStats = ({ collective, stats, horizontal = false }) => {
                 <FormattedMessage id="budgetSection-disbursed" defaultMessage="Total disbursed" />
               )}
             </StatTitle>
-            <StatAmount amount={totalRaised.valueInCents - stats.balance.valueInCents} currency={collective.currency} />
+            <StatAmount
+              amount={totalRaised.valueInCents! - accountStats.balance.valueInCents!}
+              currency={collective.currency}
+            />
           </StatContainer>
-          {!isFund && stats.totalAmountReceived && stats.yearlyBudget && stats.activeRecurringContributions && (
-            <StatContainer data-cy="budgetSection-estimated-budget" borderTop={borderTop}>
-              <StatTitle>
-                <Calendar size="12px" />
-                <DefinedTerm
-                  term={Terms.ESTIMATED_BUDGET}
-                  textTransform="uppercase"
-                  color="black.700"
-                  extraTooltipContent={
-                    <Fragment>
-                      <Box mt={2}>
-                        <FormattedMessage
-                          id="CollectivePage.SectionBudget.MonthlyRecurringAmount"
-                          defaultMessage="Monthly recurring: {amount}"
-                          values={{
-                            amount: formatCurrency(
-                              (stats.activeRecurringContributions?.monthly || 0) +
-                                (stats.activeRecurringContributions?.yearly || 0) / 12,
-                              collective.currency,
-                              { locale },
-                            ),
-                          }}
-                        />
-                      </Box>
-                      <Box mt={2}>
-                        <FormattedMessage
-                          id="CollectivePage.SectionBudget.TotalAmountReceived"
-                          defaultMessage="Total received in the last 12 months: {amount}"
-                          values={{
-                            amount: formatCurrency(stats.totalAmountReceived.valueInCents || 0, collective.currency, {
-                              locale,
-                            }),
-                          }}
-                        />
-                      </Box>
-                    </Fragment>
-                  }
-                />
-              </StatTitle>
-              <StatAmount amount={stats.yearlyBudget.valueInCents} currency={collective.currency} />
-            </StatContainer>
-          )}
+          {!isFund &&
+            accountStats.totalAmountReceived &&
+            accountStats.yearlyBudget &&
+            accountStats.activeRecurringContributions && (
+              <StatContainer data-cy="budgetSection-estimated-budget" borderTop={borderTop}>
+                <StatTitle>
+                  <Calendar size="12px" />
+                  <DefinedTerm
+                    term={Terms.ESTIMATED_BUDGET}
+                    textTransform="uppercase"
+                    color="black.700"
+                    extraTooltipContent={
+                      <Fragment>
+                        <Box mt={2}>
+                          <FormattedMessage
+                            id="CollectivePage.SectionBudget.MonthlyRecurringAmount"
+                            defaultMessage="Monthly recurring: {amount}"
+                            values={{
+                              amount: formatCurrency(
+                                (accountStats.activeRecurringContributions?.monthly || 0) +
+                                  (accountStats.activeRecurringContributions?.yearly || 0) / 12,
+                                collective.currency,
+                                { locale },
+                              ),
+                            }}
+                          />
+                        </Box>
+                        <Box mt={2}>
+                          <FormattedMessage
+                            id="CollectivePage.SectionBudget.TotalAmountReceived"
+                            defaultMessage="Total received in the last 12 months: {amount}"
+                            values={{
+                              amount: formatCurrency(
+                                accountStats.totalAmountReceived.valueInCents || 0,
+                                collective.currency,
+                                {
+                                  locale,
+                                },
+                              ),
+                            }}
+                          />
+                        </Box>
+                      </Fragment>
+                    }
+                  />
+                </StatTitle>
+                <StatAmount amount={accountStats.yearlyBudget.valueInCents} currency={collective.currency} />
+              </StatContainer>
+            )}
         </React.Fragment>
       ) : (
         <React.Fragment>
@@ -217,8 +253,8 @@ const BudgetStats = ({ collective, stats, horizontal = false }) => {
               <FormattedMessage defaultMessage="Total contributed" id="RogA5E" />
             </StatTitle>
             <StatAmount
-              amount={Math.abs(stats.totalAmountSpent.valueInCents)}
-              currency={stats.totalAmountSpent.currency}
+              amount={Math.abs(individualStats.totalAmountSpent.valueInCents!)}
+              currency={individualStats.totalAmountSpent.currency}
             />
           </StatContainer>
           <StatContainer data-cy="budgetSection-total-paid-expenses" borderTop={borderTop}>
@@ -226,7 +262,10 @@ const BudgetStats = ({ collective, stats, horizontal = false }) => {
               ↓&nbsp;
               <FormattedMessage defaultMessage="Total received with expenses" id="Nqhan+" />
             </StatTitle>
-            <StatAmount amount={stats.totalPaidExpenses.valueInCents} currency={stats.totalPaidExpenses.currency} />
+            <StatAmount
+              amount={individualStats.totalPaidExpenses.valueInCents}
+              currency={individualStats.totalPaidExpenses.currency}
+            />
           </StatContainer>
         </React.Fragment>
       )}

@@ -196,7 +196,7 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
   const placeholder = intl.formatMessage({ defaultMessage: 'Please select your {label}', id: 'WOyn1N' }, { label });
   if (useLegacyComponent) {
     return (
-      <StyledSelect
+      <StyledSelect<ZoneOption>
         {...{ name, required, ...props }}
         inputId={id}
         minWidth={150}
@@ -205,8 +205,9 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
         placeholder={placeholder}
         data-cy={`address-${name}`}
         value={selectedZoneOption || null}
-        onChange={(v: ZoneOption) => {
-          onChange({ target: { name: name, value: v.value } });
+        onChange={v => {
+          // The select is not clearable
+          onChange({ target: { name: name, value: v!.value } });
         }}
       />
     );
@@ -411,7 +412,7 @@ export const NewSimpleLocationFieldRenderer: React.FC<FieldRendererProps> = ({
 
 type I18nAddressFieldsProps = {
   /** The selected country code (ISO 3166-1 alpha-2) */
-  selectedCountry: string;
+  selectedCountry: string | null | undefined;
   /** The current address values */
   value?: StructuredAddress;
   /** Callback when address values change */

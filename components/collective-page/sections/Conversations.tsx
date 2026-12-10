@@ -4,6 +4,10 @@ import { get, isEmpty } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 
 import { gql } from '../../../lib/graphql/helpers';
+import type {
+  ConversationsSectionQuery,
+  ConversationsSectionQueryVariables,
+} from '../../../lib/graphql/types/v2/graphql';
 
 import ConversationsList from '../../conversations/ConversationsList';
 import { conversationListFragment } from '../../conversations/graphql';
@@ -32,26 +36,10 @@ export const conversationsSectionQuery = gql`
  */
 type SectionConversationsProps = {
   /** Collective */
-  collective?: { slug: string; name: string };
+  collective: { slug: string; name: string };
 
   /** Conversations */
-  data?: {
-    account?: {
-      conversations?: {
-        totalCount?: number;
-        nodes?: unknown[];
-      };
-    };
-  };
-};
-
-type ConversationsSectionData = {
-  account?: {
-    conversations?: {
-      totalCount?: number;
-      nodes?: unknown[];
-    };
-  };
+  data?: ConversationsSectionQuery;
 };
 
 class SectionConversations extends React.PureComponent<SectionConversationsProps> {
@@ -92,7 +80,7 @@ class SectionConversations extends React.PureComponent<SectionConversationsProps
         ) : (
           <Box mt={[3, 5]} mb={[3, 4]}>
             <ConversationsList collectiveSlug={collective.slug} conversations={conversations.nodes} />
-            {conversations.totalCount > 3 && (
+            {(conversations.totalCount ?? 0) > 3 && (
               <Link href={`/${collective.slug}/conversations`}>
                 <StyledButton width="100%" mt={4} buttonSize="small" fontSize="14px">
                   <FormattedMessage id="Conversations.ViewAll" defaultMessage="View all Conversations" /> →
@@ -108,9 +96,9 @@ class SectionConversations extends React.PureComponent<SectionConversationsProps
 
 const addConversationsSectionData = graphql<
   SectionConversationsProps,
-  ConversationsSectionData,
-  { collectiveSlug: string },
-  { data?: ConversationsSectionData }
+  ConversationsSectionQuery,
+  ConversationsSectionQueryVariables,
+  { data?: ConversationsSectionQuery }
 >(conversationsSectionQuery, {
   options: (props: SectionConversationsProps) => ({
     variables: getConversationsSectionQueryVariables(props.collective.slug),

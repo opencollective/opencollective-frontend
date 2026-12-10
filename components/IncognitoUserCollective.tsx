@@ -13,7 +13,7 @@ import { H1 } from './Text';
 
 type Props = {
   collective?: { slug?: string; name?: string };
-  intl?: IntlShape;
+  intl: IntlShape;
 };
 
 class IncognitoUserCollective extends React.Component<Props> {

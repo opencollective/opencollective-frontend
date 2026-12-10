@@ -1,5 +1,6 @@
 import React, { Fragment, useCallback, useEffect, useState } from 'react';
 import { useLazyQuery } from '@apollo/client';
+import type { DragOverEvent, DragStartEvent } from '@dnd-kit/core';
 import { DndContext, DragOverlay } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -13,6 +14,7 @@ import CreatableSelect from 'react-select/creatable';
 
 import { IGNORED_TAGS } from '../lib/constants/collectives';
 import { gql } from '../lib/graphql/helpers';
+import type { SearchTagsQuery, SearchTagsQueryVariables } from '../lib/graphql/types/v2/graphql';
 import colors from '../lib/theme/colors';
 
 import { Flex } from './Grid';
@@ -109,7 +111,9 @@ function CollectiveTagsInput({
   suggestedTags?: string[];
 }) {
   const intl = useIntl();
-  const [searchTags, { loading: fetching, data }] = useLazyQuery(searchTagsQuery);
+  const [searchTags, { loading: fetching, data }] = useLazyQuery<SearchTagsQuery, SearchTagsQueryVariables>(
+    searchTagsQuery,
+  );
   const [debouncing, setDebouncing] = useState<boolean>(false);
   const loading = fetching || debouncing;
   const [input, setInput] = useState<string>('');
@@ -137,7 +141,10 @@ function CollectiveTagsInput({
     if (!fetching) {
       setOptions(
         data?.tagStats?.nodes
-          .filter(({ tag }) => !IGNORED_TAGS.includes(tag))
+          ?.filter(
+            (node): node is NonNullable<typeof node> =>
+              !!node && !(IGNORED_TAGS as readonly string[]).includes(node.tag),
+          )
           .map(({ tag }) => ({
             label: tag,
             value: tag,
@@ -147,7 +154,7 @@ function CollectiveTagsInput({
     }
   }, [fetching, data]);
 
-  function handleDragOver(event) {
+  function handleDragOver(event: DragOverEvent) {
     const { active, over } = event;
 
     if (over && active.id !== over.id) {
@@ -168,8 +175,9 @@ function CollectiveTagsInput({
     [],
   );
 
-  function handleDragStart(event) {
-    setDraggingTag(event.active.id);
+  function handleDragStart(event: DragStartEvent) {
+    // Sortable items are the tag values, which are strings
+    setDraggingTag(event.active.id as string);
   }
 
   function handleDragEnd() {

@@ -67,7 +67,10 @@ const FeatureList = styled(Box)`
   margin: 14px 0;
 `;
 
-const features = [
+type FeatureId =
+  'acceptAndSpendFunds' | 'sustainabilityDesign' | 'networkingAndSolidarity' | 'automaticReporting' | 'organizeFinance';
+
+const features: { id: FeatureId; learnMoreLink: string }[] = [
   {
     id: 'acceptAndSpendFunds',
     learnMoreLink: '#',
@@ -163,9 +166,9 @@ const messages = defineMessages({
 });
 
 type FeatureTitleProps = {
-  id: string;
+  id: FeatureId;
   intl: IntlShape;
-  activeFeature: string;
+  activeFeature: FeatureId;
 } & Omit<React.ComponentProps<typeof Container>, 'children'>;
 
 const FeatureTitle = ({ id, intl, activeFeature, ...props }: FeatureTitleProps) => {
@@ -198,7 +201,7 @@ const FeatureTitle = ({ id, intl, activeFeature, ...props }: FeatureTitleProps) 
 
 type FeatureDescriptionProps = {
   intl: IntlShape;
-  id: string;
+  id: FeatureId;
   learnMoreLink?: string;
 } & Omit<React.ComponentProps<typeof Box>, 'children'>;
 
@@ -217,7 +220,7 @@ const FeatureDescription = ({ intl, id, ...props }: FeatureDescriptionProps) => 
 );
 
 type FeatureProps = {
-  id: string;
+  id: FeatureId;
   learnMoreLink?: string;
   intl: IntlShape;
 };

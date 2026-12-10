@@ -111,7 +111,7 @@ export enum GrantStep {
   SUMMARY = 'SUMMARY',
 }
 
-const stepFields = <Id extends string>(steps: readonly FormStep<Id>[], id: Id) => steps.find(s => s.id === id).fields;
+const stepFields = <Id extends string>(steps: readonly FormStep<Id>[], id: Id) => steps.find(s => s.id === id)!.fields;
 
 export const GRANT_FLOW_STEPS: readonly FormStep<GrantStep>[] = [
   { id: GrantStep.GRANT_PROVIDER, fields: ['accountSlug', 'expenseTypeOption'] },

@@ -92,7 +92,7 @@ export const CollectiveModalHeader = ({
     <div className="flex items-center gap-2 text-xl font-bold">
       {preText}
       <Avatar collective={collective} radius={32} />
-      <p>{customText || collective.name}</p>
+      <p>{customText || collective!.name}</p>
     </div>
   </ModalHeader>
 );

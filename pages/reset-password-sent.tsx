@@ -28,7 +28,7 @@ class ResetPasswordSent extends Component<{ email?: string }> {
       res.setHeader('Location', '/signin');
       res.end();
     } else {
-      router.push('/signin');
+      router!.push('/signin'); // Without a response, this is a client-side navigation: the router is always there
     }
     return {};
   }

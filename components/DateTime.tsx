@@ -1,4 +1,5 @@
 import React from 'react';
+import type { IntlShape } from 'react-intl';
 import { defineMessage, FormattedDate, useIntl } from 'react-intl';
 
 import { getDateFromValue } from '../lib/date-utils';
@@ -10,12 +11,13 @@ const TITLE_MESSAGE = defineMessage({
   id: '9kdoVP',
 });
 
-export const generateDateTitle = (intl, date) => {
+export const generateDateTitle = (intl: IntlShape, date: Date) => {
+  // Rich-text message descriptors do not type their values; see the `as never` idiom in `lib/errors`
   return intl.formatMessage(TITLE_MESSAGE, {
     localTime: capitalize(intl.formatDate(date, { dateStyle: 'full', timeStyle: 'long' })),
     utcTime: capitalize(intl.formatDate(date, { dateStyle: 'full', timeStyle: 'long', timeZone: 'UTC' })),
     newLine: '\n',
-  });
+  } as never);
 };
 
 type DateTimeProps = {
@@ -34,8 +36,9 @@ type DateTimeProps = {
  */
 const DateTime = ({ value, dateStyle, timeStyle, omitTimeIfMidnight, timeZone, ...props }: DateTimeProps) => {
   const intl = useIntl();
-  const [title, setTitle] = React.useState();
-  const date = React.useMemo(() => getDateFromValue(value), [value]);
+  const [title, setTitle] = React.useState<string>();
+  // A value is always given, an empty one crashes below
+  const date = React.useMemo(() => getDateFromValue(value)!, [value]);
 
   if (omitTimeIfMidnight && timeStyle) {
     timeStyle = date.getUTCHours() === 0 && date.getUTCMinutes() === 0 ? undefined : timeStyle;
@@ -49,7 +52,12 @@ const DateTime = ({ value, dateStyle, timeStyle, omitTimeIfMidnight, timeZone, .
       onMouseEnter={() => setTitle(generateDateTitle(intl, date))}
       suppressHydrationWarning
     >
-      <FormattedDate dateStyle={dateStyle || 'long'} timeStyle={timeStyle} value={date} timeZone={timeZone} />
+      <FormattedDate
+        dateStyle={dateStyle || 'long'}
+        timeStyle={timeStyle ?? undefined}
+        value={date}
+        timeZone={timeZone}
+      />
     </time>
   );
 };

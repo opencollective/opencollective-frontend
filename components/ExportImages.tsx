@@ -45,7 +45,7 @@ class ExportImages extends React.Component<ExportImagesProps, ExportImagesState>
   render() {
     const { collective } = this.props;
     const websiteUrl = getWebsiteUrl();
-    if (collective.tiers.length === 0) {
+    if (!collective.tiers || collective.tiers.length === 0) {
       return <div />;
     }
 

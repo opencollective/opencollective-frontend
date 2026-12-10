@@ -64,11 +64,12 @@ type CategoryHeaderProps = {
 const CategoryHeader = React.forwardRef<HTMLDivElement, CategoryHeaderProps>(
   ({ collective, category, ...props }, ref) => {
     const intl = useIntl();
+    // The categories of the page all have a title, which is what `getSectionsCategoryDetails` needs to give details
     const data = getSectionsCategoryDetails(
       intl,
       collective,
       category as Parameters<typeof getSectionsCategoryDetails>[2],
-    );
+    )!;
     return (
       <ContainerWithMaxWidth {...props} ref={ref}>
         <Flex alignItems="center" justifyContent="center">

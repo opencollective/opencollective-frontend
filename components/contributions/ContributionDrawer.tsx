@@ -355,7 +355,7 @@ export function ContributionDrawer({ open, onClose, orderId, getActions }: Contr
   });
 
   const isLoading = !query.called || query.loading || !query.data || query.data.order?.legacyId !== orderId;
-  const dropdownTriggerRef = React.useRef(undefined);
+  const dropdownTriggerRef = React.useRef<HTMLButtonElement>(null);
   const order = query.data?.order;
   const contributorAccount = order?.fromAccount?.mainProfile ?? order?.fromAccount;
   const contributorLegalName =
@@ -366,8 +366,12 @@ export function ContributionDrawer({ open, onClose, orderId, getActions }: Contr
     [order],
   );
 
+  const queriedToAccount = query.data?.order?.toAccount;
+  const queriedToAccountHost = queriedToAccount && 'host' in queriedToAccount ? queriedToAccount.host : undefined;
+
   const actions = React.useMemo(
-    () => (order ? getActions(order, dropdownTriggerRef) : null),
+    // The actions come from the shared GetActions type, which expects a mutable ref
+    () => (order ? getActions(order, dropdownTriggerRef as React.MutableRefObject<HTMLElement>) : undefined),
     [order, getActions, dropdownTriggerRef],
   );
 
@@ -462,11 +466,11 @@ export function ContributionDrawer({ open, onClose, orderId, getActions }: Contr
                       </span>
                       <OrderBalanceAccountingCategoryPill
                         order={query.data!.order!}
-                        host={query.data!.order!.toAccount?.['host']}
-                        account={query.data!.order!.toAccount}
+                        // The host is only used when the category can be edited, which requires one
+                        host={queriedToAccountHost!}
+                        account={queriedToAccount ?? undefined}
                         canEdit={Boolean(
-                          query.data!.order!.permissions?.canUpdateAccountingCategory &&
-                          query.data!.order!.toAccount?.['host'],
+                          query.data!.order!.permissions?.canUpdateAccountingCategory && queriedToAccountHost,
                         )}
                         emptyLabel={<FormattedMessage defaultMessage="Not set" id="p5LNtB" />}
                       />
@@ -651,7 +655,7 @@ export function ContributionDrawer({ open, onClose, orderId, getActions }: Contr
                           <span>{query.data!.order!.manualPaymentProvider.name}</span>
                         </div>
                       ) : query.data!.order!.status === OrderStatus.PENDING ? (
-                        i18nPaymentMethodProviderType(intl, query.data!.order!.pendingContributionData.paymentMethod)
+                        i18nPaymentMethodProviderType(intl, query.data!.order!.pendingContributionData!.paymentMethod!)
                       ) : null}
                     </DataListItemValue>
                   </DataListItem>

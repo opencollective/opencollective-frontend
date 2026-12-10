@@ -20,8 +20,8 @@ import ContributeCardsContainer from '../ContributeCardsContainer';
 
 type SectionEventsProps = {
   /** Collective */
-  collective?: { slug: string; name: string; isActive?: boolean };
-  events?: Array<{ id: number; contributors?: unknown[] }>;
+  collective: { slug: string; name: string; isActive?: boolean };
+  events: Array<{ id: number; contributors: unknown[] }>;
   isAdmin?: boolean;
   /** @ignore from injectIntl */
   intl?: IntlShape;
@@ -30,7 +30,7 @@ type SectionEventsProps = {
 class SectionEvents extends React.PureComponent<SectionEventsProps> {
   sortEvents = memoizeOne(sortEvents);
 
-  getContributeCardsScrollDistance = width => {
+  getContributeCardsScrollDistance = (width: number) => {
     const oneCardScrollDistance = CONTRIBUTE_CARD_WIDTH + CONTRIBUTE_CARD_PADDING_X[0] * 2;
     if (width <= oneCardScrollDistance * 2) {
       return oneCardScrollDistance;

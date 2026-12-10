@@ -11,7 +11,23 @@ import StyledModal, { ModalBody, ModalFooter, ModalHeader } from './StyledModal'
  * A image preview modal that can be used to display a preview image for a
  * an Email Template or an Invoice Receipt.
  */
-const PreviewModal = ({ previewImage, heading, subheading = null, imgHeight, imgWidth, onClose }) => {
+type PreviewModalProps = {
+  previewImage: string;
+  heading: React.ReactNode;
+  subheading?: React.ReactNode;
+  imgHeight: number | `${number}`;
+  imgWidth: number | `${number}`;
+  onClose: () => void;
+};
+
+const PreviewModal = ({
+  previewImage,
+  heading,
+  subheading = null,
+  imgHeight,
+  imgWidth,
+  onClose,
+}: PreviewModalProps) => {
   return (
     <StyledModal onClose={onClose}>
       <ModalHeader>{heading}</ModalHeader>

@@ -408,7 +408,8 @@ const Dropzone = ({
                       onKeyDown={event => {
                         if (event.key === 'Enter') {
                           event.preventDefault();
-                          dropProps.onClick(null);
+                          // react-dropzone reads the event to check if its propagation was stopped, so a `null` event throws
+                          dropProps.onClick!(null!);
                         }
                       }}
                     >
@@ -434,7 +435,7 @@ const Dropzone = ({
               if (isMulti) {
                 (onSuccess as (files: File[], fileRejections: FileRejection[]) => void)?.([], []);
               } else {
-                (onSuccess as (file: UploadedFile) => void)?.(null);
+                (onSuccess as (file: UploadedFile | null) => void)?.(null);
               }
             }}
             disabled={isLoading}
@@ -458,7 +459,7 @@ type DropzoneProps = React.HTMLAttributes<HTMLDivElement> & {
   /** Called back with the rejected files */
   onReject?: (msg: string | string[]) => void;
   /** Called when the user drops files */
-  onDrop?: (acceptedFiles, rejectedFiles) => void;
+  onDrop?: (acceptedFiles: File[], rejectedFiles: FileRejection[]) => void;
   /** Name for the input */
   name: string;
   /** Content to show inside the dropzone. Defaults to message "Drag and drop one or..." */

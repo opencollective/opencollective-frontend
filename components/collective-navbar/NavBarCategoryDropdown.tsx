@@ -14,6 +14,8 @@ import { Dropdown, DropdownArrow, DropdownContent } from '../StyledDropdown';
 import StyledLink from '../StyledLink';
 import { Span } from '../Text';
 
+import type { NavBarLink } from './menu';
+
 const CategoryContainer = styled(Container).attrs({ px: [1, 3, 0] })<{ $isSelected?: boolean }>`
   display: block;
   width: 100%;
@@ -129,7 +131,9 @@ const CategoryDropdown = styled(Dropdown)`
   }
 `;
 
-const getLinkProps = (useAnchor, collective, category) => {
+type CategoryCollective = Parameters<typeof getSectionsCategoryDetails>[1] & { slug: string };
+
+const getLinkProps = (useAnchor: boolean | undefined, collective: CategoryCollective, category: string) => {
   const anchor = `#category-${category}`;
   if (useAnchor) {
     return { href: anchor };
@@ -138,9 +142,14 @@ const getLinkProps = (useAnchor, collective, category) => {
   }
 };
 
-export const NavBarCategory = ({ category, collective }) => {
+export const NavBarCategory = ({ category, collective }: { category: string; collective: CategoryCollective }) => {
   const intl = useIntl();
-  const categoryDetails = getSectionsCategoryDetails(intl, collective, category);
+  // The categories of the navbar all have a title, which is what `getSectionsCategoryDetails` needs to give details
+  const categoryDetails = getSectionsCategoryDetails(
+    intl,
+    collective,
+    category as Parameters<typeof getSectionsCategoryDetails>[2],
+  )!;
   return (
     <Flex>
       <Flex alignItems="center" minWidth={32} mr={2}>
@@ -162,10 +171,29 @@ export const NavBarCategory = ({ category, collective }) => {
   );
 };
 
-const NavBarScrollContainer = ({ useAnchor, category, children }) =>
-  useAnchor ? <Scrollchor to={`#category-${category}`}>{children}</Scrollchor> : children;
+const NavBarScrollContainer = ({
+  useAnchor,
+  category,
+  children,
+}: {
+  useAnchor?: boolean;
+  category: string;
+  children: React.ReactElement;
+}) => (useAnchor ? <Scrollchor to={`#category-${category}`}>{children}</Scrollchor> : children);
 
-const NavBarCategoryDropdown = ({ useAnchor, collective, category, isSelected, links }) => {
+const NavBarCategoryDropdown = ({
+  useAnchor,
+  collective,
+  category,
+  isSelected,
+  links,
+}: {
+  useAnchor?: boolean;
+  collective: CategoryCollective;
+  category: string;
+  isSelected?: boolean;
+  links: NavBarLink[];
+}) => {
   const displayedLinks = links.filter(link => !link.hide);
 
   return (

@@ -1,11 +1,11 @@
 import React from 'react';
-import type { IntlShape } from 'react-intl';
+import type { IntlShape, MessageDescriptor } from 'react-intl';
 import { defineMessages } from 'react-intl';
 
 import { CollectiveCategory } from '../lib/constants/collectives';
 import injectIntl from '@/lib/injectIntl';
 
-const TranslatedTags = defineMessages({
+const TranslatedTags: Partial<Record<string, MessageDescriptor>> = defineMessages({
   [CollectiveCategory.ASSOCIATION]: {
     id: 'collective.category.association',
     defaultMessage: 'Association',
@@ -85,7 +85,7 @@ type I18nCollectiveTagsProps = {
   /** Ignore tags if translation is missing */
   ignoreUntranslated?: boolean;
   /** @ignore */
-  intl?: IntlShape;
+  intl: IntlShape;
 };
 
 /** Translates a list of tags */
@@ -93,7 +93,7 @@ class I18nCollectiveTags extends React.Component<I18nCollectiveTagsProps> {
   static defaultProps = {
     ignoreUntranslated: false,
     /** Default renderer, will render a string list */
-    children: tags => {
+    children: (tags: TranslatedTag[]) => {
       return tags.map((tag, index, translatedTags) => {
         if (index === translatedTags.length - 1) {
           return tag.value;
@@ -108,14 +108,15 @@ class I18nCollectiveTags extends React.Component<I18nCollectiveTagsProps> {
     const { intl, children, tags, ignoreUntranslated } = this.props;
     const tagsToTranslate = typeof tags === 'string' ? [tags] : tags;
     const processedTags = tagsToTranslate.map(tag => {
-      if (TranslatedTags[tag]) {
-        return { value: intl.formatMessage(TranslatedTags[tag]), isTranslated: true };
+      const translation = TranslatedTags[tag];
+      if (translation) {
+        return { value: intl.formatMessage(translation), isTranslated: true };
       } else {
         return { value: tag, isTranslated: false };
       }
     });
 
-    return children(ignoreUntranslated ? processedTags.filter(t => t.isTranslated) : processedTags);
+    return children?.(ignoreUntranslated ? processedTags.filter(t => t.isTranslated) : processedTags);
   }
 }
 

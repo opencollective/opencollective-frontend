@@ -17,6 +17,7 @@ import { Span } from './Text';
 type CountryOption = {
   label?: React.ReactNode;
   value?: string;
+  country?: string;
 };
 
 type InputTypeCountryProps = {
@@ -35,7 +36,7 @@ type InputTypeCountryProps = {
   /** If true, we'll try to autodetect country form the IP */
   autoDetect?: boolean;
   /** From injectIntl */
-  intl?: IntlShape;
+  intl: IntlShape;
   /** Is this input required? */
   required?: boolean;
   /** Custom options **/
@@ -66,7 +67,7 @@ class InputTypeCountry extends Component<InputTypeCountryProps> {
 
   countryNames: ReturnType<typeof getIntlDisplayNames>;
 
-  generateCountryLabel(locale, countryCode) {
+  generateCountryLabel(locale: string, countryCode: string) {
     const countryName = this.countryNames.of(countryCode);
     const emoji = getEmojiByCountryCode(countryCode);
     return (
@@ -87,7 +88,7 @@ class InputTypeCountry extends Component<InputTypeCountryProps> {
       };
     });
 
-    return [...this.props.customOptions, ...orderBy(options, 'country')];
+    return [...(this.props.customOptions ?? []), ...orderBy(options, 'country')];
   });
 
   getSelectedOption = memoizeOne((locale, country) => {
@@ -96,7 +97,7 @@ class InputTypeCountry extends Component<InputTypeCountryProps> {
     }
 
     const code = country.toUpperCase();
-    const customOption = this.props.customOptions.find(customOption => customOption.value === code);
+    const customOption = this.props.customOptions?.find(customOption => customOption.value === code);
     return (
       customOption || {
         value: code,
@@ -105,7 +106,7 @@ class InputTypeCountry extends Component<InputTypeCountryProps> {
     );
   });
 
-  filterOptions(candidate, input) {
+  filterOptions(candidate: { data: CountryOption }, input: string) {
     if (input) {
       return (
         candidate.data.country?.toLowerCase()?.includes(input.toLowerCase()) ||
@@ -124,13 +125,14 @@ class InputTypeCountry extends Component<InputTypeCountryProps> {
       : { value: this.getSelectedOption(selectLocale, value) };
 
     return (
-      <StyledSelect
+      <StyledSelect<CountryOption>
         name={name}
         inputId={inputId}
         minWidth={150}
         options={this.getOptions(selectLocale)}
         filterOption={this.filterOptions}
-        onChange={({ value }) => onChange(value)}
+        // The select is not clearable and every option has a value
+        onChange={option => onChange(option!.value!)}
         {...valueProps}
         placeholder={<FormattedMessage id="InputTypeCountry.placeholder" defaultMessage="Please select your country" />}
         data-cy="country-select"

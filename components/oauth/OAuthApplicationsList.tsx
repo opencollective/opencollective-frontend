@@ -1,9 +1,11 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
 import { AppWindow, Plus } from 'lucide-react';
+import type { ComponentProps } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { gql } from '../../lib/graphql/helpers';
+import type { ApplicationsQuery, ApplicationsQueryVariables } from '../../lib/graphql/types/v2/graphql';
 import { getOauthAppSettingsRoute } from '../../lib/url-helpers';
 
 import { getI18nLink } from '../I18nFormatters';
@@ -15,7 +17,9 @@ import { DataTable } from '../table/DataTable';
 import type { ColumnDef } from '../table/tableFeatures';
 import { Button } from '../ui/Button';
 
-type OAuthApplicationRow = { id: string; publicId: string; name: string; description?: string | null };
+type OAuthApplicationRow = NonNullable<
+  NonNullable<NonNullable<NonNullable<ApplicationsQuery['account']>['oAuthApplications']>['nodes']>[number]
+>;
 
 const applicationsQuery = gql`
   query Applications($slug: String!, $limit: Int, $offset: Int) {
@@ -38,11 +42,19 @@ const applicationsQuery = gql`
   }
 `;
 
-const OAuthApplicationsList = ({ account, onApplicationCreated, offset = 0 }) => {
+type OAuthApplicationsListProps = {
+  account: { slug: string };
+  onApplicationCreated: ComponentProps<typeof CreateOauthApplicationModal>['onSuccess'];
+  offset?: number;
+};
+
+const OAuthApplicationsList = ({ account, onApplicationCreated, offset = 0 }: OAuthApplicationsListProps) => {
   const intl = useIntl();
   const variables = { slug: account.slug, limit: 12, offset: offset };
   const [showCreateApplicationModal, setShowCreateApplicationModal] = React.useState(false);
-  const { data, loading, error } = useQuery(applicationsQuery, { variables });
+  const { data, loading, error } = useQuery<ApplicationsQuery, ApplicationsQueryVariables>(applicationsQuery, {
+    variables,
+  });
   const applications = data?.account?.oAuthApplications;
 
   const columns: ColumnDef<OAuthApplicationRow>[] = [
@@ -56,7 +68,7 @@ const OAuthApplicationsList = ({ account, onApplicationCreated, offset = 0 }) =>
           </div>
           <div className="min-w-0">
             <Link
-              href={getOauthAppSettingsRoute(data.account, row.original)}
+              href={getOauthAppSettingsRoute(data!.account!, row.original)}
               className="font-medium text-foreground hover:underline"
             >
               {row.original.name}
@@ -73,7 +85,7 @@ const OAuthApplicationsList = ({ account, onApplicationCreated, offset = 0 }) =>
       meta: { align: 'right' },
       cell: ({ row }) => (
         <Button asChild size="xs" variant="outline">
-          <Link href={getOauthAppSettingsRoute(data.account, row.original)}>
+          <Link href={getOauthAppSettingsRoute(data!.account!, row.original)}>
             <FormattedMessage id="Settings" defaultMessage="Settings" />
           </Link>
         </Button>
@@ -117,7 +129,7 @@ const OAuthApplicationsList = ({ account, onApplicationCreated, offset = 0 }) =>
         </Button>
         {showCreateApplicationModal && (
           <CreateOauthApplicationModal
-            account={data.account}
+            account={data!.account!}
             onClose={() => setShowCreateApplicationModal(false)}
             onSuccess={onApplicationCreated}
           />
@@ -136,17 +148,17 @@ const OAuthApplicationsList = ({ account, onApplicationCreated, offset = 0 }) =>
         <DataTable
           loading={loading}
           nbPlaceholders={3}
-          data={applications?.nodes}
+          data={applications?.nodes as OAuthApplicationRow[] | undefined} // The API doesn't return null applications
           columns={columns}
           hideHeader
           mobileTableView
           getRowDataCy={() => 'oauth-app'}
         />
       )}
-      {applications?.totalCount > variables.limit && (
+      {(applications?.totalCount as number) > variables.limit && (
         <div className="flex justify-center">
           <Pagination
-            total={applications.totalCount}
+            total={applications!.totalCount!}
             limit={variables.limit}
             offset={variables.offset}
             ignoredQueryParams={['slug', 'section']}

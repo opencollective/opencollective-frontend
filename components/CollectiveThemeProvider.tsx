@@ -22,7 +22,7 @@ type CollectiveThemeProviderProps = {
 };
 
 type CollectiveThemeProviderState = {
-  newPrimaryColor: string;
+  newPrimaryColor: string | null;
 };
 
 /**
@@ -33,12 +33,12 @@ export default class CollectiveThemeProvider extends React.PureComponent<
   CollectiveThemeProviderProps,
   CollectiveThemeProviderState
 > {
-  state = { newPrimaryColor: null };
+  state: CollectiveThemeProviderState = { newPrimaryColor: null };
 
   /**
    * Ensures that the contrast is at least 7/1, as recommended by the [W3c](https://webaim.org/articles/contrast)
    */
-  adjustColorContrast = color => {
+  adjustColorContrast = (color: string) => {
     const contrast = getContrast(color, '#fff');
     if (contrast >= 7) {
       return color;
@@ -61,7 +61,8 @@ export default class CollectiveThemeProvider extends React.PureComponent<
       // Allow a deviation to up to 20% of the default luminance. Don't apply this to really
       // dark colors (luminance < 0.05)
       const luminanceAdjustment = luminance < 0.05 ? -0.1 : luminance / 5;
-      const adjustLuminance = value => setLightness(clamp(value + luminanceAdjustment, 0, 0.97), adjustedPrimary);
+      const adjustLuminance = (value: number) =>
+        setLightness(clamp(value + luminanceAdjustment, 0, 0.97), adjustedPrimary);
       return {
         900: adjustLuminance(0.1),
         800: adjustLuminance(0.2),

@@ -110,7 +110,7 @@ export const isPaymentMethodDisabled = (pm: PaymentMethodInfo, totalAmount: numb
 };
 
 /** Returns payment method's subtitles */
-export const getPaymentMethodMetadata = (pm: PaymentMethodInfo, totalAmount: number | undefined = undefined) => {
+export const getPaymentMethodMetadata = (pm: PaymentMethodInfo, totalAmount: number | null | undefined = undefined) => {
   // TODO formatCurrency locale
   const balance = getPaymentMethodBalance(pm);
   // Payment methods with a balance have a currency, either their own or the balance's

@@ -8,12 +8,16 @@ import { PREVIEW_FEATURE_KEYS } from '../lib/preview-features';
 
 import { Button } from './ui/Button';
 
-const SearchTrigger = ({ setShowSearchModal }) => {
+const SearchTrigger = ({
+  setShowSearchModal,
+}: {
+  setShowSearchModal: React.Dispatch<React.SetStateAction<boolean>>;
+}) => {
   const { LoggedInUser } = useLoggedInUser();
 
   React.useEffect(() => {
-    const handleKeydown = e => {
-      if (e.key === '/' && e.target.tagName === 'BODY') {
+    const handleKeydown = (e: KeyboardEvent) => {
+      if (e.key === '/' && (e.target as HTMLElement).tagName === 'BODY') {
         e.preventDefault();
         setShowSearchModal(show => !show);
       }

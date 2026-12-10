@@ -44,7 +44,7 @@ const features = [
   {
     id: 'fiscalSponsorshipService',
   },
-];
+] as const;
 
 const messages = defineMessages({
   'becomeAHost.networks': {

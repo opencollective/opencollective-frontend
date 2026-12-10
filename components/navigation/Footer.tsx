@@ -18,7 +18,17 @@ import Link from '../Link';
 
 import { legacyFooterItems, newFooterItems } from './menu-items';
 
-const SocialLink = ({ href, children, ...props }) => (
+const SocialLink = ({
+  href,
+  children,
+  ...props
+}: {
+  href: string;
+  children: React.ReactNode;
+  rel?: string;
+  title?: string;
+  'aria-label'?: string;
+}) => (
   <Link
     href={href}
     className={

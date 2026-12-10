@@ -5,6 +5,7 @@ import { pick } from 'lodash-es';
 import { ChevronRight, SearchIcon } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import type { Comment, SearchCommandQuery, SearchCommandQueryVariables } from '../../lib/graphql/types/v2/graphql';
 import useDebouncedValue from '../../lib/hooks/useDebouncedValue';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import useQueryFilter from '../../lib/hooks/useQueryFilter';
@@ -41,9 +42,9 @@ import { RecentVisits } from './RecentVisits';
 import { SearchCommandGroup } from './SearchCommandGroup';
 import { SearchCommandItem } from './SearchCommandItem';
 import { SearchCommandLegend } from './SearchCommandLegend';
-import type { DashboardPage, SearchHighlights } from './types';
+import type { DashboardPage, SearchEntityNodeMap, SearchHighlights } from './types';
 
-export const SearchCommand = ({ open, setOpen }) => {
+export const SearchCommand = ({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) => {
   const intl = useIntl();
   const { LoggedInUser } = useLoggedInUser();
   const { workspace } = useWorkspace();
@@ -53,14 +54,14 @@ export const SearchCommand = ({ open, setOpen }) => {
   const { account } = React.useContext(DashboardContext);
   const defaultContext = useMemo((): { slug: string; type: 'account' | 'host' } | undefined => {
     return workspace?.isHost
-      ? { slug: workspace.slug, type: 'host' }
+      ? { slug: workspace.slug!, type: 'host' }
       : workspace?.slug && workspace.slug !== 'root-actions'
         ? { slug: workspace.slug, type: 'account' }
         : undefined;
   }, [workspace]);
 
   const [input, setInput] = React.useState('');
-  const queryFilter = useQueryFilter({
+  const queryFilter = useQueryFilter<typeof schema, SearchCommandQueryVariables>({
     schema,
     filters: {},
     toVariables: {
@@ -73,6 +74,7 @@ export const SearchCommand = ({ open, setOpen }) => {
             return { host: { slug: context.slug } };
           }
         }
+        return {};
       },
       entity: val => {
         const defaultForEntity = {
@@ -136,6 +138,7 @@ export const SearchCommand = ({ open, setOpen }) => {
               includeHostApplications: true,
             };
         }
+        return {};
       },
     },
     defaultFilterValues: { workspace: account?.slug, entity: SearchEntity.ALL },
@@ -153,12 +156,13 @@ export const SearchCommand = ({ open, setOpen }) => {
     error,
     fetchMore,
     variables: usedVariables,
-  } = useQuery(searchCommandQuery, {
+  } = useQuery<SearchCommandQuery, SearchCommandQueryVariables>(searchCommandQuery, {
+    // The variables from the filters complete the required ones (limit, include* and, when not skipped, searchTerm)
     variables: {
       ...getSearchVariables(queryFilter.variables),
       imageHeight: 72,
       __infiniteScroll: true,
-    },
+    } as SearchCommandQueryVariables,
     notifyOnNetworkStatusChange: true,
     // Each entity can fail on its own (e.g. a search too broad for PostgreSQL): keep the results of the others
     errorPolicy: 'all',
@@ -200,13 +204,13 @@ export const SearchCommand = ({ open, setOpen }) => {
   );
 
   const handleSelectWorkspace = useCallback(() => {
-    queryFilter.setFilter('workspace', defaultContext.slug);
+    queryFilter.setFilter('workspace', defaultContext!.slug);
     setInput('');
   }, [queryFilter, defaultContext, setInput]);
 
   const handleSearchInWorkspace = useCallback(() => {
     queryFilter.resetFilters(
-      { searchTerm: input, workspace: defaultContext.slug },
+      { searchTerm: input, workspace: defaultContext!.slug },
       getDashboardRoute(workspace, ALL_SECTIONS.SEARCH),
     );
     setOpen(false);
@@ -219,7 +223,7 @@ export const SearchCommand = ({ open, setOpen }) => {
 
   const isLoading = loading || isDebouncing;
   const hasSearchTerm = !!input;
-  const dataMatchesCurrentSearch = data?.search?.results && input === usedVariables.searchTerm;
+  const dataMatchesCurrentSearch = data?.search?.results && input === usedVariables!.searchTerm;
   const hasData = hasSearchTerm && dataMatchesCurrentSearch;
   const isInitialLoading = isLoading && !hasData && hasSearchTerm;
 
@@ -265,7 +269,7 @@ export const SearchCommand = ({ open, setOpen }) => {
 
     return flattenedMenuItems
       .filter(menuItem =>
-        (menuItem.group ? `${menuItem.group} ${menuItem.label}` : menuItem.label)
+        (menuItem.group ? `${menuItem.group} ${menuItem.label}` : menuItem.label)!
           .toString()
           .toLowerCase()
           .includes(input.toLowerCase()),
@@ -295,23 +299,31 @@ export const SearchCommand = ({ open, setOpen }) => {
     }
 
     const results = data?.search.results;
+    type SearchGroupNode = SearchEntityNodeMap[keyof SearchEntityNodeMap];
     type ResultNode<E extends SearchResultEntity> = NonNullable<
-      (typeof results)[(typeof SEARCH_ENTITY_RESULT_FIELDS)[E]]
-    >['collection']['nodes'][number];
+      NonNullable<
+        NonNullable<NonNullable<typeof results>[(typeof SEARCH_ENTITY_RESULT_FIELDS)[E]]>['collection']['nodes']
+      >[number]
+    >;
     const getGroup = <E extends SearchResultEntity>(
       entity: E,
       renderNode: (node: ResultNode<E>, highlights: SearchHighlights) => React.ReactNode,
       filterNodes?: (nodes: ResultNode<E>[]) => ResultNode<E>[],
     ) => {
       const result = results?.[SEARCH_ENTITY_RESULT_FIELDS[entity]];
-      const nodes = sortNodesByScore<ResultNode<E>>(result?.collection.nodes, result?.scores);
+      // The type of the nodes can't be resolved through the generic `E`: they all have an optional `id`
+      const nodes = sortNodesByScore<ResultNode<E> & { id?: string }>(
+        result?.collection.nodes as (ResultNode<E> & { id?: string })[] | undefined,
+        result?.scores,
+      );
       return {
         entity,
         totalCount: result?.collection.totalCount,
         isTotalCountCapped: result?.totalCountIsCapped,
         nodes: filterNodes && nodes ? filterNodes(nodes) : nodes,
         maxScore: result?.maxScore || 0,
-        renderNode: (node: ResultNode<E>) => renderNode(node, result?.highlights?.[node.id]),
+        // A group only receives the nodes of its own entity, which the union of all the groups can't express
+        renderNode: (node: SearchGroupNode) => renderNode(node as ResultNode<E>, result?.highlights?.[node.id!]),
       };
     };
 
@@ -333,7 +345,7 @@ export const SearchCommand = ({ open, setOpen }) => {
       getGroup(
         SearchEntity.COMMENTS,
         (comment, highlights) => <CommentResult comment={comment} highlights={highlights} />,
-        nodes => nodes.filter(comment => getCommentUrl(comment, LoggedInUser)),
+        nodes => nodes.filter(comment => getCommentUrl(comment as Comment, LoggedInUser!)),
       ),
     ];
 
@@ -347,11 +359,11 @@ export const SearchCommand = ({ open, setOpen }) => {
   // The search doesn't serve results beyond a maximum offset
   const { maxOffset } = SEARCH_LIMITS;
   const infiniteScrollCollection = isInfiniteScrollEnabled
-    ? data?.search?.results?.[SEARCH_ENTITY_RESULT_FIELDS[queryFilter.values.entity]]?.collection
+    ? data?.search?.results?.[SEARCH_ENTITY_RESULT_FIELDS[queryFilter.values.entity as SearchResultEntity]]?.collection
     : null;
   const hasReachedMaxOffset =
     (infiniteScrollCollection?.nodes?.length || 0) > maxOffset &&
-    infiniteScrollCollection.totalCount > infiniteScrollCollection.nodes.length;
+    infiniteScrollCollection!.totalCount! > infiniteScrollCollection!.nodes!.length;
 
   // Handle infinite scroll
   const handleScroll = useCallback(
@@ -370,8 +382,10 @@ export const SearchCommand = ({ open, setOpen }) => {
           return;
         }
 
-        const collection = results[SEARCH_ENTITY_RESULT_FIELDS[queryFilter.values.entity]]?.collection;
-        const currentOffset = collection?.nodes.length || 0;
+        // Infinite scroll is only enabled for a single entity, i.e. not for "ALL"
+        const collection =
+          results[SEARCH_ENTITY_RESULT_FIELDS[queryFilter.values.entity as SearchResultEntity]]?.collection;
+        const currentOffset = collection?.nodes!.length || 0;
         const totalCount = collection?.totalCount || 0;
         const shouldLoadMore = currentOffset < totalCount && (maxOffset === undefined || currentOffset <= maxOffset);
 
@@ -522,7 +536,7 @@ export const SearchCommand = ({ open, setOpen }) => {
               <SearchCommandGroup
                 key={group.entity}
                 entity={group.entity}
-                totalCount={group.totalCount}
+                totalCount={group.totalCount ?? undefined}
                 isTotalCountCapped={group.isTotalCountCapped}
                 input={debouncedInput}
                 queryFilter={queryFilter}

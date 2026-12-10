@@ -9,7 +9,15 @@ import Image from './Image';
 import StyledButton from './StyledButton';
 import { Span } from './Text';
 
-export const InviteCollectiveDropdownOption = ({ onClick, isSearching, expenseType }) => (
+export const InviteCollectiveDropdownOption = ({
+  onClick,
+  isSearching,
+  expenseType,
+}: {
+  onClick?: React.ComponentProps<typeof StyledButton>['onClick'];
+  isSearching?: boolean;
+  expenseType?: string;
+}) => (
   <Flex flexDirection="column">
     {isSearching && (
       <Flex mb="16px">

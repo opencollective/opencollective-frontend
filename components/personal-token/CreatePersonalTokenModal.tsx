@@ -7,6 +7,12 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { stripTime } from '../../lib/date-utils';
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  CreatePersonalTokenMutation,
+  CreatePersonalTokenMutationVariables,
+  OAuthScope,
+  PersonalTokensQuery,
+} from '../../lib/graphql/types/v2/graphql';
 
 import { Flex } from '../Grid';
 import { getI18nLink } from '../I18nFormatters';
@@ -37,21 +43,40 @@ const LABEL_STYLES = { fontWeight: 700, fontSize: '14px', lineHeight: '17px' };
 
 const INITIAL_VALUES = {
   name: '',
-  scope: [],
+  scope: [] as Array<{ value: OAuthScope; label: string }>,
   expiresAt: '',
   preAuthorize2FA: false,
 };
 
-const CreatePersonalTokenModal = ({ account, onSuccess, onClose, disabled, ...props }) => {
+type CreatePersonalTokenModalProps = Omit<React.ComponentProps<typeof StyledModal>, 'onClose'> & {
+  account: NonNullable<PersonalTokensQuery['individual']>;
+  onSuccess: (
+    personalToken: CreatePersonalTokenMutation['createPersonalToken'],
+    account: NonNullable<PersonalTokensQuery['individual']>,
+  ) => unknown;
+  onClose: () => void;
+  disabled?: boolean;
+};
+
+const CreatePersonalTokenModal = ({
+  account,
+  onSuccess,
+  onClose,
+  disabled,
+  ...props
+}: CreatePersonalTokenModalProps) => {
   const intl = useIntl();
   const { toast } = useToast();
   const [isWaitingForOnSuccess, setIsWaitingForOnSuccess] = React.useState(false);
-  const [createPersonalToken] = useMutation(createPersonalTokenMutation, {
-    update: cache => {
-      const accountCacheId = cache.identify(account);
-      cache.modify({ id: accountCacheId, fields: { personalTokens: (_, { DELETE }) => DELETE } });
+  const [createPersonalToken] = useMutation<CreatePersonalTokenMutation, CreatePersonalTokenMutationVariables>(
+    createPersonalTokenMutation,
+    {
+      update: cache => {
+        const accountCacheId = cache.identify(account);
+        cache.modify({ id: accountCacheId, fields: { personalTokens: (_, { DELETE }) => DELETE } });
+      },
     },
-  });
+  );
 
   return (
     <StyledModal onClose={onClose} data-cy="create-personal-token-modal" {...props}>
@@ -74,11 +99,11 @@ const CreatePersonalTokenModal = ({ account, onSuccess, onClose, disabled, ...pr
               variant: 'success',
               message: intl.formatMessage(
                 { defaultMessage: 'Personal token "{name}" created', id: 'aIdo8o' },
-                { name: result.data.createPersonalToken.name },
+                { name: result.data!.createPersonalToken.name },
               ),
             });
             setIsWaitingForOnSuccess(true);
-            await onSuccess(result.data.createPersonalToken, account);
+            await onSuccess(result.data!.createPersonalToken, account);
           } catch (e) {
             toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
           } finally {
@@ -180,7 +205,7 @@ const CreatePersonalTokenModal = ({ account, onSuccess, onClose, disabled, ...pr
                 })}
               >
                 {({ field }) => {
-                  return <StyledInput {...field} type="date" min={stripTime(new Date())} />;
+                  return <StyledInput {...field} type="date" min={stripTime(new Date())!} />;
                 }}
               </StyledInputFormikField>
             </ModalBody>

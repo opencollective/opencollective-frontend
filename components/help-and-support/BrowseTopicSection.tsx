@@ -55,7 +55,7 @@ const topics = [
     id: 'security',
     link: 'https://documentation.opencollective.com/getting-started/security-for-accounts',
   },
-];
+] as const;
 
 const messages = defineMessages({
   collectiveProfiles: {

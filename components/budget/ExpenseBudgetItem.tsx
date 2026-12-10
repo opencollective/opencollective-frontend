@@ -9,7 +9,7 @@ import { space } from 'styled-system';
 
 import expenseTypes from '../../lib/constants/expenseTypes';
 import { getFilesFromExpense } from '../../lib/expenses';
-import type { Amount, CommentCollection, Expense, Host } from '../../lib/graphql/types/v2/graphql';
+import type { Account, Amount, CommentCollection, Expense, Host } from '../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { PREVIEW_FEATURE_KEYS } from '../../lib/preview-features';
@@ -101,6 +101,9 @@ const ExpenseContainer = styled.div<{ useDrawer?: boolean; selected?: boolean } 
     `}
 `;
 
+/** The accounts are typed as the full Account, the callers' queries select the AccountHoverCardFields fields */
+type HoverCardAccount = React.ComponentProps<typeof AccountHoverCard>['account'];
+
 type BudgetItemExpense = Expense & {
   /** Alias of `comments` that only holds the most recent one */
   lastComment?: CommentCollection;
@@ -182,7 +185,7 @@ const ExpenseBudgetItem = ({
               <LoadingPlaceholder width={40} height={40} />
             ) : (
               <AccountHoverCard
-                account={featuredProfile}
+                account={featuredProfile as HoverCardAccount}
                 includeAdminMembership={{
                   accountSlug: expense.account?.slug,
                   hostSlug: host?.slug,
@@ -191,9 +194,9 @@ const ExpenseBudgetItem = ({
                   <span>
                     <AvatarWithLink
                       size={40}
-                      account={featuredProfile}
+                      account={featuredProfile!}
                       secondaryAccount={
-                        featuredProfile.id === expense.createdByAccount.id ? null : expense.createdByAccount
+                        featuredProfile!.id === expense.createdByAccount!.id ? null : expense.createdByAccount
                       }
                     />
                   </span>
@@ -260,14 +263,14 @@ const ExpenseBudgetItem = ({
                 </TooltipTrigger>
               </Tooltip>
 
-              {shouldDisplayExpenseCategoryPill(LoggedInUser, expense, expense.account, host) && (
+              {shouldDisplayExpenseCategoryPill(LoggedInUser, expense, expense.account, host!) && (
                 <div className="flex items-center gap-1">
                   <span className="text-sm font-normal text-neutral-700">
                     <FormattedMessage id="expense.accountingCategory" defaultMessage="Category" />
                   </span>
                   <ExpenseAccountingCategoryPill
                     expense={expense}
-                    host={host}
+                    host={host!}
                     account={expense.account}
                     canEdit={
                       isFeatureEnabled(host, 'CHART_OF_ACCOUNTS') &&
@@ -283,7 +286,7 @@ const ExpenseBudgetItem = ({
               <div className="mt-1 text-xs text-slate-700">
                 {isAdminView ? (
                   <AccountHoverCard
-                    account={expense.account}
+                    account={expense.account as HoverCardAccount}
                     trigger={
                       <span>
                         <LinkCollective noTitle className="text-primary hover:underline" collective={expense.account} />
@@ -297,7 +300,7 @@ const ExpenseBudgetItem = ({
                     values={{
                       payee: (
                         <AccountHoverCard
-                          account={expense.payee}
+                          account={expense.payee as HoverCardAccount}
                           includeAdminMembership={{
                             accountSlug: expense.account?.slug,
                             hostSlug: host?.slug,
@@ -315,7 +318,7 @@ const ExpenseBudgetItem = ({
                       ),
                       account: (
                         <AccountHoverCard
-                          account={expense.account}
+                          account={expense.account as HoverCardAccount}
                           trigger={
                             <span>
                               <LinkCollective
@@ -385,7 +388,7 @@ const ExpenseBudgetItem = ({
                 </div>
                 {isMultiCurrency && (
                   <div className="my-1 text-sm text-muted-foreground">
-                    <AmountWithExchangeRateInfo amount={expense.amountInAccountCurrency} />
+                    <AmountWithExchangeRateInfo amount={expense.amountInAccountCurrency!} />
                   </div>
                 )}
               </React.Fragment>
@@ -479,8 +482,8 @@ const ExpenseBudgetItem = ({
                       buttonSize="tiny"
                       onClick={
                         useDrawer
-                          ? e => expandExpense(e, invoiceFile.url)
-                          : () => setShowFilesViewerModal([invoiceFile])
+                          ? e => expandExpense!(e, invoiceFile.url)
+                          : () => setShowFilesViewerModal([{ ...invoiceFile, name: invoiceFile.name ?? undefined }])
                       }
                       px={2}
                       ml={-2}
@@ -513,7 +516,7 @@ const ExpenseBudgetItem = ({
                       buttonSize="tiny"
                       onClick={
                         useDrawer
-                          ? e => expandExpense(e, attachedFiles[0].url)
+                          ? e => expandExpense!(e, attachedFiles[0].url)
                           : () => setShowFilesViewerModal(attachedFiles)
                       }
                       px={2}
@@ -543,10 +546,10 @@ const ExpenseBudgetItem = ({
                       collective={lastComment.fromAccount}
                       className="flex items-center gap-2 font-medium text-slate-700 hover:text-slate-700 hover:underline"
                       withHoverCard
-                      hoverCardProps={{ includeAdminMembership: { accountSlug: lastComment.fromAccount.slug } }}
+                      hoverCardProps={{ includeAdminMembership: { accountSlug: lastComment.fromAccount!.slug } }}
                     >
                       <Avatar collective={lastComment.fromAccount} radius={24} />{' '}
-                      {truncate(lastComment.fromAccount.name, { length: 40 })}
+                      {truncate(lastComment.fromAccount!.name ?? undefined, { length: 40 })}
                     </LinkCollective>
                   </div>
                 </div>
@@ -558,7 +561,7 @@ const ExpenseBudgetItem = ({
                   </DetailColumnHeader>
                   <div className="text-[11px]">
                     <StackedAvatars
-                      accounts={approvedBy}
+                      accounts={approvedBy as Account[]}
                       imageSize={24}
                       withHoverCard={{ includeAdminMembership: true }}
                     />
@@ -578,7 +581,7 @@ const ExpenseBudgetItem = ({
             className="flex w-full flex-col items-stretch gap-2 self-end sm:float-right sm:w-auto sm:flex-row sm:items-end sm:justify-end"
           >
             <ProcessExpenseButtons
-              host={host}
+              host={host!}
               isViewingExpenseInHostContext={isViewingExpenseInHostContext}
               collective={expense.account}
               expense={expense}
@@ -598,7 +601,7 @@ const ExpenseBudgetItem = ({
               defaultMessage: 'Expense #{expenseId} attachment',
               id: 'At2m8o',
             },
-            { expenseId: expense.legacyId },
+            { expenseId: expense!.legacyId },
           )}
           onClose={() => setShowFilesViewerModal(null)}
         />

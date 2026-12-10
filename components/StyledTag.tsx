@@ -169,7 +169,7 @@ const CloseButton = styled.button.attrs<{
 `;
 
 export type StyledTagProps = React.ComponentProps<typeof StyledTagBase> & {
-  closeButtonProps?: React.ComponentProps<typeof CloseButton> | boolean;
+  closeButtonProps?: React.ComponentProps<typeof CloseButton> | boolean | null;
   /** If defined, a close button will be displayed on the tag */
   onClose?: (...args: unknown[]) => unknown;
   backgroundColor?: string;

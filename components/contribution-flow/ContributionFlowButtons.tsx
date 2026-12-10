@@ -25,8 +25,8 @@ type ContributionFlowButtonsProps = {
   goNext?: () => Promise<unknown>;
   goBack?: (() => unknown) | null;
   step: { name: string };
-  prevStep?: { name: string };
-  nextStep?: { name: string };
+  prevStep?: { name: string } | null;
+  nextStep?: { name: string } | null;
   isValidating?: boolean;
   paypalButtonProps?: Record<string, unknown> | null;
   currency?: string;
@@ -63,7 +63,7 @@ class ContributionFlowButtons extends React.Component<ContributionFlowButtonsPro
     }
   };
 
-  getStepLabel(step: { name: string } | undefined) {
+  getStepLabel(step: { name: string } | null | undefined) {
     // Only called without a step when there is no previous step, in which case the button is hidden
     switch (step!.name) {
       case STEPS.PROFILE:

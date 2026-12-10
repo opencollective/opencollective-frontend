@@ -10,8 +10,8 @@ import Header from './Header';
 import { withUser } from './UserProvider';
 
 type LoggedInUserInfo = {
-  loadingLoggedInUser: boolean;
-  LoggedInUser: typeof LoggedInUser;
+  loadingLoggedInUser?: boolean;
+  LoggedInUser?: typeof LoggedInUser;
 };
 
 interface PageProps {

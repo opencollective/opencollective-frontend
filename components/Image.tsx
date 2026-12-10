@@ -3,7 +3,7 @@ import type { ImageProps } from 'next/image';
 import NextImage from 'next/image';
 
 // Default to no custom loader, will use Squoosh in dev
-let loader;
+let loader: ImageProps['loader'];
 
 // Overrides default loader from https://github.com/vercel/next.js/blob/218c6114c9f5ed5c6d65840037673c841f44536b/packages/next/client/image.tsx#L591
 // to load images from a custom domain if provided

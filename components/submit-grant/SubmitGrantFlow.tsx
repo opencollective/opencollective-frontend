@@ -1,6 +1,6 @@
 import React from 'react';
 import type { FetchResult } from '@apollo/client';
-import type { FormikContextType } from 'formik';
+import type { FieldProps, FormikContextType } from 'formik';
 import { Field, FormikProvider, useFormikContext } from 'formik';
 import { isEmpty, pick } from 'lodash-es';
 import { X } from 'lucide-react';
@@ -89,7 +89,7 @@ type SubmitGrantDialogProps = {
 function SubmitGrantDialog(props: SubmitGrantDialogProps) {
   const router = useRouter();
   const { LoggedInUser } = useLoggedInUser();
-  const [submittedGrantId, setSubmittedGrantId] = React.useState(null);
+  const [submittedGrantId, setSubmittedGrantId] = React.useState<number | null>(null);
 
   const onViewAllGrantRequestsClick = React.useCallback(() => {
     if (LoggedInUser) {
@@ -101,7 +101,7 @@ function SubmitGrantDialog(props: SubmitGrantDialogProps) {
 
   const { onGrantSubmitted: onGrantSubmittedCallback } = props;
   const onGrantSubmitted = React.useCallback(
-    grantId => {
+    (grantId: number) => {
       setSubmittedGrantId(grantId);
       onGrantSubmittedCallback?.(grantId);
     },
@@ -240,7 +240,7 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
   });
 
   const onError = React.useCallback(
-    err => {
+    (err: unknown) => {
       toast({ variant: 'error', message: i18nGraphqlException(intl, err) });
     },
     [intl, toast],
@@ -253,7 +253,7 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
         title: <FormattedMessage defaultMessage="Grant Request submitted" id="m/bWLw" />,
       });
 
-      props.onGrantSubmitted(result.data.expense.legacyId);
+      props.onGrantSubmitted(result.data!.expense.legacyId);
     },
     [props, toast],
   );
@@ -347,7 +347,9 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
   );
 
   const { setActiveStep } = steps;
-  const onVisibleSectionChange = React.useCallback(v => setActiveStep(v as Step), [setActiveStep]);
+  // The active step is always one of the headers
+  const activeHeader = steps.activeHeader!;
+  const onVisibleSectionChange = React.useCallback((v: string) => setActiveStep(v as Step), [setActiveStep]);
 
   const { setFieldTouched, validateForm, handleSubmit } = expenseForm;
 
@@ -365,7 +367,7 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
 
   const onNextStepClick = React.useCallback(async () => {
     const errors = await validateForm();
-    const stepErrors = pick(errors, steps.activeHeader.formValues);
+    const stepErrors = pick(errors, activeHeader.formValues);
     if (!isEmpty(stepErrors)) {
       // `objectKeys` (lib/utils) returns nested leaf paths such as `expenseItems.0.description`, so this marks each
       // nested field with an error as touched, not only the top-level keys.
@@ -387,7 +389,7 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
     handleSubmit();
   }, [
     validateForm,
-    steps.activeHeader.formValues,
+    activeHeader.formValues,
     steps.activeHeaderName,
     nextClickCount,
     handleSubmit,
@@ -412,24 +414,24 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
         <form className="flex w-full flex-col sm:max-w-3xl" onSubmit={e => e.preventDefault()}>
           <div className="grow basis-1 sm:px-0">
             <div className="px-4 pb-4">
-              <FormContainer activeHeader={steps.activeHeaderName} onVisibleSectionChange={onVisibleSectionChange} />
+              <FormContainer activeHeader={steps.activeHeaderName!} onVisibleSectionChange={onVisibleSectionChange} />
             </div>
             <div className="sticky bottom-0 z-20 sm:bg-[#F8FAFC]">
               <div className="flex justify-between px-4 py-4">
-                {steps.activeHeader.previousButtonMessage ? (
+                {activeHeader.previousButtonMessage ? (
                   <Button variant="outline" onClick={onBackStepClick} disabled={expenseForm.isSubmitting}>
-                    {steps.activeHeader.previousButtonMessage}
+                    {activeHeader.previousButtonMessage}
                   </Button>
                 ) : (
                   <div />
                 )}
-                {steps.activeHeader.nextButtonMessage && (
+                {activeHeader.nextButtonMessage && (
                   <Button
                     onClick={onNextStepClick}
                     disabled={expenseForm.initialLoading || expenseForm.isLoadingOptions}
                     loading={expenseForm.isSubmitting}
                   >
-                    {steps.activeHeader.nextButtonMessage}
+                    {activeHeader.nextButtonMessage}
                   </Button>
                 )}
               </div>
@@ -452,7 +454,7 @@ function FormContainer(props: FormContainerProps) {
 
   const { onVisibleSectionChange } = props;
   const onInViewChange = React.useCallback(
-    (visible, entry) => {
+    (visible: boolean, entry: IntersectionObserverEntry) => {
       if (visible) {
         onVisibleSectionChange(entry.target.id);
       }
@@ -538,7 +540,7 @@ function FormContainer(props: FormContainerProps) {
                 <FormattedMessage defaultMessage="Grant title" id="Grant.Title" />
               </Label>
               <Field name="title">
-                {({ field }) => (
+                {({ field }: FieldProps) => (
                   <Input
                     {...field}
                     id="grant-title"

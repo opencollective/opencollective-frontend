@@ -18,6 +18,10 @@ import { useRouter } from 'next/router';
 import { useIntl } from 'react-intl';
 
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  MemberInvitationsCountQuery,
+  MemberInvitationsCountQueryVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import type { UserContextProps } from '../../lib/hooks/useLoggedInUser';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { useWindowResize, VIEWPORTS } from '../../lib/hooks/useWindowResize';
@@ -96,7 +100,7 @@ const MenuItem = ({
   }
 
   return (
-    <Link href={href} className={classes} {...props}>
+    <Link href={href!} className={classes} {...props}>
       {content}
     </Link>
   );
@@ -116,16 +120,19 @@ const ProfileMenu = ({
   const { LoggedInUser, logout } = useLoggedInUser();
   const [isMenuOpen, setMenuOpen] = React.useState(false);
   const [showPreviewFeaturesModal, setShowPreviewFeaturesModal] = React.useState(false);
-  const hasAvailablePreviewFeatures = LoggedInUser?.getAvailablePreviewFeatures()?.length > 0;
+  const hasAvailablePreviewFeatures = (LoggedInUser?.getAvailablePreviewFeatures()?.length ?? 0) > 0;
   const { viewport } = useWindowResize();
   const isMobile = viewport === VIEWPORTS.XSMALL;
-  const { data } = useQuery(memberInvitationsCountQuery, {
-    variables: { memberAccount: { slug: LoggedInUser?.collective?.slug } },
-    skip: !LoggedInUser,
+  const { data } = useQuery<MemberInvitationsCountQuery, MemberInvitationsCountQueryVariables>(
+    memberInvitationsCountQuery,
+    {
+      variables: { memberAccount: { slug: LoggedInUser?.collective?.slug } },
+      skip: !LoggedInUser,
 
-    // We ignore errors here because the logout action can trigger refetch before LoggedInUser is set to null and we don't really care if this query fails
-    errorPolicy: 'ignore',
-  });
+      // We ignore errors here because the logout action can trigger refetch before LoggedInUser is set to null and we don't really care if this query fails
+      errorPolicy: 'ignore',
+    },
+  );
 
   React.useEffect(() => {
     const handler = () => setMenuOpen(false);
@@ -139,7 +146,7 @@ const ProfileMenu = ({
     return <SignupLogin whitelabel={whitelabel} />;
   }
 
-  const pendingInvitations = data?.memberInvitations?.length > 0 ? data?.memberInvitations?.length : null;
+  const pendingInvitations = (data?.memberInvitations?.length ?? 0) > 0 ? data?.memberInvitations?.length : null;
   const menuLinks = whitelabel?.links?.filter(link => !!link.icon);
 
   const content = (
@@ -223,10 +230,12 @@ const ProfileMenu = ({
                 <Separator className="my-1" />
               </React.Fragment>
             ) : (
-              menuLinks?.length > 0 && (
+              menuLinks &&
+              menuLinks.length > 0 && (
                 <React.Fragment>
+                  {/* Links without an icon are filtered out above */}
                   {menuLinks.map(({ label, href, icon }) => (
-                    <MenuItem key={href} Icon={icon} href={href} label={label} external />
+                    <MenuItem key={href} Icon={icon!} href={href} label={label} external />
                   ))}
                   <Separator className="my-1" />
                 </React.Fragment>

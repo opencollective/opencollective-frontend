@@ -116,7 +116,8 @@ function getPeriodDates(value: PeriodCompareFilterValueType): {
   }
 
   // Adjust dateFrom to closest period start
-  dateFrom = getClosestPeriodStart(dateFrom, TimeUnit.DAY);
+  // Every non-ALL_TIME period sets `dateFrom`, either from its type or from `gte`
+  dateFrom = getClosestPeriodStart(dateFrom!, TimeUnit.DAY);
 
   return { dateFrom, dateTo };
 }

@@ -142,16 +142,17 @@ const CSVPreview = ({ url, renderFallback }: CSVPreviewProps) => {
     return () => abortController.abort();
   }, [url]);
 
+  const { data } = state;
   const numericColumns = React.useMemo(() => {
-    if (!state.data) {
+    if (!data) {
       return [];
     }
 
-    return state.data.headers.map((_, columnIdx) => {
-      const values = state.data.rows.map(row => row[columnIdx]).filter(Boolean);
+    return data.headers.map((_, columnIdx) => {
+      const values = data.rows.map(row => row[columnIdx]).filter(Boolean);
       return values.length > 0 && values.every(value => NUMERIC_CELL_REGEX.test(value));
     });
-  }, [state.data]);
+  }, [data]);
 
   if (state.loading) {
     return <Loading />;

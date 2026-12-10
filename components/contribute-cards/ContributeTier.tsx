@@ -77,7 +77,7 @@ type Interval = (typeof INTERVALS)[keyof typeof INTERVALS];
 
 type CardCollective = NonNullable<Parameters<typeof getCollectivePageRoute>[0]> & {
   currency?: string;
-  isActive?: boolean;
+  isActive?: boolean | null;
   endsAt?: string;
   host?: unknown;
 };

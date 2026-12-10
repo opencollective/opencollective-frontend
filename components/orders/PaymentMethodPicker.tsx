@@ -216,13 +216,13 @@ type StripeSetupPaymentMethodOptionProps = {
   host: Pick<Host, 'slug'>;
   account: Pick<Account, 'slug' | 'name'>;
   currency: string;
-  amount: number;
+  amount?: number | null;
   onError?: (err: Error | null) => void;
 };
 
 function StripeSetupPaymentMethodOption(props: StripeSetupPaymentMethodOptionProps) {
-  const elementContainer = React.useRef<HTMLDivElement>(undefined);
-  const inputRef = React.useRef<HTMLInputElement>(undefined);
+  const elementContainer = React.useRef<HTMLDivElement>(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
   const intl = useIntl();
   const [paymentMethodType, setPaymentMethodType] = React.useState<string>();
   const { LoggedInUser } = useLoggedInUser();
@@ -273,7 +273,8 @@ function StripeSetupPaymentMethodOption(props: StripeSetupPaymentMethodOptionPro
     paymentElement?.update({
       defaultValues: {
         billingDetails: {
-          name: props.account?.name,
+          // Accounts always have a name
+          name: props.account?.name as string | undefined,
           email: LoggedInUser?.email,
         },
       },
@@ -301,7 +302,8 @@ function StripeSetupPaymentMethodOption(props: StripeSetupPaymentMethodOptionPro
         elements,
         paymentElement,
         stripe,
-        setupIntent,
+        // The payment element only exists once the setup intent is loaded
+        setupIntent: setupIntent!,
       });
     }
 

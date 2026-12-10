@@ -130,7 +130,7 @@ export function Agreements({ account, hostSlug }: AgreementsProps) {
 
       <AgreementDrawer
         open={drawerOpen}
-        agreement={agreementInDrawer}
+        agreement={agreementInDrawer ?? undefined}
         canEdit={canEdit}
         // The drawer is only opened from the loaded list
         hostLegacyId={data?.host?.legacyId as number}

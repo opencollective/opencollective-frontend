@@ -144,7 +144,7 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
   const payeeHostIsTrusted = props.payee && 'host' in props.payee && props.payee.host?.isTrustedHost;
 
   if (isVendor && !props.isHostAdmin) {
-    if (!props.payee || props.payee?.['hasPayoutMethod']) {
+    if (!props.payee || ('hasPayoutMethod' in props.payee && props.payee.hasPayoutMethod)) {
       return (
         <MessageBox type="info">
           <FormattedMessage defaultMessage="The vendor payout method is managed by the host." id="KnF5xM" />
@@ -168,14 +168,17 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
   return (
     <div>
       {/* The API only pays a vendor with a saved payout method: host admins must save it before submitting */}
-      {isVendor && props.payee && props.payee.slug === props.payeeSlug && !props.payee['hasPayoutMethod'] && (
-        <MessageBox type="warning" mb={3} fontSize="12px">
-          <FormattedMessage
-            defaultMessage="This vendor doesn't have a saved payout method. Add one below and save it before submitting."
-            id="cAq31L"
-          />
-        </MessageBox>
-      )}
+      {isVendor &&
+        props.payee &&
+        props.payee.slug === props.payeeSlug &&
+        !('hasPayoutMethod' in props.payee && props.payee.hasPayoutMethod) && (
+          <MessageBox type="warning" mb={3} fontSize="12px">
+            <FormattedMessage
+              defaultMessage="This vendor doesn't have a saved payout method. Add one below and save it before submitting."
+              id="cAq31L"
+            />
+          </MessageBox>
+        )}
 
       {/* Cross-host scenario messages */}
       {payeeIsCollectiveFamilyType && !payeeIsSameHost && (
@@ -282,7 +285,7 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
           )}
 
           {!(isLoading || isLoadingPayee) &&
-            props.newPayoutMethodTypes?.length > 0 &&
+            (props.newPayoutMethodTypes?.length ?? 0) > 0 &&
             !(isVendor && payoutMethods.length > 0) &&
             (!payeeIsCollectiveFamilyType ||
               // Cross-host: let an admin of the recipient host add a new payout method on the host
@@ -317,7 +320,15 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
   );
 }, getFormProps);
 
-function generatePayoutMethodName(intl: IntlShape, type: PayoutMethodType, data) {
+type PayoutMethodNameData = {
+  content?: string;
+  email?: string;
+  accountHolderName?: string;
+  currency?: string;
+  details?: Record<string, string | undefined>;
+};
+
+function generatePayoutMethodName(intl: IntlShape, type: PayoutMethodType, data: PayoutMethodNameData) {
   switch (type) {
     case PayoutMethodType.PAYPAL:
       return data.email;
@@ -449,7 +460,7 @@ export const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMeth
 
   const newPayoutMethodComboOptions = React.useMemo(
     () =>
-      props.newPayoutMethodTypes.map(m => ({
+      props.newPayoutMethodTypes!.map(m => ({
         value: m,
         label: i18nPayoutMethodType(intl, m),
       })),
@@ -457,7 +468,7 @@ export const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMeth
   );
 
   const onPayoutMethodTypeChange = React.useCallback(
-    value => {
+    (value: string) => {
       setFieldValue('newPayoutMethod.data', {});
       setFieldValue('newPayoutMethod.type', value as PayoutMethodType);
     },
@@ -572,7 +583,7 @@ export const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMeth
           {isNewPaypalConnect ? (
             <PaypalConnectButton
               className="w-full"
-              accountId={payoutMethodAccount.id}
+              accountId={payoutMethodAccount!.id}
               onSuccess={onPaypalConnectSuccess}
               onError={onPaypalConnectError}
               loading={creatingPayoutMethod}
@@ -599,7 +610,7 @@ export const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMeth
 }, getNewPayoutMethodOptionFormProps);
 
 type PayoutMethodRadioGroupItemProps = {
-  payoutMethod: ReturnType<typeof getFormProps>['payoutMethods'][number];
+  payoutMethod: NonNullable<ReturnType<typeof getFormProps>['payoutMethods']>[number];
   payee: ReturnType<typeof getFormProps>['payee'];
   payeeSlug: ReturnType<typeof getFormProps>['payeeSlug'];
   host?: ReturnType<typeof getFormProps>['host'];
@@ -687,7 +698,7 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
   const { showConfirmationModal } = useModal();
 
   const onDeleteClick = React.useCallback(
-    e => {
+    (e: React.SyntheticEvent) => {
       e.stopPropagation();
       e.preventDefault();
       showConfirmationModal({
@@ -738,14 +749,14 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
     [intl, actions, props.payoutMethod, showConfirmationModal, toast],
   );
 
-  const onEditClick = React.useCallback(e => {
+  const onEditClick = React.useCallback((e: React.SyntheticEvent) => {
     e.stopPropagation();
     e.preventDefault();
     setIsEditingPayoutMethod(true);
   }, []);
 
   const onSaveClick = React.useCallback(
-    async values => {
+    async (values: { editingPayoutMethod: Parameters<typeof actions.savePayoutMethod>[0] }) => {
       try {
         setIsLoadingEditPayoutMethod(true);
         const payoutMethodId = await actions.savePayoutMethod(
@@ -849,7 +860,7 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
                   props.isPaypalConnectEnabled &&
                   !values.editingPayoutMethod.isVerified ? (
                     <PaypalConnectButton
-                      accountId={payoutMethodAccount.id}
+                      accountId={payoutMethodAccount!.id}
                       payoutMethodId={values.editingPayoutMethod.id}
                       onSuccess={async ({ payoutMethodId }) => {
                         try {
@@ -918,7 +929,7 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
                 <PayoutMethodDetailsContainer
                   payoutMethod={props.payoutMethod}
                   maxItems={3}
-                  className={props.archived && 'text-gray-500!'}
+                  className={props.archived ? 'text-gray-500!' : undefined}
                   privateMessage={
                     props.account?.policies?.COLLECTIVE_ADMINS_CAN_SEE_PAYOUT_METHODS
                       ? privateInfoYouCollectiveAndHost

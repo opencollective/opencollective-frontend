@@ -234,11 +234,12 @@ const Team = ({ accountSlug }: DashboardSectionProps) => {
   const childrenAccountsMembers = flatten(
     childrenAccountsWithMembers.map(child => child!.members!.nodes!.map(injectAccount(child))),
   ) as MemberTableRecord[];
-  const isLastAdmin =
+  const isLastAdmin = !!(
     showEditModal &&
     showEditModal.role === roles.ADMIN &&
     showEditModal.id &&
-    nbAdmins <= (host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins || 1);
+    nbAdmins <= (host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins || 1)
+  );
 
   return (
     <div className="flex flex-col gap-4">

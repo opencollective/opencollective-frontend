@@ -29,7 +29,7 @@ export function setRestAuthorizationCookie() {
   }
 }
 
-export function getTokenFromCookie(req: Express.Request) {
+export function getTokenFromCookie(req: Express.Request | undefined) {
   return req?.cookies?.accessTokenPayload && req?.cookies?.accessTokenSignature
     ? [req.cookies.accessTokenPayload, req.cookies.accessTokenSignature].join('.')
     : null;

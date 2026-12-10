@@ -202,7 +202,7 @@ const getColumns = ({ intl }: { intl: IntlShape }): ColumnDef<ExportRequestNode>
 
 const PAGE_SIZE = 20;
 
-const typeFilter: FilterConfig<ExportRequestType> = {
+const typeFilter: FilterConfig<ExportRequestType | undefined> = {
   schema: z.nativeEnum(ExportRequestType).optional(),
   filter: {
     labelMsg: defineMessage({ defaultMessage: 'Type', id: 'expense.type' }),
@@ -221,7 +221,7 @@ const typeFilter: FilterConfig<ExportRequestType> = {
   },
 };
 
-const statusFilter: FilterConfig<ExportRequestStatus> = {
+const statusFilter: FilterConfig<ExportRequestStatus | undefined> = {
   schema: z.nativeEnum(ExportRequestStatus).optional(),
   filter: {
     labelMsg: defineMessage({ defaultMessage: 'Status', id: 'expense.status' }),

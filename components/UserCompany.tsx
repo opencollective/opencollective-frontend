@@ -2,7 +2,9 @@ import React from 'react';
 
 import Link from './Link';
 
-const UserCompany = ({ company, ...props }) => {
+type UserCompanyProps = { company?: string | null } & Omit<React.ComponentProps<typeof Link>, 'href' | 'children'>;
+
+const UserCompany = ({ company, ...props }: UserCompanyProps) => {
   if (!company || company[0] !== '@') {
     return company;
   }

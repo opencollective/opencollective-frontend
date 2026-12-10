@@ -21,8 +21,8 @@ describe('makeAmountWithYearFilter', () => {
       currency: 'USD',
     });
 
-    expect(out.totalContributed.year).toBeUndefined();
-    expect(out.totalContributed.lte).toEqual({ valueInCents: 5000, currency: 'USD' });
+    expect(out!.totalContributed.year).toBeUndefined();
+    expect(out!.totalContributed.lte).toEqual({ valueInCents: 5000, currency: 'USD' });
   });
 
   it('parses the year from the URL value', () => {

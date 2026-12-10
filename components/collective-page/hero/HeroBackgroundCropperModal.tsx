@@ -26,6 +26,7 @@ import { Span } from '../../Text';
 import { Button } from '../../ui/Button';
 import { useToast } from '../../ui/useToast';
 
+import type HeroBackground from './HeroBackground';
 import {
   BASE_HERO_HEIGHT,
   BASE_HERO_WIDTH,
@@ -63,7 +64,15 @@ const EmptyDropzoneContainer = styled.div`
   }
 `;
 
-const HeroBackgroundCropperModal = ({ onClose, collective }) => {
+type HeroBackgroundCropperModalProps = {
+  onClose: () => void;
+  collective: React.ComponentProps<typeof HeroBackground>['collective'] & {
+    id: number;
+    backgroundImage?: string | null;
+  };
+};
+
+const HeroBackgroundCropperModal = ({ onClose, collective }: HeroBackgroundCropperModalProps) => {
   const [isSubmitting, setSubmitting] = React.useState(false); // Not using Apollo to have a common flag with file upload
   const intl = useIntl();
   const { toast } = useToast();
@@ -73,7 +82,7 @@ const HeroBackgroundCropperModal = ({ onClose, collective }) => {
   const [crop, onCropChange] = React.useState(getCrop(collective));
   const [zoom, onZoomChange] = React.useState(getZoom(collective));
   const [isAlignedRight, setAlignedRight] = React.useState(getAlignedRight(collective));
-  const [uploadedImage, setUploadedImage] = React.useState<UploadedImage>();
+  const [uploadedImage, setUploadedImage] = React.useState<UploadedImage | null>();
   const scale = containerSize.width / BASE_HERO_WIDTH;
   const transform = scale ? `scale(${scale})` : undefined;
   const minZoom = 0.25;
@@ -107,7 +116,7 @@ const HeroBackgroundCropperModal = ({ onClose, collective }) => {
                     height={BASE_HERO_HEIGHT * scale}
                     {...getRootProps()}
                     ref={mergeRefs([containerSize.ref, rootProps.ref])}
-                    onClick={hasImage ? null : rootProps.onClick} // Invalidate click event if there's already an image
+                    onClick={hasImage ? undefined : rootProps.onClick} // Invalidate click event if there's already an image
                   >
                     {isDragActive && (
                       <ContainerOverlay>
@@ -214,7 +223,7 @@ const HeroBackgroundCropperModal = ({ onClose, collective }) => {
                         // We intentionally use the raw image URL rather than image service here
                         // because the `backgroundImage` column is not supposed to store the
                         // images service address
-                        let imgURL = collective.backgroundImage;
+                        let imgURL: string | null | undefined = collective.backgroundImage;
                         try {
                           // Upload image if changed or remove it
                           if (uploadedImage === KEY_IMG_REMOVE) {
@@ -236,7 +245,8 @@ const HeroBackgroundCropperModal = ({ onClose, collective }) => {
                             variables: {
                               id: collective.id,
                               backgroundImage: imgURL,
-                              settings: set(cloneDeep(collective.settings), 'collectivePage.background', {
+                              // Settings are always defined on the accounts returned by the API
+                              settings: set(cloneDeep(collective.settings!), 'collectivePage.background', {
                                 crop,
                                 zoom,
                                 mediaSize,

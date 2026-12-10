@@ -98,7 +98,7 @@ const MEMBERS = [
     bgImage: '/static/images/ofico/raft-bg.png',
     logo: '/static/images/ofico/raft-logo.png',
   },
-];
+] as const;
 
 // Map HOSTS data to the component's expected format
 const members = MEMBERS.map(host => ({
@@ -108,7 +108,7 @@ const members = MEMBERS.map(host => ({
   logo: host.logo,
   bgImage: host.bgImage,
   collectivePath: host.collectivePath,
-  description: `fiscalHosting.hosts.${host.id}`,
+  description: `fiscalHosting.hosts.${host.id}` as const,
 }));
 
 const OficoMembers = () => {

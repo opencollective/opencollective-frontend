@@ -9,8 +9,8 @@ const redisProvider = async () => {
 
   return {
     clear: async () => redisClient?.flushAll(),
-    del: async key => redisClient?.del(key),
-    get: async (key, { unserialize = JSON.parse }: { unserialize?: (value: string) => unknown } = {}) => {
+    del: async (key: string) => redisClient?.del(key),
+    get: async (key: string, { unserialize = JSON.parse }: { unserialize?: (value: string) => unknown } = {}) => {
       const value = await redisClient?.get(key);
       if (value) {
         try {
@@ -24,11 +24,16 @@ const redisProvider = async () => {
         return undefined;
       }
     },
-    has: async key => {
+    has: async (key: string) => {
       const value = await redisClient?.get(key);
       return value !== null;
     },
-    set: async (key, value, expirationInSeconds, { serialize = JSON.stringify } = {}) => {
+    set: async (
+      key: string,
+      value: unknown,
+      expirationInSeconds?: number,
+      { serialize = JSON.stringify }: { serialize?: (value: unknown) => string } = {},
+    ) => {
       if (value !== undefined) {
         if (expirationInSeconds) {
           return redisClient?.set(key, serialize(value), { EX: expirationInSeconds });

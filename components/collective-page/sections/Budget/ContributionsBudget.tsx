@@ -11,6 +11,10 @@ import { FormattedMessage } from 'react-intl';
 import { alignSeries, extractSeriesFromTimeSeries } from '../../../../lib/charts';
 import { formatCurrency, formatValueAsCurrency } from '../../../../lib/currency-utils';
 import { gql } from '../../../../lib/graphql/helpers';
+import type {
+  BudgetSectionContributionsQuery,
+  BudgetSectionContributionsQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { getCollectivePageRoute } from '../../../../lib/url-helpers';
 
 import { Box, Flex } from '../../../Grid';
@@ -73,15 +77,26 @@ export const budgetSectionContributionsQuery = gql`
     }
   }
 `;
-const ContributionsBudget = ({ collective, defaultTimeInterval, ...props }) => {
-  const [tmpDateInterval, setTmpDateInterval] = React.useState(defaultTimeInterval);
-  const [graphType, setGraphType] = React.useState(GRAPH_TYPES.LIST);
-  const { data, loading } = useQuery(budgetSectionContributionsQuery, {
-    variables: { slug: collective.slug, ...tmpDateInterval },
-  });
+const ContributionsBudget = ({
+  collective,
+  defaultTimeInterval,
+  ...props
+}: {
+  collective: { slug: string; currency: string };
+  defaultTimeInterval: Pick<BudgetSectionContributionsQueryVariables, 'from' | 'to'>;
+} & React.ComponentProps<typeof Flex>) => {
+  const [tmpDateInterval, setTmpDateInterval] =
+    React.useState<Pick<BudgetSectionContributionsQueryVariables, 'from' | 'to'>>(defaultTimeInterval);
+  const [graphType, setGraphType] = React.useState<(typeof GRAPH_TYPES)[keyof typeof GRAPH_TYPES]>(GRAPH_TYPES.LIST);
+  const { data, loading } = useQuery<BudgetSectionContributionsQuery, BudgetSectionContributionsQueryVariables>(
+    budgetSectionContributionsQuery,
+    {
+      variables: { slug: collective.slug, ...tmpDateInterval },
+    },
+  );
 
-  const timeUnit = data?.account?.stats.contributionsAmountTimeSeries.timeUnit;
-  const { series } = extractSeriesFromTimeSeries(data?.account?.stats.contributionsAmountTimeSeries.nodes, {
+  const timeUnit = data?.account?.stats!.contributionsAmountTimeSeries.timeUnit;
+  const { series } = extractSeriesFromTimeSeries(data?.account?.stats!.contributionsAmountTimeSeries.nodes, {
     x: 'date',
     y: 'amount.value',
     group: 'label',
@@ -125,7 +140,7 @@ const ContributionsBudget = ({ collective, defaultTimeInterval, ...props }) => {
                 <FormattedMessage id="ContributionsReceived" defaultMessage="Contributions received" />
               </P>
               <P fontSize="16px" lineHeight="24px" fontWeight="500" mt="4px">
-                {sumBy(data?.account?.stats.contributionsAmount, 'count')}
+                {sumBy(data?.account?.stats!.contributionsAmount, 'count')}
               </P>
             </Box>
             <Box width="50%">
@@ -133,7 +148,7 @@ const ContributionsBudget = ({ collective, defaultTimeInterval, ...props }) => {
                 <FormattedMessage id="Label.AmountCollected" defaultMessage="Amount collected" />
               </P>
               <P fontSize="16px" lineHeight="24px" fontWeight="500" mt="4px">
-                {formatValueAsCurrency(data?.account?.stats.totalAmountReceived)}
+                {formatValueAsCurrency(data?.account?.stats!.totalAmountReceived)}
               </P>
             </Box>
           </StatsCardContent>
@@ -153,14 +168,14 @@ const ContributionsBudget = ({ collective, defaultTimeInterval, ...props }) => {
                 <FormattedMessage key={2} id="Label.NumberOfContributions" defaultMessage="# of Contributions" />,
                 <FormattedMessage key={3} id="Fields.amount" defaultMessage="Amount" />,
               ]}
-              rows={data?.account?.stats.contributionsAmount.map((contribution, i) =>
-                makeBudgetTableRow(contribution.label + contribution.count, [
-                  <React.Fragment key={contribution.label}>
+              rows={data?.account?.stats!.contributionsAmount!.map((contribution, i) =>
+                makeBudgetTableRow(contribution!.label + contribution!.count, [
+                  <React.Fragment key={contribution!.label}>
                     <TagMarker color={COLORS[i % COLORS.length]} />
-                    {contribution.label}
+                    {contribution!.label}
                   </React.Fragment>,
-                  contribution.count,
-                  formatCurrency(contribution.amount.valueInCents, contribution.amount.currency),
+                  contribution!.count,
+                  formatCurrency(contribution!.amount.valueInCents, contribution!.amount.currency!),
                 ]),
               )}
             />
@@ -189,9 +204,9 @@ const ContributionsBudget = ({ collective, defaultTimeInterval, ...props }) => {
             <Box mt={4}>
               <BudgetPieChart
                 currency={collective.currency}
-                items={data?.account?.stats.contributionsAmount.map(contribution => ({
-                  label: capitalize(contribution.label),
-                  value: contribution.amount.value,
+                items={data?.account?.stats!.contributionsAmount!.map(contribution => ({
+                  label: capitalize(contribution!.label),
+                  value: contribution!.amount.value,
                 }))}
               />
             </Box>

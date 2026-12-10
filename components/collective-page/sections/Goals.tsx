@@ -13,7 +13,7 @@ const GoalsCover = dynamic(() => import('../../GoalsCover'), {
 /**
  * Display the general goals for the collective
  */
-const SectionGoals = ({ collective }) => {
+const SectionGoals = ({ collective }: React.ComponentProps<typeof GoalsCover>) => {
   return (
     <Container background="rgb(245, 247, 250)" pt={5} pb={40}>
       <Container maxWidth="80%" m="0 auto">

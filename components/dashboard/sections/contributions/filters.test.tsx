@@ -168,8 +168,8 @@ describe('contributions filters', () => {
         );
         expect(out).toHaveProperty('chargedDateFrom');
         expect(out).toHaveProperty('chargedDateTo');
-        expect(out.chargedDateFrom).toContain('2024-01-15');
-        expect(out.chargedDateTo).toContain('2024-01-15');
+        expect(out!.chargedDateFrom).toContain('2024-01-15');
+        expect(out!.chargedDateTo).toContain('2024-01-15');
       });
     });
 
@@ -188,8 +188,8 @@ describe('contributions filters', () => {
         );
         expect(out).toHaveProperty('dateFrom');
         expect(out).toHaveProperty('dateTo');
-        expect(out.dateFrom).toContain('2024-06-01');
-        expect(out.dateTo).toContain('2024-06-01');
+        expect(out!.dateFrom).toContain('2024-06-01');
+        expect(out!.dateTo).toContain('2024-06-01');
       });
     });
 

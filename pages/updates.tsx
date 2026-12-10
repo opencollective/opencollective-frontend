@@ -119,7 +119,7 @@ const getPropsFromQuery = (query: NextParsedUrlQuery) => ({
 
 const getUpdatesVariables = (props: Partial<ReturnType<typeof getPropsFromQuery>>): UpdatesPageQueryVariables => {
   return {
-    collectiveSlug: props.slug,
+    collectiveSlug: props.slug!,
     offset: props.offset,
     limit: props.limit,
     orderBy: {
@@ -242,10 +242,10 @@ export default function UpdatesPage(props: InferGetServerSidePropsType<typeof ge
             {updates && (
               <div className="mt-4 flex justify-center">
                 <Pagination
-                  total={updates.totalCount}
-                  limit={updates.limit}
-                  offset={updates.offset}
-                  onPageChange={page => updateQuery(router, { offset: (page - 1) * updates.limit })}
+                  total={updates.totalCount!}
+                  limit={updates.limit!}
+                  offset={updates.offset!}
+                  onPageChange={page => updateQuery(router, { offset: (page - 1) * updates.limit! })}
                 />
               </div>
             )}

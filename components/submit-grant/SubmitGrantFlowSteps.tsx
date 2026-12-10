@@ -120,7 +120,7 @@ export default function SubmitGrantFlowSteps(props: SubmitGrantFlowStepsProps) {
               {step.title}
             </StepHeader>
           );
-        } else if (!step.isHeader && !step['hidden'] && activeHeader.items?.some(item => item.name === step.name)) {
+        } else if (!step.isHeader && !step['hidden'] && activeHeader!.items?.some(item => item.name === step.name)) {
           return (
             <StepItem
               key={step.name}

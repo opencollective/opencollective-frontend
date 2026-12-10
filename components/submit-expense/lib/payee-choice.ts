@@ -84,7 +84,8 @@ export function getPayeeChoice(values: PayeeValues): PayeeChoice {
   let querySlug: string | null = null;
   let invitee: PayeeChoice['invitee'] = null;
   if (kind === PayeeKind.ACCOUNT) {
-    querySlug = slug;
+    // The ACCOUNT kind is only picked for a non-empty slug
+    querySlug = slug!;
   } else if (kind === PayeeKind.INVITE_EXISTING_USER) {
     querySlug = values.inviteeExistingAccount || null;
     invitee = { slug: values.inviteeExistingAccount };
@@ -106,7 +107,7 @@ export function getPayeeChoice(values: PayeeValues): PayeeChoice {
 
 /** The kind of payee encoded by the given `payeeSlug` form value */
 export function getPayeeKind(payeeSlug: string | null | undefined): PayeeKind {
-  return getPayeeChoice({ payeeSlug }).kind;
+  return getPayeeChoice({ payeeSlug: payeeSlug ?? undefined }).kind;
 }
 
 /**

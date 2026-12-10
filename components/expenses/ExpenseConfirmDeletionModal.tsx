@@ -1,9 +1,11 @@
 import React from 'react';
+import type { ApolloCache, DefaultContext, MutationUpdaterFunction } from '@apollo/client';
 import { Mutation } from '@apollo/client/react/components';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type { DeleteExpenseMutation, DeleteExpenseMutationVariables } from '../../lib/graphql/types/v2/graphql';
 
 import ConfirmationModal from '../ConfirmationModal';
 import { useToast } from '../ui/useToast';
@@ -16,7 +18,14 @@ const deleteExpenseMutation = gql`
   }
 `;
 
-const removeExpenseFromCache = (cache, { data: { deleteExpense } }: { data?: { deleteExpense: { id: string } } }) => {
+const removeExpenseFromCache: MutationUpdaterFunction<
+  DeleteExpenseMutation,
+  DeleteExpenseMutationVariables,
+  DefaultContext,
+  ApolloCache<object>
+> = (cache, { data }) => {
+  // The mutation result is always set when the update runs
+  const { deleteExpense } = data!;
   cache.modify({
     fields: {
       expenses(existingExpenses, { readField }) {
@@ -34,11 +43,22 @@ const removeExpenseFromCache = (cache, { data: { deleteExpense } }: { data?: { d
   });
 };
 
-const ExpenseConfirmDeletion = ({ onDelete, showDeleteConfirmMoreActions, expense }) => {
+const ExpenseConfirmDeletion = <T extends { id: string }>({
+  onDelete,
+  showDeleteConfirmMoreActions,
+  expense,
+}: {
+  onDelete?: (expense: T) => void | Promise<void>;
+  showDeleteConfirmMoreActions: (show: boolean) => void;
+  expense: T;
+}) => {
   const { toast } = useToast();
   const intl = useIntl();
   return (
-    <Mutation mutation={deleteExpenseMutation} update={removeExpenseFromCache}>
+    <Mutation<DeleteExpenseMutation, DeleteExpenseMutationVariables>
+      mutation={deleteExpenseMutation}
+      update={removeExpenseFromCache}
+    >
       {deleteExpense => (
         <ConfirmationModal
           isDanger

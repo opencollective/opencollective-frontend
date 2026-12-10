@@ -43,16 +43,18 @@ type StyledInputFormikFieldProps = Omit<
 > &
   Pick<ContainerProps, 'flex' | 'width' | 'display' | 'flexGrow'> & {
     name: string;
-    children?: (props: {
-      form: FieldProps['form'];
-      meta: FieldProps['meta'];
-      field: StyledInputFormikFieldAttributes;
-    }) => React.ReactNode;
+    children?:
+      | ((props: {
+          form: FieldProps['form'];
+          meta: FieldProps['meta'];
+          field: StyledInputFormikFieldAttributes;
+        }) => React.ReactNode)
+      | null;
     validate?: FieldValidator;
     /** Use Formik's `FastField` instead of `Field` */
     isFastField?: boolean;
     showError?: boolean;
-    formatValue?: (value: FieldProps['field']['value']) => unknown;
+    formatValue?: ((value: FieldProps['field']['value']) => unknown) | null;
     min?: number | string;
     max?: number | string;
   };

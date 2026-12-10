@@ -14,7 +14,7 @@ import { useToast } from './ui/useToast';
 import { Box } from './Grid';
 import StyledCheckbox from './StyledCheckbox';
 
-const PROVIDERS = {
+const PROVIDERS: Record<string, string> = {
   HCAPTCHA: 'HCAPTCHA',
   RECAPTCHA: 'RECAPTCHA',
   TURNSTILE: 'TURNSTILE',
@@ -41,7 +41,14 @@ export const isCaptchaEnabled = () => {
   return parseToBoolean(getEnvVar('CAPTCHA_ENABLED'));
 };
 
-const ReCaptcha = ({ onVerify, onError, ...props }) => {
+const ReCaptcha = ({
+  onVerify,
+  onError,
+  ...props
+}: {
+  onVerify: (result: CaptchaResult) => void;
+  onError?: (error: unknown) => void;
+} & Omit<React.ComponentProps<typeof StyledCheckbox>, 'onChange' | 'checked' | 'label'>) => {
   const { verify } = useRecaptcha();
   const [loading, setLoading] = React.useState(false);
   const [verified, setVerified] = React.useState(false);
@@ -81,8 +88,8 @@ const ReCaptcha = ({ onVerify, onError, ...props }) => {
 
 export const resetCaptcha = () => {
   if (typeof window !== 'undefined') {
-    window.grecaptcha?.reset(); // grecaptcha is compatible with both HCaptcha and ReCaptcha
-    window.turnstile?.reset();
+    window.grecaptcha?.reset?.(); // grecaptcha is compatible with both HCaptcha and ReCaptcha
+    window.turnstile?.reset?.();
   }
 };
 
@@ -94,14 +101,14 @@ const Captcha = React.forwardRef<HCaptcha, CaptchaProps>(
     const HCAPTCHA_SITEKEY = getEnvVar('HCAPTCHA_SITEKEY');
     const RECAPTCHA_SITE_KEY = getEnvVar('RECAPTCHA_SITE_KEY');
     const TURNSTILE_SITE_KEY = getEnvVar('TURNSTILE_SITEKEY');
-    const handleVerify = obj => {
+    const handleVerify = (obj: CaptchaResult) => {
       onVerify({ ...obj, provider });
     };
     const reportedTurnstileErrorCodes = React.useRef(new Set<string>());
-    const handleError = err => {
+    const handleError = (err: unknown) => {
       Sentry.captureException(err);
     };
-    const handleTurnstileError = err => {
+    const handleTurnstileError = (err: unknown) => {
       // Failed challenges, clock problems and timeouts come from the visitor, and Turnstile retries them
       // on its own every few seconds: reporting them floods Sentry (see OC-FRONTEND-KZH, OC-FRONTEND-JBF).
       // A script blocked by an ad blocker or a firewall is the visitor's setup too (see OC-FRONTEND-JBV).
@@ -147,7 +154,7 @@ const Captcha = React.forwardRef<HCaptcha, CaptchaProps>(
     } else if (provider === PROVIDERS.TURNSTILE) {
       captcha = (
         <Turnstile
-          sitekey={TURNSTILE_SITE_KEY}
+          sitekey={TURNSTILE_SITE_KEY!} // Required when the Turnstile provider is used
           onVerify={token => handleVerify({ provider, token })}
           onError={handleTurnstileError}
           appearance="execute"

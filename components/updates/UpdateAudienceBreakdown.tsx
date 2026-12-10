@@ -1,6 +1,9 @@
 import React from 'react';
 import { pick, pickBy, sum } from 'lodash-es';
+import type { MessageDescriptor } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
+
+import type { UpdateAudienceStats } from '../../lib/graphql/types/v2/graphql';
 
 import LoadingPlaceholder from '../LoadingPlaceholder';
 
@@ -27,7 +30,13 @@ const translatedTypes = defineMessages({
   },
 });
 
-const UpdateAudienceBreakdown = ({ audienceStats, isLoading = false }) => {
+const UpdateAudienceBreakdown = ({
+  audienceStats,
+  isLoading = false,
+}: {
+  audienceStats?: UpdateAudienceStats | null;
+  isLoading?: boolean;
+}) => {
   const intl = useIntl();
   if (isLoading) {
     return <LoadingPlaceholder height={50} />;
@@ -53,7 +62,9 @@ const UpdateAudienceBreakdown = ({ audienceStats, isLoading = false }) => {
       {!hasOnlyTotal && (
         <ul className="list-inside list-disc">
           {Object.entries(stats).map(([key, count]) => (
-            <li key={key}>{intl.formatMessage(translatedTypes[key], { count })}</li>
+            <li key={key}>
+              {intl.formatMessage(translatedTypes[key as keyof typeof translatedTypes] as MessageDescriptor, { count })}
+            </li>
           ))}
         </ul>
       )}

@@ -1,9 +1,15 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
+import type { IntlShape } from 'react-intl';
 import { defineMessages, FormattedMessage } from 'react-intl';
 
 import { isHeavyAccount } from '../../../lib/collective';
 import { gql } from '../../../lib/graphql/helpers';
+import type {
+  TransactionKind as GraphQLTransactionKind,
+  TransactionsSectionQuery,
+  TransactionsSectionQueryVariables,
+} from '../../../lib/graphql/types/v2/graphql';
 import injectIntl from '@/lib/injectIntl';
 
 import { Box } from '../../Grid';
@@ -63,23 +69,33 @@ export const transactionsSectionQuery = gql`
   ${transactionsQueryCollectionFragment}
 `;
 
-export const getTransactionsSectionQueryVariables = (slug, isHost) => {
+export const getTransactionsSectionQueryVariables = (slug: string, isHost?: boolean | null) => {
   return {
     slug,
     limit: NB_DISPLAYED,
-    kind: getDefaultKinds({ isHost: Boolean(isHost) }),
+    // `TransactionKind` has the same values as the generated enum
+    kind: getDefaultKinds({ isHost: Boolean(isHost) }) as GraphQLTransactionKind[],
     includeGiftCardTransactions: !isHeavyAccount(slug),
   };
 };
 
-const SectionTransactions = props => {
-  const transactionsQueryResult = useQuery(transactionsSectionQuery, {
-    variables: getTransactionsSectionQueryVariables(props.collective.slug, props.collective.isHost),
+const SectionTransactions = (props: {
+  collective: { slug: string; isHost?: boolean | null };
+  isAdmin?: boolean;
+  isRoot?: boolean;
+  /** Injected by `injectIntl` */
+  intl: IntlShape;
+}) => {
+  const transactionsQueryResult = useQuery<TransactionsSectionQuery, TransactionsSectionQueryVariables>(
+    transactionsSectionQuery,
+    {
+      variables: getTransactionsSectionQueryVariables(props.collective.slug, props.collective.isHost),
 
-    // We keep notifyOnNetworkStatusChange to remove the flash of collectiveHasNoTransactions bug
-    // See https://github.com/apollographql/apollo-client/blob/9c80adf65ccbbb88ea5b9313c002f85976c225e3/src/core/ObservableQuery.ts#L274-L304
-    notifyOnNetworkStatusChange: true,
-  });
+      // We keep notifyOnNetworkStatusChange to remove the flash of collectiveHasNoTransactions bug
+      // See https://github.com/apollographql/apollo-client/blob/9c80adf65ccbbb88ea5b9313c002f85976c225e3/src/core/ObservableQuery.ts#L274-L304
+      notifyOnNetworkStatusChange: true,
+    },
+  );
   const { data, refetch, loading } = transactionsQueryResult;
   const [filter, setFilter] = React.useState(FILTERS.ALL);
   React.useEffect(() => {
@@ -92,7 +108,7 @@ const SectionTransactions = props => {
   }, [filter, props.collective.slug, refetch]);
 
   const { intl, collective } = props;
-  const collectiveHasNoTransactions = !loading && data?.transactions?.nodes.length === 0 && filter === FILTERS.ALL;
+  const collectiveHasNoTransactions = !loading && data?.transactions?.nodes?.length === 0 && filter === FILTERS.ALL;
 
   return (
     <Box pb={4}>
@@ -132,7 +148,7 @@ const SectionTransactions = props => {
           ) : (
             <TransactionsList collective={collective} transactions={data?.transactions?.nodes} displayActions />
           )}
-          {data?.transactions?.nodes.length === 0 && (
+          {data?.transactions?.nodes?.length === 0 && (
             <MessageBox type="info">
               <FormattedMessage
                 id="TransactionsList.Empty"

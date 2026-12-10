@@ -3,6 +3,21 @@ import { gql, useQuery } from '@apollo/client';
 import { useRouter } from 'next/router';
 import { useIntl } from 'react-intl';
 
+import type {
+  AccountResultQuery,
+  ExpenseResultQuery,
+  HostApplicationResultQuery,
+  OrderResultQuery,
+  SearchAccountFieldsFragment,
+  SearchExpenseFieldsFragment,
+  SearchHostApplicationFieldsFragment,
+  SearchOrderFieldsFragment,
+  SearchTransactionFieldsFragment,
+  SearchUpdateFieldsFragment,
+  TransactionResultQuery,
+  UpdateResultQuery,
+} from '@/lib/graphql/types/v2/graphql';
+
 import Link from '@/components/Link';
 
 import { CommandGroup } from '../ui/Command';
@@ -38,10 +53,10 @@ const entities = {
       }
       ${searchAccountFieldsFragment}
     `,
-    Component: ({ data }) => {
+    Component: ({ data }: { data: SearchAccountFieldsFragment }) => {
       return <AccountResult account={data} />;
     },
-    pickData: data => data.account,
+    pickData: (data: AccountResultQuery) => data.account!, // Only called once the query has returned data
   },
   [SearchEntity.EXPENSES]: {
     query: gql`
@@ -53,8 +68,8 @@ const entities = {
       }
       ${searchExpenseFieldsFragment}
     `,
-    Component: ({ data }) => <ExpenseResult expense={data} />,
-    pickData: data => data.expense,
+    Component: ({ data }: { data: SearchExpenseFieldsFragment }) => <ExpenseResult expense={data} />,
+    pickData: (data: ExpenseResultQuery) => data.expense!, // Only called once the query has returned data
   },
   [SearchEntity.HOST_APPLICATIONS]: {
     query: gql`
@@ -66,8 +81,10 @@ const entities = {
       }
       ${searchHostApplicationFieldsFragment}
     `,
-    Component: ({ data }) => <HostApplicationResult hostApplication={data} />,
-    pickData: data => data.hostApplication,
+    Component: ({ data }: { data: SearchHostApplicationFieldsFragment }) => (
+      <HostApplicationResult hostApplication={data} />
+    ),
+    pickData: (data: HostApplicationResultQuery) => data.hostApplication!, // Only called once the query has returned data
   },
   [SearchEntity.ORDERS]: {
     query: gql`
@@ -79,8 +96,8 @@ const entities = {
       }
       ${searchOrderFieldsFragment}
     `,
-    Component: ({ data }) => <OrderResult order={data} />,
-    pickData: data => data.order,
+    Component: ({ data }: { data: SearchOrderFieldsFragment }) => <OrderResult order={data} />,
+    pickData: (data: OrderResultQuery) => data.order!, // Only called once the query has returned data
   },
   [SearchEntity.TRANSACTIONS]: {
     query: gql`
@@ -92,8 +109,8 @@ const entities = {
       }
       ${searchTransactionFieldsFragment}
     `,
-    Component: ({ data }) => <TransactionResult transaction={data} />,
-    pickData: data => data.transaction,
+    Component: ({ data }: { data: SearchTransactionFieldsFragment }) => <TransactionResult transaction={data} />,
+    pickData: (data: TransactionResultQuery) => data.transaction!, // Only called once the query has returned data
   },
   [SearchEntity.UPDATES]: {
     query: gql`
@@ -105,8 +122,8 @@ const entities = {
       }
       ${searchUpdateFieldsFragment}
     `,
-    Component: ({ data }) => <UpdateResult update={data} />,
-    pickData: data => data.update,
+    Component: ({ data }: { data: SearchUpdateFieldsFragment }) => <UpdateResult update={data} />,
+    pickData: (data: UpdateResultQuery) => data.update!, // Only called once the query has returned data
   },
 };
 
@@ -124,7 +141,9 @@ function RecentVisit({
   const router = useRouter();
   const { getLinkProps } = useGetLinkProps();
 
-  const { query, Component, pickData } = entities[entity];
+  const { query, pickData } = entities[entity];
+  // Each entity's component renders the node returned by its own `pickData`
+  const Component = entities[entity].Component as React.ComponentType<{ data: ReturnType<typeof pickData> }>;
   const { data, loading, error } = useQuery(query, { variables: { imageHeight: 72, id } });
 
   const linkProps = data && !error ? getLinkProps({ entity, data: pickData(data) }) : null;
@@ -156,7 +175,15 @@ function RecentVisit({
   return null;
 }
 
-export function RecentVisits({ queryFilter, input, setOpen }) {
+export function RecentVisits({
+  queryFilter,
+  input,
+  setOpen,
+}: {
+  queryFilter: { values: { entity?: SearchEntity } };
+  input: string;
+  setOpen: (open: boolean) => void;
+}) {
   const intl = useIntl();
   const { recentlyVisited, removeFromRecent } = useRecentlyVisited();
 

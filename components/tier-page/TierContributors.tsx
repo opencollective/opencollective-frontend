@@ -34,7 +34,7 @@ type TierContributorsProps = {
     users: number;
   };
   /** Currency for contributions */
-  currency: string;
+  currency?: string;
   // Collective id
   collectiveId?: number;
   // Collective slug, used to refresh its page after a public message is edited
@@ -65,8 +65,10 @@ export default class TierContributors extends React.Component<TierContributorsPr
     const { contributors, contributorsStats, currency, collectiveId, collectiveSlug } = this.props;
     const { filter } = this.state;
     const hasFilters = contributors.length >= TierContributors.MIN_CONTRIBUTORS_TO_SHOW_FILTERS;
-    const filters = hasFilters && this.getContributorsFilters(contributors);
-    const filteredContributors = hasFilters ? this.filterContributors(contributors, filter) : contributors;
+    const filters = hasFilters ? this.getContributorsFilters(contributors) : [];
+    const filteredContributors = hasFilters
+      ? this.filterContributors(contributors, filter ?? CONTRIBUTOR_FILTERS.ALL)
+      : contributors;
 
     return (
       <Box>
@@ -91,7 +93,7 @@ export default class TierContributors extends React.Component<TierContributorsPr
             />
           </P>
           {hasFilters && filters.length > 2 && (
-            <ContributorsFilter selected={filter} onChange={this.setFilter} filters={filters} />
+            <ContributorsFilter selected={filter ?? undefined} onChange={this.setFilter} filters={filters} />
           )}
         </Box>
         <Box mb={4}>

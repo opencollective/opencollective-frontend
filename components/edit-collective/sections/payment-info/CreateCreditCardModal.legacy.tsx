@@ -79,7 +79,7 @@ export default function CreateCreditCardModal({
       const res = await addCreditCard({
         variables: {
           creditCardInfo: newCreditCardInfo,
-          name: get(newStripePaymentMethod, 'name'),
+          name: get(newStripePaymentMethod, 'name')!,
           account: { legacyId: account.id },
         },
       });

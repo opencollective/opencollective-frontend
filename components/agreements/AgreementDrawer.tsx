@@ -16,10 +16,10 @@ type AgreementDrawerProps = {
   open: boolean;
   canEdit: boolean;
   onClose: () => void;
-  onCreate: (GraphQLAgreement) => void;
-  onEdit: (GraphQLAgreement) => void;
+  onCreate: (agreement: GraphQLAgreement) => void;
+  onEdit: (agreement: GraphQLAgreement) => void;
   onCancelEdit?: () => void;
-  onDelete: (GraphQLAgreement) => void;
+  onDelete: (agreement: GraphQLAgreement) => void;
   agreement?: GraphQLAgreement;
   hostLegacyId: number;
   isEditing?: boolean;
@@ -64,7 +64,8 @@ export default function AgreementDrawer({
     const baseActions = getActions(agreement);
     return {
       ...baseActions,
-      primary: baseActions.primary.map(action =>
+      // Agreement actions always define the primary actions
+      primary: baseActions.primary!.map(action =>
         action.key === 'edit' ? { ...action, onClick: () => setEditing(true) } : action,
       ),
     };
@@ -110,7 +111,7 @@ export default function AgreementDrawer({
         agreement?.attachment &&
         createPortal(
           <FilesViewerModal
-            files={[agreement.attachment]}
+            files={[{ ...agreement.attachment, name: agreement.attachment.name ?? undefined }]}
             openFileUrl={agreement.attachment.url}
             onClose={() => setFilesViewerOpen(false)}
             parentTitle={`${agreement.account.name} / ${agreement.title}`}
