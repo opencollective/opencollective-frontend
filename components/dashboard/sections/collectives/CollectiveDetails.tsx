@@ -571,7 +571,8 @@ const CollectiveDetails = ({
 
   const isUpgradeRequiredForSettingHostFee = requiresUpgrade(account, FEATURES.CHARGE_HOSTING_FEES);
 
-  const children = groupBy(collective?.childrenAccounts?.nodes, 'type');
+  // Only the detail query has the fields of the children table, the list rows (`c`) only have their id and type
+  const children = groupBy(data?.account?.childrenAccounts?.nodes, 'type');
   const balance = collective?.stats?.balance;
   const consolidatedBalance = collective?.stats?.consolidatedBalance;
   const displayBalance =

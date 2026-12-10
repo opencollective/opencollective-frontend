@@ -38,22 +38,11 @@ const subscriberFieldsFragment = gql`
     tags
     settings
     createdAt
+    # Rows only count the children by type (opencollective/opencollective#9086)
     childrenAccounts {
       nodes {
         id
-        slug
-        name
         type
-        members(role: [ADMIN]) {
-          nodes {
-            id
-            account {
-              id
-              ...AccountHoverCardFields
-              emails
-            }
-          }
-        }
       }
     }
     members(role: [ADMIN]) {
