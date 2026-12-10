@@ -21096,6 +21096,11 @@ type Query {
     Filter accounts missing any of the given information
     """
     missingInformation: [MissingInformationField!]
+
+    """
+    Only return accounts that are blocked (true) or not blocked (false) by the host
+    """
+    isBlocked: Boolean
     orderBy: OrderByInput
 
     """

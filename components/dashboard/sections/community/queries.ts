@@ -21,6 +21,7 @@ export const peopleHostDashboardQuery = gql`
     $totalContributed: AmountRangeWithYearInput
     $totalExpended: AmountRangeWithYearInput
     $orderBy: OrderByInput
+    $isBlocked: Boolean
   ) {
     community(
       host: { slug: $slug }
@@ -34,6 +35,7 @@ export const peopleHostDashboardQuery = gql`
       offset: $offset
       limit: $limit
       orderBy: $orderBy
+      isBlocked: $isBlocked
     ) {
       limit
       offset
