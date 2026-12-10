@@ -1,10 +1,10 @@
 import React from 'react';
 import type { FormikConfig, FormikErrors, FormikValues } from 'formik';
 import { Formik, useFormik } from 'formik';
-import { defaultsDeep, get, isNil, mapValues, max, merge, set, xor } from 'lodash';
+import { defaultsDeep, get, isNil, mapValues, max, merge, set, xor } from 'lodash-es';
 import type { IntlShape } from 'react-intl';
 import { useIntl } from 'react-intl';
-import type { ZodEffects, ZodIssue, ZodNullable, ZodOptional, ZodTypeAny } from 'zod';
+import type { ZodEffects, ZodIssueOptionalMessage, ZodNullable, ZodOptional, ZodTypeAny } from 'zod';
 import { z } from 'zod';
 
 import { RICH_ERROR_MESSAGES } from '../lib/form-utils';
@@ -12,28 +12,22 @@ import { RICH_ERROR_MESSAGES } from '../lib/form-utils';
 /**
  * Attributes that can be set on an input element, inferred from a Zod schema.
  */
-type InputAttributesFromZodSchema =
-  | {
-      name?: string;
-      required?: boolean;
-    }
-  | {
-      type: 'text';
-      minLength?: number;
-      maxLength?: number;
-    }
-  | {
-      type: 'number';
-      min?: number;
-      max?: number;
-    };
+export type InputAttributesFromZodSchema = {
+  name?: string;
+  required?: boolean;
+  defaultValue?: string | number | readonly string[];
+  type?: 'text' | 'number';
+  minLength?: number;
+  maxLength?: number;
+  min?: number;
+  max?: number;
+};
 
 /**
  * A Zod schema that can be used in a Formik form. It can be a plain Zod object or a Zod effect that wraps a Zod object.
  */
 type SupportedZodSchema<Values = any> =
-  | z.ZodType<Values, z.ZodTypeDef, any>
-  | ZodEffects<z.ZodType<Values, z.ZodTypeDef, any>>;
+  z.ZodType<Values, z.ZodTypeDef, any> | ZodEffects<z.ZodType<Values, z.ZodTypeDef, any>>;
 
 /**
  * Some global configuration for the FormikZod component.
@@ -51,7 +45,7 @@ type FormikZodConfig = {
  */
 export const getCustomZodErrorMap =
   (intl: IntlShape) =>
-  (error: ZodIssue, ctx: { defaultError: string; data: any }): { message: string } => {
+  (error: ZodIssueOptionalMessage, ctx: { defaultError: string; data: any }): { message: string } => {
     if (error.message && error.message !== ctx.defaultError) {
       return { message: error.message }; // If a custom message was provided, use it
     }
@@ -66,7 +60,7 @@ export const getCustomZodErrorMap =
       if (error.exact) {
         message =
           error.type === 'number'
-            ? intl.formatMessage(RICH_ERROR_MESSAGES.minExact, { count: error.minimum as number })
+            ? intl.formatMessage(RICH_ERROR_MESSAGES.minExact, { min: error.minimum as number })
             : intl.formatMessage(RICH_ERROR_MESSAGES.minLengthExact, { count: error.minimum as number });
       } else {
         message =
@@ -138,13 +132,13 @@ function getErrorsObjectFromZodSchema<Values>(
   return errors;
 }
 
-export const getAllFieldsFromZodSchema = (schema): string[] => {
+export const getAllFieldsFromZodSchema = (schema: z.ZodTypeAny): string[] => {
   if (isZodType<z.ZodObject<any>>(schema, z.ZodFirstPartyTypeKind.ZodObject)) {
     return Object.keys(schema.shape);
   } else if (isZodType<z.ZodIntersection<any, any>>(schema, z.ZodFirstPartyTypeKind.ZodIntersection)) {
     return [...getAllFieldsFromZodSchema(schema._def.left), ...getAllFieldsFromZodSchema(schema._def.right)];
   } else if (isZodType<z.ZodUnion<any>>(schema, z.ZodFirstPartyTypeKind.ZodUnion)) {
-    return schema.options.flatMap(option => getAllFieldsFromZodSchema(option));
+    return schema.options.flatMap((option: z.ZodTypeAny) => getAllFieldsFromZodSchema(option));
   } else {
     return [];
   }
@@ -174,7 +168,7 @@ const getStringOptionFromUnion = (field: z.ZodTypeAny): z.ZodString | undefined 
 /**
  * Retrieves the given nested field from a Zod schema.
  */
-const getNestedFieldFromSchema = (schema: z.ZodTypeAny, fullPath: string[]): z.ZodTypeAny => {
+const getNestedFieldFromSchema = (schema: z.ZodTypeAny, fullPath: string[]): z.ZodTypeAny | null => {
   if (isZodType<z.ZodObject<any>>(schema, z.ZodFirstPartyTypeKind.ZodObject)) {
     const [path, ...subPath] = fullPath;
     const field = (schema as z.AnyZodObject).shape[path];
@@ -245,17 +239,19 @@ export const getInputAttributesFromZodSchema = (
     return {};
   }
 
-  let field = getNestedFieldFromSchema(schema, name.split('.'));
-  if (!field) {
+  const nestedField = getNestedFieldFromSchema(schema, name.split('.'));
+  if (!nestedField) {
     return {};
   }
+
+  let field: z.ZodTypeAny = nestedField;
 
   // Unwrap ZodEffects (e.g. from z.preprocess or z.transform) to get the inner schema
   while (isZodType<z.ZodEffects<any>>(field, z.ZodFirstPartyTypeKind.ZodEffects)) {
     field = field._def.schema;
   }
 
-  const attributes = { name, required: true, defaultValue: undefined };
+  const attributes: InputAttributesFromZodSchema = { name, required: true, defaultValue: undefined };
 
   // Handle optional/required
   if (field.isOptional() || field.isNullable()) {
@@ -263,7 +259,9 @@ export const getInputAttributesFromZodSchema = (
     field = getTypeFromOptionalField(field);
   } else if (field._def.typeName === 'ZodUnion') {
     // If any of the options is optional, the field is optional
-    attributes.required = !field._def.options.some(option => option.isOptional() || option.isNullable());
+    attributes.required = !field._def.options.some(
+      (option: z.ZodTypeAny) => option.isOptional() || option.isNullable(),
+    );
 
     // It's common to have an union between a string and a literal(''), to allow empty strings while enforcing a minimum length.
     // In this case, we should use the string's attributes.
@@ -312,7 +310,7 @@ export const getInputAttributesFromZodSchema = (
 
 export const FormikZodContext = React.createContext<{
   schema: SupportedZodSchema | null;
-  config: FormikZodConfig | null;
+  config?: FormikZodConfig | null;
 }>({
   schema: null,
   config: null,
@@ -335,7 +333,7 @@ export function useFormikZod<Values extends FormikValues = FormikValues>({
 }) {
   const intl = useIntl();
   const validate = React.useCallback(
-    values => getErrorsObjectFromZodSchema<Values>(intl, schema, values),
+    (values: Values) => getErrorsObjectFromZodSchema<Values>(intl, schema, values),
     [intl, schema],
   );
   return useFormik<Values>({ ...props, validate });
@@ -359,7 +357,7 @@ export function FormikZod<Values extends FormikValues = FormikValues>({
   const intl = useIntl();
   const context = React.useMemo(() => ({ schema, config }), [schema, config]);
   const validate = React.useCallback(
-    async values => {
+    async (values: Values) => {
       const validationError = _validate ? await Promise.resolve(_validate(values)) : {};
       const errors = defaultsDeep(getErrorsObjectFromZodSchema<Values>(intl, schema, values), validationError);
       if (process.env.NODE_ENV !== 'production' && Object.keys(errors).length > 0) {

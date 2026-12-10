@@ -1,9 +1,9 @@
 import React from 'react';
+import { SiX } from '@icons-pack/react-simple-icons';
 import { Discord } from '@styled-icons/fa-brands/Discord';
 import { Github } from '@styled-icons/fa-brands/Github';
 import { Linkedin } from '@styled-icons/fa-brands/Linkedin';
 import { Mastodon } from '@styled-icons/fa-brands/Mastodon';
-import { Twitter } from '@styled-icons/fa-brands/Twitter';
 import { ExternalLink, Mail } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -18,7 +18,17 @@ import Link from '../Link';
 
 import { legacyFooterItems, newFooterItems } from './menu-items';
 
-const SocialLink = ({ href, children, ...props }) => (
+const SocialLink = ({
+  href,
+  children,
+  ...props
+}: {
+  href: string;
+  children: React.ReactNode;
+  rel?: string;
+  title?: string;
+  'aria-label'?: string;
+}) => (
   <Link
     href={href}
     className={
@@ -36,8 +46,8 @@ const SocialLinks = ({ className, iconSize = 16 }: { className?: string; iconSiz
       <SocialLink href="https://linkedin.com/company/opencollective" rel="me" title="Open Collective LinkedIn link">
         <Linkedin size={iconSize} />
       </SocialLink>
-      <SocialLink href="https://x.com/@opencollect" rel="me" title="Open Collective Twitter link">
-        <Twitter size={iconSize} />
+      <SocialLink href="https://x.com/opencollect" rel="me" title="Open Collective X link">
+        <SiX size={iconSize} />
       </SocialLink>
       <SocialLink
         href="https://mastodon.opencollective.com/@opencollective"
@@ -90,6 +100,14 @@ const Footer = ({ className, isDashboard }: { className?: string; isDashboard?: 
                       alt="Open Collective"
                       height={28}
                       width={167}
+                      className="dark:hidden"
+                    />
+                    <Image
+                      src="/static/images/opencollectivelogo-footer-n-dark.svg"
+                      alt="Open Collective"
+                      height={28}
+                      width={167}
+                      className="hidden dark:block"
                     />
                   </Link>
                   <p className="text-sm text-muted-foreground">

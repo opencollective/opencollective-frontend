@@ -1,7 +1,7 @@
 import React from 'react';
 import { useMutation } from '@apollo/client';
 import { Field, Form, Formik } from 'formik';
-import { cloneDeep, pick } from 'lodash';
+import { cloneDeep, pick } from 'lodash-es';
 import { Download, Pencil, Trash, Upload, X } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import type { FileRejection } from 'react-dropzone';
@@ -11,7 +11,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { i18nGraphqlException } from '../../lib/errors';
 import { requireFields, verifyEmailPattern, verifyURLPattern } from '../../lib/form-utils';
 import { gql } from '../../lib/graphql/helpers';
-import type { AccountHoverCardFieldsFragment, DashboardVendorsQuery } from '../../lib/graphql/types/v2/graphql';
+import type { AccountHoverCardFieldsFragment, UseVendorPolicy } from '../../lib/graphql/types/v2/graphql';
 import { UploadedFileKind } from '../../lib/graphql/types/v2/graphql';
 import { useImageUploader } from '../../lib/hooks/useImageUploader';
 import { elementFromClass } from '../../lib/react-utils';
@@ -39,20 +39,11 @@ import { RadioGroup, RadioGroupItem } from '../ui/RadioGroup';
 import { Switch } from '../ui/Switch';
 import { useToast } from '../ui/useToast';
 
+import { getUseVendorPolicyLabel } from './common';
 import type { VendorFieldsFragment } from './queries';
-import { vendorFieldFragment } from './queries';
+import { createVendorMutation, vendorFieldsFragment } from './queries';
 
-const FIELD_LABEL_PROPS = { fontSize: 16, fontWeight: 700 };
-
-const createVendorMutation = gql`
-  mutation CreateVendor($vendor: VendorCreateInput!, $host: AccountReferenceInput!) {
-    createVendor(host: $host, vendor: $vendor) {
-      id
-      ...VendorFields
-    }
-  }
-  ${vendorFieldFragment}
-`;
+const FIELD_LABEL_PROPS = { fontSize: 14, fontWeight: 700 };
 
 const editVendorMutation = gql`
   mutation EditVendor($vendor: VendorEditInput!) {
@@ -61,7 +52,7 @@ const editVendorMutation = gql`
       ...VendorFields
     }
   }
-  ${vendorFieldFragment}
+  ${vendorFieldsFragment}
 `;
 
 const EDITABLE_FIELDS = [
@@ -78,11 +69,20 @@ const EDITABLE_FIELDS = [
   'vendorInfo.contact.email',
   'payoutMethod',
   'vendorInfo.notes',
+  'hasPublicProfile',
 ];
+
+type VendorHostProp = {
+  id: string;
+  legacyId: number;
+  slug: string;
+  name?: string | null;
+  policies?: { USE_VENDOR_POLICY?: UseVendorPolicy };
+};
 
 type VendorFormProps = {
   vendor?: VendorFieldsFragment;
-  host?: Omit<DashboardVendorsQuery['account'], 'vendors'>;
+  host?: VendorHostProp;
   onSuccess?: (vendor: VendorFieldsFragment) => void;
   onCancel: () => void;
   isModal?: boolean;
@@ -194,7 +194,7 @@ const validateVendorForm = values => {
   if (values.vendorInfo?.taxFormUrl) {
     verifyURLPattern(errors, values, 'vendorInfo.taxFormUrl');
   }
-  if (values.imageUrl) {
+  if (values.imageUrl && !isImageServiceUrl(values.imageUrl)) {
     verifyURLPattern(errors, values, 'imageUrl');
   }
 
@@ -223,13 +223,22 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
     );
 
     if (props.limitVisibilityOptionToAccount && values.accountVisibility === 'limit-visibility') {
-      data.visibleToAccounts = [
+      data.canBeUsedWithAccounts = [
         {
           slug: props.limitVisibilityOptionToAccount.slug,
         },
       ];
+    } else if (!props.limitVisibilityOptionToAccount) {
+      if (values.whereScope === 'host-only') {
+        data.canBeUsedWithAccounts = [{ slug: host.slug }];
+      } else if (values.whereScope === 'specific') {
+        data.canBeUsedWithAccounts = (values.canBeUsedWithAccounts ?? []).map(acc => ({ slug: acc.slug }));
+      } else {
+        data.canBeUsedWithAccounts = [];
+      }
+      data.useVendorPolicy = values.useVendorPolicy ?? null;
     } else {
-      data.visibleToAccounts = (values.visibleToAccounts ?? []).map(acc => ({
+      data.canBeUsedWithAccounts = (values.canBeUsedWithAccounts ?? []).map(acc => ({
         slug: acc.slug,
       }));
     }
@@ -266,7 +275,7 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
   };
 
   const taxOptions = [
-    { label: <FormattedMessage id="Account.None" defaultMessage="None" />, value: undefined },
+    { label: <FormattedMessage id="Account.None" defaultMessage="None" />, value: null },
     { label: 'EIN', value: 'EIN' },
     { label: 'VAT', value: 'VAT' },
     { label: 'GST', value: 'GST' },
@@ -280,12 +289,28 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
   if (vendor?.payoutMethods?.length > 0) {
     initialValues['payoutMethod'] = vendor.payoutMethods[0];
   }
-  if (vendor?.visibleToAccounts?.length > 0) {
-    initialValues['visibleToAccounts'] = vendor.visibleToAccounts;
+  if (vendor?.canBeUsedWithAccounts?.length > 0) {
+    initialValues['canBeUsedWithAccounts'] = vendor.canBeUsedWithAccounts;
+  }
+  if (vendor?.settings?.features?.publicProfile === true) {
+    initialValues['hasPublicProfile'] = true;
   }
 
   if (props.limitVisibilityOptionToAccount) {
     initialValues['accountVisibility'] = 'limit-visibility';
+  }
+
+  if (!props.limitVisibilityOptionToAccount) {
+    const visible = vendor?.canBeUsedWithAccounts ?? [];
+    if (visible.length === 1 && host?.slug && visible[0].slug === host.slug) {
+      initialValues['whereScope'] = 'host-only';
+      initialValues['canBeUsedWithAccounts'] = [];
+    } else if (visible.length > 0) {
+      initialValues['whereScope'] = 'specific';
+    } else {
+      initialValues['whereScope'] = 'all-hosted';
+    }
+    initialValues['useVendorPolicy'] = vendor?.useVendorPolicy ?? null;
   }
 
   const loading = isCreating || isEditing;
@@ -337,7 +362,7 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
           );
 
           return (
-            <Form data-cy="vendor-form" className="mt-7">
+            <Form data-cy="vendor-form">
               <div className="flex justify-stretch gap-4">
                 <Field name="imageUrl">
                   {({ field, form }) => (
@@ -383,40 +408,165 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
                   <StyledInput {...field} width="100%" maxWidth={500} maxLength={60} placeholder={formik.values.name} />
                 )}
               </StyledInputFormikField>
+              <StyledInputFormikField
+                name="hasPublicProfile"
+                label={intl.formatMessage({ id: 'ContributorProfile', defaultMessage: 'Contributor Profile' })}
+                labelProps={FIELD_LABEL_PROPS}
+                required={false}
+                mt={3}
+              >
+                {({ field, form }) => (
+                  <div className="flex items-center gap-3">
+                    <label htmlFor="hasPublicProfile" className="text-sm">
+                      <FormattedMessage
+                        defaultMessage="Enable public contributor profile"
+                        id="Vendor.EnableContributorProfile"
+                      />
+                    </label>
+                    <Switch
+                      {...field}
+                      type="button"
+                      checked={field.value}
+                      onCheckedChange={checked => {
+                        form.setFieldValue(field.name, checked);
+                        if (!checked) {
+                          form.setFieldValue(field.name, null);
+                        }
+                      }}
+                    />
+                  </div>
+                )}
+              </StyledInputFormikField>
+
+              <p className="mt-4 mb-3 text-base font-bold">
+                <FormattedMessage defaultMessage="Visibility" id="JAkIqb" />
+              </p>
 
               {!props.limitVisibilityOptionToAccount && (
-                <StyledInputFormikField
-                  name="visibleToAccounts"
-                  label={intl.formatMessage({ defaultMessage: 'Visible to accounts', id: 'z3aZR5' })}
-                  labelProps={FIELD_LABEL_PROPS}
-                  required={false}
-                  mt={3}
-                >
-                  {({ field, form }) => (
-                    <div>
-                      <CollectivePickerAsync
-                        inputId="visibleToAccountsInput"
-                        isMulti
-                        collective={field.value}
-                        hostCollectiveIds={host.legacyId}
-                        filterResults={results =>
-                          results.filter(r => !(field.value ?? []).some(v => v.slug === r.slug))
-                        }
-                        onChange={selection => {
-                          form.setFieldValue('visibleToAccounts', [...(selection ?? []).map(sel => sel.value)]);
-                        }}
-                      />
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        <FormattedMessage
-                          defaultMessage="By default, vendors are visible to all hosted accounts. To restrict visibility of this vendor, pick hosted accounts."
-                          id="jEkeo9"
+                <React.Fragment>
+                  <div className="mt-3">
+                    <div className="mb-2 text-sm font-bold">
+                      <FormattedMessage defaultMessage="Where can this vendor be used?" id="gwRGM1" />
+                    </div>
+                    <RadioGroup
+                      value={formik.values.whereScope ?? 'all-hosted'}
+                      onValueChange={value => formik.setFieldValue('whereScope', value)}
+                    >
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="host-only" id="whereScope-host-only" />
+                        <Label htmlFor="whereScope-host-only" className="font-normal">
+                          <FormattedMessage
+                            defaultMessage="Only in relation to {orgName}"
+                            id="w0rsxB"
+                            values={{ orgName: host?.name }}
+                          />
+                        </Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="all-hosted" id="whereScope-all-hosted" />
+                        <Label htmlFor="whereScope-all-hosted" className="font-normal">
+                          <FormattedMessage
+                            defaultMessage="In relation to {orgName} & hosted collectives"
+                            id="7JtxSy"
+                            values={{ orgName: host?.name }}
+                          />
+                        </Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="specific" id="whereScope-specific" />
+                        <Label htmlFor="whereScope-specific" className="font-normal">
+                          <FormattedMessage
+                            defaultMessage="In relation to the following selected accounts"
+                            id="4sNzY1"
+                          />
+                        </Label>
+                      </div>
+                    </RadioGroup>
+                    {formik.values.whereScope === 'specific' && (
+                      <div className="mt-2 ml-6">
+                        <CollectivePickerAsync
+                          inputId="canBeUsedWithAccountsInput"
+                          isMulti
+                          collective={formik.values.canBeUsedWithAccounts}
+                          hostCollectiveIds={host?.legacyId}
+                          filterResults={results =>
+                            results.filter(
+                              r => !(formik.values.canBeUsedWithAccounts ?? []).some(v => v.slug === r.slug),
+                            )
+                          }
+                          onChange={selection => {
+                            formik.setFieldValue('canBeUsedWithAccounts', [...(selection ?? []).map(sel => sel.value)]);
+                          }}
                         />
                       </div>
-                    </div>
-                  )}
-                </StyledInputFormikField>
-              )}
+                    )}
+                  </div>
 
+                  <div className="mt-3">
+                    <div className="mb-2 text-sm font-bold">
+                      <FormattedMessage
+                        defaultMessage="Who can attribute financial activities to this vendor?"
+                        id="XcSJPs"
+                      />
+                    </div>
+                    <RadioGroup
+                      value={formik.values.useVendorPolicy ?? 'INHERIT'}
+                      onValueChange={value =>
+                        formik.setFieldValue('useVendorPolicy', value === 'INHERIT' ? null : value)
+                      }
+                    >
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="INHERIT" id="useVendorPolicy-inherit" />
+                        <Label htmlFor="useVendorPolicy-inherit" className="font-normal">
+                          <FormattedMessage
+                            defaultMessage="Host default ({inheritedLabel})"
+                            id="Yf0x/7"
+                            values={{
+                              inheritedLabel: getUseVendorPolicyLabel(
+                                host?.policies?.USE_VENDOR_POLICY,
+                                host?.name,
+                                intl,
+                              ),
+                            }}
+                          />
+                        </Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="HOST_ADMINS" id="useVendorPolicy-HOST_ADMINS" />
+                        <Label htmlFor="useVendorPolicy-HOST_ADMINS" className="font-normal">
+                          <FormattedMessage
+                            defaultMessage="Only {orgName} admins"
+                            id="Ab202N"
+                            values={{ orgName: host?.name }}
+                          />
+                        </Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem
+                          value="HOST_AND_COLLECTIVE_ADMINS"
+                          id="useVendorPolicy-HOST_AND_COLLECTIVE_ADMINS"
+                        />
+                        <Label htmlFor="useVendorPolicy-HOST_AND_COLLECTIVE_ADMINS" className="font-normal">
+                          <FormattedMessage
+                            defaultMessage="{orgName} admins and collective admins"
+                            id="IaKZQb"
+                            values={{ orgName: host?.name }}
+                          />
+                        </Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <RadioGroupItem value="ALL_SUBMITTERS" id="useVendorPolicy-ALL_SUBMITTERS" />
+                        <Label htmlFor="useVendorPolicy-ALL_SUBMITTERS" className="font-normal">
+                          <FormattedMessage defaultMessage="All expense submitters" id="Q4svuX" />
+                        </Label>
+                      </div>
+                    </RadioGroup>
+                  </div>
+                </React.Fragment>
+              )}
+              <p className="mt-4 mb-3 text-base font-bold">
+                <FormattedMessage defaultMessage="Tax" id="AwzkSM" />
+              </p>
               {supportsTaxForm && (
                 <React.Fragment>
                   <StyledInputFormikField
@@ -427,9 +577,16 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
                     mt={3}
                   >
                     {({ field, form }) => (
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-3">
+                        <label htmlFor="taxRequired" className="text-sm">
+                          <FormattedMessage
+                            defaultMessage="This vendor requires a tax form, and a URL to the form can be provided below"
+                            id="Vendor.RequiresTaxFormDescription"
+                          />
+                        </label>
                         <Switch
                           {...field}
+                          type="button"
                           checked={field.value}
                           onCheckedChange={checked => {
                             form.setFieldValue(field.name, checked);
@@ -438,9 +595,6 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
                             }
                           }}
                         />
-                        <label htmlFor="taxRequired" className="font-normal">
-                          <FormattedMessage defaultMessage="Requires tax form" id="oKmsSw" />
-                        </label>
                       </div>
                     )}
                   </StyledInputFormikField>
@@ -459,13 +613,11 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
                   )}
                 </React.Fragment>
               )}
-              <p className="mt-4 mb-3 text-base font-bold">
-                <FormattedMessage defaultMessage="Tax identification" id="YQKRUh" />
-              </p>
+
               <StyledInputFormikField
                 name="vendorInfo.taxType"
                 label={intl.formatMessage({ defaultMessage: 'Identification system', id: '6MC5jw' })}
-                labelProps={{ ...FIELD_LABEL_PROPS, fontWeight: 400 }}
+                labelProps={FIELD_LABEL_PROPS}
                 required={false}
                 mt={3}
               >
@@ -483,7 +635,7 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
                 <StyledInputFormikField
                   name="vendorInfo.otherTaxType"
                   label={intl.formatMessage({ defaultMessage: 'Identification system', id: '6MC5jw' })}
-                  labelProps={{ ...FIELD_LABEL_PROPS, fontWeight: 400 }}
+                  labelProps={FIELD_LABEL_PROPS}
                   required={true}
                   mt={3}
                 >
@@ -493,25 +645,16 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
               <StyledInputFormikField
                 name="vendorInfo.taxId"
                 label={intl.formatMessage({ defaultMessage: 'ID Number', id: 'lSvafT' })}
-                labelProps={{ ...FIELD_LABEL_PROPS, fontWeight: 400 }}
-                required={formik.values.vendorInfo?.taxType !== undefined}
+                labelProps={FIELD_LABEL_PROPS}
+                required={!!formik.values.vendorInfo?.taxType}
                 mt={3}
               >
                 {({ field }) => <StyledInput {...field} width="100%" maxWidth={500} maxLength={60} />}
               </StyledInputFormikField>
 
               <p className="mt-4 mb-3 text-base font-bold">
-                <FormattedMessage defaultMessage="Mailing address" id="yrKCq7" />
+                <FormattedMessage defaultMessage="Contact information" id="ContactInformation" />
               </p>
-              <StyledInputLocation
-                name="vendorInfo.location"
-                onChange={values => {
-                  formik.setFieldValue('location', values);
-                }}
-                location={formik.values.location}
-                errors={formik.errors.location as object}
-                required={false}
-              />
               <StyledInputFormikField
                 name="vendorInfo.contact.name"
                 label={intl.formatMessage({ id: 'ContactName', defaultMessage: 'Contact name' })}
@@ -527,6 +670,7 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
                 labelProps={FIELD_LABEL_PROPS}
                 required={false}
                 mt={3}
+                mb={3}
               >
                 {({ field }) => (
                   <StyledInput
@@ -539,6 +683,15 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
                   />
                 )}
               </StyledInputFormikField>
+              <StyledInputLocation
+                name="location"
+                onChange={values => {
+                  formik.setFieldValue('location', values);
+                }}
+                location={formik.values.location}
+                errors={formik.errors.location as object}
+                required={false}
+              />
               {!props.hidePayoutMethod && (
                 <React.Fragment>
                   <div className="mt-3 grow">
@@ -582,57 +735,55 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
                 </React.Fragment>
               )}
 
-              {props.limitVisibilityOptionToAccount &&
-                !props.isBeneficiary &&
-                props.limitVisibilityOptionToAccount.hasHosting && (
-                  <StyledInputFormikField
-                    name="accountVisibility"
-                    label={intl.formatMessage({ defaultMessage: 'Visibility', id: 'JAkIqb' })}
-                    labelProps={FIELD_LABEL_PROPS}
-                    required={true}
-                    mt={3}
-                  >
-                    {({ field, form }) => (
-                      <div className="flex items-center gap-2">
-                        <RadioGroup
-                          id={field.name}
-                          value={field.value}
-                          onValueChange={value => form.setFieldValue('accountVisibility', value)}
-                        >
-                          <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="limit-visibility" id="limit-visibility" />
-                            <Label htmlFor="limit-visibility">
-                              <FormattedMessage
-                                defaultMessage="Visible to {account} only"
-                                id="q02wF4"
-                                values={{
-                                  account: (
-                                    <AccountHoverCard
-                                      account={props.limitVisibilityOptionToAccount}
-                                      trigger={
-                                        <span>
-                                          <span className="rounded border">
-                                            {props.limitVisibilityOptionToAccount.name}
-                                          </span>
+              {props.limitVisibilityOptionToAccount && !props.isBeneficiary && host && (
+                <StyledInputFormikField
+                  name="accountVisibility"
+                  label={intl.formatMessage({ defaultMessage: 'Visibility', id: 'JAkIqb' })}
+                  labelProps={FIELD_LABEL_PROPS}
+                  required={true}
+                  mt={3}
+                >
+                  {({ field, form }) => (
+                    <div className="flex items-center gap-2">
+                      <RadioGroup
+                        id={field.name}
+                        value={field.value}
+                        onValueChange={value => form.setFieldValue('accountVisibility', value)}
+                      >
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="limit-visibility" id="limit-visibility" />
+                          <Label htmlFor="limit-visibility">
+                            <FormattedMessage
+                              defaultMessage="Visible to {account} only"
+                              id="q02wF4"
+                              values={{
+                                account: (
+                                  <AccountHoverCard
+                                    account={props.limitVisibilityOptionToAccount}
+                                    trigger={
+                                      <span>
+                                        <span className="rounded border">
+                                          {props.limitVisibilityOptionToAccount.name}
                                         </span>
-                                      }
-                                    />
-                                  ),
-                                }}
-                              />
-                            </Label>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                            <RadioGroupItem value="visible-to-all" id="visible-to-all" />
-                            <Label htmlFor="visible-to-all">
-                              <FormattedMessage defaultMessage="Visible to all collectives and funds" id="DN5I4w" />
-                            </Label>
-                          </div>
-                        </RadioGroup>
-                      </div>
-                    )}
-                  </StyledInputFormikField>
-                )}
+                                      </span>
+                                    }
+                                  />
+                                ),
+                              }}
+                            />
+                          </Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <RadioGroupItem value="visible-to-all" id="visible-to-all" />
+                          <Label htmlFor="visible-to-all">
+                            <FormattedMessage defaultMessage="Visible to all collectives and funds" id="DN5I4w" />
+                          </Label>
+                        </div>
+                      </RadioGroup>
+                    </div>
+                  )}
+                </StyledInputFormikField>
+              )}
 
               {props.limitVisibilityOptionToAccount &&
                 formik.values.accountVisibility === 'limit-visibility' &&

@@ -1,9 +1,9 @@
 import { gql } from '../../../lib/graphql/helpers';
 
-import { accountHoverCardFields } from '../../AccountHoverCard';
+import { accountHoverCardFieldsFragment } from '../../AccountHoverCard';
 
 export const transactionsQueryCollectionFragment = gql`
-  fragment TransactionsQueryCollectionFragment on TransactionCollection {
+  fragment TransactionsQueryCollection on TransactionCollection {
     offset
     limit
     nodes {
@@ -73,7 +73,6 @@ export const transactionsQueryCollectionFragment = gql`
         }
         ... on AccountWithHost {
           hostFeePercent
-          platformFeePercent
         }
         ...AccountHoverCardFields
       }
@@ -99,7 +98,6 @@ export const transactionsQueryCollectionFragment = gql`
         }
         ... on AccountWithHost {
           hostFeePercent
-          platformFeePercent
         }
         ...AccountHoverCardFields
       }
@@ -172,8 +170,9 @@ export const transactionsQueryCollectionFragment = gql`
           slug
         }
       }
-      relatedTransactions(kind: [HOST_FEE, PAYMENT_PROCESSOR_FEE, PAYMENT_PROCESSOR_COVER, TAX]) {
+      relatedTransactions(kind: [HOST_FEE, PAYMENT_PROCESSOR_FEE, PAYMENT_PROCESSOR_COVER, TAX, PLATFORM_TIP]) {
         id
+        legacyId
         type
         kind
         netAmount {
@@ -183,5 +182,5 @@ export const transactionsQueryCollectionFragment = gql`
       }
     }
   }
-  ${accountHoverCardFields}
+  ${accountHoverCardFieldsFragment}
 `;

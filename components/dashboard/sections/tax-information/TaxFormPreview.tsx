@@ -1,11 +1,13 @@
 import React from 'react';
-import { debounce } from 'lodash';
+import { debounce } from 'lodash-es';
 import dynamic from 'next/dynamic';
 
 import { getTaxFormPDFServiceUrl } from '../../../../lib/url-helpers';
 import { cn } from '../../../../lib/utils';
 
 import Image from '../../../Image';
+
+import type { TaxFormType } from './common';
 
 const TaxFormLoadingPlaceholder = (
   <Image src="/static/images/tax-form-placeholder.jpg" priority alt="" width={1200} height={1600} />
@@ -16,10 +18,12 @@ const PDFViewer = dynamic(() => import('../../../PDFViewer'), {
   loading: () => TaxFormLoadingPlaceholder,
 });
 
+type PreviewRender = { url: string; time: number; result: React.ReactNode };
+
 const MemoizedTaxFormPreview = React.memo(({ url }: { url: string }) => {
-  const contentWrapperRef = React.useRef(null);
+  const contentWrapperRef = React.useRef<HTMLDivElement>(null);
   const [isInitialized, setIsInitialized] = React.useState(false);
-  const [currentRender, setCurrentRender] = React.useState(() => ({
+  const [currentRender, setCurrentRender] = React.useState<PreviewRender>(() => ({
     url,
     time: Date.now(),
     result: (
@@ -35,14 +39,14 @@ const MemoizedTaxFormPreview = React.memo(({ url }: { url: string }) => {
     ),
   }));
 
-  const [nextRender, setNextRender] = React.useState(null);
+  const [nextRender, setNextRender] = React.useState<PreviewRender | null>(null);
   const hasPendingReRender = currentRender.url !== url;
   const debouncedSetNextRender = React.useMemo(() => debounce(setNextRender, 500), []);
 
   // Pre-load the next render
   React.useEffect(() => {
     if (hasPendingReRender && url !== nextRender?.url) {
-      const newRender = { time: Date.now(), url, result: null };
+      const newRender: PreviewRender = { time: Date.now(), url, result: null };
       newRender.result = (
         <PDFViewer
           pdfUrl={url}
@@ -89,7 +93,7 @@ MemoizedTaxFormPreview.displayName = 'MemoizedTaxFormPreview';
  * An inline preview of the tax form that supports being re-rendered with new values as they get typed in a form.
  * Renders are debounced to avoid overloading the server, and the previous render is replaced with the new one.
  */
-export const TaxFormPreview = ({ type, values }) => {
+export const TaxFormPreview = ({ type, values }: { type: TaxFormType; values: unknown }) => {
   const url = getTaxFormPDFServiceUrl(type, values);
   return <MemoizedTaxFormPreview url={url} />;
 };

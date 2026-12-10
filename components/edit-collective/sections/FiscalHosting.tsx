@@ -2,23 +2,33 @@ import React from 'react';
 import type { InternalRefetchQueriesInclude } from '@apollo/client';
 import { useMutation, useQuery } from '@apollo/client';
 import Image from 'next/image';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 
 import { hasAccountMoneyManagement } from '@/lib/collective';
+import { i18nGraphqlException } from '@/lib/errors';
 import { API_V1_CONTEXT, gql } from '@/lib/graphql/helpers';
-import type { FiscalHostingQuery } from '@/lib/graphql/types/v2/graphql';
+import type {
+  DashboardQuery,
+  DashboardQueryVariables,
+  EditMoneyManagementAndHostingMutation,
+  EditMoneyManagementAndHostingMutationVariables,
+  FiscalHostingQuery,
+  FiscalHostingQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { editCollectivePageQuery } from '@/lib/graphql/v1/queries';
 
+import { adminPanelQuery } from '@/components/dashboard/queries';
 import I18nFormatters from '@/components/I18nFormatters';
 import { DocumentationLink } from '@/components/Link';
 
 import { useModal } from '../../ModalContext';
 import type { ButtonProps } from '../../ui/Button';
 import { Button } from '../../ui/Button';
+import { useToast } from '../../ui/useToast';
 
 import SettingsSectionTitle from './SettingsSectionTitle';
 
-const editMoneyManagementAndHostingMutation = gql`
+export const editMoneyManagementAndHostingMutation = gql`
   mutation EditMoneyManagementAndHosting(
     $organization: AccountReferenceInput!
     $hasMoneyManagement: Boolean
@@ -38,7 +48,7 @@ const editMoneyManagementAndHostingMutation = gql`
   }
 `;
 
-const fiscalHostingQuery = gql`
+export const fiscalHostingQuery = gql`
   query FiscalHosting($id: String!) {
     host(id: $id) {
       id
@@ -47,33 +57,66 @@ const fiscalHostingQuery = gql`
   }
 `;
 
+type DashboardAccount = NonNullable<DashboardQuery['account']>;
+
+/** The account from `adminPanelQuery`, only organizations have the hosting fields */
+type MoneyManagementAccount = Pick<DashboardAccount, 'id' | 'isHost'> &
+  Partial<Pick<Extract<DashboardAccount, { __typename?: 'Organization' }>, 'hasHosting' | 'hasMoneyManagement'>>;
+
 export const ToggleMoneyManagementButton = ({
   account,
   refetchQueries,
   children,
   ...props
 }: {
-  account: any;
+  account: MoneyManagementAccount;
   refetchQueries?: InternalRefetchQueriesInclude;
   children?: React.ReactNode;
 } & ButtonProps) => {
+  const intl = useIntl();
+  const { toast } = useToast();
   const { showConfirmationModal } = useModal();
-  const [editMoneyManagementAndHosting, { loading: mutating }] = useMutation(editMoneyManagementAndHostingMutation, {
+  const [optimisticState, setOptimisticState] = React.useState<{
+    hasHosting?: boolean;
+    hasMoneyManagement?: boolean;
+  } | null>(null);
+  const [editMoneyManagementAndHosting, { loading: mutating }] = useMutation<
+    EditMoneyManagementAndHostingMutation,
+    EditMoneyManagementAndHostingMutationVariables
+  >(editMoneyManagementAndHostingMutation, {
     refetchQueries,
+    onCompleted: data => {
+      const updated = data?.editOrganizationMoneyManagementAndHosting;
+      if (updated) {
+        setOptimisticState({
+          hasHosting: updated.hasHosting,
+          hasMoneyManagement: updated.hasMoneyManagement,
+        });
+      }
+    },
   });
-  const { data, loading } = useQuery<FiscalHostingQuery>(fiscalHostingQuery, {
+  const { data, loading } = useQuery<FiscalHostingQuery, FiscalHostingQueryVariables>(fiscalHostingQuery, {
     variables: { id: account.id },
   });
 
-  const totalHostedAccounts = data?.host?.totalHostedAccounts;
-  const hasHosting = account.hasHosting;
-  const hasMoneyManagement = hasAccountMoneyManagement(account);
+  // Clear retained mutation state when the account catches up, so newer props are never overridden.
+  React.useEffect(() => {
+    setOptimisticState(null);
+  }, [account.hasHosting, account.hasMoneyManagement, account.isHost]);
 
-  const handleMoneyManagementUpdate = async ({ activate }) => {
+  const totalHostedAccounts = data?.host?.totalHostedAccounts;
+  const hasHosting = optimisticState?.hasHosting ?? account.hasHosting;
+  const hasMoneyManagement = optimisticState?.hasMoneyManagement ?? hasAccountMoneyManagement(account);
+
+  const handleMoneyManagementUpdate = async ({ activate }: { activate: boolean }) => {
     if (activate) {
-      await editMoneyManagementAndHosting({
-        variables: { organization: { id: account.id }, hasMoneyManagement: true },
-      });
+      try {
+        await editMoneyManagementAndHosting({
+          variables: { organization: { id: account.id }, hasMoneyManagement: true },
+        });
+      } catch (e) {
+        toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
+      }
     } else {
       showConfirmationModal({
         title: (
@@ -85,7 +128,7 @@ export const ToggleMoneyManagementButton = ({
         description: (
           <div className="flex flex-col text-sm text-foreground">
             <div className="text-sm [&>p]:mt-2">
-              {hasHosting && totalHostedAccounts > 0 ? (
+              {hasHosting && totalHostedAccounts! > 0 ? (
                 <FormattedMessage
                   values={{
                     totalHostedAccounts,
@@ -119,11 +162,15 @@ export const ToggleMoneyManagementButton = ({
             </div>
           </div>
         ),
-        confirmDisabled: totalHostedAccounts > 0,
+        confirmDisabled: totalHostedAccounts! > 0,
         onConfirm: async () => {
-          await editMoneyManagementAndHosting({
-            variables: { organization: { id: account.id }, hasMoneyManagement: false, hasHosting: false },
-          });
+          try {
+            await editMoneyManagementAndHosting({
+              variables: { organization: { id: account.id }, hasMoneyManagement: false, hasHosting: false },
+            });
+          } catch (e) {
+            toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
+          }
         },
         confirmLabel: <FormattedMessage id="Deactivate" defaultMessage="Deactivate" />,
         variant: 'destructive',
@@ -154,28 +201,55 @@ export const ToggleFiscalHostingButton = ({
   children,
   ...props
 }: {
-  account: any;
+  account: MoneyManagementAccount;
   refetchQueries?: InternalRefetchQueriesInclude;
   children?: React.ReactNode;
 } & ButtonProps) => {
+  const intl = useIntl();
+  const { toast } = useToast();
   const { showConfirmationModal } = useModal();
-  const hasHosting = account.hasHosting;
-  const hasMoneyManagement = hasAccountMoneyManagement(account);
-  const { data, loading } = useQuery<FiscalHostingQuery>(fiscalHostingQuery, {
+  const [optimisticState, setOptimisticState] = React.useState<{
+    hasHosting?: boolean;
+    hasMoneyManagement?: boolean;
+  } | null>(null);
+  const { data, loading } = useQuery<FiscalHostingQuery, FiscalHostingQueryVariables>(fiscalHostingQuery, {
     variables: { id: account.id },
   });
 
+  // Clear retained mutation state when the account catches up, so newer props are never overridden.
+  React.useEffect(() => {
+    setOptimisticState(null);
+  }, [account.hasHosting, account.hasMoneyManagement, account.isHost]);
+
   const totalHostedAccounts = data?.host?.totalHostedAccounts;
 
-  const [editMoneyManagementAndHosting] = useMutation(editMoneyManagementAndHostingMutation, {
+  const [editMoneyManagementAndHosting, { loading: mutating }] = useMutation<
+    EditMoneyManagementAndHostingMutation,
+    EditMoneyManagementAndHostingMutationVariables
+  >(editMoneyManagementAndHostingMutation, {
     refetchQueries,
+    onCompleted: data => {
+      const updated = data?.editOrganizationMoneyManagementAndHosting;
+      if (updated) {
+        setOptimisticState({
+          hasHosting: updated.hasHosting,
+          hasMoneyManagement: updated.hasMoneyManagement,
+        });
+      }
+    },
   });
+  const hasHosting = optimisticState?.hasHosting ?? account.hasHosting;
+  const hasMoneyManagement = optimisticState?.hasMoneyManagement ?? hasAccountMoneyManagement(account);
 
-  const handleFiscalHostUpdate = async ({ activate }) => {
+  const handleFiscalHostUpdate = async ({ activate }: { activate: boolean }) => {
     if (activate) {
-      await editMoneyManagementAndHosting({
-        variables: { organization: { id: account.id }, hasHosting: true },
-      });
+      try {
+        await editMoneyManagementAndHosting({
+          variables: { organization: { id: account.id }, hasHosting: true },
+        });
+      } catch (e) {
+        toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
+      }
     } else {
       showConfirmationModal({
         title: (
@@ -183,7 +257,7 @@ export const ToggleFiscalHostingButton = ({
         ),
         description: (
           <div className="flex flex-col gap-4 text-sm text-foreground [&>p]:mt-2">
-            {hasHosting && totalHostedAccounts > 0 ? (
+            {hasHosting && totalHostedAccounts! > 0 ? (
               <FormattedMessage
                 values={{
                   totalHostedAccounts,
@@ -207,11 +281,15 @@ export const ToggleFiscalHostingButton = ({
             )}
           </div>
         ),
-        confirmDisabled: totalHostedAccounts > 0,
-        onConfirm: () => {
-          return editMoneyManagementAndHosting({
-            variables: { organization: { id: account.id }, hasHosting: false },
-          });
+        confirmDisabled: totalHostedAccounts! > 0,
+        onConfirm: async () => {
+          try {
+            await editMoneyManagementAndHosting({
+              variables: { organization: { id: account.id }, hasHosting: false },
+            });
+          } catch (e) {
+            toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
+          }
         },
         confirmLabel: <FormattedMessage id="Deactivate" defaultMessage="Deactivate" />,
         variant: 'destructive',
@@ -224,7 +302,7 @@ export const ToggleFiscalHostingButton = ({
       onClick={() => handleFiscalHostUpdate({ activate: !hasHosting })}
       disabled={!hasMoneyManagement}
       variant={loading || hasHosting ? 'outlineDestructive' : 'default'}
-      loading={loading}
+      loading={loading || mutating}
       {...props}
     >
       {children ||
@@ -237,7 +315,12 @@ export const ToggleFiscalHostingButton = ({
   );
 };
 
-const FiscalHosting = ({ collective, account }) => {
+type FiscalHostingProps = {
+  collective: { slug: string };
+  account: MoneyManagementAccount;
+};
+
+const FiscalHosting = ({ collective, account }: FiscalHostingProps) => {
   const hasMoneyManagement = hasAccountMoneyManagement(account);
   const refetchQueries = [
     {
@@ -246,6 +329,12 @@ const FiscalHosting = ({ collective, account }) => {
       variables: {
         slug: collective.slug,
       },
+    },
+    {
+      query: adminPanelQuery,
+      variables: {
+        slug: collective.slug,
+      } satisfies DashboardQueryVariables,
     },
   ];
 
@@ -267,7 +356,13 @@ const FiscalHosting = ({ collective, account }) => {
           className="flex items-center gap-4 rounded-lg border border-border px-6 py-4"
           data-cy="money-management-section"
         >
-          <Image src="/static/images/welcome/jar.png" alt="Money Management Icon" width={52} height={49} />
+          <Image
+            className="dark:hue-rotate-180 dark:invert"
+            src="/static/images/welcome/jar.png"
+            alt="Money Management Icon"
+            width={52}
+            height={49}
+          />
           <div className="grow">
             <h1 className="mb-2 font-bold">
               <FormattedMessage defaultMessage="Money Management" id="Welcome.Organization.MoneyManagement" />
@@ -286,7 +381,13 @@ const FiscalHosting = ({ collective, account }) => {
           className="flex items-center gap-4 rounded-lg border border-border px-6 py-4"
           data-cy="fiscal-hosting-section"
         >
-          <Image src="/static/images/welcome/place.png" alt="Fiscal Host Icon" width={52} height={49} />
+          <Image
+            className="dark:hue-rotate-180 dark:invert"
+            src="/static/images/welcome/place.png"
+            alt="Fiscal Host Icon"
+            width={52}
+            height={49}
+          />
           <div className="grow">
             <h1 className="mb-2 flex items-center font-bold">
               <FormattedMessage defaultMessage="Fiscal Hosting" id="editCollective.fiscalHosting" />

@@ -1,16 +1,18 @@
 import React from 'react';
 import { useMutation } from '@apollo/client';
-import { cloneDeep, pick, uniq, update } from 'lodash';
+import { cloneDeep, pick, uniq, update } from 'lodash-es';
 import { ArchiveRestore, Banknote, Merge, PauseCircle, Receipt, SquareSlashIcon, Unlink } from 'lucide-react';
 import { useIntl } from 'react-intl';
 
-import type { GetActions } from '../../../../../lib/actions/types';
+import type { Action, GetActions } from '../../../../../lib/actions/types';
 import { i18nGraphqlException } from '../../../../../lib/errors';
 import type {
   TransactionsImportRow,
+  TransactionsImportRowFieldsFragment,
   UpdateTransactionsImportRowMutation,
+  UpdateTransactionsImportRowMutationVariables,
 } from '../../../../../lib/graphql/types/v2/graphql';
-import { TransactionsImportRowStatus } from '../../../../../lib/graphql/types/v2/graphql';
+import { TransactionsImportRowAction, TransactionsImportRowStatus } from '../../../../../lib/graphql/types/v2/graphql';
 
 import { useModal } from '../../../../ModalContext';
 import { useToast } from '../../../../ui/useToast';
@@ -20,23 +22,29 @@ import { MatchCreditDialog } from '../MatchCreditDialog';
 import { MatchDebitDialog } from '../MatchDebitDialog';
 import { UnlinkTransactionImportRowDialog } from '../UnlinkTransactionImportRowDialog';
 
-import { updateTransactionsImportRows } from './graphql';
+import { updateTransactionsImportRowsMutation } from './graphql';
+
+type ReturnedHost = NonNullable<UpdateTransactionsImportRowMutation['updateTransactionsImportRows']['host']>;
+type ReturnedRow = UpdateTransactionsImportRowMutation['updateTransactionsImportRows']['rows'][number];
+type AddFundsHost = NonNullable<React.ComponentProps<typeof AddFundsModalFromImportRow>['host']>;
+
+type ImportActionsHost = React.ComponentProps<typeof MatchCreditDialog>['host'] &
+  React.ComponentProps<typeof MatchDebitDialog>['host'] &
+  Omit<AddFundsHost, 'policies'> &
+  Partial<Pick<ReturnedHost, '__typename' | 'offPlatformTransactionsStats'>>;
 
 const getOptimisticResponse = (
-  host,
-  rowIds,
+  host: ImportActionsHost | null | undefined,
+  rowIds: string[],
   status: TransactionsImportRowStatus,
 ): UpdateTransactionsImportRowMutation => {
-  type ReturnedHost = UpdateTransactionsImportRowMutation['updateTransactionsImportRows']['host'];
   const optimisticResult = {
     __typename: 'TransactionsImportEditResponse',
-    rows: rowIds.map(id => ({ id, status, __typename: 'TransactionsImportRow' })),
+    // Partial rows on purpose: Apollo only merges the fields given here into the cache
+    rows: rowIds.map(id => ({ id, status, __typename: 'TransactionsImportRow' }) as ReturnedRow),
+    // Optimistic responses are only enabled where the host is loaded with its off-platform stats
     host: cloneDeep(
-      pick<ReturnedHost, 'id' | 'offPlatformTransactionsStats' | '__typename'>(host, [
-        'id',
-        'offPlatformTransactionsStats',
-        '__typename',
-      ]),
+      pick(host as ImportActionsHost & ReturnedHost, ['id', 'offPlatformTransactionsStats', '__typename']),
     ),
   } as const;
 
@@ -60,15 +68,14 @@ export const useTransactionsImportActions = ({
   onUpdateSuccess,
   skipOptimisticResponse,
 }: {
-  host: React.ComponentProps<typeof MatchCreditDialog>['host'] &
-    React.ComponentProps<typeof MatchDebitDialog>['host'] &
-    React.ComponentProps<typeof AddFundsModalFromImportRow>['host'];
+  /** Not set while loading. The actions are only built for rows, which come with their host */
+  host: ImportActionsHost | null | undefined;
   /** A function to get all rows IDs regardless of pagination, to work with the `includeAllPages` option */
-  getAllRowsIds: () => Promise<string[]>;
+  getAllRowsIds: () => Promise<string[] | undefined>;
   onUpdateSuccess?: () => void;
   skipOptimisticResponse?: boolean;
 }): {
-  getActions: GetActions<TransactionsImportRow>;
+  getActions: GetActions<TransactionsImportRowFieldsFragment>;
   setRowsStatus: (
     rowIds: string[],
     newStatus: TransactionsImportRowStatus,
@@ -78,7 +85,9 @@ export const useTransactionsImportActions = ({
   const { toast } = useToast();
   const intl = useIntl();
   const [updatingRows, setUpdatingRows] = React.useState<Array<string>>([]);
-  const [updateRows] = useMutation(updateTransactionsImportRows);
+  const [updateRows] = useMutation<UpdateTransactionsImportRowMutation, UpdateTransactionsImportRowMutationVariables>(
+    updateTransactionsImportRowsMutation,
+  );
   const { showModal, hideModal } = useModal();
 
   const setRowsStatus = async (
@@ -88,21 +97,22 @@ export const useTransactionsImportActions = ({
   ): Promise<boolean> => {
     setUpdatingRows(uniq([...updatingRows, ...rowIds]));
     try {
-      let action: string;
+      let action: TransactionsImportRowAction;
       let allRowsIds = rowIds;
       if (includeAllPages) {
-        allRowsIds = await getAllRowsIds();
+        // `undefined` only if the query returned an error; reading it below then throws, which is caught
+        allRowsIds = (await getAllRowsIds())!;
         if (newStatus === TransactionsImportRowStatus.IGNORED) {
-          action = 'DISMISS_ALL';
+          action = TransactionsImportRowAction.DISMISS_ALL;
         } else if (newStatus === TransactionsImportRowStatus.PENDING) {
-          action = 'RESTORE_ALL';
+          action = TransactionsImportRowAction.RESTORE_ALL;
         } else if (newStatus === TransactionsImportRowStatus.ON_HOLD) {
-          action = 'PUT_ON_HOLD_ALL';
+          action = TransactionsImportRowAction.PUT_ON_HOLD_ALL;
         } else {
-          action = 'UPDATE_ROWS';
+          action = TransactionsImportRowAction.UPDATE_ROWS;
         }
       } else {
-        action = 'UPDATE_ROWS';
+        action = TransactionsImportRowAction.UPDATE_ROWS;
       }
 
       await updateRows({
@@ -124,19 +134,28 @@ export const useTransactionsImportActions = ({
     }
   };
 
-  const getActions: GetActions<TransactionsImportRow> = (
-    row: TransactionsImportRow,
-    onCloseFocusRef: React.MutableRefObject<HTMLElement>,
+  const getActions: GetActions<TransactionsImportRowFieldsFragment> = (
+    rowFields: TransactionsImportRowFieldsFragment,
+    onCloseFocusRef?: React.MutableRefObject<HTMLElement>,
   ) => {
-    const actions: ReturnType<GetActions<TransactionsImportRow>> = { primary: [], secondary: [] };
+    // The tables pass rows loaded with `TransactionsImportRowFields`, but the dialogs below are typed with the full schema type
+    const row = rowFields as TransactionsImportRow;
+    const actions: { primary: Action[]; secondary: Action[] } = { primary: [], secondary: [] };
     const isImported = Boolean(row.expense || row.order);
     const isUpdatingRow = updatingRows.includes(row.id);
-    const assignedAccounts = row.assignedAccounts?.length ? row.assignedAccounts : null;
-    const transactionsImport = row.transactionsImport;
+    const assignedAccounts = rowFields.assignedAccounts?.length ? rowFields.assignedAccounts : null;
+    const transactionsImport = row.transactionsImport!; // Selected by all the queries listing import rows
     const showAddFundsModal = () => {
       showModal(
         AddFundsModalFromImportRow,
-        { host, collective: assignedAccounts, transactionsImport, row, onCloseFocusRef },
+        {
+          // CSV imports don't select `host.policies`, which `AddFundsModal` doesn't read
+          host: host as ImportActionsHost & AddFundsHost,
+          collective: assignedAccounts,
+          transactionsImport,
+          row,
+          onCloseFocusRef,
+        },
         'add-funds-modal',
       );
     };
@@ -146,7 +165,7 @@ export const useTransactionsImportActions = ({
         hideModal('unlink-transaction-import-row-modal');
         setUpdatingRows(uniq([...updatingRows, row.id]));
         try {
-          const action = 'UNLINK';
+          const action = TransactionsImportRowAction.UNLINK;
           await updateRows({
             variables: {
               action,
@@ -190,7 +209,7 @@ export const useTransactionsImportActions = ({
       });
       return actions;
     } else if (row.status !== TransactionsImportRowStatus.IGNORED) {
-      if (row.amount.valueInCents > 0) {
+      if (row.amount.valueInCents! > 0) {
         actions.primary.push({
           key: 'match',
           Icon: Merge,
@@ -200,7 +219,7 @@ export const useTransactionsImportActions = ({
             showModal(
               MatchCreditDialog,
               {
-                host,
+                host: host!,
                 row,
                 transactionsImport,
                 onCloseFocusRef,
@@ -220,7 +239,7 @@ export const useTransactionsImportActions = ({
           disabled: isUpdatingRow,
           onClick: showAddFundsModal,
         });
-      } else if (row.amount.valueInCents < 0) {
+      } else if (row.amount.valueInCents! < 0) {
         actions.primary.push({
           key: 'match',
           Icon: Merge,
@@ -229,7 +248,7 @@ export const useTransactionsImportActions = ({
           onClick: () => {
             showModal(
               MatchDebitDialog,
-              { host, row, transactionsImport, onCloseFocusRef, accounts: assignedAccounts },
+              { host: host!, row, transactionsImport, onCloseFocusRef, accounts: assignedAccounts },
               'host-match-expense-modal',
             );
           },
@@ -242,7 +261,13 @@ export const useTransactionsImportActions = ({
           onClick: () => {
             showModal(
               HostCreateExpenseModal,
-              { host, onCloseFocusRef, transactionsImport, transactionsImportRow: row, account: assignedAccounts },
+              {
+                host: host!,
+                onCloseFocusRef,
+                transactionsImport,
+                transactionsImportRow: row,
+                account: assignedAccounts,
+              },
               'host-create-expense-modal',
             );
           },

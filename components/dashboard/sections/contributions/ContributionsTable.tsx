@@ -1,7 +1,8 @@
 import React from 'react';
 import type { ApolloError } from '@apollo/client';
-import type { VisibilityState } from '@tanstack/react-table';
+import type { ColumnVisibilityState } from '@tanstack/react-table';
 import { useRouter } from 'next/router';
+import type { z } from 'zod';
 
 import type {
   DashboardOrdersQueryVariables,
@@ -14,29 +15,36 @@ import type { EditOrderActions } from '../../../EditOrderModal';
 import EditOrderModal from '../../../EditOrderModal';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { DataTable } from '../../../table/DataTable';
+import type { ColumnDef } from '../../../table/tableFeatures';
 import { EmptyResults } from '../../EmptyResults';
 import { Filterbar } from '../../filters/Filterbar';
 import { Pagination } from '../../filters/Pagination';
 
 import { useContributionActions } from './actions';
-import { columns } from './columns';
-import type { FilterMeta, schema } from './filters';
+import { columns as defaultColumns } from './columns';
+import type { FilterMeta } from './filters';
 
-type ContributionsTableProps<FilterValues extends Record<string, unknown>> = {
+type ContributionsTableProps<FilterValues extends Record<string, unknown>, S extends z.ZodObject<z.ZodRawShape>> = {
   accountSlug: string;
-  queryFilter: useQueryFilterReturnType<typeof schema, DashboardOrdersQueryVariables, FilterMeta>;
+  /** The sections extend the contributions filters schema */
+  queryFilter: useQueryFilterReturnType<S, DashboardOrdersQueryVariables, FilterMeta>;
   views?: readonly { id: string; label: string; filter: Partial<FilterValues>; count?: number }[];
-  orders: { nodes: ManagedOrderFieldsFragment[]; totalCount: number };
+  orders: {
+    nodes?: Array<ManagedOrderFieldsFragment | null> | null;
+    totalCount?: number | null;
+    totalCountIsCapped?: boolean;
+  };
   loading?: boolean;
   nbPlaceholders?: number;
   error?: ApolloError;
   refetch?: () => void;
   onlyExpectedFunds?: boolean;
   hostSlug?: string;
-  columnVisibility?: VisibilityState;
+  columns?: ColumnDef<ManagedOrderFieldsFragment>[];
+  columnVisibility?: ColumnVisibilityState;
 };
 
-export const defaultVisibility: VisibilityState = {
+export const defaultVisibility: ColumnVisibilityState = {
   legacyId: false,
   expectedAt: false,
   createdAt: false,
@@ -44,7 +52,10 @@ export const defaultVisibility: VisibilityState = {
   accountingCategory: false,
 };
 
-export default function ContributionsTable<FilterValues extends Record<string, unknown>>({
+export default function ContributionsTable<
+  FilterValues extends Record<string, unknown>,
+  S extends z.ZodObject<z.ZodRawShape>,
+>({
   accountSlug,
   queryFilter,
   views,
@@ -54,18 +65,21 @@ export default function ContributionsTable<FilterValues extends Record<string, u
   error,
   refetch,
   hostSlug,
+  columns = defaultColumns,
   columnVisibility = defaultVisibility,
-}: ContributionsTableProps<FilterValues>) {
+}: ContributionsTableProps<FilterValues, S>) {
   const router = useRouter();
+  // The queries select the nodes, and the API returns no `null` entries in this collection
+  const nodes = orders.nodes as ManagedOrderFieldsFragment[];
 
   const selectedContributionId = router.query.orderId ? parseInt(router.query.orderId as string) : null;
 
   const onToggleOrderDrawer = React.useCallback(
-    orderId => {
+    (orderId: number | null) => {
       const newUrl = new URL(router.asPath, window.location.origin);
 
       if (orderId) {
-        newUrl.searchParams.set('orderId', orderId);
+        newUrl.searchParams.set('orderId', String(orderId));
       } else {
         newUrl.searchParams.delete('orderId');
       }
@@ -75,7 +89,10 @@ export default function ContributionsTable<FilterValues extends Record<string, u
     [router],
   );
 
-  const [editOrder, setEditOrder] = React.useState<{ order?: { id: string | number }; action: EditOrderActions }>({
+  const [editOrder, setEditOrder] = React.useState<{
+    order?: { id: string | number } | null;
+    action: EditOrderActions | null;
+  }>({
     order: router.query.orderId ? { id: router.query.orderId as string } : null,
     action: (router.query.action as EditOrderActions) ?? null,
   });
@@ -85,7 +102,7 @@ export default function ContributionsTable<FilterValues extends Record<string, u
     const rawResumeOrderId = router.query.resumeOrderId;
     const resumeOrderId = Array.isArray(rawResumeOrderId) ? rawResumeOrderId[0] : rawResumeOrderId;
     if (resumeOrderId) {
-      const order = orders.nodes.find(o => o.legacyId === parseInt(resumeOrderId));
+      const order = nodes.find(o => o.legacyId === parseInt(resumeOrderId));
       if (order) {
         setEditOrder({ order, action: 'editPaymentMethod' });
         const [url, rawQuery] = router.asPath.split('?');
@@ -95,7 +112,7 @@ export default function ContributionsTable<FilterValues extends Record<string, u
         router.replace(newUrl, undefined, { shallow: true });
       }
     }
-  }, [router, orders.nodes]);
+  }, [router, nodes]);
 
   const getActions = useContributionActions({
     accountSlug,
@@ -109,7 +126,7 @@ export default function ContributionsTable<FilterValues extends Record<string, u
 
       {error ? (
         <MessageBoxGraphqlError error={error} />
-      ) : !loading && orders.nodes.length === 0 ? (
+      ) : !loading && nodes.length === 0 ? (
         <EmptyResults
           entityType="CONTRIBUTIONS"
           hasFilters={queryFilter.hasFilters}
@@ -117,10 +134,10 @@ export default function ContributionsTable<FilterValues extends Record<string, u
         />
       ) : (
         <div className="flex flex-col gap-4">
-          <DataTable<ManagedOrderFieldsFragment, unknown>
+          <DataTable<ManagedOrderFieldsFragment>
             loading={loading}
             columns={columns}
-            data={orders.nodes}
+            data={nodes}
             mobileTableView
             nbPlaceholders={nbPlaceholders}
             onClickRow={row => onToggleOrderDrawer(row.original.legacyId)}
@@ -133,18 +150,18 @@ export default function ContributionsTable<FilterValues extends Record<string, u
       <EditOrderModal
         accountSlug={accountSlug}
         order={editOrder.order}
-        action={editOrder.action}
+        action={editOrder.action!} // Without an action, the modal renders nothing
         open={Boolean(editOrder.order)}
         setOpen={open => !open && setEditOrder({ order: null, action: null })}
         onSuccess={refetch}
       />
 
-      <Pagination queryFilter={queryFilter} total={orders.totalCount} />
+      <Pagination queryFilter={queryFilter} total={orders.totalCount!} isTotalCapped={orders.totalCountIsCapped} />
 
       <ContributionDrawer
         open={!!selectedContributionId}
         onClose={() => onToggleOrderDrawer(null)}
-        orderId={selectedContributionId}
+        orderId={selectedContributionId!} // The drawer doesn't query without an ID
         getActions={getActions}
       />
     </React.Fragment>

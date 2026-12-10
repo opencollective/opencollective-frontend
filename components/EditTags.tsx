@@ -1,7 +1,7 @@
 import React from 'react';
 import type { DocumentNode } from '@apollo/client';
 import { useLazyQuery } from '@apollo/client';
-import { uniqBy } from 'lodash';
+import { uniqBy } from 'lodash-es';
 import { Search, Tags, TagsIcon } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -13,7 +13,9 @@ import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '.
 import { Popover, PopoverContent, PopoverTrigger } from './ui/Popover';
 import StyledTag from './StyledTag';
 
-const getOptions = tags => {
+type TagOption = { label: string; value: string };
+
+const getOptions = (tags?: string[] | null): TagOption[] => {
   if (!tags || !tags.length) {
     return [];
   } else {
@@ -25,7 +27,7 @@ type EditTagsProps = {
   suggestedTags?: string[];
   searchFunc?: (term?: string) => void;
   loading?: boolean;
-  value: string[];
+  value?: string[];
   onChange: (value: { label: string; value: string }[]) => void;
   defaultValue?: string[];
   disabled?: boolean;
@@ -48,7 +50,7 @@ export const AutocompleteEditTags = ({ query, variables, ...props }: Autocomplet
     variables,
   });
   const searchFunc = React.useCallback(
-    searchTerm =>
+    (searchTerm?: string) =>
       search({
         variables: {
           searchTerm,
@@ -56,7 +58,7 @@ export const AutocompleteEditTags = ({ query, variables, ...props }: Autocomplet
       }),
     [search],
   );
-  const suggestedTags = (data || previousData)?.tagStats?.nodes.map(({ tag }) => tag) || [];
+  const suggestedTags = (data || previousData)?.tagStats?.nodes.map(({ tag }: { tag: string }) => tag) || [];
   return <EditTags {...props} suggestedTags={suggestedTags} loading={loading} searchFunc={searchFunc} />;
 };
 
@@ -74,14 +76,14 @@ const EditTags = ({
   const [tags, setTags] = React.useState(getOptions(value || defaultValue));
   const [inputValue, setInputValue] = React.useState('');
 
-  const addTag = tag => {
+  const addTag = (tag: string) => {
     const newTags = uniqBy([...tags, { label: tag.toLowerCase(), value: tag.toLowerCase() }], 'value');
     setTags(newTags);
     onChange(newTags);
     setInputValue('');
   };
 
-  const removeTag = (tag, update) => {
+  const removeTag = (tag: string, update?: boolean) => {
     const updatedTags = tags.filter(v => v.value !== tag);
     setTags(updatedTags);
     if (update) {
@@ -92,7 +94,7 @@ const EditTags = ({
   const { isDebouncing } = useDebouncedSearch(searchFunc, inputValue, { delay: 500, noDelayEmpty: true });
   const isLoading = loading || isDebouncing;
 
-  const onSelect = value => addTag(value);
+  const onSelect = (value: string) => addTag(value);
 
   const options = getOptions(suggestedTags ?? []);
   const filteredOptions = options?.filter(o => !value?.includes(o.value) && o.value !== inputValue);
@@ -136,7 +138,7 @@ const EditTags = ({
               loading={isLoading}
               data-cy="edit-tags-input"
             />
-            <CommandList className={!hasContent && 'border-none'}>
+            <CommandList className={hasContent ? undefined : 'border-none'}>
               {hasContent && (
                 <CommandGroup
                   heading={

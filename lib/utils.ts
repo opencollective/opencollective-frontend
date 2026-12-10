@@ -1,7 +1,8 @@
 import { type ClassValue, clsx } from 'clsx';
 import loadScript from 'load-script';
-import { isArray, isEmpty, isObject, omit, omitBy } from 'lodash';
+import { isArray, isEmpty, isObject, omit, omitBy } from 'lodash-es';
 import memoizeOne from 'memoize-one';
+import type { ReactNode } from 'react';
 import { twMerge } from 'tailwind-merge';
 
 import * as whitelabel from './constants/whitelabel-providers';
@@ -14,7 +15,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-export function truncate(str, length) {
+export function truncate<T extends string | null | undefined>(str: T, length: number) {
   if (!str || typeof str !== 'string' || str.length <= length) {
     return str;
   }
@@ -22,7 +23,7 @@ export function truncate(str, length) {
   return `${subString.substr(0, subString.lastIndexOf(' '))} …`;
 }
 
-export function truncateMiddle(str, length, divider = '…') {
+export function truncateMiddle<T extends string | null | undefined>(str: T, length: number, divider = '…') {
   if (!str || typeof str !== 'string' || str.length <= length) {
     return str;
   }
@@ -30,7 +31,7 @@ export function truncateMiddle(str, length, divider = '…') {
   return `${str.slice(0, splitLength - 1)}${divider}${str.slice(-splitLength)}`;
 }
 
-export const isValidUrl = url => {
+export const isValidUrl = (url: string) => {
   try {
     new URL(url);
     return true;
@@ -38,6 +39,12 @@ export const isValidUrl = url => {
     return false;
   }
 };
+
+/**
+ * Dummy origin used only to decide whether `url` stays same-site when resolved.
+ * Must not depend on WEBSITE_URL (unset in some unit tests / SSR).
+ */
+const RELATIVE_URL_PARSE_BASE = 'https://opencollective.com';
 
 /**
  * Validate a relative path.
@@ -52,23 +59,46 @@ export const isValidUrl = url => {
  * > isValidRelativeUrl('https://google.com')
  * false
  */
-export const isValidRelativeUrl = url => {
-  url = url?.trim();
-  if (!url) {
+export const isValidRelativeUrl = (url: unknown) => {
+  if (typeof url !== 'string') {
+    return false;
+  }
+
+  const trimmedUrl = url.trim();
+  if (!trimmedUrl) {
+    return false;
+  }
+
+  // WHATWG parsers strip leading C0 controls / DEL, so a NUL-prefixed "//evil.com"
+  // would otherwise look relative here and resolve off-site via `new URL(url, base)`.
+  for (let i = 0; i < trimmedUrl.length; i++) {
+    const code = trimmedUrl.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) {
+      return false;
+    }
+  }
+
+  // Some URL parsers treat backslash as a slash (/\evil.com -> //evil.com).
+  if (trimmedUrl.includes('\\')) {
     return false;
   }
 
   try {
     // If we're able to construct a URL, it means it's an absolute URL.
-    new URL(url);
+    new URL(trimmedUrl);
     return false;
   } catch {
-    // Prevent URLs like //example.com or /\n/example.com or /\/example.com/
-    if (url.match(/^[\s\\/]{2,}.+/)) {
+    // Prevent URLs like //example.com or / /example.com
+    if (trimmedUrl.match(/^[\s\\/]{2,}.+/)) {
       return false;
-    } else {
-      return true;
     }
+  }
+
+  try {
+    const parsed = new URL(trimmedUrl, RELATIVE_URL_PARSE_BASE);
+    return parsed.origin === new URL(RELATIVE_URL_PARSE_BASE).origin;
+  } catch {
+    return false;
   }
 };
 
@@ -82,7 +112,7 @@ export const isTrustedSigninRedirectionUrl = (url: string) => {
   return false;
 };
 
-export const isValidEmail = email => {
+export const isValidEmail = (email: unknown) => {
   if (typeof email !== 'string') {
     return false;
   }
@@ -91,39 +121,26 @@ export const isValidEmail = email => {
   );
 };
 
-export function parseToBoolean(value, defaultValue = false) {
+/** `.local` is reserved for mDNS; addresses from it are not usable for invites */
+export const isLocalEmail = (email?: string | null): boolean => Boolean(email?.trim().toLowerCase().endsWith('.local'));
+
+export function parseToBoolean(value: unknown, defaultValue = false) {
   let lowerValue = value;
   // check whether it's string
   if (lowerValue && (typeof lowerValue === 'string' || lowerValue instanceof String)) {
     lowerValue = lowerValue.trim().toLowerCase();
   }
-  if (['on', 'enabled', '1', 'true', 'yes', 1].includes(lowerValue)) {
+  if ((['on', 'enabled', '1', 'true', 'yes', 1] as unknown[]).includes(lowerValue)) {
     return true;
   }
   return defaultValue;
 }
 
-export function getQueryParams() {
-  const urlParams = {};
-  let match;
-  const pl = /\+/g, // Regex for replacing addition symbol with a space
-    search = /([^&=]+)=?([^&]*)/g,
-    decode = function (s) {
-      return decodeURIComponent(s.replace(pl, ' '));
-    },
-    query = window.location.search.substring(1);
-
-  while ((match = search.exec(query))) {
-    urlParams[decode(match[1])] = decode(match[2]);
-  }
-  return urlParams;
-}
-
 export function formatDate(
-  date,
+  date: string | number | Date | null | undefined,
   options: Intl.DateTimeFormatOptions & { locale?: Intl.LocalesArgument } = { month: 'long', year: 'numeric' },
 ) {
-  const d = new Date(date);
+  const d = new Date(date as string); // `Date` accepts any value, giving an invalid date if it can't parse it
   const locale = typeof window !== 'undefined' ? window.navigator.language : options.locale || 'en-US';
   try {
     return d.toLocaleDateString(locale, options);
@@ -136,14 +153,14 @@ export function formatDate(
   }
 }
 
-export const singular = str => {
+export const singular = (str: string | null | undefined) => {
   if (!str) {
     return '';
   }
   return str.replace(/ies$/, 'y').replace(/s$/, '');
 };
 
-export const capitalize = str => {
+export const capitalize = (str: string | null | undefined = undefined): string => {
   if (typeof str !== 'string') {
     return '';
   }
@@ -154,7 +171,7 @@ export const capitalize = str => {
   return `${str[0].toUpperCase()}${str.substr(1)}`;
 };
 
-const trim = (str, length) => {
+const trim = (str: string, length: number) => {
   if (!str) {
     return '';
   }
@@ -163,7 +180,7 @@ const trim = (str, length) => {
     return str;
   }
 
-  const res = [];
+  const res: string[] = [];
   let resLength = 0;
   const words = str.split(' ');
   let i = 0;
@@ -175,7 +192,7 @@ const trim = (str, length) => {
   return `${res.join(' ')} …`;
 };
 
-export const firstSentence = (str, length) => {
+export const firstSentence = (str: string | null | undefined, length: number) => {
   if (!str) {
     return '';
   }
@@ -187,13 +204,13 @@ export const firstSentence = (str, length) => {
   }
   const tokens = str.match(/\.|\?|!/);
   if (tokens) {
-    str = str.substr(0, tokens.index + 1);
+    str = str.substr(0, tokens.index! + 1); // Without the `g` flag, matches have an `index`
   }
   str = trim(str, length);
   return str;
 };
 
-export const loadScriptAsync = (url, opts = {}) =>
+export const loadScriptAsync = (url: string, opts: Parameters<typeof loadScript>[1] = {}) =>
   new Promise((resolve, reject) => {
     loadScript(url, opts, (err, script) => {
       if (err) {
@@ -206,7 +223,7 @@ export const loadScriptAsync = (url, opts = {}) =>
 
 // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Regular_Expressions#Using_special_characters
 // From section about escapting user input
-export const escapeInput = string => string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escapeInput = (string: string) => string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export const getWebsiteUrl = () => {
   if (typeof window !== 'undefined' && window.location) {
@@ -226,15 +243,17 @@ export const compose = (...functions) => {
 };
 
 /** This function will return true if reportValidity is not supported by the browser, or if it succeed */
-export const reportValidityHTML5 = domNodeOrEvent => {
-  return !domNodeOrEvent || typeof domNodeOrEvent.reportValidity !== 'function' || domNodeOrEvent.reportValidity();
+export const reportValidityHTML5 = (domNodeOrEvent: unknown) => {
+  // Anything can be passed: `reportValidity` is only called after checking that it is a function
+  const node = domNodeOrEvent as Partial<Pick<HTMLFormElement, 'reportValidity'>> | null | undefined;
+  return !node || typeof node.reportValidity !== 'function' || node.reportValidity();
 };
 
 /**
  * Repeat `func` for `nbTimes`, calling it every `interval` ms.
  * Passes one parameter: the number of iterations left.
  */
-export const repeatWithInterval = (nbTimes, interval, func) => {
+export const repeatWithInterval = (nbTimes: number, interval: number, func: (nbTimesLeft: number) => void) => {
   func(nbTimes);
   if (nbTimes - 1 > 0) {
     setTimeout(() => repeatWithInterval(nbTimes - 1, interval, func), interval);
@@ -244,32 +263,16 @@ export const repeatWithInterval = (nbTimes, interval, func) => {
 /**
  * Similar to `Promise.allSettled` (which doesn't have a great browser support yet)
  */
-export const allSettled = promises => {
+export const allSettled = <T>(promises: Array<T | PromiseLike<T>>) => {
   return Promise.all(
     promises.map(promise => {
       return Promise.resolve(promise).then(
-        val => ({ status: 'fulfilled', value: val }),
-        err => ({ status: 'rejected', reason: err }),
+        (val): PromiseSettledResult<T> => ({ status: 'fulfilled', value: val }),
+        (err): PromiseSettledResult<T> => ({ status: 'rejected', reason: err }),
       );
     }),
   );
 };
-
-/**
- * Returns flat object containing keys with values that are not empty objects.
- * Ex:
- *    flattenObjectDeep({ b: true, c: { d: {}, e: false }})
- *    // {b: true, e: false}
- *
- *    flattenObjectDeep({ c: { d: {} }})
- *    // {}
- */
-
-export const flattenObjectDeep = obj =>
-  Object.keys(obj).reduce(
-    (acc, k) => (typeof obj[k] === 'object' ? { ...acc, ...flattenObjectDeep(obj[k]) } : { ...acc, [k]: obj[k] }),
-    {},
-  );
 
 export const omitDeep = (obj, keys) =>
   Object.keys(omit(obj, keys)).reduce(
@@ -290,7 +293,7 @@ export const omitDeepBy = (obj, predicate) =>
 
 /** Return all object keys paths */
 export function objectKeys(obj: object, filter = Boolean, parentPath = ''): string[] {
-  const keys = [];
+  const keys: string[] = [];
   Object.entries(obj).forEach(([childKey, child]) => {
     const childPath = `${parentPath}${isEmpty(parentPath) ? '' : '.'}${childKey}`;
     if (typeof child === 'object') {
@@ -306,7 +309,9 @@ export function objectKeys(obj: object, filter = Boolean, parentPath = ''): stri
 /**
  * Sort options as: All, then by alphabetical order, then "No payment method" or "Other" at the end
  */
-export const sortSelectOptions = (option1, option2) => {
+type SortableSelectOption = { value: unknown; label: ReactNode };
+
+export const sortSelectOptions = (option1: SortableSelectOption, option2: SortableSelectOption) => {
   if (option1.value === 'ALL') {
     return -1;
   }
@@ -325,7 +330,8 @@ export const sortSelectOptions = (option1, option2) => {
   if (option2.value === 'OTHER') {
     return -1;
   }
-  return option1.label.localeCompare(option2.label);
+  // The options sorted with this helper have translated strings as labels
+  return (option1.label as string).localeCompare(option2.label as string);
 };
 
 /**

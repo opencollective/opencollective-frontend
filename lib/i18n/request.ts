@@ -1,5 +1,6 @@
 import * as Sentry from '@sentry/nextjs';
-import { pick } from 'lodash';
+import { parseCookie } from 'cookie';
+import { pick } from 'lodash-es';
 import type { NextPageContext } from 'next';
 
 import supportedLanguages from './supported-languages';
@@ -23,16 +24,16 @@ export function getIntlProps(ctx: NextPageContext): IntlProps {
 
 export function getRequestIntl(req: NextPageContext['req']): IntlProps {
   try {
-    let language: string, locale: string;
+    let language: string | undefined, locale: string | undefined;
 
-    const url = new URL(req.url, `http://${req.headers.host}`);
+    // `req` is only missing on the client, where the error is caught below
+    const url = new URL(req!.url!, `http://${req!.headers.host}`);
     const queryLanguage = url.searchParams.get('language');
 
     if (queryLanguage && supportedLanguages.includes(queryLanguage)) {
       language = queryLanguage;
     } else if (typeof window === 'undefined') {
-      const cookie = require('cookie'); // eslint-disable-line @typescript-eslint/no-require-imports
-      const cookies = cookie.parse(req.headers['cookie'] ?? '');
+      const cookies = parseCookie(req!.headers['cookie'] ?? '');
       const cookieLanguage = cookies?.['language'];
 
       if (cookieLanguage && supportedLanguages.includes(cookieLanguage)) {
@@ -40,7 +41,7 @@ export function getRequestIntl(req: NextPageContext['req']): IntlProps {
       }
     }
 
-    if (['test', 'e2e', 'ci'].includes(process.env.OC_ENV)) {
+    if ((['test', 'e2e', 'ci'] as Array<string | undefined>).includes(process.env.OC_ENV)) {
       locale = language || 'en';
     } else {
       if (typeof window === 'undefined') {
@@ -51,7 +52,7 @@ export function getRequestIntl(req: NextPageContext['req']): IntlProps {
 
     return {
       language,
-      locale,
+      locale: locale!, // Always set on the server
     };
   } catch (e) {
     Sentry.captureException(e);
@@ -82,7 +83,7 @@ export function getPreloadedLocaleMessages(locale: string) {
   // checks if the module is loaded using a weak require (does not include the dependency in this bundle)
   const moduleId = require.resolveWeak(`../../lang/${locale}.json`);
   // eslint-disable-next-line camelcase
-  if (moduleId && __webpack_modules__[moduleId]) {
+  if (moduleId && __webpack_modules__[moduleId as number]) {
     // if the module is loaded, require it using the webpack raw require to avoid adding it to this bundle as a dependency.
 
     return __webpack_require__(moduleId);

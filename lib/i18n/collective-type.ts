@@ -1,4 +1,4 @@
-import { defineMessages } from 'react-intl';
+import { defineMessages, type IntlShape, type MessageDescriptor } from 'react-intl';
 
 import { CollectiveType } from '../constants/collectives';
 
@@ -35,6 +35,10 @@ const TypesI18n = defineMessages({
     id: 'CollectiveType.Vendor',
     defaultMessage: '{count, plural, one {Vendor} other {Vendors}}',
   },
+  [CollectiveType.PLATFORM]: {
+    id: 'CollectiveType.Platform',
+    defaultMessage: '{count, plural, one {Platform} other {Platforms}}',
+  },
   BENEFICIARY: {
     defaultMessage: '{count, plural, one {Beneficiary} other {Beneficiaries}}',
     id: 'thDZ5f',
@@ -47,9 +51,16 @@ const TypesI18n = defineMessages({
  * @param {object} `intl` - see `injectIntl`
  * @param {string} `type`
  */
-const formatCollectiveType = (intl, type, count = 1, { useBeneficiaryForVendor = false } = {}): string => {
-  const i18nMsg = TypesI18n[type === CollectiveType.VENDOR && useBeneficiaryForVendor ? 'BENEFICIARY' : type];
-  return i18nMsg ? intl.formatMessage(i18nMsg, { count }) : type;
+const formatCollectiveType = (
+  intl: IntlShape,
+  type: string | null | undefined,
+  count = 1,
+  { useBeneficiaryForVendor = false } = {},
+): string => {
+  const key = type === CollectiveType.VENDOR && useBeneficiaryForVendor ? 'BENEFICIARY' : type;
+  const i18nMsg = TypesI18n[key as keyof typeof TypesI18n];
+  // A type without a message (or a missing one) is returned as it is
+  return i18nMsg ? intl.formatMessage(i18nMsg as MessageDescriptor, { count }) : (type as string);
 };
 
 export default formatCollectiveType;

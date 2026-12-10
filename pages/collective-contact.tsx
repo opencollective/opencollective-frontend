@@ -7,7 +7,8 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import { generateNotFoundError } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
-import type { Account } from '../lib/graphql/types/v2/graphql';
+import type { CollectiveContactPageQuery, CollectiveContactPageQueryVariables } from '../lib/graphql/types/v2/graphql';
+import { addParentToURLIfMissing } from '../lib/url-helpers';
 
 import AuthenticatedPage from '../components/AuthenticatedPage';
 import CollectiveNavbar from '../components/collective-navbar';
@@ -20,7 +21,7 @@ import ErrorPage from '../components/ErrorPage';
 import Loading from '../components/Loading';
 import MessageBox from '../components/MessageBox';
 
-const getPageMetaData = (intl: IntlShape, collective: Account) => {
+const getPageMetaData = (intl: IntlShape, collective: CollectiveContactPageQuery['account']) => {
   const baseMetadata = getCollectivePageMetadata(collective);
   if (collective) {
     return {
@@ -49,15 +50,22 @@ const CollectiveContact = () => {
   const collectiveSlug = router.query?.collectiveSlug as string;
 
   // We query here rather than SSR cause the query is authenticated
-  const { loading, data, error } = useQuery(collectiveContactPageQuery, {
-    variables: { collectiveSlug },
-  });
+  const { loading, data, error } = useQuery<CollectiveContactPageQuery, CollectiveContactPageQueryVariables>(
+    collectiveContactPageQuery,
+    {
+      variables: { collectiveSlug },
+    },
+  );
+
+  React.useEffect(() => {
+    addParentToURLIfMissing(router, data?.account, '/contact');
+  }, [router, data?.account]);
 
   if (!loading) {
     if (error) {
       return <ErrorPage data={error} />;
     } else if (isHiddenAccount(data?.account)) {
-      return <ErrorPage error={generateNotFoundError(collectiveSlug)} log={false} />;
+      return <ErrorPage error={generateNotFoundError()} log={false} />;
     }
   }
 
@@ -111,6 +119,12 @@ const collectiveContactPageQuery = gql`
       features {
         id
         ...NavbarFields
+      }
+      ... on AccountWithParent {
+        parent {
+          id
+          slug
+        }
       }
     }
   }

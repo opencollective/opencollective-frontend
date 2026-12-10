@@ -1,7 +1,7 @@
 import React from 'react';
 import { themeGet } from '@styled-system/theme-get';
-import { isEmpty } from 'lodash';
-import { ArrowUp, Calendar, LoaderCircle, Pencil, TestTube2, UserCog } from 'lucide-react';
+import { isEmpty } from 'lodash-es';
+import { ArrowUp, Calendar, EyeOff, LoaderCircle, Pencil, TestTube2, UserCog } from 'lucide-react';
 import type { FileRejection } from 'react-dropzone';
 import { useDropzone } from 'react-dropzone';
 import { styled } from 'styled-components';
@@ -15,12 +15,14 @@ import { useImageUploader } from '@/lib/hooks/useImageUploader';
 import { cn } from '@/lib/utils';
 
 import { DROPZONE_ACCEPT_IMAGES } from './Dropzone';
+import { FiscalHostNoteIndicator, FiscalHostNoteTooltip } from './FiscalHostNoteBadge';
 import type { FlexProps } from './Grid';
 import { Flex } from './Grid';
 
-const getInitials = name => name.split(' ').reduce((result, value) => (result += value.slice(0, 1).toUpperCase()), '');
+const getInitials = (name: string) =>
+  name.split(' ').reduce((result: string, value: string) => result + value.slice(0, 1).toUpperCase(), '');
 
-const COLLECTIVE_TYPE_ICON = {
+const COLLECTIVE_TYPE_ICON: Partial<Record<string, React.ElementType>> = {
   [CollectiveType.EVENT]: Calendar,
   [CollectiveType.PROJECT]: TestTube2,
   ROOT: UserCog,
@@ -38,15 +40,19 @@ type StyledAvatarProps = SpaceProps &
     backgroundSize?: string;
   };
 
-const BaseAvatar = props => (
+// Loosely typed on purpose: callers pass their own props (`account`, `collective`...) through `styled`
+const BaseAvatar = (
+  props: Record<string, unknown> & { src?: string; backgroundSize?: string; style?: React.CSSProperties },
+) => (
   <Flex
     style={{
       ...props.style,
-      backgroundImage: props.src ? `url(${props.src})` : null,
+      backgroundImage: props.src ? `url(${props.src})` : undefined,
       backgroundSize: props.backgroundSize || 'cover',
-      backgroundColor: props.backgroundColor,
+      backgroundColor: props.backgroundColor as string | undefined,
+      color: props.color as string | undefined,
     }}
-    {...props}
+    {...(props as React.ComponentProps<typeof Flex>)}
   />
 );
 
@@ -85,7 +91,7 @@ const getImageHeightFromRadius = (radius: string | number | (string | number)[])
 const Avatar = ({
   collective = null,
   src = undefined,
-  type = 'USER',
+  type: typeProp = 'USER',
   radius = 42,
   name = undefined,
   useIcon = false,
@@ -94,17 +100,18 @@ const Avatar = ({
   ...styleProps
 }: {
   collective?: {
-    type?: string;
-    name?: string;
-    slug?: string;
-    image?: string;
-    isIncognito?: boolean;
-    isGuest?: boolean;
-  };
+    type?: string | null;
+    name?: string | null;
+    slug?: string | null;
+    image?: string | null;
+    isIncognito?: boolean | null;
+    isGuest?: boolean | null;
+    fiscalHostNote?: { type: 'WARNING' | 'INFO' | 'POSITIVE'; note?: string | null } | null;
+  } | null;
   src?: string;
-  type?: string;
+  type?: string | null;
   radius?: string | number | (string | number)[];
-  name?: string;
+  name?: string | null;
   useIcon?: boolean;
   children?: React.ReactNode;
   displayTitle?: boolean;
@@ -113,7 +120,8 @@ const Avatar = ({
   animationDuration?: number;
   className?: string;
   style?: React.CSSProperties;
-} & React.ComponentProps<typeof StyledAvatar>) => {
+} & Omit<React.ComponentProps<typeof StyledAvatar>, 'type' | 'name'>) => {
+  let type: string | null | undefined = typeProp;
   let child = children;
   const isIndividual = type === 'INDIVIDUAL' || type === 'USER';
 
@@ -125,11 +133,12 @@ const Avatar = ({
     type = collective.type;
     name = collective.name;
     if (collective.isIncognito) {
-      src = defaultImage.ANONYMOUS;
+      child = <EyeOff size={typeof radius === 'number' ? (radius <= 24 ? radius * 0.5 : radius * 0.4) : 16} />;
+      Object.assign(styleProps, { backgroundColor: 'black.900', color: 'white' });
     } else if (collective.isGuest && shouldUseDefaultGuestAvatar(collective.name)) {
       src = defaultImage.GUEST;
     } else if (useIcon) {
-      const Icon = COLLECTIVE_TYPE_ICON[type];
+      const Icon = type ? COLLECTIVE_TYPE_ICON[type] : undefined;
       if (Icon) {
         child = <Icon size={radius} />;
       }
@@ -139,18 +148,62 @@ const Avatar = ({
   }
   if (!src && !child) {
     if (isIndividual && !isEmpty(name)) {
-      child = <span>{getInitials(name)}</span>;
+      child = <span>{getInitials(name ?? '')}</span>;
     }
   }
 
-  return (
-    <StyledAvatar size={radius} type={type} src={src} title={displayTitle ? name : undefined} {...styleProps}>
+  const fiscalHostNote = collective?.fiscalHostNote;
+  const avatar = (
+    <StyledAvatar
+      size={radius}
+      type={type ?? undefined}
+      src={src}
+      title={displayTitle ? (name ?? undefined) : undefined}
+      {...styleProps}
+    >
       {child}
     </StyledAvatar>
   );
+
+  if (!fiscalHostNote?.note) {
+    return avatar;
+  }
+
+  // `size` (styled-system) takes precedence over `radius` when both are passed.
+  const avatarSize =
+    typeof styleProps.size === 'number' ? styleProps.size : typeof radius === 'number' ? radius : undefined;
+  // Tiny avatars (inline with text) read better as a plain colour dot than a scaled-down icon.
+  const isSmallAvatar = avatarSize !== undefined && avatarSize <= 20;
+  const indicatorSize = isSmallAvatar
+    ? Math.max(3, Math.round(avatarSize * 0.2))
+    : avatarSize !== undefined
+      ? Math.max(12, Math.min(18, Math.round(avatarSize * 0.3)))
+      : 12;
+
+  return (
+    <FiscalHostNoteTooltip note={fiscalHostNote}>
+      <span className="relative inline-flex shrink-0">
+        {avatar}
+        <span
+          aria-hidden="true"
+          className={
+            isSmallAvatar
+              ? 'absolute -right-0.5 -bottom-0.5 rounded-full'
+              : 'absolute -right-1 -bottom-1 rounded-full bg-background p-0.5 shadow-sm'
+          }
+        >
+          <FiscalHostNoteIndicator
+            note={fiscalHostNote}
+            size={indicatorSize}
+            variant={isSmallAvatar ? 'dot' : 'icon'}
+          />
+        </span>
+      </span>
+    </FiscalHostNoteTooltip>
+  );
 };
 
-const shouldUseDefaultGuestAvatar = name => {
+const shouldUseDefaultGuestAvatar = (name: string | null | undefined) => {
   return !name || name === 'Guest';
 };
 
@@ -172,25 +225,22 @@ export const ContributorAvatar = ({
   };
   radius: string | number | (string | number)[];
 }) => {
-  let image = null;
-  if (contributor.isIncognito) {
-    image = defaultImage.ANONYMOUS;
-  } else if (contributor.isGuest && shouldUseDefaultGuestAvatar(contributor.name)) {
-    image = defaultImage.GUEST;
-  } else {
-    image = getCollectiveImage({ slug: contributor.collectiveSlug, imageUrl: contributor.image });
-  }
+  const image = contributor.isIncognito
+    ? defaultImage.ANONYMOUS
+    : contributor.isGuest && shouldUseDefaultGuestAvatar(contributor.name)
+      ? defaultImage.GUEST
+      : getCollectiveImage({ slug: contributor.collectiveSlug, imageUrl: contributor.image });
 
   return <StyledAvatar size={radius} type={contributor.type} src={image} title={contributor.name} {...styleProps} />;
 };
 
 /** A simple avatar for incognito users */
-export const IncognitoAvatar = avatarProps => {
+export const IncognitoAvatar = (avatarProps: Omit<React.ComponentProps<typeof StyledAvatar>, 'type' | 'src'>) => {
   return <StyledAvatar {...avatarProps} type={CollectiveType.USER} src={defaultImage.ANONYMOUS} />;
 };
 
 /** A simple avatar for guest users */
-export const GuestAvatar = avatarProps => {
+export const GuestAvatar = (avatarProps: Omit<React.ComponentProps<typeof StyledAvatar>, 'type' | 'src'>) => {
   return <StyledAvatar {...avatarProps} type={CollectiveType.USER} src={defaultImage.GUEST} />;
 };
 

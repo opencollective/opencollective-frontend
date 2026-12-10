@@ -1,4 +1,4 @@
-import { get } from 'lodash';
+import { get } from 'lodash-es';
 
 import type LoggedInUser from '../../../lib/LoggedInUser';
 import { getPolicy } from '../../../lib/policies';
@@ -67,7 +67,7 @@ export const collectiveAdminsMustConfirmAccountingCategory = (
     return false;
   }
 
-  const hasAvailableCategories = host?.expenseAccountingCategories?.nodes?.length > 0;
+  const hasAvailableCategories = (host?.expenseAccountingCategories?.nodes?.length ?? 0) > 0;
   const policy = getExpenseCategorizationPolicy(collective, host);
   return Boolean(policy?.requiredForCollectiveAdmins && hasAvailableCategories);
 };
@@ -84,10 +84,10 @@ export const shouldDisplayExpenseCategoryPill = (
   expense: Expense,
   account: Account,
   host: Host,
-): boolean => {
+): boolean | undefined => {
   if (expense?.accountingCategory) {
     return true; // Always display the category if it's already set
-  } else if (user && ACCOUNTING_CATEGORY_HOST_FIELDS.some(field => get(host, `${field}.nodes`)?.length > 0)) {
+  } else if (user && ACCOUNTING_CATEGORY_HOST_FIELDS.some(field => (get(host, `${field}.nodes`)?.length ?? 0) > 0)) {
     return (
       isFeatureEnabled(host, 'CHART_OF_ACCOUNTS') &&
       (user.isAdminOfCollective(host) || userMustSetAccountingCategory(user, account, host))

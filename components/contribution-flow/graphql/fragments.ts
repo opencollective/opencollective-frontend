@@ -52,7 +52,6 @@ export const contributionFlowAccountFieldsFragment = gql`
       RECEIVE_FINANCIAL_CONTRIBUTIONS
     }
     ... on Organization {
-      platformFeePercent
       platformContributionAvailable
       host {
         id
@@ -61,7 +60,6 @@ export const contributionFlowAccountFieldsFragment = gql`
     }
     ... on AccountWithContributions {
       contributionPolicy
-      platformFeePercent
       platformContributionAvailable
       contributors(limit: 6, roles: [BACKER, ATTENDEE]) {
         totalCount
@@ -105,7 +103,7 @@ export const contributionFlowAccountFieldsFragment = gql`
 `;
 
 const orderSuccessHostFragment = gql`
-  fragment OrderSuccessHostFragment on Host {
+  fragment OrderSuccessHost on Host {
     id
     slug
     settings
@@ -113,12 +111,13 @@ const orderSuccessHostFragment = gql`
 `;
 
 export const orderSuccessFragment = gql`
-  fragment OrderSuccessFragment on Order {
+  fragment OrderSuccess on Order {
     id
     legacyId
     status
     frequency
     data
+    platformTipEligible
     manualPaymentProvider {
       id
       type
@@ -194,13 +193,13 @@ export const orderSuccessFragment = gql`
       ... on AccountWithHost {
         host {
           id
-          ...OrderSuccessHostFragment
+          ...OrderSuccessHost
         }
       }
       ... on Organization {
         host {
           id
-          ...OrderSuccessHostFragment
+          ...OrderSuccessHost
         }
       }
     }
@@ -209,11 +208,11 @@ export const orderSuccessFragment = gql`
 `;
 
 export const orderResponseFragment = gql`
-  fragment OrderResponseFragment on OrderWithPayment {
+  fragment OrderResponse on OrderWithPayment {
     guestToken
     order {
       id
-      ...OrderSuccessFragment
+      ...OrderSuccess
     }
     stripeError {
       message

@@ -1,12 +1,13 @@
 /* eslint-disable prefer-arrow-callback */
 import React from 'react';
 import { useFormikContext } from 'formik';
-import { pick } from 'lodash';
+import { pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { CollectiveType } from '../../../lib/constants/collectives';
 import { ExpenseLockableFields, ExpenseType } from '../../../lib/graphql/types/v2/graphql';
 import { attachmentDropzoneParams } from '../../expenses/lib/attachments';
+import { getPayeeChoice } from '../lib/payee-choice';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 
 import { FormField } from '@/components/FormField';
@@ -16,7 +17,7 @@ import { Label } from '../../ui/Label';
 import { RadioGroup, RadioGroupCard } from '../../ui/RadioGroup';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/Tabs';
 import { useToast } from '../../ui/useToast';
-import { Step } from '../SubmitExpenseFlowSteps';
+import { getExpenseStepHeading, Step } from '../SubmitExpenseFlowSteps';
 import type { ExpenseForm } from '../useExpenseForm';
 import { YesNoOption } from '../useExpenseForm';
 
@@ -60,7 +61,8 @@ export const TypeOfExpenseSection = memoWithGetFormProps(function TypeOfExpenseS
 
   return (
     <FormSectionContainer
-      step={Step.TYPE_OF_EXPENSE}
+      id={Step.TYPE_OF_EXPENSE}
+      {...getExpenseStepHeading(Step.TYPE_OF_EXPENSE)}
       inViewChange={props.inViewChange}
       title={<FormattedMessage defaultMessage="Select the type of expense" id="hT+uK/" />}
     >
@@ -192,7 +194,7 @@ function getInvoiceFormProps(form: ExpenseForm) {
     initialLoading: form.initialLoading,
     isSubmitting: form.isSubmitting,
     ...pick(form.options, ['isAdminOfPayee', 'payee']),
-    ...pick(form.values, ['invoiceFile', 'hasInvoiceOption', 'expenseTypeOption', 'invoiceInfo']),
+    ...pick(form.values, ['invoiceFile', 'hasInvoiceOption', 'expenseTypeOption', 'invoiceInfo', 'payeeSlug']),
   };
 }
 
@@ -272,7 +274,7 @@ export const InvoiceFormOption = memoWithGetFormProps(function InvoiceFormOption
         <TabsContent value={YesNoOption.YES}>
           <div className="space-y-4">
             <FormField
-              required={props.isAdminOfPayee || props.payee?.type === CollectiveType.VENDOR}
+              required={!getPayeeChoice({ payeeSlug: props.payeeSlug }).isInvite}
               disabled={props.isSubmitting}
               name="invoiceFile"
               isPrivate
@@ -300,7 +302,7 @@ export const InvoiceFormOption = memoWithGetFormProps(function InvoiceFormOption
             </FormField>
 
             <FormField
-              required={props.isAdminOfPayee || props.payee?.type === CollectiveType.VENDOR}
+              required={false}
               disabled={props.isSubmitting}
               name="invoiceNumber"
               isPrivate

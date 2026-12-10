@@ -5,6 +5,12 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../../../lib/errors';
 import { getDashboardRoute } from '../../../../lib/url-helpers';
+import type {
+  PausedContributionsDataQuery,
+  PausedContributionsDataQueryVariables,
+  StartResumeContributionsProcessMutation,
+  StartResumeContributionsProcessMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { getI18nLink } from '../../../I18nFormatters';
 import Image from '../../../Image';
@@ -62,7 +68,7 @@ const pausedContributionsQuery = gql`
   }
 `;
 
-const startResumeContributionsProcess = gql`
+const startResumeContributionsProcessMutation = gql`
   mutation StartResumeContributionsProcess($account: AccountReferenceInput!, $message: String) {
     startResumeOrdersProcess(account: $account, message: $message) {
       id
@@ -87,27 +93,38 @@ export const PausedIncomingContributionsMessage = ({ accountSlug }: PausedIncomi
   const { toast } = useToast();
   const [message, setMessage] = React.useState('');
 
-  const { data, loading: queryLoading } = useQuery(pausedContributionsQuery, {
-    variables: { slug: accountSlug },
+  const { data, loading: queryLoading } = useQuery<PausedContributionsDataQuery, PausedContributionsDataQueryVariables>(
+    pausedContributionsQuery,
+    {
+      variables: { slug: accountSlug },
 
-    fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
-  });
+      fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
+    },
+  );
 
-  const [resumeContributionsProcess, { loading: mutationLoading }] = useMutation(startResumeContributionsProcess);
-
+  const [resumeContributionsProcess, { loading: mutationLoading }] = useMutation<
+    StartResumeContributionsProcessMutation,
+    StartResumeContributionsProcessMutationVariables
+  >(startResumeContributionsProcessMutation);
   const account = data?.account;
   const pausedCount = account?.pausedIncoming?.totalCount ?? 0;
   const pausedResumableCount = account?.pausedResumable?.totalCount ?? 0;
+  const canStartProcess =
+    account && 'canStartResumeContributionsProcess' in account ? account.canStartResumeContributionsProcess : undefined;
+  const hasStartedProcess =
+    account && 'hasResumeContributionsProcessStarted' in account
+      ? account.hasResumeContributionsProcessStarted
+      : undefined;
+  const parent = account && 'parent' in account ? account.parent : undefined;
 
   // Don't show if loading, no account, or no resumable paused contributions
-  const shouldShow =
-    !queryLoading && account?.canStartResumeContributionsProcess && pausedResumableCount > 0 && !account?.parent;
+  const shouldShow = !queryLoading && canStartProcess && pausedResumableCount > 0 && !parent;
 
   if (!shouldShow) {
     return null;
   }
 
-  const msgType = account.hasResumeContributionsProcessStarted ? 'info' : 'warning';
+  const msgType = hasStartedProcess ? 'info' : 'warning';
 
   return (
     <MessageBox
@@ -118,6 +135,7 @@ export const PausedIncomingContributionsMessage = ({ accountSlug }: PausedIncomi
           alt=""
           width={32}
           height={32}
+          className="dark:hue-rotate-180 dark:invert"
           src={
             msgType === 'warning'
               ? '/static/images/illustrations/eye-warning.png'
@@ -130,31 +148,31 @@ export const PausedIncomingContributionsMessage = ({ accountSlug }: PausedIncomi
         <FormattedMessage
           defaultMessage="{collective} holds {count, plural, one {an incoming recurring contribution that is currently paused} other {# incoming recurring contributions that are currently paused}}."
           id="gpuYXj"
-          values={{ count: pausedCount, collective: account.name }}
+          values={{ count: pausedCount, collective: account!.name }}
         />
       </strong>
-      {account.hasResumeContributionsProcessStarted ? (
+      {hasStartedProcess ? (
         <p>
           <FormattedMessage
             defaultMessage="You have started the process to resume these contributions, contributors will receive a few reminders to resume them. If they don't, these contributions will automatically expire after a few months."
             id="dhOuoE"
           />
         </p>
-      ) : !account.canStartResumeContributionsProcess ? (
+      ) : !canStartProcess ? (
         <p>
           <FormattedMessage
             defaultMessage="These contributions can't be resumed yet. You need to either find a Fiscal Host or become an Organization. <LearnMoreLink>Learn more</LearnMoreLink>"
             id="XI1j5d"
-            values={{ LearnMoreLink: getI18nLink({ as: Link, href: getDashboardRoute(account, 'host') }) }}
+            values={{ LearnMoreLink: getI18nLink({ as: Link, href: getDashboardRoute(account!, 'host') }) }}
           />
         </p>
-      ) : account.parent ? (
+      ) : parent ? (
         <p>
           <FormattedMessage
             defaultMessage="The process to resume contributions can only be started from the <Link>Parent Collective</Link>."
             id="Ss0Ux6"
             values={{
-              Link: getI18nLink({ as: Link, href: getDashboardRoute(account.parent, 'incoming-contributions') }),
+              Link: getI18nLink({ as: Link, href: getDashboardRoute(parent, 'incoming-contributions') }),
             }}
           />
         </p>
@@ -182,7 +200,7 @@ export const PausedIncomingContributionsMessage = ({ accountSlug }: PausedIncomi
             <form
               onSubmit={e => {
                 e.preventDefault();
-                resumeContributionsProcess({ variables: { account: { id: account.id }, message } })
+                resumeContributionsProcess({ variables: { account: { id: account!.id }, message } })
                   .then(() => {
                     toast({
                       variant: 'success',

@@ -31,12 +31,13 @@ const LegacyPeriod = z
   .transform(str => {
     const parsedValue = str?.match(/^(?<from>[^→]+)(→(?<to>.+?(?=~UTC|$)))?(~(?<timezoneType>UTC))?$/);
     if (parsedValue) {
-      const getDateIsoString = dateStr => (!dateStr || dateStr === 'all' ? undefined : dateStr);
-      const tz = parsedValue.groups.timezoneType === 'UTC' ? 'UTC' : 'local';
+      const getDateIsoString = (dateStr?: string) => (!dateStr || dateStr === 'all' ? undefined : dateStr);
+      // `groups` is set when a regex with named groups matches
+      const tz = parsedValue.groups!.timezoneType === 'UTC' ? 'UTC' : 'local';
 
       return {
-        gte: getDateIsoString(parsedValue.groups.from),
-        lte: getDateIsoString(parsedValue.groups.to),
+        gte: getDateIsoString(parsedValue.groups!.from),
+        lte: getDateIsoString(parsedValue.groups!.to),
         tz,
         type: BETWEEN,
       };
@@ -88,35 +89,49 @@ export const dateFilterSchema = z
 
 export type DateFilterValueType = z.infer<typeof dateFilterSchema>;
 
-export function dateToVariables(value: z.infer<typeof dateFilterSchema>, fieldPrefix = 'date') {
-  const dayjsWithTz = value.tz === 'UTC' ? dayjs.utc : dayjs;
+/** A value being edited: it can be incomplete (or hold `null` dates) until the schema validates it on apply */
+export type DateFilterDraft = {
+  type?: DateFilterType;
+  tz?: 'local' | 'UTC';
+  number?: number;
+  period?: Period;
+  gt?: string | null;
+  gte?: string | null;
+  lt?: string | null;
+  lte?: string | null;
+};
 
-  switch (value.type) {
+export function dateToVariables(value: z.infer<typeof dateFilterSchema>, fieldPrefix = 'date') {
+  // Only called for set values: unset filters are omitted from the variables
+  const date = value!;
+  const dayjsWithTz = date.tz === 'UTC' ? dayjs.utc : dayjs;
+
+  switch (date.type) {
     case DateFilterType.IN_LAST_PERIOD:
       return {
-        [`${fieldPrefix}From`]: dayjsWithTz().startOf('day').subtract(value.number, value.period).toISOString(),
+        [`${fieldPrefix}From`]: dayjsWithTz().startOf('day').subtract(date.number, date.period).toISOString(),
       };
     case DateFilterType.EQUAL_TO:
     case DateFilterType.BETWEEN:
       return {
-        [`${fieldPrefix}From`]: dayjsWithTz(value.gte).startOf('day').toISOString(),
-        [`${fieldPrefix}To`]: dayjsWithTz(value.lte).endOf('day').toISOString(),
+        [`${fieldPrefix}From`]: dayjsWithTz(date.gte).startOf('day').toISOString(),
+        [`${fieldPrefix}To`]: dayjsWithTz(date.lte).endOf('day').toISOString(),
       };
     case DateFilterType.AFTER:
       return {
-        [`${fieldPrefix}From`]: dayjsWithTz(value.gt).endOf('day').toISOString(),
+        [`${fieldPrefix}From`]: dayjsWithTz(date.gt).endOf('day').toISOString(),
       };
     case DateFilterType.ON_OR_AFTER:
       return {
-        [`${fieldPrefix}From`]: dayjsWithTz(value.gte).startOf('day').toISOString(),
+        [`${fieldPrefix}From`]: dayjsWithTz(date.gte).startOf('day').toISOString(),
       };
     case DateFilterType.BEFORE:
       return {
-        [`${fieldPrefix}To`]: dayjsWithTz(value.lt).startOf('day').toISOString(),
+        [`${fieldPrefix}To`]: dayjsWithTz(date.lt).startOf('day').toISOString(),
       };
     case DateFilterType.BEFORE_OR_ON:
       return {
-        [`${fieldPrefix}To`]: dayjsWithTz(value.lte).endOf('day').toISOString(),
+        [`${fieldPrefix}To`]: dayjsWithTz(date.lte).endOf('day').toISOString(),
       };
   }
 }

@@ -1,5 +1,6 @@
 import React from 'react';
-import { mapValues } from 'lodash';
+import type { Request } from 'express';
+import { mapValues } from 'lodash-es';
 import type { NextPageContext } from 'next';
 import type { Router } from 'next/router';
 import { withRouter } from 'next/router';
@@ -9,7 +10,6 @@ import { isEmail } from 'validator';
 import { isSuspiciousUserAgent, RobotsDetector } from '../lib/robots-detector';
 import { isTrustedSigninRedirectionUrl, isValidRelativeUrl } from '../lib/utils';
 import { getEnvVar } from '@/lib/env-utils';
-import { getFromLocalStorage, LOCAL_STORAGE_KEYS } from '@/lib/local-storage';
 import type LoggedInUser from '@/lib/LoggedInUser';
 import { getWhitelabelProviderFromRedirectionUrl, type WhitelabelProps } from '@/lib/whitelabel';
 
@@ -44,6 +44,8 @@ type SigninPageState = {
   success: boolean | null;
   isRobot: boolean;
   redirecting: boolean;
+  /** The visitor just created their account on this page (`/create-account`) */
+  signedUp?: boolean;
 };
 
 class SigninPage extends React.Component<SigninPageProps, SigninPageState> {
@@ -56,21 +58,24 @@ class SigninPage extends React.Component<SigninPageProps, SigninPageState> {
     const isTrustedRedirection = isTrustedSigninRedirectionUrl(next as string);
     const isValidRelative = isValidRelativeUrl(next);
     const requestedByWhitelabelProvider = getWhitelabelProviderFromRedirectionUrl(next as string);
-    email = typeof email === 'string' && decodeURIComponent(email);
+    const decodedEmail = typeof email === 'string' && decodeURIComponent(email);
     const userAgent =
-      req && typeof req['get'] === 'function' ? (req as any).get('User-Agent') : req?.headers?.['user-agent'];
+      // Express requests have a `get` method for headers
+      req && typeof (req as Partial<Request>).get === 'function'
+        ? (req as Request).get('User-Agent')
+        : req?.headers?.['user-agent'];
     return {
       token,
       next: next && (isValidRelative || isTrustedRedirection) ? next : null,
       form: form || 'signin',
       isSuspiciousUserAgent: isSuspiciousUserAgent(userAgent),
-      email: email && isEmail(email) ? email : null,
+      email: decodedEmail && isEmail(decodedEmail) ? decodedEmail : null,
       untrustedDomainRedirection: !isValidRelative && !isTrustedRedirection ? next : null,
       requestedByWhitelabelProvider,
     };
   }
 
-  constructor(props) {
+  constructor(props: SigninPageProps) {
     super(props);
     this.robotsDetector = new RobotsDetector();
     this.state = { error: null, success: null, isRobot: props.isSuspiciousUserAgent, redirecting: false };
@@ -92,7 +97,7 @@ class SigninPage extends React.Component<SigninPageProps, SigninPageState> {
     }
   }
 
-  async componentDidUpdate(oldProps, oldState) {
+  async componentDidUpdate(oldProps: SigninPageProps, oldState: SigninPageState) {
     if (oldState.isRobot && !this.state.isRobot) {
       this.initialize();
     } else if (!this.state.redirecting && this.props.token && oldProps.token !== this.props.token) {
@@ -105,24 +110,28 @@ class SigninPage extends React.Component<SigninPageProps, SigninPageState> {
       !this.state.redirecting &&
       this.props.LoggedInUser &&
       !this.props.errorLoggedInUser &&
-      this.props.form !== 'create-account'
+      (this.props.form !== 'create-account' || this.state.signedUp)
     ) {
       // --- User logged in ---
       this.setState({ success: true, redirecting: true });
       // Avoid redirect loop: replace '/signin' redirects by '/'
       const { next } = this.props;
       let redirect = next && (next.match(/^\/?signin[?/]?/) || next.match(/^\/?reset-password[?/]?/)) ? null : next;
-      const isTrustedWhitelabel = isTrustedSigninRedirectionUrl(redirect);
-      if (isTrustedWhitelabel) {
-        const parsedUrl = new URL(redirect);
-        const token = getFromLocalStorage(LOCAL_STORAGE_KEYS.ACCESS_TOKEN);
-        parsedUrl.searchParams.set('token', token);
-        parsedUrl.searchParams.set('next', parsedUrl.pathname);
-        parsedUrl.pathname = '/signin';
-        redirect = parsedUrl.toString();
-      }
-      const defaultRedirect = '/dashboard';
-      await this.props.router.replace(redirect && redirect !== '/' ? redirect : defaultRedirect);
+      redirect = redirect && redirect !== '/' ? redirect : '/dashboard';
+      // const isTrustedWhitelabel = isTrustedSigninRedirectionUrl(redirect);
+      // if (isTrustedWhitelabel) {
+      //   const parsedUrl = new URL(redirect);
+      //   // TODO: This is a prototype, we should not use ACCESS_TOKEN for this redirection, but rather a short-lived token with dedicated scope
+      //   const token = getFromLocalStorage(LOCAL_STORAGE_KEYS.ACCESS_TOKEN);
+      //   parsedUrl.searchParams.set('token', token);
+      //   parsedUrl.searchParams.set('next', parsedUrl.pathname);
+      //   parsedUrl.pathname = '/signin';
+      //   redirect = parsedUrl;
+      // }
+      // Vercel preview deploys don't set WEBSITE_URL, which then defaults to localhost
+      const baseUrl = process.env.VERCEL_ENV === 'preview' ? window.location.origin : process.env.WEBSITE_URL;
+      const nextUrl = new URL(redirect, baseUrl);
+      await this.props.router.replace(nextUrl.toString());
       window.scroll(0, 0);
     }
   }
@@ -149,7 +158,7 @@ class SigninPage extends React.Component<SigninPageProps, SigninPageState> {
           this.setState({ error: 'Token rejected' });
         }
       } catch (err) {
-        this.setState({ error: err.message || err });
+        this.setState({ error: (err as Error).message || (err as string) });
       }
     } else {
       this.props.login();
@@ -206,7 +215,7 @@ class SigninPage extends React.Component<SigninPageProps, SigninPageState> {
       );
     } else if ((loadingLoggedInUser || this.state.success) && token) {
       return <Loading />;
-    } else if (!loadingLoggedInUser && LoggedInUser && form === 'create-account') {
+    } else if (!loadingLoggedInUser && LoggedInUser && form === 'create-account' && !this.state.signedUp) {
       return (
         <MessageBox type="warning" withIcon>
           <FormattedMessage
@@ -249,6 +258,7 @@ class SigninPage extends React.Component<SigninPageProps, SigninPageState> {
           redirect={next || '/'}
           form={form}
           routes={this.getRoutes()}
+          onSignup={() => this.setState({ signedUp: true })}
           whitelabelProvider={this.props.requestedByWhitelabelProvider}
         />
       </React.Fragment>

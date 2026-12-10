@@ -1,26 +1,32 @@
 import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { DialogClose } from '@radix-ui/react-dialog';
+import type { FormikContextType } from 'formik';
 import { Form, FormikProvider, useFormikContext } from 'formik';
-import { pick } from 'lodash';
-import { Pen } from 'lucide-react';
+import { AlertCircle, Pen } from 'lucide-react';
 import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { i18nGraphqlException } from '../../lib/errors';
-import { standardizeExpenseItemIncurredAt } from '../../lib/expenses';
 import {
-  type Currency,
-  type CurrencyExchangeRateInput,
+  type AccountsDashboardQuery,
+  type AccountsDashboardQueryVariables,
+  type EditExpenseMutation,
+  type EditExpenseMutationVariables,
   type Expense,
   ExpenseLockableFields,
+  ExpenseStatus,
   ExpenseType,
-  PayoutMethodType,
+  type ExpenseUpdateInput,
+  type MoveExpenseMutation,
+  type MoveExpenseMutationVariables,
 } from '../../lib/graphql/types/v2/graphql';
 import { cn } from '../../lib/utils';
-import { NEW_ACCOUNT_BALANCE_PAYOUT_METHOD_ID, NEW_PAYOUT_METHOD_ID } from './lib/constants';
-import { getAccountReferenceInput } from '@/lib/collective';
+import { type ExpenseSubmissionPlan, getExpenseEditInputSlice } from '../submit-expense/lib/expense-input';
+import { EDIT_EXPENSE_STEPS } from '../submit-expense/lib/form-steps';
+import { getPayeeKind, PayeeKind } from '../submit-expense/lib/payee-choice';
+import { getAccountReferenceInput, isSameAccount } from '@/lib/collective';
 
 import CollectivePicker from '../CollectivePicker';
 import { accountsQuery } from '../dashboard/sections/accounts/queries';
@@ -36,7 +42,9 @@ import {
 import { PayoutMethodFormContent } from '../submit-expense/form/PayoutMethodSection';
 import { InvoiceFormOption } from '../submit-expense/form/TypeOfExpenseSection';
 import { WhoIsGettingPaidForm } from '../submit-expense/form/WhoIsGettingPaidSection';
+import type { ExpenseForm, ExpenseFormValues } from '../submit-expense/useExpenseForm';
 import { InviteeAccountType, useExpenseForm, YesNoOption } from '../submit-expense/useExpenseForm';
+import { Alert, AlertDescription } from '../ui/Alert';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Collapsible, CollapsibleContent } from '../ui/Collapsible';
@@ -58,8 +66,31 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/Tooltip';
 import { toast } from '../ui/useToast';
 
 import { editExpenseMutation, moveExpenseMutation } from './graphql/mutations';
+import { usePayoutMethodForm } from './usePayoutMethodForm';
 
-const RenderFormFields = ({ field, onSubmit, expense, handleClose }) => {
+type EditExpenseField =
+  | 'title'
+  | 'expenseDetails'
+  | 'expenseItems'
+  | 'payoutMethod'
+  | 'payee'
+  | 'paidBy'
+  | 'type'
+  | 'attachments'
+  | 'invoiceFile'
+  | 'attachReceipts'
+  | 'privateMessage';
+
+type EditExpenseSubmit = (values: Partial<ExpenseUpdateInput>) => Promise<void>;
+
+type EditExpenseFormProps = { expense: Expense; onSubmit: EditExpenseSubmit };
+
+const RenderFormFields = ({
+  field,
+  onSubmit,
+  expense,
+  handleClose,
+}: EditExpenseFormProps & { field: EditExpenseField; handleClose: () => void }) => {
   switch (field) {
     case 'title':
       return <EditExpenseTitle onSubmit={onSubmit} expense={expense} />;
@@ -70,7 +101,12 @@ const RenderFormFields = ({ field, onSubmit, expense, handleClose }) => {
     case 'expenseDetails':
       return <EditExpenseDetails onSubmit={onSubmit} expense={expense} />;
     case 'payoutMethod':
-      return <EditPayoutMethod onSubmit={onSubmit} expense={expense} />;
+      // Drafts may submit an invitation through the edit mutation and still need the full form.
+      return expense.status === ExpenseStatus.DRAFT ? (
+        <EditDraftPayoutMethod onSubmit={onSubmit} expense={expense} />
+      ) : (
+        <EditPayoutMethod onSubmit={onSubmit} expense={expense} />
+      );
     case 'payee':
       return <EditPayee onSubmit={onSubmit} expense={expense} />;
     case 'paidBy':
@@ -80,7 +116,7 @@ const RenderFormFields = ({ field, onSubmit, expense, handleClose }) => {
   }
 };
 
-const EditPaidBy = ({ expense, handleClose }) => {
+const EditPaidBy = ({ expense, handleClose }: { expense: Expense; handleClose: () => void }) => {
   const schema = z.object({
     destinationAccount: z.object({
       id: z.string().optional(),
@@ -89,9 +125,12 @@ const EditPaidBy = ({ expense, handleClose }) => {
     }),
   });
 
-  const { data, loading } = useQuery(accountsQuery, {
+  // `parent` is only on the account types with a parent: the expense queries select it with `... on AccountWithParent`
+  const parentSlug =
+    'parent' in expense.account ? (expense.account.parent as { slug?: string } | null | undefined)?.slug : undefined;
+  const { data, loading } = useQuery<AccountsDashboardQuery, AccountsDashboardQueryVariables>(accountsQuery, {
     variables: {
-      accountSlug: expense.account.parent?.slug ?? expense.account.slug,
+      accountSlug: parentSlug ?? expense.account.slug,
       limit: 100, // TODO: This is the max limit of childrenAccounts, when refactoring the Collective Picker Async to work with GQL v2, this limitation can be worked around
     },
   });
@@ -103,10 +142,12 @@ const EditPaidBy = ({ expense, handleClose }) => {
   );
 
   const intl = useIntl();
-  const [moveExpense, { loading: submitting }] = useMutation(moveExpenseMutation);
+  const [moveExpense, { loading: submitting }] = useMutation<MoveExpenseMutation, MoveExpenseMutationVariables>(
+    moveExpenseMutation,
+  );
 
   const onSubmit = React.useCallback(
-    async values => {
+    async (values: z.infer<typeof schema>) => {
       try {
         const { data } = await moveExpense({
           variables: {
@@ -121,7 +162,7 @@ const EditPaidBy = ({ expense, handleClose }) => {
             <FormattedMessage
               defaultMessage="Expense moved to {accountName}"
               id="v+/yA3"
-              values={{ accountName: data.moveExpense.account.name }}
+              values={{ accountName: data!.moveExpense.account.name }}
             />
           ),
         });
@@ -149,8 +190,8 @@ const EditPaidBy = ({ expense, handleClose }) => {
     >
       {({ setFieldValue, values }) => {
         // Check if the selected account is the same as the current expense account
-        const isSameAccount = values.destinationAccount?.id === expense.account.id;
-
+        const payerIsAccount = isSameAccount(expense.account, values.destinationAccount);
+        const payerIsPayee = isSameAccount(expense.payee, values.destinationAccount);
         return (
           <Form className="space-y-4">
             <FormField name="destinationAccount">
@@ -165,7 +206,18 @@ const EditPaidBy = ({ expense, handleClose }) => {
                 />
               )}
             </FormField>
-            <EditExpenseActionButtons disabled={isSameAccount || isLoading} loading={submitting} />
+            {payerIsPayee && (
+              <Alert variant="destructive" className="mt-4">
+                <AlertDescription>
+                  <AlertCircle className="inline-block align-text-bottom" size={16} />{' '}
+                  <FormattedMessage
+                    id="ExpenseForm.PayerPayeeMustDiffer"
+                    defaultMessage="The account paying and the account getting paid must be different."
+                  />
+                </AlertDescription>
+              </Alert>
+            )}
+            <EditExpenseActionButtons disabled={payerIsAccount || payerIsPayee || isLoading} loading={submitting} />
           </Form>
         );
       }}
@@ -173,64 +225,21 @@ const EditPaidBy = ({ expense, handleClose }) => {
   );
 };
 
-const EditPayee = ({ expense, onSubmit }) => {
-  const formRef = React.useRef<HTMLFormElement>(undefined);
+const EditPayee = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const startOptions = React.useRef({
     expenseId: expense.legacyId,
     isInlineEdit: true,
-    pickSchemaFields: { expenseItems: true, hasTax: true, tax: true, payoutMethodId: true, payeeSlug: true },
+    pickSchemaFields: EDIT_EXPENSE_STEPS.payee.fields,
   });
   const transformedOnSubmit = React.useCallback(
-    async (values, h, formOptions) => {
-      const editValues = {
-        payee: {
-          slug: formOptions.payee?.slug,
-        },
-        ...(formOptions.payee?.slug !== expense.payee.slug && {
-          payeeLocation: values.payeeLocation,
-          currency: formOptions.expenseCurrency,
-          items: values.expenseItems.map(ei => ({
-            id: ei.id,
-            description: ei.description,
-            amountV2: {
-              valueInCents: ei.amount.valueInCents,
-              currency: ei.amount.currency as Currency,
-              exchangeRate: ei.amount.exchangeRate
-                ? ({
-                    ...pick(ei.amount.exchangeRate, ['source', 'rate', 'value', 'fromCurrency', 'toCurrency']),
-                    date: standardizeExpenseItemIncurredAt(ei.amount.exchangeRate.date || ei.incurredAt),
-                  } as CurrencyExchangeRateInput)
-                : null,
-            },
-            incurredAt: new Date(ei.incurredAt),
-            url: typeof ei.attachment === 'string' ? ei.attachment : ei.attachment?.url,
-          })),
-          payoutMethod:
-            !values.payoutMethodId || values.payoutMethodId === NEW_PAYOUT_METHOD_ID
-              ? { ...values.newPayoutMethod, isSaved: false }
-              : values.payoutMethodId === NEW_ACCOUNT_BALANCE_PAYOUT_METHOD_ID
-                ? {
-                    type: PayoutMethodType.ACCOUNT_BALANCE,
-                    data: {},
-                  }
-                : {
-                    id: values.payoutMethodId,
-                  },
-          tax:
-            values.hasTax && values.tax && formOptions.taxType
-              ? [{ type: formOptions.taxType, rate: values.tax.rate, idNumber: values.tax.idNumber }]
-              : [],
-        }),
-      };
-      return onSubmit(editValues);
-    },
-    [expense.payee.slug, onSubmit],
+    (plan: ExpenseSubmissionPlan) => onSubmit(getExpenseEditInputSlice(plan, EDIT_EXPENSE_STEPS.payee.inputFields)),
+    [onSubmit],
   );
 
   const expenseForm = useExpenseForm({
-    formRef,
     initialValues: {
       inviteeAccountType: InviteeAccountType.INDIVIDUAL,
+      accountSlug: expense.account.slug,
       expenseItems: [
         {
           amount: {
@@ -254,12 +263,11 @@ const EditPayee = ({ expense, onSubmit }) => {
   });
 
   const hasChangedPayee =
-    expenseForm.values.payeeSlug &&
-    expenseForm.values.payeeSlug !== expense.payee.slug &&
-    !expenseForm.values.payeeSlug.startsWith('__');
+    getPayeeKind(expenseForm.values.payeeSlug) === PayeeKind.ACCOUNT &&
+    expenseForm.values.payeeSlug !== expense.payee.slug;
   return (
-    <FormikProvider value={expenseForm}>
-      <form className="space-y-6" ref={formRef} onSubmit={e => e.preventDefault()}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
+      <form className="space-y-6" onSubmit={e => e.preventDefault()}>
         <WhoIsGettingPaidForm {...WhoIsGettingPaidForm.getFormProps(expenseForm)} />
         <Collapsible open={hasChangedPayee}>
           <CollapsibleContent>
@@ -273,7 +281,7 @@ const EditPayee = ({ expense, onSubmit }) => {
         </Collapsible>
 
         <EditExpenseActionButtons
-          disabled={!hasChangedPayee || expenseForm.initialLoading}
+          disabled={!hasChangedPayee || expenseForm.initialLoading || expenseForm.isLoadingOptions}
           handleSubmit={expenseForm.handleSubmit}
         />
       </form>
@@ -281,68 +289,33 @@ const EditPayee = ({ expense, onSubmit }) => {
   );
 };
 
-const EditPayoutMethod = ({ expense, onSubmit }) => {
-  const formRef = React.useRef<HTMLFormElement>(undefined);
+const EditPayoutMethod = ({ expense, onSubmit }: EditExpenseFormProps) => {
+  const intl = useIntl();
+  const expenseForm = usePayoutMethodForm(expense, onSubmit);
+  return (
+    <FormikProvider value={expenseForm}>
+      <Form className="space-y-4">
+        {expenseForm.error && <MessageBox type="error">{i18nGraphqlException(intl, expenseForm.error)}</MessageBox>}
+        <PayoutMethodFormContent {...PayoutMethodFormContent.getFormProps(expenseForm)} />
+        <EditExpenseActionButtons disabled={expenseForm.initialLoading} />
+      </Form>
+    </FormikProvider>
+  );
+};
+
+const EditDraftPayoutMethod = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const startOptions = React.useRef({
     expenseId: expense.legacyId,
     isInlineEdit: true,
-    pickSchemaFields: {
-      expenseItems: true,
-      hasTax: true,
-      tax: true,
-      payoutMethodId: true,
-      payee: true,
-      payeeLocation: true,
-      referenceCurrency: true,
-    },
+    pickSchemaFields: EDIT_EXPENSE_STEPS.draftPayoutMethod.fields,
   });
   const transformedOnSubmit = React.useCallback(
-    async (values, h, formOptions) => {
-      const editValues = {
-        payoutMethod:
-          !values.payoutMethodId || values.payoutMethodId === NEW_PAYOUT_METHOD_ID
-            ? { ...values.newPayoutMethod, isSaved: false }
-            : values.payoutMethodId === NEW_ACCOUNT_BALANCE_PAYOUT_METHOD_ID
-              ? {
-                  type: PayoutMethodType.ACCOUNT_BALANCE,
-                  data: {},
-                }
-              : {
-                  id: values.payoutMethodId,
-                },
-        payee: {
-          slug: formOptions.payee?.slug,
-        },
-        payeeLocation: values.payeeLocation,
-        currency: values.referenceCurrency || formOptions.expenseCurrency,
-        items: values.expenseItems.map(ei => ({
-          id: ei.id,
-          description: ei.description,
-          amountV2: {
-            valueInCents: ei.amount.valueInCents,
-            currency: ei.amount.currency as Currency,
-            exchangeRate: ei.amount.exchangeRate
-              ? ({
-                  ...pick(ei.amount.exchangeRate, ['source', 'rate', 'value', 'fromCurrency', 'toCurrency']),
-                  date: standardizeExpenseItemIncurredAt(ei.amount.exchangeRate.date || ei.incurredAt),
-                } as CurrencyExchangeRateInput)
-              : null,
-          },
-          incurredAt: new Date(ei.incurredAt),
-          url: typeof ei.attachment === 'string' ? ei.attachment : ei.attachment?.url,
-        })),
-        tax:
-          values.hasTax && values.tax && formOptions.taxType
-            ? [{ type: formOptions.taxType, rate: values.tax.rate, idNumber: values.tax.idNumber }]
-            : [],
-      };
-      return onSubmit(editValues);
-    },
+    (plan: ExpenseSubmissionPlan) =>
+      onSubmit(getExpenseEditInputSlice(plan, EDIT_EXPENSE_STEPS.draftPayoutMethod.inputFields)),
     [onSubmit],
   );
 
   const expenseForm = useExpenseForm({
-    formRef,
     initialValues: {
       inviteeAccountType: InviteeAccountType.INDIVIDUAL,
       referenceCurrency: expense.currency,
@@ -368,73 +341,28 @@ const EditPayoutMethod = ({ expense, onSubmit }) => {
   });
 
   return (
-    <FormikProvider value={expenseForm}>
-      <form className="space-y-4" ref={formRef} onSubmit={e => e.preventDefault()}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
+      <form className="space-y-4" onSubmit={e => e.preventDefault()}>
         <PayoutMethodFormContent {...PayoutMethodFormContent.getFormProps(expenseForm)} />
-        <EditExpenseActionButtons disabled={expenseForm.initialLoading} handleSubmit={expenseForm.handleSubmit} />
+        <EditExpenseActionButtons
+          disabled={expenseForm.initialLoading || expenseForm.isLoadingOptions}
+          handleSubmit={expenseForm.handleSubmit}
+        />
       </form>
     </FormikProvider>
   );
 };
 
-const EditExpenseDetails = ({ expense, onSubmit }) => {
-  const formRef = React.useRef<HTMLFormElement>(undefined);
+const EditExpenseDetails = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const startOptions = React.useRef({
     expenseId: expense.legacyId,
     isInlineEdit: true,
-    pickSchemaFields: {
-      expenseItems: true,
-      hasTax: true,
-      tax: true,
-      expenseAttachedFiles: true,
-      invoiceFile: true,
-      invoiceNumber: true,
-      invoiceInfo: true,
-      referenceCurrency: true,
-    },
+    pickSchemaFields: EDIT_EXPENSE_STEPS.expenseDetails.fields,
   });
-  const transformedOnSubmit = (values, h, formOptions) => {
-    let invoiceFile;
-    if (values.hasInvoiceOption === YesNoOption.YES && values.invoiceFile) {
-      invoiceFile = { url: typeof values.invoiceFile === 'string' ? values.invoiceFile : values.invoiceFile.url };
-    } else if (values.hasInvoiceOption === YesNoOption.NO) {
-      invoiceFile = null;
-    }
-
-    const editValues = {
-      items: values.expenseItems.map(ei => ({
-        id: ei.id,
-        description: ei.description,
-        amountV2: {
-          valueInCents: ei.amount.valueInCents,
-          currency: ei.amount.currency as Currency,
-          exchangeRate: ei.amount.exchangeRate
-            ? ({
-                ...pick(ei.amount.exchangeRate, ['source', 'rate', 'value', 'fromCurrency', 'toCurrency']),
-                date: standardizeExpenseItemIncurredAt(ei.amount.exchangeRate.date || ei.incurredAt),
-              } as CurrencyExchangeRateInput)
-            : null,
-        },
-        incurredAt: new Date(ei.incurredAt),
-        url: typeof ei.attachment === 'string' ? ei.attachment : (ei.attachment?.url ?? null),
-      })),
-      attachedFiles: values.additionalAttachments.map(a => ({
-        url: typeof a === 'string' ? a : a?.url,
-      })),
-      invoiceInfo: values.invoiceInfo,
-      invoiceFile,
-      reference: values.invoiceNumber,
-      currency: values.referenceCurrency || formOptions.expenseCurrency,
-      tax:
-        values.hasTax && values.tax
-          ? [{ type: values.tax.type, rate: values.tax.rate, idNumber: values.tax.idNumber }]
-          : [],
-    };
-    return onSubmit(editValues);
-  };
+  const transformedOnSubmit = (plan: ExpenseSubmissionPlan) =>
+    onSubmit(getExpenseEditInputSlice(plan, EDIT_EXPENSE_STEPS.expenseDetails.inputFields));
 
   const expenseForm = useExpenseForm({
-    formRef,
     initialValues: {
       inviteeAccountType: InviteeAccountType.INDIVIDUAL,
       expenseItems: [
@@ -461,55 +389,32 @@ const EditExpenseDetails = ({ expense, onSubmit }) => {
   });
 
   return (
-    <FormikProvider value={expenseForm}>
-      <form className="space-y-4" ref={formRef} onSubmit={e => e.preventDefault()}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
+      <form className="space-y-4" onSubmit={e => e.preventDefault()}>
         <ExpenseItemsForm {...ExpenseItemsForm.getFormProps(expenseForm)} />
         {expenseForm.values.expenseTypeOption === ExpenseType.INVOICE && (
           <InvoiceFormOption {...InvoiceFormOption.getFormProps(expenseForm)} />
         )}
         <AdditionalAttachments {...AdditionalAttachments.getFormProps(expenseForm)} />
-        <EditExpenseActionButtons disabled={expenseForm.initialLoading} handleSubmit={expenseForm.handleSubmit} />
+        <EditExpenseActionButtons
+          disabled={expenseForm.initialLoading || expenseForm.isLoadingOptions}
+          handleSubmit={expenseForm.handleSubmit}
+        />
       </form>
     </FormikProvider>
   );
 };
 
-const AttachReceipts = ({ expense, onSubmit }) => {
-  const formRef = React.useRef<HTMLFormElement>(undefined);
+const AttachReceipts = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const startOptions = React.useRef({
     expenseId: expense.legacyId,
     isInlineEdit: true,
-    pickSchemaFields: {
-      expenseItems: true,
-    },
+    pickSchemaFields: EDIT_EXPENSE_STEPS.attachReceipts.fields,
   });
-  const transformedOnSubmit = values => {
-    const editValues = {
-      items: values.expenseItems.map(ei => ({
-        id: ei.id,
-        description: ei.description,
-        amountV2: {
-          valueInCents: ei.amount.valueInCents,
-          currency: ei.amount.currency as Currency,
-          exchangeRate: ei.amount.exchangeRate
-            ? ({
-                ...pick(ei.amount.exchangeRate, ['source', 'rate', 'value', 'fromCurrency', 'toCurrency']),
-                date: standardizeExpenseItemIncurredAt(ei.amount.exchangeRate.date || ei.incurredAt),
-              } as CurrencyExchangeRateInput)
-            : null,
-        },
-        incurredAt: new Date(ei.incurredAt),
-        url: typeof ei.attachment === 'string' ? ei.attachment : (ei.attachment?.url ?? null),
-      })),
-      attachedFiles: values.additionalAttachments.map(a => ({
-        url: typeof a === 'string' ? a : a?.url,
-      })),
-    };
-    return onSubmit(editValues);
-  };
+  const transformedOnSubmit = (plan: ExpenseSubmissionPlan) =>
+    onSubmit(getExpenseEditInputSlice(plan, EDIT_EXPENSE_STEPS.attachReceipts.inputFields));
 
   const expenseForm = useExpenseForm({
-    formRef,
     initialValues: {
       inviteeAccountType: InviteeAccountType.INDIVIDUAL,
       expenseItems: [
@@ -537,8 +442,8 @@ const AttachReceipts = ({ expense, onSubmit }) => {
   });
 
   return (
-    <FormikProvider value={expenseForm}>
-      <form className="space-y-4" ref={formRef} onSubmit={e => e.preventDefault()}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
+      <form className="space-y-4" onSubmit={e => e.preventDefault()}>
         {expenseForm.initialLoading ? (
           <Skeleton className="h-42 w-full" />
         ) : (
@@ -555,7 +460,10 @@ const AttachReceipts = ({ expense, onSubmit }) => {
           </div>
         )}
 
-        <EditExpenseActionButtons disabled={expenseForm.initialLoading} handleSubmit={expenseForm.handleSubmit} />
+        <EditExpenseActionButtons
+          disabled={expenseForm.initialLoading || expenseForm.isLoadingOptions}
+          handleSubmit={expenseForm.handleSubmit}
+        />
       </form>
     </FormikProvider>
   );
@@ -574,64 +482,18 @@ const getEditExpenseTypeSteps = (intl: IntlShape): StepItem[] => {
   ];
 };
 
-const EditExpenseType = ({ expense, onSubmit }) => {
+const EditExpenseType = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const intl = useIntl();
 
-  const formRef = React.useRef<HTMLFormElement>(undefined);
   const startOptions = React.useRef({
     expenseId: expense.legacyId,
     isInlineEdit: true,
-    pickSchemaFields: {
-      expenseItems: true,
-      hasTax: true,
-      tax: true,
-      expenseAttachedFiles: true,
-      invoiceFile: true,
-      invoiceNumber: true,
-      invoiceInfo: true,
-      expenseTypeOption: true,
-    },
+    pickSchemaFields: EDIT_EXPENSE_STEPS.type.fields,
   });
-  const transformedOnSubmit = values => {
-    const editValues = {
-      items: values.expenseItems.map(ei => ({
-        id: ei.id,
-        description: ei.description,
-        amountV2: {
-          valueInCents: ei.amount.valueInCents,
-          currency: ei.amount.currency as Currency,
-          exchangeRate: ei.amount.exchangeRate
-            ? ({
-                ...pick(ei.amount.exchangeRate, ['source', 'rate', 'value', 'fromCurrency', 'toCurrency']),
-                date: standardizeExpenseItemIncurredAt(ei.amount.exchangeRate.date || ei.incurredAt),
-              } as CurrencyExchangeRateInput)
-            : null,
-        },
-        incurredAt: new Date(ei.incurredAt),
-        url: typeof ei.attachment === 'string' ? ei.attachment : (ei.attachment?.url ?? null),
-      })),
-      attachedFiles: values.additionalAttachments.map(a => ({
-        url: typeof a === 'string' ? a : a?.url,
-      })),
-      invoiceFile:
-        values.hasInvoiceOption === YesNoOption.NO
-          ? null
-          : values.invoiceFile
-            ? { url: typeof values.invoiceFile === 'string' ? values.invoiceFile : values.invoiceFile.url }
-            : undefined,
-      invoiceInfo: values.invoiceInfo,
-      reference: values.invoiceNumber,
-      type: values.expenseTypeOption,
-      tax:
-        values.hasTax && values.tax
-          ? [{ type: values.tax.type, rate: values.tax.rate, idNumber: values.tax.idNumber }]
-          : [],
-    };
-    return onSubmit(editValues);
-  };
+  const transformedOnSubmit = (plan: ExpenseSubmissionPlan) =>
+    onSubmit(getExpenseEditInputSlice(plan, EDIT_EXPENSE_STEPS.type.inputFields));
 
   const expenseForm = useExpenseForm({
-    formRef,
     initialValues: {
       inviteeAccountType: InviteeAccountType.INDIVIDUAL,
       expenseItems: [
@@ -660,8 +522,8 @@ const EditExpenseType = ({ expense, onSubmit }) => {
   const steps = React.useMemo(() => getEditExpenseTypeSteps(intl), [intl]);
 
   return (
-    <FormikProvider value={expenseForm}>
-      <form className="space-y-4" ref={formRef} onSubmit={e => e.preventDefault()}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
+      <form className="space-y-4" onSubmit={e => e.preventDefault()}>
         <Stepper initialStep={0} steps={steps} orientation="horizontal" className="mb-4">
           {steps.map(stepProps => {
             return (
@@ -675,7 +537,13 @@ const EditExpenseType = ({ expense, onSubmit }) => {
                     )}
                   </React.Fragment>
                 ) : stepProps.id === 'details' ? (
-                  <EditTypeDetailsStep expenseForm={expenseForm} />
+                  <React.Fragment>
+                    {expenseForm.initialLoading ? (
+                      <Skeleton className="h-20 w-full" />
+                    ) : (
+                      <EditTypeDetailsStep expenseForm={expenseForm} />
+                    )}
+                  </React.Fragment>
                 ) : null}
               </Step>
             );
@@ -686,7 +554,7 @@ const EditExpenseType = ({ expense, onSubmit }) => {
   );
 };
 
-const ExpenseTypeStep = ({ expenseForm }) => {
+const ExpenseTypeStep = ({ expenseForm }: { expenseForm: ExpenseForm }) => {
   const { nextStep } = useStepper();
 
   // Get supported expense types from account, default to both INVOICE and RECEIPT for backward compatibility
@@ -772,8 +640,10 @@ const ExpenseTypeStep = ({ expenseForm }) => {
   );
 };
 
-const EditTypeDetailsStep = ({ expenseForm }) => {
+const EditTypeDetailsStep = ({ expenseForm }: { expenseForm: ExpenseForm }) => {
   const { prevStep } = useStepper();
+  // Still called with the click event, which Formik uses to prevent the default submission
+  const handleSubmit: () => void = expenseForm.handleSubmit;
 
   return (
     <React.Fragment>
@@ -829,10 +699,10 @@ const EditTypeDetailsStep = ({ expenseForm }) => {
         </Button>
 
         <Button
-          disabled={expenseForm.initialLoading}
+          disabled={expenseForm.initialLoading || expenseForm.isLoadingOptions}
           type="submit"
           loading={expenseForm.isSubmitting}
-          onClick={expenseForm.handleSubmit}
+          onClick={handleSubmit}
         >
           <FormattedMessage defaultMessage="Save" id="save" />
         </Button>
@@ -841,7 +711,7 @@ const EditTypeDetailsStep = ({ expenseForm }) => {
   );
 };
 
-const EditPrivateMessage = ({ expense, onSubmit }) => {
+const EditPrivateMessage = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const schema = z.object({
     privateMessage: z.string().optional(),
   });
@@ -893,7 +763,7 @@ const EditPrivateMessage = ({ expense, onSubmit }) => {
   );
 };
 
-const EditExpenseTitle = ({ expense, onSubmit }) => {
+const EditExpenseTitle = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const schema = z.object({
     description: z.string().min(1),
   });
@@ -945,18 +815,7 @@ export default function EditExpenseDialog({
   showTriggerTooltip = true,
 }: {
   expense: Expense;
-  field:
-    | 'title'
-    | 'expenseDetails'
-    | 'expenseItems'
-    | 'payoutMethod'
-    | 'payee'
-    | 'paidBy'
-    | 'type'
-    | 'attachments'
-    | 'invoiceFile'
-    | 'attachReceipts'
-    | 'privateMessage';
+  field: EditExpenseField;
   title: string;
   description?: string;
   dialogContentClassName?: string;
@@ -967,12 +826,12 @@ export default function EditExpenseDialog({
 }) {
   const [open, setOpen] = React.useState(false);
   const intl = useIntl();
-  const [editExpense] = useMutation(editExpenseMutation);
+  const [editExpense] = useMutation<EditExpenseMutation, EditExpenseMutationVariables>(editExpenseMutation);
 
   const handleClose = () => setOpen(false);
 
   const onSubmit = React.useCallback(
-    async values => {
+    async (values: Partial<ExpenseUpdateInput>) => {
       try {
         const editInput = {
           ...values,

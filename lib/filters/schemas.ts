@@ -23,7 +23,14 @@ export function isNullable(value: z.ZodType<any, any>) {
 
 export const integer = z.coerce.number().min(0).int();
 export const offset = integer.default(0);
-export const limit = integer.default(20);
+
+/**
+ * The API rejects collection queries above a maximum `limit` (1,000 for most of them). URLs can carry any value
+ * (hand-edited, bots), so cap it instead of sending a query that is sure to fail.
+ */
+export const DEFAULT_MAX_LIMIT = 1000;
+export const limitWithMax = (max: number) => integer.transform(value => Math.min(value, max));
+export const limit = limitWithMax(DEFAULT_MAX_LIMIT).default(20);
 
 export const boolean = z.union([
   z

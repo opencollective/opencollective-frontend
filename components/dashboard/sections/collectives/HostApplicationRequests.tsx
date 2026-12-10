@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../../lib/filters/filter-types';
 import { limit, offset } from '../../../../lib/filters/schemas';
 import type {
+  HostApplicationFieldsFragment,
   HostApplicationRequestsQuery,
   HostApplicationRequestsQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
@@ -17,7 +18,7 @@ import type { DashboardSectionProps } from '../../types';
 
 import HostApplicationDrawer from './HostApplicationDrawer';
 import HostApplicationsTable from './HostApplicationsTable';
-import { HostApplicationFields } from './queries';
+import { hostApplicationFieldsFragment } from './queries';
 
 const schema = z.object({
   limit,
@@ -25,7 +26,7 @@ const schema = z.object({
   hostApplicationId: z.string().nullable().optional(),
 });
 
-const toVariables: FiltersToVariables<z.infer<typeof schema>, HostApplicationRequestsQueryVariables> = {};
+const toVariables: Partial<FiltersToVariables<z.infer<typeof schema>, HostApplicationRequestsQueryVariables>> = {};
 
 const filters: FilterComponentConfigs<z.infer<typeof schema>> = {};
 
@@ -43,7 +44,13 @@ export default function HostApplicationRequests({
 
   const query = useQuery<HostApplicationRequestsQuery, HostApplicationRequestsQueryVariables>(
     gql`
-      query HostApplicationRequests($accountSlug: String!, $limit: Int, $offset: Int) {
+      query HostApplicationRequests(
+        $accountSlug: String!
+        $limit: Int
+        $offset: Int
+        $hostSlug: String
+        $includeFiscalHostNote: Boolean! = false
+      ) {
         account(slug: $accountSlug) {
           hostApplicationRequests(limit: $limit, offset: $offset) {
             totalCount
@@ -54,7 +61,7 @@ export default function HostApplicationRequests({
         }
       }
 
-      ${HostApplicationFields}
+      ${hostApplicationFieldsFragment}
     `,
     {
       variables: { accountSlug, ...queryFilter.variables },
@@ -68,6 +75,10 @@ export default function HostApplicationRequests({
 
   const applicationRequests = query.data?.account?.hostApplicationRequests?.nodes ?? [];
   const totalCount = query.data?.account?.hostApplicationRequests?.totalCount ?? 0;
+  const drawerApplication = applicationRequests.find(
+    // Collection nodes are database rows, never `null`
+    application => application!.id === queryFilter.values.hostApplicationId,
+  );
 
   return (
     <div className="flex max-w-(--breakpoint-lg) flex-col gap-4">
@@ -82,7 +93,8 @@ export default function HostApplicationRequests({
       ) : (
         <React.Fragment>
           <HostApplicationsTable
-            hostApplications={applicationRequests}
+            // Collection nodes are database rows, never `null`
+            hostApplications={applicationRequests as HostApplicationFieldsFragment[]}
             nbPlaceholders={nbPlaceholders}
             loading={loading}
             openApplication={application => queryFilter.setFilter('hostApplicationId', application.id, false)}
@@ -95,6 +107,7 @@ export default function HostApplicationRequests({
         open={!!queryFilter.values.hostApplicationId}
         onClose={() => queryFilter.setFilter('hostApplicationId', null, false)}
         applicationId={queryFilter.values.hostApplicationId}
+        hostSlug={drawerApplication?.host?.slug}
         editCollectiveMutation={editCollectiveMutation}
       />
     </div>

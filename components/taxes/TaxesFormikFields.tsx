@@ -1,7 +1,7 @@
 import React from 'react';
 import { checkVATNumberFormat, GST_RATE_PERCENT, TaxType } from '@opencollective/taxes';
 import type { FormikProps } from 'formik';
-import { get, isNil, round } from 'lodash';
+import { get, isNil, round } from 'lodash-es';
 import type { IntlShape } from 'react-intl';
 import { useIntl } from 'react-intl';
 
@@ -35,7 +35,9 @@ type TaxSpecificValues = {
   possibleRates?: number[];
 };
 
-const validateVATTaxInput = (intl, tax: TaxInput, options) => {
+type TaxValidationOptions = { requireTaxIdNumber: boolean };
+
+const validateVATTaxInput = (intl: IntlShape, tax: TaxInput, options: TaxValidationOptions) => {
   const errors: Partial<Record<keyof ExpenseTaxInput, OCError>> = {};
   if (tax.type !== TaxType.VAT) {
     return errors;
@@ -57,7 +59,7 @@ const validateVATTaxInput = (intl, tax: TaxInput, options) => {
   return errors;
 };
 
-const validateGSTTaxInput = (intl, tax: TaxInput, options) => {
+const validateGSTTaxInput = (intl: IntlShape, tax: TaxInput, options: TaxValidationOptions) => {
   const errors: Partial<Record<keyof ExpenseTaxInput, OCError>> = {};
   if (tax.type !== TaxType.GST) {
     return errors;
@@ -87,9 +89,9 @@ export const validateTaxInput = (intl: IntlShape, tax: TaxInput, options = { req
 
 const getTaxSpecificValues = (
   taxType: TaxType,
-  currentTaxValue,
-  { requireIdNumber = undefined } = {},
-): TaxSpecificValues => {
+  currentTaxValue: { rate?: number } | undefined,
+  { requireIdNumber = undefined }: { requireIdNumber?: boolean } = {},
+): TaxSpecificValues | null => {
   switch (taxType) {
     case TaxType.VAT:
       return {
@@ -134,9 +136,10 @@ export const TaxesFormikFields = ({
 }: TaxesFormikFieldsProps) => {
   const intl = useIntl();
   const currentTaxValue = get(formik.values, formikValuePath);
-  const taxSpecificValues = getTaxSpecificValues(taxType, currentTaxValue, { requireIdNumber });
+  // Null for tax types without specific values, which the component is not rendered for
+  const taxSpecificValues = getTaxSpecificValues(taxType, currentTaxValue, { requireIdNumber })!;
 
-  const dispatchChange = (rate: number) =>
+  const dispatchChange = (rate: number | undefined) =>
     formik.setFieldValue(formikValuePath, { ...currentTaxValue, type: taxType, rate: rate });
 
   // If mounted, it means that the form is subject to taxType. Let's make sure we initialize taxes field accordingly
@@ -172,7 +175,7 @@ export const TaxesFormikFields = ({
             <StyledInputGroup
               {...field}
               value={round(field.value * 100, 2)}
-              onChange={e => dispatchChange(round(e.target.value / 100, 4))}
+              onChange={e => dispatchChange(round(Number(e.target.value) / 100, 4))}
               minWidth={65}
               append="%"
               min={0}
@@ -184,7 +187,7 @@ export const TaxesFormikFields = ({
             <StyledSelect
               inputId={`input-${taxType}-rate`}
               value={{ value: round(field.value * 100, 2), label: i18nTaxRate(intl, taxType, field.value) }}
-              onChange={({ value }) => dispatchChange(value)}
+              onChange={option => dispatchChange(option!.value)}
               options={taxSpecificValues.possibleRates.map(rate => ({
                 value: rate,
                 label: i18nTaxRate(intl, taxType, rate),

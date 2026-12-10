@@ -1,5 +1,5 @@
 import React from 'react';
-import { uniqBy } from 'lodash';
+import { uniqBy } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 
 import type { UploadedFileKind } from '../../lib/graphql/types/v2/graphql';
@@ -17,7 +17,7 @@ import AttachedFiles from './AttachedFiles';
 type FileInput = { url: string } | File;
 
 type AttachedFilesFormProps = {
-  onChange: (files: FileInput | FileInput[]) => void;
+  onChange: (files: FileInput | FileInput[] | null) => void;
   disabled?: boolean;
   defaultValue?: FileInput | FileInput[];
   title: React.ReactNode;
@@ -88,13 +88,14 @@ const AttachedFilesForm = ({
           files={files}
           openFileViewer={openFileViewer}
           onRemove={idx => {
-            let updatedFiles: FileInput[] = null;
+            let updatedFiles: FileInput[] | null = null;
             if (isMulti) {
               updatedFiles = [...files];
               updatedFiles.splice(idx, 1);
             }
 
-            setFiles(updatedFiles);
+            // updatedFiles is null when not multi: the state is reset, `files?.length` is checked below
+            setFiles(updatedFiles!);
             onChange(updatedFiles);
           }}
         />

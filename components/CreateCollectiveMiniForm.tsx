@@ -1,17 +1,20 @@
 import React from 'react';
 import { useMutation } from '@apollo/client';
 import { Field, Form, Formik } from 'formik';
-import { assign, cloneDeep, get, pick } from 'lodash';
+import { assign, cloneDeep, get, pick } from 'lodash-es';
+import type { MessageDescriptor, MessageValue, NoMessageValues } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import { CollectiveType } from '../lib/constants/collectives';
 import roles from '../lib/constants/roles';
-import { i18nGraphqlException } from '../lib/errors';
+import { getErrorFromGraphqlException, i18nGraphqlException } from '../lib/errors';
 import { API_V1_CONTEXT, gqlV1 } from '../lib/graphql/helpers';
 import { isValidEmail } from '../lib/utils';
 import type LoggedInUser from '@/lib/LoggedInUser';
 
 import { Button } from './ui/Button';
+import { createVendorFromMiniFormMutation } from './vendors/queries';
+import { createIndividualFromMiniFormMutation } from './CreateCollectiveMiniFormMutations';
 import InputTypeCountry from './InputTypeCountry';
 import MessageBox from './MessageBox';
 import StyledInput from './StyledInput';
@@ -21,7 +24,7 @@ import StyledTextarea from './StyledTextarea';
 import { H5 } from './Text';
 import { withUser } from './UserProvider';
 
-const CreateNewMessages = defineMessages({
+const CreateNewMessages: Record<string, MessageDescriptor> = defineMessages({
   [CollectiveType.COLLECTIVE]: {
     id: 'Collective.CreateNew',
     defaultMessage: 'Create new Collective',
@@ -44,7 +47,7 @@ const CreateNewMessages = defineMessages({
   },
 });
 
-const SaveButtonMessage = defineMessages({
+const SaveButtonMessage: Record<string, MessageDescriptor> = defineMessages({
   [CollectiveType.COLLECTIVE]: {
     id: 'CreateCollective',
     defaultMessage: 'Create collective',
@@ -67,7 +70,23 @@ const SaveButtonMessage = defineMessages({
   },
 });
 
-const msg = defineMessages({
+const msg = defineMessages<{
+  readonly emailTitle: NoMessageValues;
+  readonly adminEmail: NoMessageValues;
+  readonly adminName: NoMessageValues;
+  readonly legalName: NoMessageValues;
+  readonly displayName: NoMessageValues;
+  readonly website: NoMessageValues;
+  readonly contactName: NoMessageValues;
+  readonly contactEmail: NoMessageValues;
+  readonly cancel: NoMessageValues;
+  readonly save: NoMessageValues;
+  readonly invalidEmail: NoMessageValues;
+  readonly invalidWebsite: NoMessageValues;
+  readonly invalidName: NoMessageValues;
+  readonly emailAlreadyExists: NoMessageValues;
+  readonly examples: { readonly examples: MessageValue };
+}>({
   emailTitle: {
     id: 'User.EmailAddress',
     defaultMessage: 'Email address',
@@ -120,6 +139,10 @@ const msg = defineMessages({
     id: 'error.name.invalid',
     defaultMessage: 'Name is required',
   },
+  emailAlreadyExists: {
+    id: 'CreateCollectiveMiniForm.EmailAlreadyExists',
+    defaultMessage: 'An account already exists for this email: search for it instead.',
+  },
   examples: {
     id: 'examples',
     defaultMessage: 'e.g., {examples}',
@@ -137,15 +160,35 @@ const labels = defineMessages({
   },
 });
 
+type MiniFormMember = { member: { email?: string; name?: string; id?: number }; role?: string };
+
+type MiniFormValues = {
+  members: MiniFormMember[];
+  email: string;
+  name: string;
+  website: string;
+  legalName?: string;
+  vendorInfo?: { contact?: { name?: string; email?: string } };
+};
+
+type MiniFormCollective = Omit<MiniFormValues, 'email' | 'members'> & {
+  email?: string;
+  members?: MiniFormMember[];
+  type: CreateCollectiveMiniFormProps['type'];
+  location?: { address?: string; country?: string };
+  ParentCollectiveId?: number;
+};
+
 /** Prepare mutation variables based on collective type */
-const prepareMutationVariables = collective => {
+const prepareMutationVariables = (collective: MiniFormCollective) => {
   const includeLocation = collective.location?.address || collective.location?.country;
   const locationFields = includeLocation ? ['location.address', 'location.country'] : [];
 
   if (collective.type === CollectiveType.USER) {
-    return { user: pick(collective, ['name', 'legalName', 'email', ...locationFields]) };
+    return { individual: pick(collective, ['name', 'legalName', 'email']) };
   } else if (collective.type === CollectiveType.ORGANIZATION) {
-    collective.members.forEach(member => (member.role = roles.ADMIN));
+    // Organizations always have their admin members
+    collective.members!.forEach(member => (member.role = roles.ADMIN));
     return { collective: pick(collective, ['name', 'legalName', 'type', 'website', 'members', ...locationFields]) };
   } else if (collective.type === CollectiveType.VENDOR) {
     return {
@@ -183,32 +226,6 @@ const createCollectiveMutation = gqlV1 /* GraphQL */ `
   }
 `;
 
-const createUserMutation = gqlV1 /* GraphQL */ `
-  mutation CreateUser($user: UserInputType!) {
-    createUser(user: $user, throwIfExists: false, sendSignInLink: false) {
-      user {
-        id
-        collective {
-          id
-          name
-          legalName
-          slug
-          type
-          location {
-            id
-            address
-            country
-          }
-          imageUrl(height: 64)
-          ... on User {
-            email
-          }
-        }
-      }
-    }
-  }
-`;
-
 interface CreateCollectiveMiniFormProps {
   /** The collective type to create */
   type: (typeof CollectiveType)[keyof typeof CollectiveType];
@@ -232,6 +249,7 @@ interface CreateCollectiveMiniFormProps {
   optionalFields?: ('location.address' | 'location.country')[];
   /** Any other initial values to pass to the form */
   otherInitialValues?: object;
+  vendorVisibleToAccountIds?: number[];
 }
 
 /**
@@ -250,18 +268,26 @@ const CreateCollectiveMiniForm = ({
   email = '',
   name = '',
   otherInitialValues = {},
+  vendorVisibleToAccountIds,
 }: CreateCollectiveMiniFormProps) => {
   const isUser = type === CollectiveType.USER;
   const isCollective = type === CollectiveType.COLLECTIVE;
   const isOrganization = type === CollectiveType.ORGANIZATION;
   const isVendor = type === CollectiveType.VENDOR;
   const noAdminFields = isOrganization && excludeAdminFields;
-  const mutation = isUser ? createUserMutation : createCollectiveMutation;
-  const [createCollective, { error: submitError }] = useMutation(mutation, { context: API_V1_CONTEXT });
+  const useV2VendorMutation = isVendor && Array.isArray(vendorVisibleToAccountIds);
+  const mutation = useV2VendorMutation
+    ? createVendorFromMiniFormMutation
+    : isUser
+      ? createIndividualFromMiniFormMutation
+      : createCollectiveMutation;
+  const [createCollective, { error: submitError }] = useMutation(mutation, {
+    context: useV2VendorMutation || isUser ? undefined : API_V1_CONTEXT,
+  });
   const intl = useIntl();
   const { formatMessage } = intl;
 
-  const initialValues = {
+  const initialValues: MiniFormValues = {
     ...otherInitialValues,
     members: [{ member: { email, name } }],
     email,
@@ -269,7 +295,7 @@ const CreateCollectiveMiniForm = ({
     website: '',
   };
 
-  const validate = values => {
+  const validate = (values: MiniFormValues) => {
     const errors: Record<string, unknown> = {};
 
     if (isOrganization && !excludeAdminFields) {
@@ -280,7 +306,8 @@ const CreateCollectiveMiniForm = ({
         if (!errors.members) {
           errors.members = [{ member: { name: formatMessage(msg.invalidName) } }];
         } else {
-          errors.members[0].member.name = formatMessage(msg.invalidName);
+          // `errors.members` is set above when the email is invalid
+          (errors.members as MiniFormMember[])[0].member.name = formatMessage(msg.invalidName);
         }
       }
     } else if (isUser) {
@@ -295,12 +322,27 @@ const CreateCollectiveMiniForm = ({
     return errors;
   };
 
-  const submit = formValues => {
-    let values;
+  const submit = (formValues: MiniFormValues) => {
+    if (useV2VendorMutation) {
+      const hostLegacyId = (otherInitialValues as { ParentCollectiveId?: number }).ParentCollectiveId;
+      return createCollective({
+        variables: {
+          host: { legacyId: hostLegacyId },
+          vendor: {
+            name: formValues.name,
+            legalName: formValues.legalName || undefined,
+            canBeUsedWithAccounts: vendorVisibleToAccountIds.map(legacyId => ({ legacyId })),
+          },
+        },
+      }).then(({ data }) => onSuccess(data.createVendor));
+    }
+
+    let values: MiniFormCollective;
     if (excludeAdminFields) {
       const clonedValues = cloneDeep({ ...formValues, type });
       const assignAdmin = pick(clonedValues, ['name', 'legalName', 'website', 'type']);
-      values = assign(assignAdmin, { members: [{ member: { id: LoggedInUser.CollectiveId } }] });
+      // The logged in user is required to create a collective with `excludeAdminFields`
+      values = assign(assignAdmin, { members: [{ member: { id: LoggedInUser!.CollectiveId } }] });
     } else {
       values = cloneDeep({ ...formValues, type });
       if (addLoggedInUserAsAdmin && LoggedInUser && values.members) {
@@ -309,17 +351,23 @@ const CreateCollectiveMiniForm = ({
     }
     return createCollective({ variables: prepareMutationVariables(values) }).then(({ data }) => {
       if (addLoggedInUserAsAdmin) {
-        refetchLoggedInUser();
+        // Injected by `withUser`
+        refetchLoggedInUser!();
       }
 
-      return onSuccess(isUser ? data.createUser.user.collective : data.createCollective);
+      if (isUser) {
+        // Pickers and their callers expect the v1 account shape: numeric `id` and type `USER`
+        const { legacyId, ...individual } = data.createIndividual;
+        return onSuccess({ ...individual, id: legacyId, type: CollectiveType.USER });
+      }
+      return onSuccess(data.createCollective);
     });
   };
 
   return (
     <Formik validate={validate} initialValues={initialValues} onSubmit={submit} validateOnChange={true}>
       {formik => {
-        const { values, errors, touched, isSubmitting } = formik;
+        const { errors, touched, isSubmitting } = formik;
 
         return (
           <Form data-cy="create-collective-mini-form" className="flex h-full flex-col overflow-y-hidden">
@@ -336,7 +384,6 @@ const CreateCollectiveMiniForm = ({
                       : touched.email && errors.email
                   }
                   mt={3}
-                  value={isOrganization ? get(values, 'members[0].member.email') : values.email}
                 >
                   {inputProps => (
                     <Field
@@ -358,7 +405,6 @@ const CreateCollectiveMiniForm = ({
                   label={formatMessage(msg.adminName)}
                   error={get(touched, 'members[0].member.name') && get(errors, 'members[0].member.name')}
                   mt={3}
-                  value={get(values, 'members[0].member.name')}
                 >
                   {inputProps => (
                     <Field as={StyledInput} {...inputProps} width="100%" placeholder="e.g., Jane Doe, Frank Zappa" />
@@ -372,7 +418,6 @@ const CreateCollectiveMiniForm = ({
                 label={formatMessage(msg.displayName)}
                 error={touched.name && errors.name}
                 mt={3}
-                value={values.name}
               >
                 {inputProps => (
                   <Field
@@ -397,7 +442,6 @@ const CreateCollectiveMiniForm = ({
                   required={false}
                   label={formatMessage(msg.legalName)}
                   mt={3}
-                  value={values.legalName}
                   isPrivate={isUser}
                   hint={
                     <FormattedMessage
@@ -427,7 +471,6 @@ const CreateCollectiveMiniForm = ({
                     required={false}
                     label={formatMessage(msg.contactName)}
                     mt={3}
-                    value={values.vendorInfo?.contact?.name}
                   >
                     {inputProps => (
                       <Field
@@ -446,7 +489,6 @@ const CreateCollectiveMiniForm = ({
                     required={false}
                     label={formatMessage(msg.contactEmail)}
                     mt={3}
-                    value={values.vendorInfo?.contact?.email}
                   >
                     {inputProps => (
                       <Field
@@ -468,7 +510,6 @@ const CreateCollectiveMiniForm = ({
                   label={formatMessage(msg.website)}
                   error={errors.website}
                   mt={3}
-                  value={values.website}
                 >
                   {inputProps => (
                     <Field
@@ -499,7 +540,7 @@ const CreateCollectiveMiniForm = ({
                           <InputTypeCountry
                             {...field}
                             inputId="location.country"
-                            onChange={country => form.setFieldValue(name, country)}
+                            onChange={(country: string) => form.setFieldValue(name, country)}
                             maxMenuHeight={95}
                           />
                         );
@@ -512,7 +553,9 @@ const CreateCollectiveMiniForm = ({
             </div>
             {submitError && (
               <MessageBox type="error" withIcon mt={2}>
-                {i18nGraphqlException(intl, submitError)}
+                {isUser && getErrorFromGraphqlException(submitError).payload?.code === 'EMAIL_ALREADY_EXISTS'
+                  ? formatMessage(msg.emailAlreadyExists)
+                  : i18nGraphqlException(intl, submitError)}
               </MessageBox>
             )}
             <div className="flex w-full justify-stretch gap-4 pt-4">

@@ -1,7 +1,9 @@
 import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { Mutation } from '@apollo/client/react/components';
-import { get } from 'lodash';
+import type { UniqueIdentifier } from '@dnd-kit/core';
+import { get } from 'lodash-es';
+import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 
@@ -9,7 +11,18 @@ import { getErrorFromGraphqlException } from '../../../lib/errors';
 import { API_V1_CONTEXT } from '../../../lib/graphql/helpers';
 import { collectiveSettingsQuery } from '../../../lib/graphql/v1/queries';
 import { sortTiersForCollective, TIERS_ORDER_KEY } from '../../../lib/tier-utils';
+import { FEATURES } from '@/lib/allowed-features';
 import { EMPTY_ARRAY } from '@/lib/constants/utils';
+import type {
+  AccountTiersQuery,
+  AccountTiersQueryVariables,
+  EditAccountSettingMutation,
+  EditAccountSettingMutationVariables,
+  EditTiersFieldsFragment,
+} from '@/lib/graphql/types/v2/graphql';
+import { CollectiveFeatureStatus } from '@/lib/graphql/types/v2/graphql';
+
+import FeatureNotSupported from '@/components/FeatureNotSupported';
 
 import AdminContributeCardsContainer from '../../contribute-cards/AdminContributeCardsContainer';
 import ContributeCustom from '../../contribute-cards/ContributeCustom';
@@ -25,8 +38,20 @@ import { P, Span, Strong } from '../../Text';
 import { editAccountSettingsMutation } from '../mutations';
 import { listTierQuery } from '../tiers/EditTierModal';
 
-const getSortedContributeCards = (collective, tiers, intl) => {
-  const sortedTiers = sortTiersForCollective(collective, tiers);
+type TiersCollective = {
+  id: number;
+  slug: string;
+  settings?: Record<string, unknown>;
+  features: Record<string, string>;
+};
+
+const getSortedContributeCards = (
+  collective: TiersCollective,
+  tiers: EditTiersFieldsFragment[],
+  supportedTierTypes: string[],
+  intl: IntlShape,
+) => {
+  const sortedTiers: Array<EditTiersFieldsFragment | 'custom'> = sortTiersForCollective(collective, tiers);
   return sortedTiers.map(tier => {
     if (tier === 'custom') {
       return {
@@ -51,6 +76,8 @@ const getSortedContributeCards = (collective, tiers, intl) => {
           tier,
           hideContributors: true,
           hideCTA: true,
+          supportedTierTypes,
+          isAdmin: true,
         },
       };
     }
@@ -73,21 +100,31 @@ const CardsContainer = styled(Flex).attrs({
  * A revamp of `components/edit-collective/sections/Tiers.js`. Meant to be renamed once we'll be ready
  * to replace the old tiers form.
  */
-const Tiers = ({ collective }) => {
-  const [draggingId, setDraggingId] = React.useState(null);
-  const [error, setError] = React.useState(null);
+const Tiers = ({ collective }: { collective: TiersCollective }) => {
+  const [draggingId, setDraggingId] = React.useState<UniqueIdentifier | null>(null);
+  const [error, setError] = React.useState<ReturnType<typeof getErrorFromGraphqlException> | null>(null);
 
-  const variables = { accountSlug: collective.slug };
-  const { data, loading, error: queryError, refetch } = useQuery(listTierQuery, { variables });
-  const [editAccountSettings, { loading: isSubmitting }] = useMutation(editAccountSettingsMutation);
+  const variables = { accountSlug: collective.slug, tiersOnlyValid: false };
+  const {
+    data,
+    loading,
+    error: queryError,
+    refetch,
+  } = useQuery<AccountTiersQuery, AccountTiersQueryVariables>(listTierQuery, { variables });
+  const [editAccountSettings, { loading: isSubmitting }] = useMutation<
+    EditAccountSettingMutation,
+    EditAccountSettingMutationVariables
+  >(editAccountSettingsMutation);
   const intl = useIntl();
-  const tiers = get(data, 'account.tiers.nodes', EMPTY_ARRAY);
+  // The API returns no null tiers, and `EMPTY_ARRAY` is never mutated
+  const tiers = get(data, 'account.tiers.nodes', EMPTY_ARRAY) as EditTiersFieldsFragment[];
+  const supportedTierTypes = get(data, 'account.supportedTierTypes', EMPTY_ARRAY) as string[];
   const contributeCards = React.useMemo(
-    () => getSortedContributeCards(collective, tiers, intl),
-    [collective, tiers, intl],
+    () => getSortedContributeCards(collective, tiers, supportedTierTypes, intl),
+    [collective, tiers, supportedTierTypes, intl],
   );
 
-  const onTiersReorder = async cards => {
+  const onTiersReorder = async (cards: { key: React.Key }[]) => {
     const cardKeys = cards.map(c => c.key);
 
     setError(null);
@@ -103,6 +140,10 @@ const Tiers = ({ collective }) => {
       setError(getErrorFromGraphqlException(e));
     }
   };
+
+  if (collective.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] === CollectiveFeatureStatus.UNSUPPORTED) {
+    return <FeatureNotSupported />;
+  }
 
   return (
     <div>
@@ -151,7 +192,7 @@ const Tiers = ({ collective }) => {
                   defaultMessage="The default contribution tier doesn't enforce any minimum amount or interval. This is the easiest way for people to contribute to your Collective, but it cannot be customized."
                 />
               </P>
-              <Mutation
+              <Mutation<EditAccountSettingMutation, EditAccountSettingMutationVariables>
                 mutation={editAccountSettingsMutation}
                 refetchQueries={[
                   { query: collectiveSettingsQuery, context: API_V1_CONTEXT, variables: { slug: collective.slug } },
@@ -193,6 +234,7 @@ const Tiers = ({ collective }) => {
               setDraggingId={setDraggingId}
               isSaving={isSubmitting}
               canEdit
+              supportedTierTypes={supportedTierTypes}
             />
           </div>
         )}

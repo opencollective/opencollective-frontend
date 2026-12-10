@@ -1,5 +1,5 @@
 import { themeGet } from '@styled-system/theme-get';
-import styled, { css } from 'styled-components';
+import { css, styled } from 'styled-components';
 import type {
   BackgroundProps,
   BorderProps,
@@ -14,7 +14,7 @@ import { background, border, color, flexbox, layout, space, typography } from 's
 import { overflow } from '../lib/styled-system-custom-properties';
 import { defaultShouldForwardProp } from '@/lib/styled_components_utils';
 
-const getBorderColor = ({ error = undefined, success = undefined }) => {
+const getBorderColor = ({ error = undefined, success = undefined }: { error?: unknown; success?: unknown }) => {
   if (error) {
     return themeGet('colors.red.500');
   }
@@ -45,6 +45,8 @@ export type StyledInputProps = BackgroundProps &
     overflow?: 'auto' | 'hidden' | 'scroll';
     /** if true, hide spinners for number inputs */
     hideSpinners?: boolean;
+    /** Handled by the styled-components compiler transform */
+    css?: string | object;
   };
 
 /**

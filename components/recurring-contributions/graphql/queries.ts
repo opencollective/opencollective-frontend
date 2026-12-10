@@ -1,12 +1,12 @@
 import { gql } from '../../../lib/graphql/helpers';
 
-import { AccountingCategorySelectFieldsFragment } from '@/components/AccountingCategorySelect';
+import { accountingCategorySelectFieldsFragment } from '@/components/AccountingCategorySelect';
 
-import { accountHoverCardFields } from '../../AccountHoverCard';
+import { accountHoverCardFieldsFragment } from '../../AccountHoverCard';
 import { accountNavbarFieldsFragment } from '../../collective-navbar/fragments';
 
-export const paymentMethodFragment = gql`
-  fragment UpdatePaymentMethodFragment on PaymentMethod {
+export const updatePaymentMethodFragment = gql`
+  fragment UpdatePaymentMethod on PaymentMethod {
     id
     name
     data
@@ -24,13 +24,14 @@ export const paymentMethodFragment = gql`
   }
 `;
 
-export const managedOrderFragment = gql`
+export const managedOrderFieldsFragment = gql`
   fragment ManagedOrderFields on Order {
     id
     legacyId
+    publicId
     nextChargeDate
     paymentMethod {
-      ...UpdatePaymentMethodFragment
+      ...UpdatePaymentMethod
     }
     manualPaymentProvider {
       id
@@ -59,6 +60,13 @@ export const managedOrderFragment = gql`
       id
       name
     }
+    pendingTierChange {
+      requestedAt
+      tier {
+        id
+        name
+      }
+    }
     tax {
       id
       type
@@ -70,6 +78,7 @@ export const managedOrderFragment = gql`
       canResume
       canMarkAsExpired
       canMarkAsPaid
+      canCancel
       canEdit
       canComment
       canSeePrivateActivities
@@ -86,6 +95,14 @@ export const managedOrderFragment = gql`
         isGuest
       }
       ...AccountHoverCardFields
+      mainProfile {
+        id
+        name
+        slug
+        imageUrl
+        type
+        ...AccountHoverCardFields
+      }
     }
     createdByAccount {
       id
@@ -148,7 +165,9 @@ export const managedOrderFragment = gql`
     platformTipAmount {
       value
       valueInCents
+      currency
     }
+    platformTipEligible
     paymentProcessorFee {
       valueInCents
       currency
@@ -169,10 +188,16 @@ export const managedOrderFragment = gql`
       kind
       code
     }
+    balanceAccountingCategory {
+      id
+      name
+      kind
+      code
+    }
   }
-  ${accountHoverCardFields}
-  ${paymentMethodFragment}
-  ${AccountingCategorySelectFieldsFragment}
+  ${accountHoverCardFieldsFragment}
+  ${updatePaymentMethodFragment}
+  ${accountingCategorySelectFieldsFragment}
 `;
 
 export const manageContributionsQuery = gql`
@@ -210,5 +235,14 @@ export const manageContributionsQuery = gql`
     }
   }
   ${accountNavbarFieldsFragment}
-  ${managedOrderFragment}
+  ${managedOrderFieldsFragment}
+`;
+
+export const cancelRecurringContributionMutation = gql`
+  mutation CancelRecurringContribution($order: OrderReferenceInput!, $reason: String!, $reasonCode: String!) {
+    cancelOrder(order: $order, reason: $reason, reasonCode: $reasonCode) {
+      id
+      status
+    }
+  }
 `;

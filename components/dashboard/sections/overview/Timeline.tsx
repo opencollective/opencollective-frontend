@@ -3,7 +3,8 @@ import { useQuery } from '@apollo/client';
 import { ArrowRight } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
-import type { TimelineQuery } from '../../../../lib/graphql/types/v2/graphql';
+import type { TimelineQuery, TimelineQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
+import { ActivityClassType } from '../../../../lib/graphql/types/v2/graphql';
 import { getDashboardRoute } from '@/lib/url-helpers';
 
 import { InfoTooltipIcon } from '@/components/InfoTooltipIcon';
@@ -21,21 +22,31 @@ import TimelineItem from './TimelineItem';
 
 const PAGE_SIZE = 20;
 
-export function Timeline({ accountSlug, withTitle = false }) {
+type TimelineActivity = NonNullable<NonNullable<NonNullable<TimelineQuery['account']>['feed']>[number]>;
+
+export function Timeline({ accountSlug, withTitle = false }: { accountSlug: string | string[]; withTitle?: boolean }) {
   const { account } = useContext(DashboardContext);
   const [isTimelineBeingGenerated, setIsTimelineBeingGenerated] = React.useState(false);
   const [openExpenseLegacyId, setOpenExpenseLegacyId] = React.useState<number | null>(null);
 
-  const { data, loading, error, fetchMore, refetch } = useQuery(timelineQuery, {
+  const { data, loading, error, fetchMore, refetch } = useQuery<TimelineQuery, TimelineQueryVariables>(timelineQuery, {
     variables: {
-      slug: accountSlug,
+      // The `as` query parameter appears once, so it is a string
+      slug: accountSlug as string,
       limit: PAGE_SIZE,
-      classes: ['EXPENSES', 'VIRTUAL_CARDS', 'CONTRIBUTIONS', 'ACTIVITIES_UPDATES', 'COLLECTIVE'],
+      classes: [
+        ActivityClassType.EXPENSES,
+        ActivityClassType.VIRTUAL_CARDS,
+        ActivityClassType.CONTRIBUTIONS,
+        ActivityClassType.ACTIVITIES_UPDATES,
+        ActivityClassType.COLLECTIVE,
+      ],
     },
 
     notifyOnNetworkStatusChange: true,
   });
-  const activities: TimelineQuery['account']['feed'] = data?.account.feed || [];
+  // The feed has no null entries
+  const activities = (data?.account!.feed || []) as TimelineActivity[];
   const canViewMore = activities.length >= PAGE_SIZE && activities.length % PAGE_SIZE === 0;
 
   React.useEffect(() => {
@@ -48,7 +59,7 @@ export function Timeline({ accountSlug, withTitle = false }) {
   }, [error, data]);
 
   return (
-    <Card className="pb-3">
+    <Card className="pb-3 shadow-none">
       {withTitle && (
         <CardHeader className="relative">
           <CardTitle className="relative text-xl">
@@ -113,7 +124,8 @@ export function Timeline({ accountSlug, withTitle = false }) {
                     variables: { dateTo: activities[activities.length - 1].createdAt },
                     updateQuery: (prevResult, { fetchMoreResult }) => {
                       const account = fetchMoreResult?.account;
-                      account.feed = [...prevResult.account.feed, ...account.feed];
+                      // "View more" is only shown once a feed was loaded, and a successful fetch returns one
+                      account!.feed = [...prevResult.account!.feed!, ...account!.feed!];
                       return { account };
                     },
                   })

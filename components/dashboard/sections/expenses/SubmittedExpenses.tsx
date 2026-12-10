@@ -1,12 +1,12 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
-import { omit } from 'lodash';
+import { omit } from 'lodash-es';
 import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
-import type { Currency } from '@/lib/graphql/types/v2/graphql';
+import type { AccountExpensesQuery, AccountExpensesQueryVariables, Currency } from '@/lib/graphql/types/v2/graphql';
 import { ExpenseType } from '@/lib/graphql/types/v2/graphql';
 
 import ExpensesList from '../../../expenses/ExpensesList';
@@ -20,7 +20,7 @@ import { Pagination } from '../../filters/Pagination';
 import type { DashboardSectionProps } from '../../types';
 
 import type { FilterMeta } from './filters';
-import { ExpenseAccountingCategoryKinds, filters, schema, toVariables } from './filters';
+import { filters, schema, toVariables } from './filters';
 import { accountExpensesQuery } from './queries';
 
 const ROUTE_PARAMS = ['slug', 'section', 'subpath'];
@@ -28,19 +28,26 @@ const ROUTE_PARAMS = ['slug', 'section', 'subpath'];
 const SubmittedExpenses = ({ accountSlug }: DashboardSectionProps) => {
   const router = useRouter();
   const [isExpenseFlowOpen, setIsExpenseFlowOpen] = React.useState(false);
-  const [duplicateExpenseId, setDuplicateExpenseId] = React.useState(null);
+  const [duplicateExpenseId, setDuplicateExpenseId] = React.useState<number | null>(null);
   const { LoggedInUser } = useLoggedInUser();
 
   const omitExpenseTypes = [ExpenseType.GRANT];
 
-  const queryFilter = useQueryFilter<typeof schema, { type: ExpenseType }>({
+  const filterMeta: FilterMeta = {
+    currency: (LoggedInUser?.collective?.currency || 'USD') as Currency,
+    omitExpenseTypes,
+  };
+
+  const queryFilter = useQueryFilter<typeof schema, AccountExpensesQueryVariables, FilterMeta>({
     schema,
     toVariables,
     filters,
+    meta: filterMeta,
   });
   const createdByAccount = accountSlug === LoggedInUser?.collective.slug ? { slug: accountSlug } : null;
   const fromAccount = !createdByAccount ? { slug: accountSlug } : null;
 
+  // The filters schema has defaults for `limit` and `offset`
   const variables = {
     collectiveSlug: accountSlug,
     createdByAccount,
@@ -49,22 +56,18 @@ const SubmittedExpenses = ({ accountSlug }: DashboardSectionProps) => {
     hasAmountInCreatedByAccountCurrency: true, // To generate the `amountInCreatedByAccountCurrency` field below
     fetchGrantHistory: false,
     ...queryFilter.variables,
-  };
+  } as AccountExpensesQueryVariables;
 
   const {
     data,
     loading,
     error,
     refetch: refetchExpenses,
-  } = useQuery(accountExpensesQuery, {
+  } = useQuery<AccountExpensesQuery, AccountExpensesQueryVariables>(accountExpensesQuery, {
     variables,
+    // Revalidate on mount so newly submitted expenses appear without a manual refresh
+    fetchPolicy: 'cache-and-network',
   });
-
-  const filterMeta: FilterMeta = {
-    currency: (LoggedInUser?.collective?.currency || 'USD') as Currency,
-    omitExpenseTypes,
-    accountingCategoryKinds: ExpenseAccountingCategoryKinds,
-  };
 
   const pageRoute = `/dashboard/${accountSlug}/submitted-expenses`;
 
@@ -93,7 +96,7 @@ const SubmittedExpenses = ({ accountSlug }: DashboardSectionProps) => {
 
         {!loading && error ? (
           <MessageBoxGraphqlError error={error} />
-        ) : !loading && !data.expenses?.nodes.length ? (
+        ) : !loading && !data!.expenses?.nodes!.length ? (
           <EmptyResults
             entityType="EXPENSES"
             onResetFilters={() => queryFilter.resetFilters({})}
@@ -102,9 +105,7 @@ const SubmittedExpenses = ({ accountSlug }: DashboardSectionProps) => {
         ) : (
           <React.Fragment>
             <ExpensesList
-              isLoading={loading}
-              collective={data?.account}
-              host={data?.account?.isHost ? data?.account : data?.account?.host}
+              isLoading={loading && !data}
               expenses={data?.expenses?.nodes}
               nbPlaceholders={queryFilter.values.limit}
               isInverted

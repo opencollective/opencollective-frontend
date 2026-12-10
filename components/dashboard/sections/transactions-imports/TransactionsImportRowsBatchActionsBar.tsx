@@ -1,11 +1,13 @@
 import React from 'react';
-import { size } from 'lodash';
+import { size } from 'lodash-es';
 import { PauseCircle, SquareSlashIcon, UndoDot } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
+import type { useTransactionsImportActions } from './lib/actions';
 import { getPossibleActionsForSelectedRows } from './lib/table-selection';
-import { TransactionsImportRowStatus } from '@/lib/graphql/types/v2/graphql';
+import { type TransactionsImportRow, TransactionsImportRowStatus } from '@/lib/graphql/types/v2/graphql';
 
+import type { multiPagesRowSelectionReducer } from '@/components/table/multi-pages-selection';
 import { Button } from '@/components/ui/Button';
 
 export const TransactionsImportRowsBatchActionsBar = ({
@@ -14,6 +16,12 @@ export const TransactionsImportRowsBatchActionsBar = ({
   dispatchSelection,
   setRowsStatus,
   totalCount,
+}: {
+  rows: Pick<TransactionsImportRow, 'id' | 'status'>[];
+  selection: ReturnType<typeof multiPagesRowSelectionReducer>;
+  dispatchSelection: React.Dispatch<Parameters<typeof multiPagesRowSelectionReducer>[1]>;
+  setRowsStatus: ReturnType<typeof useTransactionsImportActions>['setRowsStatus'];
+  totalCount: number | null | undefined;
 }) => {
   const [submittingAction, setSubmittingAction] = React.useState<'ignore' | 'restore' | 'on-hold' | null>(null);
   const nbSelected = size(selection.rows);

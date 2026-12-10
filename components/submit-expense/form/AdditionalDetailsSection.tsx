@@ -1,5 +1,5 @@
 import React from 'react';
-import { pick } from 'lodash';
+import { pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { ExpenseLockableFields } from '@/lib/graphql/types/v2/graphql';
@@ -12,7 +12,7 @@ import { AutocompleteEditTags } from '../../EditTags';
 import ExpenseTypeTag from '../../expenses/ExpenseTypeTag';
 import RichTextEditor from '../../RichTextEditor';
 import { Label } from '../../ui/Label';
-import { Step } from '../SubmitExpenseFlowSteps';
+import { getExpenseStepHeading, Step } from '../SubmitExpenseFlowSteps';
 import { type ExpenseForm } from '../useExpenseForm';
 
 import { ExpensePolicyContainer } from './ExpensePolicyContainer';
@@ -48,7 +48,11 @@ export const AdditionalDetailsSection = memoWithGetFormProps(function Additional
   const collectiveSlug = props.accountSlug;
 
   return (
-    <FormSectionContainer step={Step.ADDITIONAL_DETAILS} inViewChange={props.inViewChange}>
+    <FormSectionContainer
+      id={Step.ADDITIONAL_DETAILS}
+      {...getExpenseStepHeading(Step.ADDITIONAL_DETAILS)}
+      inViewChange={props.inViewChange}
+    >
       <FormField
         disabled={
           props.initialLoading ||
@@ -56,6 +60,7 @@ export const AdditionalDetailsSection = memoWithGetFormProps(function Additional
           props.isSubmitting
         }
         name="title"
+        maxLength={255}
         placeholder={intl.formatMessage({ defaultMessage: 'Mention a brief expense title', id: 'Te2Yc2' })}
         label={<FormattedMessage defaultMessage="Title" id="Title" />}
       />
@@ -139,7 +144,7 @@ export const AdditionalDetailsSection = memoWithGetFormProps(function Additional
                 editorMinHeight={72}
                 onChange={e => props.setFieldValue('privateMessage', e.target.value)}
                 disabled={props.isSubmitting}
-                defaultValue={props.privateMessage}
+                defaultValue={props.privateMessage ?? undefined}
                 fontSize="13px"
                 data-cy="ExpenseNotesEditor"
                 aria-label={intl.formatMessage({ defaultMessage: 'Additional notes', id: 'xqG0ln' })}

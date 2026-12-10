@@ -1,22 +1,22 @@
 import { gql } from '@apollo/client';
 
-const kycVerificationManualProviderDataFields = gql`
+const kycVerificationManualProviderDataFieldsFragment = gql`
   fragment ManualKYCProviderDataFields on ManualKYCProviderData {
     notes
   }
 `;
 
-const kycVerificationProviderDataFields = gql`
+const kycVerificationProviderDataFieldsFragment = gql`
   fragment KYCProviderDataFields on KYCProviderData {
     ... on ManualKYCProviderData {
       ...ManualKYCProviderDataFields
     }
   }
 
-  ${kycVerificationManualProviderDataFields}
+  ${kycVerificationManualProviderDataFieldsFragment}
 `;
 
-const kycVerificationActionsFields = gql`
+const kycVerificationActionsFieldsFragment = gql`
   fragment KYCVerificationActionsFields on KYCVerification {
     id
     permissions {
@@ -25,7 +25,7 @@ const kycVerificationActionsFields = gql`
   }
 `;
 
-export const kycVerificationFields = gql`
+export const kycVerificationFieldsFragment = gql`
   fragment KYCVerificationFields on KYCVerification {
     id
     status
@@ -35,6 +35,7 @@ export const kycVerificationFields = gql`
     revokedAt
     createdByUser {
       id
+      publicId
       name
       legalName
       slug
@@ -44,39 +45,8 @@ export const kycVerificationFields = gql`
       isHost
       isArchived
       isVerified
-      ... on Individual {
-        id
-        isGuest
-      }
-      ... on AccountWithHost {
-        host {
-          id
-          slug
-          type
-          isTrustedHost
-          isFirstPartyHost
-          isVerified
-        }
-        approvedAt
-      }
-
-      ... on Organization {
-        host {
-          id
-          slug
-          type
-          isTrustedHost
-          isFirstPartyHost
-          isVerified
-        }
-      }
-
-      ... on AccountWithParent {
-        parent {
-          id
-          slug
-        }
-      }
+      isGuest
+      hasPublicProfile
     }
     verifiedData {
       legalName
@@ -88,11 +58,11 @@ export const kycVerificationFields = gql`
     ...KYCVerificationActionsFields
   }
 
-  ${kycVerificationProviderDataFields}
-  ${kycVerificationActionsFields}
+  ${kycVerificationProviderDataFieldsFragment}
+  ${kycVerificationActionsFieldsFragment}
 `;
 
-export const kycVerificationCollectionFields = gql`
+export const kycVerificationCollectionFieldsFragment = gql`
   fragment KYCVerificationCollectionFields on KYCVerificationCollection {
     nodes {
       ...KYCVerificationFields
@@ -102,15 +72,15 @@ export const kycVerificationCollectionFields = gql`
     totalCount
   }
 
-  ${kycVerificationFields}
+  ${kycVerificationFieldsFragment}
 `;
 
-export const kycStatusFields = gql`
+export const kycStatusFieldsFragment = gql`
   fragment KYCStatusFields on KYCStatus {
     manual {
       ...KYCVerificationFields
     }
   }
 
-  ${kycVerificationFields}
+  ${kycVerificationFieldsFragment}
 `;

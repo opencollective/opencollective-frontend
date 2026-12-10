@@ -14,6 +14,7 @@ import { LastCommentByFilterLabels } from '../../../../lib/i18n/last-comment-by-
 import i18nPayoutMethodType from '../../../../lib/i18n/payout-method-type';
 import { i18nChargeHasReceipts } from '../../../../lib/i18n/receipts-filter';
 
+import { accountFilter } from '../../filters/AccountFilter';
 import { accountingCategoryFilter } from '../../filters/AccountingCategoryFilter';
 import { amountFilter } from '../../filters/AmountFilter';
 import ComboSelectFilter from '../../filters/ComboSelectFilter';
@@ -54,6 +55,9 @@ export const schema = z.object({
   accountingCategory: accountingCategoryFilter.schema,
   payoutMethodId: z.string().optional(),
   fromAccounts: expensePayeeFilter.schema,
+  approvedByAccount: accountFilter.schema,
+  paidByAccount: accountFilter.schema,
+  rejectedByAccount: accountFilter.schema,
 });
 
 export type FilterValues = z.infer<typeof schema>;
@@ -65,6 +69,8 @@ export type FilterMeta = ExpensePayeeFilterMeta &
   ExpenseStatusFilterMeta & {
     currency?: Currency;
     accountingCategoryKinds?: readonly AccountingCategoryKind[];
+    /** When true, hides filters that are only available in the dashboard (e.g. lastCommentBy). */
+    isPublicExpensesView?: boolean;
   };
 
 // Only needed when either the key or the expected query variables are different
@@ -76,11 +82,14 @@ export const toVariables: FiltersToVariables<
   amount: amountFilter.toVariables,
   payout: value => ({ payoutMethodType: value }),
   tag: expenseTagFilter.toVariables,
-  virtualCard: virtualCardIds => ({ virtualCards: virtualCardIds.map(id => ({ id })) }),
+  virtualCard: virtualCardIds => ({ virtualCards: virtualCardIds!.map(id => ({ id })) }),
   payoutMethodId: id => ({ payoutMethod: { id } }),
   type: expenseTypeFilter.toVariables,
   status: expenseStatusFilter.toVariables,
   fromAccounts: expensePayeeFilter.toVariables,
+  approvedByAccount: accountFilter.toVariables,
+  paidByAccount: accountFilter.toVariables,
+  rejectedByAccount: accountFilter.toVariables,
 };
 
 // The filters config is used to populate the Filters component.
@@ -97,47 +106,60 @@ export const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
     Component: ({ valueRenderer, intl, ...props }) => (
       <ComboSelectFilter
         options={Object.values(PayoutMethodType).map(value => ({
-          label: valueRenderer({ value, intl }),
+          label: valueRenderer!({ value, intl }),
           value,
         }))}
         {...props}
       />
     ),
-    valueRenderer: ({ value, intl }) => i18nPayoutMethodType(intl, value),
+    valueRenderer: ({ value, intl }) => i18nPayoutMethodType(intl!, value!),
   },
   tag: expenseTagFilter.filter,
   chargeHasReceipts: {
     labelMsg: defineMessage({ id: 'expenses.chargeHasReceiptsFilter', defaultMessage: 'Virtual Card Charge Receipts' }),
     Component: ({ valueRenderer, intl, ...props }) => (
       <ComboSelectFilter
-        options={[true, false].map(value => ({ value, label: valueRenderer({ value, intl }) }))}
+        options={[true, false].map(value => ({ value, label: valueRenderer!({ value, intl }) }))}
         {...props}
       />
     ),
-    valueRenderer: ({ value, intl }) => i18nChargeHasReceipts(intl, value),
+    valueRenderer: ({ value, intl }) => i18nChargeHasReceipts(intl!, value),
   },
   lastCommentBy: {
     labelMsg: defineMessage({ id: 'expenses.lastCommentByFilter', defaultMessage: 'Last Comment By' }),
+    hide: ({ meta }) => Boolean(meta?.isPublicExpensesView),
     Component: ({ valueRenderer, intl, ...props }) => {
       const options = React.useMemo(
         () =>
           Object.values(LastCommentBy).map(value => ({
             value,
-            label: valueRenderer({ value, intl }),
+            label: valueRenderer!({ value, intl }),
           })),
         [valueRenderer, intl],
       );
       return <ComboSelectFilter options={options} isMulti {...props} />;
     },
-    valueRenderer: ({ value, intl }) => intl.formatMessage(LastCommentByFilterLabels[value]),
+    valueRenderer: ({ value, intl }) => intl!.formatMessage(LastCommentByFilterLabels[value!]),
   },
   fromAccounts: expensePayeeFilter.filter,
+  approvedByAccount: {
+    ...accountFilter.filter,
+    labelMsg: defineMessage({ defaultMessage: 'Approved by', id: 'ApprovedBy' }),
+  },
+  paidByAccount: {
+    ...accountFilter.filter,
+    labelMsg: defineMessage({ defaultMessage: 'Paid by', id: 'PaidBy' }),
+  },
+  rejectedByAccount: {
+    ...accountFilter.filter,
+    labelMsg: defineMessage({ defaultMessage: 'Rejected by', id: 'RejectedBy' }),
+  },
   virtualCard: {
     labelMsg: defineMessage({ id: 'PayoutMethod.Type.VirtualCard', defaultMessage: 'Virtual Card' }),
-    valueRenderer: ({ value }) => <VirtualCardRenderer id={value} />,
+    valueRenderer: ({ value }) => <VirtualCardRenderer id={value!} />,
   },
   payoutMethodId: {
     labelMsg: defineMessage({ defaultMessage: 'Payout Method', id: 'PayoutMethod' }),
-    valueRenderer: ({ value }) => value.split('-')[0],
+    valueRenderer: ({ value }) => value!.split('-')[0],
   },
 };

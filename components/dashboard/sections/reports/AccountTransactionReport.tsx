@@ -1,13 +1,17 @@
 import React, { Fragment } from 'react';
 import { useQuery } from '@apollo/client';
-import { ChevronDown, FlaskConical, Megaphone } from 'lucide-react';
+import { ChevronDown, FlaskConical } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { boolean } from '../../../../lib/filters/schemas';
+import type {
+  AccountReportsQuery,
+  AccountReportsQueryVariables,
+  TransactionsTableQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 
-import { FEEDBACK_KEY, FeedbackModal } from '../../../FeedbackModal';
 import Loading from '../../../Loading';
 import MessageBox from '../../../MessageBox';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
@@ -21,7 +25,11 @@ import { DashboardContext } from '../../DashboardContext';
 import DashboardHeader from '../../DashboardHeader';
 import ExportTransactionsCSVModal from '../../ExportTransactionsCSVModal';
 import type { DashboardSectionProps } from '../../types';
-import { schema as transactionsSchema, toVariables as transactionsToVariables } from '../transactions/filters';
+import {
+  type FilterMeta as TransactionsFilterMeta,
+  schema as transactionsSchema,
+  toVariables as transactionsToVariables,
+} from '../transactions/filters';
 
 import { buildReport } from './report-builder/build-report';
 import { filterToTransactionsFilterValues } from './helpers';
@@ -41,7 +49,7 @@ enum TestLayout {
 }
 
 const TransactionReport = ({ accountSlug, subpath }: DashboardSectionProps) => {
-  const variables = deserializeReportSlug(subpath[0]);
+  const variables = deserializeReportSlug(subpath![0]);
 
   const { account } = React.useContext(DashboardContext);
   const intl = useIntl();
@@ -55,7 +63,7 @@ const TransactionReport = ({ accountSlug, subpath }: DashboardSectionProps) => {
 
   const [layout, setLayout] = React.useState(TestLayout.AMOUNT);
 
-  const { loading, error, data } = useQuery(reportQuery, {
+  const { loading, error, data } = useQuery<AccountReportsQuery, AccountReportsQueryVariables>(reportQuery, {
     variables: {
       accountSlug,
       ...variables,
@@ -68,7 +76,11 @@ const TransactionReport = ({ accountSlug, subpath }: DashboardSectionProps) => {
   const [displayExportCSVModal, setDisplayExportCSVModal] = React.useState(false);
 
   // Query filter for the export transactions modal and for linking to the host transactions page with filters applied
-  const transactionsQueryFilter = useQueryFilter({
+  const transactionsQueryFilter = useQueryFilter<
+    typeof transactionsSchema,
+    TransactionsTableQueryVariables,
+    TransactionsFilterMeta
+  >({
     schema: transactionsSchema,
     toVariables: transactionsToVariables,
     filters: {},
@@ -88,7 +100,7 @@ const TransactionReport = ({ accountSlug, subpath }: DashboardSectionProps) => {
 
   const showCreditDebit = layout === TestLayout.DEBITCREDIT;
 
-  const report = buildReport(data?.account?.transactionReports?.nodes[0], {
+  const report = buildReport(data?.account?.transactionReports?.nodes![0], {
     filter: {},
     showCreditDebit,
     useComputationalLayout: queryFilter.values.computational,
@@ -101,7 +113,7 @@ const TransactionReport = ({ accountSlug, subpath }: DashboardSectionProps) => {
       </MessageBox>
     );
   }
-  const navigateToReport = reportSlug => {
+  const navigateToReport = (reportSlug: string) => {
     // Updating the URL without changing any filters (e.g. isHost that controls selected tab)
     queryFilter.setFilters({}, `/dashboard/${accountSlug}/reports/transactions/${reportSlug}`);
   };
@@ -112,7 +124,7 @@ const TransactionReport = ({ accountSlug, subpath }: DashboardSectionProps) => {
           title={<FormattedMessage id="TransactionReports" defaultMessage="Transaction Reports" />}
           titleRoute={`/dashboard/${accountSlug}/reports/transactions`}
           subpathTitle={
-            <ReportPeriodSelector value={subpath[0]} onChange={navigateToReport} meta={queryFilter.meta} intl={intl} />
+            <ReportPeriodSelector value={subpath![0]} onChange={navigateToReport} meta={queryFilter.meta} intl={intl} />
           }
           actions={
             <div className="flex items-center gap-2">
@@ -166,9 +178,13 @@ const TransactionReport = ({ accountSlug, subpath }: DashboardSectionProps) => {
 
 export default TransactionReport;
 
-const PreviewFeatureConfigButton = ({ layout, setLayout }) => {
-  const [feedbackModalOpen, setFeedbackModalOpen] = React.useState(false);
-
+const PreviewFeatureConfigButton = ({
+  layout,
+  setLayout,
+}: {
+  layout: TestLayout;
+  setLayout: (layout: TestLayout) => void;
+}) => {
   React.useEffect(() => {
     const localStorageLayout = localStorage.getItem('host-reports-layout');
     if (localStorageLayout) {
@@ -212,18 +228,9 @@ const PreviewFeatureConfigButton = ({ layout, setLayout }) => {
                 <Label htmlFor={TestLayout.DEBITCREDIT}>Debit/credit columns</Label>
               </div>
             </RadioGroup>
-            <Button variant="outline" className="gap-2" onClick={() => setFeedbackModalOpen(true)}>
-              <Megaphone size={16} /> <FormattedMessage defaultMessage="Give feedback" id="GiveFeedback" />
-            </Button>
           </div>
         </PopoverContent>
       </Popover>
-      <FeedbackModal
-        title={<FormattedMessage defaultMessage="Give feedback on the new Transactions Report" id="9XNEey" />}
-        feedbackKey={FEEDBACK_KEY.ACCOUNT_REPORTS}
-        open={feedbackModalOpen}
-        setOpen={setFeedbackModalOpen}
-      />
     </React.Fragment>
   );
 };

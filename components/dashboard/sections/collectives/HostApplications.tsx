@@ -1,19 +1,28 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
-import { omit } from 'lodash';
+import { omit } from 'lodash-es';
 import { useRouter } from 'next/router';
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables, Views } from '../../../../lib/filters/filter-types';
 import { isMulti, limit, offset } from '../../../../lib/filters/schemas';
-import type { HostApplicationsQuery, HostApplicationsQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  HostApplicationFieldsFragment,
+  HostApplicationsMetadataQuery,
+  HostApplicationsMetadataQueryVariables,
+  HostApplicationsQuery,
+  HostApplicationsQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { HostApplicationStatus, LastCommentBy } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import i18nHostApplicationStatus from '../../../../lib/i18n/host-application-status';
 import { LastCommentByFilterLabels } from '../../../../lib/i18n/last-comment-by-filter';
 import { sortSelectOptions } from '../../../../lib/utils';
 
+import NotFound from '@/components/NotFound';
+
+import FeatureNotSupported from '../../../FeatureNotSupported';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import DashboardHeader from '../../DashboardHeader';
 import { EmptyResults } from '../../EmptyResults';
@@ -60,7 +69,8 @@ const filters: FilterComponentConfigs<z.infer<typeof schema>> = {
         {...props}
       />
     ),
-    valueRenderer: ({ value, intl }) => i18nHostApplicationStatus(intl, value),
+    // All renderers pass `intl` and a selected value
+    valueRenderer: ({ value, intl }) => i18nHostApplicationStatus(intl!, value!),
   },
   lastCommentBy: {
     labelMsg: defineMessage({ id: 'expenses.lastCommentByFilter', defaultMessage: 'Last Comment By' }),
@@ -69,20 +79,24 @@ const filters: FilterComponentConfigs<z.infer<typeof schema>> = {
         () =>
           Object.values(HostApplicationLastCommentBy).map(value => ({
             value,
-            label: valueRenderer({ value, intl }),
+            // `valueRenderer` is the one of this filter, defined below
+            label: valueRenderer!({ value, intl }),
           })),
         [valueRenderer, intl],
       );
       return <ComboSelectFilter options={options} isMulti {...props} />;
     },
-    valueRenderer: ({ value, intl }) => intl.formatMessage(LastCommentByFilterLabels[value]),
+    valueRenderer: ({ value, intl }) => intl!.formatMessage(LastCommentByFilterLabels[value!]),
   },
 };
 
 const HostApplications = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
   const router = useRouter();
   const intl = useIntl();
-  const { data: metadata, refetch: refetchMetadata } = useQuery(hostApplicationsMetadataQuery, {
+  const { data: metadata, refetch: refetchMetadata } = useQuery<
+    HostApplicationsMetadataQuery,
+    HostApplicationsMetadataQueryVariables
+  >(hostApplicationsMetadataQuery, {
     variables: { hostSlug },
     fetchPolicy: 'network-only',
   });
@@ -94,7 +108,8 @@ const HostApplications = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
       filter: {
         lastCommentBy: [HostApplicationLastCommentBy.COLLECTIVE_ADMIN],
       },
-      count: metadata?.host?.unreplied?.totalCount,
+      // The API always returns `totalCount`, it is only `undefined` while loading
+      count: metadata?.host?.unreplied?.totalCount as number | undefined,
     },
     {
       id: 'pending',
@@ -102,19 +117,19 @@ const HostApplications = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
       filter: {
         status: HostApplicationStatus.PENDING,
       },
-      count: metadata?.host?.pending?.totalCount,
+      count: metadata?.host?.pending?.totalCount as number | undefined,
     },
     {
       id: 'approved',
       label: intl.formatMessage({ defaultMessage: 'Approved', id: '6XFO/C' }),
       filter: { status: HostApplicationStatus.APPROVED },
-      count: metadata?.host?.approved?.totalCount,
+      count: metadata?.host?.approved?.totalCount as number | undefined,
     },
     {
       id: 'rejected',
       label: intl.formatMessage({ defaultMessage: 'Rejected', id: '5qaD7s' }),
       filter: { status: HostApplicationStatus.REJECTED },
-      count: metadata?.host?.rejected?.totalCount,
+      count: metadata?.host?.rejected?.totalCount as number | undefined,
     },
   ];
   const queryFilter = useQueryFilter<typeof schema, HostApplicationsQueryVariables>({
@@ -127,7 +142,7 @@ const HostApplications = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
   const { data, error, loading } = useQuery<HostApplicationsQuery, HostApplicationsQueryVariables>(
     hostApplicationsQuery,
     {
-      variables: { hostSlug, ...omit(queryFilter.variables, 'hostApplicationId') },
+      variables: { hostSlug, includeFiscalHostNote: true, ...omit(queryFilter.variables, 'hostApplicationId') },
       fetchPolicy: 'cache-and-network',
 
       onCompleted() {
@@ -143,11 +158,25 @@ const HostApplications = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
 
   const hostApplications = data?.host?.hostApplications;
   const drawerApplicationId = accountId
-    ? hostApplications?.nodes?.find(a => a.account.legacyId === accountId)?.id
+    ? // Collection nodes are database rows, never `null`
+      hostApplications?.nodes?.find(a => a!.account.legacyId === accountId)?.id
     : queryFilter.values.hostApplicationId;
 
   const currentViewCount = views.find(v => v.id === queryFilter.activeViewId)?.count;
-  const nbPlaceholders = currentViewCount < queryFilter.values.limit ? currentViewCount : queryFilter.values.limit;
+  // Comparing an `undefined` count is `false`, which falls back to the page size
+  const nbPlaceholders =
+    (currentViewCount as number) < queryFilter.values.limit ? currentViewCount : queryFilter.values.limit;
+
+  if (!loading) {
+    if (!data?.host) {
+      return <NotFound />;
+    } else if (
+      data?.host?.features?.RECEIVE_HOST_APPLICATIONS === 'UNSUPPORTED' ||
+      metadata?.host?.features?.RECEIVE_HOST_APPLICATIONS === 'UNSUPPORTED'
+    ) {
+      return <FeatureNotSupported />;
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -157,7 +186,7 @@ const HostApplications = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
 
       {error ? (
         <MessageBoxGraphqlError error={error} mb={2} />
-      ) : !loading && !hostApplications?.nodes.length ? (
+      ) : !loading && !hostApplications?.nodes!.length ? (
         <EmptyResults
           hasFilters={queryFilter.hasFilters}
           entityType="HOST_APPLICATIONS"
@@ -166,12 +195,14 @@ const HostApplications = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
       ) : (
         <React.Fragment>
           <HostApplicationsTable
-            hostApplications={hostApplications?.nodes}
+            // Nodes are database rows, and only `undefined` while the table shows placeholders
+            hostApplications={hostApplications?.nodes as HostApplicationFieldsFragment[]}
             nbPlaceholders={nbPlaceholders}
             loading={loading}
-            openApplication={application => queryFilter.setFilter('hostApplicationId', application.id, false)}
+            openApplication={application => queryFilter.setFilter('hostApplicationId', application.publicId, false)}
           />
-          <Pagination queryFilter={queryFilter} total={hostApplications?.totalCount} />
+          {/* `Pagination` handles an `undefined` total while loading */}
+          <Pagination queryFilter={queryFilter} total={hostApplications?.totalCount as number} />
         </React.Fragment>
       )}
 
@@ -181,6 +212,7 @@ const HostApplications = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
           queryFilter.setFilter('hostApplicationId', undefined, false);
         }}
         applicationId={drawerApplicationId}
+        hostSlug={hostSlug}
       />
     </div>
   );

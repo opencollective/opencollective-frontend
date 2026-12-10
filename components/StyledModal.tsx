@@ -1,10 +1,10 @@
 // @deprecated, use `components/ui/Dialog` instead
 import React from 'react';
 import { clsx } from 'clsx';
-import { isNil, omitBy } from 'lodash';
+import { isNil, omitBy } from 'lodash-es';
 import { X } from 'lucide-react';
 import { useIntl } from 'react-intl';
-import styled, { css } from 'styled-components';
+import { css, styled } from 'styled-components';
 import type { LayoutProps, SpaceProps } from 'styled-system';
 import { margin } from 'styled-system';
 
@@ -92,7 +92,7 @@ export const CollectiveModalHeader = ({
     <div className="flex items-center gap-2 text-xl font-bold">
       {preText}
       <Avatar collective={collective} radius={32} />
-      <p>{customText || collective.name}</p>
+      <p>{customText || collective!.name}</p>
     </div>
   </ModalHeader>
 );

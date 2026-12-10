@@ -1,6 +1,6 @@
 import React from 'react';
 import { gql, useMutation, useQuery } from '@apollo/client';
-import { pick } from 'lodash';
+import { pick } from 'lodash-es';
 import { PlusIcon } from 'lucide-react';
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
@@ -10,16 +10,20 @@ import type {
   AccountingCategory,
   AdminAccountingCategoriesQuery,
   AdminAccountingCategoriesQueryVariables,
+  EditAccountingCategoriesMutation,
+  EditAccountingCategoriesMutationVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { AccountingCategoryKind } from '../../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
-import { FEATURES, requiresUpgrade } from '@/lib/allowed-features';
+import { PREVIEW_FEATURE_KEYS } from '../../../../lib/preview-features';
+import { FEATURES, isFeatureEnabled, requiresUpgrade } from '@/lib/allowed-features';
 
-import { AccountingCategorySelectFieldsFragment } from '@/components/AccountingCategorySelect.tsx';
+import { AccountingCategorizationRulesDashboard } from '@/components/accounting/dashboard/categorization/AccountingCategorizationRulesDashboard.tsx';
+import { accountingCategorySelectFieldsFragment } from '@/components/AccountingCategorySelect.tsx';
+import Tabs from '@/components/Tabs';
 
 import ConfirmationModal, { CONFIRMATION_MODAL_TERMINATE } from '../../../ConfirmationModal';
-import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { UpgradePlanCTA } from '../../../platform-subscriptions/UpgradePlanCTA.tsx';
 import { Button } from '../../../ui/Button';
 import { useToast } from '../../../ui/useToast';
@@ -33,8 +37,14 @@ import type { DashboardSectionProps } from '../../types';
 
 import { AccountingCategoriesTable } from './AccountingCategoriesTable';
 import type { EditableAccountingCategoryFields } from './AccountingCategoryForm';
-import { AccountingCategoryKindI18n } from './AccountingCategoryForm';
+import {
+  AccountingCategoryKindI18n,
+  AccountingCategoryType,
+  AccountingCategoryTypeI18n,
+  getAccountingCategoryType,
+} from './AccountingCategoryForm';
 import { CreateAccountingCategoryModal } from './CreateAccountingCategoryModal';
+import { PaymentAccountsTable } from './PaymentAccountsTable';
 
 const accountingCategoriesQuery = gql`
   query AdminAccountingCategories($hostSlug: String!) {
@@ -50,7 +60,7 @@ const accountingCategoriesQuery = gql`
       }
     }
   }
-  ${AccountingCategorySelectFieldsFragment}
+  ${accountingCategorySelectFieldsFragment}
 `;
 
 // TODO adapt for host types other than organization
@@ -72,10 +82,18 @@ const editAccountingCategoryMutation = gql`
       }
     }
   }
-  ${AccountingCategorySelectFieldsFragment}
+  ${accountingCategorySelectFieldsFragment}
 `;
 
-function categoryToEditableFields(category: AccountingCategory) {
+type CategoryNode = NonNullable<
+  NonNullable<NonNullable<AdminAccountingCategoriesQuery['host']>['accountingCategories']>['nodes']
+>[number];
+
+type DeletableCategory = Pick<AccountingCategory, 'id' | 'name' | 'friendlyName'>;
+
+function categoryToEditableFields(
+  category: Partial<Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>>,
+) {
   const editableFields = [
     'kind',
     'code',
@@ -97,6 +115,16 @@ const orderByCodeFilter = buildOrderByFilter(
     'NAME,DESC': defineMessage({ defaultMessage: 'Name descending', id: 'mKpwVr' }),
     'NAME,ASC': defineMessage({ defaultMessage: 'Name ascending', id: 'M5aWJU' }),
   },
+);
+
+const typeFilter = buildComboSelectFilter(
+  z
+    .array(
+      z.enum([AccountingCategoryType.BALANCE, AccountingCategoryType.CLEARING, AccountingCategoryType.PROFIT_AND_LOSS]),
+    )
+    .optional(),
+  defineMessage({ defaultMessage: 'Type', id: 'Type' }),
+  AccountingCategoryTypeI18n,
 );
 
 const kindFilter = buildComboSelectFilter(
@@ -125,11 +153,14 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
   const { account } = React.useContext(DashboardContext);
   const isUpgradeRequired = requiresUpgrade(account, FEATURES.CHART_OF_ACCOUNTS);
   const { LoggedInUser } = useLoggedInUser();
+  const hasBalanceCategoriesPreview = Boolean(
+    LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.BALANCE_ACCOUNTING_CATEGORIES),
+  );
   const intl = useIntl();
   const { toast } = useToast();
 
   const [isCreateCategoryModalOpen, setIsCreateCategoryModalOpen] = React.useState(false);
-  const [deleteCategoryConfirmation, setDeleteCategoryConfirmation] = React.useState(null);
+  const [deleteCategoryConfirmation, setDeleteCategoryConfirmation] = React.useState<DeletableCategory | null>(null);
 
   const hasHosting = account.hasHosting;
 
@@ -139,6 +170,7 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
         z.object({
           searchTerm: searchFilter.schema,
           orderBy: orderByCodeFilter.schema,
+          ...(hasBalanceCategoriesPreview ? { type: typeFilter.schema } : {}),
           kind: kindFilter.schema,
           ...(hasHosting ? { hostOnly: hostOnlyFilter.schema } : {}),
         }),
@@ -147,12 +179,14 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
     filters: {
       searchTerm: searchFilter.filter,
       orderBy: orderByCodeFilter.filter,
+      ...(hasBalanceCategoriesPreview ? { type: typeFilter.filter } : {}),
       kind: kindFilter.filter,
       ...(hasHosting ? { hostOnly: hostOnlyFilter.filter } : {}),
     },
     toVariables: {
       searchTerm: searchFilter.toVariables,
       orderBy: orderByCodeFilter.toVariables,
+      ...(hasBalanceCategoriesPreview ? { type: typeFilter.toVariables } : {}),
       kind: kindFilter.toVariables,
       ...(hasHosting ? { hostOnly: v => v === 'yes' } : {}),
     },
@@ -172,17 +206,28 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
     [query.data?.host?.accountingCategories?.nodes],
   );
 
-  const filterFn: (c: (typeof categories)[number]) => boolean = React.useMemo(() => {
-    if (!queryFilter.values.searchTerm && !queryFilter.values.kind && !queryFilter.values.hostOnly) {
+  const filterFn: ((c: (typeof categories)[number]) => boolean) | null = React.useMemo(() => {
+    if (
+      !queryFilter.values.searchTerm &&
+      !queryFilter.values.type &&
+      !queryFilter.values.kind &&
+      !queryFilter.values.hostOnly
+    ) {
       return null;
     }
 
     const termRegExp = queryFilter.values.searchTerm && new RegExp(queryFilter.values.searchTerm, 'i');
     return c => {
       return (
-        (!termRegExp || termRegExp.test(c.code) || termRegExp.test(c.name) || termRegExp.test(c.friendlyName)) &&
-        (!queryFilter.values.kind || queryFilter.values.kind.includes(c.kind)) &&
-        (!queryFilter.values.hostOnly || (queryFilter.values.hostOnly === 'yes') === c.hostOnly)
+        // `test` accepts a missing friendly name, which it reads as the string "null"
+        (!termRegExp || termRegExp.test(c!.code) || termRegExp.test(c!.name) || termRegExp.test(c!.friendlyName!)) &&
+        // The conditional schema loses the type of this value
+        (!queryFilter.values.type ||
+          (queryFilter.values.type as ReturnType<typeof getAccountingCategoryType>[]).includes(
+            getAccountingCategoryType(c!.kind),
+          )) &&
+        (!queryFilter.values.kind || (queryFilter.values.kind as AccountingCategoryKind[]).includes(c!.kind!)) &&
+        (!queryFilter.values.hostOnly || (queryFilter.values.hostOnly === 'yes') === c!.hostOnly)
       );
     };
   }, [queryFilter.values]);
@@ -190,14 +235,15 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
   const sortFn: (a: (typeof categories)[number], b: (typeof categories)[number]) => number = React.useMemo(() => {
     return (a, b) => {
       if (queryFilter.values.orderBy === 'CODE,ASC') {
-        return a.code.localeCompare(b.code);
+        return a!.code.localeCompare(b!.code);
       } else if (queryFilter.values.orderBy === 'CODE,DESC') {
-        return b.code.localeCompare(a.code);
+        return b!.code.localeCompare(a!.code);
       } else if (queryFilter.values.orderBy === 'NAME,ASC') {
-        return a.name.localeCompare(b.name);
+        return a!.name.localeCompare(b!.name);
       } else if (queryFilter.values.orderBy === 'NAME,DESC') {
-        return b.name.localeCompare(a.name);
+        return b!.name.localeCompare(a!.name);
       }
+      return 0;
     };
   }, [queryFilter.values.orderBy]);
 
@@ -215,17 +261,29 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
 
   const isAdmin = Boolean(LoggedInUser?.isAdminOfCollective(query.data?.host)); // Accountants can't edit accounting categories
 
-  const [editAccountingCategories] = useMutation(editAccountingCategoryMutation, {
+  const [editAccountingCategories] = useMutation<
+    EditAccountingCategoriesMutation,
+    EditAccountingCategoriesMutationVariables
+  >(editAccountingCategoryMutation, {
     variables: {
-      hostSlug: accountSlug,
-    },
+      hostSlug: accountSlug!,
+    } as EditAccountingCategoriesMutationVariables, // `categories` are passed on each call
   });
 
   const updateCategories = React.useCallback(
-    async (newCategories, onSuccess = null) => {
+    async (
+      newCategories: Array<Parameters<typeof categoryToEditableFields>[0] | CategoryNode>,
+      onSuccess: (() => void) | null = null,
+    ) => {
       try {
-        const cleanCategories = newCategories.map(categoryToEditableFields);
-        await editAccountingCategories({ variables: { categories: cleanCategories } });
+        // The API returns no `null` categories, and the form requires the fields of the input
+        const cleanCategories = newCategories.map(
+          categoryToEditableFields,
+        ) as EditAccountingCategoriesMutationVariables['categories'];
+        // `hostSlug` comes from the hook options
+        await editAccountingCategories({
+          variables: { categories: cleanCategories } as EditAccountingCategoriesMutationVariables,
+        });
         toast({ variant: 'success', message: intl.formatMessage({ id: 'saved', defaultMessage: 'Saved' }) });
         onSuccess?.();
       } catch (e) {
@@ -236,13 +294,13 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
     [intl, toast, editAccountingCategories],
   );
 
-  const onDelete = React.useCallback(async toDelete => {
+  const onDelete = React.useCallback(async (toDelete: DeletableCategory) => {
     setDeleteCategoryConfirmation(toDelete);
   }, []);
 
   const onConfirmDelete = React.useCallback(async () => {
     return await updateCategories(
-      categories.filter(c => c.id !== deleteCategoryConfirmation.id),
+      categories.filter(c => c!.id !== deleteCategoryConfirmation!.id), // Only confirmed from the modal
       () => {
         setDeleteCategoryConfirmation(null);
       },
@@ -251,7 +309,7 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
 
   const onEdit = React.useCallback(
     async (edited: Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>) => {
-      await updateCategories([...categories.filter(c => c.id !== edited.id), edited]);
+      await updateCategories([...categories.filter(c => c!.id !== edited.id), edited]);
     },
     [updateCategories, categories],
   );
@@ -262,6 +320,40 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
     },
     [updateCategories, categories],
   );
+
+  const isContributionCategorizationRulesEnabled = isFeatureEnabled(account, FEATURES.ACCOUNTING_CATEGORIZATION_RULES);
+
+  const tabs = React.useMemo(
+    () => [
+      {
+        id: 'categories',
+        label: intl.formatMessage({ defaultMessage: 'Chart of Accounts', id: 'IzFWHI' }),
+      },
+      ...(hasBalanceCategoriesPreview
+        ? [
+            {
+              id: 'payment-accounts',
+              label: intl.formatMessage({ defaultMessage: 'Payment device assignments', id: 'vUvS/g' }),
+            },
+          ]
+        : []),
+      ...(isContributionCategorizationRulesEnabled
+        ? [
+            {
+              id: 'rules',
+              label: intl.formatMessage({ defaultMessage: 'Contribution Categorization Rules', id: 'gTCN6X' }),
+            },
+          ]
+        : []),
+    ],
+    [intl, isContributionCategorizationRulesEnabled, hasBalanceCategoriesPreview],
+  );
+
+  const [selectedTab, setSelectedTab] = React.useState('categories');
+
+  const handleTabChange = React.useCallback((tab: string) => {
+    setSelectedTab(tab);
+  }, []);
 
   return (
     <React.Fragment>
@@ -294,20 +386,32 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
           <UpgradePlanCTA featureKey="CHART_OF_ACCOUNTS" className="mt-4" />
         ) : (
           <React.Fragment>
-            <Filterbar {...queryFilter} />
+            {tabs.length > 1 && <Tabs tabs={tabs} selectedId={selectedTab as string} onChange={handleTabChange} />}
 
-            {query.error && <MessageBoxGraphqlError error={query.error} />}
+            {selectedTab === 'categories' && (
+              <React.Fragment>
+                <Filterbar {...queryFilter} hideSeparator={tabs.length > 1} />
 
-            <AccountingCategoriesTable
-              hostSlug={accountSlug}
-              accountingCategories={filteredCategories}
-              isAdmin={isAdmin}
-              loading={query.loading}
-              isFiltered={!!queryFilter.values.searchTerm}
-              onDelete={onDelete}
-              onEdit={onEdit}
-              hasHosting={hasHosting}
-            />
+                <AccountingCategoriesTable
+                  hostSlug={accountSlug}
+                  accountingCategories={filteredCategories}
+                  isAdmin={isAdmin}
+                  loading={query.loading}
+                  isFiltered={!!queryFilter.values.searchTerm}
+                  onDelete={onDelete}
+                  onEdit={onEdit}
+                  hasHosting={hasHosting}
+                />
+              </React.Fragment>
+            )}
+            {selectedTab === 'payment-accounts' && hasBalanceCategoriesPreview && (
+              <PaymentAccountsTable hostSlug={accountSlug} isAdmin={isAdmin} />
+            )}
+            {selectedTab === 'rules' && (
+              <React.Fragment>
+                <AccountingCategorizationRulesDashboard />
+              </React.Fragment>
+            )}
           </React.Fragment>
         )}
       </div>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useApolloClient } from '@apollo/client';
-import { isEmpty, startCase } from 'lodash';
+import { isEmpty, startCase } from 'lodash-es';
 
 import type {
   TransactionsImport,
@@ -19,7 +19,7 @@ const prettyPrintRawValues = (rawValue: Record<string, string>) => {
 };
 
 export const AddFundsModalFromImportRow = ({
-  collective,
+  collective = null,
   host,
   transactionsImport,
   row,
@@ -43,7 +43,7 @@ export const AddFundsModalFromImportRow = ({
       transactionsImportRow={row}
       collective={collective}
       initialValues={{
-        amount: row.amount.valueInCents,
+        amount: row.amount.valueInCents!,
         description: row.description,
         processedAt: row.date.split('T')[0],
         memo: `Imported from "${transactionsImport.source} - ${transactionsImport.name}". Row values:\n${prettyPrintRawValues(row.rawValue)}`,
@@ -57,10 +57,12 @@ export const AddFundsModalFromImportRow = ({
         });
 
         // Update transactions import stats
-        client.cache.modify({
+        client.cache.modify<{ stats: TransactionsImportStats }>({
           id: client.cache.identify(transactionsImport),
           fields: {
-            stats: (stats: TransactionsImportStats): TransactionsImportStats => {
+            stats: (value): TransactionsImportStats => {
+              // The stats are embedded in their parent (not normalized), so the cache never stores a reference here
+              const stats = value as TransactionsImportStats;
               return {
                 ...stats,
                 imported: stats.imported + 1,

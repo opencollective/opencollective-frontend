@@ -1,4 +1,4 @@
-import { invert, omit } from 'lodash';
+import { invert, omit } from 'lodash-es';
 
 import { AccountType } from '../graphql/types/v2/graphql';
 
@@ -12,6 +12,7 @@ export const CollectiveType = {
   PROJECT: 'PROJECT',
   FUND: 'FUND',
   VENDOR: 'VENDOR',
+  PLATFORM: 'PLATFORM',
 } as const;
 
 export const HostedCollectiveTypes = omit(CollectiveType, ['USER', 'INDIVIDUAL', 'ORGANIZATION', 'BOT', 'VENDOR']);
@@ -39,7 +40,11 @@ export const defaultImage = {
 } as const;
 
 /** The ID of the open source collective */
-export const OPENSOURCE_COLLECTIVE_ID = ['staging', 'production'].includes(process.env.OC_ENV) ? 11004 : 9805;
+export const OPENSOURCE_COLLECTIVE_ID = (['staging', 'production'] as Array<string | undefined>).includes(
+  process.env.OC_ENV,
+)
+  ? 11004
+  : 9805;
 
 /**
  * Map categories to their main tag.

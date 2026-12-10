@@ -1,9 +1,10 @@
 import React from 'react';
-import { gql, useMutation } from '@apollo/client';
+import { useMutation } from '@apollo/client';
+import type { DragOverEvent, DragStartEvent } from '@dnd-kit/core';
 import { DndContext, DragOverlay } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { debounce, isEmpty, isNil, omit, uniq, without } from 'lodash';
+import { debounce, isEmpty, isNil, omit, uniq, without } from 'lodash-es';
 import { Eraser } from 'lucide-react';
 import type { MouseEventHandler } from 'react';
 import { FormattedDate, FormattedMessage } from 'react-intl';
@@ -27,23 +28,26 @@ import {
 import type {
   Account,
   AccountReferenceInput,
+  EditAccountSettingMutation,
+  EditAccountSettingMutationVariables,
   ExpenseReferenceInput,
   HostReportsQueryVariables,
   OrderReferenceInput,
   TransactionsPageQueryVariables,
   TransactionsTableQueryVariables,
 } from '../../lib/graphql/types/v2/graphql';
-import { AccountType, ExportRequestType } from '../../lib/graphql/types/v2/graphql';
+import { ExportRequestType } from '../../lib/graphql/types/v2/graphql';
 import { useAsyncCall } from '../../lib/hooks/useAsyncCall';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import type { useQueryFilterReturnType } from '../../lib/hooks/useQueryFilter';
 import { getFromLocalStorage, LOCAL_STORAGE_KEYS } from '../../lib/local-storage';
 import { PREVIEW_FEATURE_KEYS } from '../../lib/preview-features';
 import { cn, parseToBoolean } from '../../lib/utils';
-import { hasAccountMoneyManagement } from '@/lib/collective';
+import { canUseAsyncExports, type ExportRequestAccount } from '@/lib/export-requests';
 import useExportRequest from '@/lib/hooks/useExportRequest';
 
 import ConfirmationModal from '../ConfirmationModal';
+import { editAccountSettingsMutation } from '../edit-collective/mutations';
 import { InfoTooltipIcon } from '../InfoTooltipIcon';
 import Link from '../Link';
 import Spinner from '../Spinner';
@@ -72,9 +76,10 @@ type MakeUrlParams = {
   fields?: string[];
 };
 
-const safeJoinString = (value: string[] | string) => (Array.isArray(value) ? value.join(',') : value);
+const safeJoinString = (value: string | (string | null | undefined)[]) =>
+  Array.isArray(value) ? value.join(',') : value;
 
-const makeUrl = ({
+export const makeUrl = ({
   account,
   isHostReport,
   queryFilter,
@@ -88,10 +93,10 @@ const makeUrl = ({
 
   if (isHostReport) {
     if (queryFilter.variables.account) {
-      url.searchParams.set('account', (queryFilter.variables.account as AccountReferenceInput).slug);
+      url.searchParams.set('account', (queryFilter.variables.account as AccountReferenceInput).slug!);
     }
     if (queryFilter.variables.excludeAccount) {
-      url.searchParams.set('excludeAccount', (queryFilter.variables.excludeAccount as AccountReferenceInput).slug);
+      url.searchParams.set('excludeAccount', (queryFilter.variables.excludeAccount as AccountReferenceInput).slug!);
     }
   }
 
@@ -126,7 +131,22 @@ const makeUrl = ({
 
   const manualPaymentProvider = queryFilter.variables.manualPaymentProvider;
   if (Array.isArray(manualPaymentProvider) && manualPaymentProvider.length > 0) {
-    url.searchParams.set('manualPaymentProvider', manualPaymentProvider.map(p => p.id).join(','));
+    url.searchParams.set('manualPaymentProvider', manualPaymentProvider.map(p => p!.id).join(','));
+  }
+
+  const paymentMethod = queryFilter.variables.paymentMethod;
+  if (Array.isArray(paymentMethod) && paymentMethod.length > 0) {
+    url.searchParams.set('paymentMethod', paymentMethod.map(p => p!.id).join(','));
+  }
+
+  const payoutMethod = queryFilter.variables.payoutMethod;
+  if (payoutMethod?.id) {
+    url.searchParams.set('payoutMethod', payoutMethod.id);
+  }
+
+  const virtualCard = queryFilter.variables.virtualCard;
+  if (Array.isArray(virtualCard) && virtualCard.length > 0) {
+    url.searchParams.set('virtualCard', virtualCard.map(v => v!.id).join(','));
   }
 
   if (queryFilter.variables.type) {
@@ -196,7 +216,7 @@ const makeUrl = ({
   }
 
   if (!isEmpty(fields)) {
-    const selectedFields = fields.join(',').replace('debitAndCreditAmounts', 'debitAmount,creditAmount');
+    const selectedFields = fields!.join(',').replace('debitAndCreditAmounts', 'debitAmount,creditAmount');
     url.searchParams.set('fields', selectedFields);
   }
 
@@ -221,7 +241,8 @@ const FieldTag = ({ id, dragElement, canDrag }: { id: string; dragElement?: bool
   const style = {
     transform: CSS.Translate.toString(transform),
   };
-  const field = FIELDS.find(f => f.id === id) || FieldLabels[id];
+  // The labels fallback is not a field definition: `label` is undefined on it and the id is displayed
+  const field = FIELDS.find(f => f.id === id) || (FieldLabels[id as CSVField] as { label?: React.ReactNode });
 
   return (
     <button
@@ -251,23 +272,35 @@ const DownloadLink = ({ url, disabled, children }: { url: string; disabled?: boo
     </a>
   );
 
-const editAccountSettingsMutation = gql`
-  mutation EditAccountSettings($account: AccountReferenceInput!, $key: AccountSettingsKey!, $value: JSON!) {
-    editAccountSetting(account: $account, key: $key, value: $value) {
-      id
-      settings
-    }
-  }
-`;
-
 type ExportTransactionsCSVModalProps = {
   open?: boolean;
   setOpen?: (open: boolean) => void;
   queryFilter: useQueryFilterReturnType<any, TransactionsPageQueryVariables | HostReportsQueryVariables>;
-  account?: Pick<Account, 'slug' | 'settings' | 'name' | 'type'>;
+  account?: Pick<Account, 'slug' | 'settings' | 'name' | 'type'> & Pick<ExportRequestAccount, 'parent' | 'host'>;
   isHostReport?: boolean;
   trigger?: React.ReactNode;
   canCreatePreset?: boolean;
+};
+
+const BALANCE_CATEGORY_FIELDS: CSVField[] = ['balanceAccountingCategoryCode', 'balanceAccountingCategoryName'];
+
+// Built with a `reduce` over the groups, which loses the type
+const FIELDS_BY_GROUP = GROUP_FIELDS as Record<string, CSVField[]>;
+
+type PresetSet = {
+  fields?: CSVField[];
+  label?: React.ReactNode;
+  flattenTaxesAndPaymentProcessorFees?: boolean;
+  useFieldNames?: boolean;
+};
+
+const PLATFORM_PRESETS_BY_KEY: Record<string, PresetSet> = PLATFORM_PRESETS;
+
+/** An export set saved in the account settings (untyped JSON) */
+type CustomFieldSet = {
+  name: string;
+  fields: CSVField[];
+  flattenTaxesAndPaymentProcessorFees?: boolean;
 };
 
 const ExportTransactionsCSVModal = ({
@@ -280,17 +313,29 @@ const ExportTransactionsCSVModal = ({
   canCreatePreset = true,
 }: ExportTransactionsCSVModalProps) => {
   const { LoggedInUser } = useLoggedInUser();
-  const hasAsyncExportsFeature =
-    account?.type === AccountType.ORGANIZATION &&
-    hasAccountMoneyManagement(account) &&
-    LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.ASYNC_EXPORTS);
+  const hasBalanceCategoriesPreview = Boolean(
+    LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.BALANCE_ACCOUNTING_CATEGORIES),
+  );
+  const isFieldOmitted = React.useCallback(
+    (fieldId: string) =>
+      (isHostReport && HOST_OMITTED_FIELDS.includes(fieldId as CSVField)) ||
+      (!hasBalanceCategoriesPreview && BALANCE_CATEGORY_FIELDS.includes(fieldId as CSVField)),
+    [isHostReport, hasBalanceCategoriesPreview],
+  );
+  // Async exports (Generate Export) for viewers who can create export requests - see `canUseAsyncExports`.
+  // Everyone else keeps the synchronous download: `createExportRequest` is rejected server-side for them anyway.
+  const hasAsyncExportsFeature = React.useMemo(
+    // `canUseAsyncExports` returns false without an account
+    () => canUseAsyncExports(LoggedInUser, account as ExportRequestAccount),
+    [account, LoggedInUser],
+  );
   const [downloadUrl, setDownloadUrl] = React.useState<string | null>('#');
   const [preset, setPreset] = React.useState<FIELD_OPTIONS | string>(FIELD_OPTIONS.DEFAULT);
-  const [fields, setFields] = React.useState([]);
+  const [fields, setFields] = React.useState<CSVField[]>([]);
   const [exportName, setExportName] = React.useState(
     getDefaultExportName({
       accountFromFilter: queryFilter.values?.account,
-      accountName: account?.name,
+      accountName: account?.name as string | undefined, // null is skipped like undefined
       accountSlug: account?.slug,
       loggedInUserCollectiveName: LoggedInUser?.collective?.name,
     }),
@@ -309,7 +354,7 @@ const ExportTransactionsCSVModal = ({
       setExportName(
         getDefaultExportName({
           accountFromFilter: queryFilter.values?.account,
-          accountName: account?.name,
+          accountName: account?.name as string | undefined, // null is skipped like undefined
           accountSlug: account?.slug,
           loggedInUserCollectiveName: LoggedInUser?.collective?.name,
         }),
@@ -379,23 +424,25 @@ const ExportTransactionsCSVModal = ({
   );
 
   const totalAvailableFields = React.useMemo(
-    () => FIELDS.filter(({ id: fieldId }) => !(isHostReport && HOST_OMITTED_FIELDS.includes(fieldId))).length,
-    [isHostReport],
+    () => FIELDS.filter(({ id: fieldId }) => !isFieldOmitted(fieldId)).length,
+    [isFieldOmitted],
   );
   const tabs = React.useMemo(
     () =>
-      Object.keys(GROUP_FIELDS).map(group => ({
+      Object.keys(FIELDS_BY_GROUP).map(group => ({
         id: group,
-        label: GROUPS[group] || group,
-        count: GROUP_FIELDS[group].filter(fieldId => !(isHostReport && HOST_OMITTED_FIELDS.includes(fieldId))).length,
+        label: GROUPS[group as keyof typeof GROUPS] || group,
+        count: FIELDS_BY_GROUP[group].filter(fieldId => !isFieldOmitted(fieldId)).length,
       })),
-    [isHostReport],
+    [isFieldOmitted],
   );
 
-  const [submitEditSettings, { loading: isSavingSet, data: updateSettingsData }] =
-    useMutation(editAccountSettingsMutation);
+  const [submitEditSettings, { loading: isSavingSet, data: updateSettingsData }] = useMutation<
+    EditAccountSettingMutation,
+    EditAccountSettingMutationVariables
+  >(editAccountSettingsMutation);
 
-  const customFields = React.useMemo(
+  const customFields: Record<string, CustomFieldSet> = React.useMemo(
     () =>
       !canCreatePreset
         ? []
@@ -426,14 +473,14 @@ const ExportTransactionsCSVModal = ({
           Authorization: `Bearer ${accessToken}`,
         },
       });
-      const rows = parseInt(response.headers.get('x-exported-rows'), 10);
+      const rows = parseInt(String(response.headers.get('x-exported-rows')), 10);
       return isNaN(rows) ? null : rows;
     }
   });
 
   const presetOptions: Array<{
     value: string;
-    label: string;
+    label: React.ReactNode;
     fields?: Array<CSVField>;
     flattenTaxesAndPaymentProcessorFees?: boolean;
     useFieldNames?: boolean;
@@ -449,19 +496,40 @@ const ExportTransactionsCSVModal = ({
         : []),
       ...Object.keys(canCreatePreset ? FIELD_OPTIONS : omit(FIELD_OPTIONS, [FIELD_OPTIONS.NEW_PRESET])).map(value => ({
         value,
-        label: FieldOptionsLabels[value],
+        label: FieldOptionsLabels[value as keyof typeof FieldOptionsLabels],
       })),
     ];
   }, [customFields, canCreatePreset]);
 
+  /** Handle existing "Tax and PaymentProcessorFee" columns toggle.
+   * When setting it to true, we'll make sure that both columns are present in the selected fields, adding the missing ones if they're not.
+   * When setting it to false, we'll enforce whatever is set in the preset.
+   * */
+  const handleTaxAndPaymentProcessorFeeSwitch = React.useCallback(
+    (checked: boolean) => {
+      setFlattenTaxesAndPaymentProcessorFees(checked);
+      if (checked) {
+        setFields(fields => uniq([...fields, 'paymentProcessorFee', 'taxAmount']));
+      } else if (preset === FIELD_OPTIONS.NEW_PRESET) {
+        setFields(fields => without(fields, 'paymentProcessorFee', 'taxAmount'));
+      } else {
+        const selectedSet = PLATFORM_PRESETS_BY_KEY[preset] || presetOptions.find(option => option.value === preset);
+        setFields(selectedSet?.fields || []);
+      }
+    },
+    [preset, presetOptions, setFlattenTaxesAndPaymentProcessorFees],
+  );
+
   React.useEffect(() => {
-    const selectedSet = PLATFORM_PRESETS[preset] || presetOptions.find(option => option.value === preset);
-    const isCustomPreset = !PLATFORM_PRESETS[preset] && preset in customFields;
+    const selectedSet: PresetSet | undefined =
+      PLATFORM_PRESETS_BY_KEY[preset] || presetOptions.find(option => option.value === preset);
+    const isCustomPreset = !PLATFORM_PRESETS_BY_KEY[preset] && preset in customFields;
     if (selectedSet && selectedSet.fields) {
       setFields(selectedSet.fields);
       setIsEditingPreset(false);
       if (!isNil(selectedSet.label)) {
-        setPresetName(selectedSet.label);
+        // Only custom sets reach this with a label, and theirs is their name
+        setPresetName(selectedSet.label as string);
       } else {
         setPresetName('');
       }
@@ -483,7 +551,7 @@ const ExportTransactionsCSVModal = ({
         setExportName(
           getDefaultExportName({
             accountFromFilter: queryFilter.values?.account,
-            accountName: account?.name,
+            accountName: account?.name as string | undefined, // null is skipped like undefined
             accountSlug: account?.slug,
             loggedInUserCollectiveName: LoggedInUser?.collective?.name,
             presetName: customFields[preset].name,
@@ -493,7 +561,7 @@ const ExportTransactionsCSVModal = ({
         setExportName(
           getDefaultExportName({
             accountFromFilter: queryFilter.values?.account,
-            accountName: account?.name,
+            accountName: account?.name as string | undefined, // null is skipped like undefined
             accountSlug: account?.slug,
             loggedInUserCollectiveName: LoggedInUser?.collective?.name,
           }),
@@ -503,13 +571,21 @@ const ExportTransactionsCSVModal = ({
       setUseFieldNames(true);
       handleTaxAndPaymentProcessorFeeSwitch(false);
     }
-  }, [presetOptions, preset, customFields, queryFilter.values?.account, account, LoggedInUser]);
+  }, [
+    presetOptions,
+    preset,
+    customFields,
+    queryFilter.values?.account,
+    account,
+    LoggedInUser,
+    handleTaxAndPaymentProcessorFeeSwitch,
+  ]);
 
   React.useEffect(() => {
-    if (open && account) {
+    if (open && account && !hasAsyncExportsFeature) {
       fetchRows();
     }
-  }, [queryFilter.values, account, open]);
+  }, [queryFilter.values, account, open, hasAsyncExportsFeature]);
 
   React.useEffect(() => {
     setRestAuthorizationCookie();
@@ -518,48 +594,28 @@ const ExportTransactionsCSVModal = ({
     );
   }, [fields, flattenTaxesAndPaymentProcessorFees, queryFilter, account, isHostReport, setDownloadUrl, useFieldNames]);
 
-  const handleFieldSwitch = React.useCallback(
-    ({ name, checked }) => {
+  const handleFieldSwitch = React.useCallback(({ name, checked }: { name: CSVField; checked: boolean | string }) => {
+    if (checked) {
+      setFields(fields => [...fields, name]);
+    } else {
+      setFields(fields => without(fields, name));
+    }
+  }, []);
+
+  const handleGroupSwitch = React.useCallback(
+    ({ name, checked }: { name: string; checked: boolean | string }) => {
       if (checked) {
-        setFields([...fields, name]);
+        setFields(fields => uniq([...fields, ...FIELDS_BY_GROUP[name].filter(fieldId => !isFieldOmitted(fieldId))]));
       } else {
-        setFields(without(fields, name));
+        setFields(fields => fields.filter(f => !FIELDS_BY_GROUP[name].includes(f)));
       }
     },
-    [fields],
+    [isHostReport],
   );
 
-  /** Handle existing "Tax and PaymentProcessorFee" columns toggle.
-   * When setting it to true, we'll make sure that both columns are present in the selected fields, adding the missing ones if they're not.
-   * When setting it to false, we'll enforce whatever is set in the preset.
-   * */
-  const handleTaxAndPaymentProcessorFeeSwitch = checked => {
-    setFlattenTaxesAndPaymentProcessorFees(checked);
-    if (checked) {
-      setFields(uniq([...fields, 'paymentProcessorFee', 'taxAmount']));
-    } else if (preset === FIELD_OPTIONS.NEW_PRESET) {
-      setFields(without(fields, 'paymentProcessorFee', 'taxAmount'));
-    } else {
-      const selectedSet = PLATFORM_PRESETS[preset] || presetOptions.find(option => option.value === preset);
-      setFields(selectedSet?.fields || []);
-    }
-  };
-
-  const handleGroupSwitch = ({ name, checked }) => {
-    if (checked) {
-      setFields(
-        uniq([
-          ...fields,
-          ...GROUP_FIELDS[name].filter(fieldId => !(isHostReport && HOST_OMITTED_FIELDS.includes(fieldId))),
-        ]),
-      );
-    } else {
-      setFields(fields.filter(f => !GROUP_FIELDS[name].includes(f as any)));
-    }
-  };
-
-  const handleDragStart = event => {
-    setDraggingTag(event.active.id);
+  const handleDragStart = (event: DragStartEvent) => {
+    // The sortable items are the field ids, which are strings
+    setDraggingTag(event.active.id as string);
   };
 
   const handleDragEnd = () => {
@@ -570,7 +626,7 @@ const ExportTransactionsCSVModal = ({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const handleDragOver = React.useCallback(
     debounce(
-      event => {
+      (event: DragOverEvent) => {
         const { active, over } = event;
 
         if (over && active.id !== over.id) {
@@ -621,13 +677,68 @@ const ExportTransactionsCSVModal = ({
     setIsEditingPreset(!isEditingPreset);
   };
 
-  const isAboveRowLimit = exportedRows > 100e3;
-  const expectedTimeInMinutes = Math.round((exportedRows * 1.1) / AVERAGE_TRANSACTIONS_PER_MINUTE);
+  const groupFields = React.useMemo(
+    () =>
+      FIELDS_BY_GROUP[tab]
+        .filter(fieldId => !isFieldOmitted(fieldId))
+        .map(fieldId => {
+          const field = FIELDS.find(f => f.id === fieldId);
+          return (
+            <div key={fieldId} className="mb-2 flex items-center gap-1">
+              <Checkbox
+                id={fieldId}
+                checked={fields.includes(fieldId)}
+                onCheckedChange={checked => handleFieldSwitch({ name: fieldId, checked })}
+              />
+              <label
+                htmlFor={fieldId}
+                className="ml-1 cursor-pointer text-sm leading-none font-normal! peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              >
+                {field?.label || fieldId}
+              </label>
+              {field?.tooltip && <InfoTooltipIcon>{field.tooltip}</InfoTooltipIcon>}
+            </div>
+          );
+        }),
+    [fields, tab, isHostReport, handleFieldSwitch],
+  );
+
+  const canEditFields = React.useMemo(
+    () => preset === FIELD_OPTIONS.NEW_PRESET || isEditingPreset,
+    [preset, isEditingPreset],
+  );
+  const dragAndDropFields = React.useMemo(
+    () =>
+      canEditFields && fields.length > 0 ? (
+        <DndContext
+          onDragStart={handleDragStart}
+          onDragOver={handleDragOver}
+          onDragEnd={handleDragEnd}
+          onDragCancel={handleDragEnd}
+        >
+          <SortableContext items={fields}>
+            {fields.map(field => (
+              <FieldTag key={field} id={field} canDrag />
+            ))}
+          </SortableContext>
+          <DragOverlay>{draggingTag ? <FieldTag id={draggingTag} dragElement /> : null}</DragOverlay>
+        </DndContext>
+      ) : fields.length ? (
+        fields.map(field => <FieldTag key={field} id={field} />)
+      ) : (
+        <p className="self-center text-xs">
+          <FormattedMessage defaultMessage="You have not selected any fields for export." id="EMjZZT" />
+        </p>
+      ),
+    [canEditFields, fields, draggingTag, handleDragOver],
+  );
+
+  const isAboveRowLimit = !hasAsyncExportsFeature && Number(exportedRows) > 100e3;
+  const expectedTimeInMinutes = Math.round((Number(exportedRows) * 1.1) / AVERAGE_TRANSACTIONS_PER_MINUTE);
   const disabled = !account || isAboveRowLimit || isFetchingRows || isSavingSet || isEmpty(fields);
-  const isWholeTabSelected = GROUP_FIELDS[tab]
-    ?.filter(fieldId => !(isHostReport && HOST_OMITTED_FIELDS.includes(fieldId)))
+  const isWholeTabSelected = FIELDS_BY_GROUP[tab]
+    ?.filter(fieldId => !isFieldOmitted(fieldId))
     .every(f => fields.includes(f));
-  const canEditFields = preset === FIELD_OPTIONS.NEW_PRESET || isEditingPreset;
 
   return (
     <React.Fragment>
@@ -746,7 +857,7 @@ const ExportTransactionsCSVModal = ({
                   </div>
                   <div className="flex flex-col gap-3 sm:flex-row">
                     <Button variant="outline" asChild>
-                      <Link href={`/dashboard/${account?.slug}/exports`}>
+                      <Link href={`/dashboard/${account?.slug}/exports`} shallow>
                         <FormattedMessage id="GoToExports" defaultMessage="Go to Exports" />
                       </Link>
                     </Button>
@@ -786,7 +897,8 @@ const ExportTransactionsCSVModal = ({
                       ))}
                     </SelectContent>
                   </Select>
-                  {!FIELD_OPTIONS[preset] && (
+                  {/* Custom preset keys are not in the enum, the lookup is then undefined */}
+                  {!FIELD_OPTIONS[preset as keyof typeof FIELD_OPTIONS] && (
                     <div className="flex gap-4">
                       <Button variant="outline" onClick={handleEditPreset} className="flex-1 whitespace-nowrap">
                         <FormattedMessage id="EditPreset" defaultMessage="Edit Preset" />
@@ -827,7 +939,7 @@ const ExportTransactionsCSVModal = ({
                   <Tabs variant="vertical" tabs={tabs} selectedId={tab} onChange={setTab} />
                   <div className="flex flex-1 flex-col gap-3 rounded-lg border border-solid border-slate-100 px-6 py-4">
                     <div className="flex items-center justify-between">
-                      <div className="font-bold">{GROUPS[tab] || tab}</div>
+                      <div className="font-bold">{GROUPS[tab as keyof typeof GROUPS] || tab}</div>
                       <div className="flex items-center space-x-2">
                         <Checkbox
                           id={tab}
@@ -842,38 +954,11 @@ const ExportTransactionsCSVModal = ({
                         </label>
                       </div>
                     </div>
-                    <div className="gap-2 sm:columns-2">
-                      {React.useMemo(
-                        () =>
-                          GROUP_FIELDS[tab]
-                            .filter(fieldId => !(isHostReport && HOST_OMITTED_FIELDS.includes(fieldId)))
-                            .map(fieldId => {
-                              const field = FIELDS.find(f => f.id === fieldId);
-                              return (
-                                <div key={fieldId} className="mb-2 flex items-center gap-1">
-                                  <Checkbox
-                                    id={fieldId}
-                                    checked={fields.includes(fieldId)}
-                                    onCheckedChange={checked => handleFieldSwitch({ name: fieldId, checked })}
-                                  />
-                                  <label
-                                    htmlFor={fieldId}
-                                    className="ml-1 cursor-pointer text-sm leading-none font-normal! peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                                  >
-                                    {field?.label || fieldId}
-                                  </label>
-                                  {field?.tooltip && <InfoTooltipIcon>{field.tooltip}</InfoTooltipIcon>}
-                                </div>
-                              );
-                            }),
-                        [fields, tab, isHostReport, handleFieldSwitch],
-                      )}
-                    </div>
+                    <div className="gap-2 sm:columns-2">{groupFields}</div>
                   </div>
                 </div>
               </CollapsibleContent>
             </Collapsible>
-
             <div>
               <div className="flex flex-col justify-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
@@ -905,33 +990,7 @@ const ExportTransactionsCSVModal = ({
                 )}
               </div>
 
-              <div className="mt-4 flex flex-wrap gap-2 rounded-lg bg-slate-100 p-2">
-                {React.useMemo(
-                  () =>
-                    canEditFields && fields.length > 0 ? (
-                      <DndContext
-                        onDragStart={handleDragStart}
-                        onDragOver={handleDragOver}
-                        onDragEnd={handleDragEnd}
-                        onDragCancel={handleDragEnd}
-                      >
-                        <SortableContext items={fields}>
-                          {fields.map(field => (
-                            <FieldTag key={field} id={field} canDrag />
-                          ))}
-                        </SortableContext>
-                        <DragOverlay>{draggingTag ? <FieldTag id={draggingTag} dragElement /> : null}</DragOverlay>
-                      </DndContext>
-                    ) : fields.length ? (
-                      fields.map(field => <FieldTag key={field} id={field} />)
-                    ) : (
-                      <p className="self-center text-xs">
-                        <FormattedMessage defaultMessage="You have not selected any fields for export." id="EMjZZT" />
-                      </p>
-                    ),
-                  [canEditFields, fields, draggingTag, handleDragOver],
-                )}
-              </div>
+              <div className="mt-4 flex flex-wrap gap-2 rounded-lg bg-slate-100 p-2">{dragAndDropFields}</div>
             </div>
             <div className="flex flex-col gap-2">
               <h1 className="font-bold">

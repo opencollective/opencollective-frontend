@@ -1,6 +1,6 @@
 import React from 'react';
 import { gql, useQuery } from '@apollo/client';
-import { orderBy, sumBy } from 'lodash';
+import { orderBy, sumBy } from 'lodash-es';
 import { MoreVertical } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
@@ -12,8 +12,6 @@ import {
 } from '../../../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus } from '../../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../../lib/hooks/useQueryFilter';
-import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
-import { PREVIEW_FEATURE_KEYS } from '@/lib/preview-features';
 
 import { ALL_SECTIONS } from '@/components/dashboard/constants';
 
@@ -36,10 +34,10 @@ const schema = z.object({
 });
 
 export function HostExpensesReportView(props: DashboardSectionProps) {
-  const variables = deserializeReportSlug(props.subpath[0]);
+  // The report routes are built from valid period slugs
+  const variables = deserializeReportSlug(props.subpath![0])!;
 
   const intl = useIntl();
-  const { LoggedInUser } = useLoggedInUser();
 
   const query = useQuery<HostExpensesReportQuery, HostExpensesReportQueryVariables>(
     gql`
@@ -83,7 +81,7 @@ export function HostExpensesReportView(props: DashboardSectionProps) {
     filters: {},
   });
 
-  const navigateToReport = reportSlug => {
+  const navigateToReport = (reportSlug: string) => {
     queryFilter.setFilters({}, `/dashboard/${props.accountSlug}/reports/expenses/${reportSlug}`);
   };
 
@@ -113,7 +111,7 @@ export function HostExpensesReportView(props: DashboardSectionProps) {
           titleRoute={`/dashboard/${props.accountSlug}/reports/expenses`}
           subpathTitle={
             <ReportPeriodSelector
-              value={props.subpath[0]}
+              value={props.subpath![0]}
               onChange={navigateToReport}
               meta={{
                 hostCreatedAt: query.data?.host?.createdAt,
@@ -141,21 +139,12 @@ export function HostExpensesReportView(props: DashboardSectionProps) {
                 <table className="border-none">
                   <tbody>
                     {data.map((item, i) => {
-                      const hasSidebarReorg = LoggedInUser.hasPreviewFeatureEnabled(
-                        PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS,
-                      );
                       const url = new URL(
-                        hasSidebarReorg
-                          ? `/dashboard/${props.accountSlug}/${ALL_SECTIONS.HOST_PAYMENT_REQUESTS}`
-                          : item.isHost
-                            ? `/dashboard/${props.accountSlug}/${ALL_SECTIONS.EXPENSES}`
-                            : `/dashboard/${props.accountSlug}/${ALL_SECTIONS.HOST_EXPENSES}`,
+                        `/dashboard/${props.accountSlug}/${ALL_SECTIONS.HOST_PAYMENT_REQUESTS}`,
                         window.location.href,
                       );
 
-                      if (hasSidebarReorg) {
-                        url.searchParams.set('hostContext', item.isHost ? 'INTERNAL' : 'HOSTED');
-                      }
+                      url.searchParams.set('hostContext', item.isHost ? 'INTERNAL' : 'HOSTED');
 
                       url.searchParams.set('accountingCategory', item.accountingCategory?.code || UNCATEGORIZED_VALUE);
                       url.searchParams.set('status', ExpenseStatus.PAID);
@@ -251,7 +240,9 @@ export function HostExpensesReportView(props: DashboardSectionProps) {
 }
 
 type AccountingCategoryLabelProps = {
-  accountingCategory: HostExpensesReportQuery['host']['hostExpensesReport']['nodes'][number]['accountingCategory'];
+  accountingCategory: NonNullable<
+    NonNullable<NonNullable<HostExpensesReportQuery['host']>['hostExpensesReport']>['nodes']
+  >[number]['accountingCategory'];
 };
 
 function AccountingCategoryLabel(props: AccountingCategoryLabelProps) {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { isNil, isString, omit } from 'lodash';
+import { isNil, isString, omit } from 'lodash-es';
 import { CircleAlert, Upload } from 'lucide-react';
 import type { Accept, FileRejection } from 'react-dropzone';
 import { useDropzone } from 'react-dropzone';
@@ -134,7 +134,23 @@ const Dropzone = ({
 }: DropzoneProps) => {
   const { toast } = useToast();
   const intl = useIntl();
-  const imgUploaderParams = { isMulti, mockImageGenerator, onSuccess, onReject, kind, accept, minSize, maxSize };
+  // `onReject` takes error messages, while the image uploader reports failed uploads: pass it the messages
+  const onImageUploadReject = React.useCallback(
+    (failures: { message: string } | { message: string }[]) =>
+      onReject?.(Array.isArray(failures) ? failures.map(failure => failure.message) : failures.message),
+    [onReject],
+  );
+  const imgUploaderParams = {
+    isMulti,
+    mockImageGenerator,
+    // With `collectFilesOnly`, `onSuccess` gets the dropped files and the image uploader is not used
+    onSuccess: collectFilesOnly ? undefined : (onSuccess as Parameters<typeof useImageUploader>[0]['onSuccess']),
+    onReject: onReject && onImageUploadReject,
+    kind,
+    accept,
+    minSize,
+    maxSize,
+  };
   const { uploadFiles, isUploading, uploadProgress } = useImageUploader(imgUploaderParams);
   const { isUploading: isUploadingWithGraphQL, uploadFile: uploadFileWithGraphQL } = useGraphQLFileUploader({
     mockImageGenerator,
@@ -392,7 +408,8 @@ const Dropzone = ({
                       onKeyDown={event => {
                         if (event.key === 'Enter') {
                           event.preventDefault();
-                          dropProps.onClick(null);
+                          // react-dropzone reads the event to check if its propagation was stopped, so a `null` event throws
+                          dropProps.onClick!(null!);
                         }
                       }}
                     >
@@ -418,7 +435,7 @@ const Dropzone = ({
               if (isMulti) {
                 (onSuccess as (files: File[], fileRejections: FileRejection[]) => void)?.([], []);
               } else {
-                (onSuccess as (file: UploadedFile) => void)?.(null);
+                (onSuccess as (file: UploadedFile | null) => void)?.(null);
               }
             }}
             disabled={isLoading}
@@ -440,9 +457,9 @@ type UploadedFile = {
 
 type DropzoneProps = React.HTMLAttributes<HTMLDivElement> & {
   /** Called back with the rejected files */
-  onReject?: (msg: string) => void;
+  onReject?: (msg: string | string[]) => void;
   /** Called when the user drops files */
-  onDrop?: (acceptedFiles, rejectedFiles) => void;
+  onDrop?: (acceptedFiles: File[], rejectedFiles: FileRejection[]) => void;
   /** Name for the input */
   name: string;
   /** Content to show inside the dropzone. Defaults to message "Drag and drop one or..." */

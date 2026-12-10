@@ -1,7 +1,7 @@
 import React from 'react';
-import { forEach, isEmpty, isNil, isUndefined, omit, omitBy, pick } from 'lodash';
+import { forEach, isEmpty, isNil, isUndefined, omit, omitBy, pick } from 'lodash-es';
 import { useRouter } from 'next/router';
-import { useIntl } from 'react-intl';
+import { type IntlShape, useIntl } from 'react-intl';
 import type { z } from 'zod';
 
 import type { NextParsedUrlQuery } from 'next/dist/server/request-meta';
@@ -60,7 +60,7 @@ export function getSSRVariablesFromQuery<S extends z.ZodObject<z.ZodRawShape>, G
     if (toVariables?.[key]) {
       apiVariables = {
         ...apiVariables,
-        ...toVariables[key](value, key, meta, values),
+        ...toVariables[key](value, key, meta!, values),
       };
     } else {
       apiVariables = {
@@ -111,7 +111,7 @@ export default function useQueryFilter<S extends z.ZodObject<z.ZodRawShape>, GQL
   const query = opts.skipRouter ? stateQuery : router.query;
 
   // Default values set by the page, views, or the user (eventually)
-  const defaultFilterValues = React.useMemo(
+  const defaultFilterValues = React.useMemo<Record<string, unknown>>(
     () => opts.defaultFilterValues || opts.views?.[0]?.filter || {},
     [opts.defaultFilterValues, opts.views],
   );
@@ -152,7 +152,7 @@ export default function useQueryFilter<S extends z.ZodObject<z.ZodRawShape>, GQL
       if (opts.toVariables?.[key]) {
         apiVariables = {
           ...apiVariables,
-          ...opts.toVariables[key](value, key, opts.meta, values),
+          ...opts.toVariables[key](value, key, opts.meta!, values),
         };
       } else {
         apiVariables = {
@@ -166,12 +166,12 @@ export default function useQueryFilter<S extends z.ZodObject<z.ZodRawShape>, GQL
   }, [values, opts.toVariables, opts.meta]);
 
   const resetFilters = React.useCallback(
-    (newFilters, newPath?: string) => {
-      const filtersToKeep = pick(values, opts.skipFiltersOnReset);
+    (newFilters: Partial<z.infer<S>>, newPath?: string) => {
+      const filtersToKeep = pick(values, opts.skipFiltersOnReset!); // `pick` returns `{}` without keys
       const result = opts.schema.safeParse({ ...filtersToKeep, ...newFilters });
 
       if (result.success) {
-        const filterValues = result.data;
+        const filterValues: Record<string, unknown> = result.data;
         // Get replacements for default values that should not be part of the URL query
         const queryWithReplacementsForDefaults = Object.keys({ ...defaultFilterValues, ...defaultSchemaValues }).reduce(
           (acc, filterName) => ({
@@ -197,7 +197,7 @@ export default function useQueryFilter<S extends z.ZodObject<z.ZodRawShape>, GQL
               pathname: basePath,
               query,
             },
-            null,
+            null!, // Next.js uses the URL when `as` is `null`
             { scroll: false, shallow: opts.shallow || false },
           );
         }
@@ -211,13 +211,17 @@ export default function useQueryFilter<S extends z.ZodObject<z.ZodRawShape>, GQL
   );
 
   const setFilter = React.useCallback(
-    (filterName, filterValue, resetPagination = true) =>
-      resetFilters({ ...(resetPagination ? omit(values, 'offset') : values), [filterName]: filterValue }),
+    (filterName: keyof z.infer<S>, filterValue: unknown, resetPagination = true) =>
+      resetFilters({
+        ...(resetPagination ? omit(values, 'offset') : values),
+        [filterName]: filterValue,
+      } as Partial<z.infer<S>>),
     [values, resetFilters],
   );
 
   const setFilters = React.useCallback(
-    (newFilters, newPath) => resetFilters({ ...omit(values, 'offset'), ...newFilters }, newPath),
+    (newFilters: Partial<z.infer<S>>, newPath?: string) =>
+      resetFilters({ ...omit(values, 'offset'), ...newFilters } as Partial<z.infer<S>>, newPath),
     [values, resetFilters],
   );
 
@@ -257,7 +261,7 @@ export default function useQueryFilter<S extends z.ZodObject<z.ZodRawShape>, GQL
   };
 }
 
-function addFilterValidationErrorToast(error, intl) {
+function addFilterValidationErrorToast(error: z.ZodError, intl: IntlShape) {
   let errorMessage = '';
 
   forEach(error.errors, error => {

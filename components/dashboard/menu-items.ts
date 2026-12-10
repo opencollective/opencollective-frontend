@@ -1,4 +1,4 @@
-import { isUndefined } from 'lodash';
+import { isUndefined } from 'lodash-es';
 import type { LucideIcon } from 'lucide-react';
 import {
   ArrowRightLeft,
@@ -7,6 +7,7 @@ import {
   BookOpenCheck,
   BookUserIcon,
   Building,
+  Coins,
   CreditCard,
   FileText,
   HandCoins,
@@ -17,6 +18,7 @@ import {
   Receipt,
   Search,
   Settings,
+  Shuffle,
   Signature,
   Store,
   Ticket,
@@ -26,14 +28,17 @@ import {
   UserX,
   Wallet,
 } from 'lucide-react';
+import type { IntlShape } from 'react-intl';
 
 import hasFeature, { FEATURES, isFeatureEnabled, isFeatureSupported } from '../../lib/allowed-features';
 import { hasAccountMoneyManagement, isIndividualAccount, isOrganizationAccount } from '../../lib/collective';
 import { isOneOfTypes, isType } from '../../lib/collective-sections';
 import { CollectiveType } from '../../lib/constants/collectives';
-import { ExpenseType } from '../../lib/graphql/types/v2/graphql';
+import { canUseAsyncExports } from '../../lib/export-requests';
+import { ExpenseType, LegalDocumentType } from '../../lib/graphql/types/v2/graphql';
 import { PREVIEW_FEATURE_KEYS } from '../../lib/preview-features';
 import type { DashboardQuery } from '@/lib/graphql/types/v2/graphql';
+import type LoggedInUser from '@/lib/LoggedInUser';
 
 import { ALL_SECTIONS, ROOT_SECTIONS, SECTION_LABELS } from './constants';
 
@@ -46,7 +51,7 @@ export type PageMenuItem = {
   section: string;
   if?: boolean;
 };
-type GroupMenuItem = {
+export type GroupMenuItem = {
   type: 'group';
   label: string;
   Icon: LucideIcon;
@@ -74,7 +79,7 @@ const ROOT_MENU = [
   },
   {
     type: 'group',
-    label: 'Subscriptions',
+    label: 'Platform Subscriptions',
     Icon: HandCoins,
     subMenu: [
       { label: 'Manage Subscriptions', section: ROOT_SECTIONS.SUBSCRIBERS },
@@ -110,46 +115,75 @@ function shouldIncludeMenuItemWithLegacyFallback(
   featureKey: (typeof FEATURES)[keyof typeof FEATURES],
   fallback: boolean,
 ) {
-  return 'platformSubscription' in account && account.platformSubscription
+  // Callers run once the account is loaded, `in` would throw otherwise
+  return 'platformSubscription' in account! && account.platformSubscription
     ? isFeatureSupported(account, featureKey)
     : fallback;
 }
 
-export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
+const hasUsTaxFormRequirement = (account: DashboardQuery['account']): boolean =>
+  Boolean(hasAccountMoneyManagement(account)) &&
+  Boolean('host' in account! && account.host?.requiredLegalDocuments?.includes(LegalDocumentType.US_TAX_FORM));
+
+/** Whether the Tax Forms menu item is shown for the (host) account of the dashboard (feature supported, even if disabled) */
+const isTaxFormsFeatureSupported = (account: DashboardQuery['account']): boolean =>
+  shouldIncludeMenuItemWithLegacyFallback(account, FEATURES.TAX_FORMS, hasUsTaxFormRequirement(account));
+
+/** Whether the Tax Forms feature is actually enabled (active or available) for the (host) account of the dashboard */
+export const isTaxFormsFeatureEnabled = (account: DashboardQuery['account']): boolean =>
+  'platformSubscription' in account! && account.platformSubscription
+    ? isFeatureEnabled(account, FEATURES.TAX_FORMS)
+    : hasUsTaxFormRequirement(account);
+
+type GetMenuItemsParams = {
+  intl: IntlShape;
+  account: DashboardQuery['account'] | undefined;
+  LoggedInUser: LoggedInUser | null | undefined;
+};
+
+export function getMenuItems(
+  params: GetMenuItemsParams & { account: NonNullable<DashboardQuery['account']> },
+): MenuItem[];
+export function getMenuItems(params: GetMenuItemsParams): MenuItem[] | null;
+export function getMenuItems({ intl, account, LoggedInUser }: GetMenuItemsParams): MenuItem[] | null {
   if (!account) {
     return null;
   }
-  const isRootProfile = account.type === 'ROOT' && LoggedInUser?.isRoot;
+  // The platform admin pseudo-account is not part of the query's types
+  const isRootProfile = (account.type as string) === 'ROOT' && LoggedInUser?.isRoot;
   if (isRootProfile) {
     return ROOT_MENU;
   }
 
   const isIndividual = isIndividualAccount(account);
   const isOrganization = isOrganizationAccount(account);
+  const isFund = account.type === FUND;
   const isEvent = account.type === EVENT;
   const isAccountantOnly = LoggedInUser?.isAccountantOnly(account);
   const isCommunityManagerOnly = LoggedInUser?.isCommunityManagerOnly(account);
   const hasMoneyManagement = hasAccountMoneyManagement(account);
-  const hasHosting = account.hasHosting;
+  const hasHosting = 'hasHosting' in account ? account.hasHosting : undefined;
+  // `FEATURES` values are typed as plain strings, so can't index the generated type
+  const features = account.features as Record<string, string | null | undefined>;
+  const platformSubscription = 'platformSubscription' in account ? account.platformSubscription : undefined;
   const isSimpleIndividual = isIndividual && !hasHosting;
   const isSimpleOrganization = isOrganization && !hasMoneyManagement;
   const isHostedType = isOneOfTypes(account, [COLLECTIVE, FUND, EVENT, PROJECT]);
-
-  const hasPlatformBillingEnabled = Boolean(
-    LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.PLATFORM_BILLING) || account.platformSubscription,
+  const hasIncomingOutgoingReorg = LoggedInUser?.hasPreviewFeatureEnabled(
+    PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_INCOMING_OUTGOING,
   );
 
-  const hasIssuedGrantRequests = account.issuedGrantRequests?.totalCount > 0;
-  const hasReceivedGrantRequests = account.receivedGrantRequests?.totalCount > 0;
+  const hasIssuedGrantRequests = Number(account.issuedGrantRequests?.totalCount) > 0;
+  const hasReceivedGrantRequests = Number(account.receivedGrantRequests?.totalCount) > 0;
   const showReceivedGrantRequests =
     hasReceivedGrantRequests ||
     (!isIndividual && !hasMoneyManagement && Boolean(account.supportedExpenseTypes?.includes?.(ExpenseType.GRANT)));
+  const isReceiveContributionsSupported = features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] !== 'UNSUPPORTED';
 
   const items: MenuItem[] = [
     {
       section: ALL_SECTIONS.OVERVIEW,
       Icon: LayoutDashboard,
-      if: !isAccountantOnly,
     },
     {
       section: ALL_SECTIONS.SEARCH,
@@ -167,64 +201,50 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
     },
     {
       if: (isSimpleIndividual || isSimpleOrganization) && !isCommunityManagerOnly,
-      section: ALL_SECTIONS.SUBMITTED_EXPENSES,
+      section: hasIncomingOutgoingReorg ? ALL_SECTIONS.ISSUED_PAYMENT_REQUESTS : ALL_SECTIONS.SUBMITTED_EXPENSES,
       Icon: Receipt,
-      label: intl.formatMessage({ id: 'Expenses', defaultMessage: 'Expenses' }),
+      label: hasIncomingOutgoingReorg
+        ? intl.formatMessage({ defaultMessage: 'Payment Requests', id: 'PaymentRequests' })
+        : intl.formatMessage({ id: 'Expenses', defaultMessage: 'Expenses' }),
     },
     {
       if: !isSimpleIndividual && !isSimpleOrganization && !isCommunityManagerOnly,
       type: 'group',
-      label: intl.formatMessage({ id: 'Expenses', defaultMessage: 'Expenses' }),
+      label: hasIncomingOutgoingReorg
+        ? intl.formatMessage({ defaultMessage: 'Outgoing Money', id: 'OutgoingMoney' })
+        : intl.formatMessage({ id: 'Expenses', defaultMessage: 'Expenses' }),
       Icon: Receipt,
       subMenu: [
         {
-          if: hasHosting && !LoggedInUser.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS),
-          section: ALL_SECTIONS.HOST_EXPENSES,
-          label: intl.formatMessage({ id: 'ToCollectives', defaultMessage: 'To Collectives' }),
-        },
-        {
-          if: hasHosting && LoggedInUser.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS),
+          if: hasHosting,
           section: ALL_SECTIONS.PAY_DISBURSEMENTS,
           label: intl.formatMessage({ defaultMessage: 'Pay Disbursements', id: 'El6h63' }),
         },
         {
           section: ALL_SECTIONS.PAID_DISBURSEMENTS,
-          if: hasHosting && LoggedInUser.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS),
+          if: hasHosting,
           label: intl.formatMessage({
             defaultMessage: 'Paid Disbursements',
             id: 'rwMrEx',
           }),
         },
         {
-          if: hasHosting && LoggedInUser.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS),
+          if: hasHosting,
           section: ALL_SECTIONS.APPROVE_PAYMENT_REQUESTS,
           label: intl.formatMessage({ defaultMessage: 'Approve Payment Requests', id: 'ApprovePaymentRequests' }),
         },
         {
-          if: hasHosting && LoggedInUser.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS),
+          if: hasHosting,
           section: ALL_SECTIONS.HOST_PAYMENT_REQUESTS,
           label: intl.formatMessage({ defaultMessage: 'All Payment Requests', id: 'HostPaymentRequests' }),
         },
         {
-          if: !isIndividual && !LoggedInUser.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS),
-          section: ALL_SECTIONS.EXPENSES,
-          label: intl.formatMessage(
-            {
-              id: 'hZhgoW',
-              defaultMessage: 'To {accountName}',
-            },
-            { accountName: account.name },
-          ),
-        },
-        {
-          if:
-            !isIndividual &&
-            !hasHosting &&
-            LoggedInUser.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS),
+          if: !isIndividual && !hasHosting,
           section: ALL_SECTIONS.PAYMENT_REQUESTS,
           label: intl.formatMessage({ defaultMessage: 'Payment Requests', id: 'PaymentRequests' }),
         },
         {
+          if: !hasIncomingOutgoingReorg,
           section: ALL_SECTIONS.SUBMITTED_EXPENSES,
           label: intl.formatMessage(
             {
@@ -234,10 +254,68 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
             { accountName: account.name },
           ),
         },
+        {
+          if: hasIncomingOutgoingReorg,
+          section: ALL_SECTIONS.OUTGOING_CONTRIBUTIONS,
+          label: intl.formatMessage({ defaultMessage: 'Outgoing Contributions', id: 'OutgoingContributions' }),
+        },
+      ],
+    },
+
+    {
+      if: (isSimpleIndividual || isSimpleOrganization) && !isCommunityManagerOnly,
+      section: ALL_SECTIONS.OUTGOING_CONTRIBUTIONS,
+      label: intl.formatMessage({ id: 'Contributions', defaultMessage: 'Contributions' }),
+      Icon: HandCoins,
+    },
+    {
+      if: !isSimpleIndividual && !isSimpleOrganization && !isCommunityManagerOnly,
+      type: 'group',
+      label: hasIncomingOutgoingReorg
+        ? intl.formatMessage({ defaultMessage: 'Incoming Money', id: 'IncomingMoney' })
+        : intl.formatMessage({ id: 'Contributions', defaultMessage: 'Contributions' }),
+      Icon: Coins,
+      subMenu: [
+        {
+          if: !isIndividual,
+          label: intl.formatMessage({ defaultMessage: 'Incoming Contributions', id: 'IncomingContributions' }),
+          section: ALL_SECTIONS.INCOMING_CONTRIBUTIONS,
+        },
+        {
+          if: !isIndividual && hasMoneyManagement && !isCommunityManagerOnly,
+          label: intl.formatMessage({ defaultMessage: 'Expected Funds', id: 'ExpectedFunds' }),
+          section: ALL_SECTIONS.HOST_EXPECTED_FUNDS,
+        },
+        {
+          if: !isIndividual && hasMoneyManagement && !isCommunityManagerOnly && !account.isPrivate,
+          label: intl.formatMessage({ defaultMessage: 'Incomplete Contributions', id: 'IncompleteContributions' }),
+          section: ALL_SECTIONS.INCOMPLETE_CONTRIBUTIONS,
+        },
+        {
+          if: !hasIncomingOutgoingReorg,
+          label: intl.formatMessage(
+            {
+              id: 'PVqJoO',
+              defaultMessage: 'From {accountName}',
+            },
+            { accountName: account.name },
+          ),
+          section: ALL_SECTIONS.OUTGOING_CONTRIBUTIONS,
+        },
+        {
+          if: hasIncomingOutgoingReorg,
+          section: ALL_SECTIONS.ISSUED_PAYMENT_REQUESTS,
+          label: intl.formatMessage({ defaultMessage: 'Issued Payment Requests', id: 'IssuedPaymentRequests' }),
+        },
       ],
     },
     {
-      if: isIndividual && hasIssuedGrantRequests,
+      if: hasIncomingOutgoingReorg && !isSimpleIndividual && !isSimpleOrganization && !isCommunityManagerOnly,
+      section: ALL_SECTIONS.INTERNAL_TRANSFERS,
+      Icon: Shuffle,
+    },
+    {
+      if: isIndividual,
       Icon: Award,
       label: intl.formatMessage({ defaultMessage: 'Grant Requests', id: 'fng2Fr' }),
       section: ALL_SECTIONS.SUBMITTED_GRANTS,
@@ -264,7 +342,7 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
           section: ALL_SECTIONS.GRANTS,
         },
         {
-          if: showReceivedGrantRequests,
+          if: showReceivedGrantRequests && !isAccountantOnly,
           section: ALL_SECTIONS.APPROVE_GRANT_REQUESTS,
         },
         {
@@ -275,49 +353,45 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
       ],
     },
     {
+      if: !hasMoneyManagement && !isCommunityManagerOnly,
+      section: ALL_SECTIONS.TRANSACTIONS,
+      Icon: ArrowRightLeft,
+    },
+    {
+      if: hasMoneyManagement && !isCommunityManagerOnly,
+      type: 'group',
+      label: intl.formatMessage({ defaultMessage: 'Ledger', id: 'scwekL' }),
+      Icon: ArrowRightLeft,
+      subMenu: [
+        {
+          section: hasHosting ? ALL_SECTIONS.HOST_TRANSACTIONS : ALL_SECTIONS.TRANSACTIONS,
+          label: intl.formatMessage({ id: 'menu.transactions', defaultMessage: 'Transactions' }),
+        },
+        {
+          section: ALL_SECTIONS.OFF_PLATFORM_TRANSACTIONS,
+          label: intl.formatMessage({ defaultMessage: 'Bank Account Sync', id: 'nVcwjv' }),
+          if: shouldIncludeMenuItemWithLegacyFallback(
+            account,
+            FEATURES.OFF_PLATFORM_TRANSACTIONS,
+            isFeatureEnabled(account, FEATURES.OFF_PLATFORM_TRANSACTIONS),
+          ),
+        },
+        {
+          section: ALL_SECTIONS.LEDGER_CSV_IMPORTS,
+          label: intl.formatMessage({ defaultMessage: 'CSV Imports', id: 'd3jA/o' }),
+          if: shouldIncludeMenuItemWithLegacyFallback(
+            account,
+            FEATURES.OFF_PLATFORM_TRANSACTIONS,
+            isFeatureEnabled(account, FEATURES.OFF_PLATFORM_TRANSACTIONS),
+          ),
+        },
+      ],
+    },
+    {
       if: !isIndividual && isHostedType && !isCommunityManagerOnly,
       section: ALL_SECTIONS.CONTRIBUTORS,
       label: intl.formatMessage({ id: 'Contributors', defaultMessage: 'Contributors' }),
       Icon: BookUserIcon,
-    },
-    {
-      if: (isSimpleIndividual || isSimpleOrganization) && !isCommunityManagerOnly,
-      section: ALL_SECTIONS.OUTGOING_CONTRIBUTIONS,
-      label: intl.formatMessage({ id: 'Contributions', defaultMessage: 'Contributions' }),
-      Icon: HandCoins,
-    },
-    {
-      if: !isSimpleIndividual && !isSimpleOrganization && !isCommunityManagerOnly,
-      type: 'group',
-      label: intl.formatMessage({ id: 'Contributions', defaultMessage: 'Contributions' }),
-      Icon: HandCoins,
-      subMenu: [
-        {
-          if: !isIndividual,
-          label: intl.formatMessage({ defaultMessage: 'Incoming Contributions', id: 'IncomingContributions' }),
-          section: ALL_SECTIONS.INCOMING_CONTRIBUTIONS,
-        },
-        {
-          if: !isIndividual && hasMoneyManagement && !isCommunityManagerOnly,
-          label: intl.formatMessage({ defaultMessage: 'Expected Funds', id: 'ExpectedFunds' }),
-          section: ALL_SECTIONS.HOST_EXPECTED_FUNDS,
-        },
-        {
-          if: !isIndividual && hasMoneyManagement && !isCommunityManagerOnly,
-          label: intl.formatMessage({ defaultMessage: 'Incomplete Contributions', id: 'IncompleteContributions' }),
-          section: ALL_SECTIONS.INCOMPLETE_CONTRIBUTIONS,
-        },
-        {
-          label: intl.formatMessage(
-            {
-              id: 'PVqJoO',
-              defaultMessage: 'From {accountName}',
-            },
-            { accountName: account.name },
-          ),
-          section: ALL_SECTIONS.OUTGOING_CONTRIBUTIONS,
-        },
-      ],
     },
     {
       if: hasHosting && !isAccountantOnly && !isCommunityManagerOnly,
@@ -331,12 +405,13 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
         {
           label: intl.formatMessage({ id: 'HostApplications.Applications', defaultMessage: 'Applications' }),
           section: ALL_SECTIONS.HOST_APPLICATIONS,
+          if: features[FEATURES.RECEIVE_HOST_APPLICATIONS] !== 'UNSUPPORTED',
         },
       ],
     },
     {
       section: ALL_SECTIONS.HOST_AGREEMENTS,
-      if: shouldIncludeMenuItemWithLegacyFallback(account, FEATURES.AGREEMENTS, hasHosting && !isIndividual),
+      if: shouldIncludeMenuItemWithLegacyFallback(account, FEATURES.AGREEMENTS, Boolean(hasHosting && !isIndividual)),
       Icon: Signature,
       label: intl.formatMessage({ id: 'Agreements', defaultMessage: 'Agreements' }),
     },
@@ -367,11 +442,7 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
       section: ALL_SECTIONS.HOST_TAX_FORMS,
       Icon: FileText,
       label: intl.formatMessage({ defaultMessage: 'Tax Forms', id: 'skSw4d' }),
-      if: shouldIncludeMenuItemWithLegacyFallback(
-        account,
-        FEATURES.TAX_FORMS,
-        hasMoneyManagement && Boolean(account.host?.requiredLegalDocuments?.includes('US_TAX_FORM')),
-      ),
+      if: isTaxFormsFeatureSupported(account),
     },
     {
       if:
@@ -422,59 +493,25 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
     },
 
     {
-      if: isType(account, EVENT) && !isCommunityManagerOnly,
+      if: isType(account, EVENT) && !isCommunityManagerOnly && isReceiveContributionsSupported,
       section: ALL_SECTIONS.TICKETS,
       label: intl.formatMessage({ defaultMessage: 'Ticket tiers', id: 'tG3saB' }),
       Icon: Ticket,
     },
     {
-      if: isType(account, EVENT) && !isCommunityManagerOnly,
+      if: isType(account, EVENT) && !isCommunityManagerOnly && isReceiveContributionsSupported,
       section: ALL_SECTIONS.TIERS,
       label: intl.formatMessage({ defaultMessage: 'Sponsorship tiers', id: '3Qx5eX' }),
       Icon: HeartHandshake,
     },
     {
-      if: !hasMoneyManagement && !isCommunityManagerOnly,
-      section: ALL_SECTIONS.TRANSACTIONS,
-      Icon: ArrowRightLeft,
-    },
-    {
-      if: hasMoneyManagement && !isCommunityManagerOnly,
-      type: 'group',
-      label: intl.formatMessage({ defaultMessage: 'Ledger', id: 'scwekL' }),
-      Icon: ArrowRightLeft,
-      subMenu: [
-        {
-          section: hasHosting ? ALL_SECTIONS.HOST_TRANSACTIONS : ALL_SECTIONS.TRANSACTIONS,
-          label: intl.formatMessage({ id: 'menu.transactions', defaultMessage: 'Transactions' }),
-        },
-        {
-          section: ALL_SECTIONS.OFF_PLATFORM_TRANSACTIONS,
-          label: intl.formatMessage({ defaultMessage: 'Bank Account Sync', id: 'nVcwjv' }),
-          if: shouldIncludeMenuItemWithLegacyFallback(
-            account,
-            FEATURES.OFF_PLATFORM_TRANSACTIONS,
-            isFeatureEnabled(account, FEATURES.OFF_PLATFORM_TRANSACTIONS),
-          ),
-        },
-        {
-          section: ALL_SECTIONS.LEDGER_CSV_IMPORTS,
-          label: intl.formatMessage({ defaultMessage: 'CSV Imports', id: 'd3jA/o' }),
-          if: shouldIncludeMenuItemWithLegacyFallback(
-            account,
-            FEATURES.OFF_PLATFORM_TRANSACTIONS,
-            isFeatureEnabled(account, FEATURES.OFF_PLATFORM_TRANSACTIONS),
-          ),
-        },
-      ],
-    },
-    {
-      if: !isIndividual && !isAccountantOnly,
+      if: !isIndividual && !isAccountantOnly && features[FEATURES.UPDATES] !== 'UNSUPPORTED',
       section: ALL_SECTIONS.UPDATES,
       Icon: Megaphone,
     },
     {
       if:
+        isReceiveContributionsSupported &&
         !isIndividual &&
         !isEvent &&
         (!isOrganization || hasMoneyManagement) &&
@@ -491,9 +528,11 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
     {
       if:
         isHostedType &&
-        hasFeature(account.host, FEATURES.VIRTUAL_CARDS) &&
+        hasFeature('host' in account ? account.host : undefined, FEATURES.VIRTUAL_CARDS) &&
+        'isApproved' in account &&
         account.isApproved &&
-        !isCommunityManagerOnly,
+        !isCommunityManagerOnly &&
+        !isAccountantOnly,
       section: ALL_SECTIONS.VIRTUAL_CARDS,
       Icon: CreditCard,
     },
@@ -514,7 +553,7 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
         },
         {
           section: ALL_SECTIONS.COLLECTIVE_PAGE,
-          if: !isAccountantOnly,
+          if: !isAccountantOnly && features[FEATURES.PUBLIC_PROFILE] === 'ACTIVE',
         },
         // Host sections
         ...(hasMoneyManagement
@@ -522,7 +561,7 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
               {
                 section: ALL_SECTIONS.PLATFORM_SUBSCRIPTION,
                 label: intl.formatMessage({ defaultMessage: 'Platform Billing', id: 'beRXFK' }),
-                if: !isIndividual && hasPlatformBillingEnabled,
+                if: Boolean(hasMoneyManagement || platformSubscription),
               },
               {
                 section: ALL_SECTIONS.FISCAL_HOSTING,
@@ -534,7 +573,7 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
               },
               {
                 section: ALL_SECTIONS.RECEIVING_MONEY,
-                if: !isAccountantOnly,
+                if: !isAccountantOnly && isReceiveContributionsSupported,
               },
               {
                 section: ALL_SECTIONS.SENDING_MONEY,
@@ -579,15 +618,11 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
         // Payments / Payouts
         {
           section: ALL_SECTIONS.PAYMENT_METHODS,
-          if: ['ACTIVE', 'AVAILABLE'].includes(account.features.USE_PAYMENT_METHODS) && !isAccountantOnly,
+          if: ['ACTIVE', 'AVAILABLE'].includes(features.USE_PAYMENT_METHODS as string) && !isAccountantOnly,
         },
         {
           section: ALL_SECTIONS.PAYMENT_RECEIPTS,
-          if: isIndividual || isOrganization,
-        },
-        {
-          section: ALL_SECTIONS.GIFT_CARDS,
-          if: ['ACTIVE', 'AVAILABLE'].includes(account.features.EMIT_GIFT_CARDS) && !isAccountantOnly,
+          if: (isIndividual || isOrganization || isFund) && !account.isPrivate,
         },
         // Sections for individual accounts
         {
@@ -607,6 +642,7 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
           section: ALL_SECTIONS.COLLECTIVE_GOALS,
           if:
             !isAccountantOnly &&
+            features[FEATURES.COLLECTIVE_GOALS] !== 'UNSUPPORTED' &&
             (!isUndefined(account.settings?.collectivePage?.showGoals) ||
               isOneOfTypes(account, [COLLECTIVE, PROJECT]) ||
               (isOrganization && hasMoneyManagement && !hasHosting)),
@@ -618,18 +654,19 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
         },
         {
           section: ALL_SECTIONS.CUSTOM_EMAIL,
-          if: isOneOfTypes(account, [COLLECTIVE, EVENT, PROJECT]) && !isAccountantOnly,
+          if:
+            isOneOfTypes(account, [COLLECTIVE, EVENT, PROJECT]) && !isAccountantOnly && isReceiveContributionsSupported,
         },
         {
           section: ALL_SECTIONS.WIDGETS,
-          if: isOneOfTypes(account, [COLLECTIVE, PROJECT, FUND]) && !isAccountantOnly,
+          if:
+            isOneOfTypes(account, [COLLECTIVE, PROJECT, FUND]) &&
+            !isAccountantOnly &&
+            features[FEATURES.PUBLIC_PROFILE] === 'ACTIVE',
         },
         {
           section: ALL_SECTIONS.EXPORTS,
-          if:
-            isOneOfTypes(account, [ORGANIZATION]) &&
-            hasMoneyManagement &&
-            LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.ASYNC_EXPORTS),
+          if: canUseAsyncExports(LoggedInUser, account),
         },
         {
           section: ALL_SECTIONS.FOR_DEVELOPERS,
@@ -658,10 +695,16 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
             ...item,
             subMenu: item.subMenu
               .filter(item => ('if' in item ? Boolean(item['if']) : true))
-              .map(item => ({ ...item, label: item.label || intl.formatMessage(SECTION_LABELS[item.section]) })),
+              .map(item => ({
+                ...item,
+                label: item.label || intl.formatMessage(SECTION_LABELS[item.section as keyof typeof SECTION_LABELS]),
+              })),
           };
         }
-        return { ...item, label: item.label || intl.formatMessage(SECTION_LABELS[item.section]) };
+        return {
+          ...item,
+          label: item.label || intl.formatMessage(SECTION_LABELS[item.section as keyof typeof SECTION_LABELS]),
+        };
       })
   );
-};
+}

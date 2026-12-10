@@ -1,11 +1,17 @@
 import React from 'react';
 import { gql, useQuery } from '@apollo/client';
+import type { IntlShape } from 'react-intl';
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
-import { fetchCSVFileFromRESTService } from '../../../lib/api';
 import type { FilterConfig } from '../../../lib/filters/filter-types';
 import { integer, isMulti } from '../../../lib/filters/schemas';
+import type {
+  DashboardContributorsMetadataQuery,
+  DashboardContributorsMetadataQueryVariables,
+  DashboardContributorsQuery,
+  DashboardContributorsQueryVariables,
+} from '../../../lib/graphql/types/v2/graphql';
 import { MemberRole } from '../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../lib/hooks/useQueryFilter';
 import { capitalize, sortSelectOptions } from '../../../lib/utils';
@@ -15,11 +21,11 @@ import DateTime from '../../DateTime';
 import LinkCollective from '../../LinkCollective';
 import MessageBoxGraphqlError from '../../MessageBoxGraphqlError';
 import { DataTable } from '../../table/DataTable';
+import type { ColumnDef } from '../../table/tableFeatures';
 import { Span } from '../../Text';
-import { Button } from '../../ui/Button';
-import { useToast } from '../../ui/useToast';
 import DashboardHeader from '../DashboardHeader';
 import { EmptyResults } from '../EmptyResults';
+import ExportContributorsCSVButton from '../ExportContributorsCSVButton';
 import ComboSelectFilter from '../filters/ComboSelectFilter';
 import { emailFilter } from '../filters/EmailFilter';
 import { Filterbar } from '../filters/Filterbar';
@@ -27,10 +33,7 @@ import { orderByFilter } from '../filters/OrderFilter';
 import { Pagination } from '../filters/Pagination';
 import type { DashboardSectionProps } from '../types';
 
-// type FilterMemberRole = MemberRole.FOLLOWER | MemberRole.BACKER | MemberRole.CONTRIBUTOR
-
 enum FilterMemberRole {
-  FOLLOWER = MemberRole.FOLLOWER,
   BACKER = MemberRole.BACKER,
   ATTENDEE = MemberRole.ATTENDEE,
 }
@@ -44,17 +47,19 @@ const memberRoleFilter: FilterConfig<z.infer<typeof MemberRoleSchema>> = {
       <ComboSelectFilter
         isMulti
         options={Object.values(FilterMemberRole)
-          .map(value => ({ label: valueRenderer({ intl, value }), value }))
+          .map(value => ({ label: valueRenderer!({ intl, value }), value }))
           .sort(sortSelectOptions)}
         {...props}
       />
     ),
     valueRenderer: ({ intl, value }) => {
       const message = { id: `Member.Role.${value}` };
-      return intl.formatMessage(message);
+      return intl!.formatMessage(message);
     },
   },
 };
+
+type TierOption = { label: React.ReactNode; value: number | string; key: string };
 
 const TierReferenceSchema = z.union([z.coerce.number(), z.literal('__NO_TIER__')]).optional();
 const tierFilter: FilterConfig<z.infer<typeof TierReferenceSchema>> = {
@@ -75,16 +80,15 @@ const tierFilter: FilterConfig<z.infer<typeof TierReferenceSchema>> = {
     },
     valueRenderer: ({ value, meta }) => {
       if (value === '__NO_TIER__') {
-        return meta.tierOptions?.find(tier => tier.value === '__NO_TIER__')?.label ?? 'No tier';
+        return meta.tierOptions?.find((tier: TierOption) => tier.value === '__NO_TIER__')?.label ?? 'No tier';
       }
-      return meta.tierOptions?.find(tier => tier.value === value)?.label ?? value;
+      return meta.tierOptions?.find((tier: TierOption) => tier.value === value)?.label ?? value;
     },
   },
 };
 
 enum ContributorsTab {
   ALL = 'ALL',
-  FOLLOWERS = 'FOLLOWERS',
   BACKERS = 'BACKERS',
 }
 
@@ -116,10 +120,7 @@ const dashboardContributorsMetadataQuery = gql`
           }
         }
       }
-      ALL: members(role: [BACKER, FOLLOWER, ATTENDEE]) {
-        totalCount
-      }
-      FOLLOWERS: members(role: [FOLLOWER]) {
+      ALL: members(role: [BACKER, ATTENDEE]) {
         totalCount
       }
       BACKERS: members(role: [BACKER]) {
@@ -171,12 +172,16 @@ const dashboardContributorsQuery = gql`
   }
 `;
 
-const getColumns = ({ intl, activeViewId }) => {
-  const account = {
+type ContributorRow = NonNullable<
+  NonNullable<NonNullable<DashboardContributorsQuery['account']>['members']['nodes']>[number]
+>;
+
+const getColumns = ({ intl, activeViewId }: { intl: IntlShape; activeViewId: string | undefined }) => {
+  const account: ColumnDef<ContributorRow> = {
     accessorKey: 'account',
     header: intl.formatMessage({ defaultMessage: 'Account', id: 'TwyMau' }),
     cell: ({ cell }) => {
-      const account = cell.getValue();
+      const account = cell.getValue() as ContributorRow['account']; // the accessor's field
       return (
         <LinkCollective collective={account} className="hover:underline" withHoverCard>
           <div className="flex max-w-[200px] items-center">
@@ -190,11 +195,11 @@ const getColumns = ({ intl, activeViewId }) => {
     },
   };
 
-  const since = {
+  const since: ColumnDef<ContributorRow> = {
     accessorKey: 'since',
     header: intl.formatMessage({ id: 'user.since.label', defaultMessage: 'Since' }),
     cell: ({ cell }) => {
-      const date = cell.getValue();
+      const date = cell.getValue() as ContributorRow['since']; // the accessor's field
       return (
         <div className="flex items-center gap-2 truncate">
           <DateTime value={date} dateStyle="medium" timeStyle={undefined} />
@@ -203,16 +208,16 @@ const getColumns = ({ intl, activeViewId }) => {
     },
   };
 
-  const tier = {
+  const tier: ColumnDef<ContributorRow> = {
     accessorKey: 'tier.name',
     header: intl.formatMessage({ defaultMessage: 'Tier', id: 'b07w+D' }),
     cell: ({ cell }) => {
-      const tierName = cell.getValue();
+      const tierName = cell.getValue() as string | null | undefined; // the accessor's field
       return <span>{capitalize(tierName)}</span>;
     },
   };
 
-  const role = {
+  const role: ColumnDef<ContributorRow> = {
     accessorKey: 'role',
     header: intl.formatMessage({ id: 'members.role.label', defaultMessage: 'Role' }),
     cell: ({ cell }) => {
@@ -223,10 +228,6 @@ const getColumns = ({ intl, activeViewId }) => {
 
   if (activeViewId === ContributorsTab.ALL) {
     return [account, role, tier, since];
-  }
-
-  if (activeViewId === ContributorsTab.FOLLOWERS) {
-    return [account, since];
   }
 
   return [account, tier, since];
@@ -240,40 +241,36 @@ const Contributors = ({ accountSlug }: ContributorsProps) => {
     data: metadata,
     loading: metadataLoading,
     error: metadataError,
-  } = useQuery(dashboardContributorsMetadataQuery, {
-    variables: {
-      slug: accountSlug,
+  } = useQuery<DashboardContributorsMetadataQuery, DashboardContributorsMetadataQueryVariables>(
+    dashboardContributorsMetadataQuery,
+    {
+      variables: {
+        slug: accountSlug,
+      },
     },
-  });
+  );
 
   const views = [
     {
       id: ContributorsTab.ALL,
       label: intl.formatMessage({ defaultMessage: 'All', id: 'zQvVDJ' }),
-      count: metadata?.account?.ALL.totalCount,
+      count: metadata?.account?.ALL.totalCount as number | undefined,
       filter: {},
     },
     {
       id: ContributorsTab.BACKERS,
       label: intl.formatMessage({ id: 'ContributorsFilter.Financial', defaultMessage: 'Financial contributors' }),
-      count: metadata?.account?.[ContributorsTab.BACKERS]?.totalCount,
+      count: metadata?.account?.[ContributorsTab.BACKERS]?.totalCount as number | undefined,
       filter: {
         role: [FilterMemberRole.BACKER],
-      },
-    },
-    {
-      id: ContributorsTab.FOLLOWERS,
-      label: intl.formatMessage({ defaultMessage: 'Followers', id: 'pzTOmv' }),
-      count: metadata?.account?.[ContributorsTab.FOLLOWERS]?.totalCount,
-      filter: {
-        role: [FilterMemberRole.FOLLOWER],
       },
     },
   ];
 
   // Prepare tier options for the filter
+  const tiers = metadata?.account && 'tiers' in metadata.account ? metadata.account.tiers?.nodes : undefined;
   const tierOptions = React.useMemo(() => {
-    const options = [];
+    const options: TierOption[] = [];
 
     // Add option for contributors without tiers
     options.push({
@@ -283,14 +280,14 @@ const Contributors = ({ accountSlug }: ContributorsProps) => {
     });
 
     // Add all available tiers
-    if (metadata?.account?.tiers?.nodes) {
-      metadata.account.tiers.nodes.forEach(tier => {
-        options.push({ label: tier.name, value: tier.legacyId, key: tier.id });
+    if (tiers) {
+      tiers.forEach(tier => {
+        options.push({ label: tier!.name, value: tier!.legacyId, key: tier!.id });
       });
     }
 
     return options;
-  }, [metadata?.account?.tiers?.nodes, intl]);
+  }, [tiers, intl]);
 
   const queryFilter = useQueryFilter({
     schema: z.object({
@@ -322,17 +319,16 @@ const Contributors = ({ accountSlug }: ContributorsProps) => {
     data,
     loading: queryLoading,
     error: queryError,
-  } = useQuery(dashboardContributorsQuery, {
+  } = useQuery<DashboardContributorsQuery, DashboardContributorsQueryVariables>(dashboardContributorsQuery, {
     variables: {
       slug: accountSlug,
-      role: [MemberRole.FOLLOWER, MemberRole.BACKER, MemberRole.ATTENDEE],
+      role: [MemberRole.BACKER, MemberRole.ATTENDEE],
       ...queryFilter.variables,
-    },
+    } as DashboardContributorsQueryVariables, // the `role` filter values are a subset of `MemberRole`
   });
 
-  const contributors = data?.account?.members.nodes || [];
-  const { toast } = useToast();
-
+  // The collection has no null entries
+  const contributors = (data?.account?.members.nodes || []) as ContributorRow[];
   const loading = metadataLoading || queryLoading;
   const error = metadataError || queryError;
 
@@ -341,40 +337,16 @@ const Contributors = ({ accountSlug }: ContributorsProps) => {
     [intl, queryFilter.activeViewId],
   );
   const currentViewCount = views.find(v => v.id === queryFilter.activeViewId)?.count;
-  const nbPlaceholders = currentViewCount < queryFilter.values.limit ? currentViewCount : queryFilter.values.limit;
-
-  const [isDownloadingCsv, setDownloadingCsv] = React.useState(false);
+  const nbPlaceholders =
+    currentViewCount !== undefined && currentViewCount < queryFilter.values.limit
+      ? currentViewCount
+      : queryFilter.values.limit;
 
   return (
     <div className="flex flex-col gap-4">
       <DashboardHeader
         title={<FormattedMessage id="Contributors" defaultMessage="Contributors" />}
-        actions={
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              loading={isDownloadingCsv}
-              onClick={async () => {
-                try {
-                  setDownloadingCsv(true);
-                  const filename = `${accountSlug}-contributors`;
-                  const url = `${process.env.REST_URL}/v2/${accountSlug}/contributors.csv?fetchAll=1`;
-                  await fetchCSVFileFromRESTService(url, filename);
-                } catch (error) {
-                  toast({
-                    variant: 'error',
-                    message: error.message,
-                  });
-                } finally {
-                  setDownloadingCsv(false);
-                }
-              }}
-            >
-              <FormattedMessage id="Export.Format" defaultMessage="Export {format}" values={{ format: 'CSV' }} />
-            </Button>
-          </div>
-        }
+        actions={<ExportContributorsCSVButton accountSlug={accountSlug} />}
       />
 
       <Filterbar {...queryFilter} />

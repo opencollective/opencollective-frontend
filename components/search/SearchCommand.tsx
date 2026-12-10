@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useQuery } from '@apollo/client';
 import { Command as CommandPrimitive } from 'cmdk';
-import { pick } from 'lodash';
+import { pick } from 'lodash-es';
 import { ChevronRight, SearchIcon } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import type { Comment, SearchCommandQuery, SearchCommandQueryVariables } from '../../lib/graphql/types/v2/graphql';
 import useDebouncedValue from '../../lib/hooks/useDebouncedValue';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import useQueryFilter from '../../lib/hooks/useQueryFilter';
@@ -15,6 +16,7 @@ import { PREVIEW_FEATURE_KEYS } from '@/lib/preview-features';
 import { ALL_SECTIONS } from '../dashboard/constants';
 import { DashboardContext } from '../dashboard/DashboardContext';
 import { getMenuItems } from '../dashboard/menu-items';
+import MessageBoxGraphqlError from '../MessageBoxGraphqlError';
 import Spinner from '../Spinner';
 import { CommandDialog, CommandGroup, CommandItem, CommandList } from '../ui/Command';
 import { DialogTitle } from '../ui/Dialog';
@@ -31,23 +33,18 @@ import { TransactionResult } from './result/TransactionResult';
 import { UpdateResult } from './result/UpdateResult';
 import { ContextPill } from './ContextPill';
 import { EntityFilterItem } from './EntityFilterItem';
-import { entityFilterOptions, schema, SearchEntity } from './filters';
+import type { SearchResultEntity } from './filters';
+import { entityFilterOptions, schema, SEARCH_ENTITY_RESULT_FIELDS, SearchEntity } from './filters';
+import { getVisibleErrors, sortNodesByScore } from './lib';
+import { getSearchVariables, NarrowSearchMessage, SEARCH_LIMITS } from './limits';
 import { searchCommandQuery } from './queries';
 import { RecentVisits } from './RecentVisits';
 import { SearchCommandGroup } from './SearchCommandGroup';
 import { SearchCommandItem } from './SearchCommandItem';
 import { SearchCommandLegend } from './SearchCommandLegend';
-import type { DashboardPage, SearchHighlights } from './types';
+import type { DashboardPage, SearchEntityNodeMap, SearchHighlights } from './types';
 
-const getMaxScore = (highlights: Record<string, SearchHighlights> | undefined): number => {
-  if (!highlights) {
-    return 0;
-  }
-  const scores = Object.values(highlights).map(h => h.score);
-  return scores.length > 0 ? Math.max(...scores) : 0;
-};
-
-export const SearchCommand = ({ open, setOpen }) => {
+export const SearchCommand = ({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) => {
   const intl = useIntl();
   const { LoggedInUser } = useLoggedInUser();
   const { workspace } = useWorkspace();
@@ -57,14 +54,14 @@ export const SearchCommand = ({ open, setOpen }) => {
   const { account } = React.useContext(DashboardContext);
   const defaultContext = useMemo((): { slug: string; type: 'account' | 'host' } | undefined => {
     return workspace?.isHost
-      ? { slug: workspace.slug, type: 'host' }
+      ? { slug: workspace.slug!, type: 'host' }
       : workspace?.slug && workspace.slug !== 'root-actions'
         ? { slug: workspace.slug, type: 'account' }
         : undefined;
   }, [workspace]);
 
   const [input, setInput] = React.useState('');
-  const queryFilter = useQueryFilter({
+  const queryFilter = useQueryFilter<typeof schema, SearchCommandQueryVariables>({
     schema,
     filters: {},
     toVariables: {
@@ -77,6 +74,7 @@ export const SearchCommand = ({ open, setOpen }) => {
             return { host: { slug: context.slug } };
           }
         }
+        return {};
       },
       entity: val => {
         const defaultForEntity = {
@@ -140,12 +138,12 @@ export const SearchCommand = ({ open, setOpen }) => {
               includeHostApplications: true,
             };
         }
+        return {};
       },
     },
     defaultFilterValues: { workspace: account?.slug, entity: SearchEntity.ALL },
     skipRouter: true,
   });
-
   useEffect(() => {
     if (open) {
       queryFilter.setFilters({ workspace: account?.slug, entity: SearchEntity.ALL });
@@ -155,12 +153,19 @@ export const SearchCommand = ({ open, setOpen }) => {
   const {
     data,
     loading,
+    error,
     fetchMore,
     variables: usedVariables,
-  } = useQuery(searchCommandQuery, {
-    variables: { ...queryFilter.variables, imageHeight: 72, __infiniteScroll: true },
+  } = useQuery<SearchCommandQuery, SearchCommandQueryVariables>(searchCommandQuery, {
+    // The variables from the filters complete the required ones (limit, include* and, when not skipped, searchTerm)
+    variables: {
+      ...getSearchVariables(queryFilter.variables),
+      imageHeight: 72,
+      __infiniteScroll: true,
+    } as SearchCommandQueryVariables,
     notifyOnNetworkStatusChange: true,
-
+    // Each entity can fail on its own (e.g. a search too broad for PostgreSQL): keep the results of the others
+    errorPolicy: 'all',
     fetchPolicy: 'cache-and-network',
     skip: !queryFilter.values.searchTerm,
   });
@@ -199,13 +204,13 @@ export const SearchCommand = ({ open, setOpen }) => {
   );
 
   const handleSelectWorkspace = useCallback(() => {
-    queryFilter.setFilter('workspace', defaultContext.slug);
+    queryFilter.setFilter('workspace', defaultContext!.slug);
     setInput('');
   }, [queryFilter, defaultContext, setInput]);
 
   const handleSearchInWorkspace = useCallback(() => {
     queryFilter.resetFilters(
-      { searchTerm: input, workspace: defaultContext.slug },
+      { searchTerm: input, workspace: defaultContext!.slug },
       getDashboardRoute(workspace, ALL_SECTIONS.SEARCH),
     );
     setOpen(false);
@@ -218,7 +223,7 @@ export const SearchCommand = ({ open, setOpen }) => {
 
   const isLoading = loading || isDebouncing;
   const hasSearchTerm = !!input;
-  const dataMatchesCurrentSearch = data?.search?.results && input === usedVariables.searchTerm;
+  const dataMatchesCurrentSearch = data?.search?.results && input === usedVariables!.searchTerm;
   const hasData = hasSearchTerm && dataMatchesCurrentSearch;
   const isInitialLoading = isLoading && !hasData && hasSearchTerm;
 
@@ -264,7 +269,7 @@ export const SearchCommand = ({ open, setOpen }) => {
 
     return flattenedMenuItems
       .filter(menuItem =>
-        (menuItem.group ? `${menuItem.group} ${menuItem.label}` : menuItem.label)
+        (menuItem.group ? `${menuItem.group} ${menuItem.label}` : menuItem.label)!
           .toString()
           .toLowerCase()
           .includes(input.toLowerCase()),
@@ -293,82 +298,72 @@ export const SearchCommand = ({ open, setOpen }) => {
       return [];
     }
 
+    const results = data?.search.results;
+    type SearchGroupNode = SearchEntityNodeMap[keyof SearchEntityNodeMap];
+    type ResultNode<E extends SearchResultEntity> = NonNullable<
+      NonNullable<
+        NonNullable<NonNullable<typeof results>[(typeof SEARCH_ENTITY_RESULT_FIELDS)[E]]>['collection']['nodes']
+      >[number]
+    >;
+    const getGroup = <E extends SearchResultEntity>(
+      entity: E,
+      renderNode: (node: ResultNode<E>, highlights: SearchHighlights) => React.ReactNode,
+      filterNodes?: (nodes: ResultNode<E>[]) => ResultNode<E>[],
+    ) => {
+      const result = results?.[SEARCH_ENTITY_RESULT_FIELDS[entity]];
+      // The type of the nodes can't be resolved through the generic `E`: they all have an optional `id`
+      const nodes = sortNodesByScore<ResultNode<E> & { id?: string }>(
+        result?.collection.nodes as (ResultNode<E> & { id?: string })[] | undefined,
+        result?.scores,
+      );
+      return {
+        entity,
+        totalCount: result?.collection.totalCount,
+        isTotalCountCapped: result?.totalCountIsCapped,
+        nodes: filterNodes && nodes ? filterNodes(nodes) : nodes,
+        maxScore: result?.maxScore || 0,
+        // A group only receives the nodes of its own entity, which the union of all the groups can't express
+        renderNode: (node: SearchGroupNode) => renderNode(node as ResultNode<E>, result?.highlights?.[node.id!]),
+      };
+    };
+
     const entityResultGroups = [
-      {
-        entity: SearchEntity.ACCOUNTS,
-        totalCount: data?.search.results.accounts?.collection.totalCount,
-        nodes: data?.search.results.accounts?.collection.nodes,
-        maxScore: getMaxScore(data?.search.results.accounts?.highlights),
-        renderNode: account => (
-          <AccountResult account={account} highlights={data?.search.results.accounts?.highlights[account.id]} />
-        ),
-      },
-      {
-        entity: SearchEntity.EXPENSES,
-        totalCount: data?.search.results.expenses?.collection.totalCount,
-        nodes: data?.search.results.expenses?.collection.nodes,
-        maxScore: getMaxScore(data?.search.results.expenses?.highlights),
-        renderNode: expense => (
-          <ExpenseResult expense={expense} highlights={data?.search.results.expenses?.highlights[expense.id]} />
-        ),
-      },
-      {
-        entity: SearchEntity.HOST_APPLICATIONS,
-        totalCount: data?.search.results.hostApplications?.collection.totalCount,
-        nodes: data?.search.results.hostApplications?.collection.nodes,
-        maxScore: getMaxScore(data?.search.results.hostApplications?.highlights),
-        renderNode: hostApplication => (
-          <HostApplicationResult
-            hostApplication={hostApplication}
-            highlights={data?.search.results.hostApplications?.highlights[hostApplication.id]}
-          />
-        ),
-      },
-      {
-        entity: SearchEntity.ORDERS,
-        totalCount: data?.search.results.orders?.collection.totalCount,
-        nodes: data?.search.results.orders?.collection.nodes,
-        maxScore: getMaxScore(data?.search.results.orders?.highlights),
-        renderNode: order => (
-          <OrderResult order={order} highlights={data?.search.results.orders?.highlights[order.id]} />
-        ),
-      },
-      {
-        entity: SearchEntity.TRANSACTIONS,
-        totalCount: data?.search.results.transactions?.collection.totalCount,
-        nodes: data?.search.results.transactions?.collection.nodes,
-        maxScore: getMaxScore(data?.search.results.transactions?.highlights),
-        renderNode: transaction => (
-          <TransactionResult
-            transaction={transaction}
-            highlights={data?.search.results.transactions?.highlights[transaction.id]}
-          />
-        ),
-      },
-      {
-        entity: SearchEntity.UPDATES,
-        totalCount: data?.search.results.updates?.collection.totalCount,
-        nodes: data?.search.results.updates?.collection.nodes,
-        maxScore: getMaxScore(data?.search.results.updates?.highlights),
-        renderNode: update => (
-          <UpdateResult update={update} highlights={data?.search.results.updates?.highlights[update.id]} />
-        ),
-      },
-      {
-        entity: SearchEntity.COMMENTS,
-        totalCount: data?.search.results.comments?.collection.totalCount,
-        nodes: data?.search.results.comments?.collection.nodes?.filter(comment => getCommentUrl(comment, LoggedInUser)),
-        maxScore: getMaxScore(data?.search.results.comments?.highlights),
-        renderNode: comment => (
-          <CommentResult comment={comment} highlights={data?.search.results.comments?.highlights[comment.id]} />
-        ),
-      },
-    ] as const;
+      getGroup(SearchEntity.ACCOUNTS, (account, highlights) => (
+        <AccountResult account={account} highlights={highlights} />
+      )),
+      getGroup(SearchEntity.EXPENSES, (expense, highlights) => (
+        <ExpenseResult expense={expense} highlights={highlights} />
+      )),
+      getGroup(SearchEntity.HOST_APPLICATIONS, (hostApplication, highlights) => (
+        <HostApplicationResult hostApplication={hostApplication} highlights={highlights} />
+      )),
+      getGroup(SearchEntity.ORDERS, (order, highlights) => <OrderResult order={order} highlights={highlights} />),
+      getGroup(SearchEntity.TRANSACTIONS, (transaction, highlights) => (
+        <TransactionResult transaction={transaction} highlights={highlights} />
+      )),
+      getGroup(SearchEntity.UPDATES, (update, highlights) => <UpdateResult update={update} highlights={highlights} />),
+      getGroup(
+        SearchEntity.COMMENTS,
+        (comment, highlights) => <CommentResult comment={comment} highlights={highlights} />,
+        nodes => nodes.filter(comment => getCommentUrl(comment as Comment, LoggedInUser!)),
+      ),
+    ];
 
     return [...entityResultGroups].sort((a, b) => b.maxScore - a.maxScore);
   }, [hasData, data, LoggedInUser]);
 
-  const showNoResults = debouncedInput !== '' && !isLoading && filteredGoToPages.length === 0 && !hasSearchResults;
+  const visibleErrors = getVisibleErrors(error, queryFilter.values.entity);
+  const showNoResults =
+    debouncedInput !== '' && !isLoading && !visibleErrors.length && filteredGoToPages.length === 0 && !hasSearchResults;
+
+  // The search doesn't serve results beyond a maximum offset
+  const { maxOffset } = SEARCH_LIMITS;
+  const infiniteScrollCollection = isInfiniteScrollEnabled
+    ? data?.search?.results?.[SEARCH_ENTITY_RESULT_FIELDS[queryFilter.values.entity as SearchResultEntity]]?.collection
+    : null;
+  const hasReachedMaxOffset =
+    (infiniteScrollCollection?.nodes?.length || 0) > maxOffset &&
+    infiniteScrollCollection!.totalCount! > infiniteScrollCollection!.nodes!.length;
 
   // Handle infinite scroll
   const handleScroll = useCallback(
@@ -387,21 +382,12 @@ export const SearchCommand = ({ open, setOpen }) => {
           return;
         }
 
-        const entityToResultKey = {
-          [SearchEntity.ACCOUNTS]: 'accounts',
-          [SearchEntity.EXPENSES]: 'expenses',
-          [SearchEntity.ORDERS]: 'orders',
-          [SearchEntity.TRANSACTIONS]: 'transactions',
-          [SearchEntity.UPDATES]: 'updates',
-          [SearchEntity.COMMENTS]: 'comments',
-          [SearchEntity.HOST_APPLICATIONS]: 'hostApplications',
-        } as const;
-
-        const resultKey = entityToResultKey[queryFilter.values.entity];
-        const collection = results[resultKey]?.collection;
-        const currentOffset = collection?.nodes.length || 0;
+        // Infinite scroll is only enabled for a single entity, i.e. not for "ALL"
+        const collection =
+          results[SEARCH_ENTITY_RESULT_FIELDS[queryFilter.values.entity as SearchResultEntity]]?.collection;
+        const currentOffset = collection?.nodes!.length || 0;
         const totalCount = collection?.totalCount || 0;
-        const shouldLoadMore = currentOffset < totalCount;
+        const shouldLoadMore = currentOffset < totalCount && (maxOffset === undefined || currentOffset <= maxOffset);
 
         if (shouldLoadMore) {
           setIsLoadingMore(true);
@@ -415,7 +401,7 @@ export const SearchCommand = ({ open, setOpen }) => {
         }
       }
     },
-    [isInfiniteScrollEnabled, data, isLoadingMore, loading, fetchMore, queryFilter.values.entity],
+    [isInfiniteScrollEnabled, data, isLoadingMore, loading, fetchMore, queryFilter.values.entity, maxOffset],
   );
 
   return (
@@ -550,7 +536,8 @@ export const SearchCommand = ({ open, setOpen }) => {
               <SearchCommandGroup
                 key={group.entity}
                 entity={group.entity}
-                totalCount={group.totalCount}
+                totalCount={group.totalCount ?? undefined}
+                isTotalCountCapped={group.isTotalCountCapped}
                 input={debouncedInput}
                 queryFilter={queryFilter}
                 setOpen={setOpen}
@@ -571,6 +558,16 @@ export const SearchCommand = ({ open, setOpen }) => {
             </span>
           </div>
         )}
+
+        {hasReachedMaxOffset && !isLoadingMore && <NarrowSearchMessage className="px-3 py-4 text-center" />}
+
+        {debouncedInput !== '' &&
+          !isLoading &&
+          visibleErrors.map(({ key, error }) => (
+            <div key={key} className="p-3">
+              <MessageBoxGraphqlError error={error} />
+            </div>
+          ))}
 
         {showNoResults && (
           <div className="py-6 text-center text-sm text-muted-foreground">

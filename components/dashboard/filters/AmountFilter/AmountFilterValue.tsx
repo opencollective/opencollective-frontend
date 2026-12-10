@@ -15,7 +15,13 @@ const Amount = ({ amount, currency }: { amount: number; currency?: Currency }) =
   return <FormattedMoneyAmount amount={amount} currency={currency} precision="auto" showCurrencyCode={false} />;
 };
 
-const getMessage = ({ filterValue, currency }: { filterValue: AmountFilterValueType; currency: Currency }) => {
+const getMessage = ({
+  filterValue,
+  currency,
+}: {
+  filterValue: NonNullable<AmountFilterValueType>;
+  currency?: Currency;
+}) => {
   switch (filterValue.type) {
     case AmountFilterType.IS_EQUAL_TO:
       return (
@@ -61,7 +67,8 @@ const getMessage = ({ filterValue, currency }: { filterValue: AmountFilterValueT
   }
 };
 
-export const AmountFilterValue = ({ value, currency }: { value: AmountFilterValueType; currency: Currency }) => {
-  const message = getMessage({ filterValue: value, currency });
+export const AmountFilterValue = ({ value, currency }: { value: AmountFilterValueType; currency?: Currency }) => {
+  // Value renderers only get set values
+  const message = getMessage({ filterValue: value!, currency });
   return <div>{message}</div>;
 };

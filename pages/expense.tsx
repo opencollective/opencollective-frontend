@@ -3,13 +3,15 @@ import { useApolloClient } from '@apollo/client';
 import dayjs from 'dayjs';
 import type { InferGetServerSidePropsType } from 'next';
 import { useRouter } from 'next/router';
+import type { IntlShape, MessageValue } from 'react-intl';
 import { defineMessages, useIntl } from 'react-intl';
 
 import { getSSRQueryHelpers } from '../lib/apollo-client';
-import { getCollectivePageMetadata } from '../lib/collective';
+import { getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import { generateNotFoundError } from '../lib/errors';
+import type { ExpensePageQuery, ExpensePageQueryVariables } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
-import { addParentToURLIfMissing, getCollectivePageCanonicalURL } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
 
 import CollectiveNavbar from '../components/collective-navbar';
 import { NAVBAR_CATEGORIES } from '../components/collective-navbar/constants';
@@ -21,18 +23,20 @@ import MobileCollectiveInfoStickyBar from '../components/expenses/MobileCollecti
 import { Box, Flex } from '../components/Grid';
 import Page from '../components/Page';
 
-export const getVariablesFromQuery = query => {
+export const getVariablesFromQuery = (query: { ExpenseId?: string | string[] | number; key?: string | string[] }) => {
   const firstOfCurrentYear = dayjs(new Date(new Date().getFullYear(), 0, 1))
     .utc(true)
     .toISOString();
   return {
-    legacyExpenseId: parseInt(query.ExpenseId),
-    draftKey: query.key || null,
+    // `parseInt` converts numbers (passed by `ExpenseDrawer`) to strings first
+    legacyExpenseId: parseInt(query.ExpenseId as string),
+    // A single query parameter
+    draftKey: (query.key || null) as string | null,
     totalPaidExpensesDateFrom: firstOfCurrentYear,
   };
 };
 
-const getPropsFromQuery = query => {
+const getPropsFromQuery = (query: Record<string, string>) => {
   return {
     legacyExpenseId: parseInt(query.ExpenseId),
     draftKey: query.key || null,
@@ -40,7 +44,7 @@ const getPropsFromQuery = query => {
   };
 };
 
-const messages = defineMessages({
+const messages = defineMessages<{ readonly title: { readonly id: MessageValue; readonly title: MessageValue } }>({
   title: {
     id: 'ExpensePage.title',
     defaultMessage: '{title} · Expense #{id}',
@@ -50,19 +54,27 @@ const messages = defineMessages({
 const SIDE_MARGIN_WIDTH = 'calc((100% - 1200px) / 2)';
 
 const expensePageQueryHelper = getSSRQueryHelpers<
-  ReturnType<typeof getVariablesFromQuery>,
-  ReturnType<typeof getPropsFromQuery>
+  ExpensePageQueryVariables,
+  ReturnType<typeof getPropsFromQuery>,
+  ExpensePageQuery
 >({
   query: expensePageQuery,
   getVariablesFromContext: context => getVariablesFromQuery(context.query),
-  getPropsFromContext: context => getPropsFromQuery(context.query),
+  // Route and query parameters given only once, so they are strings
+  getPropsFromContext: context => getPropsFromQuery(context.query as Record<string, string>),
+  getRedirectFromContext: ({ query }, data) =>
+    getWrongParentRedirect(query, data.expense?.account, `/expenses/${query.ExpenseId}`, ['ExpenseId']),
 });
 
 // next.js export
 // ts-unused-exports:disable-next-line
 export const getServerSideProps = expensePageQueryHelper.getServerSideProps;
 
-const getPageMetadata = (intl, legacyExpenseId, expense) => {
+const getPageMetadata = (
+  intl: IntlShape,
+  legacyExpenseId: number,
+  expense: ExpensePageQuery['expense'] | undefined,
+) => {
   const baseMetadata = getCollectivePageMetadata(expense?.account);
   if (expense?.description) {
     return {
@@ -74,8 +86,10 @@ const getPageMetadata = (intl, legacyExpenseId, expense) => {
   }
 };
 
-const isValidCollectiveSlug = (collectiveSlug: string, expense) => {
-  return [expense.account.slug, expense.account.parent?.slug].filter(Boolean).includes(collectiveSlug);
+const isValidCollectiveSlug = (collectiveSlug: string, expense: NonNullable<ExpensePageQuery['expense']>) => {
+  return [expense.account.slug, 'parent' in expense.account ? expense.account.parent?.slug : undefined]
+    .filter(Boolean)
+    .includes(collectiveSlug);
 };
 
 // next.js export
@@ -106,7 +120,7 @@ export default function ExpensePage(props: InferGetServerSidePropsType<typeof ge
   if (!queryResult.loading) {
     if (!data || error) {
       return <ErrorPage data={data} />;
-    } else if (!data.expense) {
+    } else if (!data.expense || isHiddenAccount(data.expense.account)) {
       return <ErrorPage error={generateNotFoundError(null)} log={false} />;
     } else if (!data.expense.account || !isValidCollectiveSlug(collectiveSlug, data.expense)) {
       return <ErrorPage error={generateNotFoundError(collectiveSlug)} log={false} />;
@@ -115,6 +129,7 @@ export default function ExpensePage(props: InferGetServerSidePropsType<typeof ge
 
   const expense = data?.expense;
   const collective = expense?.account;
+  const collectiveHost = collective && 'host' in collective ? collective.host : undefined;
   const metadata = getPageMetadata(intl, props.legacyExpenseId, expense);
 
   if (draftKey && !metadata.noRobots) {
@@ -128,7 +143,8 @@ export default function ExpensePage(props: InferGetServerSidePropsType<typeof ge
         <Box width={SIDE_MARGIN_WIDTH}></Box>
         <Box flex="1 1 650px" minWidth={300} maxWidth={[null, null, null, 792]} mr={[null, 2, 3, 4]} px={2}>
           <Expense
-            data={data}
+            // `Expense` declares its own shape, which expects the nullable fields of the query to be set
+            data={data as React.ComponentProps<typeof Expense>['data']}
             loading={queryResult.loading}
             error={error}
             refetch={refetch}
@@ -144,14 +160,14 @@ export default function ExpensePage(props: InferGetServerSidePropsType<typeof ge
             <ExpenseInfoSidebar
               isLoading={queryResult.loading}
               collective={collective}
-              host={collective?.host}
+              host={collectiveHost}
               expenseHost={expense?.host}
             />
           </Box>
         </Flex>
         <Box width={SIDE_MARGIN_WIDTH} />
       </Flex>
-      <MobileCollectiveInfoStickyBar isLoading={queryResult.loading} collective={collective} host={collective?.host} />
+      <MobileCollectiveInfoStickyBar isLoading={queryResult.loading} collective={collective} host={collectiveHost} />
     </Page>
   );
 }

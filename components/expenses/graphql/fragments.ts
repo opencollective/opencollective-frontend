@@ -1,8 +1,8 @@
 import { gql } from '../../../lib/graphql/helpers';
 
-import { AccountingCategorySelectFieldsFragment } from '@/components/AccountingCategorySelect';
+import { accountingCategorySelectFieldsFragment } from '@/components/AccountingCategorySelect';
 
-import { accountHoverCardFields } from '../../AccountHoverCard';
+import { accountHoverCardFieldsFragment } from '../../AccountHoverCard';
 import { accountNavbarFieldsFragment } from '../../collective-navbar/fragments';
 
 export const loggedInAccountExpensePayoutFieldsFragment = gql`
@@ -13,6 +13,7 @@ export const loggedInAccountExpensePayoutFieldsFragment = gql`
     type
     name
     legalName
+    isUSEntity
     hasTwoFactorAuth
     location {
       id
@@ -43,6 +44,7 @@ export const loggedInAccountExpensePayoutFieldsFragment = gql`
           type
           name
           legalName
+          isUSEntity
           isActive
           isHost
           policies {
@@ -113,7 +115,7 @@ export const loggedInAccountExpensePayoutFieldsFragment = gql`
   }
 `;
 
-export const expenseHostFields = gql`
+export const expenseHostFieldsFragment = gql`
   fragment ExpenseHostFields on Host {
     id
     legacyId
@@ -168,11 +170,11 @@ export const expenseHostFields = gql`
       }
     }
   }
-  ${AccountingCategorySelectFieldsFragment}
+  ${accountingCategorySelectFieldsFragment}
 `;
 
 export const expenseValuesByRoleFragment = gql`
-  fragment ExpenseValuesByRoleFragment on ExpenseValuesByRole {
+  fragment ExpenseValuesByRole on ExpenseValuesByRole {
     id
     submitter {
       accountingCategory {
@@ -190,7 +192,7 @@ export const expenseValuesByRoleFragment = gql`
       }
     }
   }
-  ${AccountingCategorySelectFieldsFragment}
+  ${accountingCategorySelectFieldsFragment}
 `;
 
 export const expensePayeeFieldsFragment = gql`
@@ -249,6 +251,7 @@ export const expensePageExpenseFieldsFragment = gql`
   fragment ExpensePageExpenseFields on Expense {
     id
     legacyId
+    publicId
     description
     longDescription
     currency
@@ -263,9 +266,15 @@ export const expensePageExpenseFieldsFragment = gql`
       id
       ...AccountingCategorySelectFields
     }
+    balanceAccountingCategory {
+      id
+      code
+      name
+      friendlyName
+    }
     valuesByRole {
       id
-      ...ExpenseValuesByRoleFragment
+      ...ExpenseValuesByRole
     }
     amountInAccountCurrency: amountV2(currencySource: ACCOUNT) {
       valueInCents
@@ -670,20 +679,26 @@ export const expensePageExpenseFieldsFragment = gql`
       scope
       details
     }
+    kycStatus {
+      payee {
+        status
+      }
+    }
   }
 
-  ${expenseHostFields}
+  ${expenseHostFieldsFragment}
   ${accountNavbarFieldsFragment}
-  ${AccountingCategorySelectFieldsFragment}
-  ${accountHoverCardFields}
+  ${accountingCategorySelectFieldsFragment}
+  ${accountHoverCardFieldsFragment}
   ${expenseValuesByRoleFragment}
   ${expensePayeeFieldsFragment}
 `;
 
 export const expensesListFieldsFragment = gql`
-  fragment ExpensesListFieldsFragment on Expense {
+  fragment ExpensesListFields on Expense {
     id
     legacyId
+    publicId
     description
     reference
     status
@@ -699,7 +714,7 @@ export const expensesListFieldsFragment = gql`
     }
     valuesByRole {
       id
-      ...ExpenseValuesByRoleFragment
+      ...ExpenseValuesByRole
     }
     amountInAccountCurrency: amountV2(currencySource: ACCOUNT) {
       valueInCents
@@ -791,6 +806,7 @@ export const expensesListFieldsFragment = gql`
       name
       data
       isSaved
+      isVerified
     }
     payee {
       id
@@ -824,15 +840,20 @@ export const expensesListFieldsFragment = gql`
       ...AccountHoverCardFields
     }
   }
-  ${AccountingCategorySelectFieldsFragment}
+  ${accountingCategorySelectFieldsFragment}
   ${expenseValuesByRoleFragment}
-  ${accountHoverCardFields}
+  ${accountHoverCardFieldsFragment}
 `;
 
 export const expensesListAdminFieldsFragment = gql`
-  fragment ExpensesListAdminFieldsFragment on Expense {
+  fragment ExpensesListAdminFields on Expense {
     id
     onHold
+    balanceAccountingCategory {
+      id
+      code
+      name
+    }
     account {
       id
     }
@@ -861,6 +882,7 @@ export const expensesListAdminFieldsFragment = gql`
       type
       name
       data
+      isVerified
     }
     items {
       id
@@ -921,6 +943,12 @@ export const expensesListAdminFieldsFragment = gql`
           name
           imageUrl
         }
+      }
+    }
+
+    kycStatus {
+      payee {
+        status
       }
     }
   }

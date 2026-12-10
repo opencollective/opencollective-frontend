@@ -1,7 +1,6 @@
 import React from 'react';
-import type { ColumnDef } from '@tanstack/react-table';
 import dayjs from 'dayjs';
-import { groupBy, mapValues, pick, toPairs } from 'lodash';
+import { groupBy, mapValues, pick, toPairs } from 'lodash-es';
 import { Pencil } from 'lucide-react';
 import type { IntlShape } from 'react-intl';
 import { defineMessage, FormattedDate, FormattedMessage } from 'react-intl';
@@ -20,6 +19,7 @@ import type {
 import { AccountHoverCard } from '../../../AccountHoverCard';
 import Avatar from '../../../Avatar';
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
+import type { ColumnDef } from '../../../table/tableFeatures';
 import { TableActionsButton } from '../../../ui/Table';
 import { accountTrustLevelFilter } from '../../filters/AccountTrustLevelFilter';
 import { buildAccountTypeFilter } from '../../filters/AccountTypeFilter';
@@ -27,6 +27,8 @@ import { dateFilter } from '../../filters/DateFilter';
 import { dateToVariables } from '../../filters/DateFilter/schema';
 import { searchFilter } from '../../filters/SearchFilter';
 import { buildSortFilter } from '../../filters/SortFilter';
+
+import { AccountStatusBadges } from './AccountStatusBadges';
 
 export const cols = {
   collective: {
@@ -65,12 +67,13 @@ export const cols = {
         <div className="flex gap-[-4px]">
           {displayed.map(admin => (
             <AccountHoverCard
-              key={admin.id}
-              account={admin.account}
+              // The API returns no `null` members, and members always have an account
+              key={admin!.id}
+              account={admin!.account!}
               includeAdminMembership={{ accountSlug: account.slug }}
               trigger={
                 <div className="ml-[-8px] flex items-center first:ml-0">
-                  <Avatar collective={admin.account} radius={24} displayTitle={false} />
+                  <Avatar collective={admin!.account} radius={24} displayTitle={false} />
                 </div>
               }
             />
@@ -104,9 +107,10 @@ export const cols = {
     header: () => <FormattedMessage id="SubscriptionPlan" defaultMessage="Subscription Plan" />,
     cell: ({ row }) => {
       const account = row.original;
-      if ('platformSubscription' in account && account.platformSubscription.plan) {
-        const plan = account.platformSubscription.plan;
-        const startDate = account.platformSubscription.startDate;
+      // This column is only used in the list of platform subscribers, which all have a subscription
+      if ('platformSubscription' in account && account.platformSubscription!.plan) {
+        const plan = account.platformSubscription!.plan;
+        const startDate = account.platformSubscription!.startDate;
         return (
           <div>
             <div className="text-sm font-medium text-foreground">{plan.title}</div>
@@ -118,6 +122,18 @@ export const cols = {
       } else {
         return <FormattedMessage id="NoPlan" defaultMessage="No plan" />;
       }
+    },
+  },
+  status: {
+    accessorKey: 'status',
+    header: () => <FormattedMessage id="Status" defaultMessage="Status" />,
+    cell: ({ row }) => {
+      const account = row.original;
+      return (
+        <div className="flex flex-wrap items-center gap-1">
+          <AccountStatusBadges account={account} />
+        </div>
+      );
     },
   },
   legacyPlan: {
@@ -163,7 +179,7 @@ export const cols = {
     header: '',
     cell: ({ row, table }) => {
       const collective = row.original;
-      const { onClickEdit } = table.options.meta as any;
+      const { onClickEdit } = table.options.meta as { onClickEdit: (account: SubscriberFieldsFragment) => void };
       return (
         // Stop propagation since the row is clickable
         // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
@@ -207,7 +223,7 @@ const typeFilter = buildAccountTypeFilter({
 
 const lastTransactionDateFilter = {
   ...dateFilter,
-  toVariables: value => dateToVariables(value, 'lastTransaction'),
+  toVariables: (value: z.infer<typeof dateFilter.schema>) => dateToVariables(value, 'lastTransaction'),
   filter: {
     ...dateFilter.filter,
     labelMsg: defineMessage({ id: 'lastTransaction', defaultMessage: 'Last Transaction' }),
@@ -258,13 +274,15 @@ export const AVAILABLE_FEATURES = [
   'UPDATES',
   'RECEIVE_FINANCIAL_CONTRIBUTIONS',
   'RECEIVE_EXPENSES',
-  'RECEIVE_GRANTS',
   'ACCOUNT_MANAGEMENT',
 ] as const satisfies readonly PlanFeatureKey[];
 
 // Compile-time check: all PlanFeaturesFragment keys must be in AVAILABLE_FEATURES
 type Assert<T extends true> = T;
+type MissingPlanFeatureKeys = Exclude<PlanFeatureKey, (typeof AVAILABLE_FEATURES)[number]>;
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- type exists for compile-time validation only
 type _AssertAllPlanFeaturesPresent = Assert<
-  Exclude<PlanFeatureKey, (typeof AVAILABLE_FEATURES)[number]> extends never ? true : false
+  [MissingPlanFeatureKeys] extends [never]
+    ? true
+    : `Add missing keys to AVAILABLE_FEATURES: ${MissingPlanFeatureKeys & string}`
 >;

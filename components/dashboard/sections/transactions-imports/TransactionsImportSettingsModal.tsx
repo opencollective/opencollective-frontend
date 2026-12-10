@@ -1,12 +1,20 @@
 import React from 'react';
 import { gql, useApolloClient, useMutation } from '@apollo/client';
 import { Form, Formik } from 'formik';
-import { omit } from 'lodash';
+import { omit } from 'lodash-es';
 import { AlertTriangle, ArchiveIcon, Plug } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../../../lib/errors';
-import type { TransactionsImport } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  DeleteConnectedAccountMutation,
+  DeleteConnectedAccountMutationVariables,
+  DeleteTransactionsImportMutation,
+  DeleteTransactionsImportMutationVariables,
+  EditTransactionsImportMutation,
+  EditTransactionsImportMutationVariables,
+  TransactionsImport,
+} from '../../../../lib/graphql/types/v2/graphql';
 import type { PlaidDialogStatus } from '@/lib/hooks/usePlaidConnectDialog';
 import { useRedirectToGoCardlessConnect } from '@/lib/hooks/useRedirectToGoCardlessConnect';
 
@@ -62,9 +70,9 @@ const deleteConnectedAccountMutation = gql`
 export default function TransactionsImportSettingsModal({
   hostId,
   transactionsImport,
-  plaidStatus,
+  plaidStatus = 'idle',
   onOpenChange,
-  showPlaidDialog,
+  showPlaidDialog = () => {},
   isOpen,
   hasRequestedSync,
   setHasRequestedSync,
@@ -85,18 +93,44 @@ export default function TransactionsImportSettingsModal({
     'id' | 'source' | 'name' | 'type' | 'isSyncing' | 'lastSyncAt' | 'institutionAccounts' | 'institutionId'
   > &
     React.ComponentProps<typeof TransactionsImportAssignmentsForm>['transactionsImport'] & {
-      connectedAccount?: Pick<TransactionsImport['connectedAccount'], 'id'>;
+      connectedAccount?: { id: string } | null;
     };
 }) {
   const { toast } = useToast();
   const intl = useIntl();
   const apolloClient = useApolloClient();
   const { redirectToGoCardlessConnect, isRedirecting } = useRedirectToGoCardlessConnect();
-  const [editTransactionsImport] = useMutation(editTransactionsImportMutation);
-  const [deleteConnectedAccount, { loading: isDisconnecting }] = useMutation(deleteConnectedAccountMutation);
-  const [deleteTransactionsImport, { loading: isDeleting }] = useMutation(deleteTransactionsImportMutation);
+  const [editTransactionsImport] = useMutation<EditTransactionsImportMutation, EditTransactionsImportMutationVariables>(
+    editTransactionsImportMutation,
+  );
+  const [deleteConnectedAccount, { loading: isDisconnecting }] = useMutation<
+    DeleteConnectedAccountMutation,
+    DeleteConnectedAccountMutationVariables
+  >(deleteConnectedAccountMutation);
+  const [deleteTransactionsImport, { loading: isDeleting }] = useMutation<
+    DeleteTransactionsImportMutation,
+    DeleteTransactionsImportMutationVariables
+  >(deleteTransactionsImportMutation);
+
+  // If the modal unmounts mid-sync, the sync button can't reset the request flag itself, which would leave
+  // the parent polling forever. Mirror the latest values in refs so the unmount cleanup can clear it.
+  const syncRequestRef = React.useRef({ hasRequestedSync, setHasRequestedSync });
+  React.useEffect(() => {
+    syncRequestRef.current = { hasRequestedSync, setHasRequestedSync };
+  }, [hasRequestedSync, setHasRequestedSync]);
+  React.useEffect(() => {
+    return () => {
+      if (syncRequestRef.current.hasRequestedSync) {
+        syncRequestRef.current.setHasRequestedSync(false);
+      }
+    };
+  }, []);
 
   const handleDisconnect = async () => {
+    if (!transactionsImport.connectedAccount) {
+      return;
+    }
+
     try {
       await deleteConnectedAccount({
         variables: { connectedAccount: { id: transactionsImport.connectedAccount.id } },
@@ -151,7 +185,10 @@ export default function TransactionsImportSettingsModal({
               initialValues={transactionsImport}
               onSubmit={async values => {
                 try {
-                  await editTransactionsImport({ variables: { ...omit(values, ['__typename']) } });
+                  await editTransactionsImport({
+                    // The whole import is sent, and the server ignores what the mutation does not declare
+                    variables: { ...omit(values, ['__typename']) } as EditTransactionsImportMutationVariables,
+                  });
                   onOpenChange(false);
                   toast({
                     variant: 'success',
@@ -296,7 +333,12 @@ export default function TransactionsImportSettingsModal({
                   </p>
                   <Button
                     loading={isRedirecting}
+                    disabled={!transactionsImport.institutionId}
                     onClick={async () => {
+                      if (!transactionsImport.institutionId) {
+                        return;
+                      }
+
                       try {
                         await redirectToGoCardlessConnect(hostId, transactionsImport.institutionId, {
                           locale: intl.locale ?? 'en',

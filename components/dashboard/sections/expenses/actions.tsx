@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLazyQuery, useMutation } from '@apollo/client';
-import { compact, pick } from 'lodash';
+import { compact, pick } from 'lodash-es';
 import {
   Check,
   Copy,
@@ -23,19 +23,25 @@ import expenseTypes from '../../../../lib/constants/expenseTypes';
 import { i18nGraphqlException } from '../../../../lib/errors';
 import { gql } from '../../../../lib/graphql/helpers';
 import type {
+  ExpenseActionsExpenseStatusQuery,
+  ExpenseActionsExpenseStatusQueryVariables,
   ExpenseHostFieldsFragment,
-  ExpensesListAdminFieldsFragmentFragment,
-  ExpensesListFieldsFragmentFragment,
+  ExpenseProcessAction,
+  ExpensesListAdminFieldsFragment,
+  ExpensesListFieldsFragment,
+  ProcessExpenseActionMutation,
+  ProcessExpenseActionMutationVariables,
+  ProcessExpensePaymentParams,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus } from '../../../../lib/graphql/types/v2/graphql';
 import { useAsyncCall } from '../../../../lib/hooks/useAsyncCall';
 import useClipboard from '../../../../lib/hooks/useClipboard';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
-import { getCollectivePageCanonicalURL, getDashboardRoute } from '../../../../lib/url-helpers';
+import { saveInvoice } from '../../../../lib/transactions';
+import { getDashboardRoute, getPermalinkUrl } from '../../../../lib/url-helpers';
 import { collectiveAdminsMustConfirmAccountingCategory } from '@/components/expenses/lib/accounting-categories';
-import type LoggedInUser from '@/lib/LoggedInUser';
-import { PREVIEW_FEATURE_KEYS } from '@/lib/preview-features';
 
+import type { AccountingCategorySelectProps } from '@/components/AccountingCategorySelect';
 import { shouldShowDuplicateExpenseButton } from '@/components/expenses/ExpenseMoreActionsButton';
 import { getDisabledMessage } from '@/components/expenses/PayExpenseButton';
 import SecurityChecksModal, { expenseRequiresSecurityConfirmation } from '@/components/expenses/SecurityChecksModal';
@@ -55,6 +61,7 @@ import { toast } from '../../../ui/useToast';
 import { ALL_SECTIONS } from '../../constants';
 import { DashboardContext } from '../../DashboardContext';
 
+import { getExpensePipelineOverviewRefetchQueries, shouldRefetchExpensePipeline } from './ExpensePipelineOverview';
 import { getScheduledExpensesQueryVariables, scheduledExpensesQuery } from './ScheduledExpensesBanner';
 
 /**
@@ -64,7 +71,6 @@ const getErrorContent = (
   intl: ReturnType<typeof useIntl>,
   error: Error | { message?: string },
   host?: ExpenseHostFieldsFragment | null,
-  LoggedInUser?: LoggedInUser,
 ): { title?: string; message: React.ReactNode } => {
   const message = error?.message;
   if (message) {
@@ -72,13 +78,7 @@ const getErrorContent = (
       return {
         title: intl.formatMessage({ defaultMessage: 'Insufficient Paypal balance', id: 'BmZrOu' }),
         message: (
-          <Link
-            href={
-              LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS)
-                ? `/dashboard/${host.slug}/${ALL_SECTIONS.PAY_DISBURSEMENTS}`
-                : `/dashboard/${host.slug}/${ALL_SECTIONS.HOST_EXPENSES}`
-            }
-          >
+          <Link href={`/dashboard/${host.slug}/${ALL_SECTIONS.PAY_DISBURSEMENTS}`}>
             <FormattedMessage
               id="PayExpenseModal.RefillBalanceError"
               defaultMessage="Refill your balance from the Host dashboard"
@@ -101,8 +101,8 @@ const SubmitExpenseFlow = React.lazy(() =>
  * Type for expense data used in actions. Combines ExpensesListFieldsFragment and
  * ExpensesListAdminFieldsFragment with optional additional fields that may be present
  */
-type ExpenseQueryNode = ExpensesListFieldsFragmentFragment &
-  ExpensesListAdminFieldsFragmentFragment & {
+type ExpenseQueryNode = ExpensesListFieldsFragment &
+  ExpensesListAdminFieldsFragment & {
     host?: ExpenseHostFieldsFragment | null;
   };
 
@@ -157,7 +157,13 @@ const PayExpenseModalWrapper = ({
       host={host}
       canPayWithAutomaticPayment={canPayWithAutomaticPayment}
       onClose={() => setOpen(false)}
-      onSubmit={onSubmit}
+      onSubmit={async values => {
+        // PayExpenseModal does not close itself; its caller must. The `onSubmit` handler resolves
+        // on success and throws on failure (see the `pay` action), so close the modal once the
+        // payment resolves and let the throw keep it open (with its error toast) on failure.
+        await onSubmit(values as { action: string } & Record<string, unknown>);
+        setOpen(false);
+      }}
     />
   );
 };
@@ -183,14 +189,15 @@ const ApproveExpenseModalWrapper = ({
     <ApproveExpenseModal
       expense={expense}
       host={host}
-      account={account}
+      // Top-level accounts come with `parent: null`, which the select treats like a missing parent
+      account={account as AccountingCategorySelectProps['account']}
       onConfirm={onConfirm}
       onClose={() => setOpen(false)}
     />
   );
 };
 
-const DuplicateExpenseFlowWrapper = ({
+export const DuplicateExpenseFlowWrapper = ({
   open,
   setOpen,
   expenseId,
@@ -267,7 +274,7 @@ type UseExpenseActionsOptions = {
    * Called after expense is deleted
    */
   onDelete?: (expense: ExpenseQueryNode) => void;
-  host?: ExpenseHostFieldsFragment;
+  host?: ExpenseHostFieldsFragment | null;
 };
 
 export function useExpenseActions<T extends ExpenseQueryNode>({
@@ -282,8 +289,12 @@ export function useExpenseActions<T extends ExpenseQueryNode>({
   const { account: dashboardAccount } = React.useContext(DashboardContext);
   const { copy, isCopied } = useClipboard();
 
-  const [processExpense] = useMutation(processExpenseMutation);
-  const [getExpenseStatus] = useLazyQuery(expenseStatusQuery);
+  const [processExpense] = useMutation<ProcessExpenseActionMutation, ProcessExpenseActionMutationVariables>(
+    processExpenseMutation,
+  );
+  const [getExpenseStatus] = useLazyQuery<ExpenseActionsExpenseStatusQuery, ExpenseActionsExpenseStatusQueryVariables>(
+    expenseStatusQuery,
+  );
 
   /**
    * Polls the expense status after a Stripe payment until it reaches PAID or PROCESSING status.
@@ -314,20 +325,7 @@ export function useExpenseActions<T extends ExpenseQueryNode>({
     [getExpenseStatus],
   );
 
-  const { callWith: downloadInvoiceWith } = useAsyncCall(
-    async (expense: T) => {
-      const { saveAs } = await import('file-saver');
-      const { fetchFromPDFService } = await import('../../../../lib/api');
-      const { expenseInvoiceUrl } = await import('../../../../lib/url-helpers');
-
-      const invoiceUrl = expenseInvoiceUrl(expense.id);
-      const blob = await fetchFromPDFService(invoiceUrl);
-      const date = new Date().toISOString().split('T')[0];
-      const filename = `Expense-${expense.legacyId}-invoice-${date}.pdf`;
-      return saveAs(blob, filename);
-    },
-    { useErrorToast: true },
-  );
+  const { callWith: downloadInvoiceWith } = useAsyncCall(saveInvoice, { useErrorToast: true });
 
   const getActions: GetActions<T> = (
     expense: T,
@@ -353,8 +351,12 @@ export function useExpenseActions<T extends ExpenseQueryNode>({
     };
 
     const handleProcessExpense = async (action: string, message?: string) => {
+      const refetchQueries = shouldRefetchExpensePipeline(action) ? getExpensePipelineOverviewRefetchQueries(host) : [];
+
       await processExpense({
-        variables: { id: expense.id, legacyId: expense.legacyId, action, message },
+        // Callers pass `ExpenseProcessAction` values
+        variables: { id: expense.id, legacyId: expense.legacyId, action: action as ExpenseProcessAction, message },
+        refetchQueries,
       });
       onMutationSuccess();
     };
@@ -365,21 +367,26 @@ export function useExpenseActions<T extends ExpenseQueryNode>({
         {
           type,
           expense,
+          onSuccess: () => {
+            onMutationSuccess();
+          },
         },
         `confirm-expense-${expense.id}-${type}`,
       );
     };
 
     const handleCopyLink = () => {
-      copy(`${getCollectivePageCanonicalURL(expense.account)}/expenses/${expense.legacyId}`);
+      copy(getPermalinkUrl(expense.publicId));
     };
 
     const handleDownloadInvoice = () => {
-      return downloadInvoiceWith(expense)();
+      return downloadInvoiceWith({ expenseId: expense.id })();
     };
 
     const invoiceTypes = [expenseTypes.INVOICE, expenseTypes.SETTLEMENT, expenseTypes.PLATFORM_BILLING] as string[];
-    const canSeeInvoice = permissions.canSeeInvoiceInfo && invoiceTypes.includes(expense.type);
+    const hasAttachedInvoiceFile = Boolean(expense.invoiceFile?.url);
+    const canSeeInvoice =
+      permissions.canSeeInvoiceInfo && invoiceTypes.includes(expense.type) && !hasAttachedInvoiceFile;
 
     const transactionsUrl =
       dashboardAccount?.isHost && host?.id === dashboardAccount.id
@@ -406,10 +413,19 @@ export function useExpenseActions<T extends ExpenseQueryNode>({
           variables: getScheduledExpensesQueryVariables(host.slug),
         });
       }
+      if (shouldRefetchExpensePipeline(action)) {
+        refetchQueries.push(...getExpensePipelineOverviewRefetchQueries(host));
+      }
 
       try {
         await processExpense({
-          variables: { id: expense.id, legacyId: expense.legacyId, action, paymentParams },
+          // `PayExpenseModal` submits an `ExpenseProcessAction` with its payment params
+          variables: {
+            id: expense.id,
+            legacyId: expense.legacyId,
+            action: action as ExpenseProcessAction,
+            paymentParams: paymentParams as ProcessExpensePaymentParams,
+          },
           refetchQueries,
         });
 
@@ -421,7 +437,7 @@ export function useExpenseActions<T extends ExpenseQueryNode>({
         onMutationSuccess();
         return true;
       } catch (e) {
-        const errorContent = getErrorContent(intl, e, host, LoggedInUser);
+        const errorContent = getErrorContent(intl, e as Error, host);
         toast({ variant: 'error', title: errorContent.title, message: errorContent.message });
         return false;
       }
@@ -631,7 +647,7 @@ export function useExpenseActions<T extends ExpenseQueryNode>({
                 return (
                   <ExpenseConfirmDeletion
                     expense={expense}
-                    onDelete={deletedExpense => {
+                    onDelete={(deletedExpense: T) => {
                       onDelete?.(deletedExpense);
                       onMutationSuccess();
                     }}

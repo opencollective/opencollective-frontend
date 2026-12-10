@@ -1,13 +1,12 @@
 import React from 'react';
-import type { ColumnDef, TableMeta } from '@tanstack/react-table';
-import { includes } from 'lodash';
+import { includes } from 'lodash-es';
 import { Check, Copy, Filter, MinusCircle, MoreHorizontal, PanelRightOpen } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { CollectiveType } from '@/lib/constants/collectives';
 import useProcessExpense from '@/lib/expenses/useProcessExpense';
-import { type Expense, ExpenseStatus } from '@/lib/graphql/types/v2/graphql';
+import { type AccountExpensesQuery, type Amount, type Expense, ExpenseStatus } from '@/lib/graphql/types/v2/graphql';
 import formatCollectiveType from '@/lib/i18n/collective-type';
 import { getDashboardRoute } from '@/lib/url-helpers';
 
@@ -32,9 +31,10 @@ import {
 } from '@/components/ui/DropdownMenu';
 import { TableActionsButton } from '@/components/ui/Table';
 
+import type { ColumnDef, TableMeta } from '../../../table/tableFeatures';
 import { DashboardContext } from '../../DashboardContext';
 
-export const grantColumns: Record<string, ColumnDef<any, any>> = {
+export const grantColumns: Record<string, ColumnDef<Expense, any>> = {
   account: {
     accessorKey: 'account',
     header: () => <FormattedMessage defaultMessage="Fund" id="Tags.FUND" />,
@@ -47,7 +47,7 @@ export const grantColumns: Record<string, ColumnDef<any, any>> = {
     header: () => <FormattedMessage defaultMessage="Beneficiary" id="VfJsl4" />,
     cell: ({ row }) => {
       const grant = row.original;
-      return <BeneficiaryCell grant={grant} />;
+      return <BeneficiaryCell grant={grant as BeneficiaryGrant} />;
     },
   },
   createdAt: {
@@ -61,7 +61,8 @@ export const grantColumns: Record<string, ColumnDef<any, any>> = {
     accessorKey: 'amount',
     header: () => <FormattedMessage defaultMessage="Amount" id="Fields.amount" />,
     cell: ({ row }) => {
-      const grant = row.original;
+      // `amountInAccountCurrency` is an alias of `amountV2` in the grants queries
+      const grant: Expense & { amountInAccountCurrency?: Amount } = row.original;
       const hasExchangeRate =
         grant.amountInAccountCurrency && grant.amountInAccountCurrency?.currency !== grant.currency;
       return (
@@ -122,7 +123,7 @@ export const grantColumns: Record<string, ColumnDef<any, any>> = {
   },
 };
 
-export type GrantsTableMeta = TableMeta<any> & {
+export type GrantsTableMeta = TableMeta<Expense> & {
   onViewDetailsClick: (grant: Expense) => void;
   enableViewGrantsByBeneficiary?: boolean;
   refetch: () => void;
@@ -233,13 +234,21 @@ function MoreActionsMenu(props: MoreActionsMenuProps) {
   );
 }
 
-function BeneficiaryCell({ grant }) {
+type HoverCardAccount = React.ComponentProps<typeof AccountHoverCard>['account'];
+type GrantNode = NonNullable<NonNullable<AccountExpensesQuery['expenses']['nodes']>[number]>;
+/** The grants queries select the payee with the hover card fields and `grantHistory` */
+type BeneficiaryGrant = Pick<Expense, 'status' | 'createdByAccount'> & {
+  payee: HoverCardAccount & Pick<GrantNode['payee'], 'grantHistory'>;
+};
+
+function BeneficiaryCell({ grant }: { grant: BeneficiaryGrant }) {
   const { account: dashboardAccount } = React.useContext(DashboardContext);
 
   const intl = useIntl();
 
   const grantHistory = grant.payee.grantHistory;
-  const hasPreviousGrants = grantHistory?.totalCount > 0;
+  // Comparing a missing count is `false`
+  const hasPreviousGrants = (grantHistory?.totalCount as number) > 0;
   const beneficiary = grant.payee;
   const createdByAccount = grant.createdByAccount;
 
@@ -258,7 +267,8 @@ function BeneficiaryCell({ grant }) {
               <AvatarWithLink
                 size={32}
                 account={beneficiary}
-                secondaryAccount={beneficiary.id === createdByAccount.id ? null : createdByAccount}
+                // Unguarded already: a grant without a creator would crash here
+                secondaryAccount={beneficiary.id === createdByAccount!.id ? null : createdByAccount}
               />
             </span>
           }
@@ -316,7 +326,7 @@ function BeneficiaryCell({ grant }) {
   );
 }
 
-function FundCell({ account }) {
+function FundCell({ account }: { account: HoverCardAccount }) {
   return (
     <div className="flex">
       <div className="pr-4">

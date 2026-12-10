@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Last Updated: November 13th 2025**
+**Last Updated: August 7th 2026**
 
 These Terms of Service ("**Terms**") apply to your access to and use of the **Open Collective Platform**, accessible through **opencollective.com** and related domains, as well as other websites, applications, and online services (collectively, "**the Platform**" or "**the Services**"). The Platform is provided and operated by **OFi Technologies LLC** ("**OFiTech**", "**we**", "**us**", or "**our**"), a company 100% owned and controlled by **Open Finance Consortium Inc.**, a Delaware **501(c)(6)** nonprofit corporation ("**OFi Consortium**" or "**OFiCo**"). **By creating an account or otherwise accessing the Platform, you agree to these Terms. If you do not agree to these Terms, including the mandatory arbitration provision and class action waiver in Section 18 that applies to residents of the United States, do not access or use our Platform.**
 
@@ -8,25 +8,25 @@ If you have any questions about these Terms, you may contact us at [support@open
 
 ## 1. Overview of Our Platform
 
-(a) Our Platform provides a system that may be used by individuals ("Individuals"), by legal entities ("Organizations" or "Independent Collectives"), and by groups with a shared purpose ("Collectives") to create accounts and collaborate around shared financial activity.
+(a) Our Platform provides a system that may be used by individuals ("Individuals"), by legal entities ("Organizations"), and by groups with a shared purpose ("Collectives") to create accounts and collaborate around shared financial activity.
 
-Individuals, and Organizations (and Independent Collectives) can participate directly on the Platform, for example by contributing funds to Collectives or by submitting and receiving payment for expenses. Collectives use a Host to collect and disburse funds that support their activities.
+Individuals and Organizations can participate directly on the Platform, for example by contributing funds to Collectives or by submitting and receiving payment for expenses. Collectives use a Host to collect and disburse funds that support their activities.
 
-The goal of the Platform is to promote transparency and make it easier to track incoming and outgoing funds for the benefit of Individuals, Collectives, and Organizations (and Independent Collectives).
+The goal of the Platform is to promote transparency and make it easier to track incoming and outgoing funds for the benefit of Individuals, Collectives, and Organizations.
 
-Below is a list of the main roles that may be associated with each Collective, Organization (and Independent Collective):
+Below is a list of the main roles that may be associated with each Collective and Organization:
 
 - **"Host"** - an Organization that receives and holds funds contributed by Financial Contributors via the Platform on behalf of one or more Collectives. Hosts may also be referred to as "Fiscal Hosts". Additional terms for Hosts are included in Section 7 below.
 
 - **"Contributor"** - a Contributor is an individual or entity that participates in the Collective in some way, such as by acting as a Collective Admin, Financial Contributor, or Expense Submitter, or by participating in any other way.
 
-- **"Admin"** - an Admin is a Contributor that has administrator responsibilities for a Collective or an Organization (or an Independent Collective), including editing its content and the ability to approve expense payments associated with the Collective or Organization (or Independent Collective). Additional terms for Collective Admins are included in Section 5 below.
+- **"Admin"** - an Admin is a Contributor that has administrator responsibilities for a Collective or an Organization, including editing its content and the ability to approve expense payments associated with the Collective or Organization. Additional terms for Collective Admins are included in Section 5 below.
 
 - **"Financial Contributor"** - a Financial Contributor is a Contributor that uses the Platform to contribute funds to a Host that are intended to support a particular Collective. Additional terms for Financial Contributors are included in Section 4 below.
 
 - **"Expense Submitter"** - an Expense Submitter is a Contributor that submits a payment request in connection with an expense incurred by that user in support of a Collective. Additional terms for Expense Submitters are included in Section 8 below.
 
-(b) For clarity, the Platform does not at any time receive, hold, or control funds on behalf of users.
+(b) For clarity, OFiTech does not receive or hold charitable contributions made by Contributors for the benefit of Hosts or Collectives. However, OFiTech may receive Platform Tips remitted by Hosts in accordance with Section 9(a).
 All funds are collected and disbursed by Hosts through integrated third-party services such as Stripe, PayPal, or Wise ("Payment Processors"), or through other manual payment methods.
 Payment Processors handle contributions from Financial Contributors and disburse approved expense payments on behalf of Hosts.
 They may charge their own fees ("Payment Processor Fees") as described in Section 9(c).
@@ -50,9 +50,9 @@ This Section applies to you if you use the Platform as a Financial Contributor.
 
 (a) **Responsibility.** Before committing to make any contribution via the Platform, each Financial Contributor must (i) read the full description of the Collective and its mission, and (ii) review the criteria and process requirements specified by the Collective and its Host (if any) for receiving expense payments. By contributing to the Host for designation to a Collective, you agree to look solely to the applicable Contributors or Host of the applicable Collective to resolve any questions or disputes regarding contributions or expected payments.
 
-(b) **Contributions.** Each contribution you make is paid directly to an Organization (or Independent Collective) that receives and holds funds. When a contribution is intended for a Collective, it is received and held by the Organization acting as its Host and must be used (less any applicable fees) in support of the designated Collective. When a contribution is intended for an Organization (or Independent Collective), it is held and used in accordance with that Organization’s stated purpose and terms.
+(b) **Contributions.** Each contribution you make is paid directly to an Organization that receives and holds funds. When a contribution is intended for a Collective, it is received and held by the Organization acting as its Host and must be used (less any applicable fees) in support of the designated Collective. When a contribution is intended for an Organization, it is held and used in accordance with that Organization’s stated purpose and terms.
 
-When making a contribution, you may be offered the option to include a voluntary Platform Tip to support the operation of the Platform, as described in Section 9(a).
+When making a contribution, you may also elect to pay a voluntary Platform Tip to support the operation, maintenance, and development of the Platform by OFiTech. Only the amount designated as a contribution to the Host or Collective constitutes your contribution. Any Platform Tip is a separate payment to OFiTech. A Platform Tip is separate from and in addition to your contribution to the Host or Collective, is paid for the benefit of OFiTech, and does not constitute a contribution to the Host or the applicable Collective. Platform Tips are described further in Section 9(a). By submitting a Platform Tip, you authorize the Host to collect the Platform Tip on behalf of OFiTech and remit it to OFiTech in accordance with these Terms.
 
 Our Platform allows you to use and store a payment method via the Platform that is acceptable to us ("**Payment Method**") to pay for any contributions or to receive any expense payments. You represent and warrant that you are authorized to use the Payment Method. You authorize our designated third-party Payment Processor to charge the amount specified to your Payment Method for any contribution you authorize via the Platform. If the Payment Method cannot be verified, is invalid, or is not otherwise acceptable, your contribution may be suspended or cancelled automatically. Some Payment Methods may be offered as separately branded Payment Processor services (such as PayPal), and you agree to comply with the terms of those services.
 
@@ -81,15 +81,15 @@ This Section applies to you if you use the Platform as a Collective Admin.
 
 This Section applies to you if you use the Platform as a Host.
 
-(a) **Set-Up.** Any person or entity seeking to serve as Host for a Collective must be approved via the Platform. Hosts must remit any Platform Tips collected through the Platform to OFiTech as described in Section 9(a). Hosts are also subject to the plan terms and usage allowances described in Section 9(e).
+(a) **Set-Up.** Any person or entity seeking to serve as Host for a Collective must be approved via the Platform. Hosts acknowledge and agree that Platform Tips are paid by Contributors for the benefit of OFiTech and are not Collective Funds or Host revenue. To facilitate payment processing, Hosts receive or hold Platform Tips solely as OFiTech’s limited collection agent and must promptly remit all Platform Tips to OFiTech in accordance with Section 9(a). Hosts acquire no ownership interest in Platform Tips and may not use Platform Tips for any purpose other than remittance to OFiTech. Organizations acting as Hosts are also subject to the plan terms and usage allowances described in Section 9(e).
 
 (b) **Contributions.** You agree to accept contributions of funds from Financial Contributors for designation to a specific Collective ("**Collective Funds**"). You must take accounting measures to segregate Collective Funds from your other funds, and maintain and use the Collective Funds solely for the benefit of the designated Collective and in accordance with these Terms. The Platform is designed to assist you in satisfying these responsibilities, by enabling you to export the global ledger and helping you to track the budget of each Collective to determine whether the Collective is operating as intended.
 
 (c) **Expense Payments.** You may receive requests for payment of Collective Funds in the form of Expenses (**Expenses**) from Collective Admins in connection with expense payment requests submitted by Expense Submitters. Expenses must be approved by a Collective Admin through the Platform before they are eligible for payment. You are responsible for reviewing Expenses to confirm that they meet the Collective’s applicable criteria and process requirements for payment, and only authorizing disbursements if the Expense meets such requirements and is permitted under applicable law. If the Expense meets such requirements, you will authorize disbursement of the applicable amount of Collective Funds via the Platform.
 
-(d) **Host Fees**. You may charge a reasonable fee to the Collective in exchange for providing host services. You must disclose this fee clearly and conspicuously in advance of accepting any Collective Admin’s request that you serve as a Host for a Collective. Host Fees are distinct from and in addition to any Platform Tips or Platform Fees described in Section 9(a).
+(d) **Host Fees**. You may charge a reasonable fee to the Collective in exchange for providing host services. You must disclose this fee clearly and conspicuously in advance of accepting any Collective Admin’s request that you serve as a Host for a Collective. Host Fees are distinct from and in addition to any Platform Tips or Crowdfunding Fees described in Section 9(a).
 
-(e) **Tax Deduction.** You are responsible for providing any tax receipts, if applicable, to Financial Contributors who make contributions. Our Platform helps facilitate your compliance responsibilities by issuing receipts to Financial Contributors. However, you are responsible for providing all the details that will appear on those receipts to make sure that they can be tax deductible receipts (if applicable).
+(e) **Tax Deduction.** You are responsible for providing any tax receipts, if applicable, to Financial Contributors who make contributions. Our Platform helps facilitate your compliance responsibilities by issuing receipts to Financial Contributors. However, you are responsible for providing all the details that will appear on those receipts to make sure that they can be tax-deductible receipts (if applicable). Receipts issued by or on behalf of the Host cover only the contribution to the Host or Collective and do not include any Platform Tip. Platform Tips are receipted separately to the Contributor by or on behalf of OFiTech, and any such receipt will clearly indicate that the Platform Tip is paid to OFiTech and is not a charitable contribution to the Host or any Collective. Hosts remain responsible for determining the appropriate tax treatment of contributions and ensuring that any charitable deduction acknowledgment accurately reflects only the deductible portion of the payment.
 
 (f) **Compliance.** You must comply with all applicable laws, rules and regulations in connection with your Host activities, including money transmission, record keeping, accounting, tax, and other compliance requirements. You represent and warrant that (i) you have full power and authority to perform the obligations to the Collective; (ii) your use of the Platform, and performance under these Terms, will not violate any contractual or other restrictions applicable to you or any applicable law, rule or regulation.
 
@@ -103,19 +103,33 @@ Expense Submitters must only submit requests for payment via the Platform for ex
 
 (a) **Platform Tips.** The Platform, operated by OFiTech, relies primarily on voluntary Platform Tips to sustain its operation, development, and maintenance.
 
-Platform Tips are included in the total amount collected by the Host when a Contributor makes a payment. They are accounted for separately from Collective Funds and do not reduce the amount contributed to the Collective. For recurring contributions, Platform Tips are included on each recurring payment.
+Platform Tips are voluntary payments made by Contributors to OFiTech to support the operation, maintenance, and development of the Platform. Platform Tips are separate from, and in addition to, contributions made to a Host or designated Collective and do not reduce the amount contributed to the Collective. For recurring contributions, Platform Tips are included on each recurring payment.
 
-The Host is responsible for remitting Platform Tips to OFiTech (or its affiliates). Remittance may occur:
+For payment processing convenience, a Platform Tip may be collected together with a Contributor’s contribution through the Host’s payment account. In such circumstances, the Host receives or holds the Platform Tip solely as OFiTech’s limited collection agent and not as beneficial owner. Platform Tips do not constitute Collective Funds or Host revenue and shall not be treated as such by the Host.
+
+The Host must promptly remit all Platform Tips to OFiTech (or its affiliates). Remittance may occur:
 a. automatically through the payment processor’s integrated "application fee" mechanism (for example, Stripe); or
 b. periodically through invoicing or reconciliation when automatic transfer is not available.
 
-In cases where Platform Tips where not enabled or available for a Contribution, OFiTech may apply a Platform Fee charged to the Host (as defined in Section 9(e)).
+Platform Tips are payments to OFiTech and are not charitable contributions to the Host or any Collective. Platform Tips are receipted to Contributors separately from contributions, as described in Section 7(e).
+
+In cases where Platform Tips are not enabled or available for a Contribution, OFiTech may apply a Crowdfunding Fee of 5% charged to the Host.
 
 (c) **Payment Processor Fees**. If you use a Payment Processor (as defined in Section 1(b)) to collect contributions or disburse expense payments, that third-party service may charge additional fees ("Payment Processor Fees"). These fees are charged directly by the Payment Processor, and OFiTech is not responsible for them or for any actions, omissions, or errors by the Payment Processor.
 
 (d) **Taxes.** It is the Host’s responsibility to determine what, if any taxes apply to collection of contributions and disbursement of expense payments, including, for example, sales, use, value added, and similar taxes. It is also the Host’s responsibility to withhold, collect, report and remit the correct taxes to the appropriate tax authorities. OFiTech is not responsible for withholding, collecting, reporting, or remitting any sales, use, value added, or similar tax arising from any transaction completed via the Platform.
 
-(e) **Platform Fees.** For Contribution not subject to Platform Tips, the Platform applies a 15% "Platform Share (or "Host Fee Share"). If your Host Fee is 10% and your Collectives bring in $1,000, the Host gets $100 and $15 (15%) is the "Platform Share".
+(e) **Organization Plans.** OFi Technologies provides a range of plans for Organizations using the Platform.
+
+Organization pricing is based on two factors: the features needed and the volume of activity managed on the Platform. Each plan has two parts: a tier (Discover, Basic, or Pro) based on the features needed, and a package within that tier based on the amount of monthly activity. Activity is measured by the number of Active Collectives or Funds managed during the month and the number of Expenses paid through the Platform in the same period. A Collective or Fund is considered "Active" if it has at least one financial transaction in the month.
+
+The Discover Plan is the base plan available to all Organizations. It includes a free allowance of up to one Active Collective and ten Paid Expenses per billing period. Additional usage beyond these included amounts is billed at the applicable per-unit rates.
+
+Paid plans, such as Basic and Pro, provide higher included allowances and access to additional features. The current scope, allowances, and pricing of all Organization Plans are published on our [Pricing page](https://opencollective.com/pricing) and may be updated from time to time.
+
+Organizations are billed monthly at the end of each calendar billing period for any plan fees and usage-based charges. Payment may be processed automatically through the designated payment processor or by invoice, as determined by OFiTech. Payment is due upon receipt unless otherwise specified in writing.
+
+Organization Plans are separate from and in addition to any Host Fees or Platform Tips described elsewhere in these Terms.
 
 ## 10. User Content
 

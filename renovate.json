@@ -3,50 +3,20 @@
   "extends": ["local>opencollective/renovate-config"],
   "packageRules": [
     {
-      "assignees": ["betree"],
-      "matchPackageNames": [
-        "@opencollective/taxes",
-        "trix",
-        "@sentry/**",
-        "interweave**",
-        "lottie-react",
-        "sanitize-html",
-        "lib-address"
-      ]
-    },
-    {
-      "assignees": ["hdiniz"],
-      "matchPackageNames": ["@simplewebauthn/**"]
-    },
-    {
       "assignees": ["kewitz"],
       "matchPackageNames": ["@transferwise/**"]
     },
     {
-      "assignees": ["gustavlrsn"],
-      "matchPackageNames": [
-        "clsx",
-        "cmdk",
-        "tailwind-merge",
-        "@radix-ui/**",
-        "@dnd-kit/**",
-        "@icons-pack/react-simple-icons",
-        "@tanstack/react-table",
-        "apexcharts",
-        "class-variance-authority",
-        "framer-motion",
-        "lucide-react",
-        "react-day-picker",
-        "react-apexcharts",
-        "react-animate-height",
-        "react-pdf",
-        "zod",
-        "react-verification-input",
-        "@formatjs/cli",
-        "tailwindcss",
-        "tailwindcss-animate",
-        "postcss"
-      ]
+      "description": "npm follows the version bundled with Node, do not propose a newer major",
+      "matchDepTypes": ["engines"],
+      "matchPackageNames": ["npm"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "gh-aw generates these workflows: update them by recompiling with `gh aw compile` on a stable gh-aw release, never in place (in-place pin bumps mix versions and can pull gh-aw pre-releases, which its tags do not mark)",
+      "matchFileNames": [".github/workflows/*.lock.yml", ".github/workflows/agentics-maintenance.yml"],
+      "enabled": false
     }
   ]
 }

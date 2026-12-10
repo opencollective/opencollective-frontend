@@ -1,12 +1,24 @@
 import React, { useState } from 'react';
 import { useMutation } from '@apollo/client';
 import { Add } from '@styled-icons/material/Add';
-import { partition, pick } from 'lodash';
+import { partition, pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { getAccountReferenceInput } from '@/lib/collective';
 import { i18nGraphqlException } from '@/lib/errors';
-import { type Account, type ManualPaymentProvider } from '@/lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  CreateManualPaymentProviderMutation,
+  CreateManualPaymentProviderMutationVariables,
+  DeleteManualPaymentProviderMutation,
+  DeleteManualPaymentProviderMutationVariables,
+  ManualPaymentProviderFieldsFragment,
+  ReorderManualPaymentProvidersMutation,
+  ReorderManualPaymentProvidersMutationVariables,
+  UpdateManualPaymentProviderMutation,
+  UpdateManualPaymentProviderMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
+import { ManualPaymentProviderType } from '@/lib/graphql/types/v2/graphql';
 
 import { useModal } from '@/components/ModalContext';
 
@@ -23,8 +35,8 @@ import {
 } from './gql';
 
 type CustomPaymentMethodsProps = {
-  manualPaymentProviders: ManualPaymentProvider[];
-  canEdit: boolean;
+  manualPaymentProviders: ManualPaymentProviderFieldsFragment[];
+  canEdit?: boolean | null;
   account: Pick<Account, 'slug' | 'currency'>;
   onRefetch: () => void;
 };
@@ -35,17 +47,35 @@ const CustomPaymentMethods = ({ account, manualPaymentProviders, canEdit, onRefe
   const { showConfirmationModal } = useModal();
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  const [createProvider] = useMutation(createManualPaymentProviderMutation);
-  const [updateProvider] = useMutation(updateManualPaymentProviderMutation);
-  const [deleteProvider] = useMutation(deleteManualPaymentProviderMutation);
-  const [reorderProviders] = useMutation(reorderManualPaymentProvidersMutation);
+  const [createProvider] = useMutation<
+    CreateManualPaymentProviderMutation,
+    CreateManualPaymentProviderMutationVariables
+  >(createManualPaymentProviderMutation);
+  const [updateProvider] = useMutation<
+    UpdateManualPaymentProviderMutation,
+    UpdateManualPaymentProviderMutationVariables
+  >(updateManualPaymentProviderMutation);
+  const [deleteProvider] = useMutation<
+    DeleteManualPaymentProviderMutation,
+    DeleteManualPaymentProviderMutationVariables
+  >(deleteManualPaymentProviderMutation);
+  const [reorderProviders] = useMutation<
+    ReorderManualPaymentProvidersMutation,
+    ReorderManualPaymentProvidersMutationVariables
+  >(reorderManualPaymentProvidersMutation);
 
   const [customProviders, otherProviders] = partition(manualPaymentProviders, p => p.type === 'OTHER');
 
   const handleSave = React.useCallback(
     async (
-      values: { name: string; instructions: string; icon?: string; referenceTemplate: string },
-      editingProvider?: ManualPaymentProvider,
+      values: {
+        name: string;
+        instructions: string;
+        icon?: string;
+        referenceTemplate: string;
+        balanceAccountingCategory?: { value: string; label: string } | null;
+      },
+      editingProvider?: ManualPaymentProviderFieldsFragment,
     ) => {
       try {
         if (editingProvider) {
@@ -58,6 +88,9 @@ const CustomPaymentMethods = ({ account, manualPaymentProviders, canEdit, onRefe
                 instructions: values.instructions,
                 icon: values.icon,
                 referenceTemplate: values.referenceTemplate,
+                balanceAccountingCategory: values.balanceAccountingCategory
+                  ? { id: values.balanceAccountingCategory.value }
+                  : null,
               },
             },
           });
@@ -65,13 +98,16 @@ const CustomPaymentMethods = ({ account, manualPaymentProviders, canEdit, onRefe
           // Create new
           await createProvider({
             variables: {
-              host: getAccountReferenceInput(account),
+              host: getAccountReferenceInput(account)!,
               manualPaymentProvider: {
-                type: 'OTHER',
+                type: ManualPaymentProviderType.OTHER,
                 name: values.name,
                 instructions: values.instructions,
                 icon: values.icon,
                 referenceTemplate: values.referenceTemplate,
+                balanceAccountingCategory: values.balanceAccountingCategory
+                  ? { id: values.balanceAccountingCategory.value }
+                  : null,
               },
             },
           });
@@ -121,12 +157,12 @@ const CustomPaymentMethods = ({ account, manualPaymentProviders, canEdit, onRefe
   );
 
   const handleReorder = React.useCallback(
-    async (updatedProviders: ManualPaymentProvider[]) => {
+    async (updatedProviders: ManualPaymentProviderFieldsFragment[]) => {
       try {
         await reorderProviders({
           variables: {
-            host: getAccountReferenceInput(account),
-            type: 'OTHER',
+            host: getAccountReferenceInput(account)!,
+            type: ManualPaymentProviderType.OTHER,
             // For now, keep bank accounts first
             providers: [...otherProviders, ...updatedProviders].map(p => pick(p, 'id')),
           },
@@ -168,6 +204,7 @@ const CustomPaymentMethods = ({ account, manualPaymentProviders, canEdit, onRefe
           onSave={handleSave}
           onClose={() => setEditingId(null)}
           defaultCurrency={account.currency}
+          hostSlug={account.slug}
         />
       )}
     </div>

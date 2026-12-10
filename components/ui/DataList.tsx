@@ -1,5 +1,5 @@
 import React from 'react';
-import { isObject } from 'lodash';
+import { isObject } from 'lodash-es';
 
 import { cn } from '../../lib/utils';
 
@@ -17,7 +17,10 @@ export function DataListItemValue({
   showValueAsTitle?: boolean;
 }) {
   return (
-    <dd className={cn('max-w-fit break-words', className)} title={showValueAsTitle ? String(children) : undefined}>
+    <dd
+      className={cn('max-w-fit min-w-0 break-words', className)}
+      title={showValueAsTitle ? String(children) : undefined}
+    >
       {children}
     </dd>
   );

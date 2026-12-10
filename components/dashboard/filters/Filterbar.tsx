@@ -1,5 +1,5 @@
 import React from 'react';
-import { partition } from 'lodash';
+import { partition } from 'lodash-es';
 import type { IntlShape } from 'react-intl';
 import { useIntl } from 'react-intl';
 
@@ -12,8 +12,14 @@ import { Separator } from '../../ui/Separator';
 import FilterDropdown, { AddFilterDropdown } from './FilterDropdown';
 import FilterViews from './FilterViews';
 
-function useGetFilterbarOptions(filters, values, defaultSchemaValues, meta) {
-  const filterKeys = React.useMemo(() => Object.keys(filters), [filters]);
+function useGetFilterbarOptions<FV extends Record<string, unknown>, FM>(
+  filters: FilterComponentConfigs<FV, FM>,
+  values: FV,
+  defaultSchemaValues: Partial<FV>,
+  meta: FM | undefined,
+) {
+  // `filters` is keyed by filter value names
+  const filterKeys = React.useMemo(() => Object.keys(filters) as (keyof FV & string)[], [filters]);
   const [displayedFilters, setDisplayedFilters] = React.useState(
     filterKeys.filter(key => filterShouldDisplay(key, { values, filters, defaultSchemaValues, meta })),
   );
@@ -130,9 +136,11 @@ export function Filterbar<FV extends Record<string, any>, FM>({
   hideCounts?: boolean;
 }) {
   const intl = useIntl();
-  const { displayedFilters, remainingFilters } = useGetFilterbarOptions(filters, values, defaultSchemaValues, meta);
+  // The pages pass `defaultSchemaValues` along with `filters` (both come from `useQueryFilter`)
+  const { displayedFilters, remainingFilters } = useGetFilterbarOptions(filters, values, defaultSchemaValues!, meta);
   const sortFilterKey = filters.sort ? 'sort' : filters.orderBy ? 'orderBy' : null;
-  const sortFilter = filters[sortFilterKey];
+  // Sort filters are always standalone, and `SortComponent` is only rendered when there is a `sortFilterKey`
+  const SortComponent = (sortFilterKey ? filters[sortFilterKey]?.StandaloneComponent : undefined)!;
   const [filtersOnTop, regularFilters] = React.useMemo(() => {
     if (!primaryFilters) {
       return [[], displayedFilters];
@@ -142,13 +150,14 @@ export function Filterbar<FV extends Record<string, any>, FM>({
   }, [displayedFilters, primaryFilters]);
 
   const onTabChange = React.useCallback(
-    id => {
-      const view = views.find(v => v.id === id);
+    (id: string) => {
+      // Only called by `FilterViews`, which needs `views`. Pages without `onViewChange` pass `resetFilters`
+      const view = views!.find(v => v.id === id);
       if (view) {
         if (onViewChange) {
           onViewChange(view);
         } else {
-          resetFilters(view.filter);
+          resetFilters!(view.filter);
         }
       }
     },
@@ -157,7 +166,7 @@ export function Filterbar<FV extends Record<string, any>, FM>({
 
   return (
     <div className={cn('flex flex-col gap-4', className)}>
-      {views?.length > 1 ? (
+      {views && views.length > 1 ? (
         <FilterViews views={views} activeViewId={activeViewId} onChange={onTabChange} hideCounts={hideCounts} />
       ) : (
         !hideSeparator && <Separator />
@@ -167,9 +176,10 @@ export function Filterbar<FV extends Record<string, any>, FM>({
           {filtersOnTop.map(key => {
             return renderFilter({ filters, values, key, activeViewId, intl, meta, setFilter, views, lockViewFilters });
           })}
-          {primaryFilters.includes(sortFilterKey) && (
-            <sortFilter.StandaloneComponent
-              onChange={value => setFilter(sortFilterKey, value)}
+          {/* There are no `filtersOnTop` without `primaryFilters` */}
+          {sortFilterKey && primaryFilters!.includes(sortFilterKey) && (
+            <SortComponent
+              onChange={value => setFilter(sortFilterKey as keyof FV, value)}
               value={values[sortFilterKey]}
               intl={intl}
             />
@@ -194,8 +204,8 @@ export function Filterbar<FV extends Record<string, any>, FM>({
         </div>
         {sortFilterKey && !primaryFilters?.includes(sortFilterKey) && (
           <div className="flex w-full flex-1 justify-end">
-            <sortFilter.StandaloneComponent
-              onChange={value => setFilter(sortFilterKey, value)}
+            <SortComponent
+              onChange={value => setFilter(sortFilterKey as keyof FV, value)}
               value={values[sortFilterKey]}
               intl={intl}
             />

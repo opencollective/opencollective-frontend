@@ -3,6 +3,7 @@ import { gql } from '@apollo/client';
 export const searchAccountFieldsFragment = gql`
   fragment SearchAccountFields on Account {
     id
+    publicId
     name
     slug
     imageUrl(height: $imageHeight)
@@ -192,6 +193,12 @@ export const searchCommandQuery = gql`
       results {
         accounts(limit: $limit, offset: $offset) @include(if: $includeAccounts) {
           highlights
+          totalCountIsCapped
+          maxScore
+          scores {
+            id
+            score
+          }
           collection {
             totalCount
             limit
@@ -202,6 +209,12 @@ export const searchCommandQuery = gql`
         }
         comments(limit: $limit, offset: $offset) @include(if: $includeComments) {
           highlights
+          totalCountIsCapped
+          maxScore
+          scores {
+            id
+            score
+          }
           collection {
             totalCount
             limit
@@ -212,6 +225,12 @@ export const searchCommandQuery = gql`
         }
         expenses(limit: $limit, offset: $offset) @include(if: $includeExpenses) {
           highlights
+          totalCountIsCapped
+          maxScore
+          scores {
+            id
+            score
+          }
           collection {
             totalCount
             limit
@@ -223,6 +242,12 @@ export const searchCommandQuery = gql`
         }
         orders(limit: $limit, offset: $offset) @include(if: $includeOrders) {
           highlights
+          totalCountIsCapped
+          maxScore
+          scores {
+            id
+            score
+          }
           collection {
             totalCount
             limit
@@ -233,6 +258,12 @@ export const searchCommandQuery = gql`
         }
         transactions(limit: $limit, offset: $offset) @include(if: $includeTransactions) {
           highlights
+          totalCountIsCapped
+          maxScore
+          scores {
+            id
+            score
+          }
           collection {
             totalCount
             limit
@@ -244,6 +275,12 @@ export const searchCommandQuery = gql`
 
         updates(limit: $limit, offset: $offset) @include(if: $includeUpdates) {
           highlights
+          totalCountIsCapped
+          maxScore
+          scores {
+            id
+            score
+          }
           collection {
             totalCount
             limit
@@ -254,6 +291,12 @@ export const searchCommandQuery = gql`
         }
         hostApplications(limit: $limit, offset: $offset) @include(if: $includeHostApplications) {
           highlights
+          totalCountIsCapped
+          maxScore
+          scores {
+            id
+            score
+          }
           collection {
             totalCount
             limit
@@ -273,8 +316,8 @@ export const searchCommandQuery = gql`
   ${searchHostApplicationFieldsFragment}
 `;
 
-export const searchPageQuery = gql`
-  query SearchPage(
+export const searchResultsPageQuery = gql`
+  query SearchResultsPage(
     $searchTerm: String!
     $host: AccountReferenceInput
     $account: AccountReferenceInput
@@ -307,6 +350,12 @@ export const searchPageQuery = gql`
       results {
         accounts(limit: $accountsLimit, offset: $offset) @include(if: $includeAccounts) {
           highlights
+          totalCountIsCapped
+          maxScore
+          scores {
+            id
+            score
+          }
           collection {
             totalCount
             limit
@@ -317,6 +366,12 @@ export const searchPageQuery = gql`
         }
         comments(limit: $commentsLimit, offset: $offset) @include(if: $includeComments) {
           highlights
+          totalCountIsCapped
+          maxScore
+          scores {
+            id
+            score
+          }
           collection {
             totalCount
             limit
@@ -327,6 +382,12 @@ export const searchPageQuery = gql`
         }
         expenses(limit: $expensesLimit, offset: $offset) @include(if: $includeExpenses) {
           highlights
+          totalCountIsCapped
+          maxScore
+          scores {
+            id
+            score
+          }
           collection {
             totalCount
             limit
@@ -338,6 +399,12 @@ export const searchPageQuery = gql`
         }
         orders(limit: $ordersLimit, offset: $offset) @include(if: $includeOrders) {
           highlights
+          totalCountIsCapped
+          maxScore
+          scores {
+            id
+            score
+          }
           collection {
             totalCount
             limit
@@ -348,6 +415,12 @@ export const searchPageQuery = gql`
         }
         transactions(limit: $transactionsLimit, offset: $offset) @include(if: $includeTransactions) {
           highlights
+          totalCountIsCapped
+          maxScore
+          scores {
+            id
+            score
+          }
           collection {
             totalCount
             limit
@@ -359,6 +432,12 @@ export const searchPageQuery = gql`
 
         updates(limit: $updatesLimit, offset: $offset) @include(if: $includeUpdates) {
           highlights
+          totalCountIsCapped
+          maxScore
+          scores {
+            id
+            score
+          }
           collection {
             totalCount
             limit
@@ -369,6 +448,12 @@ export const searchPageQuery = gql`
         }
         hostApplications(limit: $hostApplicationsLimit, offset: $offset) @include(if: $includeHostApplications) {
           highlights
+          totalCountIsCapped
+          maxScore
+          scores {
+            id
+            score
+          }
           collection {
             totalCount
             limit

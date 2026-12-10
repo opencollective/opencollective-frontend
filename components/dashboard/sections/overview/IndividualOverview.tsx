@@ -1,12 +1,11 @@
-import React, { useState } from 'react';
-import { Megaphone, Settings, X } from 'lucide-react';
+import React from 'react';
+import { Settings, X } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
 import { HELP_MESSAGE } from '../../../../lib/constants/dismissable-help-message';
 
 import DismissibleMessage from '../../../DismissibleMessage';
-import { FEEDBACK_KEY, FeedbackModal } from '../../../FeedbackModal';
 import Image from '../../../Image';
 import { Alert, AlertDescription, AlertTitle } from '../../../ui/Alert';
 import { Button } from '../../../ui/Button';
@@ -24,9 +23,8 @@ import { AccountTodoList } from './TodoList';
 import { useSetupGuide } from './useSetupGuide';
 import { WelcomeIndividual } from './Welcome';
 
-const Home = ({ accountSlug }: DashboardSectionProps) => {
+const Home = ({ accountSlug, account }: DashboardSectionProps) => {
   const router = useRouter();
-  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showWelcomeGuide, handleSetupGuideToggle] = useSetupGuide();
   const slug = router.query?.as || accountSlug;
 
@@ -59,7 +57,7 @@ const Home = ({ accountSlug }: DashboardSectionProps) => {
             </DropdownMenu>
           }
         />
-        <WelcomeIndividual open={showWelcomeGuide} setOpen={handleSetupGuideToggle} />
+        <WelcomeIndividual open={showWelcomeGuide} setOpen={handleSetupGuideToggle} account={account} />
         <div className="order-1 space-y-6 xl:order-none xl:col-span-2">
           <AccountTodoList />
           <div className="space-y-3">
@@ -72,7 +70,7 @@ const Home = ({ accountSlug }: DashboardSectionProps) => {
       </div>
       <div className="xl:ml-8 xl:w-64">
         <DismissibleMessage messageId={HELP_MESSAGE.WELCOME_TO_DASHBOARD}>
-          {({ dismiss }) => (
+          {({ dismiss }: { dismiss: () => void }) => (
             <Alert className="relative mb-8 flex items-start gap-4 fade-in">
               <Image
                 className="block h-12 w-12 xl:hidden"
@@ -103,10 +101,6 @@ const Home = ({ accountSlug }: DashboardSectionProps) => {
                     />
                   </p>
                 </AlertDescription>
-                <Button variant="outline" className="mt-2 gap-2 xl:w-full" onClick={() => setShowFeedbackModal(true)}>
-                  <Megaphone size={16} />
-                  <FormattedMessage id="GiveFeedback" defaultMessage="Give feedback" />
-                </Button>
               </div>
 
               <button
@@ -119,7 +113,6 @@ const Home = ({ accountSlug }: DashboardSectionProps) => {
           )}
         </DismissibleMessage>
       </div>
-      <FeedbackModal open={showFeedbackModal} setOpen={setShowFeedbackModal} feedbackKey={FEEDBACK_KEY.DASHBOARD} />
     </div>
   );
 };

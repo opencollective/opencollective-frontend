@@ -1,7 +1,7 @@
 import React, { useContext } from 'react';
-import type { FormikProps } from 'formik';
+import type { FieldProps, FormikProps } from 'formik';
 import { FastField, Field } from 'formik';
-import { pickBy } from 'lodash';
+import { pickBy } from 'lodash-es';
 import type { InputHTMLAttributes } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -41,6 +41,7 @@ export function FormField({
   required?: boolean;
   min?: number;
   max?: number;
+  maxLength?: number;
   inputType?: string;
   type?: string;
   disabled?: boolean;
@@ -57,7 +58,7 @@ export function FormField({
   autoFocus?: boolean;
   ref?: React.ForwardedRef<HTMLInputElement>;
   onFocus?: () => void;
-  onChange?: (e) => void;
+  onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   isFastField?: boolean;
 }) {
   const intl = useIntl();
@@ -67,7 +68,7 @@ export function FormField({
 
   return (
     <FieldComponent name={name} validate={validate}>
-      {({ field, form, meta }) => {
+      {({ field, form, meta }: FieldProps) => {
         const hasError = Boolean(meta.error && (meta.touched || form.submitCount)) || Boolean(customError);
         const error = customError || meta.error;
 
@@ -82,6 +83,7 @@ export function FormField({
               disabled: props.disabled,
               min: props.min,
               max: props.max,
+              maxLength: props.maxLength,
               required: props.required,
               error: hasError,
               placeholder,
@@ -122,7 +124,7 @@ export function FormField({
               </Label>
             )}
             {children ? children({ form, meta, field: fieldAttributes }) : <Input {...fieldAttributes} />}
-            {hint && <p className={cn('text-sm text-muted-foreground', hintClassName)}>{hint}</p>}
+            {hint && <div className={cn('text-sm text-muted-foreground', hintClassName)}>{hint}</div>}
             {hasError && showError && (
               <p className={cn('text-sm text-red-600', errorClassName)}>
                 {isOCError(error)

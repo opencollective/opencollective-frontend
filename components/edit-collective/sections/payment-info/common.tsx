@@ -3,7 +3,6 @@ import { ArrowLeftRight, Coins, Ellipsis, Receipt } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
 
-import type { ManagePaymentMethodsQuery } from '@/lib/graphql/types/v2/graphql';
 import { getDashboardRoute } from '@/lib/url-helpers';
 import { cn } from '@/lib/utils';
 
@@ -39,27 +38,23 @@ export const MethodCard = ({ children, showSubcontent, subContent, ...props }: M
   );
 };
 
-export const moreActionsThunk = (account: ManagePaymentMethodsQuery['account']) =>
-  function MoreActions(
-    paymentInfo:
-      | ManagePaymentMethodsQuery['account']['payoutMethods'][0]
-      | ManagePaymentMethodsQuery['account']['paymentMethods'],
-  ) {
+export const moreActionsThunk = (account: { slug: string }) =>
+  function MoreActions(paymentInfo: { publicId: string } | { publicId: string }[]) {
     const isPaymentMethodList = Array.isArray(paymentInfo);
     const transactionsLink = getDashboardRoute(
       account,
       isPaymentMethodList
-        ? `transactions?${paymentInfo.map(pm => `paymentMethodId=${pm.id}`).join('&')}`
-        : `transactions?payoutMethodId=${paymentInfo.id}`,
+        ? `transactions?${paymentInfo.map(pm => `paymentMethodId=${pm.publicId}`).join('&')}`
+        : `transactions?payoutMethodId=${paymentInfo.publicId}`,
     );
     const ordersLink =
       isPaymentMethodList &&
       getDashboardRoute(
         account,
-        `outgoing-contributions?${paymentInfo.map(pm => `paymentMethodId=${pm.id}`).join('&')}`,
+        `outgoing-contributions?${paymentInfo.map(pm => `paymentMethodId=${pm.publicId}`).join('&')}`,
       );
     const expensesLink =
-      !isPaymentMethodList && getDashboardRoute(account, `submitted-expenses?payoutMethodId=${paymentInfo.id}`);
+      !isPaymentMethodList && getDashboardRoute(account, `submitted-expenses?payoutMethodId=${paymentInfo.publicId}`);
 
     return (
       <DropdownMenu>

@@ -6,8 +6,13 @@ import { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables, Views } from '../../../../lib/filters/filter-types';
 import { gql } from '../../../../lib/graphql/helpers';
-import type { DashboardOrdersQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
-import { ExpectedFundsFilter, OrderStatus } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  DashboardOrdersQuery,
+  DashboardOrdersQueryVariables,
+  HostExpectedFundsMetadataQuery,
+  HostExpectedFundsMetadataQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
+import { AccountOrdersFilter, ExpectedFundsFilter, OrderStatus } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import { FEATURES, requiresUpgrade } from '@/lib/allowed-features';
 
@@ -143,21 +148,21 @@ function HostExpectedFunds({ accountSlug }: DashboardSectionProps) {
     },
     {
       id: ContributionsTab.PAID,
-      label: intl.formatMessage({ defaultMessage: 'Paid', id: 'u/vOPu' }),
+      label: intl.formatMessage({ defaultMessage: 'Paid', id: 'ExpectedFunds.Status.Paid' }),
       filter: {
         status: [OrderStatus.PAID],
       },
     },
     {
       id: ContributionsTab.EXPIRED,
-      label: intl.formatMessage({ defaultMessage: 'Expired', id: 'RahCRH' }),
+      label: intl.formatMessage({ defaultMessage: 'Expired', id: 'ExpectedFunds.Status.Expired' }),
       filter: {
         status: [OrderStatus.EXPIRED],
       },
     },
     {
       id: ContributionsTab.CANCELED,
-      label: intl.formatMessage({ defaultMessage: 'Cancelled', id: '3wsVWF' }),
+      label: intl.formatMessage({ defaultMessage: 'Cancelled', id: 'ExpectedFunds.Status.Cancelled' }),
       filter: {
         status: [OrderStatus.CANCELLED],
       },
@@ -173,7 +178,7 @@ function HostExpectedFunds({ accountSlug }: DashboardSectionProps) {
     manualPaymentProviders: account.manualPaymentProviders ?? account.host?.manualPaymentProviders ?? undefined,
   };
 
-  const queryFilter = useQueryFilter({
+  const queryFilter = useQueryFilter<typeof schema, DashboardOrdersQueryVariables, FilterMeta>({
     schema,
     toVariables,
     meta: filterMeta,
@@ -182,7 +187,10 @@ function HostExpectedFunds({ accountSlug }: DashboardSectionProps) {
     skipFiltersOnReset: ['hostContext'],
   });
 
-  const { data: metadata, refetch: refetchMetadata } = useQuery(hostExpectedFundsMetadataQuery, {
+  const { data: metadata, refetch: refetchMetadata } = useQuery<
+    HostExpectedFundsMetadataQuery,
+    HostExpectedFundsMetadataQueryVariables
+  >(hostExpectedFundsMetadataQuery, {
     variables: {
       slug: accountSlug,
       hostContext: account.hasHosting ? queryFilter.values.hostContext : undefined,
@@ -191,17 +199,20 @@ function HostExpectedFunds({ accountSlug }: DashboardSectionProps) {
     skip: isUpgradeRequired,
   });
 
-  const { data, loading, error, refetch } = useQuery(dashboardOrdersQuery, {
-    variables: {
-      slug: accountSlug,
-      filter: 'INCOMING',
-      includeIncognito: true,
-      ...queryFilter.variables,
-    },
+  const { data, loading, error, refetch } = useQuery<DashboardOrdersQuery, DashboardOrdersQueryVariables>(
+    dashboardOrdersQuery,
+    {
+      variables: {
+        slug: accountSlug,
+        filter: AccountOrdersFilter.INCOMING,
+        includeIncognito: true,
+        ...queryFilter.variables,
+      },
 
-    fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
-    skip: isUpgradeRequired,
-  });
+      fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
+      skip: isUpgradeRequired,
+    },
+  );
 
   const handleRefetch = React.useCallback(() => {
     refetch();
@@ -210,11 +221,14 @@ function HostExpectedFunds({ accountSlug }: DashboardSectionProps) {
 
   const viewsWithCount = views.map(view => ({
     ...view,
-    count: metadata?.account?.[view.id]?.totalCount,
+    // The view IDs match the aliases of the metadata query, which the API always counts
+    count: metadata?.account?.[view.id as Exclude<ContributionsTab, ContributionsTab.ALL>]?.totalCount as
+      number | undefined,
   }));
 
   const currentViewCount = viewsWithCount.find(v => v.id === queryFilter.activeViewId)?.count;
-  const nbPlaceholders = currentViewCount < queryFilter.values.limit ? currentViewCount : queryFilter.values.limit;
+  // The count is `undefined` while loading, which compares as `false`
+  const nbPlaceholders = currentViewCount! < queryFilter.values.limit ? currentViewCount : queryFilter.values.limit;
 
   const orders = data?.account?.orders ?? { nodes: [], totalCount: 0 };
 

@@ -8,10 +8,13 @@ import { gql } from '../../../lib/graphql/helpers';
 import type {
   Account,
   AccountFilterQuery,
+  AccountFilterQueryVariables,
+  AccountFilterSearchQuery,
+  AccountFilterSearchQueryVariables,
   AccountHoverCardFieldsFragment,
 } from '../../../lib/graphql/types/v2/graphql';
 
-import { AccountHoverCard, accountHoverCardFields } from '../../AccountHoverCard';
+import { AccountHoverCard, accountHoverCardFieldsFragment } from '../../AccountHoverCard';
 import Avatar from '../../Avatar';
 
 import ComboSelectFilter from './ComboSelectFilter';
@@ -23,7 +26,7 @@ export const accountFilterQuery = gql`
       ...AccountHoverCardFields
     }
   }
-  ${accountHoverCardFields}
+  ${accountHoverCardFieldsFragment}
 `;
 
 const accountFilterSearchQuery = gql`
@@ -35,7 +38,7 @@ const accountFilterSearchQuery = gql`
       }
     }
   }
-  ${accountHoverCardFields}
+  ${accountHoverCardFieldsFragment}
 `;
 
 const AccountRenderer = ({
@@ -47,7 +50,7 @@ const AccountRenderer = ({
   };
   inOptionsList?: boolean; // For positioning the HoverCard to the right to prevent blocking options list
 }) => {
-  const { data } = useQuery<AccountFilterQuery>(accountFilterQuery, {
+  const { data } = useQuery<AccountFilterQuery, AccountFilterQueryVariables>(accountFilterQuery, {
     variables: { slug: account.slug },
     fetchPolicy: 'cache-first',
 
@@ -86,11 +89,14 @@ export const accountFilter: FilterConfig<z.infer<typeof schema>> = {
   filter: {
     labelMsg: defineMessage({ defaultMessage: 'Account', id: 'TwyMau' }),
     Component: AccountFilter,
-    valueRenderer: ({ value, ...props }) => <AccountRenderer account={{ slug: value }} {...props} />,
+    // Value renderers only get set values
+    valueRenderer: ({ value, ...props }) => <AccountRenderer account={{ slug: value! }} {...props} />,
   },
 };
 
-const resultNodeToOption = account => ({
+type SearchResultNode = NonNullable<NonNullable<AccountFilterSearchQuery['accounts']['nodes']>[number]>;
+
+const resultNodeToOption = (account: SearchResultNode) => ({
   label: <AccountRenderer account={account} inOptionsList />,
   value: account.slug,
 });
@@ -106,13 +112,16 @@ function AccountFilter({
 >) {
   const [options, setOptions] = React.useState<{ label: React.ReactNode; value: string }[]>();
 
-  const [search, { loading, data }] = useLazyQuery(accountFilterSearchQuery, {
-    variables: {},
-    fetchPolicy: 'cache-first',
-    notifyOnNetworkStatusChange: true,
-  });
+  const [search, { loading, data }] = useLazyQuery<AccountFilterSearchQuery, AccountFilterSearchQueryVariables>(
+    accountFilterSearchQuery,
+    {
+      variables: {},
+      fetchPolicy: 'cache-first',
+      notifyOnNetworkStatusChange: true,
+    },
+  );
 
-  const searchFunc = async searchTerm => {
+  const searchFunc = async (searchTerm: string) => {
     if (!searchTerm) {
       setOptions([]);
     } else {
@@ -122,7 +131,8 @@ function AccountFilter({
 
   React.useEffect(() => {
     if (!loading) {
-      setOptions(data?.accounts?.nodes.map(resultNodeToOption) || []);
+      // The API returns no `null` list or nodes
+      setOptions(data?.accounts?.nodes!.map(node => resultNodeToOption(node!)) || []);
     }
   }, [loading, data]);
 

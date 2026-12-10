@@ -3,6 +3,8 @@ import { gql, useMutation } from '@apollo/client';
 import { MinusCircle } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
+import type { RejectTransactionMutation, RejectTransactionMutationVariables } from '@/lib/graphql/types/v2/graphql';
+
 import type { BaseModalProps } from '../../../ModalContext';
 import TransactionRejectMessageForm from '../../../transactions/TransactionRejectMessageForm';
 import {
@@ -53,7 +55,9 @@ const TransactionRejectModal = ({
   setOpen,
   onCloseFocusRef,
 }: TransactionRejectModalProps) => {
-  const [rejectTransaction, { loading }] = useMutation(rejectTransactionMutation);
+  const [rejectTransaction, { loading }] = useMutation<RejectTransactionMutation, RejectTransactionMutationVariables>(
+    rejectTransactionMutation,
+  );
   const [message, setMessage] = React.useState('');
 
   const handleRejectTransaction = async () => {
@@ -65,7 +69,7 @@ const TransactionRejectModal = ({
         },
       });
     } catch (error) {
-      toast({ variant: 'error', message: error.message });
+      toast({ variant: 'error', message: (error as Error).message });
       return;
     }
     onMutationSuccess?.();

@@ -1,13 +1,15 @@
 import { gql } from '../../../../lib/graphql/helpers';
 
-import { accountHoverCardFields } from '../../../AccountHoverCard';
+import { accountHoverCardFieldsFragment } from '../../../AccountHoverCard';
 
-const dashboardAccountsQueryFields = gql`
+const dashboardAccountsQueryFieldsFragment = gql`
   fragment DashboardAccountsQueryFields on Account {
     id
     legacyId
+    publicId
     name
     slug
+    isPrivate
     type
     currency
     imageUrl(height: 96)
@@ -15,9 +17,14 @@ const dashboardAccountsQueryFields = gql`
     isActive
     isArchived
     isHost
+    hasPublicProfile
     tags
     settings
     createdAt
+    features {
+      id
+      PUBLIC_PROFILE
+    }
     stats {
       id
       balance {
@@ -111,7 +118,7 @@ export const accountsQuery = gql`
     }
   }
 
-  ${dashboardAccountsQueryFields}
+  ${dashboardAccountsQueryFieldsFragment}
 `;
 
 export const accountDetailQuery = gql`
@@ -207,6 +214,6 @@ export const accountDetailQuery = gql`
     }
   }
 
-  ${accountHoverCardFields}
-  ${dashboardAccountsQueryFields}
+  ${accountHoverCardFieldsFragment}
+  ${dashboardAccountsQueryFieldsFragment}
 `;

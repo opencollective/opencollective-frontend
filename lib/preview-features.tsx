@@ -1,7 +1,6 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
-import I18nFormatters, { getI18nLink } from '@/components/I18nFormatters';
 import { Kbd } from '@/components/ui/Kbd';
 
 import type LoggedInUser from './LoggedInUser';
@@ -10,16 +9,16 @@ import type LoggedInUser from './LoggedInUser';
  * A map of keys used for preview features.
  */
 export enum PREVIEW_FEATURE_KEYS {
-  CROWDFUNDING_REDESIGN = 'CROWDFUNDING_REDESIGN',
   AUTHENTICATED_SSR = 'AUTHENTICATED_SSR',
   VERCEL_BACKEND = 'VERCEL_BACKEND',
   KEYBOARD_SHORTCUTS = 'KEYBOARD_SHORTCUTS',
   SEARCH_COMMAND = 'SEARCH_COMMAND',
   SEARCH_RESULTS_PAGE = 'SEARCH_RESULTS_PAGE',
-  PLATFORM_BILLING = 'PLATFORM_BILLING',
-  SIDEBAR_REORG_DISBURSEMENTS = 'SIDEBAR_REORG_DISBURSEMENTS',
-  ASYNC_EXPORTS = 'ASYNC_EXPORTS',
+  SIDEBAR_REORG_INCOMING_OUTGOING = 'SIDEBAR_REORG_INCOMING_OUTGOING',
   TABLE_QUICK_ACTIONS = 'TABLE_QUICK_ACTIONS',
+  HOSTED_ACCOUNT_OVERVIEW = 'HOSTED_ACCOUNT_OVERVIEW',
+  BALANCE_ACCOUNTING_CATEGORIES = 'BALANCE_ACCOUNTING_CATEGORIES',
+  DARK_MODE = 'DARK_MODE',
 }
 
 enum Categories {
@@ -45,8 +44,8 @@ export type PreviewFeature = {
   hide?: (loggedInUser: LoggedInUser) => boolean;
 };
 
-const PLATFORM_ACCOUNTS = ['ofico', 'ofitech'];
-const ENGINEERS = ['znarf', 'betree', 'leokewitz', 'henrique-silva', 'gustavlrsn', 'sudharaka-palamakumbura'];
+export const PLATFORM_ACCOUNTS = ['ofico', 'ofitech'];
+const ENGINEERS = ['fhodierne', 'betree', 'leokewitz', 'henrique-silva', 'gustavlrsn', 'sudharaka-palamakumbura'];
 const OFICO_MEMBER_ORGANIZATIONS = [
   'europe',
   'giftcollective',
@@ -65,32 +64,6 @@ const OFICO_MEMBER_ORGANIZATIONS = [
  * List of current preview features.
  */
 export const previewFeatures: PreviewFeature[] = [
-  {
-    key: PREVIEW_FEATURE_KEYS.CROWDFUNDING_REDESIGN,
-    title: <FormattedMessage defaultMessage="Crowdfunding Redesign" id="uVYlI0" />,
-    description: (
-      <FormattedMessage
-        defaultMessage="Be part of the <strong>crowdfunding redesign effort</strong> and get access to previews of new crowdfunding and profile pages. Experience enhanced profile pages with separate fundraising and storytelling views, clearer relationships between collectives and their projects, improved goal tracking, and better collective narratives that showcase your impact and long-term sustainability.{newLine}{newLine}Check out the <blogPostLink>blog post</blogPostLink> for more details."
-        id="PreviewFeatures.crowdfundingRedesignDescription"
-        values={{
-          ...I18nFormatters,
-          blogPostLink: getI18nLink({ href: 'https://blog.opencollective.com/open-collective-crowdfunding-redesign/' }),
-        }}
-      />
-    ),
-    alwaysEnableInDev: true,
-    publicBeta: true,
-    category: Categories.GENERAL,
-  },
-  {
-    key: PREVIEW_FEATURE_KEYS.PLATFORM_BILLING,
-    title: 'Platform billing',
-    description: 'New platform billing dashboard',
-    alwaysEnableInDev: true,
-    publicBeta: false,
-    closedBetaAccessFor: [...PLATFORM_ACCOUNTS, ...OFICO_MEMBER_ORGANIZATIONS],
-    category: Categories.GENERAL,
-  },
   {
     key: PREVIEW_FEATURE_KEYS.KEYBOARD_SHORTCUTS,
     title: <FormattedMessage defaultMessage="Keyboard Shortcuts" id="PreviewFeatures.keyboardShortcutsTitle" />,
@@ -209,6 +182,22 @@ export const previewFeatures: PreviewFeature[] = [
     category: Categories.GENERAL,
   },
   {
+    key: PREVIEW_FEATURE_KEYS.BALANCE_ACCOUNTING_CATEGORIES,
+    title: (
+      <FormattedMessage defaultMessage="Balance & clearing accounts" id="PreviewFeatures.balanceAccountingCategories" />
+    ),
+    description: (
+      <FormattedMessage
+        defaultMessage="Attribute payments to balance and clearing accounts from your chart of accounts."
+        id="PreviewFeatures.balanceAccountingCategoriesDescription"
+      />
+    ),
+    alwaysEnableInDev: true,
+    publicBeta: false,
+    closedBetaAccessFor: [...PLATFORM_ACCOUNTS, ...OFICO_MEMBER_ORGANIZATIONS],
+    category: Categories.HOSTING,
+  },
+  {
     key: PREVIEW_FEATURE_KEYS.SEARCH_RESULTS_PAGE,
     title: <FormattedMessage defaultMessage="Search Results Page" id="PreviewFeatures.searchResultsPage" />,
     alwaysEnableInDev: false,
@@ -259,26 +248,14 @@ export const previewFeatures: PreviewFeature[] = [
     category: Categories.FOR_NERDS,
   },
   {
-    key: PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS,
-    title: 'Sidebar Reorganization Disbursements',
-    description: 'Reorganization of the "Expenses" section in the Host Dashboard',
+    key: PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_INCOMING_OUTGOING,
+    title: 'Sidebar Reorganization Incoming/Outgoing',
+    description:
+      'Renames "Expenses" to "Outgoing Money" and "Contributions" to "Incoming Money", and moves cross-account items to the appropriate groups.',
     publicBeta: true,
-    closedBetaAccessFor: [...PLATFORM_ACCOUNTS, ...OFICO_MEMBER_ORGANIZATIONS],
-    category: Categories.HOSTING,
+    category: Categories.GENERAL,
+    alwaysEnableInDev: true,
     enabledByDefaultFor: ['*'],
-  },
-  {
-    key: PREVIEW_FEATURE_KEYS.ASYNC_EXPORTS,
-    title: <FormattedMessage defaultMessage="Async Exports" id="PreviewFeatures.asyncExportsTitle" />,
-    description: (
-      <FormattedMessage
-        defaultMessage="Enable background processing for large data exports. Exports will be processed asynchronously and you'll be notified when they're ready to download."
-        id="PreviewFeatures.asyncExportsDescription"
-      />
-    ),
-    publicBeta: false,
-    closedBetaAccessFor: [...PLATFORM_ACCOUNTS, ...OFICO_MEMBER_ORGANIZATIONS],
-    category: Categories.HOSTING,
   },
   {
     key: PREVIEW_FEATURE_KEYS.TABLE_QUICK_ACTIONS,
@@ -291,6 +268,28 @@ export const previewFeatures: PreviewFeature[] = [
     ),
     publicBeta: true,
     alwaysEnableInDev: true,
+    category: Categories.GENERAL,
+  },
+  {
+    key: PREVIEW_FEATURE_KEYS.HOSTED_ACCOUNT_OVERVIEW,
+    title: <FormattedMessage defaultMessage="Dashboard view of a hosted account profile" id="sDvTvc" />,
+    description: <FormattedMessage defaultMessage="Enable a dashboard hosted account profile page" id="cMqa3J" />,
+    publicBeta: false,
+    closedBetaAccessFor: [...PLATFORM_ACCOUNTS, ...OFICO_MEMBER_ORGANIZATIONS],
+    alwaysEnableInDev: true,
+    category: Categories.HOSTING,
+  },
+  {
+    key: PREVIEW_FEATURE_KEYS.DARK_MODE,
+    title: <FormattedMessage defaultMessage="Dark mode" id="PreviewFeatures.darkModeTitle" />,
+    description: (
+      <FormattedMessage
+        defaultMessage="Use the dashboard with a dark theme. Once enabled, pick Auto (follows your system settings), Light or Dark below or from your profile menu."
+        id="PreviewFeatures.darkModeDescription"
+      />
+    ),
+    publicBeta: false,
+    closedBetaAccessFor: [...PLATFORM_ACCOUNTS, ...ENGINEERS],
     category: Categories.GENERAL,
   },
 ];

@@ -6,13 +6,22 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { getAccountReferenceInput } from '@/lib/collective';
 import type {
   Account,
+  CreateManualPaymentProviderMutation,
+  CreateManualPaymentProviderMutationVariables,
   EditCollectiveBankTransferHostQuery,
-  ManualPaymentProvider,
+  EditCollectiveBankTransferHostQueryVariables,
+  ManualPaymentProviderFieldsFragment,
+  UpdateManualPaymentProviderMutation,
+  UpdateManualPaymentProviderMutationVariables,
 } from '@/lib/graphql/types/v2/graphql';
 import { ManualPaymentProviderType } from '@/lib/graphql/types/v2/graphql';
 
 import { InputGroup } from '@/components/ui/Input';
 
+import {
+  BalanceAccountingCategoryPicker,
+  getBalanceAccountingCategoryOption,
+} from '../accounting/BalanceAccountingCategoryPicker';
 import {
   createManualPaymentProviderMutation,
   editCollectiveBankTransferHostQuery,
@@ -37,7 +46,7 @@ type EditCustomBankPaymentMethodDialogProps = {
   account: Pick<Account, 'slug' | 'currency'>;
   host: EditCollectiveBankTransferHostQuery['host'];
   onSuccess?: () => void;
-  manualPaymentProvider?: ManualPaymentProvider;
+  manualPaymentProvider?: ManualPaymentProviderFieldsFragment;
 };
 
 const BANK_TRANSFER_DEFAULT_INSTRUCTIONS =
@@ -49,6 +58,7 @@ type FormValues = {
   icon: string;
   referenceTemplate: string;
   accountDetails: Record<string, unknown>;
+  balanceAccountingCategory: { value: string; label: string } | null;
 };
 
 export const EditCustomBankPaymentMethodDialog = ({
@@ -61,13 +71,29 @@ export const EditCustomBankPaymentMethodDialog = ({
   const intl = useIntl();
   const { toast } = useToast();
 
-  const [createProvider] = useMutation(createManualPaymentProviderMutation, {
-    refetchQueries: [{ query: editCollectiveBankTransferHostQuery, variables: { slug: account.slug } }],
+  const [createProvider] = useMutation<
+    CreateManualPaymentProviderMutation,
+    CreateManualPaymentProviderMutationVariables
+  >(createManualPaymentProviderMutation, {
+    refetchQueries: [
+      {
+        query: editCollectiveBankTransferHostQuery,
+        variables: { slug: account.slug } satisfies EditCollectiveBankTransferHostQueryVariables,
+      },
+    ],
     awaitRefetchQueries: true,
   });
 
-  const [updateProvider] = useMutation(updateManualPaymentProviderMutation, {
-    refetchQueries: [{ query: editCollectiveBankTransferHostQuery, variables: { slug: account.slug } }],
+  const [updateProvider] = useMutation<
+    UpdateManualPaymentProviderMutation,
+    UpdateManualPaymentProviderMutationVariables
+  >(updateManualPaymentProviderMutation, {
+    refetchQueries: [
+      {
+        query: editCollectiveBankTransferHostQuery,
+        variables: { slug: account.slug } satisfies EditCollectiveBankTransferHostQueryVariables,
+      },
+    ],
     awaitRefetchQueries: true,
   });
 
@@ -79,6 +105,7 @@ export const EditCustomBankPaymentMethodDialog = ({
       ? manualPaymentProvider.referenceTemplate
       : DEFAULT_REFERENCE_TEMPLATE,
     accountDetails: (manualPaymentProvider?.accountDetails as Record<string, unknown>) || {},
+    balanceAccountingCategory: getBalanceAccountingCategoryOption(manualPaymentProvider?.balanceAccountingCategory),
   };
 
   const handleSubmit = async (values: FormValues, { setSubmitting }: { setSubmitting: (val: boolean) => void }) => {
@@ -93,6 +120,9 @@ export const EditCustomBankPaymentMethodDialog = ({
               instructions: values.instructions,
               icon: values.icon,
               accountDetails: values.accountDetails,
+              balanceAccountingCategory: values.balanceAccountingCategory
+                ? { id: values.balanceAccountingCategory.value }
+                : null,
               referenceTemplate: values.referenceTemplate,
             },
           },
@@ -101,13 +131,16 @@ export const EditCustomBankPaymentMethodDialog = ({
         // Create new
         await createProvider({
           variables: {
-            host: getAccountReferenceInput(account),
+            host: getAccountReferenceInput(account)!,
             manualPaymentProvider: {
               type: ManualPaymentProviderType.BANK_TRANSFER,
               name: values.name,
               instructions: values.instructions,
               icon: values.icon,
               accountDetails: values.accountDetails,
+              balanceAccountingCategory: values.balanceAccountingCategory
+                ? { id: values.balanceAccountingCategory.value }
+                : null,
               referenceTemplate: values.referenceTemplate,
             },
           },
@@ -237,6 +270,24 @@ export const EditCustomBankPaymentMethodDialog = ({
                       return `__unknown_field_${fieldName}__`;
                     }
                   }}
+                />
+              </div>
+
+              <div className="mt-6 border-t pt-6">
+                <Label className="mb-2 block text-sm font-bold" htmlFor="bank-provider-balance-category">
+                  <FormattedMessage defaultMessage="Balance / clearing account" id="7XkFoL" />
+                </Label>
+                <p className="mb-2 text-xs text-gray-600">
+                  <FormattedMessage
+                    defaultMessage="Payments received through this method will be attributed to the selected account from your chart of accounts."
+                    id="T+Ilke"
+                  />
+                </p>
+                <BalanceAccountingCategoryPicker
+                  hostSlug={account.slug}
+                  inputId="bank-provider-balance-category"
+                  value={values.balanceAccountingCategory}
+                  onChange={option => setFieldValue('balanceAccountingCategory', option)}
                 />
               </div>
 

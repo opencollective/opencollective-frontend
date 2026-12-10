@@ -1,6 +1,6 @@
 import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
-import { isArray, omit, pick } from 'lodash';
+import { isArray, omit, pick } from 'lodash-es';
 import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
@@ -16,35 +16,51 @@ import Loading from '../../Loading';
 import { useToast } from '../../ui/useToast';
 import { ALL_SECTIONS } from '../constants';
 import { adminPanelQuery } from '../queries';
+import type { DashboardSectionProps } from '../types';
 
-const AccountSettings = ({ account, section }) => {
+type SaveState = {
+  status: 'loading' | 'saved' | null | undefined;
+  result: { error: React.ReactNode } | undefined;
+};
+
+const AccountSettings = ({
+  account,
+  section,
+}: {
+  account: DashboardSectionProps['account'];
+  section: string | undefined;
+}) => {
   const { LoggedInUser, refetchLoggedInUser } = useLoggedInUser();
   const router = useRouter();
-  const [state, setState] = React.useState({ status: undefined, result: undefined });
+  const [state, setState] = React.useState<SaveState>({ status: undefined, result: undefined });
   const { toast } = useToast();
 
   const { data, loading } = useQuery(editCollectivePageQuery, {
-    variables: { slug: account.slug },
+    // The dashboard only renders its sections once the account is loaded
+    variables: { slug: account!.slug },
     fetchPolicy: 'network-only',
-    ssr: false,
+    // Keeps the query out of server-side rendering. Not in the browser: there, Apollo returns a frozen loading state
+    // to components rendered during `ssrForceFetchDelay` (see `lib/apollo-client.ts`), and nothing renders them again
+    // when the delay ends, which left the settings sections on their loader (opencollective/opencollective#9163).
+    ssr: typeof window !== 'undefined',
     skip: !LoggedInUser,
     context: API_V1_CONTEXT,
   });
   const collective = data?.Collective;
   const [editCollective] = useMutation(editCollectivePageMutation, { context: API_V1_CONTEXT });
 
-  const handleEditCollective = async updatedCollective => {
-    const collective = { ...updatedCollective };
+  const handleEditCollective = async (updatedCollective: Record<string, unknown>) => {
+    const collective: Record<string, unknown> = { ...updatedCollective };
 
     if (typeof collective.tags === 'string') {
       collective.tags = collective.tags.split(',').map(t => t.trim());
     }
-    if (collective.backgroundImage === defaultBackgroundImage[collective.type]) {
+    if (collective.backgroundImage === defaultBackgroundImage[collective.type as keyof typeof defaultBackgroundImage]) {
       delete collective.backgroundImage;
     }
 
     collective.settings = {
-      ...collective.settings,
+      ...(collective.settings as object | undefined),
       tos: collective.tos,
     };
 
@@ -80,20 +96,20 @@ const AccountSettings = ({ account, section }) => {
       'isActive',
     ];
 
-    if (![ALL_SECTIONS.TIERS, ALL_SECTIONS.TICKETS].includes(section)) {
+    if (![ALL_SECTIONS.TIERS, ALL_SECTIONS.TICKETS].includes(section!)) {
       collectiveFields.push('settings');
     }
 
     const CollectiveInputType = pick(collective, collectiveFields);
 
     if (isArray(collective.socialLinks)) {
-      CollectiveInputType.socialLinks = collective.socialLinks.map(sl => omit(sl, '__typename'));
+      CollectiveInputType.socialLinks = collective.socialLinks.map((sl: object) => omit(sl, '__typename'));
     }
 
     if (collective.location === null) {
       CollectiveInputType.location = null;
     } else {
-      CollectiveInputType.location = pick(collective.location, [
+      CollectiveInputType.location = pick(collective.location as object | undefined, [
         'name',
         'address',
         'lat',
@@ -108,7 +124,7 @@ const AccountSettings = ({ account, section }) => {
         variables: { collective: CollectiveInputType },
         // It's heavy, but we need to refetch the information of the account after a mutation as fundamental
         // properties like its name or whether it's a fiscal host can change.
-        refetchQueries: [{ query: adminPanelQuery, variables: { slug: account.slug } }],
+        refetchQueries: [{ query: adminPanelQuery, variables: { slug: account!.slug } }],
       });
       const updatedCollective = response.data.editCollective;
       setState({ ...state, status: 'saved', result: { error: null } });
@@ -151,9 +167,9 @@ const AccountSettings = ({ account, section }) => {
   return (
     <SettingsForm
       collective={collective}
-      host={account.host}
-      account={account}
-      LoggedInUser={LoggedInUser}
+      host={'host' in account! ? account.host : undefined}
+      account={account!}
+      LoggedInUser={LoggedInUser!} // the collective is only loaded for a logged in user
       onSubmit={handleEditCollective}
       status={state.status}
       section={section}

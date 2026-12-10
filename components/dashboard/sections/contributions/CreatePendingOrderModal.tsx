@@ -2,22 +2,35 @@ import React from 'react';
 import { useLazyQuery, useMutation, useQuery } from '@apollo/client';
 import { accountHasGST, accountHasVAT, TaxType } from '@opencollective/taxes';
 import { InfoCircle } from '@styled-icons/boxicons-regular/InfoCircle';
-import dayjs from 'dayjs';
 import { Form, Formik, useFormikContext } from 'formik';
-import { cloneDeep, debounce, groupBy, map, omit, pick } from 'lodash';
+import { cloneDeep, debounce, groupBy, map, omit, pick } from 'lodash-es';
+import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 
 import { formatCurrency } from '../../../../lib/currency-utils';
+import dayjs from '../../../../lib/dayjs';
 import { requireFields, verifyEmailPattern } from '../../../../lib/form-utils';
 import { gql } from '../../../../lib/graphql/helpers';
-import type { CreatePendingContributionModalQuery, OrderPageQuery } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  CreatePendingContributionCollectiveQuery,
+  CreatePendingContributionCollectiveQueryVariables,
+  CreatePendingContributionModalQuery,
+  CreatePendingContributionModalQueryVariables,
+  CreatePendingContributionMutation,
+  CreatePendingContributionMutationVariables,
+  EditPendingContributionMutation,
+  EditPendingContributionMutationVariables,
+  OrderPageQuery,
+} from '../../../../lib/graphql/types/v2/graphql';
+import { AccountType } from '../../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
 import formatCollectiveType from '../../../../lib/i18n/collective-type';
 import { i18nPendingOrderPaymentMethodTypes } from '../../../../lib/i18n/pending-order-payment-method-type';
 import { i18nTaxType } from '../../../../lib/i18n/taxes';
 import { require2FAForAdmins } from '../../../../lib/policies';
 import { omitDeep } from '../../../../lib/utils';
+import { FEATURES, isFeatureEnabled } from '@/lib/allowed-features';
 
 import AccountingCategorySelect from '../../../AccountingCategorySelect';
 import CollectivePicker, { DefaultCollectiveLabel } from '../../../CollectivePicker';
@@ -25,13 +38,14 @@ import CollectivePickerAsync from '../../../CollectivePickerAsync';
 import { confirmContributionFieldsFragment } from '../../../contributions/ConfirmContributionForm';
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import { Box, Flex } from '../../../Grid';
+import InputAmount from '../../../InputAmount';
 import LoadingPlaceholder from '../../../LoadingPlaceholder';
 import MessageBox from '../../../MessageBox';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import type { BaseModalProps } from '../../../ModalContext';
 import StyledHr from '../../../StyledHr';
 import StyledInput from '../../../StyledInput';
-import StyledInputAmount from '../../../StyledInputAmount';
+import StyledInputField from '../../../StyledInputField';
 import StyledInputFormikField from '../../../StyledInputFormikField';
 import StyledInputPercentage from '../../../StyledInputPercentage';
 import StyledSelect from '../../../StyledSelect';
@@ -43,7 +57,7 @@ import { TwoFactorAuthRequiredMessage } from '../../../TwoFactorAuthRequiredMess
 import { Button } from '../../../ui/Button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../../../ui/Dialog';
 import { useToast } from '../../../ui/useToast';
-import { vendorFieldFragment } from '../../../vendors/queries';
+import { vendorFieldsFragment } from '../../../vendors/queries';
 
 const EDITABLE_FIELDS = [
   'amount',
@@ -60,6 +74,9 @@ const EDITABLE_FIELDS = [
   'tax',
 ];
 
+// Sentinel value for the "Pick a date" option of the expected date select
+const CUSTOM_EXPECTED_AT = '__custom__';
+
 const debouncedLazyQuery = debounce((searchFunc, variables) => {
   return searchFunc({ variables });
 }, 750);
@@ -67,7 +84,7 @@ const debouncedLazyQuery = debounce((searchFunc, variables) => {
 interface AmountDetailsLineProps {
   label?: React.ReactNode;
   currency: string;
-  value?: number;
+  value?: number | null;
   isLargeAmount?: boolean;
 }
 
@@ -83,17 +100,22 @@ const AmountDetailsLine = ({ label, value, currency, isLargeAmount }: AmountDeta
 );
 
 const createPendingContributionModalQuery = gql`
-  query CreatePendingContributionModal($slug: String!) {
-    host(slug: $slug) {
+  query CreatePendingContributionModal($hostSlug: String!) {
+    organization(slug: $hostSlug) {
       id
       legacyId
       type
-      isHost
       name
       slug
       currency
       settings
-      hostFeePercent
+      host {
+        hostFeePercent
+      }
+      features {
+        CHARGE_HOSTING_FEES
+      }
+
       orderAccountingCategories: accountingCategories(kind: [CONTRIBUTION, ADDED_FUNDS]) {
         nodes {
           id
@@ -104,16 +126,13 @@ const createPendingContributionModalQuery = gql`
           appliesTo
         }
       }
-      plan {
-        id
-        hostFees
-      }
+
       policies {
         id
         publicId
         REQUIRE_2FA_FOR_ADMINS
       }
-      isTrustedHost
+
       vendors {
         totalCount
         nodes {
@@ -124,13 +143,14 @@ const createPendingContributionModalQuery = gql`
     }
   }
 
-  ${vendorFieldFragment}
+  ${vendorFieldsFragment}
 `;
 
 const createPendingContributionModalCollectiveQuery = gql`
-  query CreatePendingContributionCollective($slug: String!) {
-    account(slug: $slug) {
+  query CreatePendingContributionCollective($hostSlug: String!) {
+    account(slug: $hostSlug) {
       id
+      legacyId
       type
       currency
       childrenAccounts {
@@ -161,7 +181,7 @@ const createPendingContributionModalCollectiveQuery = gql`
         host {
           id
           legacyId
-          vendors(forAccount: { slug: $slug }, limit: 5) {
+          vendors(forAccount: { slug: $hostSlug }, limit: 5) {
             nodes {
               id
               slug
@@ -215,7 +235,7 @@ const editPendingContributionMutation = gql`
   ${confirmContributionFieldsFragment}
 `;
 
-const validate = values => {
+const validate = (values: PendingOrderFormValues) => {
   const errors = requireFields(values, [
     'totalAmount.valueInCents',
     'fromAccount',
@@ -229,12 +249,30 @@ const validate = values => {
   return errors;
 };
 
+type EditedOrder = NonNullable<OrderPageQuery['order']>;
+
+type ModalOrganization = NonNullable<CreatePendingContributionModalQuery['organization']>;
+
+type CollectiveInfo = NonNullable<CreatePendingContributionCollectiveQuery['account']>;
+
+type CollectiveInfoTiers = NonNullable<Extract<CollectiveInfo, { tiers?: unknown }>['tiers']>['nodes'];
+
 // Build an account reference. Compatible with accounts from V1 and V2.
-const buildAccountReference = input => {
+/** The edited order fields, plus the fields that only exist in the form */
+type PendingOrderFormValues = Partial<Omit<EditedOrder, '__typename' | 'tax'>> &
+  Partial<Omit<NonNullable<EditedOrder['pendingContributionData']>, '__typename'>> & {
+    tax?:
+      (Omit<NonNullable<EditedOrder['tax']>, 'id'> & { amount?: { valueInCents: number; currency: string } }) | null;
+    childAccount?: EditedOrder['toAccount'];
+    tier?: { id: string } | null;
+    accountingCategory?: { id: string } | null;
+  };
+
+const buildAccountReference = (input: { id?: string | number }) => {
   return typeof input.id === 'string' ? { id: input.id } : { legacyId: input.id };
 };
 
-const getTiersOptions = (intl, tiers) => {
+const getTiersOptions = (intl: IntlShape, tiers: CollectiveInfoTiers | undefined) => {
   if (!tiers) {
     return [];
   }
@@ -246,7 +284,7 @@ const getTiersOptions = (intl, tiers) => {
     },
     ...tiers.map(tier => ({
       value: tier,
-      label: `#${tier.legacyId} - ${tier.name}`,
+      label: `#${tier!.legacyId} - ${tier!.name}`,
     })),
   ];
 };
@@ -256,7 +294,10 @@ const Field = styled(StyledInputFormikField).attrs({
   labelFontWeight: '700',
 })``;
 
-const getApplicableTaxType = (collective, host) => {
+const getApplicableTaxType = (
+  collective: Parameters<typeof accountHasVAT>[0],
+  host: Parameters<typeof accountHasVAT>[1],
+) => {
   if (accountHasVAT(collective, host)) {
     return TaxType.VAT;
   } else if (accountHasGST(host || collective)) {
@@ -264,136 +305,183 @@ const getApplicableTaxType = (collective, host) => {
   }
 };
 
-const getAmountsFromValues = values => {
+const getAmountsFromValues = (values: PendingOrderFormValues & { hostFeePercent?: number | null }) => {
   const total = values.totalAmount?.valueInCents || 0;
   const tip = values.platformTipAmount?.valueInCents || 0;
   const contribution = total ? Math.round(total - tip) : null;
-  const gross = Math.round(contribution / (1 + (values.tax?.rate || 0)));
-  const tax = Math.round(contribution - gross);
-  const hostFee = Math.round(gross * (values.hostFeePercent / 100));
-  const valid = total > 0 && contribution > 0;
+  // Without a total, `contribution` is `null`, which counts as 0 below
+  const gross = Math.round(contribution! / (1 + (values.tax?.rate || 0)));
+  const tax = Math.round(contribution! - gross);
+  const hostFee = Math.round(gross * (values.hostFeePercent! / 100));
+  const valid = total > 0 && contribution! > 0;
   return { total, tip, contribution, tax, gross, hostFee, valid };
 };
 
 type CreatePendingContributionFormProps = {
-  host: CreatePendingContributionModalQuery['host'];
-  edit?: Partial<OrderPageQuery['order']>;
+  organization: ModalOrganization;
+  edit?: Partial<EditedOrder>;
   onClose: () => void;
   onSuccess?: () => void;
   loading?: boolean;
   error?: any;
 };
 
-const CreatePendingContributionForm = ({ host, onClose, error, edit }: CreatePendingContributionFormProps) => {
+const CreatePendingContributionForm = ({ organization, onClose, error, edit }: CreatePendingContributionFormProps) => {
   const formik = useFormikContext<any>();
   const { values, isSubmitting, setFieldValue } = formik;
   const intl = useIntl();
-  const [getCollectiveInfo, { data, loading: collectiveLoading }] = useLazyQuery(
-    createPendingContributionModalCollectiveQuery,
-    {
-      variables: { slug: host.slug },
-    },
-  );
+  const [isCustomExpectedAt, setIsCustomExpectedAt] = React.useState(false);
+  const hostHasHostFee = isFeatureEnabled(organization, FEATURES.CHARGE_HOSTING_FEES);
+  const canAddHostFee = hostHasHostFee && values.toAccount?.type !== AccountType.ORGANIZATION;
+  const [getCollectiveInfo, { data, loading: collectiveLoading }] = useLazyQuery<
+    CreatePendingContributionCollectiveQuery,
+    CreatePendingContributionCollectiveQueryVariables
+  >(createPendingContributionModalCollectiveQuery, {
+    variables: { hostSlug: organization.slug },
+  });
+
+  React.useEffect(() => {
+    // Remove or set default host fee when switching between accounts.
+    // Examples:
+    // - switching from host account to collective => set default host fee
+    // - switching from collective to host account => remove host fee
+    if (canAddHostFee) {
+      setFieldValue('hostFeePercent', organization.host?.hostFeePercent || 0);
+    } else {
+      setFieldValue('hostFeePercent', 0);
+    }
+  }, [setFieldValue, canAddHostFee, organization.host?.hostFeePercent]);
 
   React.useEffect(() => {
     if (values.toAccount?.slug) {
-      debouncedLazyQuery(getCollectiveInfo, { slug: values.toAccount.slug });
+      debouncedLazyQuery(getCollectiveInfo, { hostSlug: values.toAccount.slug });
     }
     setFieldValue('accountingCategory', null);
   }, [values.toAccount]);
 
   React.useEffect(() => {
-    setFieldValue('amount.currency', data?.account?.currency || host.currency);
+    setFieldValue('amount.currency', data?.account?.currency || organization.currency);
     if (formik.touched.hostFeePercent !== true) {
-      setFieldValue('hostFeePercent', data?.account?.bankTransfersHostFeePercent || host.hostFeePercent);
+      const bankTransfersHostFeePercent =
+        data?.account && 'bankTransfersHostFeePercent' in data.account
+          ? data.account.bankTransfersHostFeePercent
+          : undefined;
+      setFieldValue('hostFeePercent', bankTransfersHostFeePercent ?? organization.host?.hostFeePercent);
     }
   }, [data?.account]);
 
+  // `fromAccountInfo` is an object field, so Formik tracks which of its keys were touched
+  const touchedFromAccountInfo = () =>
+    formik.touched.fromAccountInfo as { name?: boolean; email?: boolean } | undefined;
+
   React.useEffect(() => {
     if (values.fromAccount?.type === 'VENDOR') {
-      const vendorInfo = host?.vendors?.nodes?.find(vendor => vendor.id === formik.values?.fromAccount?.id)?.vendorInfo;
+      const vendorInfo = organization?.vendors?.nodes?.find(
+        vendor => vendor!.id === formik.values?.fromAccount?.id,
+      )?.vendorInfo;
       if (vendorInfo?.contact) {
-        if (formik.touched.fromAccountInfo?.['name'] !== true) {
+        if (touchedFromAccountInfo()?.name !== true) {
           setFieldValue('fromAccountInfo.name', vendorInfo.contact.name);
         }
-        if (formik.touched.fromAccountInfo?.['email'] !== true) {
+        if (touchedFromAccountInfo()?.email !== true) {
           setFieldValue('fromAccountInfo.email', vendorInfo.contact.email);
         }
       }
     } else {
-      if (formik.touched.fromAccountInfo?.['name'] !== true && formik.values?.fromAccountInfo?.name) {
+      if (touchedFromAccountInfo()?.name !== true && formik.values?.fromAccountInfo?.name) {
         setFieldValue('fromAccountInfo.name', '');
       }
-      if (formik.touched.fromAccountInfo?.['email'] !== true && formik.values?.fromAccountInfo?.email) {
+      if (touchedFromAccountInfo()?.email !== true && formik.values?.fromAccountInfo?.email) {
         setFieldValue('fromAccountInfo.email', '');
       }
     }
   }, [values.fromAccount]);
 
   const collective = data?.account;
-  const currency = collective?.currency || host.currency;
+  const currency = collective?.currency || organization.currency;
   const childrenOptions = collective?.childrenAccounts?.nodes || [];
-  const childAccount = values.childAccount?.id && childrenOptions.find(option => option.id === values.childAccount?.id);
-  const canAddHostFee = host?.plan?.hostFees;
-  const hostFeePercent = host.hostFeePercent;
-  const applicableTax = getApplicableTaxType(collective, host);
-  const tiersOptions = childAccount
-    ? getTiersOptions(intl, childAccount?.tiers?.nodes || [])
-    : getTiersOptions(intl, collective?.tiers?.nodes || []);
+  const childAccount =
+    values.childAccount?.id && childrenOptions.find(option => option!.id === values.childAccount?.id);
 
-  const recommendedVendors = collective?.host?.vendors?.nodes || [];
-  const defaultSources = [...recommendedVendors, host];
+  const hostFeePercent = organization?.host?.hostFeePercent || 0;
+  // The tax helpers only read a few account fields, and accept a missing account
+  const applicableTax = getApplicableTaxType(
+    collective as Parameters<typeof accountHasVAT>[0],
+    organization as Parameters<typeof accountHasVAT>[1],
+  );
+  const collectiveHost = collective && 'host' in collective ? collective.host : undefined;
+  const tiersOptions = childAccount
+    ? getTiersOptions(intl, ('tiers' in childAccount && childAccount.tiers?.nodes) || [])
+    : getTiersOptions(intl, (collective && 'tiers' in collective && collective.tiers?.nodes) || []);
+
+  const recommendedVendors = collectiveHost?.vendors?.nodes || [];
+  const defaultSources = [...recommendedVendors, organization];
   const defaultSourcesOptions = map(groupBy(defaultSources, 'type'), (accounts, type) => {
     return {
       label: formatCollectiveType(intl, type, accounts.length),
       options: accounts.map(account => ({
         value: account,
-        label: <DefaultCollectiveLabel value={account} />,
+        // The label only reads fields that the queries select
+        label: <DefaultCollectiveLabel value={account as Parameters<typeof DefaultCollectiveLabel>[0]['value']} />,
       })),
     };
   });
 
-  const expectedAtOptions = [
-    {
-      value: dayjs().add(1, 'month'),
-      label: intl.formatMessage(
-        { defaultMessage: 'Within {n} {n, plural, one {month} other {months}}', id: 'xjMZQI' },
-        { n: 1 },
-      ),
-    },
-    {
-      value: dayjs().add(3, 'month'),
-      label: intl.formatMessage(
-        { defaultMessage: 'Within {n} {n, plural, one {month} other {months}}', id: 'xjMZQI' },
-        { n: 3 },
-      ),
-    },
-    {
-      value: dayjs().add(6, 'month'),
-      label: intl.formatMessage(
-        { defaultMessage: 'Within {n} {n, plural, one {month} other {months}}', id: 'xjMZQI' },
-        { n: 6 },
-      ),
-    },
-    {
-      value: dayjs().add(1, 'year'),
-      label: intl.formatMessage(
-        { defaultMessage: 'Within {n} {n, plural, one {year} other {years}}', id: 'bBxR0J' },
-        { n: 1 },
-      ),
-    },
-  ];
-  if (edit?.pendingContributionData?.expectedAt) {
-    expectedAtOptions.push({
-      value: dayjs(edit.pendingContributionData.expectedAt),
-      label: intl.formatMessage(
-        { defaultMessage: 'Around {date}', id: 'Fields.expectedAt.date' },
-        { date: dayjs(edit.pendingContributionData.expectedAt).format('MMMM D, YYYY') },
-      ),
+  // Options are memoized so that the selected option's value remains stable across re-renders
+  const expectedAtOptions = React.useMemo(() => {
+    const options: Array<{ value: dayjs.Dayjs | string; label: string }> = [
+      {
+        value: dayjs().add(1, 'month'),
+        label: intl.formatMessage(
+          { defaultMessage: 'Within {n} {n, plural, one {month} other {months}}', id: 'xjMZQI' },
+          { n: 1 },
+        ),
+      },
+      {
+        value: dayjs().add(3, 'month'),
+        label: intl.formatMessage(
+          { defaultMessage: 'Within {n} {n, plural, one {month} other {months}}', id: 'xjMZQI' },
+          { n: 3 },
+        ),
+      },
+      {
+        value: dayjs().add(6, 'month'),
+        label: intl.formatMessage(
+          { defaultMessage: 'Within {n} {n, plural, one {month} other {months}}', id: 'xjMZQI' },
+          { n: 6 },
+        ),
+      },
+      {
+        value: dayjs().add(1, 'year'),
+        label: intl.formatMessage(
+          { defaultMessage: 'Within {n} {n, plural, one {year} other {years}}', id: 'bBxR0J' },
+          { n: 1 },
+        ),
+      },
+    ];
+    if (edit?.pendingContributionData?.expectedAt) {
+      options.push({
+        value: dayjs(edit.pendingContributionData.expectedAt),
+        label: intl.formatMessage(
+          { defaultMessage: 'Around {date}', id: 'Fields.expectedAt.date' },
+          { date: dayjs(edit.pendingContributionData.expectedAt).utc().format('MMMM D, YYYY') },
+        ),
+      });
+    }
+    options.push({
+      value: CUSTOM_EXPECTED_AT,
+      label: intl.formatMessage({ defaultMessage: 'Pick a date', id: 'Fields.expectedAt.customDate' }),
     });
-  }
+    return options;
+  }, [intl, edit?.pendingContributionData?.expectedAt]);
+
+  const selectedExpectedAtOption =
+    expectedAtOptions.find(option => values.expectedAt && dayjs(values.expectedAt).isSame(option.value)) ||
+    (isCustomExpectedAt ? expectedAtOptions.find(option => option.value === CUSTOM_EXPECTED_AT) : undefined);
   const paymentMethodOptions = Object.keys(i18nPendingOrderPaymentMethodTypes).map(key => ({
-    label: intl.formatMessage(i18nPendingOrderPaymentMethodTypes[key]),
+    label: intl.formatMessage(
+      i18nPendingOrderPaymentMethodTypes[key as keyof typeof i18nPendingOrderPaymentMethodTypes],
+    ), // Keys of this object
     value: key,
   }));
 
@@ -414,9 +502,9 @@ const CreatePendingContributionForm = ({ host, onClose, error, edit }: CreatePen
               data-cy="create-pending-contribution-to"
               types={['COLLECTIVE', 'ORGANIZATION', 'FUND']}
               error={field.error}
-              hostCollectiveIds={[host.legacyId]}
+              hostCollectiveIds={[organization.legacyId]}
               onBlur={() => form.setFieldTouched(field.name, true)}
-              onChange={({ value }) => form.setFieldValue(field.name, value)}
+              onChange={({ value }: { value: EditedOrder['toAccount'] }) => form.setFieldValue(field.name, value)}
               collective={field.value}
               disabled={Boolean(edit)}
               preload
@@ -439,7 +527,9 @@ const CreatePendingContributionForm = ({ host, onClose, error, edit }: CreatePen
                 data-cy="create-pending-contribution-child"
                 error={field.error}
                 onBlur={() => form.setFieldTouched(field.name, true)}
-                onChange={({ value }) => form.setFieldValue(field.name, value ? { id: value?.id } : null)}
+                onChange={({ value }: { value: { id: string } | null }) =>
+                  form.setFieldValue(field.name, value ? { id: value?.id } : null)
+                }
                 isLoading={collectiveLoading}
                 collectives={childrenOptions}
                 customOptions={[
@@ -465,7 +555,7 @@ const CreatePendingContributionForm = ({ host, onClose, error, edit }: CreatePen
               data-cy="create-pending-contribution-tier"
               error={field.error}
               onBlur={() => form.setFieldTouched(field.name, true)}
-              onChange={({ value }) => form.setFieldValue(field.name, value)}
+              onChange={option => form.setFieldValue(field.name, option!.value)} // The select can't be cleared
               isLoading={collectiveLoading}
               options={tiersOptions}
               disabled={!values.toAccount}
@@ -492,12 +582,13 @@ const CreatePendingContributionForm = ({ host, onClose, error, edit }: CreatePen
               error={field.error}
               onBlur={() => form.setFieldTouched(field.name, true)}
               customOptions={defaultSourcesOptions}
-              onChange={({ value }) => form.setFieldValue(field.name, value)}
+              onChange={({ value }: { value: EditedOrder['fromAccount'] }) => form.setFieldValue(field.name, value)}
               collective={field.value}
-              includeVendorsForHostId={collective?.host?.legacyId}
+              includeVendorsForHostId={collectiveHost?.legacyId}
+              vendorVisibleToAccountIds={collective?.legacyId ? [collective.legacyId] : []}
               menuPortalTarget={null}
               creatable={['USER', 'VENDOR']}
-              HostCollectiveId={host?.legacyId}
+              HostCollectiveId={organization?.legacyId}
             />
           )}
         </Field>
@@ -534,7 +625,7 @@ const CreatePendingContributionForm = ({ host, onClose, error, edit }: CreatePen
         </Field>
 
         {/* Contribution */}
-        {host.orderAccountingCategories?.nodes?.length > 0 && (
+        {organization.orderAccountingCategories?.nodes?.length > 0 && (
           <Field
             name="accountingCategory"
             htmlFor="addFunds-accountingCategory"
@@ -549,8 +640,9 @@ const CreatePendingContributionForm = ({ host, onClose, error, edit }: CreatePen
                 id={field.id}
                 kind="CONTRIBUTION"
                 onChange={value => form.setFieldValue(field.name, value)}
-                host={host}
-                account={collective}
+                host={organization}
+                // `slug` is not queried: the select only uses it to predict expense categories
+                account={collective as typeof collective & { slug: string }}
                 selectedCategory={field.value}
                 allowNone={true}
               />
@@ -591,13 +683,13 @@ const CreatePendingContributionForm = ({ host, onClose, error, edit }: CreatePen
             flex="1 1"
           >
             {({ form, field }) => (
-              <StyledInputAmount
+              <InputAmount
                 id={field.id}
                 data-cy="create-pending-contribution-amount"
+                className="max-w-full"
                 currency={currency}
                 error={field.error}
                 value={field.value}
-                maxWidth="100%"
                 onChange={value => form.setFieldValue(field.name, value)}
                 onBlur={() => form.setFieldTouched(field.name, true)}
               />
@@ -614,13 +706,13 @@ const CreatePendingContributionForm = ({ host, onClose, error, edit }: CreatePen
                 flex="1 1"
               >
                 {({ form, field }) => (
-                  <StyledInputAmount
+                  <InputAmount
                     id={field.id}
                     data-cy="create-pending-contribution-tip-amount"
+                    className="max-w-full"
                     currency={currency}
                     error={field.error}
                     value={field.value}
-                    maxWidth="100%"
                     onChange={value => form.setFieldValue(field.name, value)}
                     onBlur={() => form.setFieldTouched(field.name, true)}
                     min={field.value ? 0 : undefined}
@@ -656,7 +748,7 @@ const CreatePendingContributionForm = ({ host, onClose, error, edit }: CreatePen
               {({ form, field }) => (
                 <StyledInputPercentage
                   id={field.id}
-                  placeholder={hostFeePercent}
+                  placeholder={String(hostFeePercent)}
                   value={field.value}
                   error={field.error}
                   onChange={value => form.setFieldValue(field.name, value)}
@@ -691,27 +783,53 @@ const CreatePendingContributionForm = ({ host, onClose, error, edit }: CreatePen
           mt={3}
           label={<FormattedMessage id="Fields.expectedAt" defaultMessage="When are these funds expected to arrive?" />}
           hint={
-            values.expectedAt && (
+            values.expectedAt &&
+            !isCustomExpectedAt && (
               <FormattedMessage
                 id="Fields.expectedAt.date"
                 defaultMessage="Around {date}"
-                values={{ date: dayjs(values.expectedAt).format('DD/MM/YYYY') }}
+                values={{ date: dayjs(values.expectedAt).utc().format('DD/MM/YYYY') }}
               />
             )
           }
           required
         >
-          {({ form, field }) => (
-            <StyledSelect
-              inputId={field.id}
-              data-cy="create-pending-contribution-expectedAt"
-              error={field.error}
-              onBlur={() => form.setFieldTouched(field.name, true)}
-              onChange={({ value }) => form.setFieldValue(field.name, value)}
-              options={expectedAtOptions}
-              value={expectedAtOptions.find(option => dayjs(values.expectedAt).isSame(option.value))}
-            />
-          )}
+          {({ form, field }) =>
+            isCustomExpectedAt ? (
+              <StyledInputField htmlFor="CreatePendingContribution-expectedAt">
+                {inputProps => (
+                  <StyledInput
+                    {...inputProps}
+                    type="date"
+                    width="100%"
+                    data-cy="create-pending-contribution-expectedAt-custom"
+                    value={values.expectedAt ? dayjs(values.expectedAt).utc().format('YYYY-MM-DD') : ''}
+                    onChange={e =>
+                      // The expected date is a calendar day: store it at 12:00 UTC and format the input in UTC,
+                      // so the picked day is preserved whatever the viewer's timezone is
+                      setFieldValue(field.name, e.target.value ? `${e.target.value}T12:00:00.000Z` : null)
+                    }
+                    error={field.error}
+                  />
+                )}
+              </StyledInputField>
+            ) : (
+              <StyledSelect
+                inputId={field.id}
+                data-cy="create-pending-contribution-expectedAt"
+                error={field.error}
+                onBlur={() => form.setFieldTouched(field.name, true)}
+                onChange={option => {
+                  // The select can't be cleared, so there is always an option
+                  const isCustomDate = option!.value === CUSTOM_EXPECTED_AT;
+                  setIsCustomExpectedAt(isCustomDate);
+                  form.setFieldValue(field.name, isCustomDate ? null : option!.value);
+                }}
+                options={expectedAtOptions}
+                value={selectedExpectedAtOption}
+              />
+            )
+          }
         </Field>
         <Field
           name="paymentMethod"
@@ -726,7 +844,7 @@ const CreatePendingContributionForm = ({ host, onClose, error, edit }: CreatePen
               data-cy="create-pending-contribution-.paymentMethod"
               error={field.error}
               onBlur={() => form.setFieldTouched(field.name, true)}
-              onChange={({ value }) => form.setFieldValue(field.name, value)}
+              onChange={option => form.setFieldValue(field.name, option!.value)} // The select cannot be cleared
               options={paymentMethodOptions}
               value={paymentMethodOptions.find(option => option.value === values.paymentMethod)}
             />
@@ -810,7 +928,8 @@ const CreatePendingContributionForm = ({ host, onClose, error, edit }: CreatePen
               values={{
                 contributionAmount: formatCurrency(amounts.total, currency, { locale: intl.locale }),
                 tipAmount: formatCurrency(amounts.tip, currency, { locale: intl.locale }),
-                accountName: collective?.name || 'collective',
+                // The query does not select `name`, so this always shows the fallback
+                accountName: (collective as { name?: string } | null | undefined)?.name || 'collective',
                 newLine: ' ',
               }}
             />
@@ -837,7 +956,7 @@ const CreatePendingContributionForm = ({ host, onClose, error, edit }: CreatePen
 
 type CreatePendingContributionModalProps = BaseModalProps & {
   hostSlug: string;
-  edit?: Partial<OrderPageQuery['order']>;
+  edit?: Partial<EditedOrder>;
   onSuccess?: () => void;
 };
 
@@ -852,13 +971,20 @@ const CreatePendingContributionModal = ({
   const { LoggedInUser } = useLoggedInUser();
   const { toast } = useToast();
 
-  const { data, loading } = useQuery<CreatePendingContributionModalQuery>(createPendingContributionModalQuery, {
-    variables: { slug: hostSlug },
-  });
+  const { data, loading } = useQuery<CreatePendingContributionModalQuery, CreatePendingContributionModalQueryVariables>(
+    createPendingContributionModalQuery,
+    { variables: { hostSlug } },
+  );
 
-  const host = data?.host;
-  const [createPendingOrder, { error: createOrderError }] = useMutation(createPendingContributionMutation);
-  const [editPendingOrder, { error: editOrderError }] = useMutation(editPendingContributionMutation);
+  const organization = data?.organization;
+  const [createPendingOrder, { error: createOrderError }] = useMutation<
+    CreatePendingContributionMutation,
+    CreatePendingContributionMutationVariables
+  >(createPendingContributionMutation);
+  const [editPendingOrder, { error: editOrderError }] = useMutation<
+    EditPendingContributionMutation,
+    EditPendingContributionMutationVariables
+  >(editPendingContributionMutation);
 
   // No modal if logged-out
   if (!LoggedInUser) {
@@ -875,7 +1001,7 @@ const CreatePendingContributionModal = ({
   };
 
   const error = createOrderError || editOrderError;
-  const initialValues = edit
+  const initialValues: PendingOrderFormValues = edit
     ? {
         ...edit,
         fromAccountInfo: edit.pendingContributionData?.fromAccountInfo,
@@ -885,7 +1011,7 @@ const CreatePendingContributionModal = ({
         paymentMethod: edit.pendingContributionData?.paymentMethod,
         tax: edit.tax && omit(edit.tax, ['id']),
       }
-    : { hostFeePercent: host?.hostFeePercent || 0 };
+    : {};
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -909,7 +1035,7 @@ const CreatePendingContributionModal = ({
         </DialogHeader>
         {loading ? (
           <LoadingPlaceholder mt={2} height={200} />
-        ) : require2FAForAdmins(host) && !LoggedInUser.hasTwoFactorAuth ? (
+        ) : require2FAForAdmins(organization) && !LoggedInUser.hasTwoFactorAuth ? (
           <TwoFactorAuthRequiredMessage borderWidth={0} noTitle />
         ) : (
           <Formik
@@ -921,7 +1047,7 @@ const CreatePendingContributionModal = ({
               const tax = !values.tax ? null : cloneDeep(values.tax);
               if (tax) {
                 // Populate amount so that API can double-check there's no rounding error
-                tax.amount = { valueInCents: amounts.tax, currency: values.amount.currency };
+                tax.amount = { valueInCents: amounts.tax, currency: values.amount!.currency! };
               }
 
               if (edit) {
@@ -929,7 +1055,7 @@ const CreatePendingContributionModal = ({
                   {
                     id: edit.id,
                     ...pick(values, EDITABLE_FIELDS),
-                    fromAccount: buildAccountReference(values.fromAccount),
+                    fromAccount: buildAccountReference(values.fromAccount!), // Required by `validate`
                     tier: !values.tier ? null : { id: values.tier.id },
                     expectedAt: values.expectedAt ? dayjs(values.expectedAt).format() : null,
                     amount: { ...values.amount, valueInCents: amounts.gross },
@@ -939,7 +1065,10 @@ const CreatePendingContributionModal = ({
                   ['__typename'],
                 );
 
-                const result = await editPendingOrder({ variables: { order } });
+                const result = await editPendingOrder({
+                  // Built from the form values, whose types come from the order query rather than the input
+                  variables: { order: order as EditPendingContributionMutationVariables['order'] },
+                });
 
                 toast({
                   variant: 'success',
@@ -947,7 +1076,7 @@ const CreatePendingContributionModal = ({
                     <FormattedMessage
                       defaultMessage="Expected Funds #{orderId} updated"
                       id="6mXKXi"
-                      values={{ orderId: result.data.editPendingOrder.legacyId }}
+                      values={{ orderId: result.data!.editPendingOrder.legacyId }}
                     />
                   ),
                 });
@@ -955,10 +1084,10 @@ const CreatePendingContributionModal = ({
                 const order = {
                   ...omit(values, ['totalAmount']), // Total amount is transformed to amount when passed to the API
                   amount: { ...values.amount, valueInCents: amounts.gross },
-                  fromAccount: buildAccountReference(values.fromAccount),
+                  fromAccount: buildAccountReference(values.fromAccount!), // Required by `validate`
                   toAccount: values.childAccount
                     ? buildAccountReference(values.childAccount)
-                    : buildAccountReference(values.toAccount),
+                    : buildAccountReference(values.toAccount!), // Required by `validate`
                   childAccount: undefined,
                   tier: !values.tier ? null : { id: values.tier.id },
                   expectedAt: values.expectedAt ? dayjs(values.expectedAt).format() : null,
@@ -966,7 +1095,10 @@ const CreatePendingContributionModal = ({
                   accountingCategory: values.accountingCategory && { id: values.accountingCategory.id },
                 };
 
-                const result = await createPendingOrder({ variables: { order } });
+                const result = await createPendingOrder({
+                  // Built from the form values, whose types come from the order query rather than the input
+                  variables: { order: order as CreatePendingContributionMutationVariables['order'] },
+                });
 
                 toast({
                   variant: 'success',
@@ -974,7 +1106,7 @@ const CreatePendingContributionModal = ({
                     <FormattedMessage
                       defaultMessage="Expected Funds created with reference #{orderId}"
                       id="k8izBg"
-                      values={{ orderId: result.data.createPendingOrder.legacyId }}
+                      values={{ orderId: result.data!.createPendingOrder.legacyId }}
                     />
                   ),
                 });
@@ -984,7 +1116,7 @@ const CreatePendingContributionModal = ({
             }}
           >
             <CreatePendingContributionForm
-              host={host}
+              organization={organization!} // The host being managed, loaded once the query is done
               onClose={handleClose}
               loading={loading}
               error={error}

@@ -1,21 +1,27 @@
 import { gql } from '../../lib/graphql/helpers';
 
-import { accountHoverCardFields } from '../AccountHoverCard';
+import { accountHoverCardFieldsFragment } from '../AccountHoverCard';
 
 export type { VendorFieldsFragment } from '../../lib/graphql/types/v2/graphql';
 
-export const vendorFieldFragment = gql`
+export const vendorFieldsFragment = gql`
   fragment VendorFields on Vendor {
     id
+    publicId
     slug
     name
     legalName
     type
+    hasPublicProfile
     description
     tags
-    imageUrl
+    imageUrl(height: 96)
     isArchived
     createdAt
+    features {
+      PUBLIC_PROFILE
+    }
+    settings
 
     location {
       id
@@ -60,7 +66,7 @@ export const vendorFieldFragment = gql`
       totalCount
     }
 
-    visibleToAccounts {
+    canBeUsedWithAccounts {
       id
       type
       legacyId
@@ -68,8 +74,20 @@ export const vendorFieldFragment = gql`
       name
       imageUrl
     }
+
+    useVendorPolicy
   }
-  ${accountHoverCardFields}
+  ${accountHoverCardFieldsFragment}
+`;
+
+export const createVendorMutation = gql`
+  mutation CreateVendor($vendor: VendorCreateInput!, $host: AccountReferenceInput!) {
+    createVendor(host: $host, vendor: $vendor) {
+      id
+      ...VendorFields
+    }
+  }
+  ${vendorFieldsFragment}
 `;
 
 export const setVendorArchiveMutation = gql`
@@ -79,5 +97,18 @@ export const setVendorArchiveMutation = gql`
       ...VendorFields
     }
   }
-  ${vendorFieldFragment}
+  ${vendorFieldsFragment}
+`;
+
+export const createVendorFromMiniFormMutation = gql`
+  mutation CreateVendorFromMiniForm($host: AccountReferenceInput!, $vendor: VendorCreateInput!) {
+    createVendor(host: $host, vendor: $vendor) {
+      id
+      legacyId
+      slug
+      name
+      type
+      imageUrl(height: 64)
+    }
+  }
 `;

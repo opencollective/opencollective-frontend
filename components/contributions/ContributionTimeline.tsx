@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { clsx } from 'clsx';
 import dayjs from 'dayjs';
-import { flatten, groupBy, sortBy, startCase, uniq } from 'lodash';
+import { flatten, groupBy, sortBy, startCase, uniq } from 'lodash-es';
 import {
   Calendar,
   ChevronDown,
@@ -21,7 +21,7 @@ import {
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { ContributionDrawerQuery, ManagedOrderFieldsFragment } from '../../lib/graphql/types/v2/graphql';
-import { ActivityType, ContributionFrequency, OrderStatus, TransactionKind } from '../../lib/graphql/types/v2/graphql';
+import { ActivityType, ContributionFrequency, OrderStatus } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import type LoggedInUser from '../../lib/LoggedInUser';
 import { getDashboardRoute } from '../../lib/url-helpers';
@@ -35,8 +35,12 @@ import Link from '../Link';
 import { Button } from '../ui/Button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/DropdownMenu';
 
+import { getPrimaryContributionTransaction } from './transactionUtils';
+
+type ContributionDrawerOrder = NonNullable<ContributionDrawerQuery['order']>;
+
 type OrderTimelineProps = {
-  order: ContributionDrawerQuery['order'];
+  order: ContributionDrawerOrder;
 };
 
 type OrderTimelineItem = {
@@ -45,6 +49,8 @@ type OrderTimelineItem = {
   icon: React.ReactNode;
   date: string | Date;
   expected?: boolean;
+  /** Set for values that represent a calendar day rather than an instant: rendered date-only, in UTC */
+  dateOnly?: boolean;
   details?: React.ReactNode;
   type?: 'error' | 'warning' | 'success' | 'info';
   collapsable?: boolean;
@@ -55,11 +61,12 @@ type OrderTimelineItem = {
 
 type TransactionGroup = {
   group: string;
-  transactions: ContributionDrawerQuery['order']['transactions'];
+  primaryTransaction: NonNullable<NonNullable<ContributionDrawerOrder['transactions']>[number]>;
 };
 
-function buildTransactionGroups(order: ContributionDrawerQuery['order']): TransactionGroup[] {
-  const transactions = order?.transactions ?? [];
+function buildTransactionGroups(order: ContributionDrawerOrder): TransactionGroup[] {
+  // The list has no null entries
+  const transactions = (order?.transactions ?? []) as TransactionGroup['primaryTransaction'][];
   if (transactions.length === 0) {
     return [];
   }
@@ -67,31 +74,26 @@ function buildTransactionGroups(order: ContributionDrawerQuery['order']): Transa
   const groups = uniq(transactions.map(txn => txn.group));
   const byGroup = groupBy(transactions, txn => txn.group);
 
-  const KIND_PRIORITY = [TransactionKind.CONTRIBUTION, TransactionKind.ADDED_FUNDS, TransactionKind.BALANCE_TRANSFER];
   return groups.map(group => ({
     group,
-    transactions: byGroup[group].sort((a, b) => {
-      if (KIND_PRIORITY.includes(a.kind) && !KIND_PRIORITY.includes(b.kind)) {
-        return -1;
-      } else if (!KIND_PRIORITY.includes(a.kind) && KIND_PRIORITY.includes(b.kind)) {
-        return 1;
-      }
-      return a.createdAt - b.createdAt;
-    }),
+    primaryTransaction: getPrimaryContributionTransaction(byGroup[group]),
   }));
 }
 
-export function getTransactionsUrl(
+function getTransactionsUrl(
   LoggedInUser: LoggedInUser,
-  order: ContributionDrawerQuery['order'] | ManagedOrderFieldsFragment,
+  order: ContributionDrawerOrder | ManagedOrderFieldsFragment,
 ): URL {
-  let route = `/${order.toAccount.slug}/transactions`;
-  if (LoggedInUser.isSelf(order.fromAccount)) {
-    route = getDashboardRoute(order.fromAccount, 'transactions');
-  } else if ('host' in order.toAccount && LoggedInUser.canSeeAdminPanel(order.toAccount.host)) {
-    route = getDashboardRoute(order.toAccount.host, 'host-transactions');
-  } else if (LoggedInUser.canSeeAdminPanel(order.toAccount)) {
-    route = getDashboardRoute(order.toAccount, 'transactions');
+  // A contribution always has both accounts
+  const toAccount = order.toAccount!;
+  const fromAccount = order.fromAccount!;
+  let route = `/${toAccount.slug}/transactions`;
+  if (LoggedInUser.isSelf(fromAccount)) {
+    route = getDashboardRoute(fromAccount, 'transactions');
+  } else if ('host' in toAccount && LoggedInUser.canSeeDashboard(toAccount.host!)) {
+    route = getDashboardRoute(toAccount.host!, 'host-transactions');
+  } else if (LoggedInUser.canSeeDashboard(toAccount)) {
+    route = getDashboardRoute(toAccount, 'transactions');
   }
 
   return new URL(route, getWebsiteUrl());
@@ -99,7 +101,7 @@ export function getTransactionsUrl(
 
 function getTransactionGroupLink(
   LoggedInUser: LoggedInUser,
-  order: ContributionDrawerQuery['order'],
+  order: ContributionDrawerOrder,
   transactionGroup: string,
 ): string {
   const url = getTransactionsUrl(LoggedInUser, order);
@@ -121,15 +123,18 @@ const formatValue = (key: string, value: any, context: any) => {
   }
 };
 
-const wrapInDiv = (content: React.ReactNode, i) => <div key={i}>{content}</div>;
+const wrapInDiv = (content: React.ReactNode, i: number) => <div key={i}>{content}</div>;
 
-const formatSimpleDiff = (prev, next, context, key = '') => {
+const formatSimpleDiff = (prev: unknown, next: unknown, context: unknown, key = ''): React.ReactNode => {
   const formattedKey = startCase(key);
   if (typeof prev === 'object' && typeof next === 'object') {
-    const keys = uniq([...Object.keys(prev), ...Object.keys(next)]);
+    // `typeof null` is also 'object', in which case `Object.keys` throws like it did before
+    const prevObject = prev as Record<string, unknown>;
+    const nextObject = next as Record<string, unknown>;
+    const keys = uniq([...Object.keys(prevObject), ...Object.keys(nextObject)]);
     return (
       <div className="flex flex-col">
-        {flatten(keys.map(k => formatSimpleDiff(prev[k], next[k], context, k))).map(wrapInDiv)}
+        {flatten(keys.map(k => formatSimpleDiff(prevObject[k], nextObject[k], context, k))).map(wrapInDiv)}
       </div>
     );
   } else if ((!prev && typeof next === 'object') || (!next && typeof prev === 'object')) {
@@ -155,7 +160,7 @@ const formatSimpleDiff = (prev, next, context, key = '') => {
   }
 };
 
-const typeIsNot = types => activity => !types.includes(activity.type);
+const typeIsNot = (types: ActivityType[]) => (activity: { type: ActivityType }) => !types.includes(activity.type);
 
 const getIcon = (type: ActivityType) => {
   switch (type) {
@@ -201,8 +206,8 @@ const getActivityStyle = (type: ActivityType) => {
 function ContributionTimeline(props: OrderTimelineProps) {
   const { LoggedInUser } = useLoggedInUser();
   const intl = useIntl();
-  const [collapseGroupsToggle, setCollapseGroupsToggle] = useState({});
-  const getTransactionActions = useTransactionActions();
+  const [collapseGroupsToggle, setCollapseGroupsToggle] = useState<Record<string, boolean>>({});
+  const getTransactionActions = useTransactionActions({ restrictRefundToHostDashboard: true });
 
   const toggleGroup = React.useCallback((group: string) => {
     setCollapseGroupsToggle(cur => {
@@ -216,14 +221,15 @@ function ContributionTimeline(props: OrderTimelineProps) {
     });
   }, []);
 
-  const activities: OrderTimelineItem[] = props.order.activities.nodes
-    .filter(
+  const activities: OrderTimelineItem[] = props.order.activities
+    .nodes!.filter(
       typeIsNot([
         ActivityType.COLLECTIVE_TRANSACTION_CREATED,
         ActivityType.ORDER_PENDING_CREATED,
         ActivityType.ORDER_PENDING_RECEIVED,
         ActivityType.ORDER_PENDING,
         ActivityType.ORDER_PROCESSED, // Covered by manually looking at the transactions below
+        ActivityType.CONTRIBUTION_REFUNDED, // Covered by manually looking at the transactions below
       ]),
     )
     .map(a => {
@@ -231,9 +237,17 @@ function ContributionTimeline(props: OrderTimelineProps) {
         a.data?.previousData &&
         formatSimpleDiff(a.data.previousData, a.data.newData, { currency: props.order.totalAmount.currency });
 
+      const normalizedActivity = {
+        ...a,
+        individual: a.individual?.mainProfile ?? a.individual,
+        fromAccount: a.fromAccount?.mainProfile ?? a.fromAccount,
+        account: a.account?.mainProfile ?? a.account,
+        host: a.host?.mainProfile ?? a.host,
+      };
+
       return {
         id: a.id,
-        title: <ActivityDescription activity={a} />,
+        title: <ActivityDescription activity={normalizedActivity} />,
         collapsable: [ActivityType.PAYMENT_FAILED, ActivityType.ADDED_FUNDS_EDITED].includes(a.type),
         icon: getIcon(a.type),
         date: a.createdAt,
@@ -243,7 +257,7 @@ function ContributionTimeline(props: OrderTimelineProps) {
           <React.Fragment>
             <DropdownMenuItem asChild>
               <Button size="xs" variant="ghost" asChild className="w-full">
-                <Link href={a.data?.paymentProcessorUrl} className="justify-start">
+                <Link href={a.data?.paymentProcessorUrl} openInNewTab className="justify-start">
                   <FormattedMessage defaultMessage="View in payment processor" id="NgSLbI" />
                 </Link>
               </Button>
@@ -255,11 +269,11 @@ function ContributionTimeline(props: OrderTimelineProps) {
 
   const transactions: OrderTimelineItem[] = sortBy(
     buildTransactionGroups(props.order),
-    txn => txn.transactions.at(0).createdAt,
+    txn => txn.primaryTransaction.createdAt,
   )
     .reverse()
     .map((txn, i) => {
-      const primaryTxn = txn.transactions.at(0);
+      const primaryTxn = txn.primaryTransaction;
       const actions = getTransactionActions(primaryTxn);
       const title = primaryTxn.isRefund ? (
         <FormattedMessage
@@ -287,7 +301,8 @@ function ContributionTimeline(props: OrderTimelineProps) {
           <React.Fragment>
             <DropdownMenuItem asChild>
               <Button size="xs" variant="ghost" asChild className="w-full justify-start">
-                <Link href={getTransactionGroupLink(LoggedInUser, props.order, txn.group)}>
+                {/* The timeline is only shown to logged in users */}
+                <Link href={getTransactionGroupLink(LoggedInUser!, props.order, txn.group)}>
                   <FormattedMessage defaultMessage="View transaction" id="1kZ3H0" />
                 </Link>
               </Button>
@@ -295,7 +310,7 @@ function ContributionTimeline(props: OrderTimelineProps) {
             {primaryTxn.paymentProcessorUrl && (
               <DropdownMenuItem asChild>
                 <Button size="xs" variant="ghost" asChild className="w-full justify-start">
-                  <Link href={primaryTxn.paymentProcessorUrl}>
+                  <Link href={primaryTxn.paymentProcessorUrl} openInNewTab>
                     <FormattedMessage defaultMessage="View in payment processor" id="NgSLbI" />
                   </Link>
                 </Button>
@@ -318,7 +333,7 @@ function ContributionTimeline(props: OrderTimelineProps) {
 
   if (
     props.order.frequency !== ContributionFrequency.ONETIME &&
-    [OrderStatus.ACTIVE, OrderStatus.PROCESSING].includes(props.order.status) &&
+    [OrderStatus.ACTIVE, OrderStatus.PROCESSING].includes(props.order.status!) &&
     dayjs(props.order.nextChargeDate).isAfter(new Date())
   ) {
     otherActivities.push({
@@ -331,7 +346,7 @@ function ContributionTimeline(props: OrderTimelineProps) {
     });
   }
 
-  const latestProcessingEvent = props.order.activities.nodes.findLast(a => a.type === ActivityType.ORDER_PROCESSING);
+  const latestProcessingEvent = props.order.activities.nodes!.findLast(a => a.type === ActivityType.ORDER_PROCESSING);
   const latestChargeEvent = transactions.length > 0 ? sortBy(transactions, 'date').at(-1) : null;
 
   if (
@@ -372,6 +387,7 @@ function ContributionTimeline(props: OrderTimelineProps) {
       title: <FormattedMessage defaultMessage="Expected date for funds received" id="2f9kCJ" />,
       icon: <Calendar size={16} />,
       date: props.order.pendingContributionData.expectedAt as string,
+      dateOnly: true,
       expected: true,
       type: 'info',
     });
@@ -392,7 +408,7 @@ function ContributionTimeline(props: OrderTimelineProps) {
     type: 'info',
   });
 
-  let lastCollapseGroup;
+  let lastCollapseGroup: string | null | undefined;
   const timeline: OrderTimelineItem[] = sortBy([...activities, ...transactions, ...otherActivities], 'date')
     .reverse()
     .map((item, i, arr) => {
@@ -449,7 +465,11 @@ function ContributionTimeline(props: OrderTimelineProps) {
                 <div>
                   <div>{t.title}</div>
                   <div className="text-xs leading-5 text-[#75777A]">
-                    <DateTime value={t.date} timeStyle="short" />
+                    {t.dateOnly ? (
+                      <DateTime value={t.date} dateStyle="medium" timeStyle={undefined} timeZone="UTC" />
+                    ) : (
+                      <DateTime value={t.date} timeStyle="short" />
+                    )}
                   </div>
                   {t.details && <div className="mt-2">{t.details}</div>}
                 </div>

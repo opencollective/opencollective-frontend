@@ -11,8 +11,8 @@ export const TransactionsImportRowStatusBadge = ({
   row,
 }: {
   row: Pick<TransactionsImportRow, 'status'> & {
-    expense?: Pick<TransactionsImportRow['expense'], 'id'> | null | undefined;
-    order?: Pick<TransactionsImportRow['order'], 'id'> | null | undefined;
+    expense?: Pick<NonNullable<TransactionsImportRow['expense']>, 'id'> | null | undefined;
+    order?: Pick<NonNullable<TransactionsImportRow['order']>, 'id'> | null | undefined;
   };
 }) => {
   const intl = useIntl();

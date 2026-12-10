@@ -1,9 +1,10 @@
 import React from 'react';
-import { gql, useMutation } from '@apollo/client';
+import { useMutation } from '@apollo/client';
+import type { DragOverEvent, DragStartEvent } from '@dnd-kit/core';
 import { DndContext, DragOverlay } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { debounce, isEmpty, isNil, omit, uniq, without } from 'lodash';
+import { debounce, isEmpty, isNil, omit, uniq, without } from 'lodash-es';
 import { Eraser } from 'lucide-react';
 import type { MouseEventHandler } from 'react';
 import { FormattedMessage } from 'react-intl';
@@ -19,11 +20,11 @@ import {
   GROUPS,
   PLATFORM_PRESETS,
 } from '../../lib/export-csv/hosted-collectives-csv';
-import type { CSVField } from '../../lib/export-csv/transactions-csv';
 import type {
   Account,
-  HostReportsQueryVariables,
-  TransactionsPageQueryVariables,
+  EditAccountSettingMutation,
+  EditAccountSettingMutationVariables,
+  HostedCollectivesQueryVariables,
 } from '../../lib/graphql/types/v2/graphql';
 import { useAsyncCall } from '../../lib/hooks/useAsyncCall';
 import type { useQueryFilterReturnType } from '../../lib/hooks/useQueryFilter';
@@ -31,6 +32,7 @@ import { getFromLocalStorage, LOCAL_STORAGE_KEYS } from '../../lib/local-storage
 import { cn } from '../../lib/utils';
 
 import ConfirmationModal from '../ConfirmationModal';
+import { editAccountSettingsMutation } from '../edit-collective/mutations';
 import { InfoTooltipIcon } from '../InfoTooltipIcon';
 import Tabs from '../Tabs';
 import { Button } from '../ui/Button';
@@ -50,13 +52,38 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 
 const TOTAL_AVAILABLE_FIELDS = FIELDS.length;
 
-const TABS = Object.keys(GROUP_FIELDS).map(group => ({
+// Built with a `reduce` over the groups, which loses the type
+const FIELDS_BY_GROUP = GROUP_FIELDS as Record<string, string[]>;
+
+type PresetSet = {
+  fields?: string[];
+  label?: React.ReactNode;
+};
+
+const PLATFORM_PRESETS_BY_KEY: Record<string, PresetSet> = PLATFORM_PRESETS;
+
+/** An export set saved in the account settings (untyped JSON) */
+type CustomFieldSet = {
+  name: string;
+  fields: string[];
+  flattenTaxesAndPaymentProcessorFees?: boolean;
+};
+
+const TABS = Object.keys(FIELDS_BY_GROUP).map(group => ({
   id: group,
-  label: GROUPS[group] || group,
-  count: GROUP_FIELDS[group].length,
+  label: GROUPS[group as keyof typeof GROUPS] || group,
+  count: FIELDS_BY_GROUP[group].length,
 }));
 
-const makeUrl = ({ account, queryFilter, fields }) => {
+const makeUrl = ({
+  account,
+  queryFilter,
+  fields,
+}: {
+  account: ExportHostedCollectivesCSVModalProps['account'];
+  queryFilter: ExportHostedCollectivesCSVModalProps['queryFilter'];
+  fields: string[];
+}) => {
   const url = new URL(`${process.env.REST_URL}/v2/${account?.slug}/hosted-collectives.csv`);
 
   if (queryFilter.values.type) {
@@ -144,19 +171,10 @@ const DownloadLink = ({ url, disabled, children }: { url: string; disabled?: boo
     </a>
   );
 
-const editAccountSettingsMutation = gql`
-  mutation EditAccountSettings($account: AccountReferenceInput!, $key: AccountSettingsKey!, $value: JSON!) {
-    editAccountSetting(account: $account, key: $key, value: $value) {
-      id
-      settings
-    }
-  }
-`;
-
 type ExportHostedCollectivesCSVModalProps = {
   open?: boolean;
   setOpen?: (open: boolean) => void;
-  queryFilter: useQueryFilterReturnType<any, TransactionsPageQueryVariables | HostReportsQueryVariables>;
+  queryFilter: useQueryFilterReturnType<any, HostedCollectivesQueryVariables>;
   account?: Pick<Account, 'slug' | 'settings'>;
   isHostReport?: boolean;
   trigger?: React.ReactNode;
@@ -172,17 +190,19 @@ const ExportHostedCollectivesCSVModal = ({
 }: ExportHostedCollectivesCSVModalProps) => {
   const [downloadUrl, setDownloadUrl] = React.useState<string | null>('#');
   const [preset, setPreset] = React.useState<FIELD_OPTIONS | string>(FIELD_OPTIONS.DEFAULT);
-  const [fields, setFields] = React.useState([]);
+  const [fields, setFields] = React.useState<string[]>([]);
   const [draggingTag, setDraggingTag] = React.useState<string | null>(null);
   const [tab, setTab] = React.useState(Object.keys(GROUPS)[0]);
   const [presetName, setPresetName] = React.useState('');
   const [isEditingPreset, setIsEditingPreset] = React.useState(false);
   const [isDeletingPreset, setIsDeletingPreset] = React.useState(false);
 
-  const [submitEditSettings, { loading: isSavingSet, data: updateSettingsData }] =
-    useMutation(editAccountSettingsMutation);
+  const [submitEditSettings, { loading: isSavingSet, data: updateSettingsData }] = useMutation<
+    EditAccountSettingMutation,
+    EditAccountSettingMutationVariables
+  >(editAccountSettingsMutation);
 
-  const customFields = React.useMemo(
+  const customFields: Record<string, CustomFieldSet> = React.useMemo(
     () =>
       updateSettingsData?.editAccountSetting?.settings?.exportedHostedCollectivesFieldSets ||
       account?.settings?.exportedHostedCollectivesFieldSets ||
@@ -204,15 +224,15 @@ const ExportHostedCollectivesCSVModal = ({
           Authorization: `Bearer ${accessToken}`,
         },
       });
-      const rows = parseInt(response.headers.get('x-exported-rows'), 10);
+      const rows = parseInt(String(response.headers.get('x-exported-rows')), 10);
       return isNaN(rows) ? null : rows;
     }
   });
 
   const presetOptions: Array<{
     value: string;
-    label: string;
-    fields?: Array<CSVField>;
+    label: React.ReactNode;
+    fields?: string[];
     flattenTaxesAndPaymentProcessorFees?: boolean;
   }> = React.useMemo(() => {
     return [
@@ -222,17 +242,22 @@ const ExportHostedCollectivesCSVModal = ({
         fields: customFields[key].fields,
         flattenTaxesAndPaymentProcessorFees: customFields[key]?.flattenTaxesAndPaymentProcessorFees ?? false,
       })),
-      ...Object.keys(FIELD_OPTIONS).map(value => ({ value, label: FieldOptionsLabels[value] })),
+      ...Object.keys(FIELD_OPTIONS).map(value => ({
+        value,
+        label: FieldOptionsLabels[value as keyof typeof FieldOptionsLabels],
+      })),
     ];
   }, [customFields]);
 
   React.useEffect(() => {
-    const selectedSet = PLATFORM_PRESETS[preset] || presetOptions.find(option => option.value === preset);
+    const selectedSet: PresetSet | undefined =
+      PLATFORM_PRESETS_BY_KEY[preset] || presetOptions.find(option => option.value === preset);
     if (selectedSet && selectedSet.fields) {
       setFields(selectedSet.fields);
       setIsEditingPreset(false);
       if (!isNil(selectedSet.label)) {
-        setPresetName(selectedSet.label);
+        // Only custom sets reach this with a label, and theirs is their name
+        setPresetName(selectedSet.label as string);
       } else {
         setPresetName('');
       }
@@ -251,7 +276,7 @@ const ExportHostedCollectivesCSVModal = ({
   }, [fields, queryFilter, account, isHostReport, setDownloadUrl]);
 
   const handleFieldSwitch = React.useCallback(
-    ({ name, checked }) => {
+    ({ name, checked }: { name: string; checked: boolean | string }) => {
       if (checked) {
         setFields([...fields, name]);
       } else {
@@ -261,16 +286,17 @@ const ExportHostedCollectivesCSVModal = ({
     [fields],
   );
 
-  const handleGroupSwitch = ({ name, checked }) => {
+  const handleGroupSwitch = ({ name, checked }: { name: string; checked: boolean | string }) => {
     if (checked) {
-      setFields(uniq([...fields, ...GROUP_FIELDS[name]]));
+      setFields(uniq([...fields, ...FIELDS_BY_GROUP[name]]));
     } else {
-      setFields(fields.filter(f => !GROUP_FIELDS[name].includes(f as any)));
+      setFields(fields.filter(f => !FIELDS_BY_GROUP[name].includes(f)));
     }
   };
 
-  const handleDragStart = event => {
-    setDraggingTag(event.active.id);
+  const handleDragStart = (event: DragStartEvent) => {
+    // The sortable items are the field ids, which are strings
+    setDraggingTag(event.active.id as string);
   };
 
   const handleDragEnd = () => {
@@ -281,7 +307,7 @@ const ExportHostedCollectivesCSVModal = ({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const handleDragOver = React.useCallback(
     debounce(
-      event => {
+      (event: DragOverEvent) => {
         const { active, over } = event;
 
         if (over && active.id !== over.id) {
@@ -332,10 +358,10 @@ const ExportHostedCollectivesCSVModal = ({
     setIsEditingPreset(!isEditingPreset);
   };
 
-  const isAboveRowLimit = exportedRows > 10e3;
-  const expectedTimeInMinutes = Math.round((exportedRows * 1.1) / AVERAGE_ROWS_PER_MINUTE);
+  const isAboveRowLimit = Number(exportedRows) > 10e3;
+  const expectedTimeInMinutes = Math.round((Number(exportedRows) * 1.1) / AVERAGE_ROWS_PER_MINUTE);
   const disabled = isAboveRowLimit || isFetchingRows || isSavingSet || isEmpty(fields);
-  const isWholeTabSelected = GROUP_FIELDS[tab]?.every(f => fields.includes(f));
+  const isWholeTabSelected = FIELDS_BY_GROUP[tab]?.every(f => fields.includes(f));
   const canEditFields = preset === FIELD_OPTIONS.NEW_PRESET || isEditingPreset;
 
   return (
@@ -380,7 +406,8 @@ const ExportHostedCollectivesCSVModal = ({
                       ))}
                     </SelectContent>
                   </Select>
-                  {!FIELD_OPTIONS[preset] && (
+                  {/* Custom preset keys are not in the enum, the lookup is then undefined */}
+                  {!FIELD_OPTIONS[preset as keyof typeof FIELD_OPTIONS] && (
                     <div className="flex gap-4">
                       <Button variant="outline" onClick={handleEditPreset} className="flex-1 whitespace-nowrap">
                         <FormattedMessage id="EditPreset" defaultMessage="Edit Preset" />
@@ -421,7 +448,7 @@ const ExportHostedCollectivesCSVModal = ({
                   <Tabs variant="vertical" tabs={TABS} selectedId={tab} onChange={setTab} />
                   <div className="flex flex-1 flex-col gap-3 rounded-lg border border-solid border-slate-100 px-6 py-4">
                     <div className="flex items-center justify-between">
-                      <div className="font-bold">{GROUPS[tab] || tab}</div>
+                      <div className="font-bold">{GROUPS[tab as keyof typeof GROUPS] || tab}</div>
                       <div className="flex items-center space-x-2">
                         <Checkbox
                           id={tab}
@@ -439,7 +466,7 @@ const ExportHostedCollectivesCSVModal = ({
                     <div className="gap-2 sm:columns-2">
                       {React.useMemo(
                         () =>
-                          GROUP_FIELDS[tab].map(fieldId => {
+                          FIELDS_BY_GROUP[tab].map(fieldId => {
                             const field = FIELDS.find(f => f.id === fieldId);
                             return (
                               <div key={fieldId} className="mb-2 flex items-center gap-1">

@@ -1,6 +1,6 @@
 import React from 'react';
 import type { FormikProps } from 'formik';
-import { merge, pick } from 'lodash';
+import { merge, pick } from 'lodash-es';
 import { z } from 'zod';
 
 import { splitName } from '../../../../lib/collective';
@@ -21,10 +21,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import {
   BaseFormSchema,
   Chapter3Status,
+  ForeignTaxIdentifyingNumberSchema,
   NFFEStatus,
   TaxFormLocationFields,
   TypeOfLimitationOnBenefitsProvisions,
 } from './common';
+import { ForeignTaxIdentifyingNumberFields } from './ForeignTaxIdentifyingNumberFields';
 import type { AccountFromTaxInformationQuery } from './queries';
 import { TaxFormSubQuestion } from './TaxFormSubQuestion';
 
@@ -49,7 +51,8 @@ export const W8BenETaxFormValuesSchema = BaseFormSchema.merge(
     chapter3Status: z.nativeEnum(Chapter3Status),
     hasCapacityToSign: z.literal<boolean>(true),
     certifyStatus: z.literal<boolean>(true),
-    taxpayerIdentificationNumberForeign: z.string(),
+    taxpayerIdentificationNumberForeign: z.string().max(255).optional(),
+    ftinNotLegallyRequired: z.boolean(),
     taxpayerIdentificationNumberUS: z.string().max(11).optional(),
     giin: z.string().optional(),
     reference: z.string().optional(),
@@ -83,7 +86,7 @@ export const W8BenETaxFormValuesSchema = BaseFormSchema.merge(
   )
   .and(
     z.discriminatedUnion('certifyDerivesIncome', [
-      z.object({ certifyDerivesIncome: z.literal<boolean>(null) }),
+      z.object({ certifyDerivesIncome: z.literal<boolean | null>(null) }),
       z.object({ certifyDerivesIncome: z.literal<boolean>(false) }),
       z.object({
         certifyDerivesIncome: z.literal<boolean>(true),
@@ -94,7 +97,7 @@ export const W8BenETaxFormValuesSchema = BaseFormSchema.merge(
   )
   .and(
     z.discriminatedUnion('claimsSpecialRatesAndConditions', [
-      z.object({ claimsSpecialRatesAndConditions: z.literal<boolean>(null) }),
+      z.object({ claimsSpecialRatesAndConditions: z.literal<boolean | null>(null) }),
       z.object({ claimsSpecialRatesAndConditions: z.literal<boolean>(false) }),
       z.object({
         claimsSpecialRatesAndConditions: z.literal<boolean>(true),
@@ -104,12 +107,13 @@ export const W8BenETaxFormValuesSchema = BaseFormSchema.merge(
         claimsExplanation: z.string(),
       }),
     ]),
-  );
+  )
+  .and(ForeignTaxIdentifyingNumberSchema);
 
 type W8BenETaxFormValues = z.infer<typeof W8BenETaxFormValuesSchema>;
 
 export const getInitialValuesForW8BenE = (
-  schema,
+  schema: z.ZodTypeAny,
   user: LoggedInUser,
   account: AccountFromTaxInformationQuery,
 ): W8BenETaxFormValues => {
@@ -119,6 +123,7 @@ export const getInitialValuesForW8BenE = (
     businessName: account.legalName || account.name,
     businessCountryOfIncorporationOrOrganization: account.location?.country,
     businessAddress: pick(account.location, ['country', 'structured']),
+    ftinNotLegallyRequired: false,
   });
 };
 
@@ -291,7 +296,7 @@ export const W8BenETaxFormFields = ({ formik }: { formik: FormikProps<W8BenETaxF
           <InputTypeCountry
             inputId={field.id}
             name={field.name}
-            onChange={value => setFieldValue(field.name, value as CountryIso)}
+            onChange={(value: string) => setFieldValue(field.name, value as CountryIso)}
             value={field.value}
           />
         )}
@@ -449,11 +454,7 @@ export const W8BenETaxFormFields = ({ formik }: { formik: FormikProps<W8BenETaxF
         <p className="text-lg font-bold">Taxpayer Identification Number (TIN)</p>
       </div>
 
-      <StyledInputFormikField
-        name="taxpayerIdentificationNumberForeign"
-        label="Foreign Taxpayer ID Number"
-        placeholder="The one you use in your country"
-      />
+      <ForeignTaxIdentifyingNumberFields formik={formik} label="Foreign Taxpayer ID Number" />
       <StyledInputFormikField
         name="taxpayerIdentificationNumberUS"
         label="U.S. taxpayer identification number (TIN), if required"

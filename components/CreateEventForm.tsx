@@ -1,5 +1,4 @@
 import React from 'react';
-import type { MutationResult } from '@apollo/client';
 import { useMutation } from '@apollo/client';
 import { Form } from 'formik';
 import type { IntlShape } from 'react-intl';
@@ -11,7 +10,7 @@ import dayjs from '../lib/dayjs';
 import { RICH_ERROR_MESSAGES } from '../lib/form-utils';
 import { i18nGraphqlException } from '@/lib/errors';
 import { gql } from '@/lib/graphql/helpers';
-import type { Account, CreateEventMutation } from '@/lib/graphql/types/v2/graphql';
+import type { Account, CreateEventMutation, CreateEventMutationVariables } from '@/lib/graphql/types/v2/graphql';
 
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
@@ -23,7 +22,7 @@ import { FormField } from './FormField';
 import { FormikZod } from './FormikZod';
 
 interface EventFormValues {
-  settings: Record<string, unknown>;
+  settings?: Record<string, unknown>;
   name: string;
   description: string;
   startsAt: string;
@@ -107,7 +106,7 @@ const getSchema = (intl: IntlShape) =>
       },
     );
 
-const CREATE_EVENT_MUTATION = gql`
+const createEventMutation = gql`
   mutation CreateEvent($event: EventCreateInput!, $account: AccountReferenceInput!) {
     createEvent(event: $event, account: $account) {
       id
@@ -131,11 +130,13 @@ export default function CreateEventForm({
 }: {
   parent: Pick<Account, 'id' | 'slug' | 'legacyId'>;
   loading: boolean;
-  onSuccess: (event: NonNullable<MutationResult<CreateEventMutation>['data']['createEvent']>) => Promise<void>;
+  onSuccess: (event: NonNullable<CreateEventMutation['createEvent']>) => Promise<void>;
 }) {
   const { toast } = useToast();
   const intl = useIntl();
-  const [createEventMutation, { loading: mutationLoading }] = useMutation(CREATE_EVENT_MUTATION);
+  const [createEvent, { loading: mutationLoading }] = useMutation<CreateEventMutation, CreateEventMutationVariables>(
+    createEventMutation,
+  );
   const eventSchema = React.useMemo(() => getSchema(intl), [intl]);
   const timezoneOptions = React.useMemo(
     () =>
@@ -161,7 +162,7 @@ export default function CreateEventForm({
   const handleSubmit = async (values: EventFormValues) => {
     try {
       // Convert form values to API format
-      const result = await createEventMutation({
+      const result = await createEvent({
         variables: {
           account: { id: parent.id },
           event: {
@@ -170,7 +171,8 @@ export default function CreateEventForm({
             startsAt: dayjs.tz(values.startsAt, values.timezone).utc().toISOString(),
             endsAt: dayjs.tz(values.endsAt, values.timezone).utc().toISOString(),
             timezone: values.timezone,
-            location: values.location,
+            // The location input returns the country as an ISO code, which is what `LocationInput.country` expects
+            location: values.location as CreateEventMutationVariables['event']['location'],
             privateInstructions: values.privateInstructions,
             settings: { disableCustomContributions: true },
           },
@@ -316,7 +318,7 @@ export default function CreateEventForm({
                 {({ field }) => (
                   <LocationInput
                     value={field.value}
-                    onChange={location => {
+                    onChange={(location: unknown) => {
                       setFieldValue('location', location);
                     }}
                     placeholder=""

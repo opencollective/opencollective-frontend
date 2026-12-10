@@ -1,6 +1,6 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
-import { shuffle, take } from 'lodash';
+import { shuffle, take } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 
 import { gql } from '../../lib/graphql/helpers';
@@ -19,7 +19,7 @@ import Pagination from '../Pagination';
 import FeaturedFiscalHostResults from './FeaturedFiscalHostResults';
 import OtherFiscalHostResults from './OtherFiscalHostResults';
 
-function useNonEmptyResultCache(data: FindAFiscalHostQuery) {
+function useNonEmptyResultCache(data: FindAFiscalHostQuery | undefined) {
   const nonEmptyResult = React.useRef(data);
   React.useEffect(() => {
     if (data && data?.hosts?.nodes?.length !== 0) {
@@ -60,10 +60,13 @@ const findAFiscalHostQuery = gql`
         name
         slug
         description
+        imageUrl(height: 96)
+        backgroundImageUrl(height: 208)
         longDescription
         currency
         totalHostedCollectives
         hostFeePercent
+        platformContributionAvailable
         isTrustedHost
         isFirstPartyHost
         isVerified
@@ -77,6 +80,8 @@ const findAFiscalHostQuery = gql`
   }
 `;
 
+type FiscalHostNode = NonNullable<NonNullable<NonNullable<FindAFiscalHostQuery['hosts']>['nodes']>[number]>;
+
 const NB_HOST_PER_PAGE = 30;
 
 export default function FindAHostSearch(props: {
@@ -86,7 +91,7 @@ export default function FindAHostSearch(props: {
   searchTerm: string;
   collective: Account;
 }) {
-  const scrollRef = React.useRef<HTMLDivElement>(undefined);
+  const scrollRef = React.useRef<HTMLDivElement>(null);
   const [queryPage, setQueryPage] = React.useState(1);
   const hasSearchTerm = props.searchTerm?.length > 0;
   const hasSearchParams =
@@ -103,7 +108,7 @@ export default function FindAHostSearch(props: {
   const onPageChange = React.useCallback(
     (page: number) => {
       setQueryPage(page);
-      scrollRef.current.scrollIntoView();
+      scrollRef.current!.scrollIntoView();
     },
     [scrollRef],
   );
@@ -134,7 +139,8 @@ export default function FindAHostSearch(props: {
 
   const isEmpty = data?.hosts?.nodes?.length === 0;
   const displayData = isEmpty ? cachedNonEmptyResult : data;
-  const hosts = displayData?.hosts?.nodes || [];
+  // The API does not return null entries in the hosts nodes
+  const hosts = (displayData?.hosts?.nodes || []) as FiscalHostNode[];
   const featuredHosts = hosts.filter(host => host.isFirstPartyHost);
   // We take top 6 matches when filtering, else we randomize to provide fair ordering
   const oficoMembers = hasSearchParams ? take(featuredHosts, 6) : shuffle(featuredHosts);
@@ -160,7 +166,7 @@ export default function FindAHostSearch(props: {
           <OtherFiscalHostResults
             collective={props.collective}
             hosts={otherHosts}
-            totalCount={displayData.hosts.totalCount - oficoMembers.length}
+            totalCount={displayData!.hosts!.totalCount! - oficoMembers.length}
           />
         </Box>
       )}
@@ -168,9 +174,9 @@ export default function FindAHostSearch(props: {
       <Flex justifyContent="center">
         <Pagination
           variant="list"
-          offset={displayData.hosts.offset}
-          limit={displayData.hosts.limit}
-          total={displayData.hosts.totalCount}
+          offset={displayData!.hosts!.offset!}
+          limit={displayData!.hosts!.limit!}
+          total={displayData!.hosts!.totalCount!}
           onPageChange={onPageChange}
         />
       </Flex>

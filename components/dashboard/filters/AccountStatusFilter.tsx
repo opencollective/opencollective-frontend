@@ -13,7 +13,7 @@ export enum ACCOUNT_STATUS {
 
 const AccountStatusMessages = defineMessages({
   [ACCOUNT_STATUS.ACTIVE]: {
-    id: 'Subscriptions.Active',
+    id: 'AccountStatus.Active',
     defaultMessage: 'Active',
   },
   [ACCOUNT_STATUS.ARCHIVED]: {
@@ -46,10 +46,12 @@ export const accountStatusFilter: FilterConfig<AccountStatusFilterValue> = {
       );
       return <ComboSelectFilter options={options} {...props} />;
     },
-    valueRenderer: ({ value, intl }) => intl.formatMessage(AccountStatusMessages[value]),
+    // Value renderers always receive `intl`, and only set values
+    valueRenderer: ({ value, intl }) => intl!.formatMessage(AccountStatusMessages[value!]),
   },
   toVariables: value => {
-    switch (value) {
+    // Unset filters are omitted from the variables
+    switch (value!) {
       case ACCOUNT_STATUS.ACTIVE:
         return { isActive: true };
       case ACCOUNT_STATUS.ARCHIVED:

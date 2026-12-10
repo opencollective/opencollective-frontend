@@ -1,5 +1,5 @@
 import React from 'react';
-import { compact, isEmpty, isNil, orderBy } from 'lodash';
+import { compact, isEmpty, isNil, orderBy } from 'lodash-es';
 import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
@@ -15,13 +15,17 @@ import {
 import { Button } from '@/components/ui/Button';
 
 import type { WelcomeOrganizationQuery } from './graphql/types/v2/graphql';
+import { FEATURES } from './allowed-features';
 import { hasAccountMoneyManagement } from './collective';
 import type LoggedInUser from './LoggedInUser';
 
+type StepAccount = NonNullable<WelcomeOrganizationQuery['account']>;
+
 export type Step = {
   id?: string;
+  if?: (account: StepAccount) => boolean;
   title: string | ReactNode;
-  completed: boolean;
+  completed: boolean | undefined;
   description: string | ReactNode;
   requiresUpgrade?: boolean;
   action?: ReactNode;
@@ -33,15 +37,14 @@ export type Step = {
 };
 
 type MakeStepParams = {
-  account: WelcomeOrganizationQuery['account'];
+  account: StepAccount;
   router: AppRouterInstance;
-  LoggedInUser: LoggedInUser;
+  LoggedInUser: LoggedInUser | null | undefined;
 };
 
 type MakeStep = (params: MakeStepParams) => Step;
 
 export type Category = {
-  id: string;
   image: ReactNode;
   title: string | ReactNode;
   description: string | ReactNode;
@@ -49,6 +52,7 @@ export type Category = {
   className?: string;
   steps?: Array<MakeStep>;
   onClick?: () => void;
+  if?: (account: StepAccount) => boolean;
 };
 
 const RedirectButton = ({
@@ -76,7 +80,8 @@ const ALL_STEPS = {
   inviteAdmins: ({ account, router }) => ({
     id: 'invite-admins',
     title: <FormattedMessage defaultMessage="Invite additional admins" id="SetupGuide.InviteAdmins" />,
-    completed: account.admins?.totalCount >= 2 || account.adminInvites?.length > 0,
+    // The casts below keep the comparisons as they are: with a missing value, they are false
+    completed: (account.admins?.totalCount as number) >= 2 || (account.adminInvites?.length as number) > 0,
     description:
       account.type === 'COLLECTIVE' ? (
         <FormattedMessage
@@ -108,7 +113,7 @@ const ALL_STEPS = {
         id="SetupGuide.Stripe.Description"
       />
     ),
-    completed: account.connectedAccounts?.some(ca => ca.service === 'stripe'),
+    completed: account.connectedAccounts?.some(ca => ca!.service === 'stripe'),
     requiresUpgrade:
       'platformSubscription' in account &&
       account.platformSubscription?.plan?.features.RECEIVE_FINANCIAL_CONTRIBUTIONS === false,
@@ -158,7 +163,7 @@ const ALL_STEPS = {
         id="SetupGuide.Wise.Description"
       />
     ),
-    completed: account.connectedAccounts?.some(ca => ca.service === 'transferwise'),
+    completed: account.connectedAccounts?.some(ca => ca!.service === 'transferwise'),
     requiresUpgrade:
       'platformSubscription' in account && account.platformSubscription?.plan?.features.TRANSFERWISE === false,
     action: (
@@ -244,7 +249,8 @@ const ALL_STEPS = {
       />
     ),
     completed:
-      'host' in account && account.host?.accountingCategories?.nodes?.filter(c => c.appliesTo === 'HOST').length > 0,
+      'host' in account &&
+      (account.host?.accountingCategories?.nodes?.filter(c => c.appliesTo === 'HOST').length as number) > 0,
     requiresUpgrade:
       'platformSubscription' in account && account.platformSubscription?.plan?.features.CHART_OF_ACCOUNTS === false,
     action: (
@@ -267,6 +273,8 @@ const ALL_STEPS = {
   profilePage: ({ account, router }) => ({
     id: 'profile-page',
     title: <FormattedMessage defaultMessage="Create your public profile page" id="SetupGuide.PublicProfile" />,
+    if: (account: StepAccount) =>
+      !account.isPrivate && account.features[FEATURES.PUBLIC_PROFILE as 'PUBLIC_PROFILE'] === 'ACTIVE',
     description: (
       <FormattedMessage
         defaultMessage="Your public profile lets the world know you are active on the platform. It tells your story with a written description of your {type, select, ORGANIZATION {Organization} COLLECTIVE {Collective} other {Account}}, your mission and what are your goals using the platform."
@@ -302,10 +310,10 @@ const ALL_STEPS = {
       />
     ),
     id: 'enable-hosting',
-    completed: Boolean(account['hasHosting']),
+    completed: Boolean('hasHosting' in account && account.hasHosting),
     action: (
       <ToggleFiscalHostingButton account={account} refetchQueries={['WelcomeOrganization']} size="xs">
-        {account['hasHosting'] ? (
+        {'hasHosting' in account && account.hasHosting ? (
           <FormattedMessage defaultMessage="Disable fiscal hosting" id="SetupGuide.DisableEnableHosting" />
         ) : (
           <FormattedMessage defaultMessage="Enable fiscal hosting" id="SetupGuide.EnableHosting" />
@@ -385,7 +393,8 @@ const ALL_STEPS = {
     id: 'chart-of-accounts-for-collectives',
     completed:
       'host' in account &&
-      account.host?.accountingCategories?.nodes?.filter(c => c.appliesTo === 'HOSTED_COLLECTIVES').length > 0,
+      (account.host?.accountingCategories?.nodes?.filter(c => c.appliesTo === 'HOSTED_COLLECTIVES').length as number) >
+        0,
     requiresUpgrade:
       'platformSubscription' in account && account.platformSubscription?.plan?.features.CHART_OF_ACCOUNTS === false,
     action: (
@@ -407,6 +416,8 @@ const ALL_STEPS = {
   }),
   contributionPolicy: ({ account, router }) => ({
     title: <FormattedMessage defaultMessage="Set your contribution policy" id="SetupGuide.ContributionPolicy" />,
+    if: (account: StepAccount) =>
+      account.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS as 'RECEIVE_FINANCIAL_CONTRIBUTIONS'] !== 'UNSUPPORTED',
     description: (
       <FormattedMessage
         defaultMessage="Describe your contribution policy to align expectations and build trust with contributors."
@@ -439,19 +450,19 @@ const ALL_STEPS = {
     ),
     id: 'hosting-fees',
     // We use > 0 because the default value is 0.
-    completed: 'host' in account && account.host?.hostFeePercent > 0,
+    completed: 'host' in account && (account.host?.hostFeePercent as number) > 0,
     requiresUpgrade:
       'platformSubscription' in account && account.platformSubscription?.plan?.features.CHARGE_HOSTING_FEES === false,
     action: (
       <RedirectButton
         url={getDashboardRoute(account, 'fiscal-hosting')}
         router={router}
-        disabled={!account['hasHosting']}
+        disabled={!('hasHosting' in account && account.hasHosting)}
       >
         <FormattedMessage defaultMessage="Set up hosting fees" id="SetupGuide.HostingFees.Action" />
       </RedirectButton>
     ),
-    disabledMessage: !account['hasHosting'] && (
+    disabledMessage: !('hasHosting' in account && account.hasHosting) && (
       <FormattedMessage defaultMessage="Requires Fiscal Hosting" id="SetupGuide.RequiresFiscalHosting" />
     ),
     documentation: {
@@ -463,6 +474,7 @@ const ALL_STEPS = {
   }),
   hostApplications: ({ account, router }) => ({
     title: <FormattedMessage defaultMessage="Enable Collective applications" id="SetupGuide.HostApplications" />,
+    if: (account: StepAccount) => !account.isPrivate,
     description: (
       <FormattedMessage
         defaultMessage="Open your doors to Collectives. Interested groups will be able to submit applications from your public profile page."
@@ -478,12 +490,12 @@ const ALL_STEPS = {
       <RedirectButton
         url={getDashboardRoute(account, 'fiscal-hosting')}
         router={router}
-        disabled={!account['hasHosting']}
+        disabled={!('hasHosting' in account && account.hasHosting)}
       >
         <FormattedMessage defaultMessage="Enable applications" id="SetupGuide.HostApplications.Action" />
       </RedirectButton>
     ),
-    disabledMessage: !account['hasHosting'] && (
+    disabledMessage: !('hasHosting' in account && account.hasHosting) && (
       <FormattedMessage defaultMessage="Requires Fiscal Hosting" id="SetupGuide.RequiresFiscalHosting" />
     ),
     documentation: {
@@ -538,7 +550,7 @@ const ALL_STEPS = {
         id="SetupGuide.SetupTiers.Description"
       />
     ),
-    completed: 'tiers' in account && account.tiers.nodes?.length > 0,
+    completed: 'tiers' in account && (account.tiers.nodes?.length as number) > 0,
     action: (
       <RedirectButton url={getDashboardRoute(account, 'tiers')} router={router}>
         <FormattedMessage defaultMessage="Set up tiers" id="SetupGuide.SetupTiers.Action" />
@@ -554,7 +566,7 @@ const ALL_STEPS = {
         id="SetupGuide.PublishUpdate.Description"
       />
     ),
-    completed: 'updates' in account && account.updates.nodes?.length > 0,
+    completed: 'updates' in account && (account.updates.nodes?.length as number) > 0,
     action: (
       <RedirectButton url={getDashboardRoute(account, 'updates')} router={router}>
         <FormattedMessage defaultMessage="Publish update" id="SetupGuide.PublishUpdate.Action" />
@@ -574,7 +586,7 @@ const ALL_STEPS = {
         id="SetupGuide.CreateProject.Description"
       />
     ),
-    completed: 'projects' in account && account.projects.nodes?.length > 0,
+    completed: 'projects' in account && (account.projects.nodes?.length as number) > 0,
     action: (
       <RedirectButton url={getDashboardRoute(account, 'accounts')} router={router}>
         <FormattedMessage defaultMessage="Create project" id="SetupGuide.CreateProject.Action" />
@@ -596,7 +608,7 @@ const ALL_STEPS = {
         id="SetupGuide.ApproveExpense.Description"
       />
     ),
-    completed: 'approvedExpenses' in account && account.approvedExpenses.nodes?.length > 0,
+    completed: 'approvedExpenses' in account && (account.approvedExpenses.nodes?.length as number) > 0,
     action: (
       <RedirectButton url={getDashboardRoute(account, 'expenses')} router={router}>
         <FormattedMessage defaultMessage="Approve expense" id="SetupGuide.ApproveExpense.Action" />
@@ -609,11 +621,19 @@ const ALL_STEPS = {
       url: 'https://documentation.opencollective.com/collectives/spending-money#receiving-incoming-expenses',
     },
   }),
-} as const;
+} satisfies Record<string, MakeStep>;
 
-export const ORGANIZATION_CATEGORIES = {
+export const ORGANIZATION_CATEGORIES: Record<string, Category> = {
   platformBasics: {
-    image: <Image src="/static/images/welcome/planets.png" alt="PlatformBasics" width={40} height={40} />,
+    image: (
+      <Image
+        className="dark:hue-rotate-180 dark:invert"
+        src="/static/images/welcome/planets.png"
+        alt="PlatformBasics"
+        width={40}
+        height={40}
+      />
+    ),
     title: <FormattedMessage defaultMessage="Platform Basics" id="Welcome.Organization.PlatformBasics" />,
     description: (
       <FormattedMessage
@@ -632,7 +652,15 @@ export const ORGANIZATION_CATEGORIES = {
   },
   moneyManagement: {
     className: 'bg-green-50',
-    image: <Image src="/static/images/welcome/tickets.png" alt="PlatformBasics" width={42} height={40} />,
+    image: (
+      <Image
+        className="dark:hue-rotate-180 dark:invert"
+        src="/static/images/welcome/tickets.png"
+        alt="PlatformBasics"
+        width={42}
+        height={40}
+      />
+    ),
     title: <FormattedMessage defaultMessage="Money Management" id="Welcome.Organization.MoneyManagement" />,
     description: (
       <FormattedMessage
@@ -643,7 +671,15 @@ export const ORGANIZATION_CATEGORIES = {
     steps: [ALL_STEPS.moneyManagement, ALL_STEPS.inviteAdmins, ALL_STEPS.twofaPolicy],
   },
   crowdfunding: {
-    image: <Image src="/static/images/welcome/jar.png" alt="Crowdfunding" width={42} height={40} />,
+    image: (
+      <Image
+        className="dark:hue-rotate-180 dark:invert"
+        src="/static/images/welcome/jar.png"
+        alt="Crowdfunding"
+        width={42}
+        height={40}
+      />
+    ),
     className: 'bg-red-50',
     title: <FormattedMessage defaultMessage="Crowdfunding" id="solutions.features.crowdfunding" />,
     description: (
@@ -653,10 +689,19 @@ export const ORGANIZATION_CATEGORIES = {
       />
     ),
     steps: [ALL_STEPS.moneyManagement, ALL_STEPS.stripe, ALL_STEPS.inviteAdmins, ALL_STEPS.contributionPolicy],
+    if: (account: StepAccount) => !account.isPrivate,
   },
   expenseAutomations: {
     className: 'bg-yellow-50',
-    image: <Image src="/static/images/welcome/stars.png" alt="PlatformBasics" width={42} height={40} />,
+    image: (
+      <Image
+        className="dark:hue-rotate-180 dark:invert"
+        src="/static/images/welcome/stars.png"
+        alt="PlatformBasics"
+        width={42}
+        height={40}
+      />
+    ),
     title: <FormattedMessage defaultMessage="Automate Payments" id="Welcome.Organization.ExpenseAutomations" />,
     description: (
       <FormattedMessage
@@ -674,7 +719,15 @@ export const ORGANIZATION_CATEGORIES = {
   },
   fundGrants: {
     className: 'bg-purple-50',
-    image: <Image src="/static/images/welcome/badge.png" alt="PlatformBasics" width={41} height={40} />,
+    image: (
+      <Image
+        className="dark:hue-rotate-180 dark:invert"
+        src="/static/images/welcome/badge.png"
+        alt="PlatformBasics"
+        width={41}
+        height={40}
+      />
+    ),
     title: <FormattedMessage defaultMessage="Fund & Grants" id="Welcome.Organization.FundGrants" />,
     description: (
       <FormattedMessage
@@ -692,7 +745,15 @@ export const ORGANIZATION_CATEGORIES = {
   },
   fiscalHosting: {
     className: 'bg-orange-50',
-    image: <Image src="/static/images/welcome/place.png" alt="PlatformBasics" width={42} height={40} />,
+    image: (
+      <Image
+        className="dark:hue-rotate-180 dark:invert"
+        src="/static/images/welcome/place.png"
+        alt="PlatformBasics"
+        width={42}
+        height={40}
+      />
+    ),
     title: <FormattedMessage defaultMessage="Fiscal Hosting" id="editCollective.fiscalHosting" />,
     description: (
       <FormattedMessage
@@ -710,10 +771,19 @@ export const ORGANIZATION_CATEGORIES = {
   },
 };
 
-export const COLLECTIVE_CATEGORIES = {
+export const COLLECTIVE_CATEGORIES: Record<string, Category> = {
   setupProfile: {
-    image: <Image src="/static/images/welcome/eye.png" alt="SetupProfile" width={40} height={40} />,
+    image: (
+      <Image
+        className="dark:hue-rotate-180 dark:invert"
+        src="/static/images/welcome/eye.png"
+        alt="SetupProfile"
+        width={40}
+        height={40}
+      />
+    ),
     title: <FormattedMessage defaultMessage="Setup Public Profile" id="Welcome.Collective.SetupProfile" />,
+    if: (account: StepAccount) => account.features[FEATURES.PUBLIC_PROFILE as 'PUBLIC_PROFILE'] === 'ACTIVE',
     description: (
       <FormattedMessage
         defaultMessage="Customise your public profile and increase discoverability"
@@ -731,7 +801,17 @@ export const COLLECTIVE_CATEGORIES = {
   },
   fundraise: {
     className: 'bg-yellow-50',
-    image: <Image src="/static/images/welcome/jar.png" alt="FundRaise" width={42} height={40} />,
+    if: (account: StepAccount) =>
+      account.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS as 'RECEIVE_FINANCIAL_CONTRIBUTIONS'] !== 'UNSUPPORTED',
+    image: (
+      <Image
+        className="dark:hue-rotate-180 dark:invert"
+        src="/static/images/welcome/jar.png"
+        alt="FundRaise"
+        width={42}
+        height={40}
+      />
+    ),
     title: <FormattedMessage defaultMessage="Fundraise" id="Welcome.Collective.Fundraise" />,
     description: (
       <FormattedMessage
@@ -749,7 +829,15 @@ export const COLLECTIVE_CATEGORIES = {
   },
   spendMoney: {
     className: 'bg-green-50',
-    image: <Image src="/static/images/welcome/stars.png" alt="SpendMoney" width={42} height={40} />,
+    image: (
+      <Image
+        className="dark:hue-rotate-180 dark:invert"
+        src="/static/images/welcome/stars.png"
+        alt="SpendMoney"
+        width={42}
+        height={40}
+      />
+    ),
     title: <FormattedMessage defaultMessage="Spend Your Money" id="Welcome.Collective.SpendMoney" />,
     description: (
       <FormattedMessage
@@ -767,9 +855,17 @@ export const COLLECTIVE_CATEGORIES = {
   },
 };
 
-export const INDIVIDUAL_CATEGORIES = {
+export const INDIVIDUAL_CATEGORIES: Record<string, Category> = {
   submitExpense: {
-    image: <Image src="/static/images/welcome/planets.png" alt="PlatformBasics" width={40} height={40} />,
+    image: (
+      <Image
+        className="dark:hue-rotate-180 dark:invert"
+        src="/static/images/welcome/planets.png"
+        alt="PlatformBasics"
+        width={40}
+        height={40}
+      />
+    ),
     title: <FormattedMessage defaultMessage="Submit expenses" id="Welcome.Individual.SubmitExpenses" />,
     description: (
       <FormattedMessage
@@ -781,7 +877,15 @@ export const INDIVIDUAL_CATEGORIES = {
   },
   contribute: {
     className: 'bg-yellow-50',
-    image: <Image src="/static/images/welcome/stars.png" alt="PlatformBasics" width={42} height={40} />,
+    image: (
+      <Image
+        className="dark:hue-rotate-180 dark:invert"
+        src="/static/images/welcome/stars.png"
+        alt="PlatformBasics"
+        width={42}
+        height={40}
+      />
+    ),
     title: <FormattedMessage defaultMessage="Contribute to projects" id="Welcome.Individual.Contribute" />,
     description: (
       <FormattedMessage
@@ -792,7 +896,15 @@ export const INDIVIDUAL_CATEGORIES = {
   },
   createOrg: {
     className: 'bg-green-50',
-    image: <Image src="/static/images/welcome/stars.png" alt="PlatformBasics" width={42} height={40} />,
+    image: (
+      <Image
+        className="dark:hue-rotate-180 dark:invert"
+        src="/static/images/welcome/stars.png"
+        alt="PlatformBasics"
+        width={42}
+        height={40}
+      />
+    ),
     title: <FormattedMessage defaultMessage="Create an organization" id="signup.createOrganization.title" />,
     description: (
       <FormattedMessage
@@ -803,7 +915,15 @@ export const INDIVIDUAL_CATEGORIES = {
   },
   createCollective: {
     className: 'bg-red-50',
-    image: <Image src="/static/images/welcome/jar.png" alt="Crowdfunding" width={42} height={40} />,
+    image: (
+      <Image
+        className="dark:hue-rotate-180 dark:invert"
+        src="/static/images/welcome/jar.png"
+        alt="Crowdfunding"
+        width={42}
+        height={40}
+      />
+    ),
     title: <FormattedMessage defaultMessage="Create a collective" id="Welcome.Individual.CreateCollective" />,
     description: (
       <FormattedMessage

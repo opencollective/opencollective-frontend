@@ -6,7 +6,11 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
 import { getAccountReferenceInput } from '@/lib/collective';
-import type { Account } from '@/lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  ConvertOrganizationToCollectiveMutation,
+  ConvertOrganizationToCollectiveMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { Button } from '../ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/Dialog';
@@ -32,13 +36,16 @@ export function ConvertToCollectiveModal({ open, setOpen, collective }: ConvertT
   const intl = useIntl();
   const { toast } = useToast();
   const router = useRouter();
-  const [convertToCollective, { loading: isConverting }] = useMutation(convertOrganizationToCollectiveMutation);
+  const [convertToCollective, { loading: isConverting }] = useMutation<
+    ConvertOrganizationToCollectiveMutation,
+    ConvertOrganizationToCollectiveMutationVariables
+  >(convertOrganizationToCollectiveMutation);
 
   const handleConvert = React.useCallback(async () => {
     try {
       await convertToCollective({
         variables: {
-          organization: getAccountReferenceInput(collective),
+          organization: getAccountReferenceInput(collective)!,
         },
       });
 

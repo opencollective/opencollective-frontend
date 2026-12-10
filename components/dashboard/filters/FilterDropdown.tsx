@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { clsx } from 'clsx';
-import { isEmpty, isEqual, isNil } from 'lodash';
+import { isEmpty, isEqual, isNil } from 'lodash-es';
 import { Plus, X } from 'lucide-react';
 import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -24,7 +24,7 @@ function FilterValueBadges<FV, FM>({
   valueRenderer,
   meta,
 }: {
-  value: FV[keyof FV];
+  value: FV[keyof FV] | undefined;
   highlighted?: boolean;
   valueRenderer?: (props: { intl: IntlShape; value: unknown; meta?: FM }) => React.ReactNode;
   meta?: FM;
@@ -79,7 +79,7 @@ function FilterPill<FV, FM>({
   locked,
   onClear,
 }: {
-  filterKey?: keyof FV;
+  filterKey?: keyof FV | null;
   filters: FilterComponentConfigs<FV, FM>;
   value?: FV[keyof FV];
   isOpen: boolean;
@@ -91,8 +91,9 @@ function FilterPill<FV, FM>({
   const intl = useIntl();
   const filterConfig = filterKey ? filters[filterKey] : null;
   const hasValue = !isNil(value);
-  const isFilterWithoutComponent = filterConfig && !filterConfig.Component;
-  const canClear = hasValue && !locked && !filterConfig?.getDisallowEmpty?.({ meta });
+  const isFilterWithoutComponent = filterConfig ? !filterConfig.Component : undefined;
+  // `FM` is the type of whatever the page passed as `meta`
+  const canClear = hasValue && !locked && !filterConfig?.getDisallowEmpty?.({ meta: meta as FM });
   const filterLabel = filterConfig?.labelMsg
     ? intl.formatMessage(filterConfig.labelMsg)
     : filterKey
@@ -183,7 +184,7 @@ function FilterPill<FV, FM>({
 /**
  * Form for editing a filter's value with an Apply button.
  */
-export function FilterValueForm<FV, FM>({
+export function FilterValueForm<FV extends Record<string, unknown>, FM>({
   draftValue,
   setDraftValue,
   filterKey,
@@ -193,8 +194,8 @@ export function FilterValueForm<FV, FM>({
   values,
   meta,
 }: {
-  draftValue: FV[keyof FV];
-  setDraftValue: (value: FV[keyof FV]) => void;
+  draftValue: FV[keyof FV] | undefined;
+  setDraftValue: (value: FV[keyof FV] | undefined) => void;
   filterKey: keyof FV;
   filters: FilterComponentConfigs<FV, FM>;
   setFilter: SetFilterType<FV>;
@@ -210,19 +211,21 @@ export function FilterValueForm<FV, FM>({
   }
 
   const hasChanged = !isEqual(draftValue, values[filterKey]);
-  const isDisallowedEmpty = Boolean(filterConfig.getDisallowEmpty?.({ meta }) && isEmpty(draftValue));
+  const isDisallowedEmpty = Boolean(filterConfig.getDisallowEmpty?.({ meta: meta as FM }) && isEmpty(draftValue));
 
   return (
     <form
       onSubmit={e => {
         e.preventDefault();
-        setFilter(filterKey, draftValue);
+        // `undefined` unsets the filter
+        setFilter(filterKey, draftValue as FV[keyof FV]);
         setOpen(false);
       }}
     >
       <filterConfig.Component
         intl={intl}
-        value={draftValue}
+        // `undefined` is the value of an unset filter
+        value={draftValue as FV[keyof FV]}
         onChange={setDraftValue}
         valueRenderer={'valueRenderer' in filterConfig ? filterConfig.valueRenderer : undefined}
         labelMsg={filterConfig.labelMsg}
@@ -258,7 +261,8 @@ function FilterTypePicker<FV, FM>({
 }) {
   const intl = useIntl();
   const filterOptions = remainingFilters.map(key => ({
-    label: intl.formatMessage(filters[key].labelMsg),
+    // Remaining filters come from `filters`, and need a label to be picked
+    label: intl.formatMessage(filters[key]!.labelMsg!),
     value: key,
   }));
 
@@ -289,7 +293,7 @@ function FilterTypePicker<FV, FM>({
  * Dropdown for editing an existing filter's value.
  * Shows the current value as a pill and opens a popover to edit it.
  */
-function FilterDropdown<FV, FM>({
+function FilterDropdown<FV extends Record<string, unknown>, FM>({
   filterKey,
   filters,
   setFilter,
@@ -308,10 +312,16 @@ function FilterDropdown<FV, FM>({
 }) {
   const [open, setOpen] = React.useState(false);
   const appliedValue = values[filterKey];
-  const [draftValue, setDraftValue] = React.useState(appliedValue);
+  const [draftValue, setDraftValue] = React.useState<FV[keyof FV] | undefined>(appliedValue);
 
-  // Sync draft value when the applied value changes externally (e.g., URL change)
-  React.useEffect(() => setDraftValue(appliedValue), [appliedValue]);
+  // Sync draft value when the applied value changes externally (e.g., URL change).
+  // Only sync while the popover is closed to avoid resetting in-progress edits when the
+  // parent re-renders (e.g. after a GraphQL refetch).
+  React.useEffect(() => {
+    if (!open) {
+      setDraftValue(appliedValue);
+    }
+  }, [appliedValue, open]);
 
   const handleOpenChange = (isOpen: boolean) => {
     if (locked) {
@@ -322,7 +332,7 @@ function FilterDropdown<FV, FM>({
   };
 
   const handleClear = () => {
-    setFilter(filterKey, undefined);
+    setFilter(filterKey, undefined as FV[keyof FV]);
   };
 
   return (
@@ -363,7 +373,7 @@ function FilterDropdown<FV, FM>({
  * Dropdown for adding a new filter.
  * First shows a list of available filters, then shows the filter editor.
  */
-export function AddFilterDropdown<FV, FM>({
+export function AddFilterDropdown<FV extends Record<string, unknown>, FM>({
   remainingFilters,
   filters,
   setFilter,

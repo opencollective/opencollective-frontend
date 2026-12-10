@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { gql, useMutation } from '@apollo/client';
 import type { FormikProps } from 'formik';
-import { Form } from 'formik';
-import { omit, orderBy, pick } from 'lodash';
+import { Form, useFormikContext } from 'formik';
+import { omit, orderBy, pick } from 'lodash-es';
 import { useRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
-import { suggestSlug } from '@/lib/collective';
+import { stripPlatformUrlFromSlug, suggestSlug } from '@/lib/collective';
 import { getCurrencyForCountry } from '@/lib/currency-utils';
 import { formatErrorMessage, getErrorFromGraphqlException } from '@/lib/errors';
+import type { OrganizationSignupMutation } from '@/lib/graphql/types/v2/graphql';
 import { CountryIso, Currency } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import { i18nCountryName } from '@/lib/i18n';
@@ -18,7 +19,7 @@ import { cn, parseToBoolean } from '@/lib/utils';
 
 import Captcha, { isCaptchaEnabled } from '../Captcha';
 import { FormField } from '../FormField';
-import { FormikZod } from '../FormikZod';
+import { FormikZod, generateInitialValuesFromSchema } from '../FormikZod';
 import I18nFormatters, { getI18nLink } from '../I18nFormatters';
 import Image from '../Image';
 import { Button } from '../ui/Button';
@@ -74,34 +75,49 @@ const createOrganizationSchema = z.object({
 
 type CreateOrganizationValuesSchema = z.infer<typeof createOrganizationSchema>;
 
+/** Keeps the hidden `individual.id` field in sync once the session is available. */
+function SyncLoggedInIndividual({
+  loggedInUser,
+}: {
+  loggedInUser: ReturnType<typeof useLoggedInUser>['LoggedInUser'];
+}) {
+  const { setFieldValue, values } = useFormikContext<CreateOrganizationValuesSchema>();
+  useEffect(() => {
+    if (loggedInUser?.id && !values.individual?.id) {
+      setFieldValue('individual', pick(loggedInUser, ['id']));
+    }
+  }, [loggedInUser, setFieldValue, values.individual?.id]);
+  return null;
+}
+
 export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProps) {
   const intl = useIntl();
-  const formikRef = useRef<FormikProps<CreateOrganizationValuesSchema>>(undefined);
+  const formikRef = useRef<FormikProps<CreateOrganizationValuesSchema> | null>(null);
   const countryInputRef = useRef<HTMLInputElement>(null);
   const currencyInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const { LoggedInUser, refetchLoggedInUser } = useLoggedInUser();
-  const [createOrganization] = useMutation(createOrganizationMutation);
+  const [createOrganization] = useMutation<OrganizationSignupMutation>(createOrganizationMutation);
   const [showCountrySelect, setShowCountrySelect] = useState(false);
   const [showCurrencySelect, setShowCurrencySelect] = useState(false);
-  const [captchaResult, setCaptchaResult] = useState(null);
-  const getCountryLabel = useCallback(
-    (countryISO: string) => `${getFlagEmoji(countryISO)} ${i18nCountryName(intl, countryISO)}`,
-    [intl],
-  );
-  const countryOptions = useMemo(
-    () =>
-      orderBy(
-        Object.keys(CountryIso).map(code => ({
-          value: code,
-          label: getCountryLabel(code),
-        })),
-        ['label'],
-        ['asc'],
-      ),
-    [getCountryLabel],
-  );
+  const [captchaResult, setCaptchaResult] =
+    useState<Parameters<React.ComponentProps<typeof Captcha>['onVerify']>[0]>(null);
+  const getCountryLabel = (countryISO: string) => `${getFlagEmoji(countryISO)} ${i18nCountryName(intl, countryISO)}`;
+
+  const countryOptions = useMemo(() => {
+    const entries = Object.keys(CountryIso).map(code => ({
+      code,
+      emoji: getFlagEmoji(code),
+      name: i18nCountryName(intl, code),
+    }));
+
+    return orderBy(entries, ['name'], ['asc']).map(({ code, emoji, name }) => ({
+      value: code,
+      label: `${emoji} ${name}`,
+    }));
+  }, [intl]);
+
   const currencyOptions = useMemo(
     () =>
       Object.keys(Currency).map(code => ({
@@ -110,8 +126,15 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
       })),
     [],
   );
+  const initialValues = useMemo(
+    () => ({
+      ...generateInitialValuesFromSchema(createOrganizationSchema),
+      ...(LoggedInUser?.id ? { individual: { id: LoggedInUser.id } } : {}),
+    }),
+    [LoggedInUser?.id],
+  );
   const handleOpenCountrySelect = useCallback(
-    open => {
+    (open: boolean) => {
       setShowCountrySelect(open);
       if (open) {
         setTimeout(() => {
@@ -122,7 +145,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
     [countryInputRef],
   );
   const openCurrencySelect = useCallback(
-    open => {
+    (open: boolean) => {
       setShowCurrencySelect(open);
       if (open) {
         setTimeout(() => {
@@ -136,18 +159,9 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
   useEffect(() => {
     if (formikRef.current) {
       const formik = formikRef.current;
-      if (LoggedInUser) {
-        formik.setFieldValue('individual', pick(LoggedInUser, ['id']));
-      }
-    }
-  }, [LoggedInUser]);
-
-  useEffect(() => {
-    if (formikRef.current) {
-      const formik = formikRef.current;
       if (!formik.values.organization?.countryISO) {
         const countryCode = getCountryCodeFromLocalBrowserLanguage();
-        const countryISO = countryCode && CountryIso[countryCode];
+        const countryISO = countryCode && CountryIso[countryCode as keyof typeof CountryIso];
         if (countryISO) {
           formik.setFieldValue('organization.countryISO', countryISO);
           formik.setFieldValue('organization.currency', getCurrencyForCountry(countryISO));
@@ -171,7 +185,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
         },
       });
 
-      setCreatedAccount(result.data.createOrganization);
+      setCreatedAccount!(result.data!.createOrganization);
       toast({
         variant: 'success',
         message: intl.formatMessage({
@@ -186,7 +200,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
       setLoading(false);
       const gqlError = getErrorFromGraphqlException(error);
       if (gqlError?.payload?.code?.includes('SLUG')) {
-        formikRef.current?.setFieldError('organization.slug', formatErrorMessage(intl, gqlError));
+        formikRef.current?.setFieldError('organization.slug', formatErrorMessage(intl, gqlError) as string | undefined);
       }
       toast({
         variant: 'error',
@@ -199,7 +213,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
     <FormikZod<CreateOrganizationValuesSchema>
       schema={createOrganizationSchema}
       onSubmit={onSubmit}
-      initialValues={{}}
+      initialValues={initialValues}
       innerRef={formikRef}
     >
       {({ touched, setFieldValue, isValid }) => (
@@ -207,6 +221,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
           className="mb-6 flex max-w-xl grow flex-col items-center gap-8 px-6 sm:mb-20 sm:px-0"
           data-cy="create-organization-form"
         >
+          <SyncLoggedInIndividual loggedInUser={LoggedInUser} />
           <Image width={100} height={104} src="/static/images/signup/org.png" alt="Organization" />
           <div className="flex flex-col gap-2 px-3 text-center">
             <React.Fragment>
@@ -227,7 +242,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
                 }
               >
                 {({ field }) => (
-                  <Select value={field.value} open={showCountrySelect} onOpenChange={handleOpenCountrySelect}>
+                  <Select value={field.value ?? ''} open={showCountrySelect} onOpenChange={handleOpenCountrySelect}>
                     <SelectTrigger
                       className={cn(!field.value && 'text-muted-foreground')}
                       data-cy="organization-country-trigger"
@@ -280,7 +295,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
               >
                 {({ field }) => (
                   <Select
-                    value={field.value}
+                    value={field.value ?? ''}
                     open={showCurrencySelect}
                     onOpenChange={openCurrencySelect}
                     disabled={field.disabled}
@@ -334,7 +349,6 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
                 }
                 placeholder="e.g. Green Horizon Foundation, Inc."
                 autoComplete="organization"
-                autoFocus
               />
               <FormField
                 name="organization.name"
@@ -364,7 +378,14 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
                 name="organization.slug"
                 label={<FormattedMessage id="createCollective.form.slugLabel" defaultMessage="Set your profile URL" />}
               >
-                {({ field }) => <InputGroup className="w-full" prepend="opencollective.com/" {...field} />}
+                {({ field }) => (
+                  <InputGroup
+                    className="w-full"
+                    prepend="opencollective.com/"
+                    {...field}
+                    onChange={e => setFieldValue(field.name, stripPlatformUrlFromSlug(e.target.value))}
+                  />
+                )}
               </FormField>
               <FormField
                 name="organization.description"

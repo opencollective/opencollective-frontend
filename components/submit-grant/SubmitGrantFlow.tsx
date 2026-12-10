@@ -1,12 +1,13 @@
 import React from 'react';
 import type { FetchResult } from '@apollo/client';
+import type { FieldProps, FormikContextType } from 'formik';
 import { Field, FormikProvider, useFormikContext } from 'formik';
-import { isEmpty, pick } from 'lodash';
+import { isEmpty, pick } from 'lodash-es';
 import { X } from 'lucide-react';
 import { useRouter } from 'next/router';
-import { useInView } from 'react-intersection-observer';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import { getFirstIncompleteStep, getGrantStepFields, GRANT_FLOW_STEPS } from '../submit-expense/lib/form-steps';
 import { CollectiveType } from '@/lib/constants/collectives';
 import { i18nGraphqlException } from '@/lib/errors';
 import type {
@@ -18,18 +19,18 @@ import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import { objectKeys } from '@/lib/utils';
 
 import { AdditionalAttachments, ExpenseItemsForm } from '../submit-expense/form/ExpenseItemsSection';
+import { FormSectionContainer } from '../submit-expense/form/FormSectionContainer';
 import { PayoutMethodFormContent } from '../submit-expense/form/PayoutMethodSection';
 import { SummarySectionContent } from '../submit-expense/form/SummarySection';
 import { WhoIsGettingPaidForm } from '../submit-expense/form/WhoIsGettingPaidSection';
 import { SubmittedExpense } from '../submit-expense/SubmittedExpense';
-import type { ExpenseForm } from '../submit-expense/useExpenseForm';
+import type { ExpenseForm, ExpenseFormValues } from '../submit-expense/useExpenseForm';
 import {
   InviteeAccountType,
   RecurrenceFrequencyOption,
   useExpenseForm,
   YesNoOption,
 } from '../submit-expense/useExpenseForm';
-import { Survey, SURVEY_KEY } from '../Survey';
 import { Button } from '../ui/Button';
 import { Dialog, DialogContent, DialogFooter } from '../ui/Dialog';
 import { Input } from '../ui/Input';
@@ -39,7 +40,7 @@ import { useToast } from '../ui/useToast';
 import { GrantProviderSection } from './sections/GrantProviderSection';
 import { InstructionSection } from './sections/InstructionsSection';
 import { InvitationNoteSection } from './sections/InvitationNoteSection';
-import SubmitGrantFlowSteps, { isExpenseFormStepCompleted, Step, useExpenseFormSteps } from './SubmitGrantFlowSteps';
+import SubmitGrantFlowSteps, { Step, useExpenseFormSteps } from './SubmitGrantFlowSteps';
 
 type SubmitGrantFlowProps = {
   account: { slug: string; name?: string };
@@ -88,7 +89,7 @@ type SubmitGrantDialogProps = {
 function SubmitGrantDialog(props: SubmitGrantDialogProps) {
   const router = useRouter();
   const { LoggedInUser } = useLoggedInUser();
-  const [submittedGrantId, setSubmittedGrantId] = React.useState(null);
+  const [submittedGrantId, setSubmittedGrantId] = React.useState<number | null>(null);
 
   const onViewAllGrantRequestsClick = React.useCallback(() => {
     if (LoggedInUser) {
@@ -100,7 +101,7 @@ function SubmitGrantDialog(props: SubmitGrantDialogProps) {
 
   const { onGrantSubmitted: onGrantSubmittedCallback } = props;
   const onGrantSubmitted = React.useCallback(
-    grantId => {
+    (grantId: number) => {
       setSubmittedGrantId(grantId);
       onGrantSubmittedCallback?.(grantId);
     },
@@ -127,7 +128,7 @@ function SubmitGrantDialog(props: SubmitGrantDialogProps) {
           }
         }}
       >
-        <div className="flex max-h-screen min-h-screen max-w-screen min-w-screen flex-col overflow-hidden sm:bg-[#F8FAFC]">
+        <div className="flex h-dvh max-w-screen min-w-screen flex-col overflow-hidden sm:bg-[#F8FAFC]">
           <header className="flex min-w-screen items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-10">
             <span className="text-xl leading-7 font-bold text-slate-800">
               {!submittedGrantId && (
@@ -229,10 +230,8 @@ type SubmitGrantDialogContentProps = {
 
 function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
   const { toast } = useToast();
-  const { LoggedInUser } = useLoggedInUser();
   const [nextClickCount, setNextClickCount] = React.useState(0); // This form has not been designed to use `formik.submitCount`, so we keep track of submissions in a different variables to surfacee validation issues.
   const intl = useIntl();
-  const formRef = React.useRef<HTMLFormElement>(undefined);
 
   const startOptions = React.useRef<ExpenseForm['startOptions']>({
     expenseId: props.expenseId,
@@ -241,7 +240,7 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
   });
 
   const onError = React.useCallback(
-    err => {
+    (err: unknown) => {
       toast({ variant: 'error', message: i18nGraphqlException(intl, err) });
     },
     [intl, toast],
@@ -252,17 +251,14 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
       toast({
         variant: 'success',
         title: <FormattedMessage defaultMessage="Grant Request submitted" id="m/bWLw" />,
-        message: LoggedInUser ? <Survey hasParentTitle surveyKey={SURVEY_KEY.EXPENSE_SUBMITTED_NEW_FLOW} /> : null,
-        duration: 20000,
       });
 
-      props.onGrantSubmitted(result.data.expense.legacyId);
+      props.onGrantSubmitted(result.data!.expense.legacyId);
     },
-    [LoggedInUser, props, toast],
+    [props, toast],
   );
 
   const expenseForm = useExpenseForm({
-    formRef,
     initialValues: {
       accountSlug: props.accountSlug,
       title: '',
@@ -289,7 +285,6 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
       },
     },
     startOptions: startOptions.current,
-    handleOnSubmit: true,
     onSuccess,
     onError,
   });
@@ -304,12 +299,12 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
           {
             name: Step.GRANT_PROVIDER,
             hidden: true,
-            formValues: ['accountSlug', 'expenseTypeOption'],
+            formValues: getGrantStepFields(Step.GRANT_PROVIDER),
           },
           {
             name: Step.INSTRUCTIONS,
             hidden: true,
-            formValues: ['acknowledgedCollectiveGrantExpensePolicy', 'acknowledgedHostGrantExpensePolicy'],
+            formValues: getGrantStepFields(Step.INSTRUCTIONS),
           },
           {
             name: Step.INVITATION_NOTE,
@@ -326,17 +321,17 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
           {
             name: Step.WHO_WILL_RECEIVE_FUNDS,
             title: <FormattedMessage defaultMessage="Who will receive the funds?" id="CAYwc2" />,
-            formValues: ['payeeSlug', 'inviteeNewIndividual', 'inviteeNewOrganization'],
+            formValues: getGrantStepFields(Step.WHO_WILL_RECEIVE_FUNDS),
           },
           {
             name: Step.PAYOUT_METHOD,
             title: <FormattedMessage defaultMessage="Payout Method" id="PayoutMethod" />,
-            formValues: ['payoutMethodId', 'newPayoutMethod', 'payoutMethodNameDiscrepancyReason'],
+            formValues: getGrantStepFields(Step.PAYOUT_METHOD),
           },
           {
             name: Step.DESCRIPTION,
             title: <FormattedMessage defaultMessage="Description" id="Fields.description" />,
-            formValues: ['title', 'expenseItems'],
+            formValues: getGrantStepFields(Step.DESCRIPTION),
           },
         ],
       },
@@ -352,7 +347,9 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
   );
 
   const { setActiveStep } = steps;
-  const onVisibleSectionChange = React.useCallback(v => setActiveStep(v as Step), [setActiveStep]);
+  // The active step is always one of the headers
+  const activeHeader = steps.activeHeader!;
+  const onVisibleSectionChange = React.useCallback((v: string) => setActiveStep(v as Step), [setActiveStep]);
 
   const { setFieldTouched, validateForm, handleSubmit } = expenseForm;
 
@@ -370,8 +367,10 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
 
   const onNextStepClick = React.useCallback(async () => {
     const errors = await validateForm();
-    const stepErrors = pick(errors, steps.activeHeader.formValues);
+    const stepErrors = pick(errors, activeHeader.formValues);
     if (!isEmpty(stepErrors)) {
+      // `objectKeys` (lib/utils) returns nested leaf paths such as `expenseItems.0.description`, so this marks each
+      // nested field with an error as touched, not only the top-level keys.
       objectKeys(stepErrors).forEach(k => setFieldTouched(k, true));
       setNextClickCount(nextClickCount + 1);
       return;
@@ -390,7 +389,7 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
     handleSubmit();
   }, [
     validateForm,
-    steps.activeHeader.formValues,
+    activeHeader.formValues,
     steps.activeHeaderName,
     nextClickCount,
     handleSubmit,
@@ -399,7 +398,7 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
   ]);
 
   // Scroll to first step with error
-  const firstIncompleteSection = Object.values(Step).find(s => !isExpenseFormStepCompleted(expenseForm, s));
+  const firstIncompleteSection = getFirstIncompleteStep(GRANT_FLOW_STEPS, expenseForm)?.id;
   React.useEffect(() => {
     if (firstIncompleteSection && nextClickCount) {
       document.querySelector(`#${firstIncompleteSection}`)?.scrollIntoView({ behavior: 'smooth' });
@@ -407,32 +406,32 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
   }, [firstIncompleteSection, nextClickCount]);
 
   return (
-    <FormikProvider value={expenseForm}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
       <div className="relative flex w-full grow flex-row justify-center overflow-y-scroll pt-10 sm:gap-11 sm:pl-8">
         <div className="hidden w-64 min-w-44 sm:block">
           <SubmitGrantFlowSteps steps={steps.steps} />
         </div>
-        <form className="flex w-full flex-col sm:max-w-3xl" ref={formRef} onSubmit={e => e.preventDefault()}>
+        <form className="flex w-full flex-col sm:max-w-3xl" onSubmit={e => e.preventDefault()}>
           <div className="grow basis-1 sm:px-0">
             <div className="px-4 pb-4">
-              <FormContainer activeHeader={steps.activeHeaderName} onVisibleSectionChange={onVisibleSectionChange} />
+              <FormContainer activeHeader={steps.activeHeaderName!} onVisibleSectionChange={onVisibleSectionChange} />
             </div>
             <div className="sticky bottom-0 z-20 sm:bg-[#F8FAFC]">
               <div className="flex justify-between px-4 py-4">
-                {steps.activeHeader.previousButtonMessage ? (
+                {activeHeader.previousButtonMessage ? (
                   <Button variant="outline" onClick={onBackStepClick} disabled={expenseForm.isSubmitting}>
-                    {steps.activeHeader.previousButtonMessage}
+                    {activeHeader.previousButtonMessage}
                   </Button>
                 ) : (
                   <div />
                 )}
-                {steps.activeHeader.nextButtonMessage && (
+                {activeHeader.nextButtonMessage && (
                   <Button
                     onClick={onNextStepClick}
-                    disabled={expenseForm.initialLoading}
+                    disabled={expenseForm.initialLoading || expenseForm.isLoadingOptions}
                     loading={expenseForm.isSubmitting}
                   >
-                    {steps.activeHeader.nextButtonMessage}
+                    {activeHeader.nextButtonMessage}
                   </Button>
                 )}
               </div>
@@ -455,7 +454,7 @@ function FormContainer(props: FormContainerProps) {
 
   const { onVisibleSectionChange } = props;
   const onInViewChange = React.useCallback(
-    (visible, entry) => {
+    (visible: boolean, entry: IntersectionObserverEntry) => {
       if (visible) {
         onVisibleSectionChange(entry.target.id);
       }
@@ -541,7 +540,7 @@ function FormContainer(props: FormContainerProps) {
                 <FormattedMessage defaultMessage="Grant title" id="Grant.Title" />
               </Label>
               <Field name="title">
-                {({ field }) => (
+                {({ field }: FieldProps) => (
                   <Input
                     {...field}
                     id="grant-title"
@@ -576,36 +575,6 @@ function FormContainer(props: FormContainerProps) {
           </FormSectionContainer>
         </React.Fragment>
       )}
-    </div>
-  );
-}
-
-type FormSectionContainerProps = {
-  children: React.ReactNode;
-  id: string;
-  title?: React.ReactNode;
-  subtitle?: React.ReactNode;
-  inViewChange: (inView: boolean, entry: IntersectionObserverEntry) => void;
-  error?: React.ReactNode;
-};
-
-function FormSectionContainer(props: FormSectionContainerProps) {
-  const { ref } = useInView({
-    onChange: props.inViewChange,
-    rootMargin: '-50px 0px -70% 0px',
-  });
-
-  return (
-    <div ref={ref} id={props.id} className="scroll-m-8">
-      <div className="rounded-lg border border-white bg-white p-4 sm:p-6">
-        {props.title && (
-          <div className="mb-4">
-            <div className="text-xl font-bold text-[#0F1729]">{props.title}</div>
-            {props.subtitle && <div className="text-sm text-muted-foreground">{props.subtitle}</div>}
-          </div>
-        )}
-        {props.children}
-      </div>
     </div>
   );
 }

@@ -3,10 +3,11 @@ import { useMutation, useQuery } from '@apollo/client';
 import { accountHasGST, accountHasVAT, TaxType } from '@opencollective/taxes';
 import { InfoCircle } from '@styled-icons/boxicons-regular/InfoCircle';
 import { Form, Formik } from 'formik';
-import { get, isEmpty } from 'lodash';
-import { ArrowLeft, Lock, PlusCircle, Unlock } from 'lucide-react';
+import { get, isEmpty } from 'lodash-es';
+import { ArrowLeft, Lock, Unlock } from 'lucide-react';
+import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
-import styled, { css } from 'styled-components';
+import { css, styled } from 'styled-components';
 
 import { getLegacyIdForCollective } from '../../../../lib/collective';
 import { formatCurrency } from '../../../../lib/currency-utils';
@@ -15,27 +16,36 @@ import { requireFields } from '../../../../lib/form-utils';
 import { API_V1_CONTEXT, gql } from '../../../../lib/graphql/helpers';
 import type {
   Account,
+  AddFundsAccountQuery,
+  AddFundsAccountQueryVariables,
+  AddFundsMutation,
+  AddFundsMutationVariables,
   Amount,
+  EditAddedFundsMutation,
+  EditAddedFundsMutationVariables,
   Order,
   Tier,
   TierReferenceInput,
   TransactionReferenceInput,
-  VendorFieldsFragment,
 } from '../../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
 import { i18nTaxType } from '../../../../lib/i18n/taxes';
 import { require2FAForAdmins } from '../../../../lib/policies';
 import { getCollectivePageRoute } from '../../../../lib/url-helpers';
-import { i18nGraphqlException } from '@/lib/errors';
 
-import { I18nBold } from '@/components/I18nFormatters';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { FormSectionTitle } from '@/components/ui/FormSectionTitle';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Switch } from '@/components/ui/Switch';
-import { toast } from '@/components/ui/useToast';
-import { vendorFieldFragment } from '@/components/vendors/queries';
+import { quickCreateVendorCollectivePickerOptions } from '@/components/vendors/QuickCreateVendorCollectiveOption';
+import { useQuickCreateVendor } from '@/components/vendors/useQuickCreateVendor';
 
-import { AccountHoverCard, accountHoverCardFields } from '../../../AccountHoverCard';
+import { AccountHoverCard, accountHoverCardFieldsFragment } from '../../../AccountHoverCard';
+import {
+  BalanceAccountingCategoryPicker,
+  getBalanceAccountingCategoryOption,
+  useBalanceAccountingCategories,
+} from '../../../accounting/BalanceAccountingCategoryPicker';
 import AccountingCategorySelect from '../../../AccountingCategorySelect';
 import Avatar from '../../../Avatar';
 import { collectivePageQuery, getCollectivePageQueryVariables } from '../../../collective-page/graphql/queries';
@@ -45,13 +55,13 @@ import CollectivePickerAsync from '../../../CollectivePickerAsync';
 import Container from '../../../Container';
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import { Flex } from '../../../Grid';
+import InputAmount from '../../../InputAmount';
 import Link from '../../../Link';
 import LinkCollective from '../../../LinkCollective';
 import MessageBox from '../../../MessageBox';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import StyledHr from '../../../StyledHr';
 import StyledInput from '../../../StyledInput';
-import StyledInputAmount from '../../../StyledInputAmount';
 import StyledInputFormikField from '../../../StyledInputFormikField';
 import StyledInputPercentage from '../../../StyledInputPercentage';
 import StyledLink from '../../../StyledLink';
@@ -65,7 +75,7 @@ import { TwoFactorAuthRequiredMessage } from '../../../TwoFactorAuthRequiredMess
 import { Button } from '../../../ui/Button';
 import { TransactionsImportRowDetails } from '../transactions-imports/TransactionsImportRowDetailsAccordion';
 
-const AddFundsModalContainer = styled(StyledModal)<{ $showSuccessModal: boolean }>`
+const AddFundsModalContainer = styled(StyledModal)<{ $showSuccessModal?: boolean }>`
   width: 100%;
   max-width: 576px;
   padding: 24px 24px 16px 32px;
@@ -87,7 +97,7 @@ const AmountDetailsLine = ({
 }: {
   label: React.ReactNode;
   value: number;
-  currency: string;
+  currency?: string;
   isLargeAmount?: boolean;
 }) => (
   <Flex justifyContent="space-between" alignItems="center">
@@ -146,6 +156,12 @@ const addFundsOrderFieldsFragment = gql`
       name
       kind
     }
+    balanceAccountingCategory {
+      id
+      code
+      name
+      kind
+    }
     tier {
       id
       legacyId
@@ -169,6 +185,7 @@ const addFundsMutation = gql`
     $invoiceTemplate: String
     $tax: TaxInput
     $accountingCategory: AccountingCategoryReferenceInput
+    $balanceAccountingCategory: AccountingCategoryReferenceInput
     $transactionsImportRow: TransactionsImportRowReferenceInput
   ) {
     addFunds(
@@ -184,6 +201,7 @@ const addFundsMutation = gql`
       invoiceTemplate: $invoiceTemplate
       tax: $tax
       accountingCategory: $accountingCategory
+      balanceAccountingCategory: $balanceAccountingCategory
       transactionsImportRow: $transactionsImportRow
     ) {
       id
@@ -208,6 +226,7 @@ const editAddedFundsMutation = gql`
     $invoiceTemplate: String
     $tax: TaxInput
     $accountingCategory: AccountingCategoryReferenceInput
+    $balanceAccountingCategory: AccountingCategoryReferenceInput
   ) {
     editAddedFunds(
       order: $order
@@ -223,6 +242,7 @@ const editAddedFundsMutation = gql`
       invoiceTemplate: $invoiceTemplate
       tax: $tax
       accountingCategory: $accountingCategory
+      balanceAccountingCategory: $balanceAccountingCategory
     ) {
       id
       ...AddFundsOrderFields
@@ -240,6 +260,9 @@ const addFundsTierFieldsFragment = gql`
   }
 `;
 
+// `Event` has every field `AddFundsAccount` selects, the ones other account types don't have are `undefined`
+type AddFundsQueryAccount = Extract<NonNullable<AddFundsAccountQuery['account']>, { __typename?: 'Event' }>;
+
 const addFundsAccountQueryHostFieldsFragment = gql`
   fragment AddFundsAccountQueryHostFields on Host {
     id
@@ -256,7 +279,7 @@ const addFundsAccountQueryHostFieldsFragment = gql`
       id
       REQUIRE_2FA_FOR_ADMINS
     }
-    isTrustedHost
+    allowAddFundsFromAllAccounts
     vendors(forAccount: { slug: $slug }) {
       nodes {
         id
@@ -354,21 +377,21 @@ const addFundsAccountQuery = gql`
   }
   ${addFundsTierFieldsFragment}
   ${addFundsAccountQueryHostFieldsFragment}
-  ${accountHoverCardFields}
+  ${accountHoverCardFieldsFragment}
 `;
 
 type FundDetails = {
   showSuccessModal?: boolean;
   fundAmount?: number;
-  taxAmount?: Amount;
-  hostFeePercent?: number;
+  taxAmount?: Amount | null;
+  hostFeePercent?: number | null;
   paymentProcessorFee?: Amount;
   taxes?: any[];
-  description?: string;
-  memo?: string;
+  description?: string | null;
+  memo?: string | null;
   processedAt?: string;
   source?: any;
-  tier?: Tier;
+  tier?: Tier | null;
 };
 
 type AddFundsFormValues = {
@@ -385,27 +408,35 @@ type AddFundsFormValues = {
   transactionsImportRow?: TransactionReferenceInput | null;
   invoiceTemplate?: { value: string };
   accountingCategory?: { id: string };
+  balanceAccountingCategory?: { value: string; label: string } | null;
   hasHostFee?: boolean;
   hasPaymentProcessorFee?: boolean;
 };
 
-const getInitialValues = (values): AddFundsFormValues => ({
-  amount: null,
-  paymentProcessorFee: null,
-  hostFeePercent: null,
-  description: '',
-  memo: null,
-  processedAt: getCurrentLocalDateStr(),
-  fromAccount: null,
-  tier: null,
-  tax: null,
-  hasHostFee: !!values.hostFeePercent,
-  hasPaymentProcessorFee: !!values.paymentProcessorFee,
-  ...values,
-});
+/** The account picked in one of the pickers */
+type PickedAccount = Pick<Account, 'slug' | 'name'>;
 
-const validate = (intl, values) => {
-  const errors = requireFields(values, [
+type ReceiptTemplateOption = { value: string; label: string };
+
+// The required fields start empty (`null`) and are checked by `validate` before submitting
+const getInitialValues = (values: Partial<AddFundsFormValues>) =>
+  ({
+    amount: null,
+    paymentProcessorFee: null,
+    hostFeePercent: null,
+    description: '',
+    memo: null,
+    processedAt: getCurrentLocalDateStr(),
+    fromAccount: null,
+    tier: null,
+    tax: null,
+    hasHostFee: !!values.hostFeePercent,
+    hasPaymentProcessorFee: !!values.paymentProcessorFee,
+    ...values,
+  }) as AddFundsFormValues;
+
+const validate = (intl: IntlShape, values: AddFundsFormValues) => {
+  const errors: Record<string, unknown> = requireFields(values, [
     'amount',
     'fromAccount',
     'description',
@@ -420,7 +451,9 @@ const validate = (intl, values) => {
   return errors;
 };
 
-const getApplicableTaxType = (collective, host) => {
+type TaxedAccount = Parameters<typeof accountHasVAT>[0] & { host?: Parameters<typeof accountHasVAT>[1] };
+
+const getApplicableTaxType = (collective: TaxedAccount | undefined, host: Parameters<typeof accountHasVAT>[1]) => {
   if (!collective) {
     return null;
   } else if (accountHasVAT(collective, host || collective.host)) {
@@ -431,11 +464,11 @@ const getApplicableTaxType = (collective, host) => {
 };
 
 // Build an account reference. Compatible with accounts from V1 and V2.
-const buildAccountReference = input => {
+const buildAccountReference = (input: { id?: string | number }) => {
   return typeof input.id === 'string' ? { id: input.id } : { legacyId: input.id };
 };
 
-const getTiersOptions = (intl, tiers) => {
+const getTiersOptions = (intl: IntlShape, tiers?: Pick<Tier, 'id' | 'legacyId' | 'name'>[]) => {
   if (!tiers) {
     return [];
   }
@@ -457,7 +490,7 @@ const Field = styled(StyledInputFormikField).attrs({
   labelFontWeight: '700',
 })``;
 
-const checkCanAddHostFee = account => {
+const checkCanAddHostFee = (account?: { id: string; host?: { id: string } | null; parent?: { id: string } | null }) => {
   // No host, or no account, no host fees
   if (!account?.host) {
     return false;
@@ -481,15 +514,23 @@ const AddFundsModalContentWithCollective = ({
   initialValues,
   onSuccess,
   editOrderId,
+  transactionsImportRow,
 }: {
   collective: Pick<Account, 'slug'>;
   fundDetails: FundDetails;
   setFundDetails: React.Dispatch<React.SetStateAction<FundDetails>>;
   handleClose: () => void;
   onSelectOtherAccount?: () => void;
-  initialValues?: Partial<AddFundsFormValues>;
-  onSuccess?: (order: Order) => void;
+  initialValues?: Partial<AddFundsFormValues> | null;
+  onSuccess?: ((order: Order) => void) | null;
   editOrderId?: string;
+  transactionsImportRow?: {
+    institutionAccount?: {
+      id: string;
+      name: string;
+      balanceAccountingCategory?: { id: string; code: string; name: string } | null;
+    } | null;
+  } | null;
 }) => {
   const intl = useIntl();
   const [isAmountLocked, setIsAmountLocked] = React.useState(Boolean(initialValues?.amount));
@@ -497,88 +538,67 @@ const AddFundsModalContentWithCollective = ({
     data,
     loading,
     error: fetchAccountError,
-  } = useQuery(addFundsAccountQuery, {
+  } = useQuery<AddFundsAccountQuery, AddFundsAccountQueryVariables>(addFundsAccountQuery, {
     variables: { slug: collective.slug },
   });
-  const account = data?.account;
+  // The query throws on a missing account, so it is never `null`
+  const account = data?.account as AddFundsQueryAccount | undefined;
   const currency = account?.currency;
-  const host = account?.isHost && !account.host ? account : account?.host;
-  const applicableTax = getApplicableTaxType(account, host);
+  // An account that is its own host is selected with the same host fields
+  const host = (account?.isHost && !account.host ? account : account?.host) as
+    NonNullable<AddFundsQueryAccount['host']> | undefined;
+  // The tax helpers read host fields selected by the query
+  const applicableTax = getApplicableTaxType(account, host as Parameters<typeof getApplicableTaxType>[1]);
   const isEdit = Boolean(editOrderId);
 
-  const [createVendor, { loading: isCreatingVendor }] = useMutation(gql`
-    mutation CreateAddFundsVendor($vendor: VendorCreateInput!, $host: AccountReferenceInput!) {
-      createVendor(host: $host, vendor: $vendor) {
-        id
-        ...VendorFields
-      }
-    }
-    ${vendorFieldFragment}
-  `);
+  const { createVendorFromSearch, isCreatingVendor } = useQuickCreateVendor({
+    // The hook reads host fields selected by the query
+    host: host as Parameters<typeof useQuickCreateVendor>[0]['host'],
+    canBeUsedWithAccounts: collective?.slug ? [{ slug: collective.slug }] : [],
+  });
 
-  const onCreateVendorClick = React.useCallback(
-    async (
-      searchText: string,
-      { onSuccess, onError }: { onSuccess: (vendor: VendorFieldsFragment) => void; onError: (error: Error) => void },
-    ) => {
-      try {
-        const result = await createVendor({
-          variables: {
-            vendor: {
-              name: searchText,
-            },
-            host: { id: host.id },
-          },
-        });
+  const [submitAddFunds, { error: fundError, loading: isLoading }] = useMutation<
+    // One of the two mutations is used, depending on `isEdit`
+    Partial<AddFundsMutation & EditAddedFundsMutation>,
+    AddFundsMutationVariables | EditAddedFundsMutationVariables
+  >(isEdit ? editAddedFundsMutation : addFundsMutation, {
+    refetchQueries: [
+      {
+        query: getBudgetSectionQuery(true, false),
+        variables: getBudgetSectionQueryVariables(
+          collective.slug,
+          false,
+          host as Parameters<typeof getBudgetSectionQueryVariables>[2],
+          account?.isHost,
+        ),
+      },
+      {
+        query: collectivePageQuery,
+        context: API_V1_CONTEXT,
+        variables: getCollectivePageQueryVariables(collective.slug),
+      },
+    ],
+    awaitRefetchQueries: true,
+  });
 
-        toast({
-          variant: 'success',
-          message: intl.formatMessage({ defaultMessage: 'Vendor created', id: 'Ra9inC' }),
-        });
-        onSuccess(result.data.createVendor);
-      } catch (error) {
-        toast({
-          variant: 'error',
-          message: i18nGraphqlException(intl, error),
-        });
-        onError(error);
-      }
-    },
-    [createVendor, host?.id, intl],
-  );
-
-  const [submitAddFunds, { error: fundError, loading: isLoading }] = useMutation(
-    isEdit ? editAddedFundsMutation : addFundsMutation,
-    {
-      refetchQueries: [
-        {
-          query: getBudgetSectionQuery(true, false),
-          variables: getBudgetSectionQueryVariables(collective.slug, false, host),
-        },
-        {
-          query: collectivePageQuery,
-          context: API_V1_CONTEXT,
-          variables: getCollectivePageQueryVariables(collective.slug),
-        },
-      ],
-      awaitRefetchQueries: true,
-    },
-  );
-
-  const tiersNodes = get(data, 'account.tiers.nodes');
+  // Tiers are database rows, never `null`
+  const tiersNodes = get(data, 'account.tiers.nodes') as Pick<Tier, 'id' | 'legacyId' | 'name'>[] | undefined;
   const tiersOptions = React.useMemo(() => getTiersOptions(intl, tiersNodes), [intl, tiersNodes]);
+  const balanceCategories = useBalanceAccountingCategories(host?.slug, { accountSlug: account?.slug });
+  const matchedBankAccountCategory = transactionsImportRow?.institutionAccount?.balanceAccountingCategory;
 
   // From the Collective page we pass collective as API v1 objects
   // From the Host dashboard we pass collective as API v2 objects
   const canAddHostFee = checkCanAddHostFee(account);
   const hostFeePercent = account?.addedFundsHostFeePercent;
-  const defaultHostFeePercent = canAddHostFee ? hostFeePercent : 0;
+  // Accounts that can be charged have a host, and so the query returns their host fee
+  const defaultHostFeePercent = canAddHostFee ? (hostFeePercent as number) : 0;
   const receiptTemplates = host?.settings?.invoice?.templates;
 
   const toCollective = account?.parent ? account.parent : account;
   const accountOptions = toCollective?.childrenAccounts?.nodes || [];
 
-  const receiptTemplateTitles = [];
+  const receiptTemplateTitles: ReceiptTemplateOption[] = [];
   if (receiptTemplates?.default?.title?.length > 0) {
     receiptTemplateTitles.push({
       value: 'default',
@@ -603,7 +623,15 @@ const AddFundsModalContentWithCollective = ({
 
   return (
     <Formik
-      initialValues={getInitialValues({ hostFeePercent: defaultHostFeePercent, account, ...initialValues })}
+      initialValues={getInitialValues({
+        hostFeePercent: defaultHostFeePercent,
+        // The form is typed with the schema `Account`, it reads fields selected by the query
+        account: account as AddFundsQueryAccount & Account,
+        ...(matchedBankAccountCategory
+          ? { balanceAccountingCategory: getBalanceAccountingCategoryOption(matchedBankAccountCategory) }
+          : {}),
+        ...initialValues,
+      })}
       enableReinitialize={true}
       validate={values => validate(intl, values)}
       onSubmit={async (values, formik) => {
@@ -624,11 +652,19 @@ const AddFundsModalContentWithCollective = ({
               processedAt: values.processedAt ? new Date(values.processedAt) : null,
               tax: values.tax,
               accountingCategory: values.accountingCategory ? { id: values.accountingCategory.id } : null,
+              balanceAccountingCategory: values.balanceAccountingCategory
+                ? { id: values.balanceAccountingCategory.value }
+                : null,
               ...(isEdit && { order: { id: editOrderId } }),
-            },
+              // All form values are spread, the API receives the variables the mutation declares
+            } as AddFundsMutationVariables | EditAddedFundsMutationVariables,
           });
 
-          const resultOrder = result.data.addFunds || result.data.editAddedFunds;
+          // The consumers below are typed with the schema `Order`, the mutations select the fields they read
+          const resultOrder = (result.data!.addFunds || result.data!.editAddedFunds) as NonNullable<
+            AddFundsMutation['addFunds']
+          > &
+            Order;
 
           if (!isEdit) {
             setFundDetails({
@@ -637,7 +673,8 @@ const AddFundsModalContentWithCollective = ({
               taxAmount: resultOrder.taxAmount,
               hostFeePercent: resultOrder.hostFeePercent,
               paymentProcessorFee: resultOrder.transactions.find(
-                t => t.kind === 'PAYMENT_PROCESSOR_FEE' && t.type === 'DEBIT',
+                // Transactions of an order are database rows, never `null`
+                t => t!.kind === 'PAYMENT_PROCESSOR_FEE' && t!.type === 'DEBIT',
               )?.amount,
               taxes: resultOrder.taxes,
               description: resultOrder.description,
@@ -654,8 +691,9 @@ const AddFundsModalContentWithCollective = ({
              */
             formik.setValues({
               amount: values.amount,
-              fromAccount: resultOrder.fromAccount,
-              description: resultOrder.description,
+              // Added funds always have a source and a description, both required by this form
+              fromAccount: resultOrder.fromAccount!,
+              description: resultOrder.description!,
               processedAt: resultOrder.processedAt,
             });
           }
@@ -673,7 +711,7 @@ const AddFundsModalContentWithCollective = ({
         const hostFeePercent = isNaN(values.hostFeePercent) ? defaultHostFeePercent : values.hostFeePercent;
         const taxAmount = !values.tax?.rate ? 0 : Math.round(values.amount - values.amount / (1 + values.tax.rate));
         const paymentProcessorFee = values.paymentProcessorFee || 0;
-        const hostFee = Math.round((values.amount - taxAmount) * (hostFeePercent / 100));
+        const hostFee = Math.round((values.amount - taxAmount) * (hostFeePercent! / 100));
         const loading = isLoading || isSubmitting;
 
         if (!fundDetails.showSuccessModal) {
@@ -704,11 +742,12 @@ const AddFundsModalContentWithCollective = ({
                   >
                     {() => (
                       <AccountHoverCard
-                        account={toCollective}
+                        // Rendered after loading, with the hover card fields selected by the query
+                        account={toCollective as React.ComponentProps<typeof AccountHoverCard>['account']}
                         trigger={
                           <div className="flex items-center gap-2">
                             <Avatar collective={toCollective} radius={20} />
-                            <span>{toCollective.name}</span>
+                            <span>{toCollective!.name}</span>
                           </div>
                         }
                       />
@@ -727,13 +766,16 @@ const AddFundsModalContentWithCollective = ({
                           data-cy="add-funds-recipient"
                           error={field.error}
                           onBlur={() => form.setFieldTouched(field.name, true)}
-                          onChange={({ value }) => form.setFieldValue(field.name, value)}
+                          onChange={({ value }: { value: PickedAccount }) => form.setFieldValue(field.name, value)}
                           collective={values.account}
                           collectives={[toCollective, ...accountOptions]}
                           menuPortalTarget={null}
                           customOptionsPosition={CUSTOM_OPTIONS_POSITION.TOP}
-                          formatOptionLabel={(option, context) => {
-                            if (option.value.slug === toCollective.slug) {
+                          formatOptionLabel={(
+                            option: { value: PickedAccount },
+                            context: Parameters<typeof DefaultCollectiveLabel>[1],
+                          ) => {
+                            if (option.value.slug === toCollective!.slug) {
                               return DefaultCollectiveLabel(
                                 {
                                   value: {
@@ -785,7 +827,7 @@ const AddFundsModalContentWithCollective = ({
                     name="fromAccount"
                     htmlFor="addFunds-fromAccount"
                     label={
-                      host?.isTrustedHost ? (
+                      host?.allowAddFundsFromAllAccounts ? (
                         <FormattedMessage defaultMessage="Source" id="AddFundsModal.source" />
                       ) : (
                         <FormattedMessage defaultMessage="Vendor" id="dU1t5Z" />
@@ -799,53 +841,23 @@ const AddFundsModalContentWithCollective = ({
                           loading={isCreatingVendor}
                           inputId={field.id}
                           data-cy="add-funds-source"
-                          types={host?.isTrustedHost ? ['VENDOR', 'ORGANIZATION'] : ['VENDOR']}
+                          types={host?.allowAddFundsFromAllAccounts ? ['VENDOR', 'ORGANIZATION'] : ['VENDOR']}
                           error={field.error}
                           onBlur={() => form.setFieldTouched(field.name, true)}
-                          onChange={({ value }) => {
+                          onChange={({ value }: { value: PickedAccount }) => {
                             form.setFieldValue(field.name, value);
                           }}
                           collective={values.fromAccount}
                           menuPortalTarget={null}
                           includeVendorsForHostId={host?.legacyId || undefined}
+                          vendorVisibleToAccountIds={account?.legacyId ? [account.legacyId] : undefined}
                           creatable={['VENDOR']}
                           HostCollectiveId={host?.legacyId}
-                          renderNewCollectiveOption={({ searchText, onCreatedCollective }) => {
-                            if (searchText.length > 0) {
-                              return (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  loading={isCreatingVendor}
-                                  className="flex w-full items-center justify-between gap-2 text-sm text-gray-500"
-                                  onClick={() =>
-                                    onCreateVendorClick(searchText, {
-                                      onSuccess: vendor => {
-                                        onCreatedCollective(vendor);
-                                      },
-                                      onError: () => {},
-                                    })
-                                  }
-                                >
-                                  <span>
-                                    <FormattedMessage
-                                      defaultMessage="Create vendor: <b>{vendorName}</b>"
-                                      id="buY7Uz"
-                                      values={{ vendorName: searchText, b: I18nBold }}
-                                    />
-                                  </span>
-                                  <PlusCircle size={16} />
-                                </Button>
-                              );
-                            }
-
-                            return (
-                              <div>
-                                <FormattedMessage defaultMessage="Begin typing to create a vendor" id="Jx28lM" />
-                              </div>
-                            );
-                          }}
-                          formatOptionLabel={(option, context) => {
+                          {...quickCreateVendorCollectivePickerOptions(createVendorFromSearch)}
+                          formatOptionLabel={(
+                            option: { value: PickedAccount },
+                            context: Parameters<typeof DefaultCollectiveLabel>[1] & { context?: string },
+                          ) => {
                             if (context.context === 'value') {
                               return (
                                 <div className="flex items-center justify-between gap-2">
@@ -885,18 +897,18 @@ const AddFundsModalContentWithCollective = ({
                     {({ form, field }) => (
                       <div>
                         <div className="flex justify-between gap-2 [&>div]:w-full">
-                          <StyledInputAmount
+                          <InputAmount
                             id={field.id}
                             data-cy="add-funds-amount"
+                            className="max-w-full"
                             currency={currency}
                             error={field.error}
                             value={field.value}
-                            maxWidth="100%"
                             onChange={value => form.setFieldValue(field.name, value)}
                             onBlur={() => form.setFieldTouched(field.name, true)}
                             disabled={isAmountLocked}
                           />
-                          {Boolean(initialValues?.amount) && (
+                          {initialValues?.amount ? (
                             <Button
                               type="button"
                               variant="outline"
@@ -908,10 +920,10 @@ const AddFundsModalContentWithCollective = ({
                             >
                               {isAmountLocked ? <Unlock size={18} /> : <Lock size={18} />}
                             </Button>
-                          )}
+                          ) : null}
                         </div>
-                        {Boolean(initialValues?.amount) &&
-                          (isAmountLocked ? (
+                        {initialValues?.amount ? (
+                          isAmountLocked ? (
                             <span className="mt-1 text-xs text-gray-500">
                               <FormattedMessage defaultMessage="Unlock the field to edit the amount." id="hmdkRP" />
                             </span>
@@ -939,7 +951,8 @@ const AddFundsModalContentWithCollective = ({
                                 </Button>
                               </span>
                             )
-                          ))}
+                          )
+                        ) : null}
                       </div>
                     )}
                   </Field>
@@ -989,7 +1002,7 @@ const AddFundsModalContentWithCollective = ({
                           {({ form, field }) => (
                             <StyledInputPercentage
                               id={field.id}
-                              placeholder={defaultHostFeePercent}
+                              placeholder={defaultHostFeePercent?.toString()}
                               value={field.value}
                               error={field.error}
                               onChange={value => form.setFieldValue(field.name, value)}
@@ -1033,13 +1046,13 @@ const AddFundsModalContentWithCollective = ({
                         required={false}
                       >
                         {({ form, field }) => (
-                          <StyledInputAmount
+                          <InputAmount
                             id={field.id}
                             data-cy="add-funds-paymentProcessorFee"
+                            className="max-w-full"
                             currency={currency}
                             error={field.error}
                             value={field.value}
-                            maxWidth="100%"
                             onChange={value => form.setFieldValue(field.name, value)}
                             onBlur={() => form.setFieldTouched(field.name, true)}
                           />
@@ -1155,7 +1168,7 @@ const AddFundsModalContentWithCollective = ({
                   >
                     {({ field }) => <StyledInput data-cy="add-funds-processedAt" {...field} />}
                   </Field>
-                  {account?.host?.orderAccountingCategories?.nodes?.length > 0 && (
+                  {(account?.host?.orderAccountingCategories?.nodes?.length as number) > 0 && (
                     <Field
                       name="accountingCategory"
                       htmlFor="addFunds-accountingCategory"
@@ -1170,13 +1183,54 @@ const AddFundsModalContentWithCollective = ({
                           id={field.id}
                           kind="CONTRIBUTION"
                           onChange={value => form.setFieldValue(field.name, value)}
-                          host={host}
-                          account={account}
+                          // The select reads host and account fields selected by the query
+                          host={host as React.ComponentProps<typeof AccountingCategorySelect>['host']}
+                          account={account as React.ComponentProps<typeof AccountingCategorySelect>['account']}
                           selectedCategory={field.value}
                           allowNone={true}
                           showCode={true}
                           buttonClassName="max-w-[auto]"
                         />
+                      )}
+                    </Field>
+                  )}
+                  {balanceCategories.hasPreview && (balanceCategories.enabled || matchedBankAccountCategory) && (
+                    <Field
+                      name="balanceAccountingCategory"
+                      htmlFor="addFunds-balanceAccountingCategory"
+                      required={false}
+                      label={<FormattedMessage defaultMessage="Received in" id="4Nv47+" />}
+                      mt={3}
+                    >
+                      {({ form, field }) => (
+                        <div data-cy="add-funds-balance-accounting-category">
+                          {balanceCategories.enabled ? (
+                            <BalanceAccountingCategoryPicker
+                              // The picker is only enabled for an account with a host
+                              hostSlug={host?.slug as string}
+                              inputId={field.id}
+                              value={field.value}
+                              disabled={Boolean(matchedBankAccountCategory)}
+                              context={{ accountSlug: form.values.account?.slug }}
+                              menuPortalTarget={null}
+                              onChange={value => form.setFieldValue(field.name, value)}
+                            />
+                          ) : (
+                            matchedBankAccountCategory && (
+                              <span className="rounded-lg bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-800">
+                                {`${matchedBankAccountCategory.code} - ${matchedBankAccountCategory.name}`}
+                              </span>
+                            )
+                          )}
+                          {Boolean(matchedBankAccountCategory) && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              <FormattedMessage
+                                defaultMessage="This is set by the bank account of the matched transaction. You can change it in the bank connection settings."
+                                id="blDEUf"
+                              />
+                            </p>
+                          )}
+                        </div>
                       )}
                     </Field>
                   )}
@@ -1222,7 +1276,6 @@ const AddFundsModalContentWithCollective = ({
                 <P fontSize="12px" lineHeight="18px" color="black.700" mt={2}>
                   {isEdit ? (
                     <Field
-                      type="checkbox"
                       id="add-funds-confirm-checkbox"
                       name="add-funds-confirm-checkbox"
                       required
@@ -1246,7 +1299,6 @@ const AddFundsModalContentWithCollective = ({
                     </Field>
                   ) : (
                     <Field
-                      type="checkbox"
                       id="add-funds-confirm-checkbox"
                       name="add-funds-confirm-checkbox"
                       required
@@ -1299,9 +1351,9 @@ const AddFundsModalContentWithCollective = ({
                     <FormattedMessage id="AddFundsModal.YouAdded" defaultMessage="You added:" />
                     <ul className="mt-2 list-inside list-disc pl-3 break-words">
                       <li>
-                        <strong>{`${fundDetails.fundAmount / 100} ${currency}`}</strong>
+                        <strong>{`${fundDetails.fundAmount! / 100} ${currency}`}</strong>
                       </li>
-                      {Boolean(fundDetails.taxAmount) && (
+                      {fundDetails.taxAmount && (
                         <li>
                           <FormattedMessage
                             defaultMessage="Including {amount} {feeType} ({feeRate})"
@@ -1320,7 +1372,7 @@ const AddFundsModalContentWithCollective = ({
                           />
                         </li>
                       )}
-                      {Boolean(fundDetails.hostFeePercent) && (
+                      {fundDetails.hostFeePercent ? (
                         <li>
                           <FormattedMessage
                             defaultMessage="Including {amount} {feeType} ({feeRate})"
@@ -1331,7 +1383,7 @@ const AddFundsModalContentWithCollective = ({
                                   currency={currency}
                                   showCurrencyCode={false}
                                   amount={
-                                    (fundDetails.fundAmount - (fundDetails.taxAmount?.valueInCents || 0)) *
+                                    (fundDetails.fundAmount! - (fundDetails.taxAmount?.valueInCents || 0)) *
                                     (fundDetails.hostFeePercent / 100)
                                   }
                                 />
@@ -1341,8 +1393,8 @@ const AddFundsModalContentWithCollective = ({
                             }}
                           />
                         </li>
-                      )}
-                      {Boolean(fundDetails.paymentProcessorFee?.valueInCents) && (
+                      ) : null}
+                      {fundDetails.paymentProcessorFee?.valueInCents ? (
                         <li>
                           <FormattedMessage
                             defaultMessage="Including {amount} {feeType}"
@@ -1361,7 +1413,7 @@ const AddFundsModalContentWithCollective = ({
                             }}
                           />
                         </li>
-                      )}
+                      ) : null}
                       <li>
                         <FormattedMessage id="AddFundsModal.FromTheSource" defaultMessage="From the source" />{' '}
                         <strong>
@@ -1456,10 +1508,18 @@ const AddFundsModal = ({
 }: {
   collective: Pick<Account, 'slug' | 'name'> | Pick<Account, 'slug' | 'name'>[] | null;
   host?: Pick<Account, 'id' | 'legacyId' | 'slug' | 'policies'> | null;
-  initialValues?: Partial<AddFundsFormValues>;
-  onSuccess?: (order: Order) => void;
-  transactionsImportRow?: TransactionReferenceInput &
-    React.ComponentProps<typeof TransactionsImportRowDetails>['transactionsImportRow'];
+  initialValues?: Partial<AddFundsFormValues> | null;
+  onSuccess?: ((order: Order) => void) | null;
+  transactionsImportRow?:
+    | (TransactionReferenceInput &
+        React.ComponentProps<typeof TransactionsImportRowDetails>['transactionsImportRow'] & {
+          institutionAccount?: {
+            id: string;
+            name: string;
+            balanceAccountingCategory?: { id: string; code: string; name: string } | null;
+          } | null;
+        })
+    | null;
   editOrderId?: string;
   onClose: () => void;
 }) => {
@@ -1506,13 +1566,15 @@ const AddFundsModal = ({
         <TwoFactorAuthRequiredMessage borderWidth={0} noTitle />
       ) : hasConfirmedCollective ? (
         <AddFundsModalContentWithCollective
-          collective={selectedCollective}
+          // An account is always selected once confirmed
+          collective={selectedCollective!}
           fundDetails={fundDetails}
           setFundDetails={setFundDetails}
           handleClose={handleClose}
           initialValues={initialValues}
-          onSelectOtherAccount={!collective && (() => setHasConfirmedCollective(false))}
+          onSelectOtherAccount={!collective ? () => setHasConfirmedCollective(false) : undefined}
           onSuccess={onSuccess}
+          transactionsImportRow={transactionsImportRow}
           {...props}
         />
       ) : !host ? (
@@ -1530,7 +1592,7 @@ const AddFundsModal = ({
               collectives={collective}
               collective={selectedCollective}
               mt={2}
-              onChange={({ value }) => {
+              onChange={({ value }: { value: PickedAccount }) => {
                 setSelectedCollective(value);
               }}
             />
@@ -1544,10 +1606,13 @@ const AddFundsModal = ({
                 },
               ]}
               mt={2}
-              hostCollectiveIds={getLegacyIdForCollective(host)}
+              // `host` is set here, so it has an ID
+              hostCollectiveIds={getLegacyIdForCollective(host) as number}
               types={['COLLECTIVE', 'PROJECT', 'EVENT', 'FUND']}
-              getDefaultOptions={buildOption => buildOption(selectedCollective)}
-              onChange={({ value }) => {
+              getDefaultOptions={(buildOption: (account: PickedAccount | null) => unknown) =>
+                buildOption(selectedCollective)
+              }
+              onChange={({ value }: { value: PickedAccount }) => {
                 setSelectedCollective(value);
               }}
             />
@@ -1575,10 +1640,7 @@ type AddFundsFormSectionProps = React.PropsWithChildren & {
 function AddFundsFormSection({ title, children }: AddFundsFormSectionProps) {
   return (
     <div className="rounded-lg">
-      <div className="mb-3 flex items-center gap-3">
-        <p className="leading-[17px] font-bold whitespace-nowrap text-[#0F1729]">{title}</p>
-        <div className="h-px flex-1 bg-gray-200" />
-      </div>
+      <FormSectionTitle>{title}</FormSectionTitle>
       <div className="space-y-4">{children}</div>
     </div>
   );

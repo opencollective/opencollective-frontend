@@ -1,14 +1,13 @@
 import React from 'react';
+import type { FormikContextType } from 'formik';
 import { FormikProvider } from 'formik';
 import { X } from 'lucide-react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import { ExpenseType } from '../../lib/graphql/types/v2/graphql';
-import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { i18nGraphqlException } from '@/lib/errors';
 import { useNavigationWarning } from '@/lib/hooks/useNavigationWarning';
 
-import { Survey, SURVEY_KEY } from '../Survey';
 import { Button } from '../ui/Button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '../ui/Dialog';
 import { useToast } from '../ui/useToast';
@@ -16,6 +15,7 @@ import { useToast } from '../ui/useToast';
 import { SubmitExpenseFlowForm } from './form/SubmitExpenseFlowForm';
 import { Step, SubmitExpenseFlowSteps } from './SubmitExpenseFlowSteps';
 import { SubmittedExpense } from './SubmittedExpense';
+import type { ExpenseFormValues } from './useExpenseForm';
 import { InviteeAccountType, RecurrenceFrequencyOption, useExpenseForm, YesNoOption } from './useExpenseForm';
 
 type SubmitExpenseFlowProps = {
@@ -48,7 +48,6 @@ const I18nMessages = defineMessages({
  */
 export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
   const intl = useIntl();
-  const { LoggedInUser } = useLoggedInUser();
 
   const { toast } = useToast();
 
@@ -87,8 +86,6 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
           toast({
             variant: 'success',
             title: <FormattedMessage defaultMessage="Expense edited" id="yTblGN" />,
-            message: LoggedInUser ? <Survey hasParentTitle surveyKey={SURVEY_KEY.EXPENSE_SUBMITTED_NEW_FLOW} /> : null,
-            duration: 20000,
           });
           break;
         }
@@ -96,8 +93,6 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
           toast({
             variant: 'success',
             title: <FormattedMessage defaultMessage="Expense invite sent" id="Fhue1N" />,
-            message: LoggedInUser ? <Survey hasParentTitle surveyKey={SURVEY_KEY.EXPENSE_SUBMITTED_NEW_FLOW} /> : null,
-            duration: 20000,
           });
           break;
         }
@@ -105,14 +100,12 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
           toast({
             variant: 'success',
             title: <FormattedMessage id="Expense.Submitted" defaultMessage="Expense submitted" />,
-            message: LoggedInUser ? <Survey hasParentTitle surveyKey={SURVEY_KEY.EXPENSE_SUBMITTED_NEW_FLOW} /> : null,
-            duration: 20000,
           });
           break;
         }
       }
     },
-    [LoggedInUser, toast],
+    [toast],
   );
 
   /**
@@ -142,7 +135,7 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
           className="overflow-hidden rounded-none p-0 sm:max-w-screen sm:min-w-screen sm:rounded-none sm:p-0"
           hideCloseButton
         >
-          <div className="relative flex max-h-screen min-h-screen max-w-screen min-w-screen flex-col overflow-hidden before:absolute before:top-0 before:right-0 before:left-0 before:-z-1 before:h-44 before:rotate-180 before:[background:url('/static/images/home/fiscalhost-blue-bg-md.png')] sm:bg-[#F8FAFC]">
+          <div className="relative flex h-dvh max-w-screen min-w-screen flex-col overflow-hidden before:absolute before:top-0 before:right-0 before:left-0 before:-z-1 before:h-44 before:rotate-180 before:[background:url('/static/images/home/fiscalhost-blue-bg-md.png')] sm:bg-slate-50">
             <header className="z-30 flex min-w-screen items-center justify-between border-b border-slate-100 bg-background px-4 py-3 sm:px-10">
               <DialogTitle className="text-xl leading-7 font-bold text-slate-800">
                 <FormattedMessage
@@ -179,7 +172,7 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
                 </div>
               </div>
             </main>
-            <DialogFooter className="z-30 flex justify-center border-t bg-[#BBE0FF] p-4 text-sm leading-5 text-[#184090] sm:justify-center sm:px-0">
+            <DialogFooter className="z-30 flex justify-center border-t bg-blue-200 p-4 text-sm leading-5 text-blue-900 sm:justify-center sm:px-0">
               <Button onClick={() => handleOnClose(true)}>
                 {props.endFlowButtonLabel || (
                   <FormattedMessage
@@ -215,7 +208,7 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
           }
         }}
       >
-        <div className="flex max-h-screen min-h-screen max-w-screen min-w-screen flex-col overflow-hidden sm:bg-[#F8FAFC]">
+        <div className="flex h-dvh max-w-screen min-w-screen flex-col overflow-hidden sm:bg-slate-50">
           <header className="flex min-w-screen items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-10">
             <DialogTitle className="text-xl leading-7 font-bold text-slate-800">
               <FormattedMessage id="ExpenseForm.Submit" defaultMessage="Submit expense" />
@@ -281,8 +274,6 @@ function ExpenseFormikContainer(props: {
   onSuccess: (result, type: 'edit' | 'new' | 'invite') => void;
   onExpenseInviteDeclined: () => void;
 }) {
-  const formRef = React.useRef<HTMLFormElement>(undefined);
-
   const startOptions = React.useRef({
     draftKey: props.draftKey,
     duplicateExpense: props.duplicateExpense,
@@ -293,7 +284,6 @@ function ExpenseFormikContainer(props: {
   const onVisibleSectionChange = React.useCallback(v => setActiveStep(v as Step), []);
 
   const expenseForm = useExpenseForm({
-    formRef,
     initialValues: {
       accountSlug: props.submitExpenseTo,
       payeeSlug: props.payeeSlug,
@@ -321,18 +311,17 @@ function ExpenseFormikContainer(props: {
       },
     },
     startOptions: startOptions.current,
-    handleOnSubmit: true,
     customData: props.customData,
     onSuccess: props.onSuccess,
     onError: props.onError,
   });
 
   return (
-    <FormikProvider value={expenseForm}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
       <SubmitExpenseFlowSteps className="sticky top-0 hidden w-64 min-w-44 sm:block" activeStep={activeStep} />
 
       <div className="h-max w-full pb-4 sm:max-w-3xl sm:overflow-x-hidden">
-        <form ref={formRef} onSubmit={e => e.preventDefault()}>
+        <form onSubmit={e => e.preventDefault()}>
           <SubmitExpenseFlowForm
             onNextClick={() => setActiveStep(Step.SUMMARY)}
             onVisibleSectionChange={onVisibleSectionChange}

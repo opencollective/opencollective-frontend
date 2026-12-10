@@ -1,4 +1,4 @@
-import { has, isNil } from 'lodash';
+import { has, isNil } from 'lodash-es';
 import { parseToRgb, rgbToColorString } from 'polished';
 
 import { centsAmountToFloat, floatAmountToCents } from './currency-utils';
@@ -32,26 +32,27 @@ export default class UrlQueryHelper {
      * @param {string} str
      * @returns {number}
      */
-    amount: str => {
+    amount: (str: string | null | undefined) => {
       if (isNil(str) || !str.length) {
         return null;
       } else {
         const result = floatAmountToCents(parseFloat(str));
-        return isNaN(result) ? null : result;
+        return isNaN(result as number) ? null : result;
       }
     },
     /**
      * @param {string} str
      * @returns {boolean}
      */
-    boolean: str => {
-      return isNil(str) || !str.length ? null : parseToBoolean(str, null);
+    boolean: (str: string | null | undefined) => {
+      // The `null` default is returned for values that aren't truthy ones
+      return isNil(str) || !str.length ? null : parseToBoolean(str, null!);
     },
     /**
      * @param {string} str
      * @returns {string}
      */
-    color: str => {
+    color: (str: string | null | undefined) => {
       if (!str) {
         return null;
       } else if (str.match(/^(?=\d*$)(?:.{3}|.{6}|.{8})$/)) {
@@ -70,7 +71,7 @@ export default class UrlQueryHelper {
      * @param {string} str
      * @returns {number}
      */
-    integer: str => {
+    integer: (str: string | null | undefined) => {
       if (isNil(str) || !str.length) {
         return null;
       } else {
@@ -82,7 +83,7 @@ export default class UrlQueryHelper {
      * @param {string} str
      * @returns {('month'|'year')}
      */
-    interval: str => {
+    interval: (str: string | null | undefined) => {
       if (!str) {
         return null;
       }
@@ -94,7 +95,7 @@ export default class UrlQueryHelper {
      * @param {string} str
      * @returns {object}
      */
-    json: str => {
+    json: (str: string) => {
       try {
         return JSON.parse(str);
       } catch {
@@ -105,19 +106,19 @@ export default class UrlQueryHelper {
      * @param {string} str
      * @returns {string[]}
      */
-    stringArray: str => {
+    stringArray: (str: string | null | undefined) => {
       return !str ? null : str.split(',');
     },
     /**
      * @param {string} str
      * @returns {number}
      */
-    float: str => {
+    float: (str: string | null | undefined) => {
       if (isNil(str) || !str.length) {
         return null;
       } else {
         const result = parseFloat(str);
-        return isNaN(result) ? null : result;
+        return isNaN(result as number) ? null : result;
       }
     },
   };
@@ -127,51 +128,53 @@ export default class UrlQueryHelper {
      * @param {number} value
      * @returns {string}
      */
-    amount: value => centsAmountToFloat(value)?.toString() || null,
+    amount: (value: number) => centsAmountToFloat(value)?.toString() || null,
     /**
      * @param {boolean} value
      * @returns {string}
      */
-    boolean: value => (value ? 'true' : 'false'),
+    boolean: (value: unknown) => (value ? 'true' : 'false'),
     /**
      * @param {number} value
      * @returns {number}
      */
-    integer: value => value.toString(),
+    integer: (value: number | string) => value.toString(),
     /**
      * @param {object} str
      * @returns {string}
      */
-    json: value => JSON.stringify(value),
+    json: (value: unknown) => JSON.stringify(value),
     /**
      * @param {string[]} str
      * @returns {string}
      */
-    stringArray: value => value.join(','),
+    stringArray: (value: string[]) => value.join(','),
     /**
      * @param {number} value
      * @returns {number}
      */
-    float: value => value.toString(),
+    float: (value: number | string) => value.toString(),
   };
 
   /**
    * Decode a query object as provided by router.query according to `config`
    * @param {object} queryObject
    */
-  decode(queryObject) {
-    const result = {};
+  decode(queryObject: object) {
+    const result: Record<string, unknown> = {};
     Object.entries(this.config).forEach(([key, param]) => {
       if (!has(queryObject, key)) {
         return;
       }
 
       // Decode value
-      const value = queryObject[key];
+      const value = (queryObject as Record<string, unknown>)[key];
       const isAlias = param.type === 'alias';
       const targetKey = isAlias ? param.on : key;
       const fieldType = this.config[targetKey].type;
-      const decoder = UrlQueryHelper.Decoders[fieldType];
+      // The decoder matches the configured type of the value, there's none for `alias`
+      const decoder = UrlQueryHelper.Decoders[fieldType as keyof typeof UrlQueryHelper.Decoders] as
+        ((value: unknown) => unknown) | undefined;
       const decodedValue = decoder ? decoder(value) : value;
       result[targetKey] = param.modifier ? param.modifier(decodedValue) : decodedValue;
     });
@@ -183,7 +186,7 @@ export default class UrlQueryHelper {
    * Encode the values of `queryObject` to make it safe to pass in router.push
    * @param {object} queryObject
    */
-  encode(queryObject) {
+  encode(queryObject: object) {
     const result = {};
     Object.entries(queryObject).forEach(([key, value]) => {
       const param = this.config[key];
@@ -195,11 +198,13 @@ export default class UrlQueryHelper {
       const isAlias = param.type === 'alias';
       const targetKey = isAlias ? param.on : key;
       const fieldType = this.config[targetKey].type;
-      const encoder = UrlQueryHelper.Encoders[fieldType];
-      const encodedValue = encoder ? encoder(value) : value;
+      const encoder = UrlQueryHelper.Encoders[fieldType as keyof typeof UrlQueryHelper.Encoders] as
+        ((value: unknown) => unknown) | undefined;
+      // Empty values (e.g. a cleared quantity input) have nothing to encode: callers drop them with `omitBy(isNil)`
+      const encodedValue = encoder && !isNil(value) ? encoder(value) : value;
 
       // If it's an aliased field, set the value on the referenced field
-      result[targetKey] = encodedValue;
+      (result as Record<string, unknown>)[targetKey] = encodedValue;
     });
 
     return result;

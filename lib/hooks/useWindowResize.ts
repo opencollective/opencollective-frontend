@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react';
-import { throttle } from 'lodash';
+import { throttle } from 'lodash-es';
 
 import { BREAKPOINTS, getViewportFromMaxWidth, getViewportFromMinWidth, VIEWPORTS } from '../withViewport';
 
 export { BREAKPOINTS, VIEWPORTS };
 
-export const useWindowResize = (onResizeCallback?, options?: { useMinWidth?: boolean }) => {
+export const useWindowResize = (
+  onResizeCallback?: ((...args: unknown[]) => void) | null,
+  options?: { useMinWidth?: boolean },
+) => {
   const [viewport, setViewport] = useState<VIEWPORTS>(VIEWPORTS.UNKNOWN);
-  const callback = (...args) => {
+  const callback = (...args: unknown[]) => {
     const newViewport = (options?.useMinWidth ? getViewportFromMinWidth : getViewportFromMaxWidth)(window.innerWidth);
     setViewport(newViewport);
     onResizeCallback?.(...args);

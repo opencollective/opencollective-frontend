@@ -1,18 +1,19 @@
 import React from 'react';
-import { isEmpty, orderBy, partition, round, toNumber } from 'lodash';
-import type { GetServerSideProps } from 'next';
+import { isEmpty, orderBy, partition, round, toNumber } from 'lodash-es';
+import type { InferGetServerSidePropsType } from 'next';
+import { useRouter } from 'next/router';
+import type { MessageValue } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import { getSSRQueryHelpers } from '../lib/apollo-client';
-import { getCollectivePageMetadata } from '../lib/collective';
+import { getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import dayjs from '../lib/dayjs';
 import { gql } from '../lib/graphql/helpers';
-import type { Account, AccountWithHost } from '../lib/graphql/types/v2/graphql';
+import type { OrderPageQuery, OrderPageQueryVariables } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 import { usePrevious } from '../lib/hooks/usePrevious';
-import { i18nPaymentMethodProviderType } from '../lib/i18n/payment-method-provider-type';
 import { i18nTaxType } from '../lib/i18n/taxes';
-import { getCollectivePageCanonicalURL } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
 
 import CollectiveNavbar from '../components/collective-navbar';
 import { NAVBAR_CATEGORIES } from '../components/collective-navbar/constants';
@@ -27,10 +28,10 @@ import PrivateInfoIcon from '../components/icons/PrivateInfoIcon';
 import LinkCollective from '../components/LinkCollective';
 import Loading from '../components/Loading';
 import MessageBoxGraphqlError from '../components/MessageBoxGraphqlError';
+import OrderPaymentMethod from '../components/orders/OrderPaymentMethod';
 import OrderStatusTag from '../components/orders/OrderStatusTag';
 import ProcessOrderButtons, { hasProcessButtons } from '../components/orders/ProcessOrderButtons';
 import Page from '../components/Page';
-import PaymentMethodTypeWithIcon from '../components/PaymentMethodTypeWithIcon';
 import StyledButton from '../components/StyledButton';
 import StyledLink from '../components/StyledLink';
 import Tags from '../components/Tags';
@@ -54,6 +55,10 @@ const orderPageQuery = gql`
       paymentMethod {
         id
         type
+      }
+      manualPaymentProvider {
+        id
+        name
       }
       createdAt
       processedAt
@@ -186,7 +191,11 @@ const orderPageQuery = gql`
   ${confirmContributionFieldsFragment}
 `;
 
-const contributionPageQueryHelper = getSSRQueryHelpers<{ legacyId: number; collectiveSlug: string }>({
+const contributionPageQueryHelper = getSSRQueryHelpers<
+  OrderPageQueryVariables,
+  Record<string, unknown>,
+  OrderPageQuery
+>({
   query: orderPageQuery,
 
   fetchPolicy: 'network-only',
@@ -194,13 +203,15 @@ const contributionPageQueryHelper = getSSRQueryHelpers<{ legacyId: number; colle
     legacyId: toNumber(query.OrderId),
     collectiveSlug: query.collectiveSlug as string,
   }),
+  getRedirectFromContext: ({ query }, data) =>
+    getWrongParentRedirect(query, data.account, `/contributions/${query.OrderId}`, ['OrderId']),
 });
 
 // next.js export
 // ts-unused-exports:disable-next-line
-export const getServerSideProps: GetServerSideProps = contributionPageQueryHelper.getServerSideProps;
+export const getServerSideProps = contributionPageQueryHelper.getServerSideProps;
 
-const messages = defineMessages({
+const messages = defineMessages<{ readonly title: { readonly id: MessageValue; readonly title: MessageValue } }>({
   title: {
     id: 'OrderPage.title',
     defaultMessage: '{title} · Contribution #{id}',
@@ -253,16 +264,21 @@ const OverdueTag = ({ children, ...props }: { children: React.ReactNode; [key: s
   </span>
 );
 
-const getTransactionsToDisplay = (account, transactions) => {
+type OrderTransaction = NonNullable<NonNullable<NonNullable<OrderPageQuery['order']>['transactions']>[number]>;
+
+const getTransactionsToDisplay = (
+  account: Pick<NonNullable<OrderPageQuery['account']>, 'id'>,
+  transactions: OrderTransaction[] | null | undefined,
+): OrderTransaction[] => {
   if (!transactions?.length) {
     return [];
   }
 
-  const isTipTransaction = t => ['PLATFORM_TIP', 'PLATFORM_TIP_DEBT'].includes(t.kind);
-  const isOwnAccount = t => t.account.id === account.id;
+  const isTipTransaction = (t: OrderTransaction) => ['PLATFORM_TIP', 'PLATFORM_TIP_DEBT'].includes(t.kind!);
+  const isOwnAccount = (t: OrderTransaction) => t.account!.id === account.id;
 
   const [tipTransactions, otherTransactions] = partition(transactions, isTipTransaction);
-  const accountTransactions = otherTransactions.filter(t => t.account.id === account.id);
+  const accountTransactions = otherTransactions.filter(t => t.account!.id === account.id);
   let tipTransactionsToDisplay = tipTransactions.filter(isOwnAccount);
   if (tipTransactionsToDisplay.length === 0 && tipTransactions.length > 0) {
     tipTransactionsToDisplay = tipTransactions.filter(t => t.kind === 'PLATFORM_TIP' && t.type === 'DEBIT');
@@ -273,7 +289,7 @@ const getTransactionsToDisplay = (account, transactions) => {
 
 // next.js export
 // ts-unused-exports:disable-next-line
-export default function OrderPage(props) {
+export default function OrderPage(props: InferGetServerSidePropsType<typeof getServerSideProps>) {
   const { LoggedInUser } = useLoggedInUser();
   const prevLoggedInUser = usePrevious(LoggedInUser);
   const [showCreatePendingOrderModal, setShowCreatePendingOrderModal] = React.useState(false);
@@ -282,7 +298,8 @@ export default function OrderPage(props) {
   const baseMetadata = getCollectivePageMetadata(queryResult.data?.account);
 
   const data = queryResult.data;
-  const account = data?.account as Account & AccountWithHost;
+  const account = data?.account;
+  const host = account && 'host' in account ? account.host : undefined;
   const order = data?.order;
   const error = queryResult.error;
 
@@ -292,6 +309,11 @@ export default function OrderPage(props) {
     order?.pendingContributionData?.expectedAt &&
     dayjs().isAfter(dayjs(order?.pendingContributionData.expectedAt));
   const intl = useIntl();
+  const router = useRouter();
+
+  React.useEffect(() => {
+    addParentToURLIfMissing(router, account, `/contributions/${variables.legacyId}`);
+  }, [router, account, variables.legacyId]);
 
   // Refetch when users logs in
   React.useEffect(() => {
@@ -304,17 +326,19 @@ export default function OrderPage(props) {
     return <ErrorPage loading={queryResult.loading} data={queryResult.data} error={error} />;
   } else if (!queryResult.loading && (!order || order.toAccount?.slug !== variables.collectiveSlug)) {
     return <Custom404 />;
+  } else if (account && isHiddenAccount(account)) {
+    return <Custom404 />;
   }
 
   const displayedTransactions = getTransactionsToDisplay(account, order?.transactions);
   return (
     <Page
       collective={account}
-      canonicalURL={`${getCollectivePageCanonicalURL(account)}/contributions/${queryResult.variables.legacyId}`}
+      canonicalURL={`${getCollectivePageCanonicalURL(account)}/contributions/${queryResult.variables!.legacyId}`}
       {...baseMetadata}
       title={intl.formatMessage(messages.title, {
         title: order?.description || 'Contribution',
-        id: queryResult.variables.legacyId,
+        id: queryResult.variables!.legacyId,
       })}
     >
       <CollectiveNavbar collective={account} isLoading={!account} selectedCategory={NAVBAR_CATEGORIES.BUDGET} />
@@ -335,7 +359,7 @@ export default function OrderPage(props) {
                     status: order.status,
                     account: (
                       <LinkCollective collective={order.toAccount} className="underline">
-                        {order.toAccount.name}
+                        {order.toAccount!.name}
                       </LinkCollective>
                     ),
                   }}
@@ -414,6 +438,7 @@ export default function OrderPage(props) {
                               value={order.pendingContributionData.expectedAt}
                               dateStyle={'medium'}
                               timeStyle={undefined}
+                              timeZone="UTC"
                             />
                             <span className="font-bold tracking-[0.06em] uppercase">
                               &nbsp;
@@ -425,39 +450,34 @@ export default function OrderPage(props) {
                             value={order.pendingContributionData.expectedAt}
                             dateStyle={'medium'}
                             timeStyle={undefined}
+                            timeZone="UTC"
                           />
                         )}
                       </OrderDetails>
                     )}
-                    {order.paymentMethod ? (
-                      <OrderDetails>
+                    <OrderDetails>
+                      {order.paymentMethod ? (
                         <FormattedMessage id="PaidWith" defaultMessage="Paid With" />
-                        <PaymentMethodTypeWithIcon type={order.paymentMethod?.type} iconSize={16} />
-                      </OrderDetails>
-                    ) : (
-                      <OrderDetails>
+                      ) : (
                         <FormattedMessage id="paymentmethod.label" defaultMessage="Payment Method" />
-                        {i18nPaymentMethodProviderType(
-                          intl,
-                          order.pendingContributionData?.paymentMethod || 'BANK_TRANSFER',
-                        )}
-                      </OrderDetails>
-                    )}
+                      )}
+                      <OrderPaymentMethod order={order} />
+                    </OrderDetails>
 
                     {!isEmpty(order.pendingContributionData?.fromAccountInfo) && (
                       <OrderDetails>
                         <FormattedMessage id="Contact" defaultMessage="Contact" />
                         <span>
-                          {order.pendingContributionData.fromAccountInfo.name}
+                          {order.pendingContributionData!.fromAccountInfo.name}
 
-                          {order.pendingContributionData.fromAccountInfo.email && (
+                          {order.pendingContributionData!.fromAccountInfo.email && (
                             <React.Fragment>
                               &nbsp;(
                               <StyledLink
-                                href={`mailto:${order.pendingContributionData.fromAccountInfo.email}`}
+                                href={`mailto:${order.pendingContributionData!.fromAccountInfo.email}`}
                                 openInNewTab
                               >
-                                {order.pendingContributionData.fromAccountInfo.email}
+                                {order.pendingContributionData!.fromAccountInfo.email}
                               </StyledLink>
                               )
                             </React.Fragment>
@@ -504,13 +524,13 @@ export default function OrderPage(props) {
                               id="U5Xeen"
                               values={{
                                 taxType: i18nTaxType(intl, order.tax?.type || 'Tax', 'long'),
-                                rate: order.tax?.rate * 100,
+                                rate: (order.tax?.rate as number) * 100, // `NaN` when there's no tax, as before
                               }}
                             />
                             <FormattedMoneyAmount
                               currency={order.amount.currency}
                               precision={2}
-                              amount={-order.taxAmount.valueInCents}
+                              amount={-order.taxAmount!.valueInCents!}
                             />
                           </TransactionDetails>
                         )}
@@ -521,8 +541,8 @@ export default function OrderPage(props) {
                               currency={order.amount.currency}
                               precision={2}
                               amount={
-                                (order.amount.valueInCents - (order.taxAmount?.valueInCents || 0)) *
-                                (order.hostFeePercent / -100)
+                                (order.amount.valueInCents! - (order.taxAmount?.valueInCents || 0)) *
+                                (order.hostFeePercent! / -100)
                               }
                             />
                             <FormattedMessage
@@ -535,8 +555,8 @@ export default function OrderPage(props) {
                           <TransactionDetails>
                             <FormattedMessage defaultMessage="Expected Platform Tip" id="20RyRD" />
                             <FormattedMoneyAmount
-                              currency={order.platformTipAmount.currency}
-                              amount={-order.platformTipAmount.valueInCents}
+                              currency={order.platformTipAmount!.currency}
+                              amount={-order.platformTipAmount!.valueInCents!}
                             />
                           </TransactionDetails>
                         )}
@@ -564,9 +584,14 @@ export default function OrderPage(props) {
                                     currency={transaction.taxAmount.currency}
                                     precision={2}
                                     amount={transaction.taxAmount.valueInCents}
-                                  />{' '}
-                                  ({round(transaction.taxInfo.rate * 100, 2)}%{' '}
-                                  {i18nTaxType(intl, transaction.taxInfo.type, 'long')})
+                                  />
+                                  {transaction.taxInfo && (
+                                    <React.Fragment>
+                                      {' '}
+                                      ({round(transaction.taxInfo.rate * 100, 2)}%{' '}
+                                      {i18nTaxType(intl, transaction.taxInfo.type, 'long')})
+                                    </React.Fragment>
+                                  )}
                                 </span>
                               )}
                               {displayPaymentFees && (
@@ -624,7 +649,7 @@ export default function OrderPage(props) {
                                 <FormattedMessage id="contribution.edit" defaultMessage="Edit Contribution" />
                               </StyledButton>
                               <CreatePendingOrderModal
-                                hostSlug={account.host.slug}
+                                hostSlug={host!.slug} // Pending contributions that can be edited are to hosted accounts
                                 open={showCreatePendingOrderModal}
                                 setOpen={setShowCreatePendingOrderModal}
                                 onSuccess={() => queryResult.refetch()}
@@ -662,29 +687,29 @@ export default function OrderPage(props) {
               )}
             </div>
             <div className="hidden min-w-[270px] justify-center pt-4 sm:flex lg:justify-start lg:pt-20 xl:justify-end">
-              {account.isActive && (
+              {account!.isActive && (
                 <div className="px-2">
                   <h5 className="mb-3 capitalize">
                     <FormattedMessage
                       id="CollectiveBalance"
                       defaultMessage="{type, select, COLLECTIVE {Collective balance} EVENT {Event balance} ORGANIZATION {Organization balance} FUND {Fund balance} PROJECT {Project balance} other {Account balance}}"
-                      values={{ type: account.type || '' }}
+                      values={{ type: account!.type || '' }}
                     />
                   </h5>
                   <div className="border-l border-gray-300 pl-3 text-xl text-gray-500" data-cy="collective-balance">
                     <div>
                       <FormattedMoneyAmount
-                        currency={account.stats.balanceWithBlockedFunds.currency}
-                        amount={account.stats.balanceWithBlockedFunds.valueInCents}
+                        currency={account!.stats!.balanceWithBlockedFunds.currency}
+                        amount={account!.stats!.balanceWithBlockedFunds.valueInCents}
                         amountClassName="text-foreground"
                       />
-                      {account.host && (
+                      {host && (
                         <p className="mt-2 text-xs text-gray-600">
                           <span className="text-[9px] font-semibold tracking-[0.06em] text-gray-500 uppercase">
                             <FormattedMessage id="Fiscalhost" defaultMessage="Fiscal Host" />
                           </span>
                           <br />
-                          <LinkCollective collective={account.host} />
+                          <LinkCollective collective={host} />
                         </p>
                       )}
                     </div>

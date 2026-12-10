@@ -1,12 +1,13 @@
 import React from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
-import { uniq } from 'lodash';
+import { isNil, uniq } from 'lodash-es';
 import { ChevronDown } from 'lucide-react';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 
 import useKeyboardKey, { PAGE_DOWN_KEY, PAGE_UP_KEY } from '../../../lib/hooks/useKeyboardKey';
 import useLoggedInUser from '../../../lib/hooks/useLoggedInUser';
 import { usePrevious } from '../../../lib/hooks/usePrevious';
+import { i18nSearchCount } from '../../../lib/i18n/search';
 import { PREVIEW_FEATURE_KEYS } from '../../../lib/preview-features';
 import { cn } from '@/lib/utils';
 
@@ -22,8 +23,30 @@ import {
 } from '../../ui/Pagination';
 import { Select, SelectContent, SelectItem } from '../../ui/Select';
 
-function SelectLimit({ limit, setLimit, defaultLimit }) {
-  const options = uniq([20, 40, 60, 80, 100, limit, defaultLimit].filter(Boolean)).sort((a, b) => a - b);
+type PaginationProps = (
+  | { total: number | null | undefined; hasMore?: never; queryFilter: any; className?: string }
+  | { total?: never; hasMore: boolean; queryFilter: any; className?: string }
+) & {
+  /** Maximum number of items per page that can be selected */
+  maxLimit?: number;
+  /** `total` is a lower bound (the API stopped counting): the last page is not known, so it is not offered */
+  isTotalCapped?: boolean;
+};
+
+function SelectLimit({
+  limit,
+  setLimit,
+  defaultLimit,
+  maxLimit,
+}: {
+  limit: number;
+  setLimit: (limit: number | string) => void;
+  defaultLimit: number;
+  maxLimit?: number;
+}) {
+  const options = uniq([20, 40, 60, 80, 100, limit, defaultLimit].filter(Boolean))
+    .filter(option => !maxLimit || option <= maxLimit)
+    .sort((a, b) => a - b);
 
   return (
     <Select value={String(limit)} onValueChange={v => setLimit(v)}>
@@ -47,7 +70,15 @@ function SelectLimit({ limit, setLimit, defaultLimit }) {
   );
 }
 
-export function Pagination({ total, queryFilter, className = '' }) {
+export function Pagination({
+  total,
+  hasMore,
+  queryFilter,
+  className = '',
+  maxLimit,
+  isTotalCapped = false,
+}: PaginationProps) {
+  const intl = useIntl();
   const { LoggedInUser } = useLoggedInUser();
   const { offset, limit } = queryFilter.values;
   const defaultLimit = queryFilter.defaultSchemaValues.limit;
@@ -56,9 +87,13 @@ export function Pagination({ total, queryFilter, className = '' }) {
   const currentPage = offset / limit + 1;
   const totalPages = Math.ceil((total || 1) / limit);
   const hasPrevious = currentPage > 1;
-  const hasNext = currentPage < totalPages;
-  const goToPage = page => {
-    if (page < 1 || page > totalPages) {
+  const hasTotal = !isNil(total);
+  const hasNext = hasMore || currentPage < totalPages;
+  const goToPage = (page: number) => {
+    if (hasTotal && (page < 1 || page > totalPages)) {
+      return;
+    }
+    if (!hasTotal && (page < 1 || (!hasMore && page > currentPage))) {
       return;
     }
     const offset = (page - 1) * limit;
@@ -86,13 +121,13 @@ export function Pagination({ total, queryFilter, className = '' }) {
   });
 
   // Show pagination if there is more than 1 page or limit is not default (i.e. the user has changed it)
-  const showPagination = totalPages > 1 || limit !== defaultLimit;
+  const showPagination = hasTotal ? totalPages > 1 || limit !== defaultLimit : hasPrevious || hasMore;
   if (!showPagination) {
     return null;
   }
 
   const renderPageNumbers = () => {
-    const pages = [];
+    const pages: React.ReactElement[] = [];
 
     if (totalPages < 1) {
       return pages;
@@ -142,7 +177,7 @@ export function Pagination({ total, queryFilter, className = '' }) {
       );
     }
 
-    if (endPage < totalPages - 1) {
+    if (endPage < totalPages - 1 || isTotalCapped) {
       pages.push(
         <PaginationItem key="end-ellipsis">
           <PaginationEllipsis />
@@ -150,8 +185,8 @@ export function Pagination({ total, queryFilter, className = '' }) {
       );
     }
 
-    // Always show the last page
-    if (totalPages > 1) {
+    // Always show the last page, when it is known
+    if (totalPages > 1 && !isTotalCapped) {
       pages.push(
         <PaginationItem key={totalPages}>
           <PaginationButton size="icon-sm" onClick={() => goToPage(totalPages)} isActive={currentPage === totalPages}>
@@ -167,21 +202,28 @@ export function Pagination({ total, queryFilter, className = '' }) {
     <div className={cn('flex items-center justify-between gap-1', className)}>
       <UIPagination className="flex-1 items-center justify-between sm:flex">
         <div className="hidden lg:block">
-          <SelectLimit limit={limit} defaultLimit={defaultLimit} setLimit={l => queryFilter.setFilter('limit', l)} />
-        </div>
-
-        <div className="block text-sm font-medium text-muted-foreground lg:hidden">
-          <FormattedMessage
-            id="Pagination.Count"
-            defaultMessage="Page {current} of {total}"
-            values={{
-              current: currentPage,
-              total: totalPages,
-            }}
+          <SelectLimit
+            limit={limit}
+            defaultLimit={defaultLimit}
+            maxLimit={maxLimit}
+            setLimit={(l: number | string) => queryFilter.setFilter('limit', l)}
           />
         </div>
 
-        <PaginationContent className="hidden lg:flex">{renderPageNumbers()}</PaginationContent>
+        {hasTotal && (
+          <div className="block text-sm font-medium text-muted-foreground lg:hidden">
+            <FormattedMessage
+              id="Pagination.Count"
+              defaultMessage="Page {current} of {total}"
+              values={{
+                current: currentPage,
+                total: i18nSearchCount(intl, totalPages, isTotalCapped),
+              }}
+            />
+          </div>
+        )}
+
+        {hasTotal && <PaginationContent className="hidden lg:flex">{renderPageNumbers()}</PaginationContent>}
         <PaginationContent>
           <PaginationItem>
             <PaginationPrevious

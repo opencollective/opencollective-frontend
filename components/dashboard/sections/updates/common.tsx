@@ -1,7 +1,7 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
-import type { Update } from '../../../../lib/graphql/types/v2/graphql';
+import type { Update, UpdateFieldsFragment } from '../../../../lib/graphql/types/v2/graphql';
 import { UpdateAudience } from '../../../../lib/graphql/types/v2/graphql';
 import { elementFromClass } from '../../../../lib/react-utils';
 import { formatDate } from '../../../../lib/utils';
@@ -9,19 +9,19 @@ import { formatDate } from '../../../../lib/utils';
 import { AccountHoverCard } from '../../../AccountHoverCard';
 import Avatar from '../../../Avatar';
 import LinkCollective from '../../../LinkCollective';
-import { Badge } from '../../../ui/Badge';
+import { Badge, type BadgeProps } from '../../../ui/Badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/Tooltip';
 
-export const TwoColumnContainer = elementFromClass('div', 'flex flex-col gap-6 lg:flex-row lg:gap-10');
-export const MainColumn = elementFromClass('div', 'flex w-full max-w-3xl flex-col gap-6');
-const SideColumnWrapper = elementFromClass('div', 'w-full lg:max-w-56');
-export const SideColumn = ({ children }) => (
+export const TwoColumnContainer = elementFromClass('div', 'flex flex-col gap-6 xl:flex-row xl:gap-10');
+export const MainColumn = elementFromClass('div', 'flex w-full xl:max-w-3xl flex-col gap-6');
+const SideColumnWrapper = elementFromClass('div', 'w-full xl:max-w-56');
+export const SideColumn = ({ children }: { children: React.ReactNode }) => (
   <SideColumnWrapper>
     <div className="sticky top-10 flex flex-col gap-6">{children}</div>
   </SideColumnWrapper>
 );
 
-export const SideColumnItem = ({ children }) => {
+export const SideColumnItem = ({ children }: { children: React.ReactNode[] }) => {
   const [label, ...items] = children;
   return (
     <div className="flex flex-col gap-1 text-sm">
@@ -31,8 +31,8 @@ export const SideColumnItem = ({ children }) => {
   );
 };
 
-export const UpdateStatus = ({ update }: { update: Partial<Update> }) => {
-  let type, message, tooltip;
+export const UpdateStatus = ({ update }: { update: UpdateFieldsFragment }) => {
+  let type: BadgeProps['type'], message: React.ReactNode, tooltip: React.ReactNode;
   if (update.publishedAt) {
     type = 'info';
     message = <FormattedMessage id="update.status.published" defaultMessage="Published" />;
@@ -104,11 +104,11 @@ export const UpdateStatus = ({ update }: { update: Partial<Update> }) => {
   );
 };
 
-export const UpdateDate = ({ update }: { update: Partial<Update> }) => {
+export const UpdateDate = ({ update }: { update: UpdateFieldsFragment }) => {
   const author = (
     <AccountHoverCard
       key={update.fromAccount.id}
-      account={update.fromAccount}
+      account={update.fromAccount as Update['fromAccount']}
       includeAdminMembership={{ accountSlug: update.account.slug }}
       trigger={
         <div className="mx-1 inline-flex flex-row items-baseline gap-1">

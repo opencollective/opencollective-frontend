@@ -1,8 +1,9 @@
 import { gql } from '../../../../lib/graphql/helpers';
 
-const PayoutMethodFragment = gql`
+const payoutMethodFieldsFragment = gql`
   fragment PayoutMethodFields on PayoutMethod {
     id
+    publicId
     type
     name
     isSaved
@@ -15,9 +16,10 @@ const PayoutMethodFragment = gql`
   }
 `;
 
-const PaymentMethodFragment = gql`
+const paymentMethodFragment = gql`
   fragment PaymentMethodFields on PaymentMethod {
     id
+    publicId
     legacyId
     name
     data
@@ -82,6 +84,6 @@ export const managePaymentMethodsQuery = gql`
     }
   }
 
-  ${PaymentMethodFragment}
-  ${PayoutMethodFragment}
+  ${paymentMethodFragment}
+  ${payoutMethodFieldsFragment}
 `;

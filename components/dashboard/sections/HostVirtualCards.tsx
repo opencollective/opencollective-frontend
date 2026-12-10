@@ -1,6 +1,6 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
-import { omitBy } from 'lodash';
+import { omitBy } from 'lodash-es';
 import { PlusIcon } from 'lucide-react';
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
@@ -8,14 +8,24 @@ import { z } from 'zod';
 import type { FilterComponentConfigs, FiltersToVariables, Views } from '../../../lib/filters/filter-types';
 import { boolean, isMulti, limit, offset } from '../../../lib/filters/schemas';
 import { gql } from '../../../lib/graphql/helpers';
-import type { Currency, HostedVirtualCardsQueryVariables } from '../../../lib/graphql/types/v2/graphql';
+import type {
+  Currency,
+  Host,
+  HostedVirtualCardAccountsQuery,
+  HostedVirtualCardAccountsQueryVariables,
+  HostedVirtualCardsMetaDataQuery,
+  HostedVirtualCardsMetaDataQueryVariables,
+  HostedVirtualCardsQuery,
+  HostedVirtualCardsQueryVariables,
+  VirtualCard,
+} from '../../../lib/graphql/types/v2/graphql';
 import { VirtualCardStatus } from '../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../lib/hooks/useQueryFilter';
 import { i18nHasMissingReceipts } from '../../../lib/i18n/receipts-filter';
 import { sortSelectOptions } from '../../../lib/utils';
 import { VirtualCardStatusI18n } from '../../../lib/virtual-cards/constants';
 
-import { accountHoverCardFields } from '../../AccountHoverCard';
+import { accountHoverCardFieldsFragment } from '../../AccountHoverCard';
 import AssignVirtualCardModal from '../../edit-collective/AssignVirtualCardModal';
 import EditVirtualCardModal from '../../edit-collective/EditVirtualCardModal';
 import { getI18nLink } from '../../I18nFormatters';
@@ -51,7 +61,7 @@ const hostedVirtualCardAccountsQuery = gql`
       }
     }
   }
-  ${accountHoverCardFields}
+  ${accountHoverCardFieldsFragment}
 `;
 
 const hostVirtualCardsMetadataQuery = gql`
@@ -148,7 +158,7 @@ const hostVirtualCardsQuery = gql`
       }
     }
   }
-  ${accountHoverCardFields}
+  ${accountHoverCardFieldsFragment}
 `;
 
 const schema = z.object({
@@ -165,14 +175,14 @@ const schema = z.object({
 
 type FilterMeta = {
   hostSlug: string;
-  currency?: Currency;
+  currency?: Currency | null;
 };
 
-const toVariables: FiltersToVariables<z.infer<typeof schema>, HostedVirtualCardsQueryVariables, FilterMeta> = {
+const toVariables: Partial<FiltersToVariables<z.infer<typeof schema>, HostedVirtualCardsQueryVariables, FilterMeta>> = {
   orderBy: orderByFilter.toVariables,
   date: dateFilter.toVariables,
   amount: (value, key, meta) => {
-    const { minAmount, maxAmount } = amountFilter.toVariables(value, key, meta);
+    const { minAmount, maxAmount } = amountFilter.toVariables!(value, key, meta)!; // defined by the filter
     return omitBy(
       {
         amountFrom: {
@@ -187,7 +197,7 @@ const toVariables: FiltersToVariables<z.infer<typeof schema>, HostedVirtualCards
       value => !value.valueInCents,
     );
   },
-  account: (slugs, key) => ({ [key]: slugs.map(slug => ({ slug })) }),
+  account: (slugs, key) => ({ [key]: slugs!.map(slug => ({ slug })) }),
 };
 
 const filters: FilterComponentConfigs<z.infer<typeof schema>, FilterMeta> = {
@@ -198,9 +208,10 @@ const filters: FilterComponentConfigs<z.infer<typeof schema>, FilterMeta> = {
   account: {
     labelMsg: defineMessage({ defaultMessage: 'Account', id: 'TwyMau' }),
     Component: ({ meta, ...props }) => {
-      const { data, loading } = useQuery(hostedVirtualCardAccountsQuery, {
-        variables: { slug: meta.hostSlug },
-      });
+      const { data, loading } = useQuery<HostedVirtualCardAccountsQuery, HostedVirtualCardAccountsQueryVariables>(
+        hostedVirtualCardAccountsQuery,
+        { variables: { slug: meta!.hostSlug } },
+      );
       const accounts = data?.host?.hostedVirtualCardCollectives?.nodes ?? [];
 
       return (
@@ -208,14 +219,14 @@ const filters: FilterComponentConfigs<z.infer<typeof schema>, FilterMeta> = {
           isMulti
           loading={loading}
           options={accounts.map(account => ({
-            value: account.slug,
-            label: <AccountRenderer account={account} inOptionsList />,
+            value: account!.slug,
+            label: <AccountRenderer account={account!} inOptionsList />,
           }))}
           {...props}
         />
       );
     },
-    valueRenderer: ({ value }) => <AccountRenderer account={{ slug: value }} />,
+    valueRenderer: ({ value }) => <AccountRenderer account={{ slug: value! }} />,
   },
   status: {
     labelMsg: defineMessage({ defaultMessage: 'Status', id: 'tzMNF3' }),
@@ -223,50 +234,53 @@ const filters: FilterComponentConfigs<z.infer<typeof schema>, FilterMeta> = {
       <ComboSelectFilter
         isMulti
         options={Object.values(VirtualCardStatus)
-          .map(value => ({ label: intl.formatMessage(VirtualCardStatusI18n[value]), value }))
+          .map(value => ({ label: intl!.formatMessage(VirtualCardStatusI18n[value]), value }))
           .sort(sortSelectOptions)}
         {...props}
       />
     ),
-    valueRenderer: ({ value, intl }) => intl.formatMessage(VirtualCardStatusI18n[value]),
+    valueRenderer: ({ value, intl }) => intl!.formatMessage(VirtualCardStatusI18n[value!]),
   },
   hasMissingReceipts: {
     labelMsg: defineMessage({ id: 'virtual-card.missingReceipts.filter', defaultMessage: 'Receipts' }),
     Component: ({ intl, ...props }) => (
       <ComboSelectFilter
-        options={[true, false].map(value => ({ value, label: i18nHasMissingReceipts(intl, value) }))}
+        options={[true, false].map(value => ({ value, label: i18nHasMissingReceipts(intl!, value) }))}
         {...props}
       />
     ),
-    valueRenderer: ({ value, intl }) => i18nHasMissingReceipts(intl, value),
+    valueRenderer: ({ value, intl }) => i18nHasMissingReceipts(intl!, value!),
   },
 };
 
 const HostVirtualCards = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
   const { toast } = useToast();
   const intl = useIntl();
-  const { data: metadata } = useQuery(hostVirtualCardsMetadataQuery, {
-    variables: { slug: hostSlug },
-  });
+  const { data: metadata } = useQuery<HostedVirtualCardsMetaDataQuery, HostedVirtualCardsMetaDataQueryVariables>(
+    hostVirtualCardsMetadataQuery,
+    {
+      variables: { slug: hostSlug },
+    },
+  );
 
   const views: Views<z.infer<typeof schema>> = [
     {
       id: 'active',
       label: intl.formatMessage({ id: 'Subscriptions.Active', defaultMessage: 'Active' }),
       filter: { status: [VirtualCardStatus.ACTIVE] },
-      count: metadata?.host?.active?.totalCount,
+      count: metadata?.host?.active?.totalCount as number | undefined,
     },
     {
       id: 'inactive',
       label: intl.formatMessage({ id: 'virtualCard.status.inactive', defaultMessage: 'Inactive' }),
       filter: { status: [VirtualCardStatus.INACTIVE] },
-      count: metadata?.host?.inactive?.totalCount,
+      count: metadata?.host?.inactive?.totalCount as number | undefined,
     },
     {
       id: 'canceled',
       label: intl.formatMessage({ id: 'virtualCard.status.canceled', defaultMessage: 'Canceled' }),
       filter: { status: [VirtualCardStatus.CANCELED] },
-      count: metadata?.host?.canceled?.totalCount,
+      count: metadata?.host?.canceled?.totalCount as number | undefined,
     },
   ];
 
@@ -278,17 +292,20 @@ const HostVirtualCards = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
     views,
   });
 
-  const { error, loading, data, refetch } = useQuery(hostVirtualCardsQuery, {
-    variables: {
-      slug: hostSlug,
-      ...queryFilter.variables,
+  const { error, loading, data, refetch } = useQuery<HostedVirtualCardsQuery, HostedVirtualCardsQueryVariables>(
+    hostVirtualCardsQuery,
+    {
+      variables: {
+        slug: hostSlug,
+        ...queryFilter.variables,
+      } as HostedVirtualCardsQueryVariables, // the schema has defaults for the pagination
     },
-  });
+  );
 
   const [displayAssignCardModal, setAssignCardModalDisplay] = React.useState(false);
   const [displayCreateVirtualCardModal, setCreateVirtualCardModalDisplay] = React.useState(false);
 
-  const handleAssignCardSuccess = message => {
+  const handleAssignCardSuccess = (message?: React.ReactNode) => {
     toast({
       variant: 'success',
       message: message || (
@@ -299,7 +316,7 @@ const HostVirtualCards = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
     refetch();
   };
 
-  const handleCreateVirtualCardSuccess = message => {
+  const handleCreateVirtualCardSuccess = (message?: React.ReactNode) => {
     toast({
       variant: 'success',
       message: message || <FormattedMessage defaultMessage="Virtual card successfully created" id="5O/mlD" />,
@@ -349,7 +366,7 @@ const HostVirtualCards = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
 
       {error ? (
         <MessageBoxGraphqlError error={error} my={4} />
-      ) : !loading && !data?.host.hostedVirtualCards.nodes?.length ? (
+      ) : !loading && !data?.host!.hostedVirtualCards.nodes?.length ? (
         <EmptyResults
           hasFilters={queryFilter.hasFilters}
           entityType="VIRTUAL_CARDS"
@@ -361,8 +378,9 @@ const HostVirtualCards = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
             canEditVirtualCard
             canDeleteVirtualCard
             onDeleteRefetchQuery="HostedVirtualCards"
-            virtualCards={data?.host.hostedVirtualCards.nodes}
-            host={data?.host}
+            // The table and the modals only read the fields selected by the query
+            virtualCards={data?.host!.hostedVirtualCards.nodes as VirtualCard[]}
+            host={data?.host as Host}
             loading={loading}
           />
           <Pagination queryFilter={queryFilter} total={data?.host?.hostedVirtualCards.totalCount} />
@@ -371,7 +389,7 @@ const HostVirtualCards = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
 
       {displayAssignCardModal && (
         <AssignVirtualCardModal
-          host={data.host}
+          host={data!.host! as Host}
           onSuccess={handleAssignCardSuccess}
           onClose={() => {
             setAssignCardModalDisplay(false);
@@ -381,7 +399,7 @@ const HostVirtualCards = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
 
       {displayCreateVirtualCardModal && (
         <EditVirtualCardModal
-          host={data.host}
+          host={data!.host! as Host}
           onSuccess={handleCreateVirtualCardSuccess}
           onClose={() => {
             setCreateVirtualCardModalDisplay(false);

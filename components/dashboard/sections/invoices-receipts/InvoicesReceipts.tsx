@@ -2,7 +2,7 @@ import React from 'react';
 import { useMutation } from '@apollo/client';
 import { Plus } from '@styled-icons/boxicons-regular/Plus';
 import { Trash } from '@styled-icons/boxicons-regular/Trash';
-import { get } from 'lodash';
+import { get } from 'lodash-es';
 import { Eye } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -67,7 +67,7 @@ const InvoicesReceipts = ({
       alternativeReceipt.values.embeddedImage;
 
   // For Bill To
-  const getInExpenseTemplate = (account, field: string) =>
+  const getInExpenseTemplate = (account: Pick<Account, 'settings'>, field: string) =>
     get(account, `settings.invoice.expenseTemplates.default.${field}`);
   const [billTo, setBillTo] = React.useState<string | undefined>(getInExpenseTemplate(account, 'billTo'));
   const billToIsSaved = getInExpenseTemplate(account, 'billTo') === billTo;

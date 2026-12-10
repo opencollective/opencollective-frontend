@@ -3,6 +3,7 @@ import { gql } from '@apollo/client';
 export const updateFieldsFragment = gql`
   fragment UpdateFields on Update {
     id
+    publicId
     title
     slug
     isPrivate
@@ -58,22 +59,8 @@ export const updatesDashboardQuery = gql`
         nodes {
           id
           ...UpdateFields
-          comments(limit: 10) {
+          comments(limit: 0) {
             totalCount
-            nodes {
-              id
-              createdAt
-              fromAccount {
-                id
-                slug
-                name
-                imageUrl
-                type
-              }
-              reactions
-              userReactions
-              html
-            }
           }
         }
       }
@@ -97,34 +84,21 @@ export const updatesDashboardMetadataQuery = gql`
 `;
 
 export const updatesViewQuery = gql`
-  query UpdateView($id: String!, $commentOffset: Int) {
+  query UpdateView($id: String!) {
     update(id: $id) {
       id
+      publicId
       html
       ...UpdateFields
-      comments(limit: 20, offset: $commentOffset) {
+      comments(limit: 0) {
         totalCount
-        nodes {
-          id
-          createdAt
-          fromAccount {
-            id
-            slug
-            name
-            imageUrl
-            type
-          }
-          reactions
-          userReactions
-          html
-        }
       }
     }
   }
   ${updateFieldsFragment}
 `;
 
-export const getRefetchQueries = account => [
+export const getRefetchQueries = (account: { slug: string }) => [
   {
     query: updatesDashboardQuery,
     variables: {

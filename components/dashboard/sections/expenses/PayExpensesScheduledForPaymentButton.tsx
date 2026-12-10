@@ -1,22 +1,23 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
-import { create, Mode } from '@transferwise/approve-api-action-helpers';
-import { FormattedMessage, useIntl } from 'react-intl';
+import { FormattedMessage } from 'react-intl';
 
-import { addAuthTokenToHeader } from '../../../../lib/api';
 import { gql } from '../../../../lib/graphql/helpers';
-import type { Host } from '../../../../lib/graphql/types/v2/graphql';
-import { getWebsiteUrl } from '../../../../lib/utils';
+import type {
+  ExpensesScheduledForPaymentQuery,
+  ExpensesScheduledForPaymentQueryVariables,
+  Host,
+} from '../../../../lib/graphql/types/v2/graphql';
 
 import ConfirmationModal from '../../../ConfirmationModal';
-import { I18nSupportLink } from '../../../I18nFormatters';
 import Loading from '../../../Loading';
 import StyledButton from '../../../StyledButton';
-import { useToast } from '../../../ui/useToast';
+
+import { usePayWiseBatch } from './usePayWiseBatch';
 
 const scheduledExpensesQuery = gql`
   query ExpensesScheduledForPayment($hostSlug: String!) {
-    expenses(host: { slug: $hostSlug }, status: SCHEDULED_FOR_PAYMENT, payoutMethodType: BANK_ACCOUNT) {
+    expenses(host: { slug: $hostSlug }, status: SCHEDULED_FOR_PAYMENT, payoutMethodType: BANK_ACCOUNT, limit: 100) {
       totalCount
       nodes {
         id
@@ -27,59 +28,30 @@ const scheduledExpensesQuery = gql`
 
 type PayExpensesScheduledForPaymentButtonProps = {
   className?: string;
-  host: Pick<Host, 'id' | 'transferwise' | 'slug'>;
+  host: Pick<Host, 'id' | 'slug'>;
   onSubmit?: () => void;
 };
 
 export default function PayExpensesScheduledForPaymentButton(props: PayExpensesScheduledForPaymentButtonProps) {
-  const { toast } = useToast();
-  const intl = useIntl();
+  const payWiseBatch = usePayWiseBatch();
   const [showConfirmationModal, setConfirmationModalDisplay] = React.useState(false);
 
-  const scheduledExpenses = useQuery(scheduledExpensesQuery, {
-    variables: {
-      hostSlug: props.host.slug,
+  const scheduledExpenses = useQuery<ExpensesScheduledForPaymentQuery, ExpensesScheduledForPaymentQueryVariables>(
+    scheduledExpensesQuery,
+    {
+      variables: {
+        hostSlug: props.host.slug,
+      },
+      skip: !showConfirmationModal,
     },
-    skip: !showConfirmationModal,
-  });
+  );
 
-  const request = create({ mode: process.env.WISE_ENVIRONMENT === 'production' ? Mode.PRODUCTION : Mode.SANDBOX });
   const handlePayBatch = async () => {
-    const expenseIds = scheduledExpenses.data.expenses.nodes.map(e => e.id);
-    try {
-      await request(`${getWebsiteUrl()}/api/services/transferwise/pay-batch`, {
-        method: 'POST',
-        body: JSON.stringify({ expenseIds, hostId: props.host.id }),
-        headers: addAuthTokenToHeader(),
-      });
+    // Submitting is disabled until the expenses are loaded
+    const expenseIds = scheduledExpenses.data!.expenses.nodes!.map(e => e!.id);
+    if (await payWiseBatch({ expenseIds, hostId: props.host.id })) {
       setConfirmationModalDisplay(false);
-      toast({
-        variant: 'success',
-        message: (
-          <FormattedMessage
-            id="expenses.scheduled.paybatch.success"
-            defaultMessage="Expenses paid! They're now being processed by Wise."
-          />
-        ),
-      });
       props.onSubmit?.();
-    } catch (e) {
-      const message = e?.response
-        ? await e.response.text()
-        : intl.formatMessage(
-            {
-              defaultMessage:
-                'There was an error trying to process this batch, please <SupportLink>contact support</SupportLink>',
-              id: 'MEB9ET',
-            },
-            { SupportLink: I18nSupportLink },
-          );
-
-      toast({
-        variant: 'error',
-        title: intl.formatMessage({ defaultMessage: 'Batch payment failed', id: 'HYFu3j' }),
-        message,
-      });
     }
   };
   return (
@@ -116,6 +88,7 @@ export default function PayExpensesScheduledForPaymentButton(props: PayExpensesS
             />
           }
           continueHandler={handlePayBatch}
+          overlayClassName="z-1000"
         />
       )}
     </React.Fragment>

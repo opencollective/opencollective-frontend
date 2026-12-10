@@ -1,14 +1,18 @@
-import React, { useMemo } from 'react';
-import { useQuery } from '@apollo/client';
-import { omitBy } from 'lodash';
+import React, { useCallback, useMemo } from 'react';
+import { useApolloClient, useQuery } from '@apollo/client';
+import { omit, omitBy } from 'lodash-es';
 import { useRouter } from 'next/router';
+import type { ParsedUrlQueryInput } from 'querystring';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables, Views } from '../../../../lib/filters/filter-types';
 import {
   type AccountHoverCardFieldsFragment,
+  type HostDashboardExpensesQuery,
   type HostDashboardExpensesQueryVariables,
+  type HostDashboardMetadataQuery,
+  type HostDashboardMetadataQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatusFilter, LastCommentBy, PayoutMethodType } from '../../../../lib/graphql/types/v2/graphql';
 import {
@@ -22,14 +26,15 @@ import {
 } from '../../../../lib/hooks/useKeyboardKey';
 import { useLazyGraphQLPaginatedResults } from '../../../../lib/hooks/useLazyGraphQLPaginatedResults';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
+import { FEATURES, isFeatureEnabled } from '@/lib/allowed-features';
 
 import ExpensesList from '../../../expenses/ExpensesList';
-import LoadingPlaceholder from '../../../LoadingPlaceholder';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import StyledButton from '../../../StyledButton';
 import { DashboardContext } from '../../DashboardContext';
 import DashboardHeader from '../../DashboardHeader';
 import { EmptyResults } from '../../EmptyResults';
+import { expenseKYCStatusFilter } from '../../filters/ExpenseKYCStatusFilter';
 import { expenseTagFilter } from '../../filters/ExpenseTagsFilter';
 import { Filterbar } from '../../filters/Filterbar';
 import { HostContextFilter, hostContextFilter } from '../../filters/HostContextFilter';
@@ -38,7 +43,10 @@ import { Pagination } from '../../filters/Pagination';
 import type { DashboardSectionProps } from '../../types';
 import { DefinitionTooltip } from '../reports/DefinitionTooltip';
 
-import ExpensePipelineOverview from './ExpensePipelineOverview';
+import ExpensePipelineOverview, {
+  refetchExpensePipelineOverview,
+  shouldRefetchExpensePipeline,
+} from './ExpensePipelineOverview';
 import type { FilterMeta as CommonFilterMeta } from './filters';
 import {
   ExpenseAccountingCategoryKinds,
@@ -52,6 +60,7 @@ import ScheduledExpensesBanner from './ScheduledExpensesBanner';
 const filterSchema = commonSchema.extend({
   account: z.string().optional(),
   hostContext: hostContextFilter.schema,
+  kycStatus: expenseKYCStatusFilter.schema,
 });
 
 type FilterValues = z.infer<typeof filterSchema>;
@@ -63,35 +72,41 @@ type FilterMeta = CommonFilterMeta & {
   includeUncategorized?: boolean;
 };
 
-const toVariables: FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta> = {
+const toVariables: Partial<FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta>> = {
   ...commonToVariables,
   limit: (value, key) => ({ [key]: value * 2 }), // Times two for the lazy pagination
   account: hostedAccountFilter.toVariables,
+  kycStatus: expenseKYCStatusFilter.toVariables,
 };
 
 const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
   ...commonFilters,
   account: hostedAccountFilter.filter,
   tag: expenseTagFilter.filter,
+  kycStatus: expenseKYCStatusFilter.filter,
 };
 
 /**
- * Remove the expense from the query cache if we're filtering by status and the expense status has changed.
+ * Refetch the list after a process action. We deliberately don't patch the Apollo cache manually:
+ * the status filter can contain meta statuses (e.g. READY_TO_PAY, ON_HOLD) that can't be reliably
+ * evaluated client-side against the expense's new status.
  */
-const onExpenseUpdate = ({ updatedExpense, cache, variables, refetchMetaData }) => {
+const onExpenseUpdate = ({
+  refetchMetaData,
+  refetchPipeline,
+  refetchList,
+  action,
+}: {
+  refetchMetaData: () => void;
+  refetchPipeline?: () => void;
+  refetchList?: () => void;
+  action?: string;
+}) => {
   refetchMetaData(); // Refetch the metadata to update the view counts
-  if (variables.status && updatedExpense.status !== variables.status) {
-    cache.updateQuery({ query: hostDashboardExpensesQuery, variables }, data => {
-      return {
-        ...data,
-        expenses: {
-          ...data.expenses,
-          totalCount: data.expenses.totalCount - 1,
-          nodes: data.expenses.nodes?.filter(expense => updatedExpense.id !== expense.id),
-        },
-      };
-    });
+  if (shouldRefetchExpensePipeline(action)) {
+    refetchPipeline?.();
   }
+  refetchList?.();
 };
 
 const ROUTE_PARAMS = ['slug', 'section'];
@@ -99,6 +114,7 @@ const ROUTE_PARAMS = ['slug', 'section'];
 const PayDisbursements = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
   const router = useRouter();
   const intl = useIntl();
+  const client = useApolloClient();
   const query = router.query;
   const { account } = React.useContext(DashboardContext);
 
@@ -175,11 +191,17 @@ const PayDisbursements = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
     [intl],
   );
 
+  const hasKycFeature = isFeatureEnabled(account, FEATURES.KYC);
+
+  const effectiveFilters = useMemo(() => {
+    return hasKycFeature ? filters : omit(filters, 'kycStatus');
+  }, [hasKycFeature]);
+
   const queryFilter = useQueryFilter({
     schema: filterSchema,
     toVariables,
     defaultFilterValues: views[1].filter,
-    filters,
+    filters: effectiveFilters,
     meta: {
       currency: account.currency,
       hostSlug: hostSlug,
@@ -190,22 +212,24 @@ const PayDisbursements = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
     skipFiltersOnReset: ['hostContext'],
   });
 
-  const {
-    data: metaData,
-    error: errorMetaData,
-    refetch: refetchMetaData,
-  } = useQuery(hostDashboardMetadataQuery, {
+  const { data: metaData, refetch: refetchMetaData } = useQuery<
+    HostDashboardMetadataQuery,
+    HostDashboardMetadataQueryVariables
+  >(hostDashboardMetadataQuery, {
     variables: {
       hostSlug,
       hostContext: queryFilter.values.hostContext,
     },
+    fetchPolicy: 'cache-and-network',
   });
 
   const viewsWithCount: Views<FilterValues> = useMemo(
     () =>
       views.map(view => ({
         ...view,
-        count: metaData?.[view.id]?.totalCount,
+        // The view ids are aliases of the metadata query (there's no `all` one), and the API never returns a null count
+        count: metaData?.[view.id as Exclude<keyof HostDashboardMetadataQuery, '__typename'>]?.totalCount as
+          number | undefined,
       })),
     [views, metaData],
   );
@@ -214,16 +238,33 @@ const PayDisbursements = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
     hostSlug,
     ...queryFilter.variables,
     fetchGrantHistory: false,
-  };
+  } as HostDashboardExpensesQueryVariables; // The filters schema has defaults for `limit` and `offset`
 
-  const expenses = useQuery(hostDashboardExpensesQuery, {
-    variables,
-  });
+  const expenses = useQuery<HostDashboardExpensesQuery, HostDashboardExpensesQueryVariables>(
+    hostDashboardExpensesQuery,
+    {
+      variables,
+      // Revalidate on mount so newly submitted expenses appear without a manual refresh
+      fetchPolicy: 'cache-and-network',
+    },
+  );
 
-  const paginatedExpenses = useLazyGraphQLPaginatedResults(expenses, 'expenses');
+  const paginatedExpenses = useLazyGraphQLPaginatedResults<
+    NonNullable<NonNullable<HostDashboardExpensesQuery['expenses']['nodes']>[number]>
+  >(expenses, 'expenses');
   const { data, error, loading } = expenses;
 
-  const getQueryParams = newParams => {
+  const refetchPipeline = useCallback(() => {
+    refetchExpensePipelineOverview(client, { slug: hostSlug, currency: account?.currency });
+  }, [client, hostSlug, account?.currency]);
+
+  const refetchAfterExpenseChange = useCallback(() => {
+    void expenses.refetch();
+    void refetchMetaData();
+    refetchPipeline();
+  }, [expenses, refetchMetaData, refetchPipeline]);
+
+  const getQueryParams = (newParams: ParsedUrlQueryInput) => {
     return omitBy({ ...query, ...newParams }, (value, key) => !value || ROUTE_PARAMS.includes(key));
   };
 
@@ -262,19 +303,13 @@ const PayDisbursements = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
           />
         }
       />
-      {!metaData?.host ? (
-        <LoadingPlaceholder height={150} />
-      ) : errorMetaData ? (
-        <MessageBoxGraphqlError error={errorMetaData} />
-      ) : (
-        <ExpensePipelineOverview className="pt-4" host={metaData.host} />
-      )}
+      <ExpensePipelineOverview
+        host={{ id: account.id, slug: hostSlug, currency: account.currency }}
+        onBatchPaySuccess={refetchAfterExpenseChange}
+      />
       <ScheduledExpensesBanner
         hostSlug={hostSlug}
-        onSubmit={() => {
-          expenses.refetch();
-          refetchMetaData();
-        }}
+        onSubmit={refetchAfterExpenseChange}
         secondButton={
           !(
             queryFilter.values.status?.includes(ExpenseStatusFilter.SCHEDULED_FOR_PAYMENT) &&
@@ -300,7 +335,7 @@ const PayDisbursements = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
 
       {error ? (
         <MessageBoxGraphqlError error={error} />
-      ) : !loading && !data.expenses?.nodes.length ? (
+      ) : !loading && !data!.expenses?.nodes!.length ? (
         <EmptyResults
           entityType="EXPENSES"
           onResetFilters={() => queryFilter.resetFilters({})}
@@ -309,13 +344,18 @@ const PayDisbursements = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
       ) : (
         <React.Fragment>
           <ExpensesList
-            isLoading={loading}
+            isLoading={loading && !data}
             host={data?.host}
             nbPlaceholders={paginatedExpenses.limit}
             expenses={paginatedExpenses.nodes}
             view="admin"
-            onProcess={(expense, cache) => {
-              onExpenseUpdate({ updatedExpense: expense, cache, variables, refetchMetaData });
+            onProcess={action => {
+              onExpenseUpdate({
+                refetchMetaData,
+                refetchPipeline,
+                refetchList: () => void expenses.refetch(),
+                action,
+              });
             }}
             useDrawer
             openExpenseLegacyId={Number(router.query.openExpenseId)}

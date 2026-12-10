@@ -1,0 +1,191 @@
+import { Experiment, isExperimentEnabled } from './experiments';
+
+describe('experiments', () => {
+  const originalOcEnv = process.env.OC_ENV;
+  const randomSpy = jest.spyOn(Math, 'random');
+
+  // The rollout percentage is read through getEnvVar, which in the browser resolves from
+  // window.__NEXT_DATA__.env. Simulate that path so the tests cover what production executes.
+  const setNewFlowRolloutPercentage = (value: string) => {
+    (window as any).__NEXT_DATA__.env.NEW_PLATFORM_TIP_FLOW_ROLLOUT_PERCENTAGE = value;
+  };
+
+  beforeEach(() => {
+    process.env.OC_ENV = 'development';
+    (process as any).browser = true;
+    // Seeded with the env.js defaults, which always populate __NEXT_DATA__.env in the running app
+    (window as any).__NEXT_DATA__ = {
+      env: { NEW_PLATFORM_TIP_FLOW_ROLLOUT_PERCENTAGE: '50' },
+    };
+    window.history.replaceState({}, '', '/');
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    randomSpy.mockReset();
+  });
+
+  afterAll(() => {
+    process.env.OC_ENV = originalOcEnv;
+    delete (process as any).browser;
+    delete (window as any).__NEXT_DATA__;
+    randomSpy.mockRestore();
+  });
+
+  it('keeps the new platform tip flow disabled by default in e2e', () => {
+    process.env.OC_ENV = 'e2e';
+    randomSpy.mockReturnValue(0);
+
+    expect(
+      isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, {
+        collective: { host: { slug: 'opensource', legacyId: 11004 } },
+      }),
+    ).toBe(false);
+  });
+
+  it('runs the Open Source Collective host through the same draw as every other host', () => {
+    setNewFlowRolloutPercentage('50');
+    randomSpy.mockReturnValueOnce(0.99).mockReturnValueOnce(0.1);
+
+    expect(
+      isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, {
+        collective: { slug: 'webpack', host: { slug: 'opensource', legacyId: 11004 } },
+      }),
+    ).toBe(false);
+    expect(
+      isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, {
+        collective: { slug: 'curl', host: { slug: 'opensource', legacyId: 11004 } },
+      }),
+    ).toBe(true);
+  });
+
+  it('keeps the old platform tip flow when the percentage is missing or unparseable', () => {
+    randomSpy.mockReturnValue(0);
+
+    delete (window as any).__NEXT_DATA__.env.NEW_PLATFORM_TIP_FLOW_ROLLOUT_PERCENTAGE;
+    expect(
+      isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, {
+        collective: { slug: 'babel', host: { slug: 'other-host' } },
+      }),
+    ).toBe(false);
+
+    setNewFlowRolloutPercentage('fifty');
+    expect(
+      isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, {
+        collective: { slug: 'eslint', host: { slug: 'other-host' } },
+      }),
+    ).toBe(false);
+  });
+
+  it('uses the configured rollout percentage', () => {
+    setNewFlowRolloutPercentage('25');
+    randomSpy.mockReturnValueOnce(0.24).mockReturnValueOnce(0.25);
+
+    // Different collectives so each call gets its own draw
+    expect(
+      isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, {
+        collective: { slug: 'babel', host: { slug: 'other-host' } },
+      }),
+    ).toBe(true);
+    expect(
+      isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, {
+        collective: { slug: 'eslint', host: { slug: 'other-host' } },
+      }),
+    ).toBe(false);
+  });
+
+  it('keeps the new platform tip flow draw sticky per collective across page loads', () => {
+    const context = { collective: { slug: 'babel', host: { slug: 'other-host' } } };
+
+    // First load draws the new UI arm and persists it
+    randomSpy.mockReturnValueOnce(0.1);
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, context)).toBe(true);
+
+    // Subsequent loads reuse the stored draw instead of re-rolling
+    randomSpy.mockReturnValueOnce(0.99);
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, context)).toBe(true);
+    expect(randomSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-rolls stored new platform tip flow draws when the rollout percentage changes', () => {
+    const context = { collective: { slug: 'babel', host: { slug: 'other-host' } } };
+
+    setNewFlowRolloutPercentage('50');
+    randomSpy.mockReturnValueOnce(0.1);
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, context)).toBe(true);
+
+    // Percentage changed: the stored draw is stale, a new one is made under the new split
+    setNewFlowRolloutPercentage('0');
+    randomSpy.mockReturnValueOnce(0.1);
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, context)).toBe(false);
+
+    // And the new draw is sticky in turn
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, context)).toBe(false);
+    expect(randomSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(['100%', '1e3', ' 50', '7.5', ''])(
+    'keeps the old platform tip flow when the percentage is not a plain integer (%j)',
+    value => {
+      setNewFlowRolloutPercentage(value);
+      randomSpy.mockReturnValue(0.99);
+
+      expect(
+        isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, {
+          collective: { slug: 'babel', host: { slug: 'other-host' } },
+        }),
+      ).toBe(false);
+    },
+  );
+
+  it('lets the URL override force the new platform tip flow', () => {
+    process.env.OC_ENV = 'e2e';
+    window.history.replaceState({}, '', `/?${Experiment.NEW_PLATFORM_TIP_FLOW}=true`);
+
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW)).toBe(true);
+  });
+
+  it('draws the new platform tip flow independently for different collectives', () => {
+    const babel = { collective: { slug: 'babel', host: { slug: 'other-host' } } };
+    const eslint = { collective: { slug: 'eslint', host: { slug: 'other-host' } } };
+
+    randomSpy.mockReturnValueOnce(0.1).mockReturnValueOnce(0.99);
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, babel)).toBe(true);
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, eslint)).toBe(false);
+
+    // Each collective keeps its own arm
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, babel)).toBe(true);
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, eslint)).toBe(false);
+  });
+
+  it('falls back to a per-load draw when the context has no collective slug', () => {
+    const context = { collective: { host: { slug: 'other-host' } } };
+
+    randomSpy.mockReturnValueOnce(0.1).mockReturnValueOnce(0.99);
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, context)).toBe(true);
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, context)).toBe(false);
+  });
+
+  it('survives corrupted stored draws', () => {
+    window.localStorage.setItem('newPlatformTipFlowDraws', '{not json');
+    const context = { collective: { slug: 'babel', host: { slug: 'other-host' } } };
+
+    randomSpy.mockReturnValueOnce(0.1);
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, context)).toBe(true);
+
+    // The corrupted blob was replaced by a valid one holding the new draw
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, context)).toBe(true);
+    expect(randomSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['true', '42', '"foo"', '[]'])('survives stored draws holding valid but wrongly shaped JSON (%s)', stored => {
+    window.localStorage.setItem('newPlatformTipFlowDraws', stored);
+    const context = { collective: { slug: 'babel', host: { slug: 'other-host' } } };
+
+    // Neither throws nor loses stickiness: the bad value is replaced by a fresh draw map
+    randomSpy.mockReturnValueOnce(0.1);
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, context)).toBe(true);
+    expect(isExperimentEnabled(Experiment.NEW_PLATFORM_TIP_FLOW, undefined, context)).toBe(true);
+    expect(randomSpy).toHaveBeenCalledTimes(1);
+  });
+});

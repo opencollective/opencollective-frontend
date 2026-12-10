@@ -1,5 +1,5 @@
-import { get } from 'lodash';
-import styled, { css } from 'styled-components';
+import { get } from 'lodash-es';
+import { css, styled } from 'styled-components';
 
 import type { StyledInputProps } from './StyledInput';
 import StyledInput from './StyledInput';

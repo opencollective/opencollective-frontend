@@ -1,65 +1,88 @@
 import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
-import { compact, pick } from 'lodash';
-import { ArrowLeft, BookKey, Dot, Mail } from 'lucide-react';
+import { compact, get, pick } from 'lodash-es';
+import { Archive, ArrowLeft, Flag, MailQuestionMark, Pencil } from 'lucide-react';
+import { useRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import { FEATURES, isFeatureEnabled } from '@/lib/allowed-features';
+import { FEATURES, isFeatureEnabled, requiresUpgrade } from '@/lib/allowed-features';
 import { CollectiveType } from '@/lib/constants/collectives';
 import { i18nGraphqlException } from '@/lib/errors';
 import { gql } from '@/lib/graphql/helpers';
-import type {
-  AccountReferenceInput,
-  CommunityAccountDetailQuery,
-  VendorFieldsFragment,
+import {
+  type AccountReferenceInput,
+  AccountType,
+  type CommunityAccountDetailQuery,
+  type CommunityAccountDetailQueryVariables,
+  type ConvertOrganizationToVendorMutation,
+  type ConvertOrganizationToVendorMutationVariables,
+  LegalDocumentType,
+  type SetVendorArchiveMutation,
+  type SetVendorArchiveMutationVariables,
+  type VendorFieldsFragment,
 } from '@/lib/graphql/types/v2/graphql';
-import { AccountType, CommunityRelationType, LegalDocumentType } from '@/lib/graphql/types/v2/graphql';
-import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import formatCollectiveType from '@/lib/i18n/collective-type';
-import { formatCommunityRelation } from '@/lib/i18n/community-relation';
-import { getCountryDisplayName, getFlagEmoji } from '@/lib/i18n/countries';
-import { getDashboardRoute } from '@/lib/url-helpers';
+import { getCollectivePageRoute } from '@/lib/url-helpers';
 
 import { ContributionDrawer } from '@/components/contributions/ContributionDrawer';
-import HeroSocialLinks from '@/components/crowdfunding-redesign/SocialLinks';
 import ExpenseDrawer from '@/components/expenses/ExpenseDrawer';
+import { FiscalHostNoteModal } from '@/components/FiscalHostNoteModal';
 import { KYCTabPeopleDashboard } from '@/components/kyc/dashboard/KYCTabPeopleDashboard';
-import LocationAddress from '@/components/LocationAddress';
-import StackedAvatars from '@/components/StackedAvatars';
+import { useModal } from '@/components/ModalContext';
 import StyledModal from '@/components/StyledModal';
-import { DataTable } from '@/components/table/DataTable';
 import Tabs from '@/components/Tabs';
 import { Badge } from '@/components/ui/Badge';
-import { InfoList, InfoListItem } from '@/components/ui/InfoList';
-import { VendorContactTag } from '@/components/vendors/common';
-import { setVendorArchiveMutation, vendorFieldFragment } from '@/components/vendors/queries';
+import { setVendorArchiveMutation, vendorFieldsFragment } from '@/components/vendors/queries';
 import VendorForm from '@/components/vendors/VendorForm';
 
 import Avatar from '../../../Avatar';
 import ConfirmationModal from '../../../ConfirmationModal';
 import { CopyID } from '../../../CopyId';
-import DateTime from '../../../DateTime';
 import Link from '../../../Link';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { Button } from '../../../ui/Button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../../../ui/DropdownMenu';
 import { Skeleton } from '../../../ui/Skeleton';
 import { useToast } from '../../../ui/useToast';
 import type { DashboardContextType } from '../../DashboardContext';
 import { DashboardContext } from '../../DashboardContext';
 import DashboardHeader from '../../DashboardHeader';
+import { makeReplaceSubpath } from '../../utils';
+import { MoreActionsMenu } from '../collectives/common';
+import { useContributionActions } from '../contributions/actions';
+import { useLegalDocumentActions } from '../legal-documents/actions';
+import LegalDocumentDrawer from '../legal-documents/LegalDocumentDrawer';
+import type { TransactionsTableProps } from '../transactions/TransactionsTable';
 
-import { ActivitiesTab } from './AccountDetailActivitiesTab';
-import { ContributionsTab } from './AccountDetailContributionsTab';
-import { ExpensesTab } from './AccountDetailExpensesTab';
-import { AccountTaxFormStatus } from './AccountTaxFormStatus';
+import { About } from './tabs/About';
+import { Accounts } from './tabs/Accounts';
+import { Activities } from './tabs/Activities';
+import { Agreements } from './tabs/Agreements';
+import { ExpectedFunds } from './tabs/ExpectedFunds';
+import { ManagedDisbursements } from './tabs/ManagedDisbursements';
+import { MoneyMovements } from './tabs/MoneyMovements';
+import { Overview } from './tabs/Overview';
+import { PaymentRequests } from './tabs/PaymentRequests';
+import { Transactions } from './tabs/Transactions';
+import { Updates } from './tabs/Updates';
 import {
-  associatedTableColumns,
+  AccountDetailView,
   getCollectiveTypeIcon,
-  getMembersTableColumns,
-  RichActivityDate,
-  useAssociatedCollectiveActions,
+  HOSTED_ACCOUNT_TYPES,
+  isHostedAccountData,
+  KYCStatusBadge,
+  type MoneyMovementsView,
+  TaxFormBadge,
 } from './common';
+import { EditCollectiveSettingsModal } from './EditCollectiveSettingsModal';
 import { communityAccountDetailQuery } from './queries';
+import { RequestContributorInfoModal } from './RequestContributorInfoModal';
 
 const convertOrganizationMutation = gql`
   mutation ConvertOrganizationToVendor($organization: AccountReferenceInput!, $host: AccountReferenceInput!) {
@@ -68,52 +91,107 @@ const convertOrganizationMutation = gql`
       ...VendorFields
     }
   }
-  ${vendorFieldFragment}
+  ${vendorFieldsFragment}
 `;
 
-enum AccountDetailView {
-  OVERVIEW = 'OVERVIEW',
-  EXPENSES = 'EXPENSES',
-  CONTRIBUTIONS = 'CONTRIBUTIONS',
-  ACTIVITIES = 'ACTIVITIES',
-  KYC = 'KYC',
-}
+/** Old tab subpath of the Money Movements tab, kept working for existing links. */
+const LEGACY_MONEY_MOVEMENTS_SUBPATH = 'payment-intents';
 
-type ContributionDrawerProps = {
+type AccountDetailsProps = {
   onClose: () => void;
   account?: AccountReferenceInput;
   host?: DashboardContextType['account'];
   expectedAccountType?: AccountType;
 };
 
-export function ContributorDetails(props: ContributionDrawerProps) {
+export function AccountDetails(props: AccountDetailsProps) {
   const { account: dashboardAccount } = React.useContext(DashboardContext);
   const intl = useIntl();
-  const { toast } = useToast();
-  const [selectedTab, setSelectedTab] = React.useState<AccountDetailView>(AccountDetailView.OVERVIEW);
-  const [openExpenseId, setOpenExpenseId] = React.useState(null);
-  const [openContributionId, setOpenContributionId] = React.useState(null);
-  const [editVendor, setEditVendor] = React.useState<VendorFieldsFragment>(null);
-  const [displayConvertToVendor, setDisplayConvertToVendor] = React.useState(false);
+  const router = useRouter();
+  const rawTab = router.query?.subpath?.[1] as string | undefined;
+  // Legacy URL compat: the Money Movements tab used to live under `payment-intents`.
+  const selectedTab =
+    rawTab === LEGACY_MONEY_MOVEMENTS_SUBPATH
+      ? AccountDetailView.MONEY_MOVEMENTS
+      : rawTab || AccountDetailView.OVERVIEW;
 
-  const { LoggedInUser } = useLoggedInUser();
-
-  const query = useQuery<CommunityAccountDetailQuery>(communityAccountDetailQuery, {
-    variables: {
-      accountId: props.account.id,
-      hostSlug: dashboardAccount.slug,
-      isIndividual: props.expectedAccountType === AccountType.INDIVIDUAL,
+  const setSelectedTab = React.useCallback(
+    (tab: AccountDetailView) => {
+      if (selectedTab !== tab) {
+        const pushSubpath = makeReplaceSubpath(router);
+        // Every caller passes `account`
+        pushSubpath(`${props.account!.id}/${tab}`);
+      }
     },
-    // Since tabs data is loaded on demand, we don't want to refetch when switching tabs
-    nextFetchPolicy: 'standby',
-  });
-  const isLoading = query.loading || !query.data;
+    [router, props.account!.id, selectedTab],
+  );
+
+  const { toast } = useToast();
+  const { showModal } = useModal();
+  const [openExpenseId, setOpenExpenseId] = React.useState<number | null>(null);
+  const [openContributionId, setOpenContributionId] = React.useState<number | null>(null);
+  const [editVendor, setEditVendor] = React.useState<VendorFieldsFragment | null>(null);
+  const [displayConvertToVendor, setDisplayConvertToVendor] = React.useState(false);
+  const [openLegalDocument, setOpenLegalDocument] = React.useState(false);
+  const [displayArchiveConfirmation, setDisplayArchiveConfirmation] = React.useState(false);
+  // Shared by the Overview tab's Details pencil and the header More Actions item.
+  const [isEditSettingsOpen, setEditSettingsOpen] = React.useState(false);
+  // Seeds the hosted Money Movements tab from overview links (e.g. "total received" -> Contributions).
+  const [moneyMovementsView, setMoneyMovementsView] = React.useState<MoneyMovementsView | undefined>(undefined);
+
+  const query = useQuery<CommunityAccountDetailQuery, CommunityAccountDetailQueryVariables>(
+    communityAccountDetailQuery,
+    {
+      variables: {
+        // Callers reference the account by `id`
+        accountId: props.account!.id!,
+        hostSlug: dashboardAccount.slug,
+        includeFiscalHostNote: true,
+      },
+      fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
+    },
+  );
+
   const account = query.data?.account;
-  const [archiveVendor] = useMutation(setVendorArchiveMutation);
-  const [convertOrganizationToVendor] = useMutation(convertOrganizationMutation);
+  const host = query.data?.host;
+  // An `undefined` type is not in the list
+  const isHostedAccount = HOSTED_ACCOUNT_TYPES.includes(account?.type as AccountType);
+  const canFlagAccount = Boolean(
+    account &&
+    [
+      AccountType.INDIVIDUAL,
+      AccountType.ORGANIZATION,
+      AccountType.VENDOR,
+      AccountType.COLLECTIVE,
+      AccountType.FUND,
+      AccountType.PROJECT,
+      AccountType.EVENT,
+    ].includes(account.type),
+  );
+  const canRequestContributorInfo = Boolean(
+    account && [AccountType.INDIVIDUAL, AccountType.ORGANIZATION].includes(account.type),
+  );
+  const isLoading = query.loading || !query.data;
+  const refetch = () => query.refetch();
+  const taxForms = host?.hostedLegalDocuments;
+
+  const [archiveVendor] = useMutation<SetVendorArchiveMutation, SetVendorArchiveMutationVariables>(
+    setVendorArchiveMutation,
+  );
+  const [convertOrganizationToVendor] = useMutation<
+    ConvertOrganizationToVendorMutation,
+    ConvertOrganizationToVendorMutationVariables
+  >(convertOrganizationMutation);
+  const isUpgradeRequired = requiresUpgrade(dashboardAccount, FEATURES.TAX_FORMS);
+  const getLegalDocumentActions = useLegalDocumentActions(host, query.refetch, isUpgradeRequired);
+  const getContributionActions = useContributionActions({
+    accountSlug: account?.slug ?? '',
+    hostSlug: dashboardAccount.slug,
+    refetchList: query.refetch,
+  });
 
   const handleSetArchive = React.useCallback(
-    async vendor => {
+    async (vendor: VendorFieldsFragment) => {
       await archiveVendor({
         variables: { vendor: pick(vendor, ['id']), archive: !vendor.isArchived },
         refetchQueries: ['CommunityAccountDetail', 'DashboardVendors'],
@@ -126,13 +204,14 @@ export function ContributorDetails(props: ContributionDrawerProps) {
   const handleConvertOrganizationToVendor = React.useCallback(async () => {
     try {
       const result = await convertOrganizationToVendor({
-        variables: { organization: { id: account.id }, host: { id: dashboardAccount.id } },
+        // Only offered once the organization is loaded
+        variables: { organization: { id: account!.id }, host: { id: dashboardAccount.id } },
       });
       toast({
         variant: 'success',
         message: <FormattedMessage defaultMessage="Organization converted to vendor" id="HwKF7/" />,
       });
-      setEditVendor(result.data.convertOrganizationToVendor);
+      setEditVendor(result.data!.convertOrganizationToVendor as VendorFieldsFragment);
       setDisplayConvertToVendor(false);
       await query.refetch();
     } catch (e) {
@@ -140,56 +219,238 @@ export function ContributorDetails(props: ContributionDrawerProps) {
     }
   }, [convertOrganizationToVendor, account, dashboardAccount, toast, intl, query]);
 
-  const kycStatus = query.data?.account && 'kycStatus' in query.data.account ? query.data.account.kycStatus : {};
-  const tabs = React.useMemo(
-    () => [
-      {
-        id: AccountDetailView.OVERVIEW,
-        label: <FormattedMessage defaultMessage="Overview" id="AdminPanel.Menu.Overview" />,
-      },
-      {
-        id: AccountDetailView.EXPENSES,
-        label: <FormattedMessage defaultMessage="Expenses" id="Expenses" />,
-        count: query.data?.account?.communityStats?.transactionSummary[0]?.expenseCountAcc || 0,
-      },
-      {
-        id: AccountDetailView.CONTRIBUTIONS,
-        label: <FormattedMessage defaultMessage="Contributions" id="Contributions" />,
-        count: query.data?.account?.communityStats?.transactionSummary[0]?.contributionCountAcc || 0,
-      },
-      {
-        id: AccountDetailView.ACTIVITIES,
-        label: <FormattedMessage defaultMessage="Activities" id="Activities" />,
-      },
-      ...(query.data?.account?.type === CollectiveType.INDIVIDUAL && isFeatureEnabled(dashboardAccount, FEATURES.KYC)
-        ? [
-            {
-              id: AccountDetailView.KYC,
-              label: 'KYC',
-              count: Object.values(kycStatus || {}).filter(kyc => !!kyc?.['status']).length,
-            },
-          ]
-        : []),
-    ],
-    [query.data, query.data?.account?.type, LoggedInUser, kycStatus],
+  const handleTransactionTableRowClick = React.useCallback<NonNullable<TransactionsTableProps['onClickRow']>>(
+    row => {
+      if ('expense' in row.original && row.original?.expense) {
+        setOpenExpenseId(row.original.expense.legacyId);
+        return true;
+      } else if ('order' in row.original && row.original?.order) {
+        setOpenContributionId(row.original.order.legacyId);
+        return true;
+      }
+      return false;
+    },
+    [setOpenContributionId, setOpenExpenseId],
   );
 
   const handleTabChange = React.useCallback(
-    (tab: AccountDetailView) => {
+    (tab: AccountDetailView, view?: MoneyMovementsView) => {
+      setMoneyMovementsView(view);
       setSelectedTab(tab);
     },
     [setSelectedTab],
   );
 
-  const getActions = useAssociatedCollectiveActions({ accountSlug: account?.slug });
-  const relations = compact(account?.communityStats?.relations).filter(
-    (relation, _, relations) => !(relation === 'EXPENSE_SUBMITTER' && relations.includes(CommunityRelationType.PAYEE)),
+  // The tab bar adapts to the flow; values come straight from the single detail query.
+  const tabs = React.useMemo(() => {
+    if (isHostedAccount) {
+      return [
+        {
+          id: AccountDetailView.OVERVIEW,
+          label: <FormattedMessage defaultMessage="Overview" id="AdminPanel.Menu.Overview" />,
+        },
+        {
+          id: AccountDetailView.ACCOUNTS,
+          label: <FormattedMessage defaultMessage="Accounts" id="FvanT6" />,
+          // +1 for the synthetic "main account" row shown alongside children.
+          count: account ? (account.childrenAccounts?.nodes?.length || 0) + 1 : undefined,
+        },
+        {
+          id: AccountDetailView.MONEY_MOVEMENTS,
+          label: <FormattedMessage defaultMessage="Money Movements" id="MoneyMovements" />,
+        },
+        {
+          id: AccountDetailView.PAYMENT_REQUESTS,
+          label: <FormattedMessage defaultMessage="Payment Requests" id="PaymentRequests" />,
+        },
+        {
+          id: AccountDetailView.EXPECTED_FUNDS,
+          label: <FormattedMessage defaultMessage="Expected Funds" id="ExpectedFunds" />,
+        },
+        {
+          id: AccountDetailView.AGREEMENTS,
+          label: <FormattedMessage defaultMessage="Agreements" id="Agreements" />,
+          // The API always returns `totalCount`, it is only `undefined` while loading
+          count: host?.hostedAccountAgreements?.totalCount as number | undefined,
+        },
+        {
+          id: AccountDetailView.UPDATES,
+          label: <FormattedMessage defaultMessage="Updates" id="updates" />,
+          count: account?.updates?.totalCount as number | undefined,
+        },
+        {
+          id: AccountDetailView.ABOUT,
+          label: <FormattedMessage defaultMessage="About" id="collective.about.title" />,
+        },
+        {
+          id: AccountDetailView.ACTIVITIES,
+          label: <FormattedMessage defaultMessage="Activities" id="Activities" />,
+        },
+      ];
+    }
+    return compact([
+      {
+        id: AccountDetailView.OVERVIEW,
+        label: <FormattedMessage defaultMessage="Overview" id="AdminPanel.Menu.Overview" />,
+      },
+      {
+        id: AccountDetailView.TRANSACTIONS,
+        label: <FormattedMessage defaultMessage="Money Movement" id="MoneyMovement" />,
+      },
+      account?.type === CollectiveType.INDIVIDUAL && {
+        id: AccountDetailView.FINANCIAL_CONTROLS,
+        label: <FormattedMessage defaultMessage="Managed Disbursements" id="ManagedDisbursements" />,
+      },
+      {
+        id: AccountDetailView.ACTIVITIES,
+        label: <FormattedMessage defaultMessage="Activities" id="Activities" />,
+      },
+      ...(account?.type === CollectiveType.INDIVIDUAL && isFeatureEnabled(dashboardAccount, FEATURES.KYC)
+        ? [
+            {
+              id: AccountDetailView.KYC,
+              label: 'KYC',
+              count: Object.values(account && 'kycStatus' in account ? account.kycStatus : {}).filter(
+                // `Object.values` also lists `__typename`, which has no status
+                kyc => !!get(kyc, 'status'),
+              ).length,
+            },
+          ]
+        : []),
+    ]);
+  }, [account, host, isHostedAccount, dashboardAccount]);
+
+  const canBeConvertedToVendor =
+    account?.type === 'ORGANIZATION' && 'canBeVendorOf' in account ? account.canBeVendorOf : false;
+
+  const rejectedExpensesCount = account?.rejectedExpenses?.totalCount || 0;
+  const spamExpensesCount = account?.spamExpenses?.totalCount || 0;
+
+  // Canonicalize legacy Money Movements URLs.
+  React.useEffect(() => {
+    if (rawTab === LEGACY_MONEY_MOVEMENTS_SUBPATH) {
+      makeReplaceSubpath(router)(`${props.account!.id}/${AccountDetailView.MONEY_MOVEMENTS}`);
+    }
+  }, [rawTab, props.account!.id, router]);
+
+  const moreActions = isHostedAccount ? (
+    account &&
+    'host' in account &&
+    host?.id === account.host?.id && (
+      <MoreActionsMenu collective={account} onEdit={refetch} onEditSettings={() => setEditSettingsOpen(true)}>
+        <Button size="sm" variant="outline" data-cy="more-actions-btn">
+          <FormattedMessage defaultMessage="More Actions" id="A7ugfn" />
+        </Button>
+      </MoreActionsMenu>
+    )
+  ) : (
+    <React.Fragment>
+      {account?.type === CollectiveType.VENDOR && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" data-cy="more-actions-btn">
+              <FormattedMessage defaultMessage="More Actions" id="A7ugfn" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              className="cursor-pointer"
+              data-cy="actions-edit-vendor"
+              onClick={() => {
+                setEditVendor(account as unknown as VendorFieldsFragment);
+              }}
+              disabled={!host}
+            >
+              <Pencil className="mr-2" size="16" />
+              <FormattedMessage id="Edit" defaultMessage="Edit" />
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="cursor-pointer"
+              data-cy="actions-archive-vendor"
+              onClick={() => {
+                setDisplayArchiveConfirmation(true);
+              }}
+            >
+              <Archive className="mr-2" size="16" />
+              {(account as unknown as VendorFieldsFragment).isArchived ? (
+                <FormattedMessage id="collective.unarchive.confirm.btn" defaultMessage="Unarchive" />
+              ) : (
+                <FormattedMessage id="collective.archive.confirm.btn" defaultMessage="Archive" />
+              )}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {canBeConvertedToVendor && (
+        <Button
+          size="sm"
+          onClick={() => {
+            setDisplayConvertToVendor(true);
+          }}
+        >
+          <FormattedMessage defaultMessage="Convert to Vendor" id="ConvertToVendor" />
+        </Button>
+      )}
+    </React.Fragment>
   );
 
-  const legalName = account?.legalName !== account?.name && account?.legalName;
-  const taxForms = query.data?.host?.hostedLegalDocuments;
-  const vendorInfo = account?.type === 'VENDOR' ? account['vendorInfo'] : null;
-  const canBeConvertedToVendor = account?.type === 'ORGANIZATION' ? account['canBeVendorOf'] : false;
+  const tabPanel = (
+    <React.Fragment>
+      {selectedTab === AccountDetailView.OVERVIEW && (
+        <Overview
+          query={query}
+          expectedAccountType={props.expectedAccountType}
+          handleTransactionTableRowClick={handleTransactionTableRowClick}
+          handleTabChange={handleTabChange}
+          onEditVendor={() => setEditVendor(account as unknown as VendorFieldsFragment)}
+          onEditSettings={() => setEditSettingsOpen(true)}
+        />
+      )}
+      {selectedTab === AccountDetailView.TRANSACTIONS && !isHostedAccount && account && (
+        <Transactions
+          account={account}
+          hostSlug={dashboardAccount.slug}
+          handleTransactionTableRowClick={handleTransactionTableRowClick}
+        />
+      )}
+      {selectedTab === AccountDetailView.MONEY_MOVEMENTS && isHostedAccount && account && (
+        <MoneyMovements
+          account={account}
+          hostSlug={dashboardAccount.slug}
+          initialView={moneyMovementsView}
+          handleTransactionTableRowClick={handleTransactionTableRowClick}
+        />
+      )}
+      {selectedTab === AccountDetailView.PAYMENT_REQUESTS && isHostedAccount && account && (
+        <PaymentRequests account={account} hostSlug={dashboardAccount.slug} onOpenExpense={setOpenExpenseId} />
+      )}
+      {selectedTab === AccountDetailView.ACTIVITIES && (
+        <Activities account={account} host={dashboardAccount} setOpenExpenseId={setOpenExpenseId} />
+      )}
+      {selectedTab === AccountDetailView.FINANCIAL_CONTROLS && (
+        <ManagedDisbursements
+          query={query}
+          openExpenseLegacyId={openExpenseId}
+          setOpenExpenseLegacyId={setOpenExpenseId}
+        />
+      )}
+      {selectedTab === AccountDetailView.KYC && (
+        <KYCTabPeopleDashboard requestedByAccount={dashboardAccount} verifyAccount={props.account!} />
+      )}
+      {selectedTab === AccountDetailView.ABOUT && <About account={account} />}
+      {selectedTab === AccountDetailView.UPDATES && <Updates account={account} />}
+      {selectedTab === AccountDetailView.ACCOUNTS && (
+        <Accounts account={account} host={host} loading={isLoading} onEdit={refetch} />
+      )}
+      {selectedTab === AccountDetailView.EXPECTED_FUNDS && (
+        <ExpectedFunds account={account} hostSlug={dashboardAccount.slug} />
+      )}
+      {selectedTab === AccountDetailView.AGREEMENTS && (
+        <Agreements account={account} hostSlug={dashboardAccount.slug} />
+      )}
+    </React.Fragment>
+  );
 
   return (
     <div className="flex h-full flex-col">
@@ -207,374 +468,155 @@ export function ContributorDetails(props: ContributionDrawerProps) {
               </React.Fragment>
             ) : (
               <React.Fragment>
-                <Avatar collective={account} size={48} />
-                {account.name || account.slug}
-                {legalName && <span className="font-semibold text-muted-foreground">{`(${legalName})`}</span>}
-                <Badge className="gap-1 rounded-full">
-                  {getCollectiveTypeIcon(account?.type || props.expectedAccountType, { size: 12 })}
-                  {formatCollectiveType(intl, account?.type || props.expectedAccountType)}
-                </Badge>
+                <Avatar collective={account} radius={60} />
+                <div className="flex flex-col overflow-hidden">
+                  <div className="text-ellipsis">{account?.name || account?.slug}</div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Badge size="sm" type="outline" className="gap-1 rounded-full">
+                      {getCollectiveTypeIcon(account?.type, { size: 12 })}
+                      {/* Rendered once the account is loaded */}
+                      {formatCollectiveType(intl, account?.type as AccountType)}
+                    </Badge>
+                    {account?.isFrozen && (
+                      <Badge size="sm" type="info">
+                        <FormattedMessage id="CollectiveStatus.Frozen" defaultMessage="Frozen" />
+                      </Badge>
+                    )}
+                    {account && 'isArchived' in account && account.isArchived && (
+                      <Badge size="sm" type="neutral" className="gap-1 rounded-full">
+                        <FormattedMessage defaultMessage="Archived" id="AccountStatus.Archived" />
+                      </Badge>
+                    )}
+                    {account?.isPrivate && (
+                      <Badge size="sm" type="outline">
+                        <FormattedMessage defaultMessage="Private" id="Private" />
+                      </Badge>
+                    )}
+                    {account?.type === CollectiveType.INDIVIDUAL &&
+                      isFeatureEnabled(dashboardAccount, FEATURES.KYC) && (
+                        <KYCStatusBadge kycStatus={account && 'kycStatus' in account ? account.kycStatus : {}} />
+                      )}
+                    <TaxFormBadge taxForms={taxForms} host={host} onClick={() => setOpenLegalDocument(true)} />
+                    {rejectedExpensesCount > 0 && (
+                      <Badge size="sm" type={'error'}>
+                        <FormattedMessage
+                          defaultMessage="{count} rejected expenses"
+                          id="RejectedExpensesCount"
+                          values={{
+                            count: rejectedExpensesCount,
+                          }}
+                        />
+                      </Badge>
+                    )}
+                    {spamExpensesCount > 0 && (
+                      <Badge size="sm" type={'error'}>
+                        <FormattedMessage
+                          defaultMessage="{count} spam expenses"
+                          id="SpamExpensesCount"
+                          values={{
+                            count: spamExpensesCount,
+                          }}
+                        />
+                      </Badge>
+                    )}
+                  </div>
+                </div>
               </React.Fragment>
             )}
           </div>
         }
         actions={
           <React.Fragment>
-            <Button variant="outline" size="sm" asChild>
-              <Link href={`/${account?.slug}`}>
-                <FormattedMessage defaultMessage="View Profile" id="viewProfile" />
-              </Link>
-            </Button>
-            {account?.type === CollectiveType.VENDOR && (
-              <React.Fragment>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setEditVendor(account as unknown as VendorFieldsFragment);
-                  }}
-                  disabled={!query.data?.host}
-                >
-                  <FormattedMessage id="Edit" defaultMessage="Edit" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    handleSetArchive(account as unknown as VendorFieldsFragment);
-                  }}
-                >
-                  {(account as unknown as VendorFieldsFragment).isArchived ? (
-                    <FormattedMessage id="collective.unarchive.confirm.btn" defaultMessage="Unarchive" />
-                  ) : (
-                    <FormattedMessage id="collective.archive.confirm.btn" defaultMessage="Archive" />
-                  )}
-                </Button>
-              </React.Fragment>
-            )}
-            {canBeConvertedToVendor && (
+            {canFlagAccount && (
               <Button
+                variant="outline"
                 size="sm"
-                onClick={() => {
-                  setDisplayConvertToVendor(true);
-                }}
+                data-cy="flag-account-btn"
+                onClick={() =>
+                  // The button is only shown with a loaded account
+                  showModal(FiscalHostNoteModal, {
+                    host: { slug: dashboardAccount.slug },
+                    account: {
+                      id: account!.id,
+                      name: account!.name,
+                      fiscalHostNote: account!.fiscalHostNote,
+                    },
+                    refetchQueries: ['CommunityAccountDetail', 'PeopleHostDashboard', 'DashboardVendors'],
+                  })
+                }
               >
-                <FormattedMessage defaultMessage="Convert to Vendor" id="ConvertToVendor" />
+                <Flag size={16} className="mr-1" />
+                <FormattedMessage defaultMessage="Flag account" id="FiscalHostNote.FlagAccount" />
               </Button>
             )}
+            {canRequestContributorInfo && (
+              <Button
+                variant="outline"
+                size="sm"
+                data-cy="request-contributor-info-btn"
+                onClick={() =>
+                  showModal(RequestContributorInfoModal, {
+                    host: { slug: dashboardAccount.slug },
+                    account: {
+                      id: account!.id,
+                      name: account!.name,
+                      legalName: account!.legalName,
+                      location: account!.location,
+                    },
+                    refetchQueries: ['CommunityAccountActivities'],
+                  })
+                }
+              >
+                <MailQuestionMark size={16} className="mr-1" />
+                <FormattedMessage defaultMessage="Request information" id="RequestContributorInfo.Title" />
+              </Button>
+            )}
+            {account?.slug && !account.isPrivate && getCollectivePageRoute(account) && (
+              <Button variant="outline" size="sm" asChild>
+                <Link href={getCollectivePageRoute(account)}>
+                  <FormattedMessage defaultMessage="View Profile" id="viewProfile" />
+                </Link>
+              </Button>
+            )}
+            <CopyID
+              tooltipLabel={<FormattedMessage defaultMessage="Copy URL" id="P8QaSQ" />}
+              value={typeof window !== 'undefined' && window.location.href}
+              className="relative inline-flex h-9 items-center justify-center gap-1 rounded-md border border-input bg-background px-3 text-sm font-medium ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
+              Icon={null}
+              toastOnCopy
+            >
+              <FormattedMessage defaultMessage="Copy URL" id="P8QaSQ" />
+            </CopyID>
+            {moreActions}
           </React.Fragment>
         }
       />
-      <div className="mt-2 flex justify-between">
-        {isLoading ? (
-          <Skeleton className="h-4 w-32" />
-        ) : (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            {relations.length > 0 && (
-              <React.Fragment>
-                <div className="flex gap-1 align-middle">
-                  {relations.map(role => (
-                    <Badge key={role} size="sm" type="outline">
-                      {formatCommunityRelation(intl, role)}
-                    </Badge>
-                  ))}
-                </div>
-                <Dot size={14} />
-              </React.Fragment>
-            )}
-            <div className="flex items-center gap-1">
-              <BookKey size={14} />
-              <CopyID
-                value={account?.publicId || props.account.id}
-                tooltipLabel={<FormattedMessage defaultMessage="Copy Account ID" id="D+P5Yx" />}
-                className="inline-flex items-center gap-1"
-                Icon={null}
-              >
-                {account?.publicId || props.account.id.split('-')[0]}...
-              </CopyID>
-            </div>
-            {account && 'email' in account && (
-              <React.Fragment>
-                <Dot size={14} />
-                <div className="flex items-center gap-1">
-                  <Mail size={14} />
-                  <CopyID
-                    value={account.email}
-                    tooltipLabel={<FormattedMessage defaultMessage="Copy Email" id="8NlxGY" />}
-                    className="inline-flex items-center gap-1"
-                    Icon={null}
-                  >
-                    {account.email}
-                  </CopyID>
-                </div>
-              </React.Fragment>
-            )}
-            {account?.location?.country && (
-              <React.Fragment>
-                <Dot size={14} />
-                <div className="flex items-center gap-1">
-                  <span>{getFlagEmoji(account.location.country)}</span>
-                  <span>{getCountryDisplayName(intl, account.location.country)}</span>
-                </div>
-              </React.Fragment>
-            )}
-            {account?.socialLinks?.length > 0 && (
-              <React.Fragment>
-                <Dot size={14} />
-                <HeroSocialLinks className="size-6" socialLinks={account.socialLinks} />
-              </React.Fragment>
-            )}
-          </div>
-        )}
-      </div>
-      <div className="mt-4 flex flex-grow flex-col gap-8">
+      <div className="mt-4 flex flex-grow flex-col gap-4">
         {query.error ? (
           <MessageBoxGraphqlError error={query.error} />
         ) : (
           <React.Fragment>
             <Tabs tabs={tabs} selectedId={selectedTab as string} onChange={handleTabChange} />
-            <div
-              className="grid grid-cols-1 gap-12 aria-hidden:hidden xl:grid-cols-4"
-              aria-hidden={selectedTab !== AccountDetailView.OVERVIEW}
-            >
-              <div className="space-y-4 xl:order-2">
-                <h2 className="tight text-xl font-bold text-slate-800">
-                  <FormattedMessage defaultMessage="Details" id="Details" />
-                </h2>
-
-                <InfoList
-                  variant="compact"
-                  className="grid-cols-1 rounded-lg border p-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1"
-                >
-                  <InfoListItem
-                    title={<FormattedMessage defaultMessage="Legal name" id="OozR1Y" />}
-                    value={account?.legalName}
-                    isLoading={isLoading}
-                  />
-                  <InfoListItem
-                    title={<FormattedMessage defaultMessage="Display name" id="Fields.displayName" />}
-                    value={account?.name || account?.slug}
-                    isLoading={isLoading}
-                  />
-                  <InfoListItem
-                    title={<FormattedMessage defaultMessage="Location" id="SectionLocation.Title" />}
-                    value={
-                      (account?.location?.country || account?.location?.address) && (
-                        <LocationAddress location={account.location} />
-                      )
-                    }
-                    isLoading={isLoading}
-                  />
-                  <InfoListItem
-                    title={
-                      account?.type === 'VENDOR' ? (
-                        <FormattedMessage id="agreement.createdOn" defaultMessage="Created on" />
-                      ) : (
-                        <FormattedMessage defaultMessage="Joined the platform on" id="Vf1x2A" />
-                      )
-                    }
-                    value={account?.createdAt && <DateTime value={account.createdAt} dateStyle="long" />}
-                    isLoading={isLoading}
-                  />
-                  <InfoListItem
-                    title={<FormattedMessage defaultMessage="First interaction with Host" id="mJq3cC" />}
-                    value={
-                      account?.communityStats?.firstInteractionAt && (
-                        <RichActivityDate
-                          date={account?.communityStats?.firstInteractionAt}
-                          activity={query.data?.firstActivity?.nodes?.[0]}
-                        />
-                      )
-                    }
-                    isLoading={isLoading}
-                  />
-                  <InfoListItem
-                    title={<FormattedMessage defaultMessage="Last interaction with Host" id="0k5yUb" />}
-                    value={
-                      account?.communityStats?.lastInteractionAt && (
-                        <RichActivityDate
-                          date={account?.communityStats?.lastInteractionAt}
-                          activity={query.data?.lastActivity?.nodes?.[0]}
-                        />
-                      )
-                    }
-                    isLoading={isLoading}
-                  />
-                  <InfoListItem
-                    title={<FormattedMessage defaultMessage="Tax form" id="TaxForm" />}
-                    value={
-                      taxForms?.nodes[0] && (
-                        <div className="flex flex-col items-start gap-1">
-                          <AccountTaxFormStatus
-                            taxForm={taxForms.nodes[0]}
-                            host={query.data?.host}
-                            onRefetch={() => query.refetch()}
-                          />
-                          {taxForms?.totalCount > 1 && (
-                            <Link
-                              className="font-normal text-muted-foreground hover:text-foreground hover:underline"
-                              href={getDashboardRoute(dashboardAccount, `host-tax-forms?account=${account?.slug}`)}
-                            >
-                              <FormattedMessage defaultMessage="View all" id="TaxForm.ViewAll" />
-                            </Link>
-                          )}
-                        </div>
-                      )
-                    }
-                    isLoading={isLoading}
-                  />
-                  {account?.type === 'VENDOR' && vendorInfo && (
-                    <React.Fragment>
-                      <InfoListItem
-                        title={<FormattedMessage defaultMessage="Visible to" id="zJePa1" />}
-                        value={
-                          'visibleToAccounts' in account && account.visibleToAccounts.length > 0 ? (
-                            <StackedAvatars
-                              accounts={account.visibleToAccounts}
-                              imageSize={24}
-                              withHoverCard={{ includeAdminMembership: true }}
-                            />
-                          ) : (
-                            <FormattedMessage defaultMessage="All hosted accounts" id="M7USSD" />
-                          )
-                        }
-                      />
-                      {vendorInfo.contact && (
-                        <InfoListItem
-                          title={<FormattedMessage defaultMessage="Vendor Contact" id="p1twtU" />}
-                          value={
-                            <VendorContactTag>
-                              {vendorInfo.contact.name}
-                              {vendorInfo.contact.email && (
-                                <a href={`mailto:${vendorInfo.contact.email}`} className="font-normal">
-                                  {vendorInfo.contact.email}
-                                </a>
-                              )}
-                            </VendorContactTag>
-                          }
-                        />
-                      )}
-                      {vendorInfo.taxType && (
-                        <InfoListItem
-                          title={<FormattedMessage defaultMessage="Company Identifier" id="K0kNyF" />}
-                          value={
-                            <React.Fragment>
-                              {vendorInfo.taxType}: {vendorInfo.taxId}
-                            </React.Fragment>
-                          }
-                        />
-                      )}
-                      {vendorInfo.notes && (
-                        <InfoListItem
-                          title={<FormattedMessage id="expense.notes" defaultMessage="Notes" />}
-                          value={vendorInfo.notes}
-                        />
-                      )}
-                    </React.Fragment>
-                  )}
-                </InfoList>
-              </div>
-              <div className="space-y-4 xl:order-1 xl:col-span-3">
-                <h2 className="text-xl font-bold text-slate-800">
-                  <FormattedMessage
-                    defaultMessage="With {hostName}"
-                    id="WithHostname"
-                    values={{ hostName: dashboardAccount.name }}
-                  />
-                  <p className="text-sm font-normal text-muted-foreground">
-                    <FormattedMessage
-                      defaultMessage="Interactions between this {type, select, ORGANIZATION {organization} INDIVIDUAL {individual} VENDOR {vendor} other {account}} and {hostName}."
-                      id="e6Nl5I"
-                      values={{ type: account?.type || props.expectedAccountType, hostName: dashboardAccount.name }}
-                    />
-                  </p>
-                </h2>
-                <DataTable
-                  data={[]
-                    .concat(account?.communityStats?.associatedCollectives || [])
-                    .concat(account?.communityStats?.associatedOrganizations || [])}
-                  columns={associatedTableColumns(intl)}
-                  loading={isLoading}
-                  getActions={getActions}
-                />
-                {account && 'adminOf' in account && [AccountType.INDIVIDUAL].includes(props.expectedAccountType) && (
-                  <React.Fragment>
-                    <h2 className="text-xl font-bold text-slate-800">
-                      <FormattedMessage defaultMessage="Associated Organizations" id="E9PjGp" />
-                      <p className="text-sm font-normal text-muted-foreground">
-                        <FormattedMessage
-                          defaultMessage="Organizations managed by this {type, select, ORGANIZATION {organization} INDIVIDUAL {individual} VENDOR {vendor} other {account}}."
-                          id="psQUwJ"
-                          values={{ type: account?.type || props.expectedAccountType, hostName: dashboardAccount.name }}
-                        />
-                      </p>
-                    </h2>
-                    <DataTable
-                      data={account.adminOf.nodes || []}
-                      columns={getMembersTableColumns(intl, false)}
-                      loading={isLoading}
-                    />
-                  </React.Fragment>
-                )}
-                {[AccountType.ORGANIZATION, AccountType.COLLECTIVE].includes(
-                  account?.type || props.expectedAccountType,
-                ) && (
-                  <React.Fragment>
-                    <h2 className="text-xl font-bold text-slate-800">
-                      <FormattedMessage defaultMessage="Members" id="+a+2ug" />
-                      <p className="text-sm font-normal text-muted-foreground">
-                        <FormattedMessage
-                          defaultMessage="Individuals that manage this {type, select, ORGANIZATION {organization} COLLECTIVE {collective} other {account}}."
-                          id="X1b0YV"
-                          values={{ type: account?.type || props.expectedAccountType }}
-                        />
-                      </p>
-                    </h2>
-                    <DataTable
-                      data={account?.members?.nodes || []}
-                      columns={getMembersTableColumns(intl)}
-                      loading={isLoading}
-                    />
-                  </React.Fragment>
-                )}
-              </div>
-            </div>
-            {selectedTab === AccountDetailView.CONTRIBUTIONS && (
-              <ContributionsTab account={account} host={props.host} setOpenContributionId={setOpenContributionId} />
-            )}
-            {!isLoading && selectedTab === AccountDetailView.EXPENSES && (
-              <ExpensesTab
-                account={account}
-                host={dashboardAccount}
-                setOpenExpenseId={setOpenExpenseId}
-                expectedAccountType={props.expectedAccountType}
-              />
-            )}
-            {selectedTab === AccountDetailView.ACTIVITIES && (
-              <ActivitiesTab account={account} host={dashboardAccount} setOpenExpenseId={setOpenExpenseId} />
-            )}
-            {selectedTab === AccountDetailView.KYC && (
-              <KYCTabPeopleDashboard requestedByAccount={dashboardAccount} verifyAccount={props.account} />
-            )}
+            {tabPanel}
           </React.Fragment>
         )}
       </div>
       {openExpenseId && (
         <ExpenseDrawer openExpenseLegacyId={openExpenseId} handleClose={() => setOpenExpenseId(null)} />
       )}
-      {openContributionId && (
+      {openContributionId && account?.slug && (
         <ContributionDrawer
           open
           onClose={() => setOpenContributionId(null)}
           orderId={openContributionId}
-          getActions={() => ({})}
+          getActions={getContributionActions}
         />
       )}
-      {editVendor && query.data?.host && (
+      {editVendor && host && (
         <StyledModal onClose={() => setEditVendor(null)}>
           <VendorForm
-            host={query.data.host}
-            supportsTaxForm={query.data.host.requiredLegalDocuments?.includes?.(LegalDocumentType.US_TAX_FORM)}
+            host={host}
+            supportsTaxForm={host.requiredLegalDocuments?.includes?.(LegalDocumentType.US_TAX_FORM)}
             vendor={editVendor}
             onSuccess={() => {
               setEditVendor(null);
@@ -593,7 +635,7 @@ export function ContributorDetails(props: ContributionDrawerProps) {
           header={
             <FormattedMessage
               defaultMessage="Convert {orgname} into a managed vendor?"
-              values={{ orgname: account.name }}
+              values={{ orgname: account!.name }}
               id="convertVendorHeader"
             />
           }
@@ -607,6 +649,40 @@ export function ContributorDetails(props: ContributionDrawerProps) {
             />
           </p>
         </ConfirmationModal>
+      )}
+      {displayArchiveConfirmation && (
+        <ConfirmationModal
+          width="100%"
+          maxWidth="570px"
+          onClose={() => setDisplayArchiveConfirmation(false)}
+          header={<FormattedMessage defaultMessage="Are you sure?" id="AreYouSure" />}
+          continueHandler={async () => {
+            await handleSetArchive(account as unknown as VendorFieldsFragment);
+            setDisplayArchiveConfirmation(false);
+          }}
+        >
+          <p>
+            <FormattedMessage defaultMessage="This action can be reverted at any time." id="YgQ5Yy" />
+          </p>
+        </ConfirmationModal>
+      )}
+      {/* Only rendered for hosted accounts, so `account` is narrowed here. */}
+      {isHostedAccountData(account) && (
+        <EditCollectiveSettingsModal
+          open={isEditSettingsOpen}
+          onOpenChange={setEditSettingsOpen}
+          account={account}
+          host={host}
+        />
+      )}
+      {host && taxForms?.nodes?.[0] && (
+        <LegalDocumentDrawer
+          open={openLegalDocument}
+          onClose={() => setOpenLegalDocument(false)}
+          host={host}
+          document={taxForms.nodes[0]}
+          getActions={getLegalDocumentActions}
+        />
       )}
     </div>
   );

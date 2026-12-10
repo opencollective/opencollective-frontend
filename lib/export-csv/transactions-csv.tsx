@@ -9,10 +9,13 @@ export const HOST_OMITTED_FIELDS = ['balance', 'hostSlug', 'hostName', 'hostType
 export type CSVField =
   | 'accountingCategoryCode'
   | 'accountingCategoryName'
+  | 'balanceAccountingCategoryCode'
+  | 'balanceAccountingCategoryName'
   | 'date'
   | 'datetime'
   | 'effectiveDate'
   | 'id'
+  | 'publicId'
   | 'legacyId'
   | 'shortId'
   | 'shortGroup'
@@ -53,6 +56,7 @@ export type CSVField =
   | 'hostName'
   | 'hostType'
   | 'orderId'
+  | 'orderPublicId'
   | 'orderLegacyId'
   | 'orderFrequency'
   | 'orderProcessedDate'
@@ -60,6 +64,7 @@ export type CSVField =
   | 'paymentMethodService'
   | 'paymentMethodType'
   | 'expenseId'
+  | 'expensePublicId'
   | 'expenseLegacyId'
   | 'expenseType'
   | 'expenseTags'
@@ -98,10 +103,13 @@ export type CSVField =
 export const FieldLabels: Partial<Record<CSVField, React.ReactNode>> = {
   accountingCategoryCode: 'Accounting Category Code',
   accountingCategoryName: 'Accounting Category Name',
+  balanceAccountingCategoryCode: 'Balance Accounting Category Code',
+  balanceAccountingCategoryName: 'Balance Accounting Category Name',
   date: 'Date',
   datetime: 'Date & Time',
   effectiveDate: 'Effective Date',
   id: 'Transaction ID',
+  publicId: 'Public Transaction ID',
   legacyId: 'Legacy Transaction ID',
   shortId: 'Short Transaction ID',
   shortGroup: 'Short Group ID',
@@ -114,6 +122,11 @@ export const FieldLabels: Partial<Record<CSVField, React.ReactNode>> = {
   refundId: 'Refund ID',
   shortRefundId: 'Short Refund ID',
   refundKind: 'Refund Kind',
+  isReverse: 'Is Reverse',
+  isReversed: 'Is Reversed',
+  reverseId: 'Reverse ID',
+  reverseLegacyId: 'Reverse Transaction ID',
+  reverseKind: 'Reverse Kind',
   displayAmount: 'Display Amount',
   amount: 'Amount',
   paymentProcessorFee: 'Payment Processor Fee',
@@ -142,6 +155,7 @@ export const FieldLabels: Partial<Record<CSVField, React.ReactNode>> = {
   hostName: 'Host Name',
   hostType: 'Host Type',
   orderId: 'Contribution ID',
+  orderPublicId: 'Contribution Public ID',
   orderLegacyId: 'Legacy Contribution ID',
   orderFrequency: 'Contribution Frequency',
   orderMemo: 'Contribution Memo',
@@ -150,6 +164,7 @@ export const FieldLabels: Partial<Record<CSVField, React.ReactNode>> = {
   paymentMethodService: 'Payment Method Service',
   paymentMethodType: 'Payment Method Type',
   expenseId: 'Expense ID',
+  expensePublicId: 'Expense Public ID',
   expenseLegacyId: 'Legacy Expense ID',
   expenseType: 'Expense Type',
   expenseTags: 'Expense Tags',
@@ -218,6 +233,12 @@ export const FIELDS: Array<{
     group: 'transaction',
     tooltip: <FormattedMessage defaultMessage="A unique serial transaction identifier." id="ufJYd0" />,
     label: 'Transaction ID',
+  },
+  {
+    id: 'publicId',
+    group: 'transaction',
+    tooltip: <FormattedMessage defaultMessage="A unique public transaction identifier." id="HqK6q0" />,
+    label: 'Public Transaction ID',
   },
   {
     id: 'group',
@@ -336,6 +357,28 @@ export const FIELDS: Array<{
       />
     ),
     label: 'Accounting Category Name',
+  },
+  {
+    id: 'balanceAccountingCategoryCode',
+    group: 'transaction',
+    tooltip: (
+      <FormattedMessage
+        defaultMessage="The code of the balance or clearing account the funds moved through. Only populated for host admins and accountants."
+        id="WBgXkF"
+      />
+    ),
+    label: 'Balance Accounting Category Code',
+  },
+  {
+    id: 'balanceAccountingCategoryName',
+    group: 'transaction',
+    tooltip: (
+      <FormattedMessage
+        defaultMessage="The name of the balance or clearing account the funds moved through. Only populated for host admins and accountants."
+        id="CXoWMO"
+      />
+    ),
+    label: 'Balance Accounting Category Name',
   },
   {
     id: 'merchantId',
@@ -530,6 +573,12 @@ export const FIELDS: Array<{
     label: 'Contribution ID',
   },
   {
+    id: 'orderPublicId',
+    group: 'order',
+    tooltip: <FormattedMessage defaultMessage="A unique public contribution identifier." id="6Ectq+" />,
+    label: 'Contribution Public ID',
+  },
+  {
     id: 'orderMemo',
     group: 'order',
     tooltip: (
@@ -572,6 +621,12 @@ export const FIELDS: Array<{
     group: 'expense',
     tooltip: <FormattedMessage defaultMessage="A unique platform identifier for an expense." id="ndQbVX" />,
     label: 'Expense ID',
+  },
+  {
+    id: 'expensePublicId',
+    group: 'expense',
+    tooltip: <FormattedMessage defaultMessage="A unique public expense identifier." id="M9Rxft" />,
+    label: 'Expense Public ID',
   },
   {
     id: 'expenseType',

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { debounce } from 'lodash';
+import { debounce } from 'lodash-es';
 import { ChevronDown, ChevronUp, Menu } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -9,6 +9,7 @@ import { MemberRole } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import useWhitelabelProvider from '@/lib/hooks/useWhitelabel';
 import { PREVIEW_FEATURE_KEYS } from '@/lib/preview-features';
+import { getProfileCompletionRoute } from '@/lib/url-helpers';
 import { cn, parseToBoolean } from '@/lib/utils';
 
 import { Button } from '@/components/ui/Button';
@@ -24,7 +25,11 @@ import SearchModal from './Search';
 import SearchIcon from './SearchIcon';
 import TopBarMobileMenu from './TopBarMobileMenu';
 
-const TopBarIcon = ({ provider }) => {
+const TopBarIcon = ({
+  provider,
+}: {
+  provider?: { slug?: string; name?: string; logo?: { url?: string; width?: number } | null } | null;
+}) => {
   return (
     <Link href={`/${provider?.slug || ''}`}>
       <div className="flex items-center">
@@ -53,8 +58,10 @@ const GoToDashboardButton = () => {
   const parentSlug = Array.isArray(parentSlugParams) ? parentSlugParams[0] : parentSlugParams;
   const collectiveSlug = Array.isArray(slugParams) ? slugParams[0] : slugParams;
 
-  const hasDashboardForSlug = slug =>
-    LoggedInUser?.hasRole([MemberRole.ADMIN, MemberRole.ACCOUNTANT, MemberRole.COMMUNITY_MANAGER], { slug });
+  const hasDashboardForSlug = (slug?: string) =>
+    LoggedInUser?.hasRole([MemberRole.ADMIN, MemberRole.ACCOUNTANT, MemberRole.COMMUNITY_MANAGER], {
+      slug: slug as string,
+    });
 
   return (
     <Button
@@ -119,14 +126,18 @@ const TopBar = ({ showSearch = true, showMenuItems = true, showProfileAndChangel
     debouncedSetShowMobileMenu(state => !state);
   };
 
-  const showMenu = showMenuItems ?? (!whitelabel || whitelabel?.links?.length > 0);
+  const showMenu = showMenuItems ?? (!whitelabel || (whitelabel.links?.length ?? 0) > 0);
 
   const menuItems = parseToBoolean(getEnvVar('NEW_PRICING')) ? newMarketingTopbarItems : legacyTopBarItems;
   const useSearchCommandMenu = LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SEARCH_COMMAND);
 
   React.useLayoutEffect(() => {
-    if (router.route !== '/signup' && LoggedInUser?.requiresProfileCompletion) {
-      router.push('/signup/profile');
+    if (
+      !router.route.includes('/signin') &&
+      !router.route.includes('/signup') &&
+      LoggedInUser?.requiresProfileCompletion
+    ) {
+      router.push(getProfileCompletionRoute(router.asPath));
     }
   }, [LoggedInUser, router]);
 
@@ -202,9 +213,9 @@ const TopBar = ({ showSearch = true, showMenuItems = true, showProfileAndChangel
           )}
         </div>
         {useSearchCommandMenu ? (
-          <SearchCommand open={showSearchModal} setOpen={open => setShowSearchModal(open)} />
+          <SearchCommand open={showSearchModal} setOpen={(open: boolean) => setShowSearchModal(open)} />
         ) : (
-          <SearchModal open={showSearchModal} setOpen={open => setShowSearchModal(open)} />
+          <SearchModal open={showSearchModal} setOpen={(open: boolean) => setShowSearchModal(open)} />
         )}
       </div>
 

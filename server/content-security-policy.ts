@@ -1,4 +1,4 @@
-import { kebabCase, mergeWith, omit } from 'lodash';
+import { kebabCase, mergeWith, omit } from 'lodash-es';
 
 import { WHITELABEL_DOMAINS } from '../lib/constants/whitelabel-providers';
 const env = process.env.OC_ENV;
@@ -51,7 +51,7 @@ const COMMON_DIRECTIVES = {
     'maps.googleapis.com',
     'https://wise.com',
     'https://transferwise.com',
-    'https://sandbox.transferwise.tech',
+    'https://wise-sandbox.com',
     'https://hcaptcha.com',
     'https://*.hcaptcha.com',
     'https://challenges.cloudflare.com',
@@ -87,7 +87,7 @@ const COMMON_DIRECTIVES = {
     '*.openstreetmap.org',
     'https://wise.com',
     'https://transferwise.com',
-    'https://sandbox.transferwise.tech',
+    'https://wise-sandbox.com',
     'https://hcaptcha.com',
     'https://*.hcaptcha.com',
     'https://challenges.cloudflare.com',
@@ -98,7 +98,7 @@ const COMMON_DIRECTIVES = {
 };
 
 const generateDirectives = (customValues?: Record<string, unknown>) => {
-  const toRemove = [];
+  const toRemove: string[] = [];
 
   const result = mergeWith(COMMON_DIRECTIVES, customValues, (objValue, srcValue, key) => {
     if (typeof srcValue === 'boolean') {
@@ -118,7 +118,7 @@ const generateDirectives = (customValues?: Record<string, unknown>) => {
  * A adapter inspired by  https://github.com/helmetjs/helmet/blob/master/middlewares/content-security-policy/index.ts
  * to generate the header string. Useful for plugging to Vercel.
  */
-const getHeaderValueFromDirectives = directives => {
+const getHeaderValueFromDirectives = (directives: Record<string, unknown>) => {
   return Object.entries(directives)
     .map(([rawDirectiveName, rawDirectiveValue]) => {
       const directiveName = kebabCase(rawDirectiveName);

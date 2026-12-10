@@ -1,10 +1,17 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
+import type { NextPageContext } from 'next';
 import { useRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type {
+  ResetPasswordAccountQuery,
+  ResetPasswordAccountQueryVariables,
+  ResetPasswordMutation,
+  ResetPasswordMutationVariables,
+} from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 
 import Avatar from '../components/Avatar';
@@ -53,16 +60,24 @@ const ResetPasswordPage = ({ token }: { token: string }) => {
   const intl = useIntl();
   const graphqlContext = token ? { headers: { Authorization: `Bearer ${token}` } } : {};
   const { login, refetchLoggedInUser } = useLoggedInUser();
-  const { data, loading } = useQuery(resetPasswordAccountQuery, { context: graphqlContext, skip: !token });
-  const [resetPassword] = useMutation(resetPasswordMutation, { context: graphqlContext });
+  const { data, loading } = useQuery<ResetPasswordAccountQuery, ResetPasswordAccountQueryVariables>(
+    resetPasswordAccountQuery,
+    { context: graphqlContext, skip: !token },
+  );
+  const [resetPassword] = useMutation<ResetPasswordMutation, ResetPasswordMutationVariables>(resetPasswordMutation, {
+    context: graphqlContext,
+  });
+  // The query has no `error` field, so this is always undefined: query errors are never displayed
+  const dataError = (data as ResetPasswordAccountQuery & { error?: unknown })?.error;
   const [passwordLoading, setPasswordLoading] = useState(false);
-  const [passwordError, setPasswordError] = useState(null);
+  const [passwordError, setPasswordError] = useState<React.ReactNode>(null);
   const [password, setPassword] = useState('');
-  const [passwordScore, setPasswordScore] = useState(null);
+  const [passwordScore, setPasswordScore] = useState<number | null>(null);
   const [showError, setShowError] = useState(false);
 
   const submitResetPassword = async () => {
-    if (passwordScore <= 1) {
+    // Without a score yet, `null <= 1` is true: the password is rejected
+    if (passwordScore! <= 1) {
       setPasswordError(
         <FormattedMessage
           defaultMessage="Password is too weak. Try to use more characters or use a password manager to generate a strong one."
@@ -77,8 +92,9 @@ const ResetPasswordPage = ({ token }: { token: string }) => {
 
     try {
       const result = await resetPassword({ variables: { password } });
-      if (result.data.setPassword.token) {
-        await login(result.data.setPassword.token);
+      // The mutation rejects on errors, so it resolves with data
+      if (result.data!.setPassword.token) {
+        await login(result.data!.setPassword.token);
       }
       await refetchLoggedInUser();
       await router.replace({ pathname: '/reset-password/completed' });
@@ -116,8 +132,8 @@ const ResetPasswordPage = ({ token }: { token: string }) => {
             ) : (
               !data?.loggedInAccount && (
                 <MessageBox type="error" my={4}>
-                  {data?.error ? (
-                    i18nGraphqlException(intl, data.error)
+                  {dataError ? (
+                    i18nGraphqlException(intl, dataError)
                   ) : (
                     <FormattedMessage
                       defaultMessage="Something went wrong while trying to reset your password. Please <TryAgainLink>try again</TryAgainLink> or <SupportLink>contact support</SupportLink> if the problem persists."
@@ -206,14 +222,14 @@ const ResetPasswordPage = ({ token }: { token: string }) => {
                       if (e.key === ' ') {
                         e.preventDefault();
                       } else if (e.key === 'Enter') {
-                        setPasswordError(e.target['validationMessage']);
+                        setPasswordError((e.target as HTMLInputElement).validationMessage);
                         setShowError(true);
                       }
                     }}
                     onBlur={() => setShowError(true)}
                     onInvalid={event => {
                       event.preventDefault();
-                      setPasswordError(event.target['validationMessage']);
+                      setPasswordError((event.target as HTMLInputElement).validationMessage);
                     }}
                   />
                 </StyledInputField>
@@ -234,7 +250,7 @@ const ResetPasswordPage = ({ token }: { token: string }) => {
   );
 };
 
-ResetPasswordPage.getInitialProps = ({ query: { token } }) => {
+ResetPasswordPage.getInitialProps = ({ query: { token } }: NextPageContext) => {
   return { token };
 };
 

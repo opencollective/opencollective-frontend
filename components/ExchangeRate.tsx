@@ -1,9 +1,10 @@
 import React from 'react';
-import { round } from 'lodash';
+import { round } from 'lodash-es';
 import { InfoIcon } from 'lucide-react';
 import { useIntl } from 'react-intl';
 
 import type { CurrencyExchangeRate, CurrencyExchangeRateInput } from '../lib/graphql/types/v2/graphql';
+import { CurrencyExchangeRateSourceType } from '../lib/graphql/types/v2/graphql';
 import { cn } from '../lib/utils';
 
 import { Input } from './ui/Input';
@@ -28,7 +29,7 @@ export const ExchangeRate = ({
   exchangeRate: CurrencyExchangeRate | CurrencyExchangeRateInput;
   approximateCustomMessage?: React.ReactNode;
   className?: string;
-  onChange?: (CurrencyExchangeRateInput) => void;
+  onChange?: (exchangeRate: CurrencyExchangeRateInput & { isApproximate?: boolean }) => void;
   warning?: React.ReactNode;
   error?: React.ReactNode;
   'data-cy'?: string;
@@ -64,10 +65,10 @@ export const ExchangeRate = ({
                   className="h-7 w-32 px-2 py-1 text-xs"
                   value={exchangeRate.value}
                   onChange={e =>
-                    onChange({
+                    onChange?.({
                       ...exchangeRate,
                       isApproximate: false,
-                      source: 'USER',
+                      source: CurrencyExchangeRateSourceType.USER,
                       value: Number(e.target.value),
                       date: null,
                     })
@@ -77,7 +78,7 @@ export const ExchangeRate = ({
               </div>
             ) : (
               <span>
-                {exchangeRate['isApproximate'] ? '~' : ''}
+                {'isApproximate' in exchangeRate && exchangeRate.isApproximate ? '~' : ''}
                 {loading ? (
                   <Spinner size="1em" />
                 ) : exchangeRate.value ? (

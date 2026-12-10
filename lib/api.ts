@@ -1,3 +1,4 @@
+import type { TwoFactorAuthContextValue } from './two-factor-authentication/TwoFactorAuthenticationContext';
 import { ApiError, createError, ERROR, getErrorTypeFromHTTPCode } from './errors';
 import { downloadBlob, exportFile } from './export_file';
 import { getFromLocalStorage, LOCAL_STORAGE_KEYS } from './local-storage';
@@ -5,17 +6,22 @@ import { TwoFactorAuthenticationHeader } from './two-factor-authentication';
 import { isRelativeHref, PDF_SERVICE_URL } from './url-helpers';
 import { isValidEmail, parseToBoolean, repeatWithInterval } from './utils';
 
-const queryString = params => {
-  return Object.keys(params)
-    .map(k => `${k}=${encodeURIComponent(params[k])}`)
-    .join('&');
+const queryString = (params: Record<string, unknown>) => {
+  return (
+    Object.keys(params)
+      // `encodeURIComponent` converts any value to a string
+      .map(k => `${k}=${encodeURIComponent(params[k] as string)}`)
+      .join('&')
+  );
 };
 
 /**
  * The Promise returned from fetch() won't reject on HTTP error status. We
  * need to throw an error ourselves.
  */
-function checkResponseStatus(response) {
+type ResponseError = Error & { response?: Response; json?: unknown };
+
+function checkResponseStatus(response: Response) {
   const { status } = response;
   if (status >= 200 && status < 300) {
     return response.json();
@@ -25,15 +31,15 @@ function checkResponseStatus(response) {
         .json()
         // Text errors
         .catch(() => {
-          const error = new Error(response.statusText);
-          error['response'] = response;
+          const error: ResponseError = new Error(response.statusText);
+          error.response = response;
           throw error;
         })
         // JSON errors
         .then(json => {
-          const error = new ApiError(json.error);
-          error['json'] = json;
-          error['response'] = response;
+          const error: ResponseError = new ApiError(json.error);
+          error.json = json;
+          error.response = response;
           throw error;
         })
     );
@@ -51,7 +57,7 @@ export function addAuthTokenToHeader(obj = {}): Record<string, string> {
   };
 }
 
-const getFormDataForFile = (file, kind) => {
+const getFormDataForFile = (file: File, kind: string) => {
   const formData = new FormData();
   formData.append('file', file);
   formData.append('Content-Type', file.type);
@@ -63,7 +69,7 @@ const getFormDataForFile = (file, kind) => {
 /**
  * Uploads the given image.
  */
-export function upload(file, kind) {
+export function upload(file: File, kind: string) {
   const reader = new FileReader();
   reader.readAsDataURL(file);
   const formData = getFormDataForFile(file, kind);
@@ -126,14 +132,24 @@ export const canUseMockImageUpload = () => {
   }
 };
 
+type ImageUploadOptions = {
+  /** function called with upload progress as a number [0-100] */
+  onProgress?: (progress: number) => void;
+  onSuccess?: (url: string) => void;
+  onFailure?: (error: unknown) => void;
+  /** A mock image URL (or `true` for the default one) to return in test environments */
+  mockImage?: boolean | string;
+};
+
 /**
  * Similar to `upload` but uses XHR, which gives us the ability
  * to watch for upload progress (not yet supported by fetch).
- *
- * @param `onProgress` - function called with upload progress as a number [0-100]
- * @param mockImage - An image to return in test environments
  */
-export function uploadImageWithXHR(file, kind, { onProgress, onSuccess, onFailure, mockImage = false }) {
+export function uploadImageWithXHR(
+  file: File,
+  kind: string,
+  { onProgress, onSuccess, onFailure, mockImage = false }: ImageUploadOptions,
+) {
   // Mock for development
   if (mockImage && canUseMockImageUpload()) {
     const mockImageUrl = mockImage === true ? 'https://d.pr/free/i/OlQVIb+' : mockImage;
@@ -189,7 +205,7 @@ export function uploadImageWithXHR(file, kind, { onProgress, onSuccess, onFailur
   });
 }
 
-export function connectAccount(CollectiveId, service, options: { redirect?: string } = {}) {
+export function connectAccount(CollectiveId: number | string, service: string, options: { redirect?: string } = {}) {
   const params = {
     redirect: options.redirect || window.location.href.replace(/\?.*/, ''),
     CollectiveId,
@@ -202,7 +218,11 @@ export function connectAccount(CollectiveId, service, options: { redirect?: stri
   }).then(checkResponseStatus);
 }
 
-export function connectAccountCallback(CollectiveId, service, options: { redirect?: string } = {}) {
+export function connectAccountCallback(
+  CollectiveId: number | string,
+  service: string,
+  options: { redirect?: string } = {},
+) {
   const params = {
     redirect: options.redirect || window.location.href.replace(/\?.*/, ''),
     CollectiveId,
@@ -215,29 +235,7 @@ export function connectAccountCallback(CollectiveId, service, options: { redirec
   }).then(response => response.status === 200 || response.status === 302);
 }
 
-export function disconnectAccount(collectiveId, service) {
-  return fetch(`/api/connected-accounts/${service}/disconnect/${collectiveId}`, {
-    method: 'delete',
-    headers: addAuthTokenToHeader(),
-  }).then(checkResponseStatus);
-}
-
-/**
- * Returns the PayPal Connect public client ID from the platform backend.
- * Returns null if PayPal Connect is not configured
- */
-export function getPaypalConnectConfig(accountId: string): Promise<{
-  clientId: string;
-  redirectUri: string;
-  authorizeUrl: string;
-} | null> {
-  const url = new URL(`${window.location.origin}/api/connected-accounts/paypal/connect-config`);
-  url.searchParams.set('accountId', accountId);
-  url.searchParams.set('redirect', window.location.href.replace(/\?.*/, ''));
-  return fetch(url.toString()).then(response => (response.ok ? response.json() : null));
-}
-
-export function checkUserExistence(email) {
+export function checkUserExistence(email: string) {
   if (!isValidEmail(email)) {
     return Promise.resolve(false);
   }
@@ -246,7 +244,7 @@ export function checkUserExistence(email) {
     .then(json => Boolean(json.exists));
 }
 
-export function signin(parameters) {
+export function signin(parameters: object) {
   return fetch('/api/users/signin', {
     method: 'POST',
     headers: {
@@ -259,7 +257,7 @@ export function signin(parameters) {
 }
 
 /* Exchange signin token against session token */
-export async function exchangeLoginToken(currentToken) {
+export async function exchangeLoginToken(currentToken: string) {
   const response = await fetch('/api/users/exchange-login-token', {
     method: 'POST',
     headers: { Authorization: `Bearer ${currentToken}` },
@@ -272,11 +270,33 @@ export async function exchangeLoginToken(currentToken) {
 }
 
 /* Exchange session token against newer session token */
-export async function refreshToken(currentToken) {
+export async function refreshToken(currentToken: string) {
   const response = await fetch('/api/users/refresh-token', {
     method: 'POST',
     headers: { Authorization: `Bearer ${currentToken}` },
   });
+  try {
+    return await response.json();
+  } catch {
+    return { error: response.statusText };
+  }
+}
+
+/**
+ * Posts to one of the REST sign-up endpoints. Never rejects: a network failure or a non-JSON answer
+ * comes back as `{ error }`, like the errors the API returns, so callers can always reset their state.
+ */
+async function postSignupRequest(url: string, body: Record<string, unknown>) {
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    return { error: { type: 'NETWORK', message: (e as Error)?.message as string } };
+  }
   try {
     return await response.json();
   } catch {
@@ -289,47 +309,23 @@ export async function signup(body: {
   password?: string;
   captcha?: { token?: string; provider?: string };
 }): Promise<{ success?: true; sessionId?: string; error?: any }> {
-  const response = await fetch('/api/users/signup', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  try {
-    return await response.json();
-  } catch {
-    return { error: response.statusText };
-  }
+  return postSignupRequest('/api/users/signup', body);
 }
 
 export async function resendOTP(body: { email: string; sessionId: string }) {
-  const response = await fetch('/api/users/resend-otp', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  try {
-    return await response.json();
-  } catch {
-    return { error: response.statusText };
-  }
+  return postSignupRequest('/api/users/resend-otp', body);
 }
 
 export async function verifyEmail(body: { email: string; otp: string; sessionId: string }) {
-  const response = await fetch('/api/users/verify-email', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  try {
-    return await response.json();
-  } catch {
-    return { error: response.statusText };
-  }
+  return postSignupRequest('/api/users/verify-email', body);
 }
 
 export async function refreshTokenWithTwoFactorCode(
-  currentToken,
-  { twoFactorAuthenticatorCode, twoFactorAuthenticationType },
+  currentToken: string,
+  {
+    twoFactorAuthenticatorCode,
+    twoFactorAuthenticationType,
+  }: { twoFactorAuthenticatorCode: string; twoFactorAuthenticationType: string },
 ) {
   return fetch('/api/users/two-factor-auth', {
     method: 'POST',
@@ -354,7 +350,7 @@ export async function refreshTokenWithTwoFactorCode(
  *  - format {string} Format of the file to get (currently supports csv and blob)
  *  - allowExtenal {string} An external URL from which get is allowed to fetch
  */
-export function get(path, options: { format?: string; allowExternal?: string } = {}) {
+export function get(path: string, options: { format?: string; allowExternal?: string } = {}) {
   const { allowExternal, format } = options;
   if (!isRelativeHref(path) && (!allowExternal || !path.startsWith(allowExternal))) {
     throw new Error('Can only get resources with a relative path');
@@ -376,14 +372,19 @@ export function get(path, options: { format?: string; allowExternal?: string } =
 /**
  * Fetch a file from PDF service.
  */
-export async function fetchFromPDFService(url) {
+export async function fetchFromPDFService(url: string) {
+  let parsedUrl: URL;
+  let pdfServiceOrigin: string;
   try {
-    const parsedUrl = new URL(url);
-    if (parsedUrl.origin !== PDF_SERVICE_URL) {
-      throw new Error('PDF service URL is not properly set');
-    }
+    parsedUrl = new URL(url);
+    // If `PDF_SERVICE_URL` is not set, `new URL` throws and the error below is raised
+    pdfServiceOrigin = new URL(PDF_SERVICE_URL as string).origin;
   } catch {
     throw new Error('Invalid URL provided');
+  }
+
+  if (parsedUrl.origin !== pdfServiceOrigin) {
+    throw new Error('PDF service URL is not properly set');
   }
 
   return fetch(url, { method: 'get', headers: addAuthTokenToHeader() }).then(response => {
@@ -399,9 +400,13 @@ export async function fetchFromPDFService(url) {
   });
 }
 
-export async function downloadLegalDocument(legalDocument, account, prompt2fa) {
+export async function downloadLegalDocument(
+  legalDocument: { id: string; type: string; year: number },
+  account: { name?: string | null },
+  prompt2fa: TwoFactorAuthContextValue['prompt'],
+) {
   const accessToken = getFromLocalStorage(LOCAL_STORAGE_KEYS.ACCESS_TOKEN);
-  const headers = { Authorization: `Bearer ${accessToken}` };
+  const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
   const legalDocumentUrl = `/api/legal-documents/${legalDocument.id}/download`;
 
   // A helper to fetch the legal document
@@ -414,7 +419,7 @@ export async function downloadLegalDocument(legalDocument, account, prompt2fa) {
   };
 
   // A helper to handle responses, that either throw an error or return the response blob
-  const handleResponse = async (response, retryWith2FA) => {
+  const handleResponse = async (response: Response, retryWith2FA: boolean): Promise<Blob> => {
     if (response.ok) {
       return response.blob();
     }
@@ -432,7 +437,8 @@ export async function downloadLegalDocument(legalDocument, account, prompt2fa) {
 
     if (retryWith2FA && response.status === 401 && responseBody.message === 'Two-factor authentication required') {
       const { supportedMethods, authenticationOptions } = responseBody;
-      const { code, type } = await prompt2fa.open({ supportedMethods, authenticationOptions });
+      // `open` only returns nothing when the prompt is already open
+      const { code, type } = (await prompt2fa.open({ supportedMethods, authenticationOptions }))!;
       headers[TwoFactorAuthenticationHeader] = `${type} ${code}`;
       response = await fetchLegalDocument();
       return handleResponse(response, false);
@@ -449,37 +455,52 @@ export async function downloadLegalDocument(legalDocument, account, prompt2fa) {
 }
 
 /**
- * Fetch a CSV file, usually from the REST service
+ * Fetch a file from the REST service. Resolves with the response, so the body can be streamed.
  */
-export async function fetchCSVFileFromRESTService(url, filename, { isAuthenticated = true } = {}) {
-  const fetchParams = { method: 'GET' };
-  if (isAuthenticated) {
-    const accessToken = getFromLocalStorage(LOCAL_STORAGE_KEYS.ACCESS_TOKEN);
-    fetchParams['headers'] = { Authorization: `Bearer ${accessToken}` };
+export async function fetchFromRESTService(
+  url: string,
+  { isAuthenticated = true, signal = undefined }: { isAuthenticated?: boolean; signal?: AbortSignal } = {},
+): Promise<Response> {
+  const fetchParams: RequestInit = { method: 'GET', signal };
+  const accessToken = isAuthenticated && getFromLocalStorage(LOCAL_STORAGE_KEYS.ACCESS_TOKEN);
+  if (accessToken) {
+    fetchParams.headers = { Authorization: `Bearer ${accessToken}` };
   }
 
   let response;
   try {
     response = await fetch(url, fetchParams);
-  } catch {
+  } catch (e) {
+    if (signal?.aborted) {
+      throw e;
+    }
     throw createError(ERROR.NETWORK);
   }
 
-  const content = response && (await response.text());
   if (!response?.ok) {
+    const content = response && (await response.text());
     throw createError(ERROR.UNKNOWN, { message: content });
   }
 
+  return response;
+}
+
+/**
+ * Fetch a CSV file, usually from the REST service
+ */
+export async function fetchCSVFileFromRESTService(url: string, filename: string, { isAuthenticated = true } = {}) {
+  const response = await fetchFromRESTService(url, { isAuthenticated });
+  const content = await response.text();
   return exportFile('text/csv;charset=utf-8', `${filename}.csv`, content);
 }
 
-export function getGithubRepos(accessToken) {
-  // NOTE: it's tempting to move the access token to the Authorization HTTP header
-  // But we need to make sure it works well with Cypress ci.intercept
-  return fetch(`/api/github-repositories?access_token=${accessToken}`).then(checkResponseStatus);
+export function getGithubRepos(accessToken: string | string[]) {
+  return fetch('/api/github-repositories', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  }).then(checkResponseStatus);
 }
 
-export function sendContactMessage(body) {
+export function sendContactMessage(body: object) {
   return fetch('/api/contact/send-message', {
     method: 'POST',
     headers: {
@@ -491,6 +512,6 @@ export function sendContactMessage(body) {
   }).then(checkResponseStatus);
 }
 
-export function searchDocs(query) {
+export function searchDocs(query: string) {
   return fetch(`/api/docs/search?query=${query}`).then(checkResponseStatus);
 }

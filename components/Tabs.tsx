@@ -1,13 +1,14 @@
 import React from 'react';
 import { clsx } from 'clsx';
-import { isNil } from 'lodash';
+import { isNil } from 'lodash-es';
 import { useIntl } from 'react-intl';
 
 import { useWindowResize, VIEWPORTS } from '../lib/hooks/useWindowResize';
+import { i18nSearchCount } from '../lib/i18n/search';
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/Select';
 
-const abbreviateNumber = number => {
+const abbreviateNumber = (number: number) => {
   if (number >= 1000000000) {
     return `${(number / 1000000000).toFixed(1)}B`;
   } else if (number >= 1000000) {
@@ -19,7 +20,8 @@ const abbreviateNumber = number => {
   }
 };
 
-const Count = ({ count, selected }: { count?: number; selected?: boolean }) => {
+const Count = ({ count, isCapped, selected }: { count?: number; isCapped?: boolean; selected?: boolean }) => {
+  const intl = useIntl();
   if (isNil(count)) {
     return null;
   }
@@ -30,24 +32,26 @@ const Count = ({ count, selected }: { count?: number; selected?: boolean }) => {
         selected ? 'bg-primary/10 text-primary' : 'bg-muted text-foreground',
       )}
     >
-      {abbreviateNumber(count)}
+      {isCapped ? i18nSearchCount(intl, count, true) : abbreviateNumber(count)}
     </span>
   );
 };
 
-type TabsProps = {
-  tabs: readonly { id: string; label: React.ReactNode | string; count?: number }[];
+type TabsProps<Id extends string> = {
+  /** `isCountCapped`: the count is a lower bound, displayed unabbreviated with a "+" (e.g. "10,000+") */
+  tabs: readonly { id: Id; label: React.ReactNode | string; count?: number; isCountCapped?: boolean }[];
   selectedId?: string;
-  onChange?: (value: string) => void;
+  onChange?: (value: Id) => void;
   variant?: 'horizontal' | 'vertical';
 };
 
-const Tabs = ({ tabs, selectedId, onChange, ...props }: TabsProps) => {
+const Tabs = <Id extends string>({ tabs, selectedId, onChange, ...props }: TabsProps<Id>) => {
   const { viewport } = useWindowResize();
   const intl = useIntl();
   if (viewport === VIEWPORTS.XSMALL) {
     return (
-      <Select onValueChange={val => onChange(val)} value={selectedId ?? ''}>
+      // The select items values are the tab ids
+      <Select onValueChange={val => onChange!(val as Id)} value={selectedId ?? ''}>
         <SelectTrigger data-cy={`view-${selectedId}`} className={selectedId && 'font-medium text-primary'}>
           <SelectValue
             className="font-bold"
@@ -58,7 +62,7 @@ const Tabs = ({ tabs, selectedId, onChange, ...props }: TabsProps) => {
           {tabs.map(tab => {
             return (
               <SelectItem value={tab.id} key={tab.id} className="">
-                <span>{tab.label}</span> <Count count={tab.count} />
+                <span>{tab.label}</span> <Count count={tab.count} isCapped={tab.isCountCapped} />
               </SelectItem>
             );
           })}
@@ -80,7 +84,11 @@ const Tabs = ({ tabs, selectedId, onChange, ...props }: TabsProps) => {
               )}
             >
               <div className="font-bold">{tab.label}</div>
-              {!isNil(tab.count) && !isNaN(tab.count) && <div className="text-xs text-slate-600">({tab.count})</div>}
+              {!isNil(tab.count) && !isNaN(tab.count) && (
+                <div className="text-xs text-slate-600">
+                  ({tab.isCountCapped ? i18nSearchCount(intl, tab.count, true) : tab.count})
+                </div>
+              )}
             </button>
           );
         })}
@@ -105,7 +113,7 @@ const Tabs = ({ tabs, selectedId, onChange, ...props }: TabsProps) => {
                   : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground/80',
               )}
             >
-              {tab.label} <Count count={tab.count} selected={selected} />
+              {tab.label} <Count count={tab.count} isCapped={tab.isCountCapped} selected={selected} />
             </button>
           );
         })}

@@ -4,7 +4,14 @@ import { defineMessage } from 'react-intl';
 import { z } from 'zod';
 
 import type { FilterComponentProps, FilterConfig } from '../../../lib/filters/filter-types';
-import type { Account } from '../../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  ContributionsTiersQuery,
+  ContributionsTiersQueryVariables,
+  ContributionTierQuery,
+  ContributionTierQueryVariables,
+  TierNameFragment,
+} from '../../../lib/graphql/types/v2/graphql';
 import { isMulti } from '@/lib/filters/schemas';
 
 import ComboSelectFilter from './ComboSelectFilter';
@@ -60,12 +67,13 @@ const contributionTierQuery = gql`
   ${tierNameFragment}
 `;
 
-function TierRenderer({ tierId }) {
-  const { data: fragmentData } = useFragment({
+function TierRenderer({ tierId }: { tierId: string }) {
+  const { data: fragmentData } = useFragment<TierNameFragment>({
     fragment: tierNameFragment,
     from: { __typename: 'Tier', id: tierId },
   });
-  const { data: queryData } = useQuery(contributionTierQuery, {
+  // The result is read from the cache, through the fragment above
+  useQuery<ContributionTierQuery, ContributionTierQueryVariables>(contributionTierQuery, {
     variables: {
       tierId,
     },
@@ -73,7 +81,7 @@ function TierRenderer({ tierId }) {
     fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
     skip: Boolean(fragmentData.name),
   });
-  return fragmentData.name ?? queryData?.name ?? tierId;
+  return fragmentData.name ?? tierId;
 }
 
 function TierFilter({
@@ -85,12 +93,16 @@ function TierFilter({
   z.infer<typeof schema>,
   { accountSlug: string; childrenAccounts?: Account[]; selectedAccountSlug?: string }
 >) {
-  const { data, loading } = useQuery(contributionsTiersQuery, {
-    variables: { slug: meta.accountSlug },
+  // The pages using this filter set `meta`
+  const { data, loading } = useQuery<ContributionsTiersQuery, ContributionsTiersQueryVariables>(
+    contributionsTiersQuery,
+    {
+      variables: { slug: meta!.accountSlug },
 
-    fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
-    skip: !meta.accountSlug,
-  });
+      fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
+      skip: !meta!.accountSlug,
+    },
+  );
 
   // Get tiers for the selected account, or all tiers grouped by account if none selected
   const { tierOptions, groupedOptions } = React.useMemo(() => {
@@ -99,45 +111,52 @@ function TierFilter({
     }
 
     // If an account is selected, show only its tiers
-    if (meta.selectedAccountSlug) {
+    // The API returns no `null` tiers
+    if (meta!.selectedAccountSlug) {
       const account =
-        meta.selectedAccountSlug === meta.accountSlug
+        meta!.selectedAccountSlug === meta!.accountSlug
           ? data.account
-          : data.account.childrenAccounts?.nodes?.find(child => child.slug === meta.selectedAccountSlug);
+          : data.account.childrenAccounts?.nodes?.find(child => child!.slug === meta!.selectedAccountSlug);
 
-      const tiers = account?.tiers?.nodes?.map(tier => ({ label: tier.name, value: tier.id })) || [];
+      const tiers =
+        (account &&
+          'tiers' in account &&
+          account.tiers?.nodes?.map(tier => ({ label: tier!.name, value: tier!.id }))) ||
+        [];
       return { tierOptions: tiers, groupedOptions: undefined };
     }
 
     // No account selected - show all tiers, grouped by account
-    const hasChildren = data.account.childrenAccounts?.nodes?.length > 0;
+    const hasChildren = Boolean(data.account.childrenAccounts?.nodes?.length);
     if (!hasChildren) {
-      const tiers = data.account.tiers?.nodes?.map(tier => ({ label: tier.name, value: tier.id })) || [];
+      const tiers =
+        ('tiers' in data.account && data.account.tiers?.nodes?.map(tier => ({ label: tier!.name, value: tier!.id }))) ||
+        [];
       return { tierOptions: tiers, groupedOptions: undefined };
     }
 
-    const groups: { label: string; options: { label: string; value: string }[] }[] = [];
-    if (data.account.tiers?.nodes?.length) {
+    const groups: { label?: string | null; options: { label: string | null | undefined; value: string }[] }[] = [];
+    if ('tiers' in data.account && data.account.tiers?.nodes?.length) {
       groups.push({
         label: data.account.name,
-        options: data.account.tiers.nodes.map(tier => ({ label: tier.name, value: tier.id })),
+        options: data.account.tiers.nodes.map(tier => ({ label: tier!.name, value: tier!.id })),
       });
     }
-    data.account.childrenAccounts.nodes.forEach(childAccount => {
-      if (childAccount.tiers?.nodes?.length) {
+    data.account.childrenAccounts.nodes!.forEach(childAccount => {
+      if ('tiers' in childAccount! && childAccount.tiers?.nodes?.length) {
         groups.push({
           label: childAccount.name,
-          options: childAccount.tiers.nodes.map(tier => ({ label: tier.name, value: tier.id })),
+          options: childAccount.tiers.nodes.map(tier => ({ label: tier!.name, value: tier!.id })),
         });
       }
     });
 
     return { tierOptions: [], groupedOptions: groups.length > 0 ? groups : undefined };
-  }, [data?.account, meta.selectedAccountSlug, meta.accountSlug]);
+  }, [data?.account, meta!.selectedAccountSlug, meta!.accountSlug]);
 
   // Auto-unselect tiers that don't belong to selected account
   React.useEffect(() => {
-    if (!meta.selectedAccountSlug || !value) {
+    if (!meta!.selectedAccountSlug || !value) {
       return;
     }
 
@@ -147,7 +166,7 @@ function TierFilter({
     if (validTiers.length !== selectedTiers.length) {
       onChange(validTiers.length > 0 ? validTiers : undefined);
     }
-  }, [meta.selectedAccountSlug, value, tierOptions, onChange]);
+  }, [meta!.selectedAccountSlug, value, tierOptions, onChange]);
 
   return (
     <ComboSelectFilter
@@ -165,11 +184,13 @@ function TierFilter({
 export const tierFilter: FilterConfig<z.infer<typeof schema>> = {
   schema,
   toVariables: value => {
-    return { tier: value.map(id => ({ id })) };
+    // Unset filters are omitted from the variables
+    return { tier: value!.map(id => ({ id })) };
   },
   filter: {
     labelMsg: defineMessage({ defaultMessage: 'Tier', id: 'b07w+D' }),
     Component: TierFilter,
-    valueRenderer: ({ value }) => <TierRenderer tierId={value} />,
+    // Value renderers only get set values
+    valueRenderer: ({ value }) => <TierRenderer tierId={value!} />,
   },
 };

@@ -1,8 +1,10 @@
 import React from 'react';
 import { clsx } from 'clsx';
-import { capitalize } from 'lodash';
+import { capitalize } from 'lodash-es';
+import type { IntlShape, MessageDescriptor } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import type { Activity, Conversation, Expense, Order, Update } from '../../../../lib/graphql/types/v2/graphql';
 import { ActivityDescriptionI18n } from '../../../../lib/i18n/activities';
 import formatCollectiveType from '../../../../lib/i18n/collective-type';
 import formatMemberRole from '../../../../lib/i18n/member-role';
@@ -24,9 +26,36 @@ const ResourceTag = ({ children, disabled }: { children: React.ReactNode; disabl
   </div>
 );
 
+type LinkedAccount = React.ComponentProps<typeof LinkCollective>['collective'];
+
+/** The activity fields read to describe it. Callers select different subsets of them, so all are optional. */
+export type ActivityForDisplay = {
+  type?: string;
+  data?: Activity['data'];
+  isSystem?: boolean;
+  individual?: LinkedAccount;
+  fromAccount?: LinkedAccount;
+  account?: (NonNullable<LinkedAccount> & { parent?: LinkedAccount }) | null;
+  host?: LinkedAccount;
+  expense?:
+    | (Partial<Pick<Expense, 'id' | 'legacyId' | 'description'>> & {
+        amountV2?: Partial<Expense['amountV2']> | null;
+        payee?: LinkedAccount;
+        account?: LinkedAccount;
+      })
+    | null;
+  order?:
+    | (Partial<Pick<Order, 'legacyId' | 'description'>> & {
+        toAccount?: Parameters<typeof getCollectivePageRoute>[0];
+      })
+    | null;
+  update?: Partial<Pick<Update, 'slug' | 'title'>> | null;
+  conversation?: Partial<Pick<Conversation, 'id' | 'slug' | 'title'>> | null;
+};
+
 export const getActivityVariables = (
-  intl,
-  activity,
+  intl: IntlShape,
+  activity: ActivityForDisplay,
   options?: {
     onClickExpense?: (id: number) => void;
   },
@@ -43,8 +72,8 @@ export const getActivityVariables = (
       truncateNameLength={30}
       hoverCardProps={{
         includeAdminMembership: {
-          hostSlug: activity.host?.slug,
-          accountSlug: activity.account?.slug,
+          hostSlug: activity.host?.slug as string | undefined,
+          accountSlug: activity.account?.slug as string | undefined,
         },
       }}
     />
@@ -58,8 +87,8 @@ export const getActivityVariables = (
       {...(activity.individual && {
         hoverCardProps: {
           includeAdminMembership: {
-            hostSlug: activity.host?.slug,
-            accountSlug: activity.account?.slug,
+            hostSlug: activity.host?.slug as string | undefined,
+            accountSlug: activity.account?.slug as string | undefined,
           },
         },
       })}
@@ -78,7 +107,6 @@ export const getActivityVariables = (
       collective={activity.account}
       truncateNameLength={30}
       withHoverCard
-      hoverCardProps={{ displayFollowButton: true }}
       className="font-medium hover:underline"
     />
   ),
@@ -91,20 +119,21 @@ export const getActivityVariables = (
       className="font-medium hover:underline"
     />
   ),
-  Amount: msg => {
+  Amount: (msg: React.ReactNode) => {
     if (!activity.expense) {
       return msg;
     }
 
     return (
       <FormattedMoneyAmount
-        amount={activity.expense.amountV2.valueInCents}
-        currency={activity.expense.amountV2.currency}
+        // Queries whose messages show an amount select `amountV2`
+        amount={activity.expense.amountV2!.valueInCents}
+        currency={activity.expense.amountV2!.currency}
         precision={2}
       />
     );
   },
-  Payee: msg =>
+  Payee: (msg: React.ReactNode) =>
     !activity.expense ? (
       msg
     ) : (
@@ -115,7 +144,7 @@ export const getActivityVariables = (
         className="font-medium hover:underline"
       />
     ),
-  Expense: msg =>
+  Expense: (msg: React.ReactNode) =>
     !activity.expense ? (
       <ResourceTag disabled>
         <FormattedMessage defaultMessage="Deleted expense" id="tt1zRa" />
@@ -123,10 +152,12 @@ export const getActivityVariables = (
     ) : (
       <ResourceTag>
         <LinkExpense
-          collective={activity.expense.account}
+          // Activity queries select the expense account with its slug and type
+          collective={activity.expense.account as React.ComponentProps<typeof LinkExpense>['collective']}
           expense={activity.expense}
           title={activity.expense.description}
-          onClick={options?.onClickExpense}
+          // `LinkExpense` passes `legacyId` (a number) when the expense has one, which activity expenses do
+          onClick={options?.onClickExpense as (expenseId: string | number) => void}
         >
           {msg || `#${activity.expense.legacyId}`}
         </LinkExpense>
@@ -153,7 +184,7 @@ export const getActivityVariables = (
       return (
         <ResourceTag>
           <LinkExpense
-            collective={activity.expense.account}
+            collective={activity.expense.account as React.ComponentProps<typeof LinkExpense>['collective']}
             expense={activity.expense}
             title={activity.expense.description}
             className="text-slate-800"
@@ -174,20 +205,20 @@ export const getActivityVariables = (
       );
     }
   },
-  Order: msg =>
+  Order: (msg: React.ReactNode) =>
     !activity.order ? (
       msg
     ) : (
       <ResourceTag>
         <Link
           href={`${getCollectivePageRoute(activity.order.toAccount)}/contributions/${activity.order.legacyId}`}
-          title={activity.order.description}
+          title={activity.order.description as string | undefined}
         >
           {msg} #{activity.order.legacyId}
         </Link>
       </ResourceTag>
     ),
-  Update: msg =>
+  Update: (msg: React.ReactNode) =>
     !activity.update ? (
       msg
     ) : (
@@ -200,7 +231,7 @@ export const getActivityVariables = (
         </Link>
       </ResourceTag>
     ),
-  Conversation: msg =>
+  Conversation: (msg: React.ReactNode) =>
     !activity.conversation ? (
       msg
     ) : (
@@ -225,19 +256,18 @@ export const getActivityVariables = (
 });
 
 interface ActivityDescriptionProps {
-  activity: {
-    type: string;
-  };
+  activity: ActivityForDisplay & { type: string };
 }
 
 const ActivityDescription = ({ activity }: ActivityDescriptionProps) => {
   const intl = useIntl();
 
-  if (!ActivityDescriptionI18n[activity.type]) {
-    return capitalize(activity.type.replace('_', ' '));
+  const message = ActivityDescriptionI18n[activity.type as keyof typeof ActivityDescriptionI18n];
+  if (!message) {
+    return capitalize(activity.type.replaceAll('_', ' '));
   }
 
-  return intl.formatMessage(ActivityDescriptionI18n[activity.type], getActivityVariables(intl, activity));
+  return intl.formatMessage(message as MessageDescriptor, getActivityVariables(intl, activity));
 };
 
 export default ActivityDescription;

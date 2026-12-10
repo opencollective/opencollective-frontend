@@ -1,18 +1,15 @@
 import React from 'react';
 import type {
-  CellContext as TanCellContext,
-  ColumnDef,
+  ColumnVisibilityState,
   OnChangeFn,
-  Row,
+  RowData,
   RowSelectionState,
   SortingState,
-  TableMeta,
-  VisibilityState,
 } from '@tanstack/react-table';
-import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table';
+import { flexRender, useTable } from '@tanstack/react-table';
 import { cva } from 'class-variance-authority';
-import clsx from 'clsx';
-import { isEqual, omitBy } from 'lodash';
+import { clsx } from 'clsx';
+import { isEqual, omitBy } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { GetActions } from '../../lib/actions/types';
@@ -24,9 +21,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 
 import { ColumnToggleDropdown } from './ColumnToggleDropdown';
 import { RowActionsMenu } from './RowActionsMenu';
+import type { CellContext as TanCellContext, ColumnDef, Row, TableMeta } from './tableFeatures';
+import { dataTableFeatures } from './tableFeatures';
 
-interface DataTableProps<TData, TValue> {
-  columns: ColumnDef<TData, TValue>[];
+interface DataTableProps<TData extends RowData> {
+  columns: ColumnDef<TData>[];
   data: TData[];
   loading?: boolean;
   meta?: TableMeta<TData>;
@@ -39,7 +38,7 @@ interface DataTableProps<TData, TValue> {
     event?: React.MouseEvent,
   ) => void;
   openDrawer?: (row: Row<TData>, actionsMenuTriggerRef?: React.RefObject<HTMLElement>) => void;
-  onHoverRow?: (row: Row<TData>) => void;
+  onHoverRow?: (row: Row<TData> | null) => void;
   rowHasIndicator?: (row: Row<TData>) => boolean;
   className?: string;
   innerClassName?: string;
@@ -52,12 +51,12 @@ interface DataTableProps<TData, TValue> {
   getRowDataCy?: (row: Row<TData>) => string;
   getRowClassName?: (row: Row<TData>) => string;
   getRowId?: (data: TData) => string;
-  columnVisibility?: VisibilityState;
-  setColumnVisibility?: OnChangeFn<VisibilityState>;
-  defaultColumnVisibility?: VisibilityState;
+  columnVisibility?: ColumnVisibilityState;
+  setColumnVisibility?: OnChangeFn<ColumnVisibilityState>;
+  defaultColumnVisibility?: ColumnVisibilityState;
   queryFilter?: useQueryFilterReturnType<any, any>;
   getActions?: GetActions<TData>;
-  rowSelection?: Record<string, boolean>;
+  rowSelection?: RowSelectionState;
   setRowSelection?: OnChangeFn<RowSelectionState>;
   enableMultiRowSelection?: boolean;
   showQuickActions?: boolean;
@@ -65,7 +64,7 @@ interface DataTableProps<TData, TValue> {
 
 const defaultGetRowId = (data: any) => data.id;
 
-export function DataTable<TData, TValue>({
+export function DataTable<TData extends RowData>({
   columns,
   data,
   loading,
@@ -94,7 +93,7 @@ export function DataTable<TData, TValue>({
   showQuickActions,
   meta, // TODO: Possibly remove this prop once the getActions pattern is implemented fully
   ...tableProps
-}: DataTableProps<TData, TValue>) {
+}: DataTableProps<TData>) {
   const intl = useIntl();
   const [sorting, setSorting] = React.useState<SortingState>(initialSort ?? []);
   const [rowSelection, setRowSelection] = React.useState({});
@@ -104,12 +103,11 @@ export function DataTable<TData, TValue>({
     omitBy(defaultColumnVisibility, v => v),
   );
 
-  const table = useReactTable<TData>({
+  const table = useTable({
+    features: dataTableFeatures,
     data: data || [],
     columns,
-    getCoreRowModel: getCoreRowModel(),
     onSortingChange: setSorting,
-    getSortedRowModel: getSortedRowModel(),
     onRowSelectionChange: setRowSelectionFromProps ?? setRowSelection,
     enableMultiRowSelection,
     getRowId,
@@ -199,7 +197,7 @@ export function DataTable<TData, TValue>({
             ))
         ) : (
           <TableRow highlightOnHover={false}>
-            <TableCell colSpan={columns.length} compact={compact}>
+            <TableCell colSpan={table.getVisibleFlatColumns().length} compact={compact}>
               <div className="p-4 text-center text-slate-500">
                 {emptyMessage ? emptyMessage() : <FormattedMessage defaultMessage="No data" id="UG5qoS" />}
               </div>
@@ -211,7 +209,7 @@ export function DataTable<TData, TValue>({
       {footer && (
         <tfoot>
           <tr>
-            <th colSpan={table.getCenterLeafColumns().length}>{footer}</th>
+            <th colSpan={table.getVisibleFlatColumns().length}>{footer}</th>
           </tr>
         </tfoot>
       )}
@@ -219,7 +217,7 @@ export function DataTable<TData, TValue>({
   );
 }
 
-function DataTableRow({
+function DataTableRow<TData extends RowData>({
   row,
   getRowClassName,
   onClickRow,
@@ -228,14 +226,27 @@ function DataTableRow({
   tableProps,
   compact,
   onHoverRow,
+}: {
+  row: Row<TData>;
+  getRowClassName?: DataTableProps<TData>['getRowClassName'];
+  onClickRow?: DataTableProps<TData>['onClickRow'];
+  getRowDataCy?: DataTableProps<TData>['getRowDataCy'];
+  rowHasIndicator?: DataTableProps<TData>['rowHasIndicator'];
+  tableProps: { fullWidth?: boolean };
+  compact?: boolean;
+  onHoverRow?: DataTableProps<TData>['onHoverRow'];
 }) {
   // Reference that can be picked up by the actions column, to enable returning focus when closing a drawer or modal opened from actions menu
-  const actionsMenuTriggerRef = React.useRef(null);
+  const actionsMenuTriggerRef = React.useRef<HTMLElement>(null);
   return (
     <TableRow
       data-cy={getRowDataCy?.(row) || `datatable-row-${row.id}`}
       data-state={row.getIsSelected() && 'selected'}
-      className={cn(getRowClassName?.(row), onClickRow && 'cursor-pointer')}
+      className={cn(
+        getRowClassName?.(row),
+        onClickRow && 'cursor-pointer',
+        rowHasIndicator?.(row) && 'overflow-hidden',
+      )}
       {...(onClickRow && {
         onClick: e => onClickRow(row, actionsMenuTriggerRef, e),
       })}
@@ -280,7 +291,7 @@ export const stickyColumnVariants = cva(
         select:
           'left-0 z-1 w-10 max-w-10 min-w-10 [filter:drop-shadow(2px_0px_6px_rgba(0,0,0,var(--scroll-shadow-left,0)))] [clip-path:inset(0px_-20px_0px_0px)]',
         actions:
-          'right-0 w-12 max-w-12 min-w-12 !pr-2 [filter:drop-shadow(-2px_0px_6px_rgba(0,0,0,var(--scroll-shadow-right,0)))]', //[clip-path:inset(0px_0px_0px_-20px)]
+          'right-0 w-12 max-w-12 min-w-12 !pr-2 [filter:drop-shadow(-2px_0px_6px_rgba(0,0,0,var(--scroll-shadow-right,0)))]', // [clip-path:inset(0px_0px_0px_-20px)]
       },
     },
   },

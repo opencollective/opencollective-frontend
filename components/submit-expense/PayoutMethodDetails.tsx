@@ -1,6 +1,6 @@
 import React from 'react';
 import { clsx } from 'clsx';
-import { startCase, upperCase } from 'lodash';
+import { startCase, upperCase } from 'lodash-es';
 import { ChevronDown } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
@@ -17,15 +17,18 @@ import { Skeleton } from '../ui/Skeleton';
 
 import type { ExpenseForm } from './useExpenseForm';
 
-function flattenDetailsObject(details: any) {
+function flattenDetailsObject(details: any, parentKey?: string) {
   return Object.entries(details).reduce((acc, [key, value]) => {
-    if (typeof value === 'object') {
-      return [...acc, ...flattenDetailsObject(value)];
+    const id = parentKey ? `${parentKey}.${key}` : key;
+    if (value === null || value === undefined) {
+      return acc;
+    } else if (typeof value === 'object') {
+      return [...acc, ...flattenDetailsObject(value, id)];
     }
     return [
       ...acc,
       {
-        id: key,
+        id,
         label: startCase(key),
         value: value,
       },
@@ -139,7 +142,7 @@ function getPayoutMethodDetailItems(props: PayoutMethodDetailsProps) {
 }
 
 export function PayoutMethodDetailsContainer(props: {
-  payoutMethod: ExpenseForm['options']['payoutMethod'];
+  payoutMethod: NonNullable<ExpenseForm['options']['payoutMethod']>;
   maxItems?: number;
   className?: string;
   privateMessage?: React.ReactNode;

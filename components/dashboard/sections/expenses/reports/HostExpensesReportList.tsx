@@ -1,7 +1,8 @@
 import React from 'react';
 import { gql, useQuery } from '@apollo/client';
 import dayjs from 'dayjs';
-import { groupBy, orderBy, sumBy } from 'lodash';
+import { groupBy, orderBy, sumBy } from 'lodash-es';
+import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
@@ -16,13 +17,14 @@ import FormattedMoneyAmount from '../../../../FormattedMoneyAmount';
 import Loading from '../../../../Loading';
 import MessageBoxGraphqlError from '../../../../MessageBoxGraphqlError';
 import { DataTable } from '../../../../table/DataTable';
+import type { ColumnDef } from '../../../../table/tableFeatures';
 import Tabs from '../../../../Tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../ui/Tooltip';
 import DashboardHeader from '../../../DashboardHeader';
 import { Pagination } from '../../../filters/Pagination';
 import type { DashboardSectionProps } from '../../../types';
 import { CurrentPeriodBadge } from '../../reports/CurrentPeriodBadge';
-import { renderReportPeriodLabel, serializeReportSlug } from '../../reports/ReportPeriodSelector';
+import { renderReportPeriodLabel, serializeReportSlug, type variablesSchema } from '../../reports/ReportPeriodSelector';
 
 const schema = z.object({
   timeUnit: z.enum(['MONTH', 'QUARTER', 'YEAR']).default('MONTH'),
@@ -30,12 +32,29 @@ const schema = z.object({
   offset: integer.default(0),
 });
 
-const getColumns = intl => [
+type ReportNode = NonNullable<
+  NonNullable<NonNullable<HostExpensesReportListQuery['host']>['hostExpensesReport']>['nodes']
+>[number];
+
+type Total = {
+  currency: NonNullable<ReportNode['amount']>['currency'];
+  valueInCents: number;
+};
+
+type Row = {
+  period: z.infer<typeof variablesSchema>;
+  managedExpensesCount: number;
+  operationalExpensesCount: number;
+  managedExpensesTotal: Total;
+  operationalExpensesTotal: Total;
+};
+
+const getColumns = (intl: IntlShape): ColumnDef<Row>[] => [
   {
     accessorKey: 'period',
     header: intl.formatMessage({ id: 'Period', defaultMessage: 'Period' }),
     cell: ({ cell }) => {
-      const period = cell.getValue();
+      const period = cell.getValue() as Row['period'];
       return (
         <span className="flex items-center gap-2 font-medium">
           {renderReportPeriodLabel(period)}
@@ -49,7 +68,7 @@ const getColumns = intl => [
     meta: { className: 'w-44 text-right' },
     header: intl.formatMessage({ defaultMessage: 'Managed expenses', id: 'nUoOoO' }),
     cell: ({ cell, row }) => {
-      const amount = cell.getValue();
+      const amount = cell.getValue() as Total;
       const count = row.original.managedExpensesCount;
       return (
         <div className="inline-flex items-center gap-1 font-normal text-muted-foreground">
@@ -75,7 +94,7 @@ const getColumns = intl => [
     meta: { className: 'w-44 text-right' },
     header: intl.formatMessage({ defaultMessage: 'Operational expenses', id: 'SMApM2' }),
     cell: ({ cell, row }) => {
-      const amount = cell.getValue();
+      const amount = cell.getValue() as Total;
       const count = row.original.operationalExpensesCount;
       return (
         <div className="inline-flex items-center gap-1 font-normal text-muted-foreground">
@@ -99,7 +118,8 @@ const getColumns = intl => [
 ];
 
 export function HostExpensesReportList(props: DashboardSectionProps) {
-  const queryFilter = useQueryFilter({
+  // Without `toVariables`, the filter values are used as query variables
+  const queryFilter = useQueryFilter<typeof schema, HostExpensesReportListQueryVariables>({
     filters: {},
     schema,
   });
@@ -138,15 +158,16 @@ export function HostExpensesReportList(props: DashboardSectionProps) {
   const intl = useIntl();
   const tabs = React.useMemo(
     () => [
-      { id: 'MONTH', label: intl.formatMessage({ id: 'Frequency.Monthly', defaultMessage: 'Monthly' }) },
-      { id: 'QUARTER', label: intl.formatMessage({ id: 'quarter', defaultMessage: 'Quarterly' }) },
-      { id: 'YEAR', label: intl.formatMessage({ id: 'Frequency.Yearly', defaultMessage: 'Yearly' }) },
+      { id: 'MONTH' as const, label: intl.formatMessage({ id: 'Frequency.Monthly', defaultMessage: 'Monthly' }) },
+      { id: 'QUARTER' as const, label: intl.formatMessage({ id: 'quarter', defaultMessage: 'Quarterly' }) },
+      { id: 'YEAR' as const, label: intl.formatMessage({ id: 'Frequency.Yearly', defaultMessage: 'Yearly' }) },
     ],
     [intl],
   );
 
   const onChangeTab = React.useCallback(
-    id => {
+    // The tab ids are the `timeUnit` values
+    (id: z.infer<typeof schema>['timeUnit']) => {
       queryFilter.setFilters({ timeUnit: id, offset: 0 });
     },
     [queryFilter],
@@ -158,8 +179,10 @@ export function HostExpensesReportList(props: DashboardSectionProps) {
     }
 
     const timeUnit = query.data?.host?.hostExpensesReport?.timeUnit;
+    // dayjs types only list the lowercase unit names, it accepts any case
+    const unit = timeUnit as string as 'month' | 'quarter' | 'year';
 
-    const result = [];
+    const result: Row[] = [];
     const byDate = groupBy(query.data?.host?.hostExpensesReport?.nodes, 'date');
     Object.entries(byDate).forEach(([date, values]) => {
       const managedValueInCents = sumBy(
@@ -178,26 +201,22 @@ export function HostExpensesReportList(props: DashboardSectionProps) {
         values.filter(v => v.isHost),
         'count',
       );
+      // The API always sets the amount of a node, although the schema declares it nullable
       result.push({
         period: {
-          dateFrom: dayjs
-            .utc(date)
-            .startOf(timeUnit as any)
-            .toISOString(),
-          dateTo: dayjs
-            .utc(date)
-            .endOf(timeUnit as any)
-            .toISOString(),
-          timeUnit,
+          dateFrom: dayjs.utc(date).startOf(unit).toISOString(),
+          dateTo: dayjs.utc(date).endOf(unit).toISOString(),
+          // The API returns the requested unit, which the filter schema limits to these
+          timeUnit: timeUnit as Row['period']['timeUnit'],
         },
         managedExpensesCount,
         operationalExpensesCount,
         managedExpensesTotal: {
-          currency: values[0].amount.currency,
+          currency: values[0].amount!.currency,
           valueInCents: managedValueInCents,
         },
         operationalExpensesTotal: {
-          currency: values[0].amount.currency,
+          currency: values[0].amount!.currency,
           valueInCents: operationalValueInCents,
         },
       });

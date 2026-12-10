@@ -4,7 +4,7 @@ import { Markup } from 'interweave';
 import type { Router } from 'next/router';
 import { withRouter } from 'next/router';
 import type { IntlShape } from 'react-intl';
-import { defineMessages, FormattedMessage, injectIntl } from 'react-intl';
+import { defineMessages, FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 import { borders } from 'styled-system';
 
@@ -13,6 +13,7 @@ import { i18nGraphqlException } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
 import { getCollectivePageRoute, getDashboardRoute } from '../lib/url-helpers';
 import { compose, formatDate } from '../lib/utils';
+import injectIntl from '@/lib/injectIntl';
 import type LoggedInUser from '@/lib/LoggedInUser';
 
 import EmojiReactionPicker from './conversations/EmojiReactionPicker';
@@ -104,14 +105,14 @@ class StyledUpdate extends Component<
     }
 
     try {
-      await this.props.deleteUpdate({ variables: { id: this.props.update.id } });
+      await this.props.deleteUpdate!({ variables: { id: this.props.update.id } });
       this.props.router.push(`/${this.props.collective.slug}`);
     } catch (err) {
       toast({ variant: 'error', message: i18nGraphqlException(this.props.intl, err) });
     }
   };
 
-  renderUpdateMeta(update, isAdmin, editable) {
+  renderUpdateMeta(update: StyledUpdateProps['update'], isAdmin: boolean | undefined, editable: boolean | undefined) {
     const { intl, collective } = this.props;
     const { mode } = this.state;
     const fromAccount = update.fromCollective || update.fromAccount;
@@ -194,7 +195,7 @@ class StyledUpdate extends Component<
     }
   }
 
-  renderSummary(update) {
+  renderSummary(update: StyledUpdateProps['update']) {
     const { collective, isReloadingData } = this.props;
     return (
       <React.Fragment>
@@ -316,4 +317,4 @@ const addDeleteUpdateMutation = graphql(deleteUpdateMutation, {
 
 const addGraphql = compose(addDeleteUpdateMutation);
 
-export default injectIntl<'intl', Omit<StyledUpdateProps, 'router'>>(addGraphql(withRouter(StyledUpdate)));
+export default injectIntl(addGraphql(withRouter(StyledUpdate)));

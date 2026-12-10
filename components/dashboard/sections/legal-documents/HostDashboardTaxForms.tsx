@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../../lib/filters/filter-types';
 import { integer, isMulti } from '../../../../lib/filters/schemas';
 import { gql } from '../../../../lib/graphql/helpers';
-import type { HostTaxFormsQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
+import type { HostTaxFormsQuery, HostTaxFormsQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
 import { LegalDocumentRequestStatus } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import { i18nLegalDocumentStatus } from '../../../../lib/i18n/legal-document';
@@ -33,9 +33,10 @@ import { useLegalDocumentActions } from './actions';
 import LegalDocumentDrawer from './LegalDocumentDrawer';
 import LegalDocumentsTable from './LegalDocumentsTable';
 
-export const legalDocumentFields = gql`
+export const legalDocumentFieldsFragment = gql`
   fragment LegalDocumentFields on LegalDocument {
     id
+    publicId
     year
     type
     status
@@ -88,14 +89,14 @@ const hostDashboardTaxFormsQuery = gql`
       }
     }
   }
-  ${legalDocumentFields}
+  ${legalDocumentFieldsFragment}
 `;
 
 const NB_LEGAL_DOCUMENTS_DISPLAYED = 10;
 
 const requestedAtDateFilter = {
   ...dateFilter,
-  toVariables: value => dateToVariables(value, 'requestedAt'),
+  toVariables: (value: z.infer<typeof dateFilter.schema>) => dateToVariables(value, 'requestedAt'),
   filter: {
     ...dateFilter.filter,
     labelMsg: defineMessage({ id: 'LegalDocument.RequestedAt', defaultMessage: 'Requested at' }),
@@ -112,7 +113,7 @@ const schema = z.object({
   status: isMulti(z.nativeEnum(LegalDocumentRequestStatus)).optional(),
 });
 
-const toVariables: FiltersToVariables<z.infer<typeof schema>, HostTaxFormsQueryVariables> = {
+const toVariables: Partial<FiltersToVariables<z.infer<typeof schema>, HostTaxFormsQueryVariables>> = {
   account: accountFilter.toVariables,
   orderBy: orderByFilter.toVariables,
   searchTerm: searchFilter.toVariables,
@@ -126,12 +127,13 @@ const filters: FilterComponentConfigs<z.infer<typeof schema>> = {
   requestedAt: requestedAtDateFilter.filter,
   status: {
     labelMsg: defineMessage({ id: 'LegalDocument.Status', defaultMessage: 'Status' }),
-    valueRenderer: ({ intl, value }) => i18nLegalDocumentStatus(intl, value),
+    // All renderers pass `intl`, and the filter bar passes this `valueRenderer` to `Component`
+    valueRenderer: ({ intl, value }) => i18nLegalDocumentStatus(intl!, value!),
     Component: ({ valueRenderer, intl, ...props }) => (
       <ComboSelectFilter
         isMulti
         options={Object.values(LegalDocumentRequestStatus)
-          .map(value => ({ label: valueRenderer({ intl, value }), value }))
+          .map(value => ({ label: valueRenderer!({ intl, value }), value }))
           .sort(sortSelectOptions)}
         {...props}
       />
@@ -143,16 +145,19 @@ const HostDashboardTaxForms = ({ accountSlug: hostSlug }: DashboardSectionProps)
   const { account } = React.useContext(DashboardContext);
   const isUpgradeRequired = requiresUpgrade(account, FEATURES.TAX_FORMS);
 
-  const [focusedLegalDocumentId, setFocusedLegalDocumentId] = React.useState(null);
+  const [focusedLegalDocumentId, setFocusedLegalDocumentId] = React.useState<string | null>(null);
   const queryFilter = useQueryFilter({
     filters,
     schema,
     toVariables,
     meta: { hostSlug },
   });
-  const { data, error, loading, refetch } = useQuery(hostDashboardTaxFormsQuery, {
-    variables: { hostSlug, ...queryFilter.variables },
-  });
+  const { data, error, loading, refetch } = useQuery<HostTaxFormsQuery, Partial<HostTaxFormsQueryVariables>>(
+    hostDashboardTaxFormsQuery,
+    {
+      variables: { hostSlug, ...queryFilter.variables },
+    },
+  );
   const getActions = useLegalDocumentActions(data?.host, refetch, isUpgradeRequired);
 
   return (
@@ -163,7 +168,7 @@ const HostDashboardTaxForms = ({ accountSlug: hostSlug }: DashboardSectionProps)
 
       {error ? (
         <MessageBoxGraphqlError error={error} my={4} />
-      ) : !loading && !data?.host.taxForms?.nodes?.length ? (
+      ) : !loading && !data?.host!.taxForms?.nodes?.length ? (
         <EmptyResults
           hasFilters={queryFilter.hasFilters}
           entityType="TAX_FORM"
@@ -173,19 +178,21 @@ const HostDashboardTaxForms = ({ accountSlug: hostSlug }: DashboardSectionProps)
         <React.Fragment>
           <LegalDocumentsTable
             host={data?.host}
-            documents={data?.host.taxForms}
+            documents={data?.host!.taxForms}
             loading={loading}
             nbPlaceholders={NB_LEGAL_DOCUMENTS_DISPLAYED}
             resetFilters={() => queryFilter.resetFilters({})}
             getActions={getActions}
-            onOpen={document => setFocusedLegalDocumentId(document.id)}
+            onOpen={document => setFocusedLegalDocumentId(document.publicId)}
           />
-          <Pagination queryFilter={queryFilter} total={data?.host?.taxForms?.totalCount} />
+          {/* `Pagination` handles an `undefined` total while loading */}
+          <Pagination queryFilter={queryFilter} total={data?.host?.taxForms?.totalCount as number} />
           {data?.host && (
             <LegalDocumentDrawer
               open={Boolean(focusedLegalDocumentId)}
               host={data.host}
-              document={data.host.taxForms.nodes.find(d => d.id === focusedLegalDocumentId)}
+              // Collection nodes are database rows, never `null`
+              document={data.host.taxForms.nodes!.find(d => d!.publicId === focusedLegalDocumentId)!}
               onClose={() => setFocusedLegalDocumentId(null)}
               getActions={getActions}
             />

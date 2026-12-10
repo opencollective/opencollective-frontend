@@ -1,19 +1,25 @@
 import React from 'react';
 import { diffArrays, diffChars, diffJson } from 'diff';
-import { has, isEmpty, pickBy, startCase } from 'lodash';
+import { has, isEmpty, pickBy, startCase } from 'lodash-es';
 import { Pencil } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
 import { Flex } from '../../../Grid';
 
-const diffValues = (prevValue, newValue) => {
+type ValueDiff = { type: string; diff: { added?: boolean; removed?: boolean; value?: React.ReactNode }[] };
+
+// The values come from untyped JSON: the casts follow the `typeof` checks on either side
+const diffValues = (prevValue: unknown, newValue: unknown): ValueDiff => {
   if (typeof prevValue === 'string' || typeof newValue === 'string') {
-    return { type: 'string', diff: diffChars(prevValue ?? '', newValue ?? '') };
+    return { type: 'string', diff: diffChars((prevValue ?? '') as string, (newValue ?? '') as string) };
   } else if (Array.isArray(prevValue) || Array.isArray(newValue)) {
-    return { type: 'array', diff: diffArrays(prevValue ?? [], newValue ?? []) };
+    return {
+      type: 'array',
+      diff: diffArrays((prevValue ?? []) as unknown[], (newValue ?? []) as unknown[]) as ValueDiff['diff'],
+    };
   } else if (typeof prevValue === 'object' || typeof newValue === 'object') {
-    return { type: 'object', diff: diffJson(prevValue ?? {}, newValue ?? {}) };
+    return { type: 'object', diff: diffJson((prevValue ?? {}) as object, (newValue ?? {}) as object) };
   } else {
     return {
       type: 'default',
@@ -25,7 +31,9 @@ const diffValues = (prevValue, newValue) => {
   }
 };
 
-const deepCompare = (prev, next) => {
+type FieldDiff = { action: string; key: string; newValue?: string; prevValue?: string; changes?: ValueDiff };
+
+const deepCompare = (prev: Record<string, string>, next: Record<string, string>): FieldDiff[] => {
   const removedKeys = Object.keys(prev).filter(key => !has(next, key));
   const addedKeys = Object.keys(next).filter(key => !has(prev, key));
   const changedValues = pickBy(next, (value, key) => !addedKeys.includes(key) && prev[key] !== value);
@@ -76,11 +84,11 @@ const AddedValue = styled.div`
   border-radius: 8px;
 `;
 
-const shouldUseInlineDiff = changes => {
+const shouldUseInlineDiff = (changes: Partial<ValueDiff>) => {
   const diffLength = changes?.diff?.length ?? 0;
-  if (diffLength === 1 && (changes.diff[0].added || changes.diff[0].removed)) {
+  if (diffLength === 1 && (changes.diff![0].added || changes.diff![0].removed)) {
     return false; // When we only add or remove a value, it's clearer to just display old value / new value
-  } else if (diffLength === 2 && changes.diff[0].removed && changes.diff[1].added) {
+  } else if (diffLength === 2 && changes.diff![0].removed && changes.diff![1].added) {
     return false; // When we completely replace the value, it's clearer to just display old value / new value
   } else if (diffLength > 15) {
     return false; // When there are too many changes, it's clearer to just display old value / new value
@@ -135,7 +143,7 @@ export const GenericActivityDiffDataWithList = ({ activity }: GenericActivityDif
             <strong>+</strong>
           </div>
           <div className="flex w-full flex-col space-y-2">
-            {added.map(item => (
+            {added!.map(item => (
               <div key={item.id} className="w-full grow rounded bg-green-100 p-2">
                 {Object.keys(item)
                   .filter(key => item[key] && !DEFAULT_IGNORED_FIELDS.includes(key))
@@ -155,7 +163,7 @@ export const GenericActivityDiffDataWithList = ({ activity }: GenericActivityDif
             <strong>-</strong>
           </div>
           <div className="flex w-full flex-col space-y-2">
-            {removed.map(item => (
+            {removed!.map(item => (
               <div key={item.id} className="w-full grow rounded bg-red-100 p-2">
                 {Object.keys(item)
                   .filter(key => item[key] && !DEFAULT_IGNORED_FIELDS.includes(key))
@@ -175,7 +183,7 @@ export const GenericActivityDiffDataWithList = ({ activity }: GenericActivityDif
             <Pencil size={11} />
           </div>
           <div className="flex w-full flex-col space-y-2">
-            {edited.map(({ previousData, newData }) => (
+            {edited!.map(({ previousData, newData }) => (
               <div key={previousData.id} className="w-full grow rounded bg-blue-100 p-2">
                 {ALWAYS_DISPLAYED.map(key => {
                   if (previousData[key] === newData[key]) {
@@ -194,7 +202,7 @@ export const GenericActivityDiffDataWithList = ({ activity }: GenericActivityDif
                     return null;
                   }
 
-                  const changes = comparison['changes'] ?? {};
+                  const changes: Partial<ValueDiff> = comparison['changes'] ?? {};
                   const prevValue = comparison['prevValue'] ?? previousData[key];
                   const newValue = comparison['newValue'] ?? newData[key];
                   const useInlineDiff = shouldUseInlineDiff(changes);
@@ -210,7 +218,7 @@ export const GenericActivityDiffDataWithList = ({ activity }: GenericActivityDif
                         <div>
                           {useInlineDiff ? (
                             <InlineDiffContainer>
-                              {changes.diff.map((part, index) => (
+                              {changes.diff!.map((part, index) => (
                                 // eslint-disable-next-line react/no-array-index-key
                                 <React.Fragment key={index}>
                                   {part.added ? (
@@ -221,9 +229,9 @@ export const GenericActivityDiffDataWithList = ({ activity }: GenericActivityDif
                                     <span>{part.value}</span>
                                   )}
                                   {/* Separate array values (e.g. for tags) with commas */}
-                                  {changes.type === 'array' && index < changes.diff.length - 1 && ', '}
+                                  {changes.type === 'array' && index < changes.diff!.length - 1 && ', '}
                                   {/* For numbers & unknown types, show as "Previous value → New value" */}
-                                  {changes.type === 'default' && index < changes.diff.length - 1 && ' → '}
+                                  {changes.type === 'default' && index < changes.diff!.length - 1 && ' → '}
                                 </React.Fragment>
                               ))}
                             </InlineDiffContainer>

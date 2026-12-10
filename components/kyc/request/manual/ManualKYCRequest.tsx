@@ -1,9 +1,9 @@
 import React from 'react';
 import { FormikContext } from 'formik';
-import { isEmpty } from 'lodash';
+import { isEmpty } from 'lodash-es';
 import { ArrowLeft, Shield } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import z from 'zod';
+import { z } from 'zod';
 
 import type { AccountReferenceInput } from '@/lib/graphql/types/v2/graphql';
 
@@ -40,7 +40,7 @@ enum Steps {
 
 export function ManualKYCRequest(props: ManualKYCRequestProps) {
   const [step, setStep] = React.useState<Steps>(Steps.FORM);
-  const [request, setRequest] = React.useState({});
+  const [request, setRequest] = React.useState<z.infer<typeof ManualKYCRequestFormSchema>>({ legalName: '' });
 
   return (
     <React.Fragment>

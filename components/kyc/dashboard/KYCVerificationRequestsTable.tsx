@@ -1,5 +1,4 @@
 import React from 'react';
-import type { ColumnDef } from '@tanstack/react-table';
 import { useIntl } from 'react-intl';
 
 import type {
@@ -9,14 +8,15 @@ import type {
 } from '@/lib/graphql/types/v2/graphql';
 import { KycVerificationStatus } from '@/lib/graphql/types/v2/graphql';
 
+import { KYCVerificationProviderBadge } from '../components/KYCVerificationProviderBadge';
 import { AccountHoverCard } from '@/components/AccountHoverCard';
 import Avatar from '@/components/Avatar';
 import DateTime from '@/components/DateTime';
 import { actionsColumn, DataTable } from '@/components/table/DataTable';
 
+import type { ColumnDef } from '../../table/tableFeatures';
 import { useKYCVerificationActions } from '../actions/useKYCVerificationActions';
 import { KYCVerificationDrawer } from '../drawer/KYCVerificationDrawer';
-import { KYCVerificationProviderBadge } from '../drawer/KYCVerificationProviderBadge';
 import { KYCVerificationStatusBadge } from '../KYCVerificationStatusBadge';
 
 export type KYCVerificationRow = KycVerificationCollectionFieldsFragment['nodes'][number] & {
@@ -157,7 +157,7 @@ export function KYCVerificationRequestsTable(props: KYCVerificationRequestsTable
 
   return (
     <React.Fragment>
-      <DataTable<KYCVerificationRow, KYCVerificationRow>
+      <DataTable<KYCVerificationRow>
         loading={props.loading}
         columns={columns}
         data={props.data}

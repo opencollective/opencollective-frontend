@@ -1,7 +1,7 @@
 import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { useFormik } from 'formik';
-import { get, pick, startCase } from 'lodash';
+import { get, pick, startCase } from 'lodash-es';
 import { useRouter } from 'next/router';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
@@ -18,28 +18,34 @@ import type {
 } from '../lib/graphql/types/v2/graphql';
 import { DEFAULT_MINIMUM_AMOUNT } from '../lib/tier-utils';
 
+import { NewPlatformTipSelector } from './contribution-flow/NewPlatformTipContainer';
+import { PendingTierChangeNotice } from './contributions/PendingTierChangeNotice';
 import AddFundsModal from './dashboard/sections/collectives/AddFundsModal';
 import type { PaymentMethodOption } from './orders/PaymentMethodPicker';
 import PaymentMethodPicker from './orders/PaymentMethodPicker';
 import { getSubscriptionStartDate } from './recurring-contributions/AddPaymentMethod';
+import { cancelRecurringContributionMutation } from './recurring-contributions/graphql/queries';
 import {
   ContributionInterval,
+  getPlatformTipOptionFromAmount,
   tiersQuery,
   useContributeOptions,
   useUpdateOrder,
+  useUpdatePlatformTip,
 } from './recurring-contributions/UpdateOrderPopUp';
 import { useUpdatePaymentMethod } from './recurring-contributions/UpdatePaymentMethodPopUp';
 import { Button } from './ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/Dialog';
 import { toast, useToast } from './ui/useToast';
+import DateTime from './DateTime';
 import FormattedMoneyAmount from './FormattedMoneyAmount';
 import { Box, Flex } from './Grid';
 import I18nFormatters from './I18nFormatters';
+import InputAmount from './InputAmount';
 import Loading from './Loading';
 import LoadingPlaceholder from './LoadingPlaceholder';
 import type { BaseModalProps } from './ModalContext';
 import PayWithPaypalButton from './PayWithPaypalButton';
-import StyledInputAmount from './StyledInputAmount';
 import StyledRadioList from './StyledRadioList';
 import StyledSelect from './StyledSelect';
 import StyledTextarea from './StyledTextarea';
@@ -54,7 +60,7 @@ const i18nReasons = defineMessages({
   OTHER: { id: 'subscription.cancel.other', defaultMessage: 'Other' },
 });
 
-export type EditOrderActions = 'cancel' | 'editAmount' | 'editPaymentMethod' | 'editAddedFunds';
+export type EditOrderActions = 'cancel' | 'editAmount' | 'editPlatformTip' | 'editPaymentMethod' | 'editAddedFunds';
 
 type EditOrderModalProps = BaseModalProps & {
   order: any;
@@ -63,21 +69,12 @@ type EditOrderModalProps = BaseModalProps & {
   onSuccess?: () => void;
 };
 
-const cancelRecurringContributionMutation = gql`
-  mutation CancelRecurringContribution($order: OrderReferenceInput!, $reason: String!, $reasonCode: String!) {
-    cancelOrder(order: $order, reason: $reason, reasonCode: $reasonCode) {
-      id
-      status
-    }
-  }
-`;
-
 const CancelModal = (props: Omit<EditOrderModalProps, 'action'>) => {
   const intl = useIntl();
 
   const [submitCancellation] = useMutation(cancelRecurringContributionMutation);
 
-  const onSubmit = async values => {
+  const onSubmit = async (values: { order: { id: string }; reason: string; reasonCode: string }) => {
     try {
       await submitCancellation({
         variables: values,
@@ -139,7 +136,7 @@ const CancelModal = (props: Omit<EditOrderModalProps, 'action'>) => {
             {({ value, radio }) => (
               <Box data-cy={value} my={1} fontSize="13px" fontWeight={400}>
                 <Span mx={2}>{radio}</Span>
-                <Span>{intl.formatMessage(i18nReasons[value])}</Span>
+                <Span>{intl.formatMessage(i18nReasons[value as keyof typeof i18nReasons])}</Span>
               </Box>
             )}
           </StyledRadioList>
@@ -190,6 +187,7 @@ const EditAmountModal = (props: Omit<EditOrderModalProps, 'action'>) => {
   const tiers = get(data, 'account.tiers.nodes', null);
   const disableCustomContributions = get(data, 'account.settings.disableCustomContributions', false);
   const contributeOptionsState = useContributeOptions(props.order, tiers, tiersLoading, disableCustomContributions);
+  const hasTierOptions = tiers?.some((tier: { interval?: string | null }) => tier.interval !== null);
   const {
     amountOptions,
     inputAmountValue,
@@ -201,12 +199,14 @@ const EditAmountModal = (props: Omit<EditOrderModalProps, 'action'>) => {
   } = contributeOptionsState;
   const selectedTier = selectedContributeOption?.isCustom ? null : selectedContributeOption;
   const isPaypal = props.order.paymentMethod.service === PAYMENT_METHOD_SERVICE.PAYPAL;
-  const tipAmount = props.order.platformTipAmount?.valueInCents || 0;
   const newAmount = selectedAmountOption?.label === OTHER_LABEL ? inputAmountValue : selectedAmountOption?.value;
-  const newTotalAmount = newAmount + tipAmount; // For now tip can't be updated, we're just carrying it over
+  const newTotalAmount = newAmount + (props.order.platformTipAmount?.valueInCents || 0);
 
   // When we change the amount option (One of the presets or Other)
-  const setSelectedAmountOption = ({ label, value }) => {
+  const setSelectedAmountOption = ({
+    label,
+    value,
+  }: NonNullable<typeof contributeOptionsState.selectedAmountOption>) => {
     // Always set "Other" input value to the last one selected
     // "Other" itself doesn't have a pre-defined value
     if (label !== OTHER_LABEL) {
@@ -228,15 +228,20 @@ const EditAmountModal = (props: Omit<EditOrderModalProps, 'action'>) => {
       >
         <DialogHeader>
           <DialogTitle>
-            <FormattedMessage id="subscription.menu.updateTier" defaultMessage="Update tier" />
+            <FormattedMessage defaultMessage="Update contribution amount" id="HpWk9J" />
           </DialogTitle>
           <DialogDescription>
-            <FormattedMessage
-              id="subscription.updateTier.subheader"
-              defaultMessage="Pick an existing tier or enter a custom amount."
-            />
+            {hasTierOptions ? (
+              <FormattedMessage defaultMessage="Change the tier and recurring contribution amount." id="UNylJ0" />
+            ) : (
+              <FormattedMessage defaultMessage="Change the recurring contribution amount." id="HLCT2z" />
+            )}
           </DialogDescription>
         </DialogHeader>
+        <PendingTierChangeNotice
+          pendingTierChange={props.order.pendingTierChange}
+          nextChargeDate={props.order.nextChargeDate}
+        />
         {tiersLoading || contributeOptionsState.loading ? (
           <LoadingPlaceholder height={100} />
         ) : (
@@ -268,9 +273,9 @@ const EditAmountModal = (props: Omit<EditOrderModalProps, 'action'>) => {
                         <StyledSelect
                           inputId={`tier-amount-select-${props.order.id}`}
                           data-cy="tier-amount-select"
-                          onChange={setSelectedAmountOption}
+                          onChange={option => setSelectedAmountOption(option!)}
                           value={selectedAmountOption}
-                          options={amountOptions}
+                          options={amountOptions!}
                           my={2}
                           minWidth={150}
                           isSearchable={false}
@@ -283,14 +288,13 @@ const EditAmountModal = (props: Omit<EditOrderModalProps, 'action'>) => {
                             <FormattedMessage id="RecurringContributions.customAmount" defaultMessage="Custom amount" />
                           </P>
                           <Box>
-                            <StyledInputAmount
+                            <InputAmount
                               type="number"
                               data-cy="recurring-contribution-custom-amount-input"
                               currency={currency}
                               value={inputAmountValue}
                               onChange={setInputAmountValue}
                               min={DEFAULT_MINIMUM_AMOUNT}
-                              px="2px"
                             />
                           </Box>
                           <P fontSize="12px" fontWeight="600" my={2}>
@@ -322,6 +326,24 @@ const EditAmountModal = (props: Omit<EditOrderModalProps, 'action'>) => {
             )}
           </StyledRadioList>
         )}
+        {selectedTier &&
+          selectedTier.id !== props.order.tier?.id &&
+          selectedTier.id !== props.order.pendingTierChange?.tier?.id && (
+            <p className="mt-2 text-xs text-muted-foreground" data-cy="tier-change-timing">
+              {props.order.nextChargeDate ? (
+                <FormattedMessage
+                  defaultMessage="Moving to a tier that costs more than your last payment? It applies after your next payment at the new amount, on {date}. Until then, you keep your current tier."
+                  id="EditOrder.TierUpgradeTiming"
+                  values={{ date: <DateTime value={props.order.nextChargeDate} dateStyle="long" /> }}
+                />
+              ) : (
+                <FormattedMessage
+                  defaultMessage="Moving to a tier that costs more than your last payment? It applies after your next payment at the new amount. Until then, you keep your current tier."
+                  id="EditOrder.TierUpgradeTimingNoDate"
+                />
+              )}
+            </p>
+          )}
         <div className="mt-4 flex flex-wrap justify-between">
           {isPaypal && selectedAmountOption ? (
             <PayWithPaypalButton
@@ -337,8 +359,8 @@ const EditAmountModal = (props: Omit<EditOrderModalProps, 'action'>) => {
               tier={selectedTier}
               style={{ height: 47, size: 'responsive' }}
               subscriptionStartDate={getSubscriptionStartDate(props.order)}
-              onError={e => toast({ variant: 'error', title: e.message })}
-              onSuccess={({ subscriptionId }) =>
+              onError={(e: { message: string }) => toast({ variant: 'error', title: e.message })}
+              onSuccess={({ subscriptionId }: { subscriptionId?: string }) =>
                 updateOrder(selectedTier, selectedAmountOption, inputAmountValue, subscriptionId)
               }
             />
@@ -347,7 +369,108 @@ const EditAmountModal = (props: Omit<EditOrderModalProps, 'action'>) => {
               variant="outline"
               loading={isSubmittingOrder}
               data-cy="recurring-contribution-update-order-button"
-              onClick={() => updateOrder(selectedTier, selectedAmountOption, inputAmountValue)}
+              onClick={() => updateOrder(selectedTier, selectedAmountOption!, inputAmountValue)}
+              className="w-full"
+            >
+              <FormattedMessage id="actions.update" defaultMessage="Update" />
+            </Button>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
+const EditPlatformTipModal = (props: Omit<EditOrderModalProps, 'action'>) => {
+  const handleSuccess = () => {
+    props.setOpen(false);
+    props.onSuccess?.();
+  };
+  const { toast } = useToast();
+  const orderAmount = props.order.amount.valueInCents;
+  const orderCurrency = props.order.amount.currency;
+  const storedTipAmount = props.order.platformTipAmount?.valueInCents || 0;
+  const [tipAmount, setTipAmount] = React.useState(storedTipAmount);
+  const [selectedTipOption, setSelectedTipOption] = React.useState(() =>
+    getPlatformTipOptionFromAmount(storedTipAmount, orderAmount, orderCurrency),
+  );
+  // If the contribution amount changes under the modal (e.g. after editing the amount and
+  // refetching), reset to the freshly-fetched tip so the selected percentage can't stay stale —
+  // otherwise the still-highlighted preset becomes a no-op click that keeps the old tip.
+  const prevOrderAmountRef = React.useRef(orderAmount);
+  React.useEffect(() => {
+    if (prevOrderAmountRef.current !== orderAmount) {
+      prevOrderAmountRef.current = orderAmount;
+      setTipAmount(storedTipAmount);
+      setSelectedTipOption(getPlatformTipOptionFromAmount(storedTipAmount, orderAmount, orderCurrency));
+    }
+  }, [orderAmount, storedTipAmount, orderCurrency]);
+  const { isSubmittingPlatformTip, updatePlatformTip } = useUpdatePlatformTip({
+    contribution: props.order,
+    onSuccess: handleSuccess,
+  });
+  const isPaypal = props.order.paymentMethod.service === PAYMENT_METHOD_SERVICE.PAYPAL;
+  const totalAmount = props.order.totalAmount.valueInCents - storedTipAmount + tipAmount;
+
+  return (
+    <Dialog open={props.open} onOpenChange={props.setOpen}>
+      <DialogContent
+        className="max-w-[420px]"
+        onCloseAutoFocus={e => {
+          if (props.onCloseFocusRef?.current) {
+            e.preventDefault();
+            props.onCloseFocusRef.current.focus();
+          }
+        }}
+      >
+        <DialogHeader>
+          <DialogTitle>
+            <FormattedMessage defaultMessage="Update platform tip amount" id="rU2A5H" />
+          </DialogTitle>
+          <DialogDescription>
+            <FormattedMessage defaultMessage="Change the platform tip for this recurring contribution." id="dxvB7P" />
+          </DialogDescription>
+        </DialogHeader>
+        <Box mt={3}>
+          <NewPlatformTipSelector
+            amount={props.order.amount.valueInCents}
+            collectiveName={props.order.toAccount.name}
+            currency={props.order.platformTipAmount?.currency || props.order.amount.currency}
+            showHeader={false}
+            showOptOutNudge={false}
+            disableAmountSync
+            selectedOption={selectedTipOption}
+            value={tipAmount}
+            onChange={(selectedOption, value) => {
+              setSelectedTipOption(selectedOption);
+              setTipAmount(Number.isFinite(value) ? value : 0);
+            }}
+          />
+        </Box>
+        <div className="mt-4 flex flex-wrap justify-between">
+          {isPaypal ? (
+            <PayWithPaypalButton
+              isSubmitting={isSubmittingPlatformTip}
+              totalAmount={totalAmount}
+              currency={props.order.amount.currency}
+              interval={getIntervalFromContributionFrequency(props.order.frequency)}
+              order={props.order}
+              host={props.order.toAccount.host}
+              collective={props.order.toAccount}
+              tier={props.order.tier}
+              style={{ height: 47, size: 'responsive' }}
+              subscriptionStartDate={getSubscriptionStartDate(props.order)}
+              onError={(e: { message: string }) => toast({ variant: 'error', title: e.message })}
+              onSuccess={({ subscriptionId }: { subscriptionId?: string }) =>
+                updatePlatformTip(tipAmount, subscriptionId)
+              }
+            />
+          ) : (
+            <Button
+              variant="outline"
+              loading={isSubmittingPlatformTip}
+              data-cy="recurring-contribution-update-platform-tip-button"
+              onClick={() => updatePlatformTip(tipAmount)}
               className="w-full"
             >
               <FormattedMessage id="actions.update" defaultMessage="Update" />
@@ -460,7 +583,8 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
     setSubmitting(true);
     try {
       if (option.id === 'stripe-payment-element' && 'stripe' in option) {
-        const res = await option.elements.submit();
+        // The Stripe payment element sets all of these once it is ready
+        const res = await option.elements!.submit();
         if (res.error) {
           toast({ variant: 'error', message: res.error.message });
           handleClose();
@@ -469,12 +593,12 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
 
         const returnUrl = new URL(`${window.location.origin}/dashboard/${props.accountSlug}/outgoing-contributions`);
         returnUrl.searchParams.set('orderId', props.order.id);
-        returnUrl.searchParams.set('stripeAccount', option.setupIntent.stripeAccount);
+        returnUrl.searchParams.set('stripeAccount', option.setupIntent!.stripeAccount);
         returnUrl.searchParams.set('action', 'editPaymentMethod');
 
-        const setupResponse = await option.stripe.confirmSetup({
-          clientSecret: option.setupIntent.client_secret,
-          elements: option.elements,
+        const setupResponse = await option.stripe!.confirmSetup({
+          clientSecret: option.setupIntent!.client_secret!,
+          elements: option.elements!,
           redirect: 'if_required',
           confirmParams: {
             expand: ['payment_method'],
@@ -492,12 +616,12 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
           const paymentMethodResponse = await addStripePaymentMethodFromSetupIntent({
             variables: {
               setupIntent: {
-                id: option.setupIntent.id,
-                stripeAccount: option.setupIntent.stripeAccount,
+                id: option.setupIntent!.id,
+                stripeAccount: option.setupIntent!.stripeAccount,
               },
             },
           });
-          paymentMethodId = paymentMethodResponse.data.addStripePaymentMethodFromSetupIntent.id;
+          paymentMethodId = paymentMethodResponse.data!.addStripePaymentMethodFromSetupIntent.id;
         } catch (e) {
           toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
           return;
@@ -516,7 +640,7 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
   }, [option, handleClose, handleSuccess, intl]);
 
   const onPaypalSubscription = React.useCallback(
-    async paypalSubscriptionId => {
+    async (paypalSubscriptionId: string | undefined) => {
       setSubmitting(true);
       try {
         const success = await updatePaymentMethod({
@@ -548,9 +672,9 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
           },
         });
         setOption({
-          id: response.data.addStripePaymentMethodFromSetupIntent.id,
-          name: response.data.addStripePaymentMethodFromSetupIntent.name,
-          type: response.data.addStripePaymentMethodFromSetupIntent.type,
+          id: response.data!.addStripePaymentMethodFromSetupIntent.id!,
+          name: response.data!.addStripePaymentMethodFromSetupIntent.name,
+          type: response.data!.addStripePaymentMethodFromSetupIntent.type,
         });
       } catch (e) {
         toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
@@ -633,8 +757,9 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
             value={option}
             onChange={setOption}
             order={order}
-            host={order.toAccount && 'host' in order.toAccount ? order.toAccount.host : null}
-            account={order?.fromAccount}
+            // The picker reads `host?.slug`, so a missing host is tolerated at runtime
+            host={(order.toAccount && 'host' in order.toAccount ? order.toAccount.host : null)!}
+            account={order.fromAccount!}
           />
         )}
         <div className="mt-4 flex flex-wrap justify-between">
@@ -650,8 +775,8 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
               style={{ height: 45, size: 'small' }}
               subscriptionStartDate={getSubscriptionStartDate(props.order)}
               isSubmitting={isSubmitting}
-              onError={e => toast({ variant: 'error', title: e.message })}
-              onSuccess={({ subscriptionId }) => {
+              onError={(e: { message: string }) => toast({ variant: 'error', title: e.message })}
+              onSuccess={({ subscriptionId }: { subscriptionId?: string }) => {
                 onPaypalSubscription(subscriptionId);
               }}
             />
@@ -706,6 +831,10 @@ const EditAddedFundsModal = (props: Omit<EditOrderModalProps, 'action'>) => {
         tier: props.order.tier && pick(props.order.tier, ['id', 'legacyId', 'name', 'slug']),
         accountingCategory:
           props.order.accountingCategory && pick(props.order.accountingCategory, ['id', 'name', 'code', 'type']),
+        balanceAccountingCategory: props.order.balanceAccountingCategory && {
+          value: props.order.balanceAccountingCategory.id,
+          label: `${props.order.balanceAccountingCategory.code} - ${props.order.balanceAccountingCategory.name}`,
+        },
       }}
     />
   );
@@ -716,6 +845,8 @@ const EditOrderModal = (props: EditOrderModalProps) => {
     return <CancelModal {...props} />;
   } else if (props.action === 'editAmount') {
     return <EditAmountModal {...props} />;
+  } else if (props.action === 'editPlatformTip') {
+    return <EditPlatformTipModal {...props} />;
   } else if (props.action === 'editPaymentMethod') {
     return <EditPaymentMethodModal {...props} />;
   } else if (props.action === 'editAddedFunds') {

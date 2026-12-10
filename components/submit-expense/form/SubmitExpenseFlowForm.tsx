@@ -14,6 +14,7 @@ import type { ExpenseForm } from '../useExpenseForm';
 import { AdditionalDetailsSection } from './AdditionalDetailsSection';
 import { ExpenseCategorySection } from './ExpenseCategorySection';
 import { ExpenseItemsSection } from './ExpenseItemsSection';
+import { ExpenseSubmissionNotices } from './ExpenseSubmissionNotices';
 import { FormSectionContainer } from './FormSectionContainer';
 import { PayoutMethodSection } from './PayoutMethodSection';
 import { SummarySection } from './SummarySection';
@@ -78,9 +79,10 @@ export function SubmitExpenseFlowForm(props: SubmitExpenseFlowFormProps) {
           <SummarySection inViewChange={onInViewChange} form={form} />
         </React.Fragment>
       )}
+      <ExpenseSubmissionNotices form={form} />
       <div className="flex justify-center sm:justify-end">
         <Button
-          disabled={form.initialLoading || form.isSubmitting || form.isValidating}
+          disabled={form.initialLoading || form.isLoadingOptions || form.isSubmitting || form.isValidating}
           loading={form.isSubmitting || form.isValidating}
           onClick={() => form.handleSubmit()}
         >
@@ -99,7 +101,7 @@ type ExpenseInviteWelcomeSectionProps = {
 
 function ExpenseInviteWelcomeSection(props: ExpenseInviteWelcomeSectionProps) {
   return (
-    <FormSectionContainer step={Step.INVITE_WELCOME} inViewChange={props.inViewChange} hideTitle hideSubtitle>
+    <FormSectionContainer id={Step.INVITE_WELCOME} inViewChange={props.inViewChange} hideTitle>
       <ExpenseInviteWelcome
         expense={props.form.options.expense}
         draftKey={props.form.startOptions.draftKey}

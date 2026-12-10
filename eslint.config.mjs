@@ -1,9 +1,8 @@
-import { includeIgnoreFile } from '@eslint/compat';
+import { fixupConfigRules, includeIgnoreFile } from '@eslint/compat';
 import graphqlPlugin from '@graphql-eslint/eslint-plugin'; // eslint-disable-line import/no-unresolved
 import tsParser from '@typescript-eslint/parser'; // eslint-disable-line import/no-unresolved
 import { defineConfig, globalIgnores } from 'eslint/config'; // eslint-disable-line import/no-unresolved
 import openCollectiveConfig from 'eslint-config-opencollective/eslint-react.config.cjs';
-import pluginCypress from 'eslint-plugin-cypress/flat'; // eslint-disable-line import/no-unresolved
 import formatjs from 'eslint-plugin-formatjs';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -18,8 +17,7 @@ const gitignorePath = fileURLToPath(new URL('.gitignore', import.meta.url));
 
 // ts-unused-exports:disable-next-line
 export default defineConfig([
-  ...openCollectiveConfig,
-  pluginCypress.configs.recommended,
+  ...fixupConfigRules(openCollectiveConfig),
   jsxA11y.flatConfigs.recommended,
   styledA11y.flatConfigs.recommended,
   {
@@ -42,7 +40,7 @@ export default defineConfig([
       parser: tsParser,
       ecmaVersion: 'latest',
       sourceType: 'module',
-      parserOptions: { project: ['tsconfig.json'] },
+      parserOptions: { project: ['tsconfig.json'], jsxPragma: 'React' },
     },
     settings: {
       'import/resolver': {
@@ -90,6 +88,20 @@ export default defineConfig([
           object: 'describe',
           property: 'only',
           message: 'describe.only should only be used for debugging purposes and is not allowed in production code',
+        },
+      ],
+      // JavaScript naming rules for GraphQL documents and HOCs from RFC 011
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'VariableDeclarator[init.type="TaggedTemplateExpression"][init.tag.name=/^gql(V1)?$/][id.name!=/^[a-z][a-zA-Z0-9]*(Query|Mutation|Fragment)$/]',
+          message: 'GraphQL document variables are camelCase and end with Query, Mutation or Fragment (RFC 011).',
+        },
+        {
+          selector:
+            'VariableDeclarator[init.callee.name="graphql"][id.name!=/^add[A-Z][a-zA-Z0-9]*(Query|Mutation|Fragment|Data)$/]',
+          message: 'graphql() HOCs are named add*Query, add*Data, add*Mutation or add*Fragment (RFC 011).',
         },
       ],
       'react/jsx-fragments': ['error', 'element'],
@@ -175,14 +187,23 @@ export default defineConfig([
       '@graphql-eslint/no-deprecated': 'warn',
       '@graphql-eslint/fields-on-correct-type': 'error',
       '@graphql-eslint/no-duplicate-fields': 'error',
+      '@graphql-eslint/unique-operation-name': 'error',
+      '@graphql-eslint/unique-fragment-name': 'error',
+      // GraphQL naming rules from RFC 011 (https://github.com/opencollective/opencollective/blob/main/rfcs/011-graphql.md)
+      '@graphql-eslint/no-anonymous-operations': 'error',
       '@graphql-eslint/naming-convention': [
         'error',
         {
           VariableDefinition: 'camelCase',
           OperationDefinition: {
             style: 'PascalCase',
-            forbiddenPrefixes: ['get', 'fetch'],
+            // Prefixes are case-sensitive
+            forbiddenPrefixes: ['get', 'Get', 'fetch', 'Fetch'],
             forbiddenSuffixes: ['Query', 'Mutation', 'Fragment'],
+          },
+          FragmentDefinition: {
+            style: 'PascalCase',
+            forbiddenSuffixes: ['Fragment'],
           },
         },
       ],
@@ -195,22 +216,21 @@ export default defineConfig([
     rules: {
       'no-console': 'off',
       'n/no-process-exit': 'off',
+      'n/no-unpublished-import': 'off',
+    },
+  },
+
+  // Test files config
+  {
+    files: ['test/**/*.+(js|ts|jsx|tsx)', 'components/__tests__/**/*.+(js|ts|jsx|tsx)'],
+    rules: {
+      'n/no-unpublished-import': 'off',
     },
   },
 
   // Server/config files
   {
-    files: ['server/*.js', '**/*.config.js', '**/env.js'],
+    files: ['server/*.js', '**/*.config.js', '**/env.{js,ts}'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
-  },
-
-  // Cypress tests
-  {
-    files: ['test/cypress/**/*.js', 'test/cypress/**/*.ts'],
-    rules: {
-      'cypress/no-unnecessary-waiting': 'warn',
-      'cypress/unsafe-to-chain-command': 'warn',
-      'cypress/no-assigning-return-values': 'warn',
-    },
   },
 ]);

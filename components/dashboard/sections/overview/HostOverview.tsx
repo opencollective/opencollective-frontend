@@ -8,10 +8,16 @@ import { z } from 'zod';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import { hasAccountMoneyManagement, isHeavyAccount } from '@/lib/collective';
 import dayjs from '@/lib/dayjs';
-import { HostContext, type HostOverviewMetricsQueryVariables } from '@/lib/graphql/types/v2/graphql';
+import {
+  HostContext,
+  type HostOverviewMetricsQuery,
+  type HostOverviewMetricsQueryVariables,
+  type TransactionsTableQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { i18nPeriodFilterType } from '@/lib/i18n/period-compare-filter';
 
 import { columns } from '@/components/dashboard/sections/transactions/TransactionsTable';
+import type { TransactionsTableQueryNode } from '@/components/dashboard/sections/transactions/types';
 import { DataTable } from '@/components/table/DataTable';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 import {
@@ -23,6 +29,7 @@ import {
 import { Skeleton } from '@/components/ui/Skeleton';
 
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
+import { HostMetricsOverview } from '../../../metrics/host/dashboard-overview';
 import { Button } from '../../../ui/Button';
 import { DashboardContext } from '../../DashboardContext';
 import DashboardHeader from '../../DashboardHeader';
@@ -32,6 +39,7 @@ import { hostContextFilter } from '../../filters/HostContextFilter';
 import { periodFilter } from '../../filters/PeriodFilter';
 import type { DashboardSectionProps } from '../../types';
 import {
+  type FilterMeta as HostTransactionsFilterMeta,
   schema as hostTransactionsSchema,
   toVariables as hostTransactionsToVariables,
 } from '../transactions/HostTransactions';
@@ -91,21 +99,28 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
     },
   });
 
-  const hostTransactionsQueryFilter = useQueryFilter({
+  const hostTransactionsQueryFilter = useQueryFilter<
+    typeof hostTransactionsSchema,
+    TransactionsTableQueryVariables,
+    HostTransactionsFilterMeta
+  >({
     schema: hostTransactionsSchema,
     toVariables: hostTransactionsToVariables,
     filters: {},
     skipRouter: true, // we don't want to update the URL (already done by the main query filter)
   });
 
-  const { data, loading, error } = useQuery(hostOverviewMetricsQuery, {
-    variables: {
-      slug: accountSlug,
-      includeComparison: !isHeavyAccount(accountSlug),
-      ...queryFilter.variables,
+  const { data, loading, error } = useQuery<HostOverviewMetricsQuery, HostOverviewMetricsQueryVariables>(
+    hostOverviewMetricsQuery,
+    {
+      variables: {
+        slug: accountSlug,
+        includeComparison: !isHeavyAccount(accountSlug),
+        ...queryFilter.variables,
+      },
+      fetchPolicy: 'cache-and-network',
     },
-    fetchPolicy: 'cache-and-network',
-  });
+  );
 
   if (error) {
     return <MessageBoxGraphqlError error={error} />;
@@ -119,8 +134,8 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
         <FormattedMessage defaultMessage="Balance at end of this period, including starting balance" id="hi/nhW" />
       ),
       amount: {
-        current: data?.host.hostStats.balance,
-        comparison: data?.host.hostStats.comparisonBalance,
+        current: data?.host!.hostStats.balance,
+        comparison: data?.host!.hostStats.comparisonBalance,
       },
     },
     {
@@ -128,7 +143,7 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
       label: <FormattedMessage defaultMessage="Received" id="z/wUXE" />,
       helpLabel: <FormattedMessage defaultMessage="Total amount received this period" id="2kY5p5" />,
       amount: {
-        current: data?.host.hostStats.totalAmountReceived,
+        current: data?.host!.hostStats.totalAmountReceived,
       },
     },
     {
@@ -137,7 +152,7 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
       label: <FormattedMessage defaultMessage="Spent" id="111qQK" />,
       helpLabel: <FormattedMessage defaultMessage="Total amount spent this period" id="6ctWuQ" />,
       amount: {
-        current: data?.host.hostStats.totalAmountSpent,
+        current: data?.host!.hostStats.totalAmountSpent,
       },
     },
   ];
@@ -170,7 +185,7 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
 
       <HostTodoList />
 
-      <Card className="pb-3">
+      <Card className="pb-3 shadow-none">
         <CardHeader>
           <CardTitle className="text-xl">
             <FormattedMessage defaultMessage="Recent Financial Activity" id="BAvsQv" />
@@ -191,7 +206,8 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
               data-cy="transactions-table"
               innerClassName="table-fixed text-muted-foreground"
               columns={columns}
-              data={data?.transactions?.nodes || []}
+              // The API never returns null nodes
+              data={(data?.transactions?.nodes || []) as TransactionsTableQueryNode[]}
               loading={loading}
               nbPlaceholders={data?.transactions.limit || 5}
               mobileTableView
@@ -204,7 +220,7 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
             <div className="flex h-10 w-full items-center justify-center">
               <Skeleton className="h-5 w-40" />
             </div>
-          ) : data.transactions.totalCount > data.transactions.limit ? (
+          ) : data!.transactions.totalCount! > data!.transactions.limit! ? (
             <div className="flex justify-center">
               <Button
                 className="w-full"
@@ -237,7 +253,7 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
                   defaultMessage="View {count} more transactions in {period}"
                   id="GwHMxd"
                   values={{
-                    count: data.transactions.totalCount - data.transactions.limit,
+                    count: data!.transactions.totalCount! - data!.transactions.limit!,
                     period: intl.formatMessage(i18nPeriodFilterType[queryFilter.values.period.type]).toLowerCase(),
                   }}
                 />{' '}
@@ -247,6 +263,8 @@ export function HostOverview({ accountSlug }: DashboardSectionProps) {
           ) : null}
         </CardContent>
       </Card>
+
+      <HostMetricsOverview hostSlug={account.slug} />
 
       <div className="grid grid-cols-1 gap-6">
         <div className="order-1 space-y-6 xl:order-none">

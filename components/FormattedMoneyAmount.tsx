@@ -1,5 +1,5 @@
 import React from 'react';
-import { isNil } from 'lodash';
+import { isNil } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 
 import { CurrencyPrecision } from '../lib/constants/currency-precision';
@@ -14,9 +14,9 @@ const EMPTY_AMOUNT_PLACEHOLDER = '--.--';
 
 interface FormattedMoneyAmountProps {
   /** The amount to display, in cents */
-  amount?: number;
+  amount?: number | null;
   /** The currency (eg. `USD`, `EUR`...etc) */
-  currency?: GraphQLCurrency | string;
+  currency?: GraphQLCurrency | string | null;
   /** Abbreviate the interval (eg. year => yr.) */
   abbreviateInterval?: boolean;
   /** Whether to show the full currency code (ie. USD) */
@@ -24,9 +24,9 @@ interface FormattedMoneyAmountProps {
   /** How many numbers should we display after the comma */
   precision?: number | 'auto';
   /** An interval that goes with the amount */
-  interval?: (typeof INTERVALS)[keyof typeof INTERVALS];
+  interval?: (typeof INTERVALS)[keyof typeof INTERVALS] | null;
   /** ContributionFrequency from GQLV2 */
-  frequency?: TierFrequency;
+  frequency?: TierFrequency | `${TierFrequency}`;
   formatWithSeparators?: boolean;
   /** Classnames for the amount (eg. `$10`). Doesn't apply on interval */
   amountClassName?: string;
@@ -63,7 +63,7 @@ const FormattedMoneyAmount = ({
   }
 
   const formattedAmount =
-    isNaN(amount) || isNil(amount) ? (
+    isNil(amount) || isNaN(amount) ? (
       <span key="amount" className={cn(DEFAULT_AMOUNT_CLASSES, amountClassName)}>
         {EMPTY_AMOUNT_PLACEHOLDER}
       </span>

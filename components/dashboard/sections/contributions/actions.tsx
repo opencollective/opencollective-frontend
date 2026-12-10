@@ -1,23 +1,29 @@
 import React from 'react';
 import { gql, useMutation } from '@apollo/client';
-import { AlarmClockOff, ArrowLeftRightIcon, CircleCheckBig, LinkIcon, Pencil } from 'lucide-react';
+import { AlarmClockOff, ArrowLeftRightIcon, CircleCheckBig, CircleX, LinkIcon, Pencil } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import type { GetActions } from '../../../../lib/actions/types';
-import type { ContributionDrawerQuery, ManagedOrderFieldsFragment } from '../../../../lib/graphql/types/v2/graphql';
+import type { Action, GetActions } from '../../../../lib/actions/types';
+import type {
+  ContributionDrawerQuery,
+  ContributionsExpireOrderMutation,
+  ContributionsExpireOrderMutationVariables,
+  ManagedOrderFieldsFragment,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { ContributionFrequency, OrderStatus, PaymentMethodType } from '../../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
-import { getWebsiteUrl } from '../../../../lib/utils';
+import { getDashboardRoute, getPermalinkUrl } from '../../../../lib/url-helpers';
 import useClipboard from '@/lib/hooks/useClipboard';
 
 import ContributionConfirmationModal from '../../../ContributionConfirmationModal';
-import { getTransactionsUrl } from '../../../contributions/ContributionTimeline';
 import type { EditOrderActions } from '../../../EditOrderModal';
 import EditOrderModal from '../../../EditOrderModal';
 import { useModal } from '../../../ModalContext';
 import { useToast } from '../../../ui/useToast';
+import { DashboardContext } from '../../DashboardContext';
 
 import CreatePendingContributionModal from './CreatePendingOrderModal';
+import { HostCancelContributionModal } from './HostCancelContributionModal';
 
 const expireOrderMutation = gql`
   mutation ContributionsExpireOrder($orderId: Int) {
@@ -54,8 +60,11 @@ export function useContributionActions<T extends ManagedOrderFieldsFragment | Co
   const { showModal, showConfirmationModal } = useModal();
   const { LoggedInUser } = useLoggedInUser();
   const { copy } = useClipboard();
+  const { account: dashboardAccount } = React.useContext(DashboardContext);
 
-  const [expireOrder] = useMutation(expireOrderMutation);
+  const [expireOrder] = useMutation<ContributionsExpireOrderMutation, ContributionsExpireOrderMutationVariables>(
+    expireOrderMutation,
+  );
 
   const getActions: GetActions<T> = (
     order: T,
@@ -71,15 +80,18 @@ export function useContributionActions<T extends ManagedOrderFieldsFragment | Co
       refetch?.();
     };
 
-    const transactionsUrl = getTransactionsUrl(LoggedInUser, order);
-    transactionsUrl.searchParams.set('orderId', order.legacyId.toString());
+    const transactionsUrl = getDashboardRoute(
+      dashboardAccount,
+      `${dashboardAccount.hasHosting ? 'host-transactions' : 'transactions'}?orderId=${order.legacyId.toString()}`,
+    );
 
-    const actions: ReturnType<GetActions<ManagedOrderFieldsFragment>> = {
+    const actions: { primary: Action[]; secondary: Action[] } = {
       primary: [],
       secondary: [],
     };
 
-    const isAdminOfOrder = LoggedInUser.isAdminOfCollective(order.fromAccount);
+    const isAdminOfOrder = LoggedInUser!.isAdminOfCollective(order.fromAccount);
+    const isHostAdminOfToAccount = LoggedInUser?.isHostAdmin(order.toAccount);
     const canUpdateActiveOrder =
       order.frequency !== ContributionFrequency.ONETIME &&
       ![
@@ -89,16 +101,13 @@ export function useContributionActions<T extends ManagedOrderFieldsFragment | Co
         OrderStatus.CANCELLED,
         OrderStatus.REFUNDED,
         OrderStatus.REJECTED,
-      ].includes(order.status) &&
+      ].includes(order.status!) &&
       isAdminOfOrder;
 
     const canResume = order.status === OrderStatus.PAUSED && order.permissions.canResume;
-    const canCancel =
-      isAdminOfOrder &&
-      ![OrderStatus.CANCELLED, OrderStatus.PAID, OrderStatus.REFUNDED, OrderStatus.REJECTED].includes(order.status) &&
-      order.frequency !== ContributionFrequency.ONETIME;
+    const canCancel = order.permissions.canCancel;
     const canMarkAsCompleted =
-      [OrderStatus.PENDING, OrderStatus.EXPIRED].includes(order.status) && order.permissions.canMarkAsPaid;
+      [OrderStatus.PENDING, OrderStatus.EXPIRED].includes(order.status!) && order.permissions.canMarkAsPaid;
     const canMarkAsExpired = order.status === OrderStatus.PENDING && order.permissions.canMarkAsExpired;
     const isExpectedFunds = !!order.pendingContributionData?.expectedAt;
 
@@ -116,7 +125,7 @@ export function useContributionActions<T extends ManagedOrderFieldsFragment | Co
       );
     };
 
-    if (![OrderStatus.PENDING, OrderStatus.EXPIRED].includes(order.status)) {
+    if (![OrderStatus.PENDING, OrderStatus.EXPIRED].includes(order.status!)) {
       actions.secondary.push({
         key: 'view-transactions',
         Icon: ArrowLeftRightIcon,
@@ -147,9 +156,17 @@ export function useContributionActions<T extends ManagedOrderFieldsFragment | Co
 
     if (canUpdateActiveOrder) {
       actions.primary.push({
-        label: intl.formatMessage({ defaultMessage: 'Update amount', id: 'subscription.menu.updateAmount' }),
+        label: intl.formatMessage({ defaultMessage: 'Update contribution amount', id: 'HpWk9J' }),
         onClick: () => showEditOrderModal('editAmount'),
         key: 'update-amount',
+      });
+    }
+
+    if (canUpdateActiveOrder && order.platformTipEligible) {
+      actions.primary.push({
+        label: intl.formatMessage({ defaultMessage: 'Update platform tip amount', id: 'rU2A5H' }),
+        onClick: () => showEditOrderModal('editPlatformTip'),
+        key: 'update-platform-tip',
       });
     }
 
@@ -238,11 +255,23 @@ export function useContributionActions<T extends ManagedOrderFieldsFragment | Co
     if (canCancel) {
       actions.secondary.push({
         key: 'cancel-contribution',
+        Icon: CircleX,
         label: intl.formatMessage({
           defaultMessage: 'Cancel contribution',
           id: 'subscription.menu.cancelContribution',
         }),
-        onClick: () => showEditOrderModal('cancel'),
+        onClick: () =>
+          isHostAdminOfToAccount
+            ? showModal(
+                HostCancelContributionModal,
+                {
+                  order: { id: order.id, legacyId: order.legacyId },
+                  onSuccess: onMutationSuccess,
+                  onCloseFocusRef,
+                },
+                `host-cancel-contribution-${order.id}`,
+              )
+            : showEditOrderModal('cancel'),
         'data-cy': 'recurring-contribution-menu-cancel-option',
       });
     }
@@ -256,18 +285,17 @@ export function useContributionActions<T extends ManagedOrderFieldsFragment | Co
       });
     }
 
-    const toAccount = order.toAccount;
-    const legacyId = order.legacyId;
-    const orderUrl = new URL(`${toAccount.slug}/orders/${legacyId}`, getWebsiteUrl());
-
     actions.secondary.push({
       key: 'copy-link',
       Icon: LinkIcon,
       label: intl.formatMessage({ defaultMessage: 'Copy link', id: 'CopyLink' }),
-      onClick: e => {
-        e.preventDefault(); // Prevent dropdown from closing when copying
+      onClick: async e => {
+        e.preventDefault();
+        const success = await copy(getPermalinkUrl(order.publicId));
+        if (!success) {
+          return;
+        }
 
-        copy(orderUrl);
         toast({
           message: <FormattedMessage id="Clipboard.Copied" defaultMessage="Copied!" />,
           variant: 'success',

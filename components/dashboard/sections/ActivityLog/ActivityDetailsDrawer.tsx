@@ -1,8 +1,6 @@
 import React from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
-import type { Activity } from '../../../../lib/graphql/types/v2/graphql';
-
 import Avatar from '../../../Avatar';
 import DateTime from '../../../DateTime';
 import { Drawer, DrawerHeader } from '../../../Drawer';
@@ -10,13 +8,13 @@ import LinkCollective from '../../../LinkCollective';
 import StyledTag from '../../../StyledTag';
 import { InfoList, InfoListItem, InfoListItemTitle } from '../../../ui/InfoList';
 
+import type { ActivityLogActivity } from './ActivitiesTable';
 import ActivityDescription from './ActivityDescription';
 import ActivityDetails, { activityHasDetails } from './ActivityDetails';
 import { ActivityUser } from './ActivityUser';
 
 type ActivityDrawerProps = {
-  open: boolean;
-  activity?: Activity | null;
+  activity?: ActivityLogActivity | null;
   onClose: () => void;
 };
 
@@ -41,7 +39,7 @@ export default function ActivityDetailsDrawer({ activity, onClose }: ActivityDra
   const intl = useIntl();
   return (
     <Drawer open={Boolean(activity)} onClose={onClose} data-cy="activity-drawer">
-      {Boolean(activity) && (
+      {activity && (
         <div>
           <DrawerHeader
             title={

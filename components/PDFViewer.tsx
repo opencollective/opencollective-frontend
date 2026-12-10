@@ -1,17 +1,25 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { throttle } from 'lodash';
+import { throttle } from 'lodash-es';
 import type { ComponentProps } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { styled } from 'styled-components';
 
+// pdf.js only calls `Promise.withResolvers` when loading a document, so the polyfill can load after react-pdf
+import '../lib/promise-with-resolvers-polyfill';
+
 import Container from './Container';
 import { getI18nLink } from './I18nFormatters';
 import Loading from './Loading';
 
-pdfjs.GlobalWorkerOptions.workerSrc = '/static/scripts/pdf.worker.min.mjs';
+import 'react-pdf/dist/esm/Page/TextLayer.css';
+import 'react-pdf/dist/esm/Page/AnnotationLayer.css';
+
+// The worker is served from a fixed URL with a one-day cache: the version query makes a react-pdf upgrade fetch
+// the matching worker instead of a cached one, which pdf.js would refuse.
+pdfjs.GlobalWorkerOptions.workerSrc = `/static/scripts/pdf.worker.min.mjs?v=${pdfjs.version}`;
 
 const DocumentContainer = styled.div`
   .pdf-page {
@@ -35,14 +43,14 @@ interface PDFViewerProps {
   onLoadError?: (error: Error) => void;
 }
 
-const PDFViewer = ({
+const PDFViewerContent = ({
   pdfUrl,
   contentWrapperRef,
   errorTextColor = 'white.full',
   limitToPageWidth = true,
   ...props
 }: PDFViewerProps) => {
-  const [numPages, setNumPages] = useState(null);
+  const [numPages, setNumPages] = useState<number | null>(null);
   const [wrapperWidth, setWrapperWidth] = useState(0);
   const [pageWidth, setPageWidth] = useState(0);
 
@@ -89,7 +97,7 @@ const PDFViewer = ({
           props.onLoadSuccess?.(pdfDetails);
         }}
       >
-        {Array.from(new Array(numPages), (el, index) => (
+        {Array.from(new Array(numPages ?? 1), (el, index) => (
           <Page
             className="pdf-page"
             pageNumber={index + 1}
@@ -110,5 +118,13 @@ const PDFViewer = ({
     </DocumentContainer>
   );
 };
+
+/**
+ * Remount the viewer when the URL changes (e.g. when browsing attachments in `FilesViewerModal`). react-pdf@9's
+ * `<Document>` can otherwise commit a previous document that it has already destroyed when switching files
+ * quickly, making `<Page>` crash with "Cannot read properties of null (reading 'sendWithPromise')". It also
+ * resets the page count and width computed for the previous file.
+ */
+const PDFViewer = (props: PDFViewerProps) => <PDFViewerContent key={props.pdfUrl} {...props} />;
 
 export default PDFViewer;

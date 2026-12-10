@@ -180,6 +180,9 @@ export const transactionsPageQuery = gql`
           slug
         }
       }
+      ... on Organization {
+        hasMoneyManagement
+      }
       processingOrders: orders(filter: OUTGOING, includeIncognito: true, status: [PENDING, PROCESSING]) {
         totalCount
         nodes {
@@ -231,7 +234,7 @@ export const transactionsPageQuery = gql`
       payoutMethod: $payoutMethod
       includeEditedReversedTransactions: $includeEditedReversedTransactions
     ) {
-      ...TransactionsQueryCollectionFragment
+      ...TransactionsQueryCollection
       kinds
       paymentMethodTypes
       totalCount
@@ -301,7 +304,7 @@ interface TransactionsProps {
 
 export const toVariables /* : FiltersToVariables<FilterValues, TransactionsTableQueryVariables, FilterMeta>*/ = {
   ...commonToVariables,
-  account: (value, key, meta) => {
+  account: (value: string | null | undefined, key: string, meta?: { childrenAccounts?: unknown[] }) => {
     if (meta?.childrenAccounts && !meta.childrenAccounts.length) {
       return { includeChildrenTransactions: false };
     } else if (!value) {
@@ -329,7 +332,9 @@ export const defaultFilterValues = {
   ] as TransactionKind[],
 };
 
-const Transactions = ({ LoggedInUser, account, ...props }: TransactionsProps) => {
+const Transactions = ({ LoggedInUser, account: accountProp, ...props }: TransactionsProps) => {
+  // The component is always rendered with an account
+  const account = accountProp!;
   const prevLoggedInUser = usePrevious(LoggedInUser);
   const [displayExportCSVModal, setDisplayExportCSVModal] = React.useState(false);
 

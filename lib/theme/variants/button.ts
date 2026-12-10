@@ -98,6 +98,16 @@ const generateButtonVariant = ({
   focusBorderColor = undefined,
   disabledColor,
   disabledTextColor = baseTextColor,
+}: {
+  baseColor: string;
+  baseGradientColor?: string;
+  baseTextColor?: string;
+  hoverColor: string;
+  hoverGradientColor?: string;
+  activeColor: string;
+  focusBorderColor?: string;
+  disabledColor: string;
+  disabledTextColor?: string;
 }) => {
   const variantStyles = {
     background: getTopToBottomGradient(baseColor, baseGradientColor),
@@ -142,20 +152,32 @@ const generateButtonVariant = ({
 /**
  * Similar to generateButtonVariant, but to generate secondary buttons
  */
-const generateSecondaryButtonVariant = ({
+const generateSecondaryButtonVariantBase = ({
   baseColor,
   baseTextColor,
   activeTextColor = '#FFFFFF',
   hoverColor,
   activeColor,
   activeBackgroundColor = activeColor,
-  focusColor = '#FFFFFF',
+  backgroundColor = '#FFFFFF',
+  focusColor = backgroundColor,
   disabledColor,
   disabledBorderColor = disabledColor,
+}: {
+  baseColor: string;
+  baseTextColor: string;
+  activeTextColor?: string;
+  hoverColor: string;
+  activeColor: string;
+  activeBackgroundColor?: string;
+  backgroundColor?: string;
+  focusColor?: string;
+  disabledColor: string;
+  disabledBorderColor?: string;
 }) => {
   return {
-    background: '#FFFFFF',
-    backgroundColor: '#FFFFFF', // Not all browsers support gradients, this is a fallback for them
+    background: backgroundColor,
+    backgroundColor, // Not all browsers support gradients, this is a fallback for them
     borderColor: baseColor,
     color: baseTextColor,
 
@@ -184,11 +206,23 @@ const generateSecondaryButtonVariant = ({
 /**
  * Generate buttons styles based on the colors defined in https://www.figma.com/file/1jyGC3MjtqI7uUsGf1447P/%5BDS%5D-01-Colors?node-id=1354%3A2
  */
-export const getButtonStyles = ({ colors }): Record<ButtonStyle, Record<string, any>> => {
+type ButtonThemeColors = Record<'black' | 'green' | 'primary' | 'purple' | 'red' | 'yellow', Record<number, string>> & {
+  white: { full: string };
+};
+
+export const getButtonStyles = ({
+  colors,
+}: {
+  colors: ButtonThemeColors;
+}): Record<ButtonStyle, Record<string, any>> => {
+  // Secondary buttons use the theme surface as background, to adapt to dark mode
+  const generateSecondaryButtonVariant = (params: Parameters<typeof generateSecondaryButtonVariantBase>[0]) =>
+    generateSecondaryButtonVariantBase({ backgroundColor: colors.white.full, ...params });
+
   return {
     // Base
     standard: {
-      backgroundColor: 'white',
+      backgroundColor: colors.white.full,
       borderColor: colors.black[300],
       color: colors.black[800],
 
@@ -201,11 +235,11 @@ export const getButtonStyles = ({ colors }): Record<ButtonStyle, Record<string, 
         background: colors.black[900],
         backgroundColor: colors.black[900],
         borderColor: colors.black[900],
-        color: 'white',
+        color: colors.white.full,
       },
 
       '&:disabled': {
-        backgroundColor: 'white',
+        backgroundColor: colors.white.full,
         borderColor: colors.black[200],
         color: colors.black[300],
       },

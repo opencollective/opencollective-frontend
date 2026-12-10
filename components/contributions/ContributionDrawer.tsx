@@ -1,24 +1,24 @@
 import React from 'react';
 import { gql, useQuery } from '@apollo/client';
-import { isEmpty } from 'lodash';
-import { ArrowLeftRightIcon } from 'lucide-react';
+import { isEmpty } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { GetActions } from '../../lib/actions/types';
 import type { ContributionDrawerQuery, ContributionDrawerQueryVariables } from '../../lib/graphql/types/v2/graphql';
-import { ContributionFrequency, OrderStatus } from '../../lib/graphql/types/v2/graphql';
-import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
+import { ContributionFrequency, OrderStatus, PaymentMethodService } from '../../lib/graphql/types/v2/graphql';
 import { i18nFrequency } from '../../lib/i18n/order';
 import { i18nPaymentMethodProviderType } from '../../lib/i18n/payment-method-provider-type';
 
-import { accountHoverCardFields } from '../AccountHoverCard';
-import { AccountingCategorySelectFieldsFragment } from '../AccountingCategorySelect';
+import { accountHoverCardFieldsFragment } from '../AccountHoverCard';
+import { useHasBalanceCategoriesPreview } from '../accounting/BalanceAccountingCategoryPicker';
+import { OrderBalanceAccountingCategoryPill } from '../accounting/BalanceAccountingCategoryPill';
+import { accountingCategorySelectFieldsFragment } from '../AccountingCategorySelect';
 import Avatar from '../Avatar';
-import { CopyID } from '../CopyId';
+import { CopyIDDropdown } from '../CopyId';
+import { DashboardContext } from '../dashboard/DashboardContext';
 import DateTime from '../DateTime';
 import DrawerHeader from '../DrawerHeader';
 import FormattedMoneyAmount from '../FormattedMoneyAmount';
-import Link from '../Link';
 import LinkCollective from '../LinkCollective';
 import MessageBoxGraphqlError from '../MessageBoxGraphqlError';
 import { OrderAdminAccountingCategoryPill } from '../orders/OrderAccountingCategoryPill';
@@ -26,19 +26,21 @@ import OrderStatusTag from '../orders/OrderStatusTag';
 import PaymentMethodTypeWithIcon from '../PaymentMethodTypeWithIcon';
 import Tags from '../Tags';
 import { Badge } from '../ui/Badge';
-import { Button } from '../ui/Button';
 import { DataList, DataListItem, DataListItemLabel, DataListItemValue } from '../ui/DataList';
 import { InfoList, InfoListItem } from '../ui/InfoList';
 import { Sheet, SheetContent } from '../ui/Sheet';
 import { Skeleton } from '../ui/Skeleton';
 
-import ContributionTimeline, { getTransactionsUrl } from './ContributionTimeline';
+import { ContributionCharges } from './ContributionCharges';
+import ContributionTimeline from './ContributionTimeline';
+import { PendingTierChangeNotice } from './PendingTierChangeNotice';
 
 const contributionDrawerQuery = gql`
-  query ContributionDrawer($orderId: Int!) {
+  query ContributionDrawer($orderId: Int!, $hostSlug: String, $includeFiscalHostNote: Boolean! = false) {
     order(order: { legacyId: $orderId }) {
       id
       legacyId
+      publicId
       nextChargeDate
       lastChargedAt
       amount {
@@ -54,6 +56,7 @@ const contributionDrawerQuery = gql`
       paymentMethod {
         id
         type
+        service
       }
       manualPaymentProvider {
         id
@@ -70,14 +73,28 @@ const contributionDrawerQuery = gql`
         name
         description
       }
-      createdByAccount {
-        ...ContributionDrawerAccountFields
+      pendingTierChange {
+        requestedAt
+        tier {
+          id
+          name
+        }
       }
       individual: createdByAccount {
-        ...ContributionDrawerAccountFields
+        ...AccountHoverCardFields
       }
       fromAccount {
         ...ContributionDrawerAccountFields
+        fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          type
+          note
+          updatedAt
+          updatedBy {
+            id
+            name
+            slug
+          }
+        }
         ... on AccountWithHost {
           host {
             id
@@ -88,6 +105,16 @@ const contributionDrawerQuery = gql`
       }
       toAccount {
         ...ContributionDrawerAccountFields
+        fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          type
+          note
+          updatedAt
+          updatedBy {
+            id
+            name
+            slug
+          }
+        }
       }
       platformTipEligible
       platformTipAmount {
@@ -108,22 +135,28 @@ const contributionDrawerQuery = gql`
         friendlyName
         code
       }
+      balanceAccountingCategory {
+        id
+        name
+        friendlyName
+        code
+      }
       activities {
         nodes {
           id
           type
           createdAt
           fromAccount {
-            ...ContributionDrawerAccountFields
+            ...ActivityAccountFields
           }
           account {
-            ...ContributionDrawerAccountFields
+            ...ActivityAccountFields
           }
           host {
-            ...ContributionDrawerAccountFields
+            ...ActivityAccountFields
           }
           individual {
-            ...ContributionDrawerAccountFields
+            ...ActivityAccountFields
           }
           data
           transaction {
@@ -152,6 +185,7 @@ const contributionDrawerQuery = gql`
         canResume
         canMarkAsExpired
         canMarkAsPaid
+        canCancel
         canEdit
         canComment
         canSeePrivateActivities
@@ -171,6 +205,16 @@ const contributionDrawerQuery = gql`
     isHost
     isArchived
     ...AccountHoverCardFields
+    mainProfile {
+      id
+      name
+      slug
+      type
+      imageUrl
+      isHost
+      isArchived
+      ...AccountHoverCardFields
+    }
     ... on Individual {
       isGuest
     }
@@ -208,6 +252,19 @@ const contributionDrawerQuery = gql`
     }
   }
 
+  fragment ActivityAccountFields on Account {
+    ...AccountHoverCardFields
+    isIncognito
+    mainProfile {
+      id
+      name
+      slug
+      type
+      imageUrl
+      ...AccountHoverCardFields
+    }
+  }
+
   fragment ContributionDrawerTransactionFields on Transaction {
     id
     legacyId
@@ -228,15 +285,32 @@ const contributionDrawerQuery = gql`
     isRefunded
     isRefund
     isOrderRejected
+    host {
+      id
+      slug
+      legacyId
+      type
+    }
     account {
-      ...ContributionDrawerAccountFields
+      ...AccountHoverCardFields
+      isIncognito
     }
     oppositeAccount {
-      ...ContributionDrawerAccountFields
+      ...AccountHoverCardFields
+      isIncognito
     }
     expense {
       id
       type
+      legacyId
+    }
+    order {
+      id
+      legacyId
+    }
+    paymentMethod {
+      id
+      service
     }
     permissions {
       id
@@ -245,10 +319,19 @@ const contributionDrawerQuery = gql`
       canReject
     }
     paymentProcessorUrl
+    refundTransaction {
+      id
+      group
+    }
+    oppositeTransaction {
+      id
+    }
   }
-  ${accountHoverCardFields}
-  ${AccountingCategorySelectFieldsFragment}
+  ${accountHoverCardFieldsFragment}
+  ${accountingCategorySelectFieldsFragment}
 `;
+
+const EXTERNAL_PAYMENT_METHOD_SERVICES = [PaymentMethodService.STRIPE, PaymentMethodService.PAYPAL];
 
 type ContributionDrawerProps = {
   open: boolean;
@@ -257,35 +340,44 @@ type ContributionDrawerProps = {
   getActions: GetActions<ContributionDrawerQuery['order']>;
 };
 
-export function ContributionDrawer(props: ContributionDrawerProps) {
+export function ContributionDrawer({ open, onClose, orderId, getActions }: ContributionDrawerProps) {
   const intl = useIntl();
-  const { LoggedInUser } = useLoggedInUser();
+  const hasBalanceCategoriesPreview = useHasBalanceCategoriesPreview();
+  const dashboardAccount = React.useContext(DashboardContext)?.account;
 
   const query = useQuery<ContributionDrawerQuery, ContributionDrawerQueryVariables>(contributionDrawerQuery, {
     variables: {
-      orderId: props.orderId,
+      orderId: orderId!, // The query is skipped without it
+      hostSlug: dashboardAccount?.slug,
+      includeFiscalHostNote: Boolean(dashboardAccount?.slug),
     },
-    skip: !props.open || !props.orderId,
+    skip: !open || !orderId,
   });
 
-  const isLoading = !query.called || query.loading || !query.data || query.data.order?.legacyId !== props.orderId;
-  const dropdownTriggerRef = React.useRef(undefined);
+  const isLoading = !query.called || query.loading || !query.data || query.data.order?.legacyId !== orderId;
+  const dropdownTriggerRef = React.useRef<HTMLButtonElement>(null);
   const order = query.data?.order;
-  const actions = React.useMemo(
-    () => (order ? props.getActions(order, dropdownTriggerRef) : null),
-    [order, props.getActions, dropdownTriggerRef],
+  const contributorAccount = order?.fromAccount?.mainProfile ?? order?.fromAccount;
+  const contributorLegalName =
+    contributorAccount?.legalName !== contributorAccount?.name && contributorAccount?.legalName;
+
+  const showChargesSection = React.useMemo(
+    () => !!order?.paymentMethod?.service && EXTERNAL_PAYMENT_METHOD_SERVICES.includes(order.paymentMethod.service),
+    [order],
   );
-  const transactionsUrl = React.useMemo(() => {
-    const url = order && getTransactionsUrl(LoggedInUser, order);
-    if (url) {
-      url.searchParams?.set('orderId', order.legacyId.toString());
-    }
-    return url;
-  }, [LoggedInUser, order]);
+
+  const queriedToAccount = query.data?.order?.toAccount;
+  const queriedToAccountHost = queriedToAccount && 'host' in queriedToAccount ? queriedToAccount.host : undefined;
+
+  const actions = React.useMemo(
+    // The actions come from the shared GetActions type, which expects a mutable ref
+    () => (order ? getActions(order, dropdownTriggerRef as React.MutableRefObject<HTMLElement>) : undefined),
+    [order, getActions, dropdownTriggerRef],
+  );
 
   return (
-    <Sheet open={props.open} onOpenChange={isOpen => !isOpen && props.onClose()}>
-      <SheetContent className="flex max-w-xl flex-col overflow-hidden">
+    <Sheet open={open} onOpenChange={isOpen => !isOpen && onClose()}>
+      <SheetContent className="flex max-w-2xl flex-col overflow-hidden">
         <DrawerHeader
           actions={actions}
           dropdownTriggerRef={dropdownTriggerRef}
@@ -297,18 +389,35 @@ export function ContributionDrawer(props: ContributionDrawerProps) {
           }
           forceMoreActions
           entityIdentifier={
-            <CopyID
-              value={props.orderId}
-              tooltipLabel={<FormattedMessage defaultMessage="Copy contribution ID" id="u4GUMq" />}
-            >
-              #{props.orderId}
-            </CopyID>
+            <div className="flex items-center gap-1">
+              <CopyIDDropdown
+                tooltipLabel={<FormattedMessage defaultMessage="Copy contribution ID" id="u4GUMq" />}
+                ids={[
+                  {
+                    name: <FormattedMessage defaultMessage="Order ID" id="GfBSPQ" />,
+                    label: `#${orderId}`,
+                    value: `${orderId}`,
+                    tooltipLabel: <FormattedMessage defaultMessage="Copy contribution ID" id="u4GUMq" />,
+                  },
+                  ...(order?.publicId
+                    ? [
+                        {
+                          name: <FormattedMessage defaultMessage="Order Public ID" id="Y0PZn+" />,
+                          label: order.publicId,
+                          value: order.publicId,
+                          tooltipLabel: <FormattedMessage defaultMessage="Copy contribution public ID" id="G4u5yE" />,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            </div>
           }
           entityLabel={
             isLoading ? (
               <Skeleton className="h-6 w-56" />
             ) : (
-              <div className="text-base font-semibold text-foreground">{query.data.order.description}</div>
+              <div className="text-base font-semibold text-foreground">{query.data!.order!.description}</div>
             )
           }
         />
@@ -317,31 +426,59 @@ export function ContributionDrawer(props: ContributionDrawerProps) {
             <MessageBoxGraphqlError error={query.error} />
           ) : (
             <React.Fragment>
-              <div className="flex items-center gap-2">
-                {isLoading ? (
-                  <Skeleton className="h-6 w-32" />
-                ) : (
-                  query.data?.order?.permissions?.canUpdateAccountingCategory &&
-                  query.data.order.toAccount &&
-                  'host' in query.data.order.toAccount &&
-                  query.data.order.toAccount['host'] && (
-                    <OrderAdminAccountingCategoryPill
-                      order={query.data?.order}
-                      account={query.data?.order.toAccount}
-                      host={query.data.order.toAccount.host}
-                    />
-                  )
-                )}
-                <div>
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center gap-2">
                   {isLoading ? (
-                    <Skeleton className="h-6 w-24" />
+                    <Skeleton className="h-6 w-32" />
                   ) : (
-                    <Tags canEdit={query.data?.order?.permissions?.canSetTags} order={query.data?.order} />
+                    query.data?.order?.permissions?.canUpdateAccountingCategory &&
+                    query.data!.order!.toAccount &&
+                    'host' in query.data!.order!.toAccount &&
+                    query.data!.order!.toAccount['host'] && (
+                      <React.Fragment>
+                        <span className="w-20 shrink-0 text-xs text-muted-foreground">
+                          <FormattedMessage defaultMessage="Category" id="expense.accountingCategory" />
+                        </span>
+                        <OrderAdminAccountingCategoryPill
+                          order={query.data?.order}
+                          account={query.data?.order.toAccount}
+                          host={query.data!.order!.toAccount.host}
+                        />
+                      </React.Fragment>
+                    )
                   )}
+                  <div>
+                    {isLoading ? (
+                      <Skeleton className="h-6 w-24" />
+                    ) : (
+                      <Tags canEdit={query.data?.order?.permissions?.canSetTags} order={query.data?.order} />
+                    )}
+                  </div>
                 </div>
+                {hasBalanceCategoriesPreview &&
+                  !isLoading &&
+                  query.data?.order &&
+                  (query.data!.order!.balanceAccountingCategory ||
+                    query.data!.order!.permissions?.canUpdateAccountingCategory) && (
+                    <div className="flex items-center gap-2">
+                      <span className="w-20 shrink-0 text-xs text-muted-foreground">
+                        <FormattedMessage defaultMessage="Received in" id="4Nv47+" />
+                      </span>
+                      <OrderBalanceAccountingCategoryPill
+                        order={query.data!.order!}
+                        // The host is only used when the category can be edited, which requires one
+                        host={queriedToAccountHost!}
+                        account={queriedToAccount ?? undefined}
+                        canEdit={Boolean(
+                          query.data!.order!.permissions?.canUpdateAccountingCategory && queriedToAccountHost,
+                        )}
+                        emptyLabel={<FormattedMessage defaultMessage="Not set" id="p5LNtB" />}
+                      />
+                    </div>
+                  )}
               </div>
               <div className="text-sm">
-                <InfoList className="mt-4 mb-6 sm:grid-cols-2">
+                <InfoList className="mt-4 mb-6 gap-2 sm:grid-cols-2">
                   <InfoListItem
                     className="border-t-0 border-b"
                     title={<FormattedMessage defaultMessage="Contributor" id="Contributor" />}
@@ -350,13 +487,18 @@ export function ContributionDrawer(props: ContributionDrawerProps) {
                         <Skeleton className="h-6 w-48" />
                       ) : (
                         <LinkCollective
-                          collective={query.data.order.fromAccount}
-                          className="hover:text-primary hover:underline"
+                          collective={contributorAccount}
+                          className="group hover:text-primary hover:underline"
                           withHoverCard
                         >
-                          <div className="flex items-center gap-1">
-                            <Avatar radius={20} collective={query.data.order.fromAccount} />
-                            {query.data.order.fromAccount.name}
+                          <div className="flex min-w-0 items-center gap-1">
+                            <Avatar radius={24} collective={query.data!.order!.fromAccount} />
+                            <span className="min-w-0 truncate">
+                              {contributorAccount!.name}
+                              {contributorLegalName && (
+                                <span className="text-muted-foreground group-hover:text-primary">{` (${contributorLegalName})`}</span>
+                              )}
+                            </span>
                           </div>
                         </LinkCollective>
                       )
@@ -372,12 +514,12 @@ export function ContributionDrawer(props: ContributionDrawerProps) {
                       ) : (
                         <LinkCollective
                           className="hover:text-primary hover:underline"
-                          collective={query.data.order.toAccount}
+                          collective={query.data!.order!.toAccount}
                           withHoverCard
                         >
                           <div className="flex items-center gap-1">
-                            <Avatar radius={20} collective={query.data.order.toAccount} />
-                            {query.data.order.toAccount.name}
+                            <Avatar radius={24} collective={query.data!.order!.toAccount} />
+                            {query.data!.order!.toAccount!.name}
                           </div>
                         </LinkCollective>
                       )
@@ -397,14 +539,15 @@ export function ContributionDrawer(props: ContributionDrawerProps) {
                         ) : (
                           <FormattedMoneyAmount
                             showCurrencyCode={true}
-                            currency={query.data.order.totalAmount.currency}
-                            amount={query.data.order.totalAmount.valueInCents}
+                            currency={query.data!.order!.totalAmount.currency}
+                            amount={query.data!.order!.totalAmount.valueInCents}
                           />
                         )}
                       </DataListItemValue>
                     </DataListItem>
                   )}
-                  {query.data?.order?.platformTipAmount?.valueInCents > 0 && (
+                  {/* Comparing a missing amount is false */}
+                  {(query.data?.order?.platformTipAmount?.valueInCents as number) > 0 && (
                     <React.Fragment>
                       <DataListItem>
                         <DataListItemLabel>
@@ -413,8 +556,8 @@ export function ContributionDrawer(props: ContributionDrawerProps) {
                         <DataListItemValue>
                           <FormattedMoneyAmount
                             showCurrencyCode={true}
-                            currency={query.data.order.amount.currency}
-                            amount={query.data.order.amount.valueInCents}
+                            currency={query.data!.order!.amount.currency}
+                            amount={query.data!.order!.amount.valueInCents}
                           />
                         </DataListItemValue>
                       </DataListItem>
@@ -425,8 +568,8 @@ export function ContributionDrawer(props: ContributionDrawerProps) {
                         <DataListItemValue>
                           <FormattedMoneyAmount
                             showCurrencyCode={true}
-                            currency={query.data.order.platformTipAmount.currency}
-                            amount={query.data.order.platformTipAmount.valueInCents}
+                            currency={query.data!.order!.platformTipAmount!.currency}
+                            amount={query.data!.order!.platformTipAmount!.valueInCents}
                           />
                         </DataListItemValue>
                       </DataListItem>
@@ -437,8 +580,8 @@ export function ContributionDrawer(props: ContributionDrawerProps) {
                         <DataListItemValue>
                           <FormattedMoneyAmount
                             showCurrencyCode={true}
-                            currency={query.data.order.totalAmount.currency}
-                            amount={query.data.order.totalAmount.valueInCents}
+                            currency={query.data!.order!.totalAmount.currency}
+                            amount={query.data!.order!.totalAmount.valueInCents}
                           />
                         </DataListItemValue>
                       </DataListItem>
@@ -502,53 +645,65 @@ export function ContributionDrawer(props: ContributionDrawerProps) {
                     <DataListItemValue>
                       {isLoading ? (
                         <Skeleton className="h-5 w-44" />
-                      ) : query.data.order.paymentMethod?.type ? (
-                        <PaymentMethodTypeWithIcon type={query.data.order.paymentMethod?.type} iconSize={16} />
-                      ) : query.data.order.manualPaymentProvider ? (
+                      ) : query.data!.order!.paymentMethod?.type ? (
+                        <PaymentMethodTypeWithIcon type={query.data!.order!.paymentMethod?.type} iconSize={16} />
+                      ) : query.data!.order!.manualPaymentProvider ? (
                         <div className="flex items-center gap-1">
                           <Badge size="xs" type="neutral">
                             <FormattedMessage defaultMessage="Manual" id="PaymentMethod.Manual" />
                           </Badge>
-                          <span>{query.data.order.manualPaymentProvider.name}</span>
+                          <span>{query.data!.order!.manualPaymentProvider.name}</span>
                         </div>
-                      ) : query.data.order.status === OrderStatus.PENDING ? (
-                        i18nPaymentMethodProviderType(intl, query.data.order.pendingContributionData.paymentMethod)
+                      ) : query.data!.order!.status === OrderStatus.PENDING ? (
+                        i18nPaymentMethodProviderType(intl, query.data!.order!.pendingContributionData!.paymentMethod!)
                       ) : null}
                     </DataListItemValue>
                   </DataListItem>
                   {query.data?.order?.status === OrderStatus.PENDING && (
                     <React.Fragment>
-                      {query.data.order.pendingContributionData?.ponumber && (
+                      {query.data!.order!.pendingContributionData?.ponumber && (
                         <DataListItem>
                           <DataListItemLabel>
                             <FormattedMessage defaultMessage="PO Number" id="Fields.PONumber" />
                           </DataListItemLabel>
-                          <DataListItemValue>{query.data.order.pendingContributionData.ponumber}</DataListItemValue>
+                          <DataListItemValue>{query.data!.order!.pendingContributionData.ponumber}</DataListItemValue>
                         </DataListItem>
                       )}
 
-                      {query.data.order.pendingContributionData?.fromAccountInfo && (
+                      {query.data!.order!.pendingContributionData?.fromAccountInfo && (
                         <DataListItem>
                           <DataListItemLabel>
                             <FormattedMessage defaultMessage="Contact" id="Contact" />
                           </DataListItemLabel>
                           <DataListItemValue>
                             {' '}
-                            {query.data.order.pendingContributionData?.fromAccountInfo?.email
-                              ? `${query.data.order.pendingContributionData.fromAccountInfo.name} (${query.data.order.pendingContributionData.fromAccountInfo.email})`
-                              : query.data.order.pendingContributionData.fromAccountInfo.name}
+                            {query.data!.order!.pendingContributionData?.fromAccountInfo?.email
+                              ? `${query.data!.order!.pendingContributionData.fromAccountInfo.name} (${query.data!.order!.pendingContributionData.fromAccountInfo.email})`
+                              : query.data!.order!.pendingContributionData.fromAccountInfo.name}
                           </DataListItemValue>
                         </DataListItem>
                       )}
                     </React.Fragment>
                   )}
 
-                  {query.data?.order?.tier && (
+                  {(query.data?.order?.tier || query.data?.order?.pendingTierChange?.tier) && (
                     <DataListItem>
                       <DataListItemLabel>
                         <FormattedMessage defaultMessage="Tier" id="b07w+D" />
                       </DataListItemLabel>
-                      <DataListItemValue>{query.data.order.tier.name}</DataListItemValue>
+                      <DataListItemValue>
+                        <div className="flex flex-col gap-2">
+                          <span>
+                            {query.data!.order!.tier?.name || <FormattedMessage defaultMessage="No tier" id="ozkv/Y" />}
+                          </span>
+                          {query.data!.order!.status !== OrderStatus.CANCELLED && (
+                            <PendingTierChangeNotice
+                              pendingTierChange={query.data!.order!.pendingTierChange}
+                              nextChargeDate={query.data!.order!.nextChargeDate}
+                            />
+                          )}
+                        </div>
+                      </DataListItemValue>
                     </DataListItem>
                   )}
 
@@ -559,7 +714,7 @@ export function ContributionDrawer(props: ContributionDrawerProps) {
                           <FormattedMessage defaultMessage="Memo" id="D5NqQO" />
                         </DataListItemLabel>
                         <DataListItemValue>
-                          {query.data.order.memo || query.data.order.pendingContributionData.memo}
+                          {query.data!.order!.memo || query.data!.order!.pendingContributionData.memo}
                         </DataListItemValue>
                       </DataListItem>
                     ))}
@@ -568,10 +723,12 @@ export function ContributionDrawer(props: ContributionDrawerProps) {
                       <DataListItemLabel>
                         <FormattedMessage defaultMessage="Custom Data" id="DRPEis" />
                       </DataListItemLabel>
-                      <DataListItemValue>{JSON.stringify(query.data.order.customData)}</DataListItemValue>
+                      <DataListItemValue>{JSON.stringify(query.data!.order!.customData)}</DataListItemValue>
                     </DataListItem>
                   )}
                 </DataList>
+
+                {showChargesSection && <ContributionCharges isLoading={isLoading} order={query.data?.order} />}
 
                 <div>
                   <div className="flex items-center justify-between gap-2 py-4">
@@ -579,19 +736,6 @@ export function ContributionDrawer(props: ContributionDrawerProps) {
                       <FormattedMessage defaultMessage="Related Activity" id="LP8cIK" />
                     </div>
                     <hr className="grow border-neutral-300" />
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="xs"
-                      disabled={isLoading}
-                      loading={isLoading}
-                      data-cy="view-transactions-button"
-                    >
-                      <Link href={transactionsUrl?.toString() || '#'} className="flex flex-row items-center gap-2.5">
-                        <ArrowLeftRightIcon size={16} className="text-muted-foreground" />
-                        <FormattedMessage defaultMessage="View transactions" id="DfQJQ6" />
-                      </Link>
-                    </Button>
                   </div>
 
                   {isLoading ? (
@@ -605,7 +749,7 @@ export function ContributionDrawer(props: ContributionDrawerProps) {
                       ))}
                     </div>
                   ) : (
-                    <ContributionTimeline order={query.data.order} />
+                    <ContributionTimeline order={query.data!.order!} />
                   )}
                 </div>
               </div>

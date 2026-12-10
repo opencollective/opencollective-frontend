@@ -1,7 +1,7 @@
 import { defineMessages } from 'react-intl';
 
 export const ROOT_PROFILE_KEY = 'root-actions';
-export const ROOT_PROFILE_ACCOUNT = { slug: ROOT_PROFILE_KEY, type: 'ROOT', name: 'Platform Admin' };
+export const ROOT_PROFILE_ACCOUNT = { slug: ROOT_PROFILE_KEY, type: 'ROOT' as const, name: 'Platform Admin' };
 
 export const SECTIONS = {
   OVERVIEW: 'overview',
@@ -48,6 +48,8 @@ export const SECTIONS = {
   APPROVE_PAYMENT_REQUESTS: 'approve-payment-requests',
   PAYMENT_REQUESTS: 'payment-requests',
   HOST_PAYMENT_REQUESTS: 'host-payment-requests',
+  ISSUED_PAYMENT_REQUESTS: 'issued-payment-requests',
+  INTERNAL_TRANSFERS: 'internal-transfers',
 };
 
 export const ROOT_SECTIONS = {
@@ -84,8 +86,6 @@ export const LEGACY_SECTIONS = {
 export const LEGACY_SETTINGS_SECTIONS = {
   HOST: 'host',
   INFO: 'info',
-  GIFT_CARDS: 'gift-cards',
-  CREATE_GIFT_CARDS: 'gift-cards-create',
   PAYMENT_METHODS: 'payment-methods',
   PAYMENT_RECEIPTS: 'payment-receipts',
   FISCAL_HOSTING: 'fiscal-hosting',
@@ -116,12 +116,18 @@ export const ALL_SECTIONS = {
 } as const;
 
 export const SECTIONS_ACCESSIBLE_TO_ACCOUNTANTS = [
+  ALL_SECTIONS.ACCOUNTS,
+  ALL_SECTIONS.OVERVIEW,
   ALL_SECTIONS.REPORTS,
   ALL_SECTIONS.TRANSACTION_REPORTS,
   ALL_SECTIONS.EXPENSE_REPORTS,
   ALL_SECTIONS.CONTRIBUTIONS_REPORTS,
   ALL_SECTIONS.PAYMENT_RECEIPTS,
-  ALL_SECTIONS.HOST_EXPENSES,
+  ALL_SECTIONS.PAYMENT_REQUESTS,
+  ALL_SECTIONS.PAID_DISBURSEMENTS,
+  ALL_SECTIONS.PAY_DISBURSEMENTS,
+  ALL_SECTIONS.HOST_PAYMENT_REQUESTS,
+  ALL_SECTIONS.ISSUED_PAYMENT_REQUESTS,
   ALL_SECTIONS.TRANSACTIONS,
   ALL_SECTIONS.EXPENSES,
   ALL_SECTIONS.HOST_AGREEMENTS,
@@ -131,11 +137,13 @@ export const SECTIONS_ACCESSIBLE_TO_ACCOUNTANTS = [
   ALL_SECTIONS.HOST_TRANSACTIONS,
   ALL_SECTIONS.INCOMING_CONTRIBUTIONS,
   ALL_SECTIONS.OUTGOING_CONTRIBUTIONS,
+  ALL_SECTIONS.INTERNAL_TRANSFERS,
   ALL_SECTIONS.INCOMPLETE_CONTRIBUTIONS,
   ALL_SECTIONS.CONTRIBUTORS,
   ALL_SECTIONS.GRANTS,
   ALL_SECTIONS.HOSTED_GRANTS,
   ALL_SECTIONS.HOSTED_FUNDS,
+  ALL_SECTIONS.EXPORTS,
 ];
 
 export const SECTIONS_ACCESSIBLE_TO_COMMUNITY_MANAGERS = [ALL_SECTIONS.OVERVIEW, ALL_SECTIONS.UPDATES];
@@ -236,10 +244,6 @@ export const SECTION_LABELS = defineMessages({
   [ALL_SECTIONS.TIERS]: {
     id: 'Tiers',
     defaultMessage: 'Tiers',
-  },
-  [ALL_SECTIONS.GIFT_CARDS]: {
-    id: 'editCollective.menu.giftCards',
-    defaultMessage: 'Gift Cards',
   },
   [ALL_SECTIONS.WEBHOOKS]: {
     id: 'editCollective.menu.webhooks',
@@ -344,6 +348,10 @@ export const SECTION_LABELS = defineMessages({
   [ALL_SECTIONS.SUBMITTED_GRANTS]: {
     defaultMessage: 'Issued Grant Requests',
     id: 'qKKz2G',
+  },
+  [ALL_SECTIONS.INTERNAL_TRANSFERS]: {
+    defaultMessage: 'Internal Transfers',
+    id: 'InternalTransfers',
   },
   [ALL_SECTIONS.APPROVE_PAYMENT_REQUESTS]: {
     defaultMessage: 'Approve Payment Requests',

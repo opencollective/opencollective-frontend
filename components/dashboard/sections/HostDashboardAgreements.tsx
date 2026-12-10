@@ -8,7 +8,13 @@ import { i18nGraphqlException } from '../../../lib/errors';
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../lib/filters/filter-types';
 import { integer } from '../../../lib/filters/schemas';
 import { gql } from '../../../lib/graphql/helpers';
-import type { Agreement, HostAgreementsQueryVariables } from '../../../lib/graphql/types/v2/graphql';
+import type {
+  Agreement,
+  DeleteAgreementMutation,
+  DeleteAgreementMutationVariables,
+  HostAgreementsQuery,
+  HostAgreementsQueryVariables,
+} from '../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../lib/hooks/useLoggedInUser';
 import useQueryFilter from '../../../lib/hooks/useQueryFilter';
 import { FEATURES, requiresUpgrade } from '@/lib/allowed-features';
@@ -18,7 +24,7 @@ import { UpgradePlanCTA } from '@/components/platform-subscriptions/UpgradePlanC
 import { useAgreementActions } from '../../agreements/actions';
 import AgreementDrawer from '../../agreements/AgreementDrawer';
 import AgreementsTable from '../../agreements/AgreementsTable';
-import { AGREEMENT_VIEW_FIELDS_FRAGMENT } from '../../agreements/fragments';
+import { agreementViewFieldsFragment } from '../../agreements/fragments';
 import FilesViewerModal from '../../FilesViewerModal';
 import MessageBoxGraphqlError from '../../MessageBoxGraphqlError';
 import ConfirmationModal from '../../NewConfirmationModal';
@@ -47,10 +53,10 @@ const hostDashboardAgreementsQuery = gql`
       }
     }
   }
-  ${AGREEMENT_VIEW_FIELDS_FRAGMENT}
+  ${agreementViewFieldsFragment}
 `;
 
-const DELETE_AGREEMENT_MUTATION = gql`
+const deleteAgreementMutation = gql`
   mutation DeleteAgreement($id: String!) {
     deleteAgreement(agreement: { id: $id }) {
       id
@@ -66,7 +72,7 @@ const schema = z.object({
   account: hostedAccountFilter.schema,
 });
 
-const toVariables: FiltersToVariables<z.infer<typeof schema>, HostAgreementsQueryVariables> = {
+const toVariables: Partial<FiltersToVariables<z.infer<typeof schema>, HostAgreementsQueryVariables>> = {
   account: hostedAccountFilter.toVariables,
 };
 
@@ -81,11 +87,13 @@ const filters: FilterComponentConfigs<z.infer<typeof schema>, FilterMeta> = {
 const HostDashboardAgreements = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
   const { LoggedInUser, loadingLoggedInUser } = useLoggedInUser();
   const [agreementDrawerOpen, setAgreementDrawerOpen] = React.useState(false);
-  const [agreementInDrawer, setAgreementInDrawer] = React.useState(null);
+  const [agreementInDrawer, setAgreementInDrawer] = React.useState<Agreement | null>(null);
   const [agreementFilePreview, setAgreementFilePreview] = React.useState<Agreement | null>(null);
   const [isEditingAgreement, setIsEditingAgreement] = React.useState(false);
   const [agreementToDelete, setAgreementToDelete] = React.useState<Agreement | null>(null);
-  const [deleteAgreement] = useMutation(DELETE_AGREEMENT_MUTATION);
+  const [deleteAgreement] = useMutation<DeleteAgreementMutation, DeleteAgreementMutationVariables>(
+    deleteAgreementMutation,
+  );
   const { toast } = useToast();
   const intl = useIntl();
   const { account } = React.useContext(DashboardContext);
@@ -98,13 +106,23 @@ const HostDashboardAgreements = ({ accountSlug: hostSlug }: DashboardSectionProp
     meta: { hostSlug },
   });
 
-  const { data, error, variables, loading, refetch } = useQuery(hostDashboardAgreementsQuery, {
-    variables: { hostSlug, ...queryFilter.variables },
+  const { data, error, variables, loading, refetch } = useQuery<HostAgreementsQuery, HostAgreementsQueryVariables>(
+    hostDashboardAgreementsQuery,
+    {
+      // The schema has defaults for the pagination
+      variables: { hostSlug, ...queryFilter.variables } as HostAgreementsQueryVariables,
 
-    skip: isUpgradeRequired,
-  });
+      skip: isUpgradeRequired,
+    },
+  );
 
-  const canEdit = Boolean(LoggedInUser && !LoggedInUser.isAccountantOnly(data?.host));
+  const canEdit = Boolean(
+    LoggedInUser &&
+    !LoggedInUser.isAccountantOnly(
+      // A host is never an event or a project, so its roles are checked without the `type` (not queried)
+      data?.host as { slug: string } as Parameters<typeof LoggedInUser.isAccountantOnly>[0],
+    ),
+  );
 
   const handleEdit = React.useCallback((agreement: Agreement) => {
     setAgreementInDrawer(agreement);
@@ -158,7 +176,7 @@ const HostDashboardAgreements = ({ accountSlug: hostSlug }: DashboardSectionProp
 
           {error ? (
             <MessageBoxGraphqlError error={error} my={4} />
-          ) : !loading && !data?.host.hostedAccountAgreements?.nodes?.length ? (
+          ) : !loading && !data?.host!.hostedAccountAgreements?.nodes?.length ? (
             <EmptyResults
               hasFilters={queryFilter.hasFilters}
               entityType="AGREEMENTS"
@@ -167,7 +185,8 @@ const HostDashboardAgreements = ({ accountSlug: hostSlug }: DashboardSectionProp
           ) : (
             <React.Fragment>
               <AgreementsTable
-                agreements={data?.host.hostedAccountAgreements}
+                // The table only reads the fields of the `AgreementViewFields` fragment
+                agreements={data?.host!.hostedAccountAgreements as { nodes: Agreement[] }}
                 loading={loading}
                 nbPlaceholders={NB_AGREEMENTS_DISPLAYED}
                 resetFilters={() => queryFilter.resetFilters({})}
@@ -186,9 +205,9 @@ const HostDashboardAgreements = ({ accountSlug: hostSlug }: DashboardSectionProp
 
       <AgreementDrawer
         open={agreementDrawerOpen}
-        agreement={agreementInDrawer}
+        agreement={agreementInDrawer ?? undefined}
         canEdit={canEdit}
-        hostLegacyId={data?.host.legacyId} // legacyId required by CollectivePickerAsync
+        hostLegacyId={data?.host!.legacyId as number} // legacyId required by CollectivePickerAsync
         isEditing={isEditingAgreement}
         getActions={getActions}
         onClose={() => {
@@ -205,6 +224,7 @@ const HostDashboardAgreements = ({ accountSlug: hostSlug }: DashboardSectionProp
           setAgreementInDrawer(updatedAgreement);
           setIsEditingAgreement(false);
         }}
+        onCancelEdit={() => setIsEditingAgreement(false)}
         onDelete={() => {
           setAgreementDrawerOpen(false);
           setIsEditingAgreement(false);
@@ -213,8 +233,9 @@ const HostDashboardAgreements = ({ accountSlug: hostSlug }: DashboardSectionProp
       />
       {agreementFilePreview && (
         <FilesViewerModal
-          files={[agreementFilePreview.attachment]}
-          openFileUrl={agreementFilePreview.attachment.url}
+          // Only agreements with an attachment can be previewed
+          files={[agreementFilePreview.attachment!]}
+          openFileUrl={agreementFilePreview.attachment!.url}
           onClose={() => setAgreementFilePreview(null)}
           parentTitle={`${agreementFilePreview.account.name} / ${agreementFilePreview.title}`}
         />
@@ -234,7 +255,7 @@ const HostDashboardAgreements = ({ accountSlug: hostSlug }: DashboardSectionProp
           type="delete"
           onConfirm={async () => {
             try {
-              await deleteAgreement({ variables: { id: agreementToDelete.id } });
+              await deleteAgreement({ variables: { id: agreementToDelete.id! } });
               toast({
                 variant: 'success',
                 message: <FormattedMessage defaultMessage="Agreement deleted successfully" id="RJt89q" />,

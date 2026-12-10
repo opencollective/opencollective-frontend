@@ -2,6 +2,8 @@ import React from 'react';
 import { gql, useQuery } from '@apollo/client';
 import { FormattedMessage } from 'react-intl';
 
+import type { HostApplySuccessQuery, HostApplySuccessQueryVariables } from '../../lib/graphql/types/v2/graphql';
+
 import Avatar from '../Avatar';
 import Image from '../Image';
 import Link from '../Link';
@@ -12,7 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui
 
 const TIERS_INFO_LINK = 'https://documentation.opencollective.com/collectives/raising-money/setting-goals-and-tiers';
 
-const HostApplySuccessQuery = gql`
+const hostApplySuccessQuery = gql`
   query HostApplySuccess($slug: String!) {
     account(slug: $slug, throwIfMissing: true) {
       id
@@ -32,10 +34,21 @@ const HostApplySuccessQuery = gql`
   }
 `;
 
-export const SuccessPage = ({ collective, hostSlug }) => {
-  const { data, error, loading } = useQuery(HostApplySuccessQuery, {
-    variables: { slug: collective.slug },
-  });
+type SuccessPageHost = { name?: string | null; slug: string };
+
+export const SuccessPage = ({
+  collective,
+  hostSlug,
+}: {
+  collective: { slug: string; isActive?: boolean | null; host?: SuccessPageHost | null };
+  hostSlug?: string;
+}) => {
+  const { data, error, loading } = useQuery<HostApplySuccessQuery, HostApplySuccessQueryVariables>(
+    hostApplySuccessQuery,
+    {
+      variables: { slug: collective.slug },
+    },
+  );
 
   if (loading) {
     return (
@@ -53,7 +66,7 @@ export const SuccessPage = ({ collective, hostSlug }) => {
 
   let host = collective.host;
   if (hostSlug) {
-    host = data.account.hostApplicationRequests.nodes.find(request => request.host.slug === hostSlug)?.host;
+    host = data.account!.hostApplicationRequests.nodes!.find(request => request!.host.slug === hostSlug)?.host;
   }
 
   // Handle case where host is null (e.g. visiting later, after the application has been rejected)

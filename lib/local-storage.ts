@@ -13,6 +13,9 @@ export const LOCAL_STORAGE_KEYS = {
   RECENTLY_VISITED: 'recentlyVisited',
   PLAID_LINK_TOKEN: 'plaidLinkToken',
   GOCARDLESS_DATA: 'gocardlessData',
+  NEW_PLATFORM_TIP_FLOW_DRAWS: 'newPlatformTipFlowDraws',
+  DASHBOARD_THEME: 'dashboardTheme',
+  DASHBOARD_DARK_MODE_ENABLED: 'dashboardDarkModeEnabled',
 };
 
 // The below helpers use a try-catch to gracefully fallback in these scenarios:
@@ -30,7 +33,7 @@ export const LOCAL_STORAGE_KEYS = {
  * A helper to get a value from localStorage.
  * Returns the value, or null if no value exists or if storage is unavailable.
  */
-export const getFromLocalStorage = (key: string): string => {
+export const getFromLocalStorage = (key: string): string | null => {
   try {
     return window.localStorage.getItem(key);
   } catch {
@@ -42,9 +45,10 @@ export const getFromLocalStorage = (key: string): string => {
  * A helper to set a value in localStorage.
  * Ignores errors about full, disallowed or unsupported storage.
  */
-export const setLocalStorage = (key: string, value: string): void => {
+export const setLocalStorage = (key: string, value: string | null): void => {
   try {
-    window.localStorage.setItem(key, value);
+    // `setItem` converts its value to a string (`null` is stored as `"null"`)
+    window.localStorage.setItem(key, value as string);
   } catch {
     // Ignore errors
   }

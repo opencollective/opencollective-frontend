@@ -1,6 +1,6 @@
 import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
-import { compact, flatten, orderBy } from 'lodash';
+import { compact, flatten, orderBy } from 'lodash-es';
 import { Mail, MoreHorizontal, Pencil, PlusIcon } from 'lucide-react';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
@@ -10,10 +10,17 @@ import { i18nGraphqlException } from '../../../lib/errors';
 import { AccountType } from '../../../lib/graphql/types/v2/graphql';
 import formatMemberRole from '../../../lib/i18n/member-role';
 import { getCollectivePageRoute } from '../../../lib/url-helpers';
-import type { MemberFieldsFragment, TeamSectionQuery } from '@/lib/graphql/types/v2/graphql';
+import type {
+  InviteMemberMutation,
+  InviteMemberMutationVariables,
+  MemberFieldsFragment,
+  TeamSectionQuery,
+  TeamSectionQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import LinkCollective from '@/components/LinkCollective';
 import { DataTable } from '@/components/table/DataTable';
+import type { ColumnDef } from '@/components/table/tableFeatures';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/Tooltip';
 import { useToast } from '@/components/ui/useToast';
 
@@ -29,7 +36,9 @@ import { TableActionsButton } from '../../ui/Table';
 import DashboardHeader from '../DashboardHeader';
 import type { DashboardSectionProps } from '../types';
 
-type MemberTableRecord = (MemberFieldsFragment | TeamSectionQuery['memberInvitations'][number]) & {
+type MemberTableRecord = (
+  MemberFieldsFragment | NonNullable<NonNullable<TeamSectionQuery['memberInvitations']>[number]>
+) & {
   accountContext?: TeamSectionQuery['account'];
 };
 const MembersTable = ({
@@ -40,20 +49,20 @@ const MembersTable = ({
   ...props
 }: {
   members: Array<MemberTableRecord>;
-  setShowEditModal: (unknown) => void;
+  setShowEditModal: (member: MemberTableRecord) => void;
   loading: boolean;
   displayAccount?: boolean;
 }) => {
   const intl = useIntl();
   const { toast } = useToast();
-  const [inviteMember] = useMutation(inviteMemberMutation);
+  const [inviteMember] = useMutation<InviteMemberMutation, InviteMemberMutationVariables>(inviteMemberMutation);
 
   const handleResendInvite = async (member: MemberTableRecord) => {
     try {
       await inviteMember({
         variables: {
-          memberAccount: { id: member.account.id },
-          account: { id: member.accountContext.id },
+          memberAccount: { id: member.account!.id },
+          account: { id: member.accountContext!.id }, // injected in every table row
           role: member.role,
         },
       });
@@ -70,7 +79,7 @@ const MembersTable = ({
     }
   };
 
-  const columns = compact([
+  const columns = compact<ColumnDef<MemberTableRecord>>([
     {
       header: () => <FormattedMessage defaultMessage="Member" id="7L86Z5" />,
       accessorKey: 'member',
@@ -78,16 +87,18 @@ const MembersTable = ({
         const member = row.original;
 
         const isInvitation = member.__typename === 'MemberInvitation';
-        const memberAccount = member.account;
+        const memberAccount = member.account!; // members and invitations always have an account
 
-        const isInherited = member.inherited;
+        const isInherited = 'inherited' in member ? member.inherited : undefined;
         return (
           <div className="flex items-center">
             <LinkCollective collective={memberAccount} className="flex items-center hover:underline">
               <Avatar collective={memberAccount} radius={32} className="mr-4" />
               {memberAccount.name}
             </LinkCollective>
-            {memberAccount.email && <span className="ml-1 text-slate-500">{`<${memberAccount.email}>`}</span>}
+            {'email' in memberAccount && memberAccount.email && (
+              <span className="ml-1 text-slate-500">{`<${memberAccount.email}>`}</span>
+            )}
             {isInvitation && (
               <span className="ml-2 rounded-sm bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">
                 <FormattedMessage id="Pending" defaultMessage="Pending" />
@@ -104,7 +115,8 @@ const MembersTable = ({
                   <FormattedMessage
                     defaultMessage="This member is inherited from {parentCollectiveName} and cannot be removed."
                     id="Team.InheritedMember.Tooltip"
-                    values={{ parentCollectiveName: member.contextAccount?.parent?.name }}
+                    // `contextAccount` is not part of the query, the name has always been missing
+                    values={{ parentCollectiveName: undefined }}
                   />
                 </TooltipContent>
               </Tooltip>
@@ -117,7 +129,7 @@ const MembersTable = ({
       header: () => <FormattedMessage defaultMessage="Account" id="TwyMau" />,
       accessorKey: 'accountContext',
       cell: ({ cell }) => {
-        const accountContext = cell.getValue();
+        const accountContext = cell.getValue() as MemberTableRecord['accountContext']; // the accessor's field
         return accountContext?.name || '';
       },
     },
@@ -125,7 +137,7 @@ const MembersTable = ({
       header: () => <FormattedMessage defaultMessage="Role" id="members.role.label" />,
       accessorKey: 'role',
       cell: ({ cell }) => {
-        const role = cell.getValue();
+        const role = cell.getValue() as MemberTableRecord['role']; // the accessor's field
         return formatMemberRole(intl, role);
       },
     },
@@ -133,7 +145,7 @@ const MembersTable = ({
       header: () => <FormattedMessage defaultMessage="Since" id="user.since.label" />,
       accessorKey: 'since',
       cell: ({ cell }) => {
-        const since = cell.getValue();
+        const since = cell.getValue() as MemberTableRecord['since']; // the accessor's field
         return <FormattedDate value={since} />;
       },
     },
@@ -144,7 +156,7 @@ const MembersTable = ({
       cell: ({ row }) => {
         const member = row.original;
         const isInvitation = member.__typename === 'MemberInvitation';
-        const isInherited = member.inherited;
+        const isInherited = 'inherited' in member ? member.inherited : undefined;
 
         return (
           <div className="row flex">
@@ -204,11 +216,13 @@ const Team = ({ accountSlug }: DashboardSectionProps) => {
   const [showInviteModal, setShowInviteModal] = React.useState(false);
   const [showEditModal, setShowEditModal] = React.useState<MemberTableRecord | null>(null);
   const intl = useIntl();
-  const { loading, data, refetch, error } = useQuery<TeamSectionQuery>(teamSectionQuery, {
+  const { loading, data, refetch, error } = useQuery<TeamSectionQuery, TeamSectionQueryVariables>(teamSectionQuery, {
     variables: { collectiveSlug: accountSlug, account: { slug: accountSlug } },
   });
-  const host = data?.account && 'host' in data.account && data.account.host;
-  const injectAccount = account => member => ({ ...member, accountContext: account });
+  const host = (data?.account && 'host' in data.account && data.account.host) || undefined;
+  const injectAccount =
+    (account: unknown) =>
+    <T,>(member: T) => ({ ...member, accountContext: account });
   const members = orderBy(
     [...(data?.account?.members?.nodes || []), ...(data?.memberInvitations || [])].map(injectAccount(data?.account)),
     [roleSorter, 'since'],
@@ -216,15 +230,16 @@ const Team = ({ accountSlug }: DashboardSectionProps) => {
   ) as MemberTableRecord[];
   const nbAdmins = members.filter(m => m.role === roles.ADMIN && m.id).length;
   const childrenAccountsWithMembers =
-    data?.account?.childrenAccounts?.nodes?.filter(child => child.members?.nodes?.length > 0) || [];
+    data?.account?.childrenAccounts?.nodes?.filter(child => (child!.members?.nodes?.length ?? 0) > 0) || [];
   const childrenAccountsMembers = flatten(
-    childrenAccountsWithMembers.map(child => child.members.nodes.map(injectAccount(child))),
+    childrenAccountsWithMembers.map(child => child!.members!.nodes!.map(injectAccount(child))),
   ) as MemberTableRecord[];
-  const isLastAdmin =
+  const isLastAdmin = !!(
     showEditModal &&
     showEditModal.role === roles.ADMIN &&
     showEditModal.id &&
-    nbAdmins <= (host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins || 1);
+    nbAdmins <= (host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins || 1)
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -267,15 +282,15 @@ const Team = ({ accountSlug }: DashboardSectionProps) => {
       ) : (
         <React.Fragment>
           <div>
-            {[AccountType.COLLECTIVE, AccountType.FUND].includes(data?.account?.type) &&
+            {[AccountType.COLLECTIVE, AccountType.FUND].includes(data?.account?.type as AccountType) &&
               Boolean(host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins) && (
                 <div className="max-w-prose">
                   <FormattedMessage
                     defaultMessage="Your host requires that Collectives have {numberOfAdmins, plural, one {# active administrator} other {# active administrators} }."
                     id="XW00me"
-                    values={host.policies.COLLECTIVE_MINIMUM_ADMINS}
+                    values={host!.policies!.COLLECTIVE_MINIMUM_ADMINS!}
                   />
-                  {host.policies.COLLECTIVE_MINIMUM_ADMINS.freeze && (
+                  {host!.policies!.COLLECTIVE_MINIMUM_ADMINS!.freeze && (
                     <React.Fragment>
                       &nbsp;
                       <FormattedMessage
@@ -287,7 +302,7 @@ const Team = ({ accountSlug }: DashboardSectionProps) => {
                 </div>
               )}
             {host?.policies?.COLLECTIVE_MINIMUM_ADMINS &&
-              nbAdmins < host.policies.COLLECTIVE_MINIMUM_ADMINS.numberOfAdmins && (
+              nbAdmins < host.policies.COLLECTIVE_MINIMUM_ADMINS.numberOfAdmins! && (
                 <MessageBox type="error" my={3} fontSize="13px">
                   <FormattedMessage
                     defaultMessage="Your collective doesn’t meet the requirements of having a minimum of {numberOfAdmins, plural, one {# administrator} other {# administrators} }. Add more administrators to comply with your host’s policy."
@@ -333,13 +348,14 @@ const Team = ({ accountSlug }: DashboardSectionProps) => {
               collective={data?.account}
               membersIds={members.map(m => m.id)}
               cancelHandler={() => setShowInviteModal(false)}
+              showPrivateNote={false}
             />
           )}
           {showEditModal && (
             <EditMemberModal
               intl={intl}
               member={showEditModal}
-              collective={showEditModal.accountContext || data?.account}
+              collective={showEditModal.accountContext || data!.account!}
               cancelHandler={() => setShowEditModal(null)}
               onEdit={refetch}
               isLastAdmin={isLastAdmin}

@@ -1,17 +1,22 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { Add } from '@styled-icons/material/Add';
-import { partition, pick } from 'lodash';
+import { partition, pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { getAccountReferenceInput } from '@/lib/collective';
 import { i18nGraphqlException } from '@/lib/errors';
 import type {
   Account,
+  DeleteManualPaymentProviderMutation,
+  DeleteManualPaymentProviderMutationVariables,
   EditCollectiveBankTransferHostQuery,
   EditCollectiveBankTransferHostQueryVariables,
-  ManualPaymentProvider,
+  ManualPaymentProviderFieldsFragment,
+  ReorderManualPaymentProvidersMutation,
+  ReorderManualPaymentProvidersMutationVariables,
 } from '@/lib/graphql/types/v2/graphql';
+import { ManualPaymentProviderType } from '@/lib/graphql/types/v2/graphql';
 
 import { useToast } from '@/components/ui/useToast';
 
@@ -29,8 +34,8 @@ import {
 
 type BankTransferProps = {
   account: Pick<Account, 'slug' | 'currency'>;
-  manualPaymentProviders: ManualPaymentProvider[];
-  canEdit: boolean;
+  manualPaymentProviders: ManualPaymentProviderFieldsFragment[];
+  canEdit?: boolean | null;
 };
 
 const BankTransfer = ({ account, manualPaymentProviders, canEdit }: BankTransferProps) => {
@@ -43,8 +48,14 @@ const BankTransfer = ({ account, manualPaymentProviders, canEdit }: BankTransfer
     EditCollectiveBankTransferHostQueryVariables
   >(editCollectiveBankTransferHostQuery, { variables: { slug: account.slug } });
 
-  const [deleteProvider] = useMutation(deleteManualPaymentProviderMutation);
-  const [reorderProviders] = useMutation(reorderManualPaymentProvidersMutation);
+  const [deleteProvider] = useMutation<
+    DeleteManualPaymentProviderMutation,
+    DeleteManualPaymentProviderMutationVariables
+  >(deleteManualPaymentProviderMutation);
+  const [reorderProviders] = useMutation<
+    ReorderManualPaymentProvidersMutation,
+    ReorderManualPaymentProvidersMutationVariables
+  >(reorderManualPaymentProvidersMutation);
 
   if (loading) {
     return <Loading />;
@@ -85,8 +96,8 @@ const BankTransfer = ({ account, manualPaymentProviders, canEdit }: BankTransfer
           try {
             await reorderProviders({
               variables: {
-                host: getAccountReferenceInput(account),
-                type: 'BANK_TRANSFER',
+                host: getAccountReferenceInput(account)!,
+                type: ManualPaymentProviderType.BANK_TRANSFER,
                 // For now, keep bank accounts first
                 providers: [...updatedProviders, ...otherProviders].map(p => pick(p, 'id')),
               },

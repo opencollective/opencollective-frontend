@@ -1,6 +1,6 @@
 import React from 'react';
 import { gql, useQuery } from '@apollo/client';
-import { omit, pick } from 'lodash';
+import { omit, pick } from 'lodash-es';
 import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 import type { z } from 'zod';
@@ -22,7 +22,7 @@ import {
   schema as commonSchema,
   toVariables as commonToVariables,
 } from '@/components/dashboard/sections/expenses/filters';
-import { expenseHostFields, expensesListFieldsFragment } from '@/components/expenses/graphql/fragments';
+import { expenseHostFieldsFragment, expensesListFieldsFragment } from '@/components/expenses/graphql/fragments';
 
 import { Filterbar } from '../dashboard/filters/Filterbar';
 import ScheduledExpensesBanner from '../dashboard/sections/expenses/ScheduledExpensesBanner';
@@ -158,7 +158,7 @@ export const expensesPageQuery = gql`
       limit
       nodes {
         id
-        ...ExpensesListFieldsFragment
+        ...ExpensesListFields
       }
     }
     # limit: 1 as current best practice to avoid the API fetching entries it doesn't need
@@ -175,14 +175,14 @@ export const expensesPageQuery = gql`
 
   ${expensesListFieldsFragment}
   ${accountNavbarFieldsFragment}
-  ${expenseHostFields}
+  ${expenseHostFieldsFragment}
 `;
 
 export const schema = commonSchema.extend({ direction: expenseDirectionFilter.schema });
 
 type FilterValues = z.infer<typeof schema>;
 
-type FilterMeta = CommonFilterMeta & {
+export type FilterMeta = CommonFilterMeta & {
   includeUncategorized?: boolean;
   accountSlug: string;
 };
@@ -211,9 +211,10 @@ const Expenses = ({ account, expenses: _expenses, direction }: ExpensesProps) =>
   const meta: FilterMeta = {
     currency: account?.currency,
     accountSlug: account?.slug,
+    isPublicExpensesView: true,
   };
 
-  const queryFilter = useQueryFilter<typeof schema, ExpensesPageQueryVariables>({
+  const queryFilter = useQueryFilter<typeof schema, ExpensesPageQueryVariables, FilterMeta>({
     schema,
     toVariables,
     filters: isSubmitted ? omit(filters, ['direction']) : filters,
@@ -234,6 +235,8 @@ const Expenses = ({ account, expenses: _expenses, direction }: ExpensesProps) =>
 
   const { data, loading, refetch } = useQuery(expensesPageQuery, {
     variables,
+    // Revalidate on mount so newly submitted expenses appear without a manual refresh
+    fetchPolicy: 'cache-and-network',
   });
 
   React.useEffect(() => {
@@ -316,7 +319,11 @@ const Expenses = ({ account, expenses: _expenses, direction }: ExpensesProps) =>
                       showUntagged
                     >
                       {({ key, tag, renderedTag }) => (
-                        <button key={key} onClick={() => queryFilter.setFilter('tag', tag)} data-cy="expense-tags-link">
+                        <button
+                          key={key}
+                          onClick={() => queryFilter.setFilter('tag', [tag])}
+                          data-cy="expense-tags-link"
+                        >
                           {renderedTag}
                         </button>
                       )}

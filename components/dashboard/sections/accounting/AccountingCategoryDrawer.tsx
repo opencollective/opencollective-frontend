@@ -1,7 +1,7 @@
 import React from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import type { AccountingCategory } from '../../../../lib/graphql/types/v2/graphql';
+import type { AccountingCategory, ExpenseType } from '../../../../lib/graphql/types/v2/graphql';
 import { AccountingCategoryAppliesTo, AccountingCategoryKind } from '../../../../lib/graphql/types/v2/graphql';
 import { i18nExpenseType } from '../../../../lib/i18n/expense';
 
@@ -18,6 +18,8 @@ import {
   AccountingCategoryAppliesToI18n,
   AccountingCategoryForm,
   AccountingCategoryKindI18n,
+  AccountingCategoryTypeLabel,
+  isBalanceSheetKind,
   useAccountingCategoryFormik,
 } from './AccountingCategoryForm';
 
@@ -25,8 +27,8 @@ type AccountingCategoryDrawerProps = {
   open: boolean;
   onClose: () => void;
   onEdit: (category: Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>) => void;
-  onDelete: (category: Pick<AccountingCategory, 'id'>) => void;
-  accountingCategory?: Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>;
+  onDelete: (category: Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>) => void;
+  accountingCategory?: Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields> | null;
   hasHosting: boolean;
   isInitiallyEditing?: boolean;
 };
@@ -52,7 +54,8 @@ export function AccountingCategoryDrawer(props: AccountingCategoryDrawerProps) {
         <AccountingCategoryDrawerView
           hasHosting={props.hasHosting}
           onEditClick={() => setIsEditing(true)}
-          onDeleteClick={() => props.onDelete(props.accountingCategory)}
+          // The drawer is only open with a category
+          onDeleteClick={() => props.onDelete(props.accountingCategory!)}
           accountingCategory={props.accountingCategory}
         />
       )}
@@ -69,15 +72,13 @@ export function AccountingCategoryDrawer(props: AccountingCategoryDrawerProps) {
 }
 
 type AccountingCategoryDrawerViewProps = {
-  accountingCategory?: Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>;
+  accountingCategory?: Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields> | null;
   onEditClick: () => void;
   onDeleteClick: () => void;
   hasHosting: boolean;
 };
 
 function AccountingCategoryDrawerView(props: AccountingCategoryDrawerViewProps) {
-  const intl = useIntl();
-
   return (
     <React.Fragment>
       <DataList className="text-sm">
@@ -96,41 +97,41 @@ function AccountingCategoryDrawerView(props: AccountingCategoryDrawerViewProps) 
           <DataListItemLabel>
             <FormattedMessage defaultMessage="Category name" id="kgVqk1" />
           </DataListItemLabel>
-          <DataListItemValue>{props.accountingCategory?.name}</DataListItemValue>
+          <DataListItemValue>
+            <div className="flex flex-col">
+              <span>{props.accountingCategory?.name}</span>
+              {props.accountingCategory?.friendlyName && (
+                <span className="text-xs text-muted-foreground italic">{props.accountingCategory.friendlyName}</span>
+              )}
+            </div>
+          </DataListItemValue>
         </DataListItem>
 
-        {props.accountingCategory?.friendlyName && (
-          <DataListItem>
-            <DataListItemLabel>
-              <FormattedMessage id="AccountingCategory.friendlyName" defaultMessage="Friendly name" />
-            </DataListItemLabel>
-            <DataListItemValue className="italic">{props.accountingCategory?.friendlyName}</DataListItemValue>
-          </DataListItem>
-        )}
+        <DataListItem>
+          <DataListItemLabel>
+            <FormattedMessage defaultMessage="Type" id="Type" />
+          </DataListItemLabel>
+          <DataListItemValue>
+            {props.accountingCategory?.kind && (
+              <AccountingCategoryTypeLabel
+                kind={props.accountingCategory.kind}
+                // The API returns no `null` expense types
+                expensesTypes={props.accountingCategory.expensesTypes as ExpenseType[] | null | undefined}
+              />
+            )}
+          </DataListItemValue>
+        </DataListItem>
 
-        {props.hasHosting && (
+        {props.hasHosting && !isBalanceSheetKind(props.accountingCategory?.kind) && (
           <DataListItem>
             <DataListItemLabel>
               <FormattedMessage defaultMessage="Applies to" id="6WqHWi" />
             </DataListItemLabel>
             <DataListItemValue>
-              {props.accountingCategory?.appliesTo && (
-                <FormattedMessage {...AccountingCategoryAppliesToI18n[props.accountingCategory?.appliesTo]} />
-              )}
+              <FormattedMessage {...AccountingCategoryAppliesToI18n[props.accountingCategory?.appliesTo || 'ALL']} />
             </DataListItemValue>
           </DataListItem>
         )}
-
-        <DataListItem>
-          <DataListItemLabel>
-            <FormattedMessage defaultMessage="Kind" id="Transaction.Kind" />
-          </DataListItemLabel>
-          <DataListItemValue>
-            {props.accountingCategory?.kind && (
-              <FormattedMessage {...AccountingCategoryKindI18n[props.accountingCategory?.kind]} />
-            )}
-          </DataListItemValue>
-        </DataListItem>
 
         <DataListItem>
           <DataListItemLabel>
@@ -148,21 +149,6 @@ function AccountingCategoryDrawerView(props: AccountingCategoryDrawerViewProps) 
             )}
           </DataListItemValue>
         </DataListItem>
-
-        {props.accountingCategory?.kind === AccountingCategoryKind.EXPENSE && (
-          <DataListItem>
-            <DataListItemLabel>
-              <FormattedMessage defaultMessage="Expense types" id="7oAuzt" />
-            </DataListItemLabel>
-            <DataListItemValue>
-              {props.accountingCategory?.expensesTypes ? (
-                props.accountingCategory.expensesTypes.map(value => i18nExpenseType(intl, value)).join(', ')
-              ) : (
-                <FormattedMessage id="AllExpenses" defaultMessage="All expenses" />
-              )}
-            </DataListItemValue>
-          </DataListItem>
-        )}
 
         {!isEmptyHTMLValue(props.accountingCategory?.instructions) && (
           <React.Fragment>
@@ -204,7 +190,7 @@ function AccountingCategoryDrawerView(props: AccountingCategoryDrawerViewProps) 
 }
 
 type AccountingCategoryEditingDrawerViewProps = {
-  accountingCategory?: Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>;
+  accountingCategory?: Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields> | null;
   onEdit: (category: Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>) => void;
   onExitEdit: () => void;
   hasHosting: boolean;
@@ -214,9 +200,10 @@ function AccountingCategoryEditingDrawerView(props: AccountingCategoryEditingDra
   const intl = useIntl();
   const initialValues = React.useMemo(() => {
     return {
-      name: props.accountingCategory?.name,
+      // The drawer edits an existing category, which always has a name and a code
+      name: props.accountingCategory?.name as string,
       friendlyName: props.accountingCategory?.friendlyName,
-      code: props.accountingCategory?.code,
+      code: props.accountingCategory?.code as string,
       kind: {
         value: props.accountingCategory?.kind ?? AccountingCategoryKind.EXPENSE,
         label: intl.formatMessage(
@@ -235,7 +222,8 @@ function AccountingCategoryEditingDrawerView(props: AccountingCategoryEditingDra
       },
       instructions: props.accountingCategory?.instructions,
       expensesTypes: props.accountingCategory?.expensesTypes
-        ? props.accountingCategory?.expensesTypes.map(t => ({ value: t, label: i18nExpenseType(intl, t) }))
+        ? // The API returns no `null` expense types
+          props.accountingCategory?.expensesTypes.map(t => ({ value: t!, label: i18nExpenseType(intl, t!) }))
         : null,
     };
   }, [props.accountingCategory, intl]);
@@ -244,6 +232,7 @@ function AccountingCategoryEditingDrawerView(props: AccountingCategoryEditingDra
     initialValues,
     async onSubmit(values) {
       try {
+        // The schema requires `name` and `code`, which zod infers as optional without strict mode
         await props.onEdit({
           ...values,
           id: props.accountingCategory?.id,
@@ -257,7 +246,7 @@ function AccountingCategoryEditingDrawerView(props: AccountingCategoryEditingDra
             : !props.hasHosting
               ? AccountingCategoryAppliesTo.HOST
               : AccountingCategoryAppliesTo.HOSTED_COLLECTIVES,
-        });
+        } as Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>);
         props.onExitEdit();
       } catch {
         // toast handled by onEdit

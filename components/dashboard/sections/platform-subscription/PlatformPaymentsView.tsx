@@ -1,10 +1,10 @@
 import React from 'react';
-import { omitBy, take } from 'lodash';
+import { omitBy, take } from 'lodash-es';
 import { ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
-import { type ExpensesListFieldsFragmentFragment, ExpenseStatus } from '@/lib/graphql/types/v2/graphql';
+import { type ExpensesListFieldsFragment, ExpenseStatus } from '@/lib/graphql/types/v2/graphql';
 import { ExpenseType } from '@/lib/graphql/types/v2/graphql';
 
 import DateTime from '@/components/DateTime';
@@ -15,12 +15,12 @@ import { Button } from '@/components/ui/Button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 
 type PlatformPaymentsViewProps = {
-  expenses: ExpensesListFieldsFragmentFragment[];
+  expenses: ExpensesListFieldsFragment[];
   accountSlug: string;
 };
 
 const ROUTE_PARAMS = ['slug', 'section'];
-const getQueryParams = newParams => {
+const getQueryParams = (newParams: Record<string, string | string[] | number | null | undefined>) => {
   return omitBy({ ...newParams }, (value, key) => !value || ROUTE_PARAMS.includes(key));
 };
 
@@ -35,7 +35,7 @@ export function PlatformPaymentsView(props: PlatformPaymentsViewProps) {
 
   const openExpenseId = query.ExpenseId ? Number(query.ExpenseId) : null;
   const setOpenExpenseId = React.useCallback(
-    expenseId => {
+    (expenseId: number | null) => {
       router.push(
         {
           pathname: `/dashboard/${props.accountSlug}/platform-subscription`,

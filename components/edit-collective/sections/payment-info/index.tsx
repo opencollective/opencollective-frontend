@@ -20,11 +20,12 @@ import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import CreateCreditCardModal from './CreateCreditCardModal.legacy';
 import CreatePayoutMethodModal from './CreatePayoutMethodModal';
 import { managePaymentMethodsQuery } from './gql';
-import PaymentMethodsTable from './PaymentMethodsTable';
+import PaymentMethodsTable, { type PaymentMethod } from './PaymentMethodsTable';
 import PayoutMethodsTable from './PayoutMethodsTable';
 
 type ManagePaymentMethodsProps = {
-  account: Pick<Account, 'slug' | 'type'>;
+  /** `id` is the numeric id of GraphQL v1 collectives */
+  account: Pick<Account, 'slug' | 'type' | 'isPrivate'> & { id?: number };
 };
 
 enum Modals {
@@ -64,7 +65,7 @@ export default function PaymentInfoDashboard(props: ManagePaymentMethodsProps) {
           <div className="mb-1 flex w-full items-center gap-2 text-lg font-semibold">
             <div className="shrink-0">
               {props.account.type === 'ORGANIZATION' ? (
-                <FormattedMessage defaultMessage="Receiving Money" id="editCollective.receivingMoney" />
+                <FormattedMessage defaultMessage="Sending Money" id="editCollective.sendingMoney" />
               ) : (
                 <FormattedMessage defaultMessage="For Contributions" id="xf7EPu" />
               )}
@@ -82,8 +83,9 @@ export default function PaymentInfoDashboard(props: ManagePaymentMethodsProps) {
           </div>
           <p className="text-sm leading-none text-muted-foreground">
             <FormattedMessage
-              defaultMessage="Account details that can be used to contribute and acquire tickets."
-              id="t9ur/I"
+              defaultMessage="Payment details that can be used to {isPrivate,select,false{contribute, acquire tickets, or} other {}} pay your platform bills."
+              id="TvyzUg"
+              values={{ isPrivate: props.account.isPrivate }}
             />
           </p>
         </div>
@@ -104,7 +106,8 @@ export default function PaymentInfoDashboard(props: ManagePaymentMethodsProps) {
 
         <PaymentMethodsTable
           account={props.account}
-          paymentMethods={query.data.account?.paymentMethods}
+          // The API doesn't return null entries. `data` is set once the query succeeded.
+          paymentMethods={query.data!.account?.paymentMethods as PaymentMethod[] | null | undefined}
           loading={query.loading}
         />
       </div>
@@ -113,7 +116,7 @@ export default function PaymentInfoDashboard(props: ManagePaymentMethodsProps) {
           <div className="mb-1 flex items-center gap-2 text-lg font-semibold">
             <div className="shrink-0">
               {props.account.type === 'ORGANIZATION' ? (
-                <FormattedMessage defaultMessage="Sending Money" id="editCollective.sendingMoney" />
+                <FormattedMessage defaultMessage="Receiving Money" id="editCollective.receivingMoney" />
               ) : (
                 <FormattedMessage defaultMessage="For Expenses" id="RF+AgF" />
               )}
@@ -136,15 +139,15 @@ export default function PaymentInfoDashboard(props: ManagePaymentMethodsProps) {
           </p>
         </div>
         <PayoutMethodsTable
-          account={query.data.account}
-          payoutMethods={query.data.account?.payoutMethods}
+          account={query.data!.account!}
+          payoutMethods={query.data!.account?.payoutMethods}
           loading={query.loading}
           onUpdate={query.refetch}
         />
       </div>
       {activeModal === Modals.CREATE_PAYOUT_METHOD && (
         <CreatePayoutMethodModal
-          account={query.data.account}
+          account={query.data!.account!}
           open
           onOpenChange={open => setActiveModal(open ? Modals.CREATE_PAYOUT_METHOD : null)}
           onUpdate={async () => {

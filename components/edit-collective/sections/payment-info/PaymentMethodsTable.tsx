@@ -1,12 +1,18 @@
 import React from 'react';
 import { useMutation } from '@apollo/client';
-import { compact, flatten, groupBy } from 'lodash';
+import { compact, flatten, groupBy } from 'lodash-es';
 import { Trash2 } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../../../lib/errors';
 import { gql } from '../../../../lib/graphql/helpers';
-import type { ConfirmOrderMutation, ManagePaymentMethodsQuery } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  ConfirmOrderFromPaymentMethodsMutation,
+  ConfirmOrderFromPaymentMethodsMutationVariables,
+  ManagePaymentMethodsQuery,
+  RemovePaymentMethodMutation,
+  RemovePaymentMethodMutationVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { getPaymentMethodName } from '../../../../lib/payment_method_label';
 import { getPaymentMethodIcon } from '../../../../lib/payment-method-utils';
 import { getStripe } from '../../../../lib/stripe';
@@ -19,8 +25,12 @@ import { useToast } from '../../../ui/useToast';
 
 import { MethodCard, moreActionsThunk } from './common';
 
+export type PaymentMethod = NonNullable<
+  NonNullable<NonNullable<ManagePaymentMethodsQuery['account']>['paymentMethods']>[number]
+>;
+
 type PaymentMethodCardProps = {
-  paymentMethods: ManagePaymentMethodsQuery['account']['paymentMethods'];
+  paymentMethods: PaymentMethod[];
   onRemove: () => void;
   onConfirm: () => void;
   moreActions: React.ReactNode;
@@ -29,7 +39,8 @@ type PaymentMethodCardProps = {
 const PaymentMethodCard = ({ paymentMethods, onRemove, onConfirm, moreActions }: PaymentMethodCardProps) => {
   const intl = useIntl();
   const [paymentMethod] = paymentMethods;
-  const requiresConfirmation = paymentMethod.recurringContributions.nodes.some(order => order.needsConfirmation);
+  // `recurringContributions` and its nodes are always returned by `managePaymentMethodsQuery`
+  const requiresConfirmation = paymentMethod.recurringContributions!.nodes!.some(order => order!.needsConfirmation);
   const hosts = compact(flatten(paymentMethods.map(pm => pm.limitedToHosts)));
   const showSubContent = hosts.length > 0 || requiresConfirmation;
 
@@ -43,7 +54,7 @@ const PaymentMethodCard = ({ paymentMethods, onRemove, onConfirm, moreActions }:
                 <DataList className="gap-2">
                   <DataListItem
                     label={<FormattedMessage defaultMessage="Used with" id="npLwc6" />}
-                    value={hosts.map(host => host.name).join(', ')}
+                    value={hosts.map(host => host!.name).join(', ')}
                   />
                 </DataList>
               </div>
@@ -82,19 +93,27 @@ const PaymentMethodCard = ({ paymentMethods, onRemove, onConfirm, moreActions }:
   );
 };
 
-export default function PaymentMethodsTable({ paymentMethods, account, loading }) {
+export default function PaymentMethodsTable({
+  paymentMethods,
+  account,
+  loading,
+}: {
+  paymentMethods?: PaymentMethod[] | null;
+  account: { slug: string };
+  loading: boolean;
+}) {
   const { toast } = useToast();
   const { showConfirmationModal } = useModal();
   const intl = useIntl();
 
-  const groupedPaymentMethod = React.useMemo(() => {
+  const groupedPaymentMethod = React.useMemo((): Record<string, PaymentMethod[]> => {
     if (!paymentMethods) {
-      return [];
+      return {};
     }
 
     const ordered = paymentMethods.toSorted((a, b) => {
-      const aNeedsConfirmation = a.recurringContributions.nodes.some(a => a.needsConfirmation);
-      const bNeedsConfirmation = b.recurringContributions.nodes.some(b => b.needsConfirmation);
+      const aNeedsConfirmation = a.recurringContributions!.nodes!.some(a => a!.needsConfirmation);
+      const bNeedsConfirmation = b.recurringContributions!.nodes!.some(b => b!.needsConfirmation);
 
       if (aNeedsConfirmation && !bNeedsConfirmation) {
         return -1;
@@ -102,14 +121,14 @@ export default function PaymentMethodsTable({ paymentMethods, account, loading }
         return 1;
       }
 
-      return a.legacyId - b.legacyId;
+      return a.legacyId! - b.legacyId!;
     });
 
     const grouped = groupBy(ordered, pm => pm.data?.fingerprint || pm.id);
     return grouped;
   }, [paymentMethods]);
 
-  const [removePaymentMethod] = useMutation(
+  const [removePaymentMethod] = useMutation<RemovePaymentMethodMutation, RemovePaymentMethodMutationVariables>(
     gql`
       mutation RemovePaymentMethod($paymentMethod: PaymentMethodReferenceInput!) {
         removePaymentMethod(paymentMethod: $paymentMethod, cancelActiveSubscriptions: true) {
@@ -122,9 +141,12 @@ export default function PaymentMethodsTable({ paymentMethods, account, loading }
     },
   );
 
-  const [confirmOrder] = useMutation<ConfirmOrderMutation>(
+  const [confirmOrder] = useMutation<
+    ConfirmOrderFromPaymentMethodsMutation,
+    ConfirmOrderFromPaymentMethodsMutationVariables
+  >(
     gql`
-      mutation ConfirmOrder($order: OrderReferenceInput!) {
+      mutation ConfirmOrderFromPaymentMethods($order: OrderReferenceInput!) {
         confirmOrder(order: $order) {
           order {
             id
@@ -150,19 +172,20 @@ export default function PaymentMethodsTable({ paymentMethods, account, loading }
     },
   );
 
-  const confirmHandler = async (paymentMethods: ManagePaymentMethodsQuery['account']['paymentMethods']) => {
+  const confirmHandler = async (paymentMethods: PaymentMethod[]) => {
     try {
       const order = paymentMethods
-        .map(pm => pm.recurringContributions.nodes.filter(order => order.needsConfirmation))
+        .map(pm => pm.recurringContributions!.nodes!.filter(order => order!.needsConfirmation))
         .flat()[0];
-      const response = await confirmOrder({ variables: { order: { id: order.id } } });
+      // The confirm button is only displayed when a contribution needs confirmation
+      const response = await confirmOrder({ variables: { order: { id: order!.id } } });
       const stripeError = response.data?.confirmOrder?.stripeError;
       if (stripeError) {
         const stripeResponse = stripeError.response;
-        const stripe = await getStripe(null, stripeError.account);
+        const stripe = await getStripe(undefined, stripeError.account!);
         const confirmationResult = await stripe.handleCardAction(stripeResponse.paymentIntent.client_secret);
         if (confirmationResult.paymentIntent && confirmationResult.paymentIntent.status === 'requires_confirmation') {
-          await confirmOrder({ variables: { order: { id: order.id } } });
+          await confirmOrder({ variables: { order: { id: order!.id } } });
         } else if (confirmationResult.error) {
           throw new Error(confirmationResult.error.message);
         }
@@ -182,9 +205,9 @@ export default function PaymentMethodsTable({ paymentMethods, account, loading }
     }
   };
 
-  const removeHandler = async (paymentMethods: ManagePaymentMethodsQuery['account']['paymentMethods']) => {
+  const removeHandler = async (paymentMethods: PaymentMethod[]) => {
     const activeContributions = paymentMethods
-      .map(paymentMethod => paymentMethod.recurringContributions.nodes.map(order => order.toAccount).flat())
+      .map(paymentMethod => paymentMethod.recurringContributions!.nodes!.map(order => order!.toAccount).flat())
       .flat();
 
     const paymentMethod = paymentMethods[0];
@@ -205,7 +228,7 @@ export default function PaymentMethodsTable({ paymentMethods, account, loading }
                 defaultMessage="By removing this payment method you're also canceling recurring contributions to: {collectivesNames}"
                 id="scJ3mG"
                 values={{
-                  collectivesNames: activeContributions.map(c => c.name).join(', '),
+                  collectivesNames: activeContributions.map(c => c!.name).join(', '),
                 }}
               />
             </p>

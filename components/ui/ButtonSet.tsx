@@ -13,13 +13,15 @@ export function ButtonSet<OptionValue>({
   selected,
   onChange,
   error,
+  disabled,
   className,
-  getKey = (value: OptionValue) => value.toString(),
+  getKey = (value: OptionValue) => (value as { toString: () => string }).toString(),
 }: {
   options: Array<{ value: OptionValue; label: React.ReactElement | React.ReactNode }>;
   selected: OptionValue;
   onChange: (value: OptionValue) => void;
   error?: boolean;
+  disabled?: boolean;
   className?: ClassValue;
   getKey?: (value: OptionValue) => string;
 }) {
@@ -29,8 +31,9 @@ export function ButtonSet<OptionValue>({
         <Button
           key={getKey(option.value)}
           type="button"
+          disabled={disabled}
           variant={selected === option.value ? 'default' : 'outline'}
-          onClick={() => selected !== option.value && onChange(option.value)}
+          onClick={() => !disabled && selected !== option.value && onChange(option.value)}
           className={cn({ 'border-red-500': error })}
         >
           {option.label}

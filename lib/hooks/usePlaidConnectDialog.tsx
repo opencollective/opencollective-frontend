@@ -42,11 +42,18 @@ const generatePlaidLinkTokenMutation = gql`
 export const connectPlaidAccountMutation = gql`
   mutation ConnectPlaidAccount(
     $publicToken: String!
+    $linkToken: String!
     $host: AccountReferenceInput!
     $sourceName: String
     $name: String
   ) {
-    connectPlaidAccount(publicToken: $publicToken, host: $host, sourceName: $sourceName, name: $name) {
+    connectPlaidAccount(
+      publicToken: $publicToken
+      linkToken: $linkToken
+      host: $host
+      sourceName: $sourceName
+      name: $name
+    ) {
       connectedAccount {
         id
       }
@@ -116,7 +123,7 @@ export const usePlaidConnectDialog = ({
   );
   const linkToken = plaidTokenData?.generatePlaidLinkToken?.linkToken;
   const { open, ready } = usePlaidLink({
-    token: linkToken,
+    token: linkToken as string, // Plaid Link isn't `ready` until there's a token
     onEvent: eventName => {
       if (eventName === 'OPEN') {
         setStatus('active');
@@ -142,15 +149,17 @@ export const usePlaidConnectDialog = ({
         }
 
         setStatus('success');
-        onUpdateSuccess?.(result.data?.refreshPlaidAccount);
+        // Mutations resolve with data, errors are thrown
+        onUpdateSuccess?.(result.data?.refreshPlaidAccount as RefreshPlaidAccountMutation['refreshPlaidAccount']);
       } else {
         let result: Awaited<ReturnType<typeof connectPlaidAccount>>;
         try {
           result = await connectPlaidAccount({
             variables: {
               publicToken,
-              host: getAccountReferenceInput(host),
-              sourceName: metadata.institution.name,
+              linkToken: linkToken!, // Plaid Link was opened with it
+              host: getAccountReferenceInput(host)!,
+              sourceName: metadata.institution!.name,
               name: metadata.accounts.map(a => a.name).join(', '),
             },
           });
@@ -160,7 +169,7 @@ export const usePlaidConnectDialog = ({
         }
 
         setStatus('success');
-        onConnectSuccess?.(result.data?.connectPlaidAccount);
+        onConnectSuccess?.(result.data?.connectPlaidAccount as ConnectPlaidAccountMutation['connectPlaidAccount']);
       }
     },
   });
@@ -180,7 +189,7 @@ export const usePlaidConnectDialog = ({
 
           const result = await generatePlaidToken({
             variables: {
-              host: getAccountReferenceInput(host),
+              host: getAccountReferenceInput(host)!,
               transactionImport: transactionImportId ? { id: transactionImportId } : undefined,
               locale: intl.locale,
               accountSelectionEnabled,
@@ -194,7 +203,7 @@ export const usePlaidConnectDialog = ({
             JSON.stringify({
               hostId: host.id,
               transactionImportId,
-              token: result.data.generatePlaidLinkToken.linkToken,
+              token: result.data!.generatePlaidLinkToken.linkToken,
             }),
           );
 

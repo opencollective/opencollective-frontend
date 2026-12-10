@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useQuery } from '@apollo/client';
-import { omitBy } from 'lodash';
+import { omit, omitBy } from 'lodash-es';
 import { useRouter } from 'next/router';
+import type { ParsedUrlQueryInput } from 'querystring';
 import { FormattedMessage, useIntl } from 'react-intl';
 import type { z } from 'zod';
 
@@ -9,17 +10,20 @@ import type { FilterComponentConfigs, FiltersToVariables, Views } from '../../..
 import {
   type AccountHoverCardFieldsFragment,
   HostContext,
+  type HostDashboardExpensesQuery,
   type HostDashboardExpensesQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatusFilter } from '../../../../lib/graphql/types/v2/graphql';
 import { useLazyGraphQLPaginatedResults } from '../../../../lib/hooks/useLazyGraphQLPaginatedResults';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
+import { FEATURES, isFeatureEnabled } from '@/lib/allowed-features';
 
 import ExpensesList from '../../../expenses/ExpensesList';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { DashboardContext } from '../../DashboardContext';
 import DashboardHeader from '../../DashboardHeader';
 import { EmptyResults } from '../../EmptyResults';
+import { expenseKYCStatusFilter } from '../../filters/ExpenseKYCStatusFilter';
 import { expenseTagFilter } from '../../filters/ExpenseTagsFilter';
 import { Filterbar } from '../../filters/Filterbar';
 import { HostContextFilter, hostContextFilter } from '../../filters/HostContextFilter';
@@ -39,6 +43,7 @@ import { hostDashboardExpensesQuery } from './queries';
 const filterSchema = commonSchema.extend({
   account: hostedAccountFilter.schema,
   hostContext: hostContextFilter.schema.default(HostContext.INTERNAL),
+  kycStatus: expenseKYCStatusFilter.schema,
 });
 
 type FilterValues = z.infer<typeof filterSchema>;
@@ -50,33 +55,17 @@ type FilterMeta = CommonFilterMeta & {
   includeUncategorized?: boolean;
 };
 
-const toVariables: FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta> = {
+const toVariables: Partial<FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta>> = {
   ...commonToVariables,
   account: hostedAccountFilter.toVariables,
+  kycStatus: expenseKYCStatusFilter.toVariables,
 };
 
 const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
   ...commonFilters,
   account: hostedAccountFilter.filter,
   tag: expenseTagFilter.filter,
-};
-
-/**
- * Remove the expense from the query cache if we're filtering by status and the expense status has changed.
- */
-const onExpenseUpdate = ({ updatedExpense, cache, variables }) => {
-  if (variables.status && updatedExpense.status !== variables.status) {
-    cache.updateQuery({ query: hostDashboardExpensesQuery, variables }, data => {
-      return {
-        ...data,
-        expenses: {
-          ...data.expenses,
-          totalCount: data.expenses.totalCount - 1,
-          nodes: data.expenses.nodes?.filter(expense => updatedExpense.id !== expense.id),
-        },
-      };
-    });
-  }
+  kycStatus: expenseKYCStatusFilter.filter,
 };
 
 const ROUTE_PARAMS = ['slug', 'section'];
@@ -99,10 +88,20 @@ const ApprovePaymentRequests = ({ accountSlug: hostSlug }: DashboardSectionProps
     },
   ];
 
+  const hasKycFeature = isFeatureEnabled(account, FEATURES.KYC);
+
+  const effectiveFilters = useMemo(() => {
+    return hasKycFeature ? filters : omit(filters, 'kycStatus');
+  }, [hasKycFeature]);
+
+  const effectiveSchema = useMemo(() => {
+    return hasKycFeature ? filterSchema : filterSchema.omit({ kycStatus: true });
+  }, [hasKycFeature]);
+
   const queryFilter = useQueryFilter({
-    schema: filterSchema,
+    schema: effectiveSchema,
     toVariables,
-    filters,
+    filters: effectiveFilters,
     meta: {
       currency: account.currency,
       hostSlug: hostSlug,
@@ -119,17 +118,24 @@ const ApprovePaymentRequests = ({ accountSlug: hostSlug }: DashboardSectionProps
     ...queryFilter.variables,
     status: [ExpenseStatusFilter.PENDING, ExpenseStatusFilter.UNVERIFIED],
     fetchGrantHistory: false,
-  };
+  } as HostDashboardExpensesQueryVariables; // The filters schema has defaults for `limit` and `offset`
 
-  const expenses = useQuery(hostDashboardExpensesQuery, {
-    variables,
-  });
+  const expenses = useQuery<HostDashboardExpensesQuery, HostDashboardExpensesQueryVariables>(
+    hostDashboardExpensesQuery,
+    {
+      variables,
+      // Revalidate on mount so newly submitted expenses appear without a manual refresh
+      fetchPolicy: 'cache-and-network',
+    },
+  );
 
-  const paginatedExpenses = useLazyGraphQLPaginatedResults(expenses, 'expenses');
+  const paginatedExpenses = useLazyGraphQLPaginatedResults<
+    NonNullable<NonNullable<HostDashboardExpensesQuery['expenses']['nodes']>[number]>
+  >(expenses, 'expenses');
 
   const { data, error, loading } = expenses;
 
-  const getQueryParams = newParams => {
+  const getQueryParams = (newParams: ParsedUrlQueryInput) => {
     return omitBy({ ...query, ...newParams }, (value, key) => !value || ROUTE_PARAMS.includes(key));
   };
 
@@ -153,7 +159,7 @@ const ApprovePaymentRequests = ({ accountSlug: hostSlug }: DashboardSectionProps
 
       {error ? (
         <MessageBoxGraphqlError error={error} />
-      ) : !loading && !data.expenses?.nodes.length ? (
+      ) : !loading && !data!.expenses?.nodes!.length ? (
         <EmptyResults
           entityType="EXPENSES"
           onResetFilters={() => queryFilter.resetFilters({})}
@@ -162,14 +168,15 @@ const ApprovePaymentRequests = ({ accountSlug: hostSlug }: DashboardSectionProps
       ) : (
         <React.Fragment>
           <ExpensesList
-            isLoading={loading}
+            isLoading={loading && !data}
             host={data?.host}
             nbPlaceholders={paginatedExpenses.limit}
             expenses={paginatedExpenses.nodes}
             view="admin"
-            onProcess={(expense, cache) => {
-              onExpenseUpdate({ updatedExpense: expense, cache, variables });
-            }}
+            // Always refetch after a process action; we don't patch the Apollo cache manually
+            // because status filter values can include meta statuses (e.g. READY_TO_PAY) that
+            // can't be reliably evaluated client-side.
+            onProcess={() => void expenses.refetch()}
             useDrawer
             openExpenseLegacyId={Number(router.query.openExpenseId)}
             setOpenExpenseLegacyId={(legacyId, attachmentUrl) => {

@@ -1,9 +1,6 @@
-FROM node:24.14
+FROM node:24.24
 
 WORKDIR /usr/src/frontend
-
-# Skip Cypress Install
-ENV CYPRESS_INSTALL_BINARY 0
 
 # Install dependencies first
 COPY package*.json ./

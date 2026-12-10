@@ -7,7 +7,7 @@
 
 import React from 'react';
 import { cva } from 'class-variance-authority';
-import { omit } from 'lodash';
+import { omit } from 'lodash-es';
 import type { LucideIcon } from 'lucide-react';
 import { CheckIcon, Loader2, X } from 'lucide-react';
 
@@ -319,7 +319,9 @@ const VerticalContent = ({ children }: { children: React.ReactNode }) => {
   return (
     <React.Fragment>
       {React.Children.map(children, (child, i) => {
-        const isCompletedStep = (React.isValidElement(child) && child.props['isCompletedStep']) ?? i < activeStep;
+        const isCompletedStep =
+          (React.isValidElement<{ isCompletedStep?: boolean }>(child) && child.props['isCompletedStep']) ??
+          i < activeStep;
         const isLastStep = i === stepCount - 1;
         const isCurrentStep = i === activeStep;
 
@@ -384,7 +386,7 @@ interface StepSharedProps extends StepProps {
   isLoading?: boolean;
 }
 
-// Props which shouldn't be passed to to the Step component from the user
+// Props which shouldn't be passed to the Step component from the user
 interface StepInternalConfig {
   index: number;
   isCompletedStep?: boolean;

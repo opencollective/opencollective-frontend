@@ -1,10 +1,10 @@
 import React from 'react';
-import { isNil } from 'lodash';
+import { isNil } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 
 import { Badge } from '../../../ui/Badge';
 
-export const ImportProgressBadge = ({ progress }: { progress: number }) => {
+export const ImportProgressBadge = ({ progress }: { progress: number | null }) => {
   if (isNil(progress)) {
     return (
       <Badge type="neutral">

@@ -8,7 +8,12 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
-import type { Individual, UserTwoFactorMethod } from '../../lib/graphql/types/v2/graphql';
+import type {
+  AddAuthenticatorAppToIndividualMutation,
+  AddAuthenticatorAppToIndividualMutationVariables,
+  Individual,
+  UserTwoFactorMethod,
+} from '../../lib/graphql/types/v2/graphql';
 import { TwoFactorMethod } from '../../lib/graphql/types/v2/graphql';
 
 import { Box, Flex } from '../Grid';
@@ -54,7 +59,7 @@ const I18nMessages = defineMessages({
   },
 });
 
-const AddAuthenticatorAppToIndividualMutation = gql`
+const addAuthenticatorAppToIndividualMutation = gql`
   mutation AddAuthenticatorAppToIndividual($account: AccountReferenceInput!, $token: String!) {
     addTwoFactorAuthTokenToIndividual(account: $account, token: $token, type: TOTP) {
       account {
@@ -130,15 +135,13 @@ function AddAuthenticatorModal(props: AddAuthenticatorModalProps) {
   const intl = useIntl();
 
   const { otpAuthUrl, base32 } = React.useMemo(() => {
-    return generateNewAuthenticatorAppSecret(props.individual.email);
+    return generateNewAuthenticatorAppSecret(props.individual.email as string);
   }, [props.individual.email]);
 
-  const [addAuthenticatorAppMutation] = useMutation<{
-    addTwoFactorAuthTokenToIndividual: {
-      account: Pick<Individual, 'twoFactorMethods'>;
-      recoveryCodes: string[];
-    };
-  }>(AddAuthenticatorAppToIndividualMutation, {
+  const [addAuthenticatorAppMutation] = useMutation<
+    AddAuthenticatorAppToIndividualMutation,
+    AddAuthenticatorAppToIndividualMutationVariables
+  >(addAuthenticatorAppToIndividualMutation, {
     variables: {
       account: {
         id: props.individual.id,
@@ -159,8 +162,9 @@ function AddAuthenticatorModal(props: AddAuthenticatorModalProps) {
           message: <FormattedMessage defaultMessage="Authenticator added" id="sL33nT" />,
         });
 
-        if (result.data.addTwoFactorAuthTokenToIndividual.recoveryCodes) {
-          props.onRecoveryCodes(result.data.addTwoFactorAuthTokenToIndividual.recoveryCodes);
+        if (result.data!.addTwoFactorAuthTokenToIndividual.recoveryCodes) {
+          // The API does not return null recovery codes
+          props.onRecoveryCodes(result.data!.addTwoFactorAuthTokenToIndividual.recoveryCodes as string[]);
         }
       } catch (e) {
         toast({

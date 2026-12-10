@@ -24,7 +24,7 @@ export const AccountTrustBadge = ({
 }) => {
   const badgeStyles = cn('cursor-help transition-all duration-200 hover:scale-110', className);
   const isSelfHost = account.host && account.host.id === account.id;
-  if (account.isFirstPartyHost || (isSelfHost && account.host.isFirstPartyHost)) {
+  if (account.isFirstPartyHost || (isSelfHost && account.host?.isFirstPartyHost)) {
     return (
       <Tooltip delayDuration={0}>
         <TooltipTrigger asChild>
@@ -56,7 +56,7 @@ export const AccountTrustBadge = ({
         </TooltipContent>
       </Tooltip>
     );
-  } else if (account.isVerified || (isSelfHost && account.host.isVerified)) {
+  } else if (account.isVerified || (isSelfHost && account.host?.isVerified)) {
     return (
       <Tooltip delayDuration={0}>
         <TooltipTrigger asChild>

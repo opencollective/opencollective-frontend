@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import type { PaymentMethod } from '@stripe/stripe-js';
-import { startCase } from 'lodash';
+import { startCase } from 'lodash-es';
 import type { IntlShape } from 'react-intl';
 import { defineMessages } from 'react-intl';
 
@@ -45,8 +45,10 @@ const RestrictedCurrencyByStripePaymentMethod: Partial<Record<StripePaymentMetho
   [StripePaymentMethod.us_bank_account]: ['usd'],
 };
 
-export function isStripePaymentMethodEnabledForCurrency(paymentMethod, currency: string): boolean {
-  const allowedCurrencyList = RestrictedCurrencyByStripePaymentMethod[paymentMethod.toLowerCase()];
+export function isStripePaymentMethodEnabledForCurrency(paymentMethod: string, currency: string): boolean {
+  // Methods without restrictions aren't in the map
+  const allowedCurrencyList =
+    RestrictedCurrencyByStripePaymentMethod[paymentMethod.toLowerCase() as StripePaymentMethod];
   if (!allowedCurrencyList) {
     return true;
   }

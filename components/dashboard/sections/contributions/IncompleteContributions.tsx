@@ -2,7 +2,15 @@ import React, { useContext } from 'react';
 import { gql, useQuery } from '@apollo/client';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import { ExpectedFundsFilter, OrderStatus } from '@/lib/graphql/types/v2/graphql';
+import {
+  AccountOrdersFilter,
+  type DashboardOrdersQuery,
+  type DashboardOrdersQueryVariables,
+  ExpectedFundsFilter,
+  type IncompleteContributionsMetadataQuery,
+  type IncompleteContributionsMetadataQueryVariables,
+  OrderStatus,
+} from '@/lib/graphql/types/v2/graphql';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 
 import { DashboardContext } from '../../DashboardContext';
@@ -10,7 +18,7 @@ import DashboardHeader from '../../DashboardHeader';
 import { HostContextFilter, hostContextFilter } from '../../filters/HostContextFilter';
 import type { DashboardSectionProps } from '../../types';
 
-import ContributionsTable from './ContributionsTable';
+import ContributionsTable, { defaultVisibility } from './ContributionsTable';
 import type { FilterMeta } from './filters';
 import { ContributionAccountingCategoryKinds, filters, schema as baseSchema, toVariables } from './filters';
 import { dashboardOrdersQuery } from './queries';
@@ -99,7 +107,7 @@ export default function IncompleteContributions({ accountSlug }: DashboardSectio
     },
   ];
 
-  const queryFilter = useQueryFilter({
+  const queryFilter = useQueryFilter<typeof schema, DashboardOrdersQueryVariables, FilterMeta>({
     schema,
     toVariables,
     meta: filterMeta,
@@ -109,19 +117,25 @@ export default function IncompleteContributions({ accountSlug }: DashboardSectio
     lockViewFilters: true,
   });
 
-  const { data, loading, error, refetch } = useQuery(dashboardOrdersQuery, {
-    variables: {
-      slug: accountSlug,
-      filter: 'INCOMING',
-      includeIncognito: true,
-      expectedFundsFilter: ExpectedFundsFilter.ONLY_MANUAL,
-      ...queryFilter.variables,
+  const { data, loading, error, refetch } = useQuery<DashboardOrdersQuery, DashboardOrdersQueryVariables>(
+    dashboardOrdersQuery,
+    {
+      variables: {
+        slug: accountSlug,
+        filter: AccountOrdersFilter.INCOMING,
+        includeIncognito: true,
+        expectedFundsFilter: ExpectedFundsFilter.ONLY_MANUAL,
+        ...queryFilter.variables,
+      },
+
+      fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
     },
+  );
 
-    fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
-  });
-
-  const { data: metadata, refetch: refetchMetadata } = useQuery(incompleteContributionsMetadataQuery, {
+  const { data: metadata, refetch: refetchMetadata } = useQuery<
+    IncompleteContributionsMetadataQuery,
+    IncompleteContributionsMetadataQueryVariables
+  >(incompleteContributionsMetadataQuery, {
     variables: {
       slug: accountSlug,
       hostContext: account.hasHosting ? queryFilter.values.hostContext : undefined,
@@ -137,7 +151,8 @@ export default function IncompleteContributions({ accountSlug }: DashboardSectio
 
   const viewsWithCount = views.map(view => ({
     ...view,
-    count: metadata?.account?.[view.id]?.totalCount,
+    // The API always counts these collections
+    count: metadata?.account?.[view.id]?.totalCount as number | undefined,
   }));
 
   const orders = data?.account?.orders ?? { nodes: [], totalCount: 0 };
@@ -173,7 +188,7 @@ export default function IncompleteContributions({ accountSlug }: DashboardSectio
         nbPlaceholders={queryFilter.values.limit}
         error={error}
         refetch={handleRefetch}
-        columnVisibility={{ lastChargedAt: false, createdAt: true, expectedAt: false }}
+        columnVisibility={{ ...defaultVisibility, lastChargedAt: false, createdAt: true, expectedAt: false }}
       />
     </div>
   );

@@ -1,5 +1,5 @@
 import React from 'react';
-import { debounce } from 'lodash';
+import { debounce } from 'lodash-es';
 
 export default function useDebouncedSearch(
   searchFunc: ((v: string) => void) | undefined,
@@ -14,7 +14,7 @@ export default function useDebouncedSearch(
   const debouncedSearch = React.useRef(
     debounce((v: string) => {
       setIsDebouncing(false);
-      searchFunc(v);
+      searchFunc!(v); // Only scheduled when there's a `searchFunc`
     }, opts.delay),
   );
 

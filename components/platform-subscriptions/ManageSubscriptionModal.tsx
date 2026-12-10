@@ -2,7 +2,7 @@ import React from 'react';
 import { gql, useMutation, useQuery } from '@apollo/client';
 import { clsx } from 'clsx';
 import { useFormik } from 'formik';
-import { omit } from 'lodash';
+import { omit } from 'lodash-es';
 import { ArrowLeft, ArrowRight, Check, Info, Minus, Receipt, Shapes } from 'lucide-react';
 import Image from 'next/image';
 import { defineMessages, FormattedDate, FormattedMessage, useIntl } from 'react-intl';
@@ -21,8 +21,8 @@ import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from '@/components/ui/Dialog';
 
 import {
-  platformSubscriptionFeatures,
-  platformSubscriptionFragment,
+  platformSubscriptionFeaturesFragment,
+  platformSubscriptionFieldsFragment,
 } from '../dashboard/sections/platform-subscription/fragments';
 import FormattedMoneyAmount from '../FormattedMoneyAmount';
 import MessageBox from '../MessageBox';
@@ -86,7 +86,7 @@ export function ManageSubscriptionModal(props: ManageSubscriptionModalProps) {
         }
       }
     }
-    ${platformSubscriptionFeatures}
+    ${platformSubscriptionFeaturesFragment}
   `);
 
   const [updatePlanMutation] = useMutation<
@@ -103,7 +103,7 @@ export function ManageSubscriptionModal(props: ManageSubscriptionModalProps) {
           }
         }
       }
-      ${platformSubscriptionFragment}
+      ${platformSubscriptionFieldsFragment}
     `,
     {
       variables: {
@@ -175,7 +175,7 @@ export function ManageSubscriptionModal(props: ManageSubscriptionModalProps) {
 type PlatformSubscriptionFormProps = {
   availablePlans: PlatformSubscriptionFormQuery['platformSubscriptionTiers'];
   loading?: boolean;
-  form: ReturnType<typeof useFormik<{ planId: string; tier: string }>>;
+  form: ReturnType<typeof useFormik<{ planId: string; tier: PlatformSubscriptionTierType }>>;
   currentPlan?: PlatformSubscriptionFieldsFragment['plan'];
   billing?: PlatformBillingFieldsFragment;
   accountSlug: string;
@@ -400,7 +400,14 @@ export function PlatformSubscriptionTierCard(props: PlatformSubscriptionTierCard
   return (
     <div className="pt-0 pb-5">
       <div className={cn('relative mx-auto flex justify-center')}>
-        <Image src={imgSrc} height={512} width={512} className="!size-40" alt="" aria-hidden />
+        <Image
+          src={imgSrc}
+          height={512}
+          width={512}
+          className="!size-40 dark:mb-3 dark:rounded-2xl dark:bg-slate-900 dark:p-3"
+          alt=""
+          aria-hidden
+        />
       </div>
       <div className="flex justify-center text-2xl font-bold">
         <FormattedMessage {...titleMessage} />
@@ -409,7 +416,7 @@ export function PlatformSubscriptionTierCard(props: PlatformSubscriptionTierCard
         <FormattedMessage {...tagLineMessage} />
       </div>
 
-      <div className="mt-2 mb-6 flex justify-center text-center text-sm text-muted-foreground">
+      <div className="mt-2 mb-6 flex min-h-[3lh] justify-center text-center text-sm text-muted-foreground">
         <FormattedMessage {...descriptionMessage} />
       </div>
       {props.children}

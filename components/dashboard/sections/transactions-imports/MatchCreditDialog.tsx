@@ -1,6 +1,6 @@
 import React from 'react';
 import { gql, useMutation, useQuery } from '@apollo/client';
-import { ceil, floor, omit, pick } from 'lodash';
+import { ceil, floor, omit, pick } from 'lodash-es';
 import { ArrowLeft, ArrowRight, Ban, ExternalLink, Save } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
@@ -17,9 +17,11 @@ import type {
   TransactionsImport,
   TransactionsImportRow,
   TransactionsImportStats,
+  UpdateTransactionsImportRowMutation,
+  UpdateTransactionsImportRowMutationVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
-import { updateTransactionsImportRows } from './lib/graphql';
+import { updateTransactionsImportRowsMutation } from './lib/graphql';
 import { getMatchInfo } from './lib/match';
 import type { FilterComponentConfigs, FiltersToVariables } from '@/lib/filters/filter-types';
 import { ExpenseStatusFilter, OrderStatus, TransactionsImportRowAction } from '@/lib/graphql/types/v2/graphql';
@@ -33,7 +35,7 @@ import Image from '@/components/Image';
 import OrderStatusTag from '@/components/orders/OrderStatusTag';
 import { DataList, DataListItem } from '@/components/ui/DataList';
 
-import { accountHoverCardFields } from '../../../AccountHoverCard';
+import { accountHoverCardFieldsFragment } from '../../../AccountHoverCard';
 import DateTime from '../../../DateTime';
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import Link from '../../../Link';
@@ -165,7 +167,7 @@ const findExpenseMatchForOffPlatformCreditQuery = gql`
       }
     }
   }
-  ${accountHoverCardFields}
+  ${accountHoverCardFieldsFragment}
 `;
 
 const findOrderMatchForOffPlatformCreditQuery = gql`
@@ -233,18 +235,22 @@ const findOrderMatchForOffPlatformCreditQuery = gql`
       }
     }
   }
-  ${accountHoverCardFields}
+  ${accountHoverCardFieldsFragment}
   ${confirmContributionFieldsFragment}
 `;
 
 const getDefaultFilterValues = (
   row: TransactionsImportRow,
-  accounts: Pick<Account, 'slug'>[],
+  accounts: Pick<Account, 'slug'>[] | null,
   activeViewId: TabType,
   host: Pick<Host, 'currency'>,
 ) => {
-  const filters = {
-    amount: { ...getAmountRangeFilter(row.amount.valueInCents), currency: host.currency },
+  const filters: {
+    amount: ReturnType<typeof getAmountRangeFilter> & Pick<Host, 'currency'>;
+    account: string[] | undefined;
+    status?: OrderStatus[];
+  } = {
+    amount: { ...getAmountRangeFilter(row.amount.valueInCents!), currency: host.currency },
     account: accounts?.map(account => account.slug),
   };
 
@@ -271,7 +277,7 @@ const useMatchCreditDialogQueryFilter = (
   activeViewId: TabType,
   row: TransactionsImportRow,
   host: Pick<Host, 'id' | 'slug' | 'currency'>,
-  accounts: Pick<Account, 'slug'>[],
+  accounts: Pick<Account, 'slug'>[] | null,
 ) => {
   const intl = useIntl();
   const views = React.useMemo(
@@ -307,10 +313,11 @@ const useMatchCreditDialogQueryFilter = (
   );
 
   const queryFilterMeta = React.useMemo(() => {
-    const meta = {
-      currency: row.amount.currency,
+    const meta: FiltersMeta = {
+      currency: row.amount.currency!,
       hostSlug: host.slug,
-      hostedAccounts: accounts,
+      // `null` when no account is assigned: the account filter checks it before reading
+      hostedAccounts: accounts!,
       disableHostedAccountsSearch: Boolean(accounts?.length),
       accountingCategoryKinds: ExpenseFilters.ExpenseAccountingCategoryKinds,
     };
@@ -324,13 +331,14 @@ const useMatchCreditDialogQueryFilter = (
       account: isMulti(z.string()).optional(),
     };
 
-    let schema;
+    // Assigned by one of the two branches below
+    let schema: z.ZodObject<z.ZodRawShape>;
     const toVariables: FiltersToVariables<
       z.infer<typeof schema>,
       FindOrderMatchForOffPlatformCreditQueryVariables | FindExpenseMatchForOffPlatformCreditQueryVariables,
       FiltersMeta
     > = {
-      account: hostedAccountsFilter.toVariables,
+      account: hostedAccountsFilter.toVariables!,
     };
     const filters: FilterComponentConfigs<z.infer<typeof schema>, FiltersMeta> = {};
 
@@ -353,7 +361,8 @@ const useMatchCreditDialogQueryFilter = (
 
   const queryFilter = useQueryFilter<
     typeof schema,
-    FindExpenseMatchForOffPlatformCreditQueryVariables | FindOrderMatchForOffPlatformCreditQueryVariables
+    FindExpenseMatchForOffPlatformCreditQueryVariables | FindOrderMatchForOffPlatformCreditQueryVariables,
+    FiltersMeta
   >({
     schema,
     skipRouter: true,
@@ -376,8 +385,10 @@ const useMatchCreditDialogQueryFilter = (
   return queryFilter;
 };
 
-type ExpenseMatch = FindExpenseMatchForOffPlatformCreditQuery['expenses']['nodes'][number];
-type ContributionMatch = FindOrderMatchForOffPlatformCreditQuery['account']['orders']['nodes'][number];
+type ExpenseMatch = NonNullable<NonNullable<FindExpenseMatchForOffPlatformCreditQuery['expenses']['nodes']>[number]>;
+type ContributionMatch = NonNullable<
+  NonNullable<NonNullable<FindOrderMatchForOffPlatformCreditQuery['account']>['orders']['nodes']>[number]
+>;
 
 export const MatchCreditDialog = ({
   accounts,
@@ -389,11 +400,11 @@ export const MatchCreditDialog = ({
   onAddFundsClick,
   ...props
 }: {
-  accounts: Pick<Account, 'slug'>[];
+  accounts: Pick<Account, 'slug'>[] | null;
   host: Pick<Host, 'id'> & React.ComponentProps<typeof HostCreateExpenseModal>['host'];
   row: TransactionsImportRow;
   transactionsImport: Pick<TransactionsImport, 'id' | 'source' | 'csvConfig'>;
-  onCloseFocusRef: React.MutableRefObject<HTMLElement>;
+  onCloseFocusRef?: React.MutableRefObject<HTMLElement>;
   onAddFundsClick: () => void;
 } & BaseModalProps) => {
   const { toast } = useToast();
@@ -404,7 +415,9 @@ export const MatchCreditDialog = ({
   const intl = useIntl();
   const [activeViewId, setActiveViewId] = React.useState(TabType.EXPECTED_FUNDS);
   const matchInfo = getMatchInfo(row, selectedExpense, selectedContribution);
-  const [updateRows] = useMutation(updateTransactionsImportRows);
+  const [updateRows] = useMutation<UpdateTransactionsImportRowMutation, UpdateTransactionsImportRowMutationVariables>(
+    updateTransactionsImportRowsMutation,
+  );
   const queryFilter = useMatchCreditDialogQueryFilter(activeViewId, row, host, accounts);
   const [isConfirming, setIsConfirming] = React.useState(false);
 
@@ -413,11 +426,18 @@ export const MatchCreditDialog = ({
     data: expensesData,
     loading: expensesLoading,
     error: expensesError,
-  } = useQuery(findExpenseMatchForOffPlatformCreditQuery, {
-    variables: { ...queryFilter.variables, hostId: host.id },
-    fetchPolicy: 'cache-and-network',
-    skip: queryFilter.activeViewId !== TabType.EXPENSES,
-  });
+  } = useQuery<FindExpenseMatchForOffPlatformCreditQuery, FindExpenseMatchForOffPlatformCreditQueryVariables>(
+    findExpenseMatchForOffPlatformCreditQuery,
+    {
+      // The filters follow the active tab, and this query is skipped on the other ones
+      variables: {
+        ...(queryFilter.variables as Partial<FindExpenseMatchForOffPlatformCreditQueryVariables>),
+        hostId: host.id,
+      },
+      fetchPolicy: 'cache-and-network',
+      skip: queryFilter.activeViewId !== TabType.EXPENSES,
+    },
+  );
 
   // Query for contributions
   const {
@@ -425,11 +445,18 @@ export const MatchCreditDialog = ({
     loading: contributionsLoading,
     error: contributionsError,
     client,
-  } = useQuery(findOrderMatchForOffPlatformCreditQuery, {
-    variables: { ...queryFilter.variables, hostId: host.slug },
-    fetchPolicy: 'cache-and-network',
-    skip: queryFilter.activeViewId === TabType.EXPENSES,
-  });
+  } = useQuery<FindOrderMatchForOffPlatformCreditQuery, FindOrderMatchForOffPlatformCreditQueryVariables>(
+    findOrderMatchForOffPlatformCreditQuery,
+    {
+      // The filters follow the active tab, and this query is skipped on the other one
+      variables: {
+        ...(queryFilter.variables as Partial<FindOrderMatchForOffPlatformCreditQueryVariables>),
+        hostId: host.slug,
+      },
+      fetchPolicy: 'cache-and-network',
+      skip: queryFilter.activeViewId === TabType.EXPENSES,
+    },
+  );
 
   // Determine current data, loading and error states based on active content type
   const loading = queryFilter.activeViewId === TabType.EXPENSES ? expensesLoading : contributionsLoading;
@@ -471,7 +498,7 @@ export const MatchCreditDialog = ({
         </DialogHeader>
         {isConfirming ? (
           <ConfirmContributionForm
-            order={selectedContribution}
+            order={selectedContribution!} // The confirmation step is opened for the selected contribution
             onSubmit={() => setIsSubmitting(true)}
             onFailure={() => setIsSubmitting(false)}
             onSuccess={() => {
@@ -482,10 +509,12 @@ export const MatchCreditDialog = ({
               });
 
               // Update transactions import stats
-              client.cache.modify({
+              client.cache.modify<{ stats: TransactionsImportStats }>({
                 id: client.cache.identify(transactionsImport),
                 fields: {
-                  stats: (stats: TransactionsImportStats): TransactionsImportStats => {
+                  stats: (value): TransactionsImportStats => {
+                    // The stats are embedded in their parent (not normalized), so the cache never stores a reference here
+                    const stats = value as TransactionsImportStats;
                     return {
                       ...stats,
                       imported: stats.imported + 1,
@@ -500,7 +529,7 @@ export const MatchCreditDialog = ({
               close();
             }}
             initialValues={{
-              amountReceived: row.amount.valueInCents,
+              amountReceived: row.amount.valueInCents!,
               processedAt: row.date.split('T')[0],
               transactionsImportRow: row,
             }}
@@ -549,7 +578,8 @@ export const MatchCreditDialog = ({
                   loading={loading}
                   selectedExpense={selectedExpense}
                   setSelectedExpense={setSelectedExpense}
-                  expenses={expensesData?.expenses?.nodes ?? []}
+                  // The API has no `null` entries in this collection
+                  expenses={(expensesData?.expenses?.nodes ?? []) as ExpenseMatch[]}
                   totalExpenses={expensesData?.expenses?.totalCount ?? 0}
                   queryFilter={queryFilter}
                   onCreateExpenseClick={() => {
@@ -562,11 +592,12 @@ export const MatchCreditDialog = ({
                   }}
                 />
               ) : (
-                <SuggestedContributionsTable
+                <SuggestedContributionsTable<ContributionMatch>
                   loading={loading}
                   selectedContribution={selectedContribution}
                   setSelectedContribution={setSelectedContribution}
-                  contributions={contributionsData?.account?.orders?.nodes ?? []}
+                  // The API has no `null` entries in this collection
+                  contributions={(contributionsData?.account?.orders?.nodes ?? []) as ContributionMatch[]}
                   totalContributions={contributionsData?.account?.orders?.totalCount ?? 0}
                   queryFilter={queryFilter}
                   onAddFundsClick={() => {
@@ -594,7 +625,13 @@ export const MatchCreditDialog = ({
                     <FormattedMessage defaultMessage="Selected: None" id="rTeNRu" />
                   </div>
                   <div className="flex grow flex-col items-center justify-center gap-4 rounded bg-slate-50 p-4 text-center">
-                    <Image alt="" width={125} height={125} src="/static/images/no-results.png" />
+                    <Image
+                      alt=""
+                      width={125}
+                      height={125}
+                      src="/static/images/no-results.png"
+                      className="dark:hue-rotate-180 dark:invert"
+                    />
                     <div>
                       <FormattedMessage
                         defaultMessage="Select an item from the table above to match it against the imported transaction or <Link>add funds</Link>."
@@ -637,14 +674,14 @@ export const MatchCreditDialog = ({
                         </Link>
                       ) : (
                         <Link
-                          href={`/${selectedContribution.toAccount.slug}/incoming-contributions/${selectedContribution.legacyId}`}
+                          href={`/${selectedContribution!.toAccount!.slug}/incoming-contributions/${selectedContribution!.legacyId}`}
                           className="text-sm underline"
                           openInNewTab
                         >
                           <FormattedMessage
                             defaultMessage="Contribution #{id}"
                             id="Siv4wU"
-                            values={{ id: selectedContribution.legacyId }}
+                            values={{ id: selectedContribution!.legacyId }}
                           />
                           &nbsp;
                           <ExternalLink size={14} className="inline" />
@@ -677,12 +714,12 @@ export const MatchCreditDialog = ({
                           <FormattedMoneyAmount
                             amount={
                               selectedExpense
-                                ? selectedExpense?.amountV2.valueInCents
+                                ? selectedExpense?.amountV2!.valueInCents
                                 : selectedContribution?.totalAmount.valueInCents
                             }
                             currency={
                               selectedExpense
-                                ? selectedExpense?.amountV2.currency
+                                ? selectedExpense?.amountV2!.currency
                                 : selectedContribution?.totalAmount.currency
                             }
                           />
@@ -737,7 +774,7 @@ export const MatchCreditDialog = ({
                           label={<FormattedMessage defaultMessage="From" id="dM+p3/" />}
                           value={
                             <LinkCollective
-                              collective={selectedContribution.fromAccount}
+                              collective={selectedContribution!.fromAccount}
                               className="flex items-center gap-2"
                               openInNewTab
                             />
@@ -749,7 +786,7 @@ export const MatchCreditDialog = ({
                           label={<FormattedMessage defaultMessage="To" id="To" />}
                           value={
                             <LinkCollective
-                              collective={selectedContribution.toAccount}
+                              collective={selectedContribution!.toAccount}
                               className="flex items-center gap-2"
                               openInNewTab
                             />
@@ -767,7 +804,7 @@ export const MatchCreditDialog = ({
                         selectedExpense ? (
                           <ExpenseStatusTag status={selectedExpense.status} />
                         ) : (
-                          <OrderStatusTag status={selectedContribution.status} />
+                          <OrderStatusTag status={selectedContribution!.status!} />
                         )
                       }
                     />

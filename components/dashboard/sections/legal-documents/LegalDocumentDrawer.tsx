@@ -1,19 +1,22 @@
 import React from 'react';
 import { gql, useQuery } from '@apollo/client';
-import { get } from 'lodash';
+import { get } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { GetActions } from '../../../../lib/actions/types';
-import type { Account, LegalDocumentFieldsFragment } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  LegalDocumentDrawerQuery,
+  LegalDocumentDrawerQueryVariables,
+  LegalDocumentFieldsFragment,
+} from '../../../../lib/graphql/types/v2/graphql';
 import formatCollectiveType from '../../../../lib/i18n/collective-type';
 import { i18nExpenseType } from '../../../../lib/i18n/expense';
 import { getCollectivePageRoute, getDashboardRoute } from '../../../../lib/url-helpers';
-import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
-import { PREVIEW_FEATURE_KEYS } from '@/lib/preview-features';
 
 import LinkCollective from '@/components/LinkCollective';
 
-import { AccountHoverCard, accountHoverCardFields } from '../../../AccountHoverCard';
+import { AccountHoverCard, accountHoverCardFieldsFragment } from '../../../AccountHoverCard';
 import Avatar from '../../../Avatar';
 import { CopyID } from '../../../CopyId';
 import DateTime from '../../../DateTime';
@@ -63,7 +66,7 @@ const legalDocumentDrawerQuery = gql`
       }
     }
   }
-  ${accountHoverCardFields}
+  ${accountHoverCardFieldsFragment}
 `;
 
 export default function LegalDocumentDrawer({
@@ -74,12 +77,19 @@ export default function LegalDocumentDrawer({
   getActions,
 }: Readonly<LegalDocumentDrawerProps>) {
   const intl = useIntl();
-  const { LoggedInUser } = useLoggedInUser();
   const dropdownTriggerRef = React.useRef(undefined);
-  const { data, loading } = useQuery(legalDocumentDrawerQuery, {
-    variables: { hostId: host.id, accountId: get(document, 'account.id') },
-    skip: !document,
-  });
+  const { data, loading } = useQuery<LegalDocumentDrawerQuery, LegalDocumentDrawerQueryVariables>(
+    legalDocumentDrawerQuery,
+    {
+      // Skipped without a `document`
+      variables: { hostId: host.id, accountId: get(document, 'account.id')! },
+      skip: !document,
+    },
+  );
+  // Collection nodes are database rows, never `null`
+  const expenses = data?.expenses.nodes as NonNullable<
+    NonNullable<LegalDocumentDrawerQuery['expenses']['nodes']>[number]
+  >[];
 
   return (
     <Sheet open={open} onOpenChange={onClose} data-cy="legal-document-drawer">
@@ -89,7 +99,7 @@ export default function LegalDocumentDrawer({
             dropdownTriggerRef={dropdownTriggerRef}
             actions={getActions(document, dropdownTriggerRef)}
             entityName={intl.formatMessage({ defaultMessage: 'Tax form', id: 'TaxForm' })}
-            entityIdentifier={<CopyID value={document.id}>{document.id}</CopyID>}
+            entityIdentifier={<CopyID value={document.publicId}>{document.publicId}</CopyID>}
             entityLabel={
               <LinkCollective
                 className="hover:text-primary hover:underline"
@@ -140,27 +150,30 @@ export default function LegalDocumentDrawer({
               <div>
                 {loading ? (
                   <LoadingPlaceholder height={200} />
-                ) : !data?.expenses.nodes.length ? (
+                ) : !expenses?.length ? (
                   <FormattedMessage defaultMessage="No expenses" id="expenses.empty" />
                 ) : (
                   <ul className="list-inside list-disc">
-                    {data?.expenses.nodes.map(expense => (
+                    {expenses.map(expense => (
                       <li key={expense.id}>
                         <FormattedMessage
                           defaultMessage="{date}: <ExpenseLink>{amount} {expenseType}</ExpenseLink> to {account}"
                           id="VGuckw"
                           values={{
                             date: <DateTime dateStyle="medium" value={expense.createdAt} />,
-                            ExpenseLink: getI18nLink({
-                              href: `${getCollectivePageRoute(expense.account)}/expenses/${expense.legacyId}`,
-                              title: expense.description,
-                              textDecoration: 'underline',
-                              color: 'black.900',
-                            }),
+                            ExpenseLink: getCollectivePageRoute(expense.account)
+                              ? getI18nLink({
+                                  href: `${getCollectivePageRoute(expense.account)}/expenses/${expense.legacyId}`,
+                                  title: expense.description,
+                                  textDecoration: 'underline',
+                                  color: 'black.900',
+                                })
+                              : chunks => chunks,
                             amount: (
                               <FormattedMoneyAmount
-                                amount={expense.amountV2.valueInCents}
-                                currency={expense.amountV2.currency}
+                                // The API always resolves `amountV2` for an expense
+                                amount={expense.amountV2!.valueInCents}
+                                currency={expense.amountV2!.currency}
                               />
                             ),
                             expenseType: i18nExpenseType(intl, expense.type),
@@ -168,12 +181,16 @@ export default function LegalDocumentDrawer({
                               <AccountHoverCard
                                 account={expense.account}
                                 trigger={
-                                  <Link
-                                    className="font-medium hover:text-primary hover:underline"
-                                    href={getCollectivePageRoute(expense.account)}
-                                  >
-                                    {expense.account.name}
-                                  </Link>
+                                  getCollectivePageRoute(expense.account) ? (
+                                    <Link
+                                      className="font-medium hover:text-primary hover:underline"
+                                      href={getCollectivePageRoute(expense.account)}
+                                    >
+                                      {expense.account.name}
+                                    </Link>
+                                  ) : (
+                                    <span className="font-medium">{expense.account.name}</span>
+                                  )
                                 }
                               />
                             ),
@@ -181,34 +198,23 @@ export default function LegalDocumentDrawer({
                         />
                       </li>
                     ))}
-                    {data.expenses.totalCount > data.expenses.nodes.length && (
+                    {data!.expenses.totalCount! > expenses.length && (
                       <li>
                         <Link
                           className="text-primary underline"
-                          href={getDashboardRoute(
-                            host,
-                            LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS)
-                              ? ALL_SECTIONS.HOST_PAYMENT_REQUESTS
-                              : ALL_SECTIONS.HOST_EXPENSES,
-                            {
-                              params: new URLSearchParams([
-                                ['searchTerm', `@${document.account.slug}`],
-                                ['type', 'INVOICE'],
-                                ['type', 'GRANT'],
-                                ['type', 'UNCLASSIFIED'],
-                                ...(!LoggedInUser?.hasPreviewFeatureEnabled(
-                                  PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS,
-                                )
-                                  ? [['status', 'ALL']] // Only needed for the `host-expenses` tool as it has a default value for status
-                                  : []),
-                              ]),
-                            },
-                          )}
+                          href={getDashboardRoute(host, ALL_SECTIONS.HOST_PAYMENT_REQUESTS, {
+                            params: new URLSearchParams([
+                              ['searchTerm', `@${document.account.slug}`],
+                              ['type', 'INVOICE'],
+                              ['type', 'GRANT'],
+                              ['type', 'UNCLASSIFIED'],
+                            ]),
+                          })}
                         >
                           <FormattedMessage
                             defaultMessage="...and {count} more"
                             id="AndMoreExpenses"
-                            values={{ count: data.expenses.totalCount - data.expenses.nodes.length }}
+                            values={{ count: data!.expenses.totalCount! - expenses.length }}
                           />
                         </Link>
                       </li>

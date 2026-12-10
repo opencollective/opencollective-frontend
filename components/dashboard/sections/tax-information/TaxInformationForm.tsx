@@ -2,13 +2,20 @@ import React from 'react';
 import { gql, useMutation, useQuery } from '@apollo/client';
 import type { FormikProps } from 'formik';
 import { Form } from 'formik';
-import { isEmpty, isNil, omit, omitBy, pick, remove } from 'lodash';
+import { isEmpty, isNil, omit, omitBy, pick, remove } from 'lodash-es';
 import { FileText } from 'lucide-react';
 import { useIntl } from 'react-intl';
 import type { z } from 'zod';
 
 import { mergeName } from '../../../../lib/collective';
 import { i18nGraphqlException } from '../../../../lib/errors';
+import type {
+  AccountTaxInformationQuery,
+  AccountTaxInformationQueryVariables,
+  SubmitLegalDocumentMutation,
+  SubmitLegalDocumentMutationVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
+import { LegalDocumentType } from '../../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
 import type LoggedInUser from '../../../../lib/LoggedInUser';
 
@@ -101,20 +108,32 @@ export const TaxInformationForm = ({
   const intl = useIntl();
   const { toast } = useToast();
   const queryParams = { variables: { id: accountId } };
-  const { data, error, loading } = useQuery(accountTaxInformationQuery, queryParams);
-  const [submitLegalDocument] = useMutation(submitLegalDocumentMutation);
+  const { data, error, loading } = useQuery<AccountTaxInformationQuery, AccountTaxInformationQueryVariables>(
+    accountTaxInformationQuery,
+    queryParams,
+  );
+  const [submitLegalDocument] = useMutation<SubmitLegalDocumentMutation, SubmitLegalDocumentMutationVariables>(
+    submitLegalDocumentMutation,
+  );
   const { LoggedInUser } = useLoggedInUser();
   const [hasPreviewModal, setHasPreviewModal] = React.useState(false);
   const [schema, setSchema] = React.useState(BaseFormSchema);
+  // The US person/entity status is already stored on the account (from a previously
+  // submitted tax form or the expense form). It is locked so a new submission cannot
+  // contradict the stored tax form - users must contact their fiscal host to change it.
+  const isUSPersonLocked = !isNil(data?.account?.isUSEntity);
   const initialValues = React.useMemo(
     () => ({
       type: null,
-      isUSPersonOrEntity: null,
+      // Pre-select the US person/entity answer from the account's stored
+      // isUSEntity (e.g. set from a previously submitted tax form or the
+      // expense form). The form type is re-derived from this answer.
+      isUSPersonOrEntity: data?.account?.isUSEntity ?? null,
       submitterType: null,
-      email: LoggedInUser.email,
+      email: LoggedInUser!.email,
       isSigned: false,
     }),
-    [LoggedInUser],
+    [data, LoggedInUser],
   );
 
   if (error) {
@@ -133,7 +152,7 @@ export const TaxInformationForm = ({
           await submitLegalDocument({
             variables: {
               account: { id: accountId },
-              type: 'US_TAX_FORM',
+              type: LegalDocumentType.US_TAX_FORM,
               formData: values,
             },
           });
@@ -165,8 +184,10 @@ export const TaxInformationForm = ({
                   <Form className="flex-1">
                     <TaxFormTypeSelectFields
                       values={formik.values}
+                      usPersonLocked={isUSPersonLocked}
                       onChange={values => {
-                        const form = FORMS[values.formType];
+                        // Nothing is found while the form type is unset
+                        const form = FORMS[values.formType as TaxFormType];
                         if (!form) {
                           setSchema(BaseFormSchema);
                           formik.resetForm({ values: { ...formik.values, ...values } });
@@ -174,10 +195,10 @@ export const TaxInformationForm = ({
                           const newSchema = form.getSchema(values);
                           setSchema(newSchema);
 
-                          const initialValues = form.getInitialValues(newSchema, LoggedInUser, data.account, values);
+                          const initialValues = form.getInitialValues(newSchema, LoggedInUser!, data!.account!, values);
                           const fieldsToKeep = getAllFieldsFromZodSchema(newSchema);
                           if (form.valuesToResetOnBaseFormChange) {
-                            remove(fieldsToKeep, field => form.valuesToResetOnBaseFormChange.includes(field));
+                            remove(fieldsToKeep, field => form.valuesToResetOnBaseFormChange!.includes(field));
                           }
 
                           const valuesToKeep = pick(formik.values, fieldsToKeep);
@@ -202,7 +223,7 @@ export const TaxInformationForm = ({
                               <SignatureInput
                                 isSigned={field.value}
                                 error={field.error}
-                                onChange={isSigned => formik.setFieldValue('isSigned', isSigned)}
+                                onChange={(isSigned: boolean) => formik.setFieldValue('isSigned', isSigned)}
                                 signerName={mergeName(formik.values.signer)}
                                 values={omit(formik.values, ['isSigned'])}
                               />

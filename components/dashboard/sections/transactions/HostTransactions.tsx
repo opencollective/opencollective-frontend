@@ -1,18 +1,20 @@
 import React from 'react';
 import { gql, useQuery } from '@apollo/client';
-import { useRouter } from 'next/router';
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../../lib/filters/filter-types';
-import type { TransactionsTableQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  HostTransactionsMetaDataQuery,
+  HostTransactionsMetaDataQueryVariables,
+  PaymentMethodType,
+  TransactionKind,
+  TransactionsTableQuery,
+  TransactionsTableQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
-import { getOffPlatformTransactionsRoute } from '@/lib/url-helpers';
 
-import { AccountingCategorySelectFieldsFragment } from '@/components/AccountingCategorySelect';
-import Image from '@/components/Image';
-import Link from '@/components/Link';
-import { Card, CardContent } from '@/components/ui/Card';
+import { accountingCategorySelectFieldsFragment } from '@/components/AccountingCategorySelect';
 
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { Button } from '../../../ui/Button';
@@ -37,7 +39,7 @@ export const schema = commonSchema.extend({
 
 export type FilterValues = z.infer<typeof schema>;
 
-type FilterMeta = CommonFilterMeta & {
+export type FilterMeta = CommonFilterMeta & {
   hostSlug: string;
 };
 
@@ -86,17 +88,20 @@ const hostTransactionsMetaDataQuery = gql`
       }
     }
   }
-  ${AccountingCategorySelectFieldsFragment}
+  ${accountingCategorySelectFieldsFragment}
 `;
 
-const HostTransactionsBase = ({ accountSlug: hostSlug, account }: DashboardSectionProps) => {
+const HostTransactions = ({ accountSlug: hostSlug, account }: DashboardSectionProps) => {
   const intl = useIntl();
   const [displayExportCSVModal, setDisplayExportCSVModal] = React.useState(false);
-  const { data: metaData } = useQuery(hostTransactionsMetaDataQuery, {
-    variables: { slug: hostSlug },
+  const { data: metaData } = useQuery<HostTransactionsMetaDataQuery, HostTransactionsMetaDataQueryVariables>(
+    hostTransactionsMetaDataQuery,
+    {
+      variables: { slug: hostSlug },
 
-    fetchPolicy: 'cache-first',
-  });
+      fetchPolicy: 'cache-first',
+    },
+  );
 
   const views = [
     {
@@ -121,22 +126,27 @@ const HostTransactionsBase = ({ accountSlug: hostSlug, account }: DashboardSecti
     filters,
     meta: {
       currency: account?.currency,
-      kinds: metaData?.transactions?.kinds,
+      // The API returns no `null` entries in these lists, and the filter treats `null` kinds as absent
+      kinds: metaData?.transactions?.kinds as TransactionKind[] | undefined,
       hostSlug: hostSlug,
-      paymentMethodTypes: metaData?.transactions?.paymentMethodTypes,
+      paymentMethodTypes: metaData?.transactions?.paymentMethodTypes as PaymentMethodType[] | undefined,
       manualPaymentProviders: metaData?.host?.manualPaymentProviders,
     },
     views,
   });
 
-  const { data, error, loading, refetch } = useQuery(transactionsTableQuery, {
-    variables: {
-      hostAccount: { slug: hostSlug },
-      includeIncognitoTransactions: true,
-      includeChildrenTransactions: true,
-      ...queryFilter.variables,
+  const { data, error, loading, refetch } = useQuery<TransactionsTableQuery, TransactionsTableQueryVariables>(
+    transactionsTableQuery,
+    {
+      variables: {
+        hostAccount: { slug: hostSlug },
+        includeIncognitoTransactions: true,
+        includeChildrenTransactions: true,
+        ...queryFilter.variables,
+        // `limit` and `offset` have schema defaults, so the filter variables always include them
+      } as TransactionsTableQueryVariables,
     },
-  });
+  );
   const { transactions } = data || {};
 
   return (
@@ -161,7 +171,7 @@ const HostTransactionsBase = ({ accountSlug: hostSlug, account }: DashboardSecti
         }
       />
 
-      <Filterbar {...queryFilter} />
+      <Filterbar {...queryFilter} hideCounts />
       {error ? (
         <MessageBoxGraphqlError error={error} />
       ) : !loading && !transactions?.nodes?.length ? (
@@ -183,31 +193,6 @@ const HostTransactionsBase = ({ accountSlug: hostSlug, account }: DashboardSecti
       )}
     </div>
   );
-};
-
-// TODO: This redirection layer should be removed after some time. Should be safe to do after 2025-10-01.
-const HostTransactions = props => {
-  const router = useRouter();
-  if (router.query.subpath?.[0] === 'import') {
-    return (
-      <div className="flex justify-center py-12">
-        <Card>
-          <CardContent className="flex max-w-xl flex-col items-center justify-center gap-6 pt-4 text-center">
-            <Image src="/static/images/not-found-illustration.png" alt="" width={200} height={200} />
-            <div>
-              This page has moved, please go to the new{' '}
-              <Link className="text-blue-600 underline" href={getOffPlatformTransactionsRoute(props.accountSlug)}>
-                Bank Account Sync tool
-              </Link>{' '}
-              to continue.
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  } else {
-    return <HostTransactionsBase {...props} />;
-  }
 };
 
 export default HostTransactions;

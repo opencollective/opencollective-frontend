@@ -1,5 +1,5 @@
 import React from 'react';
-import { isNil, pick } from 'lodash';
+import { isNil, pick } from 'lodash-es';
 import { ChevronDown } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
@@ -10,7 +10,7 @@ import { FormField } from '@/components/FormField';
 
 import HTMLContent from '../../HTMLContent';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/Collapsible';
-import { Step } from '../SubmitExpenseFlowSteps';
+import { getExpenseStepHeading, Step } from '../SubmitExpenseFlowSteps';
 import type { ExpenseForm } from '../useExpenseForm';
 
 import { FormSectionContainer } from './FormSectionContainer';
@@ -57,8 +57,9 @@ export const ExpenseCategorySection = memoWithGetFormProps(function ExpenseCateg
 
   return (
     <FormSectionContainer
+      id={Step.EXPENSE_CATEGORY}
+      {...getExpenseStepHeading(Step.EXPENSE_CATEGORY)}
       title={<FormattedMessage defaultMessage="Select expense category" id="oNW1LD" />}
-      step={Step.EXPENSE_CATEGORY}
       inViewChange={props.inViewChange}
     >
       <FormField name="accountingCategoryId">
@@ -82,7 +83,7 @@ export const ExpenseCategorySection = memoWithGetFormProps(function ExpenseCateg
 
       {instructions && (
         <Collapsible asChild defaultOpen>
-          <div className="group mt-4 rounded-md border border-[#DCDDE0] p-4">
+          <div className="group mt-4 rounded-md border border-gray-200 p-4">
             <CollapsibleTrigger asChild>
               <button className="flex w-full items-center text-start text-sm font-bold">
                 <div className="grow">

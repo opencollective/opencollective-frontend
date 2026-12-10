@@ -1,22 +1,25 @@
 // This file is mostly adapted from:
 // https://github.com/zeit/next.js/blob/3949c82bdfe268f841178979800aa8e71bbf412c/examples/with-apollo/lib/initApollo.js
 
-import type { NormalizedCacheObject, QueryOptions } from '@apollo/client';
+import type { NormalizedCacheObject, OperationVariables, QueryOptions } from '@apollo/client';
 import { ApolloClient, ApolloLink, HttpLink, InMemoryCache, useQuery } from '@apollo/client';
 import { setContext } from '@apollo/client/link/context';
 import { onError } from '@apollo/client/link/error';
 import { mergeDeep } from '@apollo/client/utilities';
 import { createUploadLink } from 'apollo-upload-client';
-import { isUndefined, omitBy, pick } from 'lodash';
-import type { GetServerSidePropsContext, GetServerSidePropsResult } from 'next';
+import { isUndefined, omitBy, pick } from 'lodash-es';
+import type { GetServerSidePropsContext, GetServerSidePropsResult, Redirect } from 'next';
 
 import TwoFactorAuthenticationApolloLink from './two-factor-authentication/TwoFactorAuthenticationApolloLink';
+import type { TwoFactorAuthContextValue } from './two-factor-authentication/TwoFactorAuthenticationContext';
 import type { OCError } from './errors';
 import { getErrorFromGraphqlException, isNotFoundGraphQLException } from './errors';
+import { fetchAbortableUntilResponse } from './fetch-abort-until-response';
 import { getFromLocalStorage, LOCAL_STORAGE_KEYS } from './local-storage';
 import { parseToBoolean } from './utils';
 
-let apolloClient, customAgent;
+let apolloClient: ApolloClient<NormalizedCacheObject>;
+let customAgent: ((url: URL) => unknown) | undefined;
 
 const INTERNAL_API_V1_URL = process.env.INTERNAL_API_V1_URL;
 const INTERNAL_API_V2_URL = process.env.INTERNAL_API_V2_URL;
@@ -29,7 +32,7 @@ export const APOLLO_ERROR_PROP_NAME = '__APOLLO_ERROR__' as const;
 export const APOLLO_VARIABLES_PROP_NAME = '__APOLLO_VARIABLES__' as const;
 export const APOLLO_QUERY_DATA_PROP_NAME = '__APOLLO_QUERY_DATA__' as const;
 
-const getBaseApiUrl = (apiVersion, internal = false) => {
+const getBaseApiUrl = (apiVersion: 'v1' | 'v2', internal = false) => {
   if (process.browser) {
     return '/api';
   }
@@ -50,7 +53,7 @@ const getBaseApiUrl = (apiVersion, internal = false) => {
  * @param {string} version - api version. Defaults to v1.
  * @returns {string} GraphQL api url.
  */
-const getGraphqlUrl = (apiVersion, internal = false) => {
+const getGraphqlUrl = (apiVersion: 'v1' | 'v2', internal = false) => {
   const apiKey = !process.browser ? process.env.API_KEY : null;
   return `${getBaseApiUrl(apiVersion, internal)}/graphql/${apiVersion}${apiKey ? `?api_key=${apiKey}` : ''}`;
 };
@@ -64,18 +67,23 @@ const getCustomAgent = () => {
     const https = require('https'); // eslint-disable-line @typescript-eslint/no-require-imports
     const httpAgent = new http.Agent({ keepAlive, keepAliveMsecs });
     const httpsAgent = new https.Agent({ keepAlive, keepAliveMsecs });
-    customAgent = _parsedURL => (_parsedURL.protocol === 'http:' ? httpAgent : httpsAgent);
+    customAgent = (_parsedURL: URL) => (_parsedURL.protocol === 'http:' ? httpAgent : httpsAgent);
   }
   return customAgent;
 };
 
-const logRequest = (action = 'Fetched', start, options, result?) => {
+const logRequest = (
+  action = 'Fetched',
+  start: bigint,
+  options: RequestInit,
+  result?: { headers: Pick<Headers, 'get'> },
+) => {
   const end = process.hrtime.bigint();
   const executionTime = Math.round(Number(end - start) / 1000000);
   const apiExecutionTime = result?.headers.get('Execution-Time');
   const graphqlCache = result?.headers.get('GraphQL-Cache');
   const latencyTime = apiExecutionTime ? executionTime - Number(apiExecutionTime) : null;
-  const body = JSON.parse(options.body);
+  const body = JSON.parse(options.body as string); // GraphQL requests have a JSON body
   if (body.operationName || body.variables) {
     const pickList = [
       'CollectiveId',
@@ -106,15 +114,16 @@ async function serverSideFetch(url: RequestInfo | URL, options: RequestInit = {}
   if (typeof window === 'undefined') {
     const nodeFetch = require('node-fetch'); // eslint-disable-line @typescript-eslint/no-require-imports
 
-    options['agent'] = getCustomAgent();
+    (options as RequestInit & { agent?: unknown }).agent = getCustomAgent(); // `agent` is specific to `node-fetch`
 
     // Add headers to help the API identify origin of requests
     options.headers = options.headers || {};
-    options.headers['oc-env'] = process.env.OC_ENV;
-    options.headers['oc-secret'] = process.env.OC_SECRET;
-    options.headers['oc-application'] = process.env.OC_APPLICATION;
-    options.headers['oc-version'] = process.env.HEROKU_SLUG_COMMIT?.slice(0, 7);
-    options.headers['user-agent'] = 'opencollective-frontend/1.0 node-fetch/1.0';
+    const headers = options.headers as Record<string, string | undefined>; // Apollo passes a plain object
+    headers['oc-env'] = process.env.OC_ENV;
+    headers['oc-secret'] = process.env.OC_SECRET;
+    headers['oc-application'] = process.env.OC_APPLICATION;
+    headers['oc-version'] = process.env.HEROKU_SLUG_COMMIT?.slice(0, 7);
+    headers['user-agent'] = 'opencollective-frontend/1.0 node-fetch/1.0';
 
     // Start benchmarking if the request is server side
     const start = process.hrtime.bigint();
@@ -137,7 +146,12 @@ async function serverSideFetch(url: RequestInfo | URL, options: RequestInit = {}
   }
 }
 
-function createLink({ twoFactorAuthContext, accessToken = null }) {
+type ClientOptions = {
+  twoFactorAuthContext?: Partial<TwoFactorAuthContextValue> | null;
+  accessToken?: string | null;
+};
+
+function createLink({ twoFactorAuthContext, accessToken = null }: ClientOptions) {
   const authLink = setContext((_, { headers }) => {
     const token = accessToken || getFromLocalStorage(LOCAL_STORAGE_KEYS.ACCESS_TOKEN);
     if (token) {
@@ -148,11 +162,19 @@ function createLink({ twoFactorAuthContext, accessToken = null }) {
         },
       };
     }
+    return {};
   });
+
+  const IGNORED_GRAPHQL_ERROR_CODES = ['ContentNotReady'];
 
   const errorLink = onError(({ graphQLErrors, networkError }) => {
     if (graphQLErrors) {
       graphQLErrors.map(error => {
+        const errorCode = error?.extensions?.code;
+        if (typeof errorCode === 'string' && IGNORED_GRAPHQL_ERROR_CODES.includes(errorCode)) {
+          return;
+        }
+
         if (error) {
           const { message, locations, path } = error;
           // eslint-disable-next-line no-console
@@ -180,14 +202,17 @@ function createLink({ twoFactorAuthContext, accessToken = null }) {
         headers: { ...headers, 'x-sentry-force-sample': '1' },
       };
     }
+    return {};
   });
 
-  const linkFetch = process.browser ? fetch : serverSideFetch;
+  // In the browser, `apollo-upload-client` aborts every request once it completes: see `fetchAbortableUntilResponse`
+  const linkFetch = process.browser ? fetchAbortableUntilResponse() : serverSideFetch;
 
+  // The values are `undefined` when the environment variables aren't set
   const httpHeaders = {
     'oc-application': process.env.OC_APPLICATION,
     'oc-version': process.env.HEROKU_SLUG_COMMIT?.slice(0, 7),
-  };
+  } as Record<string, string>;
 
   const apiV1DefaultLink = createUploadLink({
     uri: getGraphqlUrl('v1'),
@@ -236,7 +261,8 @@ function createLink({ twoFactorAuthContext, accessToken = null }) {
     apiV2Link,
   );
 
-  const twoFactorAuthLink = new TwoFactorAuthenticationApolloLink(twoFactorAuthContext);
+  // The prompt is only missing on the server, where no 2FA prompt can be opened
+  const twoFactorAuthLink = new TwoFactorAuthenticationApolloLink(twoFactorAuthContext as TwoFactorAuthContextValue);
 
   return ApolloLink.from([sentryLink, errorLink, authLink, twoFactorAuthLink, httpLink]);
 }
@@ -247,10 +273,21 @@ function createInMemoryCache() {
     // https://www.apollographql.com/docs/react/data/fragments/#using-fragments-with-unions-and-interfaces
     possibleTypes: {
       Transaction: ['Expense', 'Order', 'Debit', 'Credit'],
-      CollectiveInterface: ['Collective', 'Event', 'Project', 'Fund', 'Organization', 'User', 'Vendor'],
-      Account: ['Collective', 'Host', 'Individual', 'Fund', 'Project', 'Bot', 'Event', 'Organization', 'Vendor'],
-      AccountWithHost: ['Collective', 'Event', 'Fund', 'Project'],
-      AccountWithParent: ['Event', 'Project'],
+      CollectiveInterface: ['Collective', 'Event', 'Project', 'Fund', 'Organization', 'User', 'Vendor', 'Platform'],
+      Account: [
+        'Collective',
+        'Host',
+        'Individual',
+        'Fund',
+        'Project',
+        'Bot',
+        'Event',
+        'Organization',
+        'Vendor',
+        'Platform',
+      ],
+      AccountWithHost: ['Collective', 'Event', 'Fund', 'Project', 'Platform'],
+      AccountWithParent: ['Event', 'Project', 'Platform'],
       AccountWithContributions: ['Collective', 'Organization', 'Event', 'Fund', 'Project', 'Host'],
       AccountWithPlatformSubscription: ['Organization', 'Collective'],
       KYCProviderData: ['ManualKYCProviderData', 'PersonaKYCProviderData'],
@@ -266,6 +303,17 @@ function createInMemoryCache() {
             },
           },
         },
+      },
+      Host: {
+        fields: {
+          metrics: {
+            merge: true,
+          },
+        },
+      },
+      // A result's score depends on the search: never normalize it by the result's ID
+      SearchResultScore: {
+        keyFields: false,
       },
       // Add this for search results pagination
       SearchResults: {
@@ -283,10 +331,15 @@ function createInMemoryCache() {
               const isInfiniteScroll = (variables as { __infiniteScroll?: boolean })?.__infiniteScroll === true;
 
               if (isInfiniteScroll) {
+                // A next page that failed (e.g. a search too broad for PostgreSQL) keeps the results already loaded
+                if (!incoming) {
+                  return existing;
+                }
                 // Infinite scroll mode: append new results to existing ones
                 return {
                   ...incoming,
                   highlights: { ...existing.highlights, ...incoming.highlights },
+                  scores: [...(existing.scores || []), ...(incoming.scores || [])],
                   collection: {
                     ...incoming.collection,
                     nodes: [...existing.collection.nodes, ...incoming.collection.nodes],
@@ -308,9 +361,13 @@ function createInMemoryCache() {
               const isInfiniteScroll = (variables as { __infiniteScroll?: boolean })?.__infiniteScroll === true;
 
               if (isInfiniteScroll) {
+                if (!incoming) {
+                  return existing; // A next page that failed keeps the results already loaded
+                }
                 return {
                   ...incoming,
                   highlights: { ...existing.highlights, ...incoming.highlights },
+                  scores: [...(existing.scores || []), ...(incoming.scores || [])],
                   collection: {
                     ...incoming.collection,
                     nodes: [...existing.collection.nodes, ...incoming.collection.nodes],
@@ -331,9 +388,13 @@ function createInMemoryCache() {
               const isInfiniteScroll = (variables as { __infiniteScroll?: boolean })?.__infiniteScroll === true;
 
               if (isInfiniteScroll) {
+                if (!incoming) {
+                  return existing; // A next page that failed keeps the results already loaded
+                }
                 return {
                   ...incoming,
                   highlights: { ...existing.highlights, ...incoming.highlights },
+                  scores: [...(existing.scores || []), ...(incoming.scores || [])],
                   collection: {
                     ...incoming.collection,
                     nodes: [...existing.collection.nodes, ...incoming.collection.nodes],
@@ -354,9 +415,13 @@ function createInMemoryCache() {
               const isInfiniteScroll = (variables as { __infiniteScroll?: boolean })?.__infiniteScroll === true;
 
               if (isInfiniteScroll) {
+                if (!incoming) {
+                  return existing; // A next page that failed keeps the results already loaded
+                }
                 return {
                   ...incoming,
                   highlights: { ...existing.highlights, ...incoming.highlights },
+                  scores: [...(existing.scores || []), ...(incoming.scores || [])],
                   collection: {
                     ...incoming.collection,
                     nodes: [...existing.collection.nodes, ...incoming.collection.nodes],
@@ -377,9 +442,13 @@ function createInMemoryCache() {
               const isInfiniteScroll = (variables as { __infiniteScroll?: boolean })?.__infiniteScroll === true;
 
               if (isInfiniteScroll) {
+                if (!incoming) {
+                  return existing; // A next page that failed keeps the results already loaded
+                }
                 return {
                   ...incoming,
                   highlights: { ...existing.highlights, ...incoming.highlights },
+                  scores: [...(existing.scores || []), ...(incoming.scores || [])],
                   collection: {
                     ...incoming.collection,
                     nodes: [...existing.collection.nodes, ...incoming.collection.nodes],
@@ -400,9 +469,13 @@ function createInMemoryCache() {
               const isInfiniteScroll = (variables as { __infiniteScroll?: boolean })?.__infiniteScroll === true;
 
               if (isInfiniteScroll) {
+                if (!incoming) {
+                  return existing; // A next page that failed keeps the results already loaded
+                }
                 return {
                   ...incoming,
                   highlights: { ...existing.highlights, ...incoming.highlights },
+                  scores: [...(existing.scores || []), ...(incoming.scores || [])],
                   collection: {
                     ...incoming.collection,
                     nodes: [...existing.collection.nodes, ...incoming.collection.nodes],
@@ -423,9 +496,13 @@ function createInMemoryCache() {
               const isInfiniteScroll = (variables as { __infiniteScroll?: boolean })?.__infiniteScroll === true;
 
               if (isInfiniteScroll) {
+                if (!incoming) {
+                  return existing; // A next page that failed keeps the results already loaded
+                }
                 return {
                   ...incoming,
                   highlights: { ...existing.highlights, ...incoming.highlights },
+                  scores: [...(existing.scores || []), ...(incoming.scores || [])],
                   collection: {
                     ...incoming.collection,
                     nodes: [...existing.collection.nodes, ...incoming.collection.nodes],
@@ -447,7 +524,9 @@ function createInMemoryCache() {
   return inMemoryCache;
 }
 
-function createClient({ initialState = null, twoFactorAuthContext = null, accessToken = null }) {
+type InitClientOptions = ClientOptions & { initialState?: NormalizedCacheObject | null };
+
+function createClient({ initialState = null, twoFactorAuthContext = null, accessToken = null }: InitClientOptions) {
   const cache = createInMemoryCache();
   if (initialState) {
     cache.restore(initialState);
@@ -458,15 +537,17 @@ function createClient({ initialState = null, twoFactorAuthContext = null, access
   return new ApolloClient({
     cache,
     link,
-    connectToDevTools: process.browser,
+    devtools: { enabled: process.browser },
     ssrMode: !process.browser, // Disables forceFetch on the server (so queries are only run once)
     ssrForceFetchDelay: 100, // See https://www.apollographql.com/docs/react/performance/server-side-rendering/#store-rehydration
   });
 }
 
-export function initClient({ initialState = null, twoFactorAuthContext = null, accessToken = null } = {}): ReturnType<
-  typeof createClient
-> {
+export function initClient({
+  initialState = null,
+  twoFactorAuthContext = null,
+  accessToken = null,
+}: InitClientOptions = {}): ReturnType<typeof createClient> {
   // Make sure to create a new client for every server-side request so that data
   // isn't shared between connections (which would be bad)
   if (!process.browser) {
@@ -502,40 +583,52 @@ type SSRQueryHelperProps<TVariables, TQueryData> = {
 };
 
 export type Context = GetServerSidePropsContext & {
-  req: GetServerSidePropsContext['res'] & { apolloClient: ApolloClient<unknown> };
+  req: GetServerSidePropsContext['req'] & { apolloClient: ApolloClient<unknown> };
 };
 
 /**
  * A helper to easily plug Apollo on functional components that use `getServerSideProps` thats make sure that
  * the server-side query and the client-side query/variables are the same; to properly rehydrate the cache.
  */
-export function getSSRQueryHelpers<TVariables, TProps = Record<string, unknown>, TQueryData = Record<string, unknown>>({
+export function getSSRQueryHelpers<
+  TVariables extends OperationVariables,
+  TProps = Record<string, unknown>,
+  TQueryData = Record<string, unknown>,
+>({
   query,
   getVariablesFromContext = undefined,
   getPropsFromContext = undefined,
   skipClientIfSSRThrows404 = false,
+  getRedirectFromContext = undefined,
   ...queryOptions
 }: QueryOptions<TVariables> & {
-  getPropsFromContext?: (context: GetServerSidePropsContext) => TProps;
-  getVariablesFromContext?: (context: GetServerSidePropsContext, props: Partial<TProps>) => TVariables;
+  getPropsFromContext?: (context: Context) => TProps;
+  getVariablesFromContext?: (context: Context, props: Partial<TProps>) => TVariables;
   skipClientIfSSRThrows404?: boolean;
+  /** Called with the query result: return a redirect to send instead of rendering the page */
+  getRedirectFromContext?: (context: Context, queryResult: TQueryData) => Redirect | null;
   preload?: (client: ApolloClient<unknown>, queryResult: TQueryData) => Promise<void>;
 }) {
   type ServerSideProps = TProps & SSRQueryHelperProps<TVariables, TQueryData>;
   return {
     getServerSideProps: async (context: Context): Promise<GetServerSidePropsResult<ServerSideProps>> => {
       const props = (getPropsFromContext && getPropsFromContext(context)) || {};
-      const variables = (getVariablesFromContext && getVariablesFromContext(context, props)) || {};
+      const variables = ((getVariablesFromContext && getVariablesFromContext(context, props)) || {}) as TVariables;
       const client = context.req.apolloClient;
 
       let error, result;
       try {
-        result = await client.query<TQueryData>({ query, variables, ...queryOptions }); // Not handling the result here, we just want to make sure the query result is in the cache
+        result = await client.query<TQueryData, TVariables>({ query, variables, ...queryOptions }); // Not handling the result here, we just want to make sure the query result is in the cache
         if (queryOptions.preload) {
           await queryOptions.preload(client, result?.data);
         }
       } catch (e) {
         error = e;
+      }
+
+      const redirect = !error && result?.data && getRedirectFromContext?.(context, result.data);
+      if (redirect) {
+        return { redirect };
       }
 
       return {
@@ -553,16 +646,19 @@ export function getSSRQueryHelpers<TVariables, TProps = Record<string, unknown>,
       let skip = false;
       if (skipClientIfSSRThrows404) {
         const ssrError = pageProps[APOLLO_ERROR_PROP_NAME];
-        skip = ssrError && isNotFoundGraphQLException(ssrError);
+        // Falsy without an SSR error
+        skip = (ssrError && isNotFoundGraphQLException(ssrError)) as boolean;
       }
 
-      return useQuery(query, { variables, skip, ...queryOptions });
+      return useQuery<TQueryData, TVariables>(query, { variables, skip, ...queryOptions });
     },
     getVariablesFromPageProps: (pageProps: ServerSideProps): Partial<TVariables> => {
       return pageProps[APOLLO_VARIABLES_PROP_NAME];
     },
     getSSRErrorFromPageProps: (pageProps: ServerSideProps): OCError => {
-      return pageProps[APOLLO_ERROR_PROP_NAME] && getErrorFromGraphqlException(pageProps[APOLLO_ERROR_PROP_NAME]);
+      // Falsy without an SSR error
+      return (pageProps[APOLLO_ERROR_PROP_NAME] &&
+        getErrorFromGraphqlException(pageProps[APOLLO_ERROR_PROP_NAME])) as OCError;
     },
   };
 }

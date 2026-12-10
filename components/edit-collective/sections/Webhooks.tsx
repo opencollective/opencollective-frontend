@@ -1,25 +1,35 @@
 import React from 'react';
-import type { ApolloCache, MutationFunction } from '@apollo/client';
-import { graphql } from '@apollo/client/react/hoc';
-import { cloneDeep, get, pick } from 'lodash';
+import { useApolloClient, useQuery } from '@apollo/client';
+import { cloneDeep, invert, keyBy } from 'lodash-es';
 import { Info, PlusCircle, Save, Trash, WebhookIcon } from 'lucide-react';
 import memoizeOne from 'memoize-one';
 import type { IntlShape } from 'react-intl';
-import { defineMessages, FormattedMessage, injectIntl } from 'react-intl';
+import { defineMessages, FormattedMessage } from 'react-intl';
 import { isURL } from 'validator';
 
 import { FEATURES, isFeatureEnabled } from '../../../lib/allowed-features';
 import { CollectiveType } from '../../../lib/constants/collectives';
 import { WebhookEvents } from '../../../lib/constants/notificationEvents';
 import { getErrorFromGraphqlException } from '../../../lib/errors';
-import { API_V1_CONTEXT, gqlV1 } from '../../../lib/graphql/helpers';
+import { gql } from '../../../lib/graphql/helpers';
 import { i18nWebhookEventType } from '../../../lib/i18n/webhook-event-type';
-import { compose } from '../../../lib/utils';
-import type { GraphQLV1Collective } from '@/lib/custom_typings/GraphQLV1';
+import type {
+  ActivityType,
+  CreateWebhookMutation,
+  CreateWebhookMutationVariables,
+  DeleteWebhookMutation,
+  DeleteWebhookMutationVariables,
+  EditCollectiveWebhooksQuery,
+  EditCollectiveWebhooksQueryVariables,
+  UpdateWebhookMutation,
+  UpdateWebhookMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
+import injectIntl from '@/lib/injectIntl';
 
 import { getI18nLink } from '../../I18nFormatters';
 import Loading from '../../Loading';
 import MessageBox from '../../MessageBox';
+import MessageBoxGraphqlError from '../../MessageBoxGraphqlError';
 import StyledInputGroup from '../../StyledInputGroup';
 import StyledSelect from '../../StyledSelect';
 import { Button } from '../../ui/Button';
@@ -29,7 +39,7 @@ import { toast } from '../../ui/useToast';
 
 import WebhookActivityInfoModal, { hasWebhookEventInfo } from './WebhookActivityInfoModal';
 
-const EMPTY_WEBHOOKS = [];
+const EMPTY_WEBHOOKS: Notification[] = [];
 
 // Group webhook events by category
 const WEBHOOK_EVENT_GROUPS = defineMessages({
@@ -72,6 +82,7 @@ const WEBHOOK_EVENT_GROUPS = defineMessages({
     events: [
       WebhookEvents.COLLECTIVE_APPLY,
       WebhookEvents.COLLECTIVE_APPROVED,
+      WebhookEvents.COLLECTIVE_REJECTED,
       WebhookEvents.COLLECTIVE_CREATED,
       WebhookEvents.CONNECTED_ACCOUNT_CREATED,
     ],
@@ -83,16 +94,26 @@ const WEBHOOK_EVENT_GROUPS = defineMessages({
   },
 });
 
+// The UI uses the activity values (e.g. `collective.expense.created`), GraphQL v2 uses the enum names
+const ACTIVITY_TYPE_BY_EVENT: Record<string, string> = Object.fromEntries(
+  Object.entries(WebhookEvents).map(([key, value]) => [value, key === 'ALL' ? 'ACTIVITY_ALL' : key]),
+);
+const EVENT_BY_ACTIVITY_TYPE = invert(ACTIVITY_TYPE_BY_EVENT);
+
+const toActivityType = (type: string) => (ACTIVITY_TYPE_BY_EVENT[type] ?? type) as ActivityType;
+const fromActivityType = (activityType: string) => EVENT_BY_ACTIVITY_TYPE[activityType] ?? activityType;
+
+const cleanWebhookUrl = (value: string) => {
+  return value ? value.trim().replace(/https?:\/\//, '') : '';
+};
+
 interface Notification {
   id?: string;
   type: string;
-  active?: boolean;
   webhookUrl: string;
 }
 
-interface EditWebhooksResponse {
-  editWebhooks: Notification[];
-}
+type WebhooksAccount = EditCollectiveWebhooksQuery['account'];
 
 interface OwnProps {
   collectiveSlug: string;
@@ -100,11 +121,9 @@ interface OwnProps {
 
 interface Props extends OwnProps {
   intl: IntlShape;
-  data: { Collective: GraphQLV1Collective; loading: boolean };
-  editWebhooks: (args: {
-    collectiveId: number;
-    notifications: Notification[];
-  }) => Promise<{ data: EditWebhooksResponse }>;
+  data: { account: WebhooksAccount; loading: boolean };
+  webhooks: Notification[];
+  saveWebhooks: (webhooks: Notification[]) => Promise<Notification[]>;
 }
 
 interface State {
@@ -116,7 +135,7 @@ interface State {
 }
 
 class Webhooks extends React.Component<Props, State> {
-  constructor(props) {
+  constructor(props: Props) {
     super(props);
     this.state = {
       moreInfoModal: null,
@@ -127,25 +146,24 @@ class Webhooks extends React.Component<Props, State> {
     };
   }
 
-  componentDidUpdate(oldProps) {
-    if (this.getWebhooksFromProps(oldProps) !== this.getWebhooksFromProps(this.props)) {
+  componentDidUpdate(oldProps: Props) {
+    // The reload after a failed save must not replace the edits
+    if (!this.state.modified && this.getWebhooksFromProps(oldProps) !== this.getWebhooksFromProps(this.props)) {
       this.setState({ webhooks: cloneDeep(this.getWebhooksFromProps(this.props)) });
     }
   }
 
-  getWebhooksFromProps = props => {
-    return get(props, 'data.Collective.notifications', EMPTY_WEBHOOKS);
+  getWebhooksFromProps = (props: Props) => {
+    return props.webhooks;
   };
 
-  validateWebhookUrl = value => {
+  validateWebhookUrl = (value: string) => {
     return isURL(value);
   };
 
-  cleanWebhookUrl = value => {
-    return value ? value.trim().replace(/https?:\/\//, '') : '';
-  };
+  cleanWebhookUrl = cleanWebhookUrl;
 
-  getUnsupportedWebhookEvents = (collective): Set<string> => {
+  getUnsupportedWebhookEvents = (collective: NonNullable<WebhooksAccount>): Set<string> => {
     const removeSet = new Set([WebhookEvents.COLLECTIVE_TRANSACTION_CREATED]); // Deprecating this event, see https://github.com/opencollective/opencollective/issues/7162
 
     // Features
@@ -187,7 +205,7 @@ class Webhooks extends React.Component<Props, State> {
     return removeSet;
   };
 
-  getEventsOptions = memoizeOne(collective => {
+  getEventsOptions = memoizeOne((collective: NonNullable<WebhooksAccount>) => {
     const toRemove = this.getUnsupportedWebhookEvents(collective);
 
     // Create options groups
@@ -204,7 +222,7 @@ class Webhooks extends React.Component<Props, State> {
       .filter(group => group && group.options.length > 0);
   });
 
-  editWebhook = (index, fieldname, value) => {
+  editWebhook = (index: number, fieldname: 'webhookUrl' | 'type', value: string) => {
     const { webhooks, status } = this.state;
     let newStatus = status;
 
@@ -225,7 +243,7 @@ class Webhooks extends React.Component<Props, State> {
     this.setState({ webhooks, modified: true, status: 'invalid' });
   };
 
-  removeWebhook = index => {
+  removeWebhook = (index: number) => {
     const { webhooks } = this.state;
     if (index < 0 || index > webhooks.length) {
       return;
@@ -237,11 +255,10 @@ class Webhooks extends React.Component<Props, State> {
   handleSubmit = async () => {
     this.setState({ status: 'loading' });
     const { webhooks } = this.state;
-    const notifications = webhooks.map(webhook => pick(webhook, ['type', 'webhookUrl', 'id']));
 
     try {
-      const result = await this.props.editWebhooks({ collectiveId: this.props.data.Collective.id, notifications });
-      this.setState({ modified: false, status: 'saved', webhooks: cloneDeep(result.data.editWebhooks) });
+      const savedWebhooks = await this.props.saveWebhooks(webhooks);
+      this.setState({ modified: false, status: 'saved', webhooks: cloneDeep(savedWebhooks) });
       setTimeout(() => {
         this.setState({ status: null });
       }, 3000);
@@ -252,8 +269,10 @@ class Webhooks extends React.Component<Props, State> {
     }
   };
 
-  renderWebhook = (webhook, index) => {
+  renderWebhook = (webhook: Notification, index: number) => {
     const { intl, data } = this.props;
+    // Webhooks are only rendered once the account was loaded
+    const account = data.account!;
 
     return (
       <div key={index} className="rounded-lg border bg-white p-6 text-card-foreground shadow-xs">
@@ -299,9 +318,10 @@ class Webhooks extends React.Component<Props, State> {
                 inputId={`event-type-select-${index}`}
                 minWidth={300}
                 isSearchable={false}
-                options={this.getEventsOptions(data.Collective)}
+                options={this.getEventsOptions(account)}
                 value={{ label: i18nWebhookEventType(intl, webhook.type), value: webhook.type }}
-                onChange={({ value }) => this.editWebhook(index, 'type', value)}
+                // The select is not clearable, an option is always provided
+                onChange={option => this.editWebhook(index, 'type', option!.value)}
               />
               {hasWebhookEventInfo(webhook.type) && (
                 <Button
@@ -316,7 +336,7 @@ class Webhooks extends React.Component<Props, State> {
               )}
             </div>
           </div>
-          {data.Collective.isHost &&
+          {account.isHost &&
             [WebhookEvents.COLLECTIVE_EXPENSE_CREATED, WebhookEvents.COLLECTIVE_TRANSACTION_CREATED].includes(
               webhook.type,
             ) && (
@@ -373,7 +393,7 @@ class Webhooks extends React.Component<Props, State> {
             <FormattedMessage
               defaultMessage="Webhooks for {collective}"
               id="RHr16v"
-              values={{ collective: data.Collective.name || `@${data.Collective.slug}` }}
+              values={{ collective: data.account!.name || `@${data.account!.slug}` }}
             />
           </h3>
           <Button onClick={this.addWebhook}>
@@ -412,76 +432,133 @@ class Webhooks extends React.Component<Props, State> {
   }
 }
 
-const editCollectiveWebhooksQuery = gqlV1 /* GraphQL */ `
-  query EditCollectiveWebhooks($collectiveSlug: String) {
-    Collective(slug: $collectiveSlug) {
+export const editCollectiveWebhooksQuery = gql`
+  query EditCollectiveWebhooks($slug: String!) {
+    account(slug: $slug) {
       id
       name
       type
       slug
       isHost
       features {
+        id
         RECEIVE_EXPENSES
         RECEIVE_GRANTS
         VIRTUAL_CARDS
         RECEIVE_FINANCIAL_CONTRIBUTIONS
         UPDATES
       }
-      notifications(channel: "webhook") {
-        id
-        type
-        active
-        webhookUrl
+      webhooks(limit: 1000) {
+        nodes {
+          id
+          activityType
+          webhookUrl
+        }
       }
     }
   }
 `;
 
-const editCollectiveWebhooksMutation = gqlV1 /* GraphQL */ `
-  mutation EditCollectiveWebhooks($collectiveId: Int!, $notifications: [NotificationInputType]) {
-    editWebhooks(collectiveId: $collectiveId, notifications: $notifications) {
+export const createWebhookMutation = gql`
+  mutation CreateWebhook($webhook: WebhookCreateInput!) {
+    createWebhook(webhook: $webhook) {
       id
-      type
-      active
-      webhookUrl
     }
   }
 `;
 
-const addEditCollectiveWebhooksData = graphql<Props, GraphQLV1Collective, { collectiveSlug: string }>(
-  editCollectiveWebhooksQuery,
-  {
-    options: {
-      context: API_V1_CONTEXT,
+export const updateWebhookMutation = gql`
+  mutation UpdateWebhook($webhook: WebhookUpdateInput!) {
+    updateWebhook(webhook: $webhook) {
+      id
+    }
+  }
+`;
+
+export const deleteWebhookMutation = gql`
+  mutation DeleteWebhook($webhook: WebhookReferenceInput!) {
+    deleteWebhook(webhook: $webhook) {
+      id
+    }
+  }
+`;
+
+const getWebhooksFromAccount = (account: WebhooksAccount): Notification[] =>
+  // The nodes, their activity type and URL are always set for existing webhooks
+  account?.webhooks.nodes!.map(webhook => ({
+    id: webhook!.id,
+    type: fromActivityType(webhook!.activityType!),
+    webhookUrl: webhook!.webhookUrl!,
+  })) ?? EMPTY_WEBHOOKS;
+
+const WebhooksWithData = (props: OwnProps & { intl: IntlShape }) => {
+  const client = useApolloClient();
+  const { data, loading, error, refetch } = useQuery<EditCollectiveWebhooksQuery, EditCollectiveWebhooksQueryVariables>(
+    editCollectiveWebhooksQuery,
+    {
+      variables: { slug: props.collectiveSlug },
     },
-  },
-);
+  );
+  const account = data?.account;
+  const webhooks = React.useMemo(() => getWebhooksFromAccount(account), [account]);
 
-const editEditCollectiveWebhooksMutation = graphql(editCollectiveWebhooksMutation, {
-  options: {
-    context: API_V1_CONTEXT,
-  },
-  props: ({ mutate, ownProps }: { mutate: MutationFunction; ownProps: OwnProps }) => ({
-    editWebhooks: (variables: { collectiveId: number; notifications: Notification[] }) =>
-      mutate({
-        variables,
-        update: (cache: ApolloCache<GraphQLV1Collective>, { data }: { data: EditWebhooksResponse }) => {
-          const queryResult = cache.readQuery<{ Collective: GraphQLV1Collective }, { collectiveSlug: string }>({
-            query: editCollectiveWebhooksQuery,
-            variables: { collectiveSlug: ownProps.collectiveSlug },
+  // Applies the difference between the saved webhooks and the edited ones. A created webhook gets its id in the form
+  // right away, so saving again after an error does not create it twice.
+  const saveWebhooks = async (editedWebhooks: Notification[]) => {
+    // Without the reloaded list, saving again could repeat changes that were already saved
+    const reload = () =>
+      refetch().catch(() => {
+        throw new Error(
+          props.intl.formatMessage({
+            defaultMessage: 'The webhooks could not be reloaded. Please reload the page to see what was saved.',
+            id: '+nCy+p',
+          }),
+        );
+      });
+    const savedWebhooks = keyBy(webhooks, 'id');
+    const editedIds = new Set(editedWebhooks.map(webhook => webhook.id));
+    try {
+      for (const webhook of webhooks.filter(webhook => !editedIds.has(webhook.id))) {
+        await client.mutate<DeleteWebhookMutation, DeleteWebhookMutationVariables>({
+          mutation: deleteWebhookMutation,
+          variables: { webhook: { id: webhook.id } },
+        });
+      }
+      for (const webhook of editedWebhooks) {
+        // New webhooks have no id, and no saved version
+        const saved = savedWebhooks[webhook.id!];
+        const isUrlEdited = !saved || cleanWebhookUrl(saved.webhookUrl) !== cleanWebhookUrl(webhook.webhookUrl);
+        const values = {
+          activityType: toActivityType(webhook.type),
+          // The input only takes https URLs, but keep the saved scheme (e.g. http) when the URL is not edited
+          webhookUrl: isUrlEdited ? `https://${cleanWebhookUrl(webhook.webhookUrl)}` : saved.webhookUrl,
+        };
+        if (!saved) {
+          const result = await client.mutate<CreateWebhookMutation, CreateWebhookMutationVariables>({
+            mutation: createWebhookMutation,
+            variables: { webhook: { account: { id: account!.id }, ...values } },
           });
+          webhook.id = result.data!.createWebhook!.id;
+        } else if (saved.type !== webhook.type || isUrlEdited) {
+          await client.mutate<UpdateWebhookMutation, UpdateWebhookMutationVariables>({
+            mutation: updateWebhookMutation,
+            variables: { webhook: { id: webhook.id, ...values } },
+          });
+        }
+      }
+    } catch (e) {
+      await reload(); // The changes made before the error were saved
+      throw e;
+    }
+    const result = await reload();
+    return getWebhooksFromAccount(result.data.account);
+  };
 
-          if (queryResult) {
-            cache.writeQuery<{ Collective: GraphQLV1Collective & { notifications: Notification[] } }>({
-              query: editCollectiveWebhooksQuery,
-              data: { Collective: { ...queryResult.Collective, notifications: data.editWebhooks } },
-            });
-          }
-        },
-      }),
-  }),
-});
+  if (error) {
+    return <MessageBoxGraphqlError error={error} />;
+  }
 
-const addGraphql = compose(addEditCollectiveWebhooksData, editEditCollectiveWebhooksMutation);
+  return <Webhooks {...props} data={{ account, loading }} webhooks={webhooks} saveWebhooks={saveWebhooks} />;
+};
 
-export default injectIntl(addGraphql(Webhooks));
+export default injectIntl(WebhooksWithData);

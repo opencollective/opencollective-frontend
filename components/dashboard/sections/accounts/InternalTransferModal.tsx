@@ -9,21 +9,24 @@ import { getAccountReferenceInput } from '@/lib/collective';
 import { i18nGraphqlException } from '@/lib/errors';
 import type {
   Account,
+  AccountReferenceInput,
   AccountsDashboardQuery,
+  AccountsDashboardQueryVariables,
   DashboardAccountsQueryFieldsFragment,
+  InternalTransferMutation,
+  InternalTransferMutationVariables,
 } from '@/lib/graphql/types/v2/graphql';
-import { Currency } from '@/lib/graphql/types/v2/graphql';
-import { fromCollectiveSearchQuery } from '@/lib/graphql/v1/queries';
+import { ContributionFrequency, Currency } from '@/lib/graphql/types/v2/graphql';
 
 import CollectivePickerAsync from '@/components/CollectivePickerAsync';
 
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import { FormField } from '../../../FormField';
 import { FormikZod } from '../../../FormikZod';
+import InputAmount from '../../../InputAmount';
 import type { BaseModalProps } from '../../../ModalContext';
 import { Button } from '../../../ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../../ui/Dialog';
-import { InputGroup } from '../../../ui/Input';
 import { toast } from '../../../ui/useToast';
 
 import { accountsQuery } from './queries';
@@ -33,6 +36,37 @@ const transferFundsFormValuesSchema = z.object({
   toAccount: z.object({ id: z.union([z.string(), z.number()]).optional(), name: z.string().optional() }), // accountReferenceInput
   amount: z.object({ valueInCents: z.number().min(1), currency: z.nativeEnum(Currency) }),
 });
+
+// The search of the "From account" picker, with the balance available to transfer
+const fromCollectiveSearchQuery = gql`
+  query FromCollectiveSearch(
+    $searchTerm: String
+    $limit: Int!
+    $parent: [AccountReferenceInput]
+    $includeArchived: Boolean
+  ) {
+    accounts(searchTerm: $searchTerm, limit: $limit, parent: $parent, includeArchived: $includeArchived) {
+      nodes {
+        id
+        legacyId
+        type
+        slug
+        name
+        currency
+        imageUrl(height: 64)
+        isActive
+        isArchived
+        stats {
+          id
+          balance(withBlockedFunds: true) {
+            valueInCents
+            currency
+          }
+        }
+      }
+    }
+  }
+`;
 
 const internalTransferMutation = gql`
   mutation InternalTransfer($order: OrderCreateInput!) {
@@ -68,7 +102,7 @@ export default function InternalTransferModal({
   const intl = useIntl();
   const formikRef = React.useRef<FormikProps<z.infer<typeof transferFundsFormValuesSchema>>>(null);
 
-  const { data, loading } = useQuery(accountsQuery, {
+  const { data, loading } = useQuery<AccountsDashboardQuery, AccountsDashboardQueryVariables>(accountsQuery, {
     variables: {
       accountSlug: parentAccount.slug,
       limit: 10,
@@ -77,7 +111,8 @@ export default function InternalTransferModal({
 
   const activeAccounts = React.useMemo(
     () =>
-      data?.account ? [data?.account, ...(data?.account?.childrenAccounts?.nodes.filter(a => a.isActive) || [])] : [],
+      // Collection nodes are database rows, never `null`
+      data?.account ? [data?.account, ...(data?.account?.childrenAccounts?.nodes!.filter(a => a!.isActive) || [])] : [],
     [data?.account],
   );
 
@@ -86,9 +121,12 @@ export default function InternalTransferModal({
     if (data?.account?.currency && formikRef.current) {
       formikRef.current.setFieldValue('amount.currency', data.account.currency);
     }
-  }, [data?.accout]);
+  }, [data?.account]);
 
-  const [createInternalTransfer, { loading: loadingMutation }] = useMutation(internalTransferMutation);
+  const [createInternalTransfer, { loading: loadingMutation }] = useMutation<
+    InternalTransferMutation,
+    InternalTransferMutationVariables
+  >(internalTransferMutation);
 
   const isLoading = loadingMutation || loading;
 
@@ -117,15 +155,17 @@ export default function InternalTransferModal({
             toAccount: undefined,
             amount: {
               valueInCents: 0,
-              currency: activeAccounts[0]?.currency,
+              // Only `undefined` while the accounts are not loaded
+              currency: activeAccounts[0]?.currency as Currency,
             },
           }}
           onSubmit={async values => {
             const order = {
-              fromAccount: getAccountReferenceInput(values.fromAccount),
-              toAccount: getAccountReferenceInput(values.toAccount),
+              // The form schema requires both accounts before submitting
+              fromAccount: getAccountReferenceInput(values.fromAccount) as AccountReferenceInput,
+              toAccount: getAccountReferenceInput(values.toAccount) as AccountReferenceInput,
               amount: { valueInCents: values.amount.valueInCents, currency: values.amount.currency },
-              frequency: 'ONETIME',
+              frequency: ContributionFrequency.ONETIME,
               isBalanceTransfer: true,
             };
             try {
@@ -163,17 +203,8 @@ export default function InternalTransferModal({
           innerRef={formikRef}
         >
           {({ setFieldValue, values }) => {
-            const fromAccount = values.fromAccount as AccountsDashboardQuery['account'] & {
-              stats?: { balanceWithBlockedFunds?: number };
-            };
-            const availableBalance = fromAccount?.stats?.balance
-              ? fromAccount?.stats?.balance
-              : fromAccount?.stats?.balanceWithBlockedFunds
-                ? {
-                    currency: fromAccount.currency,
-                    valueInCents: fromAccount.stats.balanceWithBlockedFunds,
-                  }
-                : null;
+            const fromAccount = values.fromAccount as AccountsDashboardQuery['account'];
+            const availableBalance = fromAccount?.stats?.balance ?? null;
 
             return (
               <Form>
@@ -190,9 +221,11 @@ export default function InternalTransferModal({
                         includeArchived={true}
                         parentCollectiveIds={[parentAccount?.legacyId]}
                         searchQuery={fromCollectiveSearchQuery}
-                        onChange={({ value }) => {
+                        onChange={({ value }: { value: { id?: string | number; legacyId?: number } }) => {
                           setFieldValue('fromAccount', value);
-                          if (form.values?.toAccount?.id === value?.id) {
+                          // The accounts of the search have the legacy id as `id`, those of the default list the v2 one
+                          const toAccount = form.values?.toAccount;
+                          if (toAccount && (toAccount.legacyId || toAccount.id) === (value?.legacyId || value?.id)) {
                             setFieldValue('toAccount', null);
                           }
                         }}
@@ -210,11 +243,12 @@ export default function InternalTransferModal({
                         collective={field.value}
                         defaultCollectives={activeAccounts.filter(
                           a =>
-                            (a.legacyId || a.id) !== (form.values.fromAccount?.legacyId || form.values.fromAccount?.id),
+                            (a!.legacyId || a!.id) !==
+                            (form.values.fromAccount?.legacyId || form.values.fromAccount?.id),
                         )}
                         includeArchived={true}
                         parentCollectiveIds={[parentAccount?.legacyId]}
-                        onChange={({ value }) => {
+                        onChange={({ value }: { value: { id?: string | number } }) => {
                           setFieldValue('toAccount', value);
                         }}
                       />
@@ -224,7 +258,8 @@ export default function InternalTransferModal({
                     name="amount.valueInCents"
                     label={intl.formatMessage({ defaultMessage: 'Amount', id: 'Fields.amount' })}
                     error={
-                      values.amount.valueInCents > availableBalance?.valueInCents
+                      // No balance without a source account, and comparing with `undefined` is `false`
+                      values.amount.valueInCents > (availableBalance?.valueInCents as number)
                         ? intl.formatMessage({ defaultMessage: 'Not enough balance', id: 'N7eekt' })
                         : undefined
                     }
@@ -232,15 +267,14 @@ export default function InternalTransferModal({
                     {({ field }) => {
                       return (
                         <div className="flex items-center gap-2">
-                          <InputGroup
-                            prepend={values.amount?.currency}
-                            value={field.value ? field.value / 100 : ''}
-                            type="number"
-                            inputMode="numeric"
-                            onChange={e =>
+                          <InputAmount
+                            currency={values.amount?.currency}
+                            value={field.value}
+                            onChange={valueInCents =>
                               setFieldValue('amount', {
-                                valueInCents: e.target.value ? Math.round(parseFloat(e.target.value) * 100) : '',
-                                currency: data.account.currency,
+                                valueInCents,
+                                // Unguarded already: typing an amount before the accounts load crashes
+                                currency: data!.account!.currency,
                               })
                             }
                             className="flex-1"
@@ -249,7 +283,11 @@ export default function InternalTransferModal({
                             <Button
                               variant="ghost"
                               onClick={() =>
-                                availableBalance && setFieldValue('amount.valueInCents', availableBalance.valueInCents)
+                                availableBalance &&
+                                setFieldValue('amount', {
+                                  valueInCents: availableBalance.valueInCents,
+                                  currency: availableBalance.currency,
+                                })
                               }
                             >
                               <FormattedMessage defaultMessage="Use all" id="balance.useAll" />

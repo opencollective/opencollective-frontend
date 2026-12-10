@@ -1,8 +1,8 @@
 import { gql } from '../../../../lib/graphql/helpers';
 
-import { accountHoverCardFields } from '../../../AccountHoverCard';
+import { accountHoverCardFieldsFragment } from '../../../AccountHoverCard';
 import {
-  expenseHostFields,
+  expenseHostFieldsFragment,
   expensesListAdminFieldsFragment,
   expensesListFieldsFragment,
 } from '../../../expenses/graphql/fragments';
@@ -28,11 +28,16 @@ export const accountExpensesQuery = gql`
     $chargeHasReceipts: Boolean
     $virtualCards: [VirtualCardReferenceInput]
     $createdByAccount: AccountReferenceInput
+    $approvedByAccount: AccountReferenceInput
+    $paidByAccount: AccountReferenceInput
+    $rejectedByAccount: AccountReferenceInput
     $includeChildrenExpenses: Boolean
     $fetchHostForExpenses: Boolean!
     $hasAmountInCreatedByAccountCurrency: Boolean!
     $accountingCategory: [String]
     $fetchGrantHistory: Boolean!
+    $hostSlug: String
+    $includeFiscalHostNote: Boolean! = false
   ) {
     expenses(
       account: $account
@@ -56,13 +61,40 @@ export const accountExpensesQuery = gql`
       createdByAccount: $createdByAccount
       includeChildrenExpenses: $includeChildrenExpenses
       accountingCategory: $accountingCategory
+      paidByAccount: $paidByAccount
+      approvedByAccount: $approvedByAccount
+      rejectedByAccount: $rejectedByAccount
     ) {
       totalCount
       offset
       limit
       nodes {
         id
-        ...ExpensesListFieldsFragment
+        ...ExpensesListFields
+        account {
+          fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
+        }
+        createdByAccount {
+          fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
+        }
         amountInCreatedByAccountCurrency: amountV2(currencySource: CREATED_BY_ACCOUNT)
           @include(if: $hasAmountInCreatedByAccountCurrency) {
           value
@@ -83,6 +115,16 @@ export const accountExpensesQuery = gql`
         }
 
         payee {
+          fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
           grantHistory: expenses(status: PAID, type: GRANT, direction: SUBMITTED, limit: 1, account: $account)
             @include(if: $fetchGrantHistory) {
             totalAmount {
@@ -99,7 +141,7 @@ export const accountExpensesQuery = gql`
   }
 
   ${expensesListFieldsFragment}
-  ${expenseHostFields}
+  ${expenseHostFieldsFragment}
 `;
 
 export const accountExpensesMetadataQuery = gql`
@@ -148,7 +190,7 @@ export const accountExpensesMetadataQuery = gql`
       }
     }
   }
-  ${expenseHostFields}
+  ${expenseHostFieldsFragment}
 `;
 
 export const hostDashboardExpensesQuery = gql`
@@ -175,6 +217,10 @@ export const hostDashboardExpensesQuery = gql`
     $lastCommentBy: [LastCommentBy]
     $accountingCategory: [String]
     $fetchGrantHistory: Boolean!
+    $kycStatus: ExpenseKYCStatusFilter
+    $approvedByAccount: AccountReferenceInput
+    $paidByAccount: AccountReferenceInput
+    $rejectedByAccount: AccountReferenceInput
   ) {
     expenses(
       host: { slug: $hostSlug }
@@ -198,16 +244,54 @@ export const hostDashboardExpensesQuery = gql`
       virtualCards: $virtualCards
       lastCommentBy: $lastCommentBy
       accountingCategory: $accountingCategory
+      kycStatus: $kycStatus
+      approvedByAccount: $approvedByAccount
+      paidByAccount: $paidByAccount
+      rejectedByAccount: $rejectedByAccount
     ) {
       totalCount
       offset
       limit
       nodes {
         id
-        ...ExpensesListFieldsFragment
-        ...ExpensesListAdminFieldsFragment
+        ...ExpensesListFields
+        ...ExpensesListAdminFields
+        account {
+          fiscalHostNote(host: { slug: $hostSlug }) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
+        }
+        createdByAccount {
+          fiscalHostNote(host: { slug: $hostSlug }) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
+        }
 
         payee {
+          fiscalHostNote(host: { slug: $hostSlug }) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
           grantHistory: expenses(status: PAID, type: GRANT, direction: SUBMITTED, limit: 1, host: { slug: $hostSlug })
             @include(if: $fetchGrantHistory) {
             totalAmount {
@@ -228,56 +312,11 @@ export const hostDashboardExpensesQuery = gql`
   }
   ${expensesListFieldsFragment}
   ${expensesListAdminFieldsFragment}
-  ${expenseHostFields}
-`;
-
-export const hostInfoCardFields = gql`
-  fragment HostInfoCardFields on Host {
-    id
-    legacyId
-    slug
-    currency
-    location {
-      id
-      address
-      country
-    }
-    transferwise {
-      id
-      balances {
-        valueInCents
-        currency
-      }
-    }
-    stripe {
-      issuingBalance {
-        valueInCents
-        currency
-      }
-    }
-    stats {
-      id
-      balance {
-        valueInCents
-      }
-    }
-  }
+  ${expenseHostFieldsFragment}
 `;
 
 export const hostDashboardMetadataQuery = gql`
   query HostDashboardMetadata($hostSlug: String!, $hostContext: HostContext) {
-    host(slug: $hostSlug) {
-      id
-      ...HostInfoCardFields
-      transferwise {
-        id
-        availableCurrencies
-        amountBatched {
-          valueInCents
-          currency
-        }
-      }
-    }
     unreplied: expenses(
       host: { slug: $hostSlug }
       hostContext: $hostContext
@@ -306,11 +345,10 @@ export const hostDashboardMetadataQuery = gql`
       totalCount
     }
   }
-  ${hostInfoCardFields}
 `;
 
 /**
- * Query for the Payment Requests page - fetches counts for all, pending, paid, and rejected expenses
+ * Query for the Payment Requests page - fetches counts for all, pending, approved, paid, and rejected expenses
  */
 export const paymentRequestsMetadataQuery = gql`
   query PaymentRequestsMetadata($accountSlug: String!) {
@@ -351,16 +389,13 @@ export const paymentRequestsMetadataQuery = gql`
         }
       }
     }
-    expenseTagStats(account: { slug: $accountSlug }) {
-      nodes {
-        id
-        tag
-      }
-    }
     all: expenses(account: { slug: $accountSlug }, includeChildrenExpenses: true) {
       totalCount
     }
     pending: expenses(account: { slug: $accountSlug }, includeChildrenExpenses: true, status: [PENDING]) {
+      totalCount
+    }
+    approved: expenses(account: { slug: $accountSlug }, includeChildrenExpenses: true, status: [APPROVED]) {
       totalCount
     }
     paid: expenses(account: { slug: $accountSlug }, includeChildrenExpenses: true, status: [PAID]) {
@@ -370,7 +405,7 @@ export const paymentRequestsMetadataQuery = gql`
       totalCount
     }
   }
-  ${expenseHostFields}
+  ${expenseHostFieldsFragment}
 `;
 
 /**
@@ -426,6 +461,56 @@ export const hostPaymentRequestsMetadataQuery = gql`
   }
 `;
 
+/**
+ * Metadata query for Issued Payment Requests page - fetches counts for All, Issued, and Paid views
+ */
+export const issuedPaymentRequestsMetadataQuery = gql`
+  query IssuedPaymentRequestsMetadata(
+    $fromHost: AccountReferenceInput
+    $hostContext: HostContext
+    $fromAccount: AccountReferenceInput
+    $includeChildrenExpenses: Boolean
+    $unrepliedStatuses: [ExpenseStatusFilter]
+  ) {
+    all: expenses(
+      hostContext: $hostContext
+      fromAccount: $fromAccount
+      includeChildrenExpenses: $includeChildrenExpenses
+      fromHost: $fromHost
+    ) {
+      totalCount
+    }
+    issued: expenses(
+      hostContext: $hostContext
+      fromAccount: $fromAccount
+      includeChildrenExpenses: $includeChildrenExpenses
+      fromHost: $fromHost
+      status: [PENDING, APPROVED]
+    ) {
+      totalCount
+    }
+    paid: expenses(
+      hostContext: $hostContext
+      fromAccount: $fromAccount
+      includeChildrenExpenses: $includeChildrenExpenses
+      fromHost: $fromHost
+      status: [PAID]
+    ) {
+      totalCount
+    }
+    unreplied: expenses(
+      hostContext: $hostContext
+      fromAccount: $fromAccount
+      includeChildrenExpenses: $includeChildrenExpenses
+      fromHost: $fromHost
+      status: $unrepliedStatuses
+      lastCommentBy: [NON_FROM_ACCOUNT_ADMIN]
+    ) {
+      totalCount
+    }
+  }
+`;
+
 export const paidDisbursementsQuery = gql`
   query PaidDisbursements(
     $hostSlug: String!
@@ -444,6 +529,9 @@ export const paidDisbursementsQuery = gql`
     $account: AccountReferenceInput
     $accountingCategory: [String]
     $fromAccounts: [AccountReferenceInput]
+    $approvedByAccount: AccountReferenceInput
+    $paidByAccount: AccountReferenceInput
+    $rejectedByAccount: AccountReferenceInput
   ) {
     expenses(
       host: { slug: $hostSlug }
@@ -462,16 +550,66 @@ export const paidDisbursementsQuery = gql`
       orderBy: $sort
       accountingCategory: $accountingCategory
       fromAccounts: $fromAccounts
+      approvedByAccount: $approvedByAccount
+      paidByAccount: $paidByAccount
+      rejectedByAccount: $rejectedByAccount
     ) {
       totalCount
       offset
       limit
       nodes {
         id
-        ...ExpensesListFieldsFragment
-        ...ExpensesListAdminFieldsFragment
+        ...ExpensesListFields
+        ...ExpensesListAdminFields
         paidAt
+        account {
+          fiscalHostNote(host: { slug: $hostSlug }) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
+        }
+        payee {
+          fiscalHostNote(host: { slug: $hostSlug }) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
+        }
+        createdByAccount {
+          fiscalHostNote(host: { slug: $hostSlug }) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
+        }
+
         paidBy {
+          fiscalHostNote(host: { slug: $hostSlug }) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
           id
           slug
           name
@@ -488,6 +626,143 @@ export const paidDisbursementsQuery = gql`
   }
   ${expensesListFieldsFragment}
   ${expensesListAdminFieldsFragment}
-  ${accountHoverCardFields}
-  ${expenseHostFields}
+  ${accountHoverCardFieldsFragment}
+  ${expenseHostFieldsFragment}
+`;
+
+export const dashboardExpensesQuery = gql`
+  query DashboardExpenses(
+    $account: AccountReferenceInput
+    $fromAccount: AccountReferenceInput
+    $host: AccountReferenceInput
+    $fromHost: AccountReferenceInput
+    $hostContext: HostContext
+    $fromAccounts: [AccountReferenceInput]
+    $includeChildrenExpenses: Boolean
+    $limit: Int!
+    $offset: Int!
+    $type: ExpenseType
+    $types: [ExpenseType]
+    $tags: [String]
+    $status: [ExpenseStatusFilter]
+    $amount: AmountRangeInput
+    $payoutMethodType: PayoutMethodType
+    $dateFrom: DateTime
+    $dateTo: DateTime
+    $searchTerm: String
+    $sort: ChronologicalOrderInput
+    $chargeHasReceipts: Boolean
+    $virtualCards: [VirtualCardReferenceInput]
+    $lastCommentBy: [LastCommentBy]
+    $accountingCategory: [String] # $isHost: Boolean! # $hostSlug: String # should we just use slug instead?
+    $fetchGrantHistory: Boolean! #
+    $approvedByAccount: AccountReferenceInput
+    $paidByAccount: AccountReferenceInput
+    $rejectedByAccount: AccountReferenceInput
+    $hostSlug: String
+    $includeFiscalHostNote: Boolean! = false
+  ) {
+    expenses(
+      hostContext: $hostContext
+      fromHost: $fromHost
+      host: $host
+      account: $account
+      fromAccount: $fromAccount
+      fromAccounts: $fromAccounts
+      includeChildrenExpenses: $includeChildrenExpenses
+      limit: $limit
+      offset: $offset
+      type: $type
+      types: $types
+      tag: $tags
+      status: $status
+      amount: $amount
+      payoutMethodType: $payoutMethodType
+      dateFrom: $dateFrom
+      dateTo: $dateTo
+      searchTerm: $searchTerm
+      orderBy: $sort
+      chargeHasReceipts: $chargeHasReceipts
+      virtualCards: $virtualCards
+      lastCommentBy: $lastCommentBy
+      accountingCategory: $accountingCategory
+      approvedByAccount: $approvedByAccount
+      paidByAccount: $paidByAccount
+      rejectedByAccount: $rejectedByAccount
+    ) {
+      totalCount
+      offset
+      limit
+      nodes {
+        id
+        ...ExpensesListFields
+        ...ExpensesListAdminFields
+        account {
+          fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
+        }
+        createdByAccount {
+          fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
+        }
+
+        payee {
+          fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
+          grantHistory: expenses(
+            status: PAID
+            type: GRANT
+            direction: SUBMITTED
+            limit: 1
+            host: $fromHost
+            account: $fromHost
+          ) @include(if: $fetchGrantHistory) {
+            totalAmount {
+              amount {
+                currency
+                valueInCents
+              }
+            }
+            totalCount
+          }
+        }
+      }
+    }
+  }
+  ${expensesListFieldsFragment}
+  ${expensesListAdminFieldsFragment}
+`;
+
+export const expenseHostQuery = gql`
+  query ExpenseHost($slug: String!) {
+    host(slug: $slug) {
+      id
+      ...ExpenseHostFields
+    }
+  }
+  ${expenseHostFieldsFragment}
 `;

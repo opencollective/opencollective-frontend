@@ -5,7 +5,7 @@ import type { ActivityTypes } from '../constants/activities';
 
 interface TimelineMessageDescriptor extends MessageDescriptor {
   avatar?: 'fromAccount' | 'account' | 'individual'; // Used to determine which avatar to display (default is Individual)
-  content?: 'update' | 'conversation'; // Used to determine which content card to display
+  content?: 'update' | 'conversation' | 'fiscalHostNote' | 'contributorInfoRequest'; // Used to determine which content card to display
 }
 
 export const ActivityTimelineMessageI18n = defineMessages<string, TimelineMessageDescriptor>({
@@ -43,6 +43,11 @@ export const ActivityTimelineMessageI18n = defineMessages<string, TimelineMessag
     id: 'ub/vNK',
   },
   COLLECTIVE_EXPENSE_ERROR: {
+    defaultMessage: '<FromAccount></FromAccount> expense <Expense>{expenseDescription}</Expense> payment failed',
+    id: 'wciHmV',
+    avatar: 'fromAccount',
+  },
+  COLLECTIVE_EXPENSE_PAYMENT_ERROR: {
     defaultMessage: '<FromAccount></FromAccount> expense <Expense>{expenseDescription}</Expense> payment failed',
     id: 'wciHmV',
     avatar: 'fromAccount',
@@ -169,8 +174,14 @@ export const ActivityTimelineMessageI18n = defineMessages<string, TimelineMessag
     avatar: 'fromAccount',
   },
   ORDER_PENDING_CONTRIBUTION_NEW: {
+    defaultMessage:
+      '<FromAccount></FromAccount> created new <Order>incomplete contribution</Order> to <Account></Account>',
+    id: 'P58PdR',
+    avatar: 'fromAccount',
+  },
+  ORDER_PENDING_CREATED: {
     defaultMessage: '<FromAccount></FromAccount> created new <Order>expected funds</Order> to <Account></Account>',
-    id: 'NvYiK0',
+    id: 'l71UN6',
     avatar: 'fromAccount',
   },
   ORDER_PROCESSED: {
@@ -203,6 +214,21 @@ export const ActivityTimelineMessageI18n = defineMessages<string, TimelineMessag
     defaultMessage: '<Individual></Individual> converted to Organization',
     id: 'St4vQ3',
   },
+
+  FISCAL_HOST_NOTE_SET: {
+    defaultMessage: '<Individual></Individual> added a fiscal host note on <FromAccount></FromAccount>',
+    id: 'FiscalHostNote.Activity.Message',
+    content: 'fiscalHostNote',
+  },
+  FISCAL_HOST_NOTE_REMOVED: {
+    defaultMessage: '<Individual></Individual> removed a fiscal host note on <FromAccount></FromAccount>',
+    id: 'FiscalHostNote.Activity.Removed',
+  },
+  CONTRIBUTOR_INFO_REQUESTED: {
+    defaultMessage: 'Information requested from <FromAccount></FromAccount>',
+    id: 'ContributorInfoRequested.Activity.Message',
+    content: 'contributorInfoRequest',
+  },
 });
 
 export const ActivityDescriptionI18n = defineMessages({
@@ -219,6 +245,18 @@ export const ActivityDescriptionI18n = defineMessages({
   COLLECTIVE_EDITED: {
     defaultMessage: '<Account></Account> edited',
     id: 'A4+n4H',
+  },
+  FISCAL_HOST_NOTE_SET: {
+    defaultMessage: 'Fiscal host note added on <FromAccount></FromAccount>',
+    id: 'FiscalHostNote.Activity.Description',
+  },
+  FISCAL_HOST_NOTE_REMOVED: {
+    defaultMessage: 'Fiscal host note removed from <FromAccount></FromAccount>',
+    id: 'FiscalHostNote.Activity.RemovedDescription',
+  },
+  CONTRIBUTOR_INFO_REQUESTED: {
+    defaultMessage: 'Information requested from <FromAccount></FromAccount>',
+    id: 'ContributorInfoRequested.Activity.Message',
   },
   COLLECTIVE_CONVERTED_TO_ORGANIZATION: {
     defaultMessage: '<Account></Account> converted to Organization',
@@ -343,6 +381,10 @@ export const ActivityDescriptionI18n = defineMessages({
     id: 'e1Zd2a',
   },
   COLLECTIVE_EXPENSE_ERROR: {
+    defaultMessage: 'Expense <Expense>{expenseDescription}</Expense> payment failed',
+    id: 'M4DHuK',
+  },
+  COLLECTIVE_EXPENSE_PAYMENT_ERROR: {
     defaultMessage: 'Expense <Expense>{expenseDescription}</Expense> payment failed',
     id: 'M4DHuK',
   },
@@ -513,13 +555,18 @@ export const ActivityDescriptionI18n = defineMessages({
     id: 'wWPkPb',
   },
   ORDER_PENDING_CONTRIBUTION_NEW: {
-    defaultMessage: 'New <Order>expected funds</Order> from <FromAccount></FromAccount> to <Account></Account>',
-    id: 'kh8yZm',
+    defaultMessage:
+      'New <Order>incomplete contribution</Order> from <FromAccount></FromAccount> to <Account></Account>',
+    id: 'gxYl7H',
   },
   ORDER_PENDING_CONTRIBUTION_REMINDER: {
     defaultMessage:
-      'Sent reminder to <FromAccount></FromAccount> about <Order>expected funds</Order> to <Account></Account>',
-    id: '76qdIc',
+      'Sent reminder to <FromAccount></FromAccount> about <Order>incomplete contribution</Order> to <Account></Account>',
+    id: 'Qi4NNb',
+  },
+  ORDER_PENDING_CREATED: {
+    defaultMessage: 'New <Order>expected funds</Order> from <FromAccount></FromAccount> to <Account></Account>',
+    id: 'kh8yZm',
   },
   BACKYOURSTACK_DISPATCH_CONFIRMED: {
     defaultMessage: 'BackYourStack dispatch confirmed for <Account></Account>',
@@ -542,6 +589,10 @@ export const ActivityDescriptionI18n = defineMessages({
   PAYMENT_CREDITCARD_EXPIRING: {
     defaultMessage: 'Sent a reminder about expiring credit card to <Account></Account>',
     id: '++1FQ+',
+  },
+  PLATFORM_SUBSCRIPTION_UPDATED: {
+    defaultMessage: 'Platform subscription updated for <Account></Account>',
+    id: '/USn0U',
   },
   USER_PAYMENT_METHOD_CREATED: {
     defaultMessage: 'Created a new payment method for <Account></Account>',
@@ -635,6 +686,18 @@ export const ActivityDescriptionI18n = defineMessages({
 type ActivityTranslations = Partial<Record<keyof typeof ActivityTypes, MessageDescriptor>>;
 
 export const ActivityTypeI18n: ActivityTranslations = defineMessages({
+  FISCAL_HOST_NOTE_SET: {
+    id: 'FiscalHostNote.Activity.TypeSet',
+    defaultMessage: 'Fiscal host note added',
+  },
+  FISCAL_HOST_NOTE_REMOVED: {
+    id: 'FiscalHostNote.Activity.TypeRemoved',
+    defaultMessage: 'Fiscal host note removed',
+  },
+  CONTRIBUTOR_INFO_REQUESTED: {
+    id: 'ContributorInfoRequested.Activity.Type',
+    defaultMessage: 'Contributor information requested',
+  },
   ACTIVITY_ALL: {
     id: 'WebhookEvents.All',
     defaultMessage: 'All',
@@ -759,6 +822,10 @@ export const ActivityTypeI18n: ActivityTranslations = defineMessages({
     id: 'Expense.Activity.Error',
     defaultMessage: 'Expense error',
   },
+  COLLECTIVE_EXPENSE_PAYMENT_ERROR: {
+    id: 'Expense.Activity.PaymentError',
+    defaultMessage: 'Expense payment error',
+  },
   COLLECTIVE_EXPENSE_MARKED_AS_SPAM: {
     id: 'Expense.Activity.MarkedAsSpam',
     defaultMessage: 'Expense marked as spam',
@@ -872,8 +939,8 @@ export const ActivityTypeI18n: ActivityTranslations = defineMessages({
     id: 'oisSUu',
   },
   ORDER_PENDING_CONTRIBUTION_NEW: {
-    defaultMessage: 'New expected funds',
-    id: 'kzIWOG',
+    defaultMessage: 'New incomplete contribution',
+    id: '0QbvtQ',
   },
   ORDER_PROCESSED: {
     defaultMessage: 'Contribution processed',
@@ -886,6 +953,10 @@ export const ActivityTypeI18n: ActivityTranslations = defineMessages({
   ORDERS_SUSPICIOUS: {
     defaultMessage: 'Suspicious contribution',
     id: 'oocfGT',
+  },
+  PLATFORM_SUBSCRIPTION_UPDATED: {
+    defaultMessage: 'Platform subscription updated',
+    id: '8oLWFR',
   },
   ACTIVATED_COLLECTIVE_AS_HOST: {
     defaultMessage: 'Activated as host',

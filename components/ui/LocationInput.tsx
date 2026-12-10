@@ -1,7 +1,7 @@
 import React, { Fragment, useMemo, useRef } from 'react';
 import type { Fixture } from '@ubilabs/react-geosuggest';
 import Geosuggest from '@ubilabs/react-geosuggest';
-import { get, isNil, omitBy, pick } from 'lodash';
+import { get, isNil, omitBy, pick } from 'lodash-es';
 import { X } from 'lucide-react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
@@ -19,31 +19,60 @@ import { Label } from './Label';
 import { Location } from './Location';
 import { Textarea } from './Textarea';
 
-const removeCountryFromAddress = address => address.split(', ').slice(0, -1).join(', ');
+const removeCountryFromAddress = (address: string) => address.split(', ').slice(0, -1).join(', ');
 
 const messages = defineMessages({
   online: { id: 'Location.online', defaultMessage: 'Online' },
 });
 
-const LocationInput = ({ value, onChange, placeholder }) => {
+type LocationInputValue = {
+  name?: string | null;
+  address?: string | null;
+  country?: string | null;
+  lat?: number | null;
+  long?: number | null;
+  structured?: Record<string, string> | null;
+} | null;
+
+// What Geosuggest gives on selection, or the online address: only the former has `gmaps` and `location`
+type GeosuggestSelection = {
+  isOnline?: boolean;
+  address?: string;
+  label?: string;
+  gmaps?: {
+    address_components: Array<{ types: string[]; short_name: string }>;
+    adr_address: string;
+    formatted_address: string;
+  };
+  location?: { lat: number; lng: number };
+};
+
+type LocationInputProps = {
+  value: LocationInputValue | undefined;
+  onChange: (location: LocationInputValue) => void;
+  placeholder?: string;
+  className?: string;
+};
+
+const LocationInput = ({ value, onChange, placeholder }: LocationInputProps) => {
   const intl = useIntl();
-  const geoSuggestRef = useRef(undefined);
+  const geoSuggestRef = useRef<Geosuggest>(null);
   const isAutocompleteServiceAvailable = useMemo(
     () => typeof window !== 'undefined' && Boolean(get(window, 'google.maps.places.AutocompleteService')),
     [],
   );
 
-  const handleChange = value => {
+  const handleChange = (value: GeosuggestSelection | null | undefined) => {
     if (!value) {
       return onChange(null);
     } else if (value.isOnline) {
       return onChange({ name: 'Online', address: value.address });
     }
 
-    const country = value.gmaps['address_components'].find(c => c.types.includes('country'))?.['short_name'];
+    const country = value.gmaps!['address_components'].find(c => c.types.includes('country'))?.['short_name'];
     /* Use ADR microformat field `adr_address` because of more consistent formatting and since
        it also includes a single field for street address (with house number in the correct place depending on locality) */
-    const adrAddress = value.gmaps['adr_address'];
+    const adrAddress = value.gmaps!['adr_address'];
     const parser = new DOMParser();
     const adrAddressDoc = parser.parseFromString(adrAddress, 'text/html');
     const structured = {
@@ -56,12 +85,12 @@ const LocationInput = ({ value, onChange, placeholder }) => {
 
     const location = {
       // Remove country from address
-      address: removeCountryFromAddress(value.gmaps.formatted_address),
+      address: removeCountryFromAddress(value.gmaps!.formatted_address),
       // Keep only the first part for location name
       name: value.label && value.label.replace(/,.+/, ''),
       country,
-      lat: value.location.lat,
-      long: value.location.lng,
+      lat: value.location!.lat,
+      long: value.location!.lng,
       structured: omitBy(structured, isNil),
     };
 
@@ -131,7 +160,7 @@ const LocationInput = ({ value, onChange, placeholder }) => {
                 variant="outline"
                 size="icon"
                 onClick={() => {
-                  geoSuggestRef.current.clear();
+                  geoSuggestRef.current!.clear();
                   handleChange(null);
                 }}
               >
@@ -174,6 +203,19 @@ const DEFAULT_LOCATION = {
  * A component to input a location. It tries to use the structured address if available,
  * and fallbacks on the raw address if not.
  */
+type UserLocation = NonNullable<LocationInputValue>;
+
+type UserLocationInputProps = {
+  location: UserLocation | null | undefined;
+  labelFontSize?: string;
+  labelFontWeight?: string | number;
+  onChange: (location: UserLocation) => void;
+  errors?: { structured?: Record<string, string> };
+  required?: boolean;
+  onLoadSuccess?: () => void;
+  useStructuredForFallback?: boolean;
+};
+
 export const UserLocationInput = ({
   location,
   labelFontSize = undefined,
@@ -183,8 +225,19 @@ export const UserLocationInput = ({
   required = true,
   onLoadSuccess = undefined,
   useStructuredForFallback = false,
-}) => {
+}: UserLocationInputProps) => {
   const [useFallback, setUseFallback] = React.useState(false);
+  const locationRef = React.useRef(location);
+  locationRef.current = location;
+
+  const updateLocation = React.useCallback(
+    (patch: UserLocation | ((currentLocation: UserLocation) => UserLocation)) => {
+      const currentLocation = locationRef.current || DEFAULT_LOCATION;
+      onChange(typeof patch === 'function' ? patch(currentLocation) : patch);
+    },
+    [onChange],
+  );
+
   const forceLegacyFormat = Boolean(!location?.structured && location?.address);
   const hasCountry = Boolean(location?.country);
   return (
@@ -193,7 +246,9 @@ export const UserLocationInput = ({
         <Label className="leading-normal">Country</Label>
         <InputCountry
           value={location?.country}
-          onChange={country => onChange(pick({ ...(location || DEFAULT_LOCATION), country }, ['country']))}
+          onChange={country =>
+            updateLocation(currentLocation => pick({ ...currentLocation, country }, ['country', 'structured']))
+          }
         />
       </div>
       {hasCountry && !useFallback && !forceLegacyFormat ? (
@@ -208,7 +263,7 @@ export const UserLocationInput = ({
           prefix=""
           errors={errors?.structured}
           onCountryChange={structured =>
-            onChange(pick({ ...(location || DEFAULT_LOCATION), structured }, ['country', 'structured']))
+            updateLocation(currentLocation => pick({ ...currentLocation, structured }, ['country', 'structured']))
           }
         />
       ) : useFallback ? (
@@ -229,13 +284,10 @@ export const UserLocationInput = ({
             onChange={e => {
               const address = e.target.value;
               if (!useStructuredForFallback) {
-                onChange(pick({ ...(location || DEFAULT_LOCATION), address }, ['country', 'address']));
+                updateLocation(currentLocation => pick({ ...currentLocation, address }, ['country', 'address']));
               } else {
-                onChange(
-                  pick({ ...(location || DEFAULT_LOCATION), structured: { address1: address } }, [
-                    'country',
-                    'structured',
-                  ]),
+                updateLocation(currentLocation =>
+                  pick({ ...currentLocation, structured: { address1: address } }, ['country', 'structured']),
                 );
               }
             }}

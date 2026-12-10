@@ -1,6 +1,7 @@
 import React from 'react';
 import { getEmojiByCurrencyCode } from 'country-currency-emoji-flags';
-import { truncate } from 'lodash';
+import { truncate } from 'lodash-es';
+import type { IntlShape } from 'react-intl';
 import { useIntl } from 'react-intl';
 
 import { Currency } from '../lib/constants/currency';
@@ -8,7 +9,7 @@ import { getIntlDisplayNames } from '../lib/i18n';
 
 import { ComboSelect } from './ComboSelect';
 
-const generateCurrencyOptions = (intl, availableCurrencies) => {
+const generateCurrencyOptions = (intl: IntlShape, availableCurrencies: readonly string[]) => {
   const currencyDisplayNames = getIntlDisplayNames(intl.locale, 'currency');
   return availableCurrencies.map(currency => {
     const currencyName = currencyDisplayNames.of(currency);
@@ -41,7 +42,7 @@ const CurrencyPicker = React.memo(
     ...props
   }: {
     /** A list of currencies presented in the currency picker */
-    availableCurrencies: string[];
+    availableCurrencies?: readonly string[];
     onChange: (selectedCurrency: string) => void;
     value?: string;
     inputId?: string;

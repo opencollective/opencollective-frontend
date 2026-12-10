@@ -2,7 +2,7 @@
 import React from 'react';
 import { gql, useQuery } from '@apollo/client';
 import dayjs from 'dayjs';
-import { omit, pick, round } from 'lodash';
+import { omit, pick, round } from 'lodash-es';
 import { AtSign, Building, Contact, Globe, Lock, Mail } from 'lucide-react';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
@@ -11,6 +11,7 @@ import { ExpenseStatus, ExpenseType } from '../../../lib/graphql/types/v2/graphq
 import { RecurringExpenseIntervals } from '../../../lib/i18n/expense';
 import { i18nTaxType } from '../../../lib/i18n/taxes';
 import { getExpenseExchangeRateWarningOrError, getTaxAmount, isTaxRateValid } from '../../expenses/lib/utils';
+import { generateGrantTitle } from '../lib/expense-input';
 import type { AccountHoverCardFieldsFragment } from '@/lib/graphql/types/v2/graphql';
 
 import { I18nBold } from '@/components/I18nFormatters';
@@ -24,6 +25,7 @@ import { AvatarWithLink } from '../../AvatarWithLink';
 import DateTime from '../../DateTime';
 import ExpenseTypeTag from '../../expenses/ExpenseTypeTag';
 import FormattedMoneyAmount from '../../FormattedMoneyAmount';
+import HTMLContent, { isEmptyHTMLValue } from '../../HTMLContent';
 import LinkCollective from '../../LinkCollective';
 import MessageBox from '../../MessageBox';
 import { PayoutMethodLabel } from '../../PayoutMethodLabel';
@@ -33,8 +35,8 @@ import { Label } from '../../ui/Label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/Select';
 import UploadedFilePreview from '../../UploadedFilePreview';
 import { PayoutMethodDetailsContainer } from '../PayoutMethodDetails';
-import { Step } from '../SubmitExpenseFlowSteps';
-import { type ExpenseForm, generateGrantTitle, RecurrenceFrequencyOption, YesNoOption } from '../useExpenseForm';
+import { getExpenseStepHeading, Step } from '../SubmitExpenseFlowSteps';
+import { type ExpenseForm, RecurrenceFrequencyOption, YesNoOption } from '../useExpenseForm';
 
 import { FormSectionContainer } from './FormSectionContainer';
 
@@ -44,7 +46,7 @@ type SummarySectionProps = {
 };
 export function SummarySection(props: SummarySectionProps) {
   return (
-    <FormSectionContainer step={Step.SUMMARY} inViewChange={props.inViewChange}>
+    <FormSectionContainer id={Step.SUMMARY} {...getExpenseStepHeading(Step.SUMMARY)} inViewChange={props.inViewChange}>
       <SummarySectionContent form={props.form} />
     </FormSectionContainer>
   );
@@ -79,12 +81,17 @@ export function SummarySectionContent(props: { form: ExpenseForm }) {
             <PayoutMethodExchangeRateWarning
               expenseCurrency={props.form.options.expenseCurrency}
               payoutMethodCurrency={props.form.options.payoutMethod?.data?.currency}
-              totalInvoicedInExpenseCurrency={props.form.options.totalInvoicedInExpenseCurrency}
+              totalInvoicedInExpenseCurrency={
+                props.form.values.hasTax && props.form.values.tax && isTaxRateValid(props.form.values.tax.rate)
+                  ? props.form.options.totalInvoicedInExpenseCurrency +
+                    getTaxAmount(props.form.options.totalInvoicedInExpenseCurrency, props.form.values.tax)
+                  : props.form.options.totalInvoicedInExpenseCurrency
+              }
             />
           )}
       </div>
 
-      {props.form.values.additionalAttachments?.length > 0 && (
+      {(props.form.values.additionalAttachments?.length ?? 0) > 0 && (
         <div className="mt-4 rounded-md border border-gray-300 p-4 text-sm">
           <AdditionalAttachmentsSection additionalAttachments={props.form.values.additionalAttachments} />
         </div>
@@ -160,8 +167,8 @@ const SummaryHeader = React.memo(function SummaryHeader(props: {
             <FormattedMessage defaultMessage="Expense Type" id="wbd643" />
           </span>
         )}
-        {props.tags?.length > 0 &&
-          props.tags.map(tag => (
+        {(props.tags?.length ?? 0) > 0 &&
+          props.tags!.map(tag => (
             <span
               key={tag}
               className="rounded-xl rounded-ss-none rounded-es-none bg-slate-100 px-3 py-1 text-xs text-slate-800"
@@ -207,10 +214,8 @@ const SummaryHeader = React.memo(function SummaryHeader(props: {
 });
 
 const ExpenseItemsSection = React.memo(function ExpenseItemSection(
-  props: Required<
-    Pick<ExpenseForm['values'], 'hasTax' | 'tax' | 'expenseItems'> &
-      Pick<ExpenseForm['options'], 'expenseCurrency' | 'totalInvoicedInExpenseCurrency' | 'taxType'>
-  >,
+  props: Pick<ExpenseForm['values'], 'hasTax' | 'tax' | 'expenseItems'> &
+    Pick<ExpenseForm['options'], 'expenseCurrency' | 'totalInvoicedInExpenseCurrency' | 'taxType'>,
 ) {
   const intl = useIntl();
 
@@ -220,10 +225,10 @@ const ExpenseItemsSection = React.memo(function ExpenseItemSection(
         <FormattedMessage defaultMessage="Items" id="Fields.items" />
       </Label>
       <div role="list">
-        {props.expenseItems.map(ei => (
+        {props.expenseItems!.map((ei, i) => (
           <div
             role="listitem"
-            key={`${ei.description}-${ei.incurredAt}-${ei.amount?.valueInCents}`}
+            key={ei.key ?? i}
             className="mb-2 border-b border-dotted border-gray-300 pb-2 text-sm last:mb-0 last:border-b-0"
           >
             <div className="flex items-center justify-between gap-4">
@@ -238,20 +243,24 @@ const ExpenseItemsSection = React.memo(function ExpenseItemSection(
               )}
               <div className="grow">
                 <div>
-                  {ei.description || (
+                  {!isEmptyHTMLValue(ei.description) ? (
+                    <HTMLContent content={ei.description} fontSize="14px" fontWeight="500" />
+                  ) : (
                     <span className="text-muted-foreground">
                       <FormattedMessage defaultMessage="Item description" id="1TNkWq" />
                     </span>
                   )}
                 </div>
-                <div className="text-xs">{ei.incurredAt && <DateTime value={ei.incurredAt} dateStyle="medium" />}</div>
+                <div className="text-xs">
+                  {ei.incurredAt && <DateTime value={ei.incurredAt} dateStyle="medium" timeZone="UTC" />}
+                </div>
               </div>
               <div className="text-right">
                 <FormattedMoneyAmount
                   amount={
                     props.expenseCurrency !== ei.amount?.currency
                       ? ei.amount?.exchangeRate?.value
-                        ? Math.round(ei.amount?.valueInCents * ei.amount?.exchangeRate.value)
+                        ? Math.round(ei.amount!.valueInCents! * ei.amount!.exchangeRate.value)
                         : null
                       : ei.amount?.valueInCents
                   }
@@ -259,15 +268,15 @@ const ExpenseItemsSection = React.memo(function ExpenseItemSection(
                   showCurrencyCode
                   amountClassName="font-bold"
                 />
-                {props.expenseCurrency !== ei.amount.currency && (
+                {props.expenseCurrency !== ei.amount!.currency && (
                   <div className="mt-1 text-xs">
                     <AmountWithExchangeRateInfo
                       amount={ei.amount as React.ComponentProps<typeof AmountWithExchangeRateInfo>['amount']}
                       invertIconPosition
                       {...getExpenseExchangeRateWarningOrError(
                         intl,
-                        ei.amount.exchangeRate,
-                        ei.amount.referenceExchangeRate,
+                        ei.amount!.exchangeRate,
+                        ei.amount!.referenceExchangeRate,
                       )}
                     />
                   </div>
@@ -300,13 +309,13 @@ const AdditionalAttachmentsSection = React.memo(function AdditionalAttachmentsSe
         <FormattedMessage defaultMessage="Attachments" id="Expense.Attachments" />
       </Label>
       <div className="flex flex-wrap gap-4">
-        {props.additionalAttachments.map(at => (
+        {props.additionalAttachments!.map(at => (
           <div key={typeof at === 'string' ? at : at.id}>
             <UploadedFilePreview
               size={60}
               url={typeof at === 'string' ? at : at.url}
               border="none"
-              showFileName={typeof at === 'string' ? false : at?.name}
+              showFileName={typeof at === 'string' ? false : Boolean(at?.name)}
               fileName={typeof at === 'string' ? null : at?.name}
               fileSize={typeof at === 'string' ? null : at?.size}
             />
@@ -351,10 +360,8 @@ const InvoiceSection = React.memo(function InvoiceSection(props: {
 });
 
 const SummaryItemsTotal = React.memo(function SummaryItemsTotal(
-  props: Required<
-    Pick<ExpenseForm['values'], 'hasTax' | 'tax'> &
-      Pick<ExpenseForm['options'], 'expenseCurrency' | 'totalInvoicedInExpenseCurrency' | 'taxType'>
-  >,
+  props: Pick<ExpenseForm['values'], 'hasTax' | 'tax'> &
+    Pick<ExpenseForm['options'], 'expenseCurrency' | 'totalInvoicedInExpenseCurrency' | 'taxType'>,
 ) {
   const intl = useIntl();
   return (
@@ -401,7 +408,7 @@ const SummaryItemsTotal = React.memo(function SummaryItemsTotal(
           <FormattedMoneyAmount
             amount={
               props.hasTax && props.tax && isTaxRateValid(props.tax.rate)
-                ? getTaxAmount(props.totalInvoicedInExpenseCurrency, props.tax) + props.totalInvoicedInExpenseCurrency
+                ? getTaxAmount(props.totalInvoicedInExpenseCurrency, props.tax) + props.totalInvoicedInExpenseCurrency!
                 : props.totalInvoicedInExpenseCurrency
             }
             precision={2}
@@ -442,8 +449,8 @@ const WhoIsPayingSummarySection = React.memo(function WhoIsPayingSummarySection(
             </div>
             <div className="mt-2">
               <FormattedMoneyAmount
-                amount={props.account.stats.balance.valueInCents}
-                currency={props.account.stats.balance.currency}
+                amount={props.account.stats!.balance.valueInCents}
+                currency={props.account.stats!.balance.currency}
               />
             </div>
           </div>
@@ -452,17 +459,17 @@ const WhoIsPayingSummarySection = React.memo(function WhoIsPayingSummarySection(
               {props.account?.admins?.nodes &&
                 props.account.admins.nodes.slice(0, 3).map(admin => (
                   <AccountHoverCard
-                    key={admin.id}
-                    account={admin.account}
+                    key={admin!.id}
+                    account={admin!.account}
                     trigger={
                       <span>
-                        <Avatar collective={admin.account} radius={24} />
+                        <Avatar collective={admin!.account} radius={24} />
                       </span>
                     }
                   />
                 ))}
-              {props.account?.admins?.totalCount > 3 && (
-                <div className="pl-2 text-slate-600">+{props.account?.admins.totalCount - 3}</div>
+              {(props.account?.admins?.totalCount ?? 0) > 3 && (
+                <div className="pl-2 text-slate-600">+{(props.account?.admins?.totalCount ?? 0) - 3}</div>
               )}
             </div>
           </div>
@@ -513,9 +520,9 @@ const WhoIsGettingPaidSummarySection = React.memo(function WhoIsGettingPaidSumma
             <div className="mt-2 flex items-center gap-2">
               <Mail size={14} /> {props.invitee.email || <Skeleton className="h-3.5 w-full" />}
             </div>
-            {'name' in props.invitee && props.invitee.name && (
+            {'organization' in props.invitee && props.invitee.organization?.name && (
               <div className="mt-2 flex items-center gap-2">
-                <Building size={14} /> {props.invitee.name}
+                <Building size={14} /> {props.invitee.organization.name}
               </div>
             )}
             {'organization' in props.invitee && props.invitee.organization.slug && (
@@ -586,14 +593,22 @@ const PayoutMethodSummarySection = React.memo(function PayoutMethodSummarySectio
   );
 });
 
-function RecurrenceOptionBox(props: { form: ExpenseForm }) {
+/**
+ * Recurrence settings are bound directly to the form values: there is no intermediate "draft" state
+ * to save, so whatever is displayed here is what gets submitted.
+ */
+export function RecurrenceOptionBox(props: { form: ExpenseForm }) {
   const intl = useIntl();
-  const [isEditingRecurrence, setIsEdittingRecurrence] = React.useState(false);
-  const [recurrenceFrequencyEdit, setRecurrenceFrequencyEdit] = React.useState(props.form.values.recurrenceFrequency);
-  const [recurrenceEndAtEdit, setRecurrenceEndAtEdit] = React.useState(props.form.values.recurrenceEndAt);
+  const [hasOpenedEditor, setHasOpenedEditor] = React.useState(false);
 
-  const recurrenceFrequency = isEditingRecurrence ? recurrenceFrequencyEdit : props.form.values.recurrenceFrequency;
-  const recurrenceEndAt = isEditingRecurrence ? recurrenceEndAtEdit : props.form.values.recurrenceEndAt;
+  const recurrenceFrequency = props.form.values.recurrenceFrequency;
+  const recurrenceEndAt = props.form.values.recurrenceEndAt;
+  const isRecurring = Boolean(recurrenceFrequency && recurrenceFrequency !== RecurrenceFrequencyOption.NONE);
+  // The end date error is only surfaced once the field is touched or the form has been submitted
+  const recurrenceEndAtError =
+    (props.form.touched.recurrenceEndAt || props.form.submitCount > 0) && props.form.errors.recurrenceEndAt;
+  // Always reveal the fields when there is an error to display, as it is only rendered next to them
+  const isEditingRecurrence = hasOpenedEditor || Boolean(recurrenceEndAtError);
 
   return (
     <div className="mt-4">
@@ -601,17 +616,16 @@ function RecurrenceOptionBox(props: { form: ExpenseForm }) {
         <div className="mb-4 font-bold">
           <FormattedMessage defaultMessage="Expense Recurrence" id="JnFWfB" />
         </div>
-        {!recurrenceFrequency ||
-          (recurrenceFrequency === 'none' && (
-            <div>
-              <FormattedMessage
-                defaultMessage="This expense will be submitted as a one-time expense. To make this a recurring expense, please specify the frequency."
-                id="4j+TF1"
-              />
-            </div>
-          ))}
+        {!isRecurring && (
+          <div>
+            <FormattedMessage
+              defaultMessage="This expense will be submitted as a one-time expense. To make this a recurring expense, please specify the frequency."
+              id="4j+TF1"
+            />
+          </div>
+        )}
 
-        {recurrenceFrequency && recurrenceFrequency !== 'none' && (
+        {isRecurring && (
           <div>
             <span>
               <FormattedMessage
@@ -639,7 +653,7 @@ function RecurrenceOptionBox(props: { form: ExpenseForm }) {
         {!isEditingRecurrence && (
           <Button
             disabled={props.form.initialLoading || props.form.isSubmitting}
-            onClick={() => setIsEdittingRecurrence(true)}
+            onClick={() => setHasOpenedEditor(true)}
             className="mt-2 p-0 text-sm"
             size="xs"
             variant="link"
@@ -657,7 +671,9 @@ function RecurrenceOptionBox(props: { form: ExpenseForm }) {
             <Select
               value={recurrenceFrequency}
               disabled={props.form.initialLoading || props.form.isSubmitting}
-              onValueChange={newValue => setRecurrenceFrequencyEdit(newValue as RecurrenceFrequencyOption)}
+              onValueChange={newValue =>
+                props.form.setFieldValue('recurrenceFrequency', newValue as RecurrenceFrequencyOption)
+              }
             >
               <SelectTrigger data-cy="expense-frequency">
                 <div className="flex items-center gap-2 overflow-hidden">
@@ -686,7 +702,7 @@ function RecurrenceOptionBox(props: { form: ExpenseForm }) {
               </SelectContent>
             </Select>
 
-            {recurrenceFrequency && recurrenceFrequency !== 'none' && (
+            {isRecurring && (
               <React.Fragment>
                 <Label htmlFor="expenseRecurrenceEndAt" className="mt-4 mb-2 block">
                   <FormattedMessage defaultMessage="End Date" id="EndDate" />
@@ -695,36 +711,21 @@ function RecurrenceOptionBox(props: { form: ExpenseForm }) {
                   id="expenseRecurrenceEndAt"
                   disabled={props.form.initialLoading || props.form.isSubmitting}
                   type="date"
-                  value={recurrenceEndAt}
-                  onChange={e => setRecurrenceEndAtEdit(e.target.value)}
+                  value={recurrenceEndAt ?? ''}
+                  onChange={e => {
+                    props.form.setFieldValue('recurrenceEndAt', e.target.value);
+                    props.form.setFieldTouched('recurrenceEndAt', true, false);
+                  }}
+                  aria-invalid={Boolean(recurrenceEndAtError)}
+                  aria-describedby={recurrenceEndAtError ? 'expenseRecurrenceEndAt-error' : undefined}
                 />
+                {recurrenceEndAtError && (
+                  <p id="expenseRecurrenceEndAt-error" className="mt-1 text-sm text-red-600">
+                    {recurrenceEndAtError}
+                  </p>
+                )}
               </React.Fragment>
             )}
-
-            <div className="mt-4 flex gap-2">
-              <Button
-                disabled={props.form.initialLoading || props.form.isSubmitting}
-                onClick={() => {
-                  props.form.setFieldValue('recurrenceEndAt', recurrenceEndAtEdit);
-                  props.form.setFieldValue('recurrenceFrequency', recurrenceFrequencyEdit);
-                  setIsEdittingRecurrence(false);
-                }}
-                variant="outline"
-              >
-                <FormattedMessage defaultMessage="Save changes" id="X0ha1a" />
-              </Button>
-              <Button
-                disabled={props.form.initialLoading || props.form.isSubmitting}
-                onClick={() => {
-                  setRecurrenceEndAtEdit(props.form.values.recurrenceEndAt);
-                  setRecurrenceFrequencyEdit(props.form.values.recurrenceFrequency);
-                  setIsEdittingRecurrence(false);
-                }}
-                variant="outline"
-              >
-                <FormattedMessage defaultMessage="Cancel" id="actions.cancel" />
-              </Button>
-            </div>
           </div>
         )}
       </MessageBox>

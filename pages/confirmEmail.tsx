@@ -2,12 +2,13 @@ import React from 'react';
 import type { MutationFunction } from '@apollo/client';
 import { graphql } from '@apollo/client/react/hoc';
 import { Email } from '@styled-icons/material/Email';
-import { get } from 'lodash';
+import { get } from 'lodash-es';
 import { ArrowLeft } from 'lucide-react';
+import type { NextPageContext } from 'next';
 import { FormattedMessage } from 'react-intl';
 
 import { gql } from '../lib/graphql/helpers';
-import type { Mutation, MutationConfirmEmailArgs } from '../lib/graphql/types/v2/graphql';
+import type { ConfirmEmailMutation, ConfirmEmailMutationVariables } from '../lib/graphql/types/v2/graphql';
 import type { UserContextProps } from '../lib/hooks/useLoggedInUser';
 
 import Container from '../components/Container';
@@ -18,18 +19,26 @@ import Page from '../components/Page';
 import { Button } from '../components/ui/Button';
 import { withUser } from '../components/UserProvider';
 
+type ConfirmEmailError = { message?: string; extensions?: { code?: unknown } };
+
+type ConfirmEmailFn = MutationFunction<ConfirmEmailMutation, ConfirmEmailMutationVariables>;
+
 class ConfirmEmailPage extends React.Component<{
   token: string;
   loadingLoggedInUser: boolean;
-  confirmEmail: MutationFunction<{ confirmEmail: Mutation['confirmEmail'] }, MutationConfirmEmailArgs>;
+  confirmEmail: ConfirmEmailFn;
   refetchLoggedInUser: UserContextProps['refetchLoggedInUser'];
   login: UserContextProps['login'];
 }> {
-  static getInitialProps({ query }) {
+  static getInitialProps({ query }: NextPageContext) {
     return { token: query.token };
   }
 
-  state = { status: 'submitting', error: null, validationTriggered: false };
+  state: { status: string; error: ConfirmEmailError | null; validationTriggered: boolean } = {
+    status: 'submitting',
+    error: null,
+    validationTriggered: false,
+  };
 
   componentDidMount() {
     if (!this.props.loadingLoggedInUser) {
@@ -51,8 +60,9 @@ class ConfirmEmailPage extends React.Component<{
     try {
       this.setState({ validationTriggered: true });
       const result = await this.props.confirmEmail({ variables: { token: this.props.token } });
-      if (result.data.confirmEmail.sessionToken) {
-        await this.props.login(result.data.confirmEmail.sessionToken);
+      // The mutation rejects on errors, so it resolves with data
+      if (result.data!.confirmEmail.sessionToken) {
+        await this.props.login(result.data!.confirmEmail.sessionToken);
       } else {
         await this.props.refetchLoggedInUser();
       }
@@ -60,11 +70,12 @@ class ConfirmEmailPage extends React.Component<{
       this.setState({ status: 'success' });
     } catch (e) {
       const error = get(e, 'graphQLErrors.0') || e;
-      this.setState({ status: 'error', error: error });
+      // The first GraphQL error of the `ApolloError`, or the thrown error itself
+      this.setState({ status: 'error', error: error as ConfirmEmailError });
     }
   }
 
-  getIconColor(status) {
+  getIconColor(status: string) {
     if (status === 'submitting') {
       return '#3385FF';
     } else if (status === 'error') {
@@ -110,13 +121,14 @@ class ConfirmEmailPage extends React.Component<{
           )}
           {status === 'error' && (
             <MessageBox fontSize="16px" type="error" withIcon>
-              {error.extensions?.code === 'INVALID_TOKEN' ? (
+              {/* `error` is set together with the `error` status */}
+              {error!.extensions?.code === 'INVALID_TOKEN' ? (
                 <FormattedMessage
                   id="confirmEmail.error.InvalidToken"
                   defaultMessage="The confirmation link is invalid or has expired"
                 />
               ) : (
-                error.message
+                error!.message
               )}
             </MessageBox>
           )}
@@ -138,7 +150,12 @@ const confirmUserEmailMutation = gql`
   }
 `;
 
-const addConfirmUserEmailMutation = graphql(confirmUserEmailMutation, {
+const addConfirmUserEmailMutation = graphql<
+  Record<string, unknown>,
+  ConfirmEmailMutation,
+  ConfirmEmailMutationVariables,
+  { confirmEmail: ConfirmEmailFn }
+>(confirmUserEmailMutation, {
   name: 'confirmEmail',
 });
 

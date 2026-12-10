@@ -33,16 +33,14 @@ import {
   SidebarRail,
   useSidebar,
 } from '../ui/Sidebar';
-import { useWorkspace } from '../WorkspaceProvider';
 
 import AccountSwitcher from './AccountSwitcher';
 import { DashboardContext } from './DashboardContext';
+import type { GroupMenuItem } from './menu-items';
 import { getMenuItems } from './menu-items';
 
 export function DashboardSidebar({ isLoading }: { isLoading: boolean }) {
-  const { workspace } = useWorkspace();
   const { account, selectedSection, subpath } = React.useContext(DashboardContext);
-  const activeSlug = workspace?.slug;
   const { LoggedInUser } = useLoggedInUser();
   const intl = useIntl();
   const { setOpenMobile, isMobile } = useSidebar();
@@ -51,7 +49,7 @@ export function DashboardSidebar({ isLoading }: { isLoading: boolean }) {
   const isSectionActive = (section: string) => {
     const sectionAndSubpath = subpath?.length > 0 ? `${selectedSection}/${subpath[0]}` : selectedSection;
 
-    return section && (sectionAndSubpath === section || selectedSection === section);
+    return Boolean(section && (sectionAndSubpath === section || selectedSection === section));
   };
 
   const closeMobileMenu = React.useCallback(() => {
@@ -63,7 +61,7 @@ export function DashboardSidebar({ isLoading }: { isLoading: boolean }) {
   return (
     <Sidebar variant="sidebar" collapsible="icon">
       <SidebarHeader>
-        <AccountSwitcher activeSlug={activeSlug} />
+        <AccountSwitcher />
       </SidebarHeader>
 
       <SidebarContent className="justify-between">
@@ -114,16 +112,16 @@ export function DashboardSidebar({ isLoading }: { isLoading: boolean }) {
         </div>
         <SidebarGroup>
           <SidebarGroupContent>
-            {account?.type !== 'ROOT' && (
+            {account && account.type !== 'ROOT' && account.hasPublicProfile && (
               <SidebarMenuItem>
                 <SidebarMenuButton
                   asChild
-                  tooltip={intl.formatMessage({ id: 'PublicProfile', defaultMessage: 'Public profile' })}
+                  tooltip={intl.formatMessage({ id: 'Info.PublicProfile', defaultMessage: 'Public profile' })}
                 >
                   <SidebarLink
                     href={getCollectivePageRoute(account)}
                     Icon={Globe2}
-                    label={intl.formatMessage({ id: 'PublicProfile', defaultMessage: 'Public profile' })}
+                    label={intl.formatMessage({ id: 'Info.PublicProfile', defaultMessage: 'Public profile' })}
                     data-cy="public-profile-link"
                     external
                     onClick={closeMobileMenu}
@@ -191,7 +189,15 @@ const SidebarLink = React.forwardRef<
   );
 });
 
-function DashboardSidebarMenuGroup({ item, isSectionActive, onNavigate }) {
+function DashboardSidebarMenuGroup({
+  item,
+  isSectionActive,
+  onNavigate,
+}: {
+  item: GroupMenuItem;
+  isSectionActive: (section: string) => boolean;
+  onNavigate: () => void;
+}) {
   const { account } = React.useContext(DashboardContext);
   const { isMobile, state } = useSidebar();
   const [dropdownOpen, setDropdownOpen] = React.useState(false);

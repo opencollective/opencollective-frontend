@@ -6,10 +6,15 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { integer } from '../../../../lib/filters/schemas';
-import type { TransactionsImport } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  Host,
+  OffPlatformConnectionsQuery,
+  OffPlatformConnectionsQueryVariables,
+  TransactionsImport,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { usePlaidConnectDialog } from '../../../../lib/hooks/usePlaidConnectDialog';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
-import { TransactionImportListFieldsFragment } from './lib/graphql';
+import { transactionImportListFieldsFragment } from './lib/graphql';
 import { FEATURES, requiresUpgrade } from '@/lib/allowed-features';
 import { getOffPlatformTransactionsRoute } from '@/lib/url-helpers';
 
@@ -20,7 +25,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { DataTable } from '../../../table/DataTable';
-import { Badge } from '../../../ui/Badge';
 import { Button } from '../../../ui/Button';
 import { useToast } from '../../../ui/useToast';
 import { DashboardContext } from '../../DashboardContext';
@@ -29,6 +33,7 @@ import { Pagination } from '../../filters/Pagination';
 
 import { NewOffPlatformTransactionsConnection } from './NewOffPlatformTransactionsConnection';
 import { TransactionImportLastSyncAtBadge } from './TransactionImportLastSyncAtBadge';
+import { TransactionImportStatusBadge } from './TransactionImportStatusBadge';
 import TransactionsImportSettingsModal from './TransactionsImportSettingsModal';
 
 const NB_IMPORTS_DISPLAYED = 20;
@@ -38,7 +43,7 @@ const schema = z.object({
   offset: integer.default(0),
 });
 
-const offPlatformConnectionsQuery = gql`
+export const offPlatformConnectionsQuery = gql`
   query OffPlatformConnections($accountSlug: String!, $limit: Int, $offset: Int) {
     host(slug: $accountSlug) {
       id
@@ -57,26 +62,52 @@ const offPlatformConnectionsQuery = gql`
       }
     }
   }
-  ${TransactionImportListFieldsFragment}
+  ${transactionImportListFieldsFragment}
 `;
 
-export const OffPlatformConnections = ({ accountSlug }) => {
+export const OffPlatformConnections = ({
+  accountSlug,
+}: {
+  accountSlug: string;
+  account?: unknown;
+  subpath?: string[];
+  isDashboard?: boolean;
+}) => {
   const intl = useIntl();
   const { toast } = useToast();
   const router = useRouter();
   const { account } = React.useContext(DashboardContext);
   const isUpgradeRequired = requiresUpgrade(account, FEATURES.OFF_PLATFORM_TRANSACTIONS);
   const queryFilter = useQueryFilter({ schema, filters: {} });
-  const [importsWithSyncRequest, setImportsWithSyncRequest] = React.useState(new Set());
-  const [selectedImport, setSelectedImport] = React.useState(null);
+  const [importsWithSyncRequest, setImportsWithSyncRequest] = React.useState<Set<string>>(() => new Set());
+  const [selectedImportId, setSelectedImportId] = React.useState<string | null>(null);
   const [showNewConnectionDialog, setShowNewConnectionDialog] = React.useState(false);
-  const { data, loading, refetch, error } = useQuery(offPlatformConnectionsQuery, {
+  const { data, loading, refetch, error, startPolling, stopPolling } = useQuery<
+    OffPlatformConnectionsQuery,
+    OffPlatformConnectionsQueryVariables
+  >(offPlatformConnectionsQuery, {
     variables: { accountSlug, ...queryFilter.variables },
-    pollInterval: importsWithSyncRequest.size ? 5_000 : 0,
     skip: isUpgradeRequired,
   });
+
+  // Derive from query data so the modal reflects updates (e.g. `lastSyncAt`) while polling
+  const selectedImport = React.useMemo(
+    () =>
+      selectedImportId ? data?.host?.transactionsImports?.nodes?.find(node => node!.id === selectedImportId) : null,
+    [data, selectedImportId],
+  );
+
+  // Poll while a sync was requested or is still running server-side, so `lastSyncAt`/`isSyncing` stay up to date
+  const hasSyncingImports = Boolean(data?.host?.transactionsImports?.nodes?.some(node => node!.isSyncing));
+  const shouldPoll = importsWithSyncRequest.size > 0 || hasSyncingImports;
+  React.useEffect(() => {
+    if (shouldPoll) {
+      startPolling(5_000);
+      return () => stopPolling();
+    }
+  }, [shouldPoll, startPolling, stopPolling]);
   const onPlaidConnectSuccess = React.useCallback(
-    async ({ transactionsImport }) => {
+    async ({ transactionsImport }: { transactionsImport: Pick<TransactionsImport, 'id'> }) => {
       refetch();
       toast({
         variant: 'success',
@@ -92,7 +123,7 @@ export const OffPlatformConnections = ({ accountSlug }) => {
     [intl, toast, accountSlug, refetch, router],
   );
   const onPlaidUpdateSuccess = React.useCallback(
-    ({ transactionsImport }) => {
+    ({ transactionsImport }: { transactionsImport: Pick<TransactionsImport, 'source'> }) => {
       toast({
         variant: 'success',
         title: intl.formatMessage(
@@ -104,12 +135,13 @@ export const OffPlatformConnections = ({ accountSlug }) => {
     [intl, toast],
   );
   const onPlaidDialogOpen = React.useCallback(() => {
-    setSelectedImport(null);
+    setSelectedImportId(null);
     setShowNewConnectionDialog(false);
   }, []);
 
   const plaidConnectDialog = usePlaidConnectDialog({
-    host: data?.host,
+    // The hook is typed with the full schema type, the query selects what it reads
+    host: data?.host as Host,
     onConnectSuccess: onPlaidConnectSuccess,
     onUpdateSuccess: onPlaidUpdateSuccess,
     onOpen: onPlaidDialogOpen,
@@ -163,9 +195,10 @@ export const OffPlatformConnections = ({ accountSlug }) => {
         <MessageBoxGraphqlError error={error} />
       ) : (
         <div>
-          <DataTable<TransactionsImport, unknown>
+          <DataTable<TransactionsImport>
             loading={loading}
-            data={data?.host?.transactionsImports?.nodes}
+            // The table and the badges are typed with the full schema type, the query selects what they read
+            data={data?.host?.transactionsImports?.nodes as TransactionsImport[]}
             columns={[
               {
                 header: intl.formatMessage({ defaultMessage: 'Source', id: 'AddFundsModal.source' }),
@@ -186,19 +219,7 @@ export const OffPlatformConnections = ({ accountSlug }) => {
               {
                 header: intl.formatMessage({ defaultMessage: 'Status', id: 'transactions.import.status' }),
                 accessorKey: 'status',
-                cell: ({ row }) => {
-                  const transactionsImport = row.original;
-                  const isArchived = !transactionsImport.connectedAccount;
-                  return (
-                    <Badge type={isArchived ? 'neutral' : 'info'}>
-                      {!isArchived ? (
-                        <FormattedMessage defaultMessage="Active" id="Subscriptions.Active" />
-                      ) : (
-                        <FormattedMessage defaultMessage="Archived" id="0HT+Ib" />
-                      )}
-                    </Badge>
-                  );
-                },
+                cell: ({ row }) => <TransactionImportStatusBadge transactionsImport={row.original} />,
               },
               {
                 header: intl.formatMessage({
@@ -214,13 +235,13 @@ export const OffPlatformConnections = ({ accountSlug }) => {
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent className="min-w-[180px]" align="end">
-                        <DropdownMenuItem onClick={() => setSelectedImport(row.original)}>
+                        <DropdownMenuItem onClick={() => setSelectedImportId(row.original.id)}>
                           <Settings size={16} />
                           <FormattedMessage defaultMessage="Settings" id="Settings" />
                         </DropdownMenuItem>
                         <DropdownMenuItem asChild>
                           <Link
-                            href={`/dashboard/${accountSlug}/off-platform-transactions?importIds=${row.original.id}`}
+                            href={`/dashboard/${accountSlug}/off-platform-transactions?importIds=${row.original.publicId}`}
                           >
                             <ArrowRightLeftIcon size={16} />
                             <FormattedMessage defaultMessage="View transactions" id="DfQJQ6" />
@@ -233,14 +254,15 @@ export const OffPlatformConnections = ({ accountSlug }) => {
               },
             ]}
           />
-          <Pagination queryFilter={queryFilter} total={data?.host?.transactionsImports?.totalCount} />
+          <Pagination queryFilter={queryFilter} total={data?.host?.transactionsImports?.totalCount as number} />
         </div>
       )}
       {selectedImport && (
         <TransactionsImportSettingsModal
-          hostId={data.host.id}
-          transactionsImport={selectedImport}
-          onOpenChange={() => setSelectedImport(null)}
+          hostId={data!.host!.id} // The selected import comes from this data
+          // The modal is typed with the full schema type, the query selects what it reads
+          transactionsImport={selectedImport as TransactionsImport}
+          onOpenChange={() => setSelectedImportId(null)}
           plaidStatus={plaidConnectDialog.status}
           showPlaidDialog={plaidConnectDialog.show}
           isOpen={true}
@@ -258,14 +280,14 @@ export const OffPlatformConnections = ({ accountSlug }) => {
             });
           }}
           onDelete={() => {
-            setSelectedImport(null);
+            setSelectedImportId(null);
             toast({
               variant: 'success',
               title: intl.formatMessage({ defaultMessage: 'Connection deleted', id: 'BOy+bE' }),
             });
           }}
           onArchived={() => {
-            setSelectedImport(null);
+            setSelectedImportId(null);
             toast({
               variant: 'success',
               title: intl.formatMessage({ defaultMessage: 'Connection archived', id: 'jZM4f3' }),

@@ -1,21 +1,24 @@
 import React from 'react';
 import { gql, useQuery } from '@apollo/client';
-import { isNil } from 'lodash';
+import { isNil } from 'lodash-es';
 import { AlertTriangle, ArrowLeft, ArrowRight, InfoIcon, Undo } from 'lucide-react';
 // eslint-disable-next-line no-restricted-imports -- components/Link does not currently accept a ref, which is required when used 'asChild' of HoverCardTrigger
 import Link from 'next/link';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { GetActions } from '../../../../lib/actions/types';
+import type {
+  TransactionDetailsQuery,
+  TransactionDetailsQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { usePrevious } from '../../../../lib/hooks/usePrevious';
 import { i18nTransactionKind, i18nTransactionType } from '../../../../lib/i18n/transaction';
 import { getDashboardRoute } from '../../../../lib/url-helpers';
-import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
-import { PREVIEW_FEATURE_KEYS } from '@/lib/preview-features';
 
 import LinkCollective from '@/components/LinkCollective';
 
-import { accountHoverCardFields } from '../../../AccountHoverCard';
+import { accountHoverCardFieldsFragment } from '../../../AccountHoverCard';
+import { useHasBalanceCategoriesPreview } from '../../../accounting/BalanceAccountingCategoryPicker';
 import { getCategoryLabel } from '../../../AccountingCategorySelect';
 import Avatar from '../../../Avatar';
 import ExpenseBudgetItem from '../../../budget/ExpenseBudgetItem';
@@ -36,10 +39,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/Tooltip';
 import { ALL_SECTIONS } from '../../constants';
 import { DashboardContext } from '../../DashboardContext';
 
-import type { TransactionDetailsQueryNode } from './types';
+import type { TransactionDetailsQueryNode, TransactionsTableQueryNode } from './types';
 
 const transactionQuery = gql`
-  query TransactionDetails($transaction: TransactionReferenceInput!) {
+  query TransactionDetails(
+    $transaction: TransactionReferenceInput!
+    $hostSlug: String
+    $includeFiscalHostNote: Boolean! = false
+  ) {
     transaction(transaction: $transaction) {
       id
       legacyId
@@ -84,6 +91,18 @@ const transactionQuery = gql`
       isDisputed
       isOrderRejected
       merchantId
+      balanceAccountingCategory {
+        id
+        code
+        name
+        friendlyName
+      }
+      host {
+        id
+        slug
+        legacyId
+        type
+      }
       account {
         id
         name
@@ -106,7 +125,25 @@ const transactionQuery = gql`
             slug
           }
         }
+        fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          type
+          note
+          updatedAt
+          updatedBy {
+            id
+            name
+            slug
+          }
+        }
         ...AccountHoverCardFields
+        mainProfile {
+          id
+          name
+          slug
+          imageUrl
+          type
+          ...AccountHoverCardFields
+        }
       }
       fromAccount {
         id
@@ -129,8 +166,27 @@ const transactionQuery = gql`
         name
         slug
         imageUrl
+        isIncognito
         type
+        fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          type
+          note
+          updatedAt
+          updatedBy {
+            id
+            name
+            slug
+          }
+        }
         ...AccountHoverCardFields
+        mainProfile {
+          id
+          name
+          slug
+          imageUrl
+          type
+          ...AccountHoverCardFields
+        }
       }
 
       permissions {
@@ -216,15 +272,32 @@ const transactionQuery = gql`
         group
         createdAt
       }
+      paymentProcessorUrl
     }
   }
-  ${accountHoverCardFields}
+  ${accountHoverCardFieldsFragment}
 `;
 
-export function TransactionDrawer({ open, onOpenChange, onCloseAutoFocus, transactionId, getActions }) {
+type TransactionDrawerProps = TransactionDetailsProps &
+  Pick<React.ComponentProps<typeof Sheet>, 'open' | 'onOpenChange'> & {
+    onCloseAutoFocus?: (e: never) => void;
+  };
+
+export function TransactionDrawer({
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
+  transactionId,
+  getActions,
+}: TransactionDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent data-cy="transactions-drawer" className="max-w-xl" onCloseAutoFocus={onCloseAutoFocus}>
+      <SheetContent
+        data-cy="transactions-drawer"
+        className="max-w-xl"
+        // `useDrawer` types the event as a React one, but only calls `preventDefault` on it
+        onCloseAutoFocus={onCloseAutoFocus as React.ComponentProps<typeof SheetContent>['onCloseAutoFocus']}
+      >
         <TransactionDetails transactionId={transactionId} getActions={getActions} />
       </SheetContent>
     </Sheet>
@@ -232,18 +305,17 @@ export function TransactionDrawer({ open, onOpenChange, onCloseAutoFocus, transa
 }
 
 interface TransactionDetailsProps {
-  transactionId: number;
-  getActions: GetActions<TransactionDetailsQueryNode>;
+  transactionId?: string | number;
+  /** Also receives the actions of the table, which read fields that both queries select */
+  getActions: GetActions<TransactionDetailsQueryNode | TransactionsTableQueryNode>;
 }
 
-const getExpenseUrl = (dashboardAccount, expense, LoggedInUser) => {
+const getExpenseUrl = (
+  dashboardAccount: React.ContextType<typeof DashboardContext>['account'],
+  expense: NonNullable<NonNullable<TransactionDetailsQueryNode>['expense']>,
+) => {
   if (dashboardAccount?.isHost && expense.host?.id === dashboardAccount.id) {
-    return getDashboardRoute(
-      expense.host,
-      LoggedInUser.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS)
-        ? `${ALL_SECTIONS.HOST_PAYMENT_REQUESTS}/${expense.legacyId}`
-        : `${ALL_SECTIONS.HOST_EXPENSES}?openExpenseId=${expense.legacyId}`,
-    );
+    return getDashboardRoute(expense.host, `${ALL_SECTIONS.HOST_PAYMENT_REQUESTS}/${expense.legacyId}`);
   } else if (dashboardAccount?.id === expense.account.id) {
     return getDashboardRoute(expense.account, `expenses?openExpenseId=${expense.legacyId}`);
   }
@@ -252,22 +324,29 @@ const getExpenseUrl = (dashboardAccount, expense, LoggedInUser) => {
 
 function TransactionDetails({ transactionId, getActions }: TransactionDetailsProps) {
   const intl = useIntl();
-  const { LoggedInUser } = useLoggedInUser();
   const prevTransactionId = usePrevious(transactionId);
   const id = transactionId || prevTransactionId;
-  const { data, refetch, loading, error } = useQuery(transactionQuery, {
-    variables: { transaction: { legacyId: Number(id) } },
-  });
   const { account } = React.useContext(DashboardContext);
+  const { data, refetch, loading, error } = useQuery<TransactionDetailsQuery, TransactionDetailsQueryVariables>(
+    transactionQuery,
+    {
+      variables: {
+        transaction: { legacyId: Number(id) },
+        hostSlug: account?.slug,
+        includeFiscalHostNote: Boolean(account?.slug),
+      },
+    },
+  );
   const { transaction } = data || { transaction: null };
-  const dropdownTriggerRef = React.useRef(undefined);
+  const dropdownTriggerRef = React.useRef<HTMLButtonElement>(undefined!);
   const actions = getActions(transaction, dropdownTriggerRef, refetch);
   const accountingCategory = transaction?.expense?.accountingCategory || transaction?.order?.accountingCategory;
+  const hasBalanceCategoriesPreview = useHasBalanceCategoriesPreview();
 
   let expenseUrl;
 
   if (transaction?.expense) {
-    expenseUrl = getExpenseUrl(account, transaction.expense, LoggedInUser);
+    expenseUrl = getExpenseUrl(account, transaction.expense);
   }
   return (
     <React.Fragment>
@@ -368,12 +447,12 @@ function TransactionDetails({ transactionId, getActions }: TransactionDetailsPro
                     value={
                       <LinkCollective
                         className="font-medium hover:text-primary"
-                        collective={transaction?.account}
+                        collective={transaction?.account?.mainProfile ?? transaction?.account}
                         withHoverCard
                       >
                         <div className="flex items-center gap-1">
-                          <Avatar radius={20} collective={transaction?.account} />
-                          {transaction?.account.name}
+                          <Avatar radius={24} collective={transaction?.account} />
+                          {(transaction?.account?.mainProfile ?? transaction?.account)?.name}
                         </div>
                       </LinkCollective>
                     }
@@ -391,7 +470,7 @@ function TransactionDetails({ transactionId, getActions }: TransactionDetailsPro
                     value={
                       <LinkCollective
                         className="font-medium hover:text-primary"
-                        collective={transaction?.oppositeAccount}
+                        collective={transaction?.oppositeAccount?.mainProfile ?? transaction?.oppositeAccount}
                         withHoverCard
                       >
                         <div className="flex items-center gap-1">
@@ -400,8 +479,8 @@ function TransactionDetails({ transactionId, getActions }: TransactionDetailsPro
                           ) : (
                             <ArrowRight className="inline-block shrink-0" size={16} />
                           )}
-                          <Avatar radius={20} collective={transaction?.oppositeAccount} />
-                          {transaction?.oppositeAccount?.name}
+                          <Avatar radius={24} collective={transaction?.oppositeAccount} />
+                          {(transaction?.oppositeAccount?.mainProfile ?? transaction?.oppositeAccount)?.name}
                         </div>
                       </LinkCollective>
                     }
@@ -558,6 +637,20 @@ function TransactionDetails({ transactionId, getActions }: TransactionDetailsPro
                       )
                     }
                   />
+                  {hasBalanceCategoriesPreview && (
+                    <DataListItem
+                      label={<FormattedMessage defaultMessage="Balance / clearing account" id="7XkFoL" />}
+                      value={
+                        transaction.balanceAccountingCategory ? (
+                          getCategoryLabel(intl, transaction.balanceAccountingCategory, true)
+                        ) : (
+                          <span className="text-muted-foreground">
+                            <FormattedMessage defaultMessage="Not set" id="p5LNtB" />
+                          </span>
+                        )
+                      }
+                    />
+                  )}
                   <DataListItem
                     label={<FormattedMessage defaultMessage="Group ID" id="nBKj/i" />}
                     value={
@@ -618,12 +711,19 @@ function TransactionDetails({ transactionId, getActions }: TransactionDetailsPro
                       value={
                         <HoverCard>
                           <HoverCardTrigger asChild>
-                            <Link href={expenseUrl} className="underline hover:text-primary">
+                            <Link href={expenseUrl!} className="underline hover:text-primary">
                               {transaction?.expense.description}
                             </Link>
                           </HoverCardTrigger>
                           <HoverCardContent className="w-[420px] overflow-hidden p-0">
-                            <ExpenseBudgetItem isInverted expense={transaction?.expense} showAmountSign />
+                            <ExpenseBudgetItem
+                              isInverted
+                              // Typed as the full schema type, the transaction query selects what it renders
+                              expense={
+                                transaction?.expense as React.ComponentProps<typeof ExpenseBudgetItem>['expense']
+                              }
+                              showAmountSign
+                            />
                           </HoverCardContent>
                         </HoverCard>
                       }

@@ -16,7 +16,7 @@ export function DashboardTopbar() {
   const router = useRouter();
   const { LoggedInUser } = useLoggedInUser();
 
-  const isRouteActive = route => {
+  const isRouteActive = (route: string) => {
     const regex = new RegExp(`^${route}(/?.*)?$`);
     return regex.test(router.asPath);
   };
@@ -39,14 +39,15 @@ export function DashboardTopbar() {
             <ChangelogTrigger />
           </div>
           <ProfileMenu
+            showThemeSwitcher
             logoutParameters={{ skipQueryRefetch: onDashboardRoute, redirect: onDashboardRoute ? '/' : undefined }}
           />
         </div>
       </header>
       {useSearchCommandMenu ? (
-        <SearchCommand open={showSearchModal} setOpen={open => setShowSearchModal(open)} />
+        <SearchCommand open={showSearchModal} setOpen={(open: boolean) => setShowSearchModal(open)} />
       ) : (
-        <SearchModal open={showSearchModal} setOpen={open => setShowSearchModal(open)} />
+        <SearchModal open={showSearchModal} setOpen={(open: boolean) => setShowSearchModal(open)} />
       )}
     </React.Fragment>
   );

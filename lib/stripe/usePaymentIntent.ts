@@ -9,11 +9,12 @@ import type {
   ExpenseReferenceInput,
   GuestInfoInput,
 } from '../graphql/types/v2/graphql';
-import { loadScriptAsync } from '../utils';
 
-const createPaymentIntentMutation = gql`
-  mutation CreatePaymentIntent($paymentIntent: PaymentIntentInput!, $guestInfo: GuestInfoInput) {
-    paymentIntent: createPaymentIntent(paymentIntent: $paymentIntent, guestInfo: $guestInfo) {
+import { loadStripeJs } from './index';
+
+const createStripePaymentIntentMutation = gql`
+  mutation CreateStripePaymentIntent($stripePaymentIntent: StripePaymentIntentInput!, $guestInfo: GuestInfoInput) {
+    stripePaymentIntent: createStripePaymentIntent(stripePaymentIntent: $stripePaymentIntent, guestInfo: $guestInfo) {
       id
       paymentIntentClientSecret
       stripeAccount
@@ -24,7 +25,7 @@ const createPaymentIntentMutation = gql`
 
 const createExpenseStripePaymentIntentMutation = gql`
   mutation CreateExpenseStripePaymentIntent($expense: ExpenseReferenceInput!) {
-    paymentIntent: createExpenseStripePaymentIntent(expense: $expense) {
+    stripePaymentIntent: createExpenseStripePaymentIntent(expense: $expense) {
       id
       paymentIntentClientSecret
       stripeAccount
@@ -55,7 +56,7 @@ export default function usePaymentIntent({
   skip,
   frequency,
   expense,
-}: UsePaymentIntentOptions): [StripePaymentIntent, Stripe, boolean, Error] {
+}: UsePaymentIntentOptions): [StripePaymentIntent | null, Stripe | null, boolean, Error | null] {
   const apolloClient = useApolloClient();
   const [error, setError] = React.useState<Error | null>(null);
   const [loading, setLoading] = React.useState<boolean>(false);
@@ -66,21 +67,18 @@ export default function usePaymentIntent({
 
   React.useEffect(() => {
     async function load() {
-      if (typeof window.Stripe === 'undefined') {
-        await loadScriptAsync('https://js.stripe.com/v3/');
-      }
-
       const abortController = (abort.current = new AbortController());
       try {
+        await loadStripeJs();
         const createPaymentIntentResp = await apolloClient.mutate({
-          mutation: expense ? createExpenseStripePaymentIntentMutation : createPaymentIntentMutation,
+          mutation: expense ? createExpenseStripePaymentIntentMutation : createStripePaymentIntentMutation,
           context: { fetchOptions: { signal: abort.current.signal } },
           variables: expense
             ? {
                 expense,
               }
             : {
-                paymentIntent: {
+                stripePaymentIntent: {
                   amount,
                   fromAccount,
                   toAccount,
@@ -91,16 +89,21 @@ export default function usePaymentIntent({
           errorPolicy: 'all',
         });
 
-        if (!abortController.signal.aborted && createPaymentIntentResp.errors?.length > 0) {
+        // `undefined > 0` is false
+        if (!abortController.signal.aborted && (createPaymentIntentResp.errors?.length as number) > 0) {
           setError(new ApolloError({ graphQLErrors: createPaymentIntentResp.errors }));
           setLoading(false);
           return;
         }
 
         const { paymentIntentClientSecret, stripeAccountPublishableSecret, stripeAccount } =
-          createPaymentIntentResp.data?.paymentIntent ?? {};
+          createPaymentIntentResp.data?.stripePaymentIntent ?? {};
 
-        const stripe = window.Stripe(stripeAccountPublishableSecret, stripeAccount ? { stripeAccount } : {});
+        // `loadStripeJs` has resolved, so `window.Stripe` is defined
+        const stripe: Stripe & { stripeAccount?: string; stripeAccountPublishableSecret?: string } = window.Stripe!(
+          stripeAccountPublishableSecret,
+          stripeAccount ? { stripeAccount } : {},
+        );
         stripe['stripeAccount'] = stripeAccount;
         stripe['stripeAccountPublishableSecret'] = stripeAccountPublishableSecret;
 
@@ -116,8 +119,9 @@ export default function usePaymentIntent({
         }
         setStripe(stripe);
       } catch (e) {
-        if (e.networkError?.name !== 'AbortError') {
-          setError(e);
+        const error = e as Error & { networkError?: Error };
+        if (!abortController.signal.aborted && error.networkError?.name !== 'AbortError') {
+          setError(error);
         }
       } finally {
         if (!abortController.signal.aborted) {

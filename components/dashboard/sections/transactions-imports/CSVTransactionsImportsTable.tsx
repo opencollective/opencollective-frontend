@@ -6,11 +6,15 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { integer } from '../../../../lib/filters/schemas';
-import type { TransactionsImport } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  LedgerCsvImportsQuery,
+  LedgerCsvImportsQueryVariables,
+  TransactionsImport,
+} from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import { i18nTransactionsImportType } from '../../../../lib/i18n/transactions-import';
 import { capitalize } from '../../../../lib/utils';
-import { TransactionImportListFieldsFragment } from './lib/graphql';
+import { transactionImportListFieldsFragment } from './lib/graphql';
 import { FEATURES, requiresUpgrade } from '@/lib/allowed-features';
 import { getCSVTransactionsImportRoute } from '@/lib/url-helpers';
 
@@ -27,6 +31,8 @@ import { Pagination } from '../../filters/Pagination';
 
 import { ImportProgressBadge } from './ImportProgressBadge';
 import { NewCSVTransactionsImportDialog } from './NewCSVTransactionsImportDialog';
+
+type ImportNode = NonNullable<NonNullable<LedgerCsvImportsQuery['host']>['transactionsImports']['nodes']>[number];
 
 const NB_IMPORTS_DISPLAYED = 20;
 
@@ -50,20 +56,23 @@ const ledgerCSVImportsQuery = gql`
       }
     }
   }
-  ${TransactionImportListFieldsFragment}
+  ${transactionImportListFieldsFragment}
 `;
 
-export const CSVTransactionsImportsTable = ({ accountSlug }) => {
+export const CSVTransactionsImportsTable = ({ accountSlug }: { accountSlug: string }) => {
   const intl = useIntl();
   const { account } = React.useContext(DashboardContext);
   const isUpgradeRequired = requiresUpgrade(account, FEATURES.OFF_PLATFORM_TRANSACTIONS);
   const [hasNewImportDialog, setHasNewImportDialog] = React.useState(false);
   const router = useRouter();
-  const queryFilter = useQueryFilter({ schema, filters: {} });
-  const { data, loading, refetch, error } = useQuery(ledgerCSVImportsQuery, {
-    variables: { accountSlug, ...queryFilter.variables },
-    skip: isUpgradeRequired,
-  });
+  const queryFilter = useQueryFilter<typeof schema, LedgerCsvImportsQueryVariables>({ schema, filters: {} });
+  const { data, loading, refetch, error } = useQuery<LedgerCsvImportsQuery, LedgerCsvImportsQueryVariables>(
+    ledgerCSVImportsQuery,
+    {
+      variables: { accountSlug, ...queryFilter.variables },
+      skip: isUpgradeRequired,
+    },
+  );
 
   return (
     <div>
@@ -91,11 +100,13 @@ export const CSVTransactionsImportsTable = ({ accountSlug }) => {
         <MessageBoxGraphqlError error={error} />
       ) : (
         <div>
-          <DataTable<TransactionsImport, unknown>
+          <DataTable<ImportNode>
             loading={loading}
             data={data?.host?.transactionsImports?.nodes}
             emptyMessage={() => <FormattedMessage defaultMessage="No CSV imported yet" id="5Tw/Vx" />}
-            onClickRow={({ id }) => router.push(getCSVTransactionsImportRoute(accountSlug, id))}
+            onClickRow={({ original: { publicId } }) => {
+              router.push(getCSVTransactionsImportRoute(accountSlug, publicId));
+            }}
             columns={[
               {
                 header: intl.formatMessage({ defaultMessage: 'Source', id: 'AddFundsModal.source' }),

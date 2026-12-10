@@ -7,7 +7,7 @@ import { Button } from './ui/Button';
 import { Sheet, SheetContent } from './ui/Sheet';
 import StyledRoundButton from './StyledRoundButton';
 
-const DrawerActionsContext = createContext(null);
+const DrawerActionsContext = createContext<HTMLDivElement | null>(null);
 
 export const useDrawerActionsContainer = () => useContext(DrawerActionsContext);
 
@@ -29,7 +29,7 @@ export function Drawer({
   'data-cy'?: string;
   className?: string;
 }) {
-  const [drawerActionsContainer, setDrawerActionsContainer] = useState(null);
+  const [drawerActionsContainer, setDrawerActionsContainer] = useState<HTMLDivElement | null>(null);
 
   const drawerRef = useRef<HTMLDivElement>(null);
 

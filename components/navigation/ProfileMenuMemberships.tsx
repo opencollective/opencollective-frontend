@@ -1,6 +1,7 @@
 import React from 'react';
-import { groupBy, isEmpty, uniqBy } from 'lodash';
+import { groupBy, isEmpty, uniqBy } from 'lodash-es';
 import { LayoutDashboard, Plus } from 'lucide-react';
+import type { MessageDescriptor } from 'react-intl';
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 
@@ -27,7 +28,7 @@ const AccountList = styled.div`
   h3 {
     font-size: 12px;
     font-weight: 600;
-    color: #656d76;
+    color: var(--color-gray-500);
     letter-spacing: 0;
     line-height: 20px;
     margin: 0;
@@ -41,17 +42,17 @@ const MenuLink = styled(Link)`
   grid-gap: 8px;
   cursor: pointer;
   &:hover {
-    background: #f8fafc;
+    background: var(--color-slate-50);
   }
   positon: relative;
   padding: 8px;
   border-radius: 8px;
-  color: #0f172a;
+  color: var(--color-slate-900);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   svg {
-    color: #4b5563;
+    color: var(--color-gray-600);
   }
 `;
 
@@ -70,17 +71,29 @@ const CollectiveListItem = styled.div`
 `;
 
 interface MembershipLineProps {
-  user?: LoggedInUser;
+  user: LoggedInUser;
   closeDrawer?(...args: unknown[]): unknown;
-  membership?: {
+  membership: {
     collective: GraphQLV1Collective;
   };
 }
 
 const MembershipLine = ({ user, membership, closeDrawer }: MembershipLineProps) => {
+  const canSeeDashboard = user.canSeeDashboard(membership.collective);
+
+  // Not supposed to happen since already filtered in `filterMemberships`
+  if (!canSeeDashboard && membership.collective.isPrivate) {
+    return null;
+  }
+
   return (
     <CollectiveListItem className="group h-9">
-      <MenuLink href={`/${membership.collective.slug}`} onClick={closeDrawer}>
+      <MenuLink
+        href={
+          membership.collective.isPrivate ? getDashboardRoute(membership.collective) : `/${membership.collective.slug}`
+        }
+        onClick={closeDrawer}
+      >
         <Avatar collective={membership.collective} radius={16} />
         <P
           fontSize="inherit"
@@ -94,7 +107,7 @@ const MembershipLine = ({ user, membership, closeDrawer }: MembershipLineProps) 
         </P>
       </MenuLink>
 
-      {Boolean(user?.canSeeAdminPanel(membership.collective)) && (
+      {canSeeDashboard && (
         <div className="absolute top-1 right-1 bottom-1">
           <Tooltip>
             <TooltipTrigger>
@@ -116,7 +129,7 @@ const MembershipLine = ({ user, membership, closeDrawer }: MembershipLineProps) 
   );
 };
 
-const sortMemberships = (memberships: LoggedInUser['memberOf']) => {
+const sortMemberships = (memberships: LoggedInUser['memberOf'] | undefined) => {
   if (!memberships?.length) {
     return [];
   } else {
@@ -137,6 +150,8 @@ const filterMemberships = (memberships: LoggedInUser['memberOf']) => {
       return false;
     } else if (['EVENT', 'PROJECT'].includes(m.collective.type)) {
       return false;
+    } else if (!['ADMIN', 'ACCOUNTANT'].includes(m.role) && m.collective.isPrivate) {
+      return false;
     } else {
       return Boolean(m.collective);
     }
@@ -146,7 +161,7 @@ const filterMemberships = (memberships: LoggedInUser['memberOf']) => {
 };
 
 interface MembershipsListProps {
-  user?: LoggedInUser;
+  user: LoggedInUser;
   memberships?: LoggedInUser['memberOf'];
   closeDrawer?(...args: unknown[]): unknown;
 }
@@ -172,7 +187,13 @@ const MembershipsList = ({ user, memberships, closeDrawer }: MembershipsListProp
  *  - href: link to the page to open when the button is clicked
  *  - text: i18n alt string for the button (accessibility)
  */
-const MENU_SECTIONS = {
+type MenuSection = {
+  title: MessageDescriptor;
+  emptyMessage?: MessageDescriptor;
+  plusButton?: { text: MessageDescriptor; href: string };
+};
+
+const MENU_SECTIONS: Record<string, MenuSection> = {
   [CollectiveType.COLLECTIVE]: {
     title: defineMessage({ id: 'collective', defaultMessage: 'My Collectives' }),
     emptyMessage: defineMessage({
@@ -207,7 +228,15 @@ const MENU_SECTIONS = {
   },
 };
 
-const MenuSectionHeader = ({ section, hidePlusIcon, closeDrawer }) => {
+const MenuSectionHeader = ({
+  section,
+  hidePlusIcon,
+  closeDrawer,
+}: {
+  section: string;
+  hidePlusIcon: boolean;
+  closeDrawer: () => void;
+}) => {
   const intl = useIntl();
   const { title, plusButton } = MENU_SECTIONS[section];
   return (
@@ -218,8 +247,8 @@ const MenuSectionHeader = ({ section, hidePlusIcon, closeDrawer }) => {
         <Tooltip>
           <TooltipTrigger>
             <Link
-              href={plusButton.href}
-              aria-label={intl.formatMessage(plusButton.text)}
+              href={plusButton!.href}
+              aria-label={intl.formatMessage(plusButton!.text)}
               onClick={closeDrawer}
               tabIndex={-1}
               className="mr-1.5 flex h-6 w-6 items-center justify-center rounded-full border"
@@ -227,7 +256,7 @@ const MenuSectionHeader = ({ section, hidePlusIcon, closeDrawer }) => {
               <Plus size={12} color="#76777A" />
             </Link>
           </TooltipTrigger>
-          <TooltipContent side="left">{intl.formatMessage(plusButton.text)}</TooltipContent>
+          <TooltipContent side="left">{intl.formatMessage(plusButton!.text)}</TooltipContent>
         </Tooltip>
       )}
     </Flex>
@@ -245,7 +274,7 @@ const ProfileMenuMemberships = ({ user, closeDrawer }: ProfileMenuMembershipsPro
   const archivedMemberships = filterArchivedMemberships(user.memberOf);
   const groupedMemberships = groupBy(memberships, m => m.collective.type);
   groupedMemberships.ARCHIVED = archivedMemberships;
-  const shouldDisplaySection = section => {
+  const shouldDisplaySection = (section: string) => {
     return MENU_SECTIONS[section].emptyMessage || !isEmpty(groupedMemberships[section]);
   };
 
@@ -266,9 +295,9 @@ const ProfileMenuMemberships = ({ user, closeDrawer }: ProfileMenuMembershipsPro
                 )}
                 {sectionIsEmpty ? (
                   <div className="m-2">
-                    <p className="text-xs text-muted-foreground">{intl.formatMessage(sectionData.emptyMessage)}</p>
+                    <p className="text-xs text-muted-foreground">{intl.formatMessage(sectionData.emptyMessage!)}</p>
                     {Boolean(sectionData.plusButton) && (
-                      <Link href={sectionData.plusButton.href} onClick={closeDrawer}>
+                      <Link href={sectionData.plusButton!.href} onClick={closeDrawer}>
                         <StyledButton mt="12px" mb="16px" borderRadius="8px" width="100%" fontSize="12px">
                           <Flex alignItems="center" justifyContent="center">
                             <Container
@@ -283,7 +312,7 @@ const ProfileMenuMemberships = ({ user, closeDrawer }: ProfileMenuMembershipsPro
                             >
                               <Plus size={12} />
                             </Container>
-                            <span>{intl.formatMessage(sectionData.plusButton.text)}</span>
+                            <span>{intl.formatMessage(sectionData.plusButton!.text)}</span>
                           </Flex>
                         </StyledButton>
                       </Link>

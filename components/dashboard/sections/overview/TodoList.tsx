@@ -7,8 +7,13 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { hasAccountMoneyManagement } from '../../../../lib/collective';
 import { getDashboardRoute } from '../../../../lib/url-helpers';
 import { gql } from '@/lib/graphql/helpers';
+import type {
+  HostTodoQuery,
+  HostTodoQueryVariables,
+  MoneyManagingOrgTodoQuery,
+  MoneyManagingOrgTodoQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
-import { PREVIEW_FEATURE_KEYS } from '@/lib/preview-features';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -78,10 +83,12 @@ export const HostTodoList = () => {
   const { LoggedInUser } = useLoggedInUser();
   const intl = useIntl();
 
-  const { data, loading } = useQuery(hostTodoQuery, {
+  const { data, loading } = useQuery<HostTodoQuery, HostTodoQueryVariables>(hostTodoQuery, {
     variables: {
       hostSlug: account.slug,
     },
+    // Revalidate on mount so todo counts reflect recent actions (e.g. paid expenses)
+    fetchPolicy: 'cache-and-network',
   });
 
   const filteredTodoList = React.useMemo(
@@ -90,19 +97,14 @@ export const HostTodoList = () => {
         {
           id: 'expenses',
           title: intl.formatMessage({ defaultMessage: 'Expenses', id: 'Expenses' }),
-          href: getDashboardRoute(
-            account,
-            LoggedInUser.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS)
-              ? ALL_SECTIONS.PAY_DISBURSEMENTS
-              : ALL_SECTIONS.HOST_EXPENSES,
-          ),
+          href: getDashboardRoute(account, ALL_SECTIONS.PAY_DISBURSEMENTS),
           icon: Receipt,
           iconBgColor: 'bg-green-50',
           iconColor: 'text-green-700',
           subItems: [
             {
               id: 'unreplied',
-              show: data?.unrepliedExpenses.totalCount > 0,
+              show: (data?.unrepliedExpenses.totalCount ?? 0) > 0,
               Icon: MailOpen,
               label: intl.formatMessage(
                 { defaultMessage: '{count} unreplied', id: 'TodoList.Unreplied' },
@@ -113,7 +115,7 @@ export const HostTodoList = () => {
             },
             {
               id: 'to-pay',
-              show: data?.toPayExpenses.totalCount > 0,
+              show: (data?.toPayExpenses.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 { defaultMessage: '{count} to pay', id: 'TodoList.Expenses.ToPay' },
                 { count: data?.toPayExpenses.totalCount },
@@ -122,7 +124,7 @@ export const HostTodoList = () => {
             },
             {
               id: 'missing-receipts',
-              show: data?.missingReceiptExpenses.totalCount > 0,
+              show: (data?.missingReceiptExpenses.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 {
                   defaultMessage: '{count, plural, one {# missing receipt} other {# missing receipts}}',
@@ -130,18 +132,13 @@ export const HostTodoList = () => {
                 },
                 { count: data?.missingReceiptExpenses.totalCount },
               ),
-              href: getDashboardRoute(
-                account,
-                LoggedInUser.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS)
-                  ? ALL_SECTIONS.PAID_DISBURSEMENTS
-                  : ALL_SECTIONS.HOST_EXPENSES,
-              ),
-              queryParams: `?chargeHasReceipts=false${LoggedInUser.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS) ? '' : '&status=ALL'}`,
+              href: getDashboardRoute(account, ALL_SECTIONS.PAID_DISBURSEMENTS),
+              queryParams: `?chargeHasReceipts=false`,
             },
 
             {
               id: 'on-hold',
-              show: data?.onHoldExpenses.totalCount > 0,
+              show: (data?.onHoldExpenses.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 { defaultMessage: '{count} on hold', id: 'TodoList.Expenses.OnHold' },
                 { count: data?.onHoldExpenses.totalCount },
@@ -150,7 +147,7 @@ export const HostTodoList = () => {
             },
             {
               id: 'incomplete',
-              show: data?.incompleteExpenses.totalCount > 0,
+              show: (data?.incompleteExpenses.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 { defaultMessage: '{count} incomplete', id: 'TodoList.Expenses.Incomplete' },
                 { count: data?.incompleteExpenses.totalCount },
@@ -159,7 +156,7 @@ export const HostTodoList = () => {
             },
             {
               id: 'error',
-              show: data?.errorExpenses.totalCount > 0,
+              show: (data?.errorExpenses.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 { defaultMessage: '{count, plural, one {# error} other {# errors}}', id: 'TodoList.Expenses.Errored' },
                 { count: data?.errorExpenses.totalCount },
@@ -178,19 +175,19 @@ export const HostTodoList = () => {
           subItems: [
             {
               id: 'disputed',
-              show: data?.host.disputedOrders.totalCount > 0,
+              show: (data?.host!.disputedOrders.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 { defaultMessage: '{count} disputed', id: 'TodoList.Contributions.Disputed' },
-                { count: data?.host.disputedOrders.totalCount },
+                { count: data?.host!.disputedOrders.totalCount },
               ),
               queryParams: '?status=DISPUTED',
             },
             {
               id: 'in-review',
-              show: data?.host.inReviewOrders.totalCount > 0,
+              show: (data?.host!.inReviewOrders.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 { defaultMessage: '{count} in review', id: 'TodoList.Contributions.InReview' },
-                { count: data?.host.inReviewOrders.totalCount },
+                { count: data?.host!.inReviewOrders.totalCount },
               ),
               queryParams: '?status=IN_REVIEW',
             },
@@ -206,20 +203,20 @@ export const HostTodoList = () => {
           subItems: [
             {
               id: 'unreplied',
-              show: data?.host.unrepliedApplications.totalCount > 0,
+              show: (data?.host!.unrepliedApplications.totalCount ?? 0) > 0,
               Icon: MailOpen,
               label: intl.formatMessage(
                 { defaultMessage: '{count} unreplied', id: 'TodoList.Unreplied' },
-                { count: data?.host.unrepliedApplications.totalCount },
+                { count: data?.host!.unrepliedApplications.totalCount },
               ),
               queryParams: '?lastCommentBy=COLLECTIVE_ADMIN',
             },
             {
               id: 'pending',
-              show: data?.host.pendingApplications.totalCount > 0,
+              show: (data?.host!.pendingApplications.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 { defaultMessage: '{count} pending', id: 'TodoList.Pending' },
-                { count: data?.host.pendingApplications.totalCount },
+                { count: data?.host!.pendingApplications.totalCount },
               ),
               queryParams: '?status=PENDING&lastCommentBy=ALL',
             },
@@ -236,7 +233,7 @@ export const HostTodoList = () => {
   );
 
   return (
-    <Card className="overflow-hidden pb-0">
+    <Card className="overflow-hidden pb-0 shadow-none">
       <CardHeader>
         <CardTitle className="text-xl">
           <FormattedMessage defaultMessage="To do" id="vwqEeH" />
@@ -244,7 +241,7 @@ export const HostTodoList = () => {
       </CardHeader>
 
       <div className="divide-y border-t">
-        {loading ? (
+        {loading && !data ? (
           <div className="px-6 py-4">
             <Skeleton className="h-6 w-36" />
           </div>
@@ -317,14 +314,15 @@ type AccountTodoItem = {
 // For Hosted Collectives and Orgs with money management (but without hosting)
 export const AccountTodoList = () => {
   const { account } = React.useContext(DashboardContext);
-  const { LoggedInUser } = useLoggedInUser();
 
   const isOrgWithMoneyManagment = account?.type === 'ORGANIZATION' && hasAccountMoneyManagement(account);
 
   // Additional query for orgs with money management
-  const { data } = useQuery(moneyManagingOrgTodoQuery, {
+  const { data } = useQuery<MoneyManagingOrgTodoQuery, MoneyManagingOrgTodoQueryVariables>(moneyManagingOrgTodoQuery, {
     variables: { slug: account?.slug },
     skip: !isOrgWithMoneyManagment,
+    // Revalidate on mount so todo counts reflect recent actions (e.g. paid expenses)
+    fetchPolicy: 'cache-and-network',
   });
 
   const pendingExpenseCount = account?.pendingExpenses?.totalCount || 0;
@@ -338,12 +336,7 @@ export const AccountTodoList = () => {
   // Expenses to pay, for orgs with money management
   const toPayExpenseCount = data?.toPayExpenses?.totalCount || 0;
 
-  const expensesHref = getDashboardRoute(
-    account,
-    LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_DISBURSEMENTS)
-      ? ALL_SECTIONS.PAYMENT_REQUESTS
-      : ALL_SECTIONS.EXPENSES,
-  );
+  const expensesHref = getDashboardRoute(account, ALL_SECTIONS.PAYMENT_REQUESTS);
 
   const createLink = (href: string) => (chunks: React.ReactNode) => (
     <Link className="font-medium text-primary hover:underline" href={href}>

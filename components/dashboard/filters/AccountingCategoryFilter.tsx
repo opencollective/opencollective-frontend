@@ -6,9 +6,13 @@ import { z } from 'zod';
 import type { FilterComponentProps, FilterConfig } from '../../../lib/filters/filter-types';
 import { isMulti } from '../../../lib/filters/schemas';
 import { gql } from '../../../lib/graphql/helpers';
-import type { AccountingCategoryKind } from '@/lib/graphql/types/v2/graphql';
+import type {
+  AccountingCategoriesQuery,
+  AccountingCategoriesQueryVariables,
+  AccountingCategoryKind,
+} from '@/lib/graphql/types/v2/graphql';
 
-import { AccountingCategorySelectFieldsFragment, getCategoryLabel } from '../../AccountingCategorySelect';
+import { accountingCategorySelectFieldsFragment, getCategoryLabel } from '../../AccountingCategorySelect';
 
 import ComboSelectFilter from './ComboSelectFilter';
 
@@ -23,7 +27,7 @@ const accountingCategoriesQuery = gql`
       }
     }
   }
-  ${AccountingCategorySelectFieldsFragment}
+  ${accountingCategorySelectFieldsFragment}
 `;
 
 const schema = isMulti(z.string()).optional();
@@ -38,7 +42,8 @@ export const accountingCategoryFilter: FilterConfig<z.infer<typeof schema>> = {
     hide: ({ meta }) => !meta?.hostSlug,
     valueRenderer({ value, intl }) {
       if (value === UNCATEGORIZED_VALUE) {
-        return intl.formatMessage({ defaultMessage: 'Uncategorized', id: 'iO050q' });
+        // Value renderers always receive `intl`
+        return intl!.formatMessage({ defaultMessage: 'Uncategorized', id: 'iO050q' });
       }
 
       return value;
@@ -47,25 +52,34 @@ export const accountingCategoryFilter: FilterConfig<z.infer<typeof schema>> = {
 };
 
 function AccountingCategoryFilter({
-  meta: { hostSlug, includeUncategorized, accountingCategoryKinds },
+  meta,
   intl,
   ...props
 }: FilterComponentProps<
   z.infer<typeof schema>,
   { hostSlug?: string; includeUncategorized?: boolean; accountingCategoryKinds?: readonly AccountingCategoryKind[] }
 >) {
-  const { data, loading } = useQuery(accountingCategoriesQuery, {
-    variables: { hostSlug, kind: accountingCategoryKinds },
+  // The filter is hidden without `meta.hostSlug`
+  const { hostSlug, includeUncategorized, accountingCategoryKinds } = meta!;
+  const { data, loading } = useQuery<AccountingCategoriesQuery, AccountingCategoriesQueryVariables>(
+    accountingCategoriesQuery,
+    {
+      // The variable type is mutable, Apollo only reads it
+      variables: { hostSlug, kind: accountingCategoryKinds as AccountingCategoryKind[] | undefined },
 
-    skip: !hostSlug,
-  });
+      skip: !hostSlug,
+    },
+  );
 
   const options = React.useMemo(() => {
-    const categories = data?.host.accountingCategories.nodes.map(category => ({
-      label: getCategoryLabel(intl, category, true),
-      value: category.code,
-      keywords: [category.name, category.friendlyName].filter(Boolean),
-    }));
+    // An unknown host is a query error, which leaves `data` undefined
+    const categories = data?.host!.accountingCategories.nodes.map(
+      (category): NonNullable<React.ComponentProps<typeof ComboSelectFilter>['options']>[number] => ({
+        label: getCategoryLabel(intl, category, true),
+        value: category.code,
+        keywords: [category.name, category.friendlyName].filter(Boolean),
+      }),
+    );
 
     if (includeUncategorized) {
       categories?.unshift({

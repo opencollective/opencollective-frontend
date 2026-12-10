@@ -1,241 +1,136 @@
 import React from 'react';
 import { ErrorBoundary } from '@sentry/nextjs';
-import type { ApexOptions } from 'apexcharts';
-import { isNil } from 'lodash';
-import dynamic from 'next/dynamic';
+import { isNil } from 'lodash-es';
 import { useIntl } from 'react-intl';
+import { Area, AreaChart, XAxis, YAxis } from 'recharts';
 
-import { formatAmountForLegend } from '../../../../lib/charts';
-import { getDayjsIsoUnit } from '../../../../lib/date-utils';
-import dayjs from '../../../../lib/dayjs';
+import { formatAmountForLegend, formatDateLabel, formatSeriesData, setDatesIfMissing } from '../../../../lib/charts';
 import type { Currency, TimeSeriesAmount } from '../../../../lib/graphql/types/v2/graphql';
 
 import MessageBox from '../../../MessageBox';
-import { formatPeriod } from '../../filters/PeriodCompareFilter';
+import type { ChartConfig } from '../../../ui/Chart';
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '../../../ui/Chart';
 
-const ApexChart = dynamic(() => import('react-apexcharts'), { ssr: false });
-
-const formatSeriesData = ({ nodes = [], dateFrom, dateTo, timeUnit }): { x: number; y: number }[] => {
-  const keyedData = {};
-
-  const startDate = dayjs.utc(dateFrom).startOf(timeUnit === 'WEEK' ? 'isoWeek' : timeUnit);
-  const endDate = dayjs.utc(dateTo);
-  const now = dayjs.utc();
-  let currentDate = startDate;
-  let i = 0;
-
-  // Create entries for each period in the range
-  while (currentDate.isBefore(endDate) || currentDate.isSame(endDate)) {
-    keyedData[currentDate.toISOString()] = {
-      x: i,
-      y: now.isAfter(currentDate) ? 0 : undefined,
-    };
-    i++;
-    currentDate = currentDate.add(1, timeUnit);
-  }
-
-  // Add the time series data
-  for (let i = 0; i < nodes.length; i++) {
-    const { date, amount } = nodes[i];
-    if (keyedData[date]) {
-      keyedData[date].y = amount.value;
-    } else {
-      // Will be caught by error boundary.
-      throw new Error('Time series data not aligned');
-    }
-  }
-
-  return Object.values(keyedData);
-};
-
-const formatDateLabel = ({ startDate, index, timeUnit }): string => {
-  const date = dayjs.utc(startDate).add(index, timeUnit);
-  if (timeUnit === 'YEAR') {
-    return date.year().toString();
-  } else if (timeUnit === 'MONTH') {
-    return date.format('MMM YYYY');
-  } else if (timeUnit === 'WEEK') {
-    const endDate = date.add(6, 'day');
-    return formatPeriod({ from: date, to: endDate });
-  } else if (timeUnit === 'DAY') {
-    return date.format('MMM D, YYYY');
-  } else if (timeUnit === 'HOUR') {
-    return date.format('MMM D, YYYY h:mm A');
-  }
-};
-
-const makeApexOptions = ({ currency, timeUnit, dateFrom, intl, compareFrom, expanded }): ApexOptions => ({
-  chart: {
-    toolbar: { show: false },
-    zoom: { enabled: false },
-    offsetX: 0,
-    offsetY: 0,
-    parentHeightOffset: 0,
-    sparkline: {
-      enabled: !expanded,
-    },
-    foreColor: 'hsl(var(--muted-foreground))',
-    fontFamily: 'Inter, sans-serif',
-  },
-  legend: {
-    show: false,
-  },
-  grid: {
-    show: false,
-    borderColor: '#90A4AE',
-    strokeDashArray: 0,
-    position: 'back',
-
-    xaxis: {
-      lines: {
-        show: expanded,
-      },
-    },
-    yaxis: {
-      lines: {
-        show: expanded,
-      },
-    },
-    padding: {
-      top: 4,
-      right: expanded ? 10 : 2,
-      bottom: expanded ? 10 : 2,
-      left: expanded ? 10 : 2,
-    },
-  },
-  stroke: {
-    curve: 'smooth',
-    width: 2,
-  },
-  markers: {
-    size: 0,
-    strokeColors: '#fff',
-    strokeWidth: expanded ? 2 : 0,
-    strokeOpacity: 0.9,
-    strokeDashArray: 0,
-    fillOpacity: 1,
-    discrete: [],
-    shape: 'circle',
-    offsetX: 0,
-    offsetY: 0,
-    showNullDataPoints: true,
-    hover: {
-      size: undefined,
-      sizeOffset: expanded ? 4 : 0,
-    },
-  },
-  dataLabels: {
-    enabled: false,
-  },
-  xaxis: {
-    axisTicks: {
-      show: expanded && ['YEAR', 'MONTH'].includes(timeUnit),
-    },
-    tooltip: {
-      enabled: false,
-    },
-    labels: {
-      show: expanded && ['YEAR', 'MONTH'].includes(timeUnit),
-      formatter: value => {
-        return formatDateLabel({ startDate: dateFrom, index: value, timeUnit });
-      },
-    },
-  },
-  yaxis: {
-    min: 0,
-    labels: {
-      show: expanded,
-      formatter: value =>
-        isNil(value)
-          ? intl.formatMessage({ defaultMessage: 'No data', id: 'UG5qoS' })
-          : formatAmountForLegend(value, currency, intl.locale),
-    },
-  },
-  tooltip: {
-    x: {
-      show: false,
-    },
-    y: {
-      title: {
-        formatter: (seriesName: string, { dataPointIndex }) => {
-          let startDate;
-
-          if (seriesName === 'current') {
-            startDate = dateFrom;
-          } else if (seriesName === 'comparison') {
-            startDate = compareFrom;
-          } else {
-            return '';
-          }
-          return formatDateLabel({ startDate, index: dataPointIndex, timeUnit });
-        },
-      },
-    },
-  },
-});
-
-const getSeries = ({ current, comparison }): ApexOptions['series'] => {
-  const series = [{ name: 'current', data: formatSeriesData(current), color: '#1d4ed8', zIndex: 2 }];
-  if (comparison) {
-    series.push({ name: 'comparison', data: formatSeriesData(comparison), color: '#cbd5e1', zIndex: 1 });
-  }
-  return series;
-};
+const DEFAULT_COLOR = { light: '#1d4ed8', dark: '#3b82f6' };
+const COMPARISON_COLOR = { light: '#cbd5e1', dark: '#475569' };
 
 interface ComparisonChartProps {
   current: TimeSeriesAmount;
   comparison?: TimeSeriesAmount;
-  currency: Currency;
+  currency?: Currency | null;
   expanded?: boolean;
   isPeriod?: boolean;
+  color?: string;
 }
 
-function setDatesIfMissing(timeseries: TimeSeriesAmount): TimeSeriesAmount {
-  if (!timeseries.dateFrom || !timeseries.dateTo) {
-    let dateFrom, dateTo;
-
-    if (!timeseries.dateFrom) {
-      // find the lowest date by comparing all nodes in current
-      dateFrom = timeseries.nodes.reduce((lowest, node) => {
-        return node.date < lowest ? node.date : lowest;
-      }, timeseries.nodes[0].date);
-    }
-
-    if (!timeseries.dateTo) {
-      dateTo = dayjs.utc().endOf(getDayjsIsoUnit(timeseries.timeUnit));
-    }
-
-    return {
-      ...timeseries,
-      dateFrom: dateFrom,
-      dateTo: dateTo,
-    };
-  }
-  return timeseries;
-}
-
-function Chart({ current, comparison, expanded, currency }: ComparisonChartProps) {
+function Chart({ current, comparison, expanded, currency, color }: ComparisonChartProps) {
   const intl = useIntl();
+  const gradientId = React.useId().replace(/:/g, '');
 
   // When using the "All time" option, the API does not return a dateFrom value, instead we pick the lowest returned date to start the time series.
   // This is a temporary solution until the API returns the dateFrom value.
   const currentWithDates = React.useMemo(() => setDatesIfMissing(current), [current]);
+  const timeUnit = current.timeUnit;
+  const showDates = expanded && ['YEAR', 'MONTH'].includes(timeUnit);
 
-  const series = React.useMemo(
-    () => getSeries({ current: currentWithDates, comparison }),
-    [currentWithDates, comparison],
+  // One row per index in the period, with the matching value of each series
+  const data = React.useMemo(() => {
+    const rows: { index: number; current?: number; comparison?: number }[] = [];
+    formatSeriesData(currentWithDates).forEach(({ x, y }) => (rows[x] = { index: x, current: y }));
+    if (comparison) {
+      formatSeriesData(comparison).forEach(({ x, y }) => (rows[x] = { ...rows[x], index: x, comparison: y }));
+    }
+    return rows.filter(Boolean);
+  }, [currentWithDates, comparison]);
+
+  const config = React.useMemo(
+    (): ChartConfig => ({
+      current: color ? { color } : { theme: DEFAULT_COLOR },
+      comparison: { theme: COMPARISON_COLOR },
+    }),
+    [color],
   );
 
-  const options = makeApexOptions({
-    currency,
-    timeUnit: current.timeUnit,
-    dateFrom: currentWithDates.dateFrom,
-    compareFrom: comparison?.dateFrom,
-    intl,
-    expanded,
-  });
+  const formatValue = (value: number | null | undefined) =>
+    isNil(value)
+      ? intl.formatMessage({ defaultMessage: 'No data', id: 'UG5qoS' })
+      : !currency
+        ? value.toLocaleString(intl.locale)
+        : formatAmountForLegend(value, currency, intl.locale);
 
-  return <ApexChart type="area" width="100%" height="100%" options={options} series={series} />;
+  const series = comparison ? (['comparison', 'current'] as const) : (['current'] as const);
+  return (
+    <ChartContainer config={config} className="aspect-auto h-full w-full">
+      <AreaChart
+        data={data}
+        margin={expanded ? { top: 4, right: 10, bottom: 0, left: 0 } : { top: 4, right: 2, bottom: 2, left: 2 }}
+      >
+        <defs>
+          {series.map(key => (
+            <linearGradient key={key} id={`${gradientId}-${key}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor={`var(--color-${key})`} stopOpacity={0.45} />
+              <stop offset="95%" stopColor={`var(--color-${key})`} stopOpacity={0.05} />
+            </linearGradient>
+          ))}
+        </defs>
+        <XAxis
+          dataKey="index"
+          hide={!showDates}
+          tickLine={false}
+          tickMargin={8}
+          minTickGap={16}
+          interval="equidistantPreserveStart"
+          tickFormatter={index => formatDateLabel({ startDate: currentWithDates.dateFrom, index, timeUnit })}
+        />
+        <YAxis
+          hide={!expanded}
+          domain={[0, 'auto']}
+          width="auto"
+          tickLine={false}
+          axisLine={false}
+          tickFormatter={formatValue}
+        />
+        <ChartTooltip
+          cursor={expanded}
+          content={({ active, payload }) => (
+            <ChartTooltipContent
+              active={active}
+              payload={payload ? [...payload].reverse() : payload}
+              hideLabel
+              formatter={(value, name, item) => (
+                <div className="flex w-full items-center gap-2">
+                  <div className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
+                  <span className="flex-1 text-muted-foreground">
+                    {formatDateLabel({
+                      startDate: name === 'comparison' ? comparison!.dateFrom : currentWithDates.dateFrom,
+                      index: item.payload.index as number,
+                      timeUnit,
+                    })}
+                  </span>
+                  <span className="font-medium text-foreground tabular-nums">
+                    {formatValue(value as number) /* both series are numeric */}
+                  </span>
+                </div>
+              )}
+            />
+          )}
+        />
+        {series.map(key => (
+          <Area
+            key={key}
+            dataKey={key}
+            name={key}
+            type="monotone"
+            stroke={`var(--color-${key})`}
+            strokeWidth={2}
+            fill={`url(#${gradientId}-${key})`}
+            activeDot={expanded ? { r: 4, strokeWidth: 2 } : false}
+            isAnimationActive={false}
+          />
+        ))}
+      </AreaChart>
+    </ChartContainer>
+  );
 }
 
 export default function ComparisonChart(props: ComparisonChartProps) {
@@ -243,7 +138,8 @@ export default function ComparisonChart(props: ComparisonChartProps) {
     <ErrorBoundary
       fallback={({ error }) => (
         <MessageBox type="error" withIcon>
-          {error.message}
+          {/* Sentry types this as unknown, render errors are `Error` instances */}
+          {(error as Error)['message']}
         </MessageBox>
       )}
     >

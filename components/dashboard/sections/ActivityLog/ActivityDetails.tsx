@@ -1,5 +1,5 @@
 import React from 'react';
-import { isEmpty } from 'lodash';
+import { isEmpty } from 'lodash-es';
 import { defineMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 
@@ -33,11 +33,13 @@ const ActivityDetailComponents = {
   },
   DEFAULT: {
     title: defineMessage({ id: 'Details', defaultMessage: 'Details' }),
-    Component: ({ activity }) => <ValueContainer>{JSON.stringify(activity.data, null, 2)}</ValueContainer>,
+    Component: ({ activity }: { activity: { data?: object } }) => (
+      <ValueContainer>{JSON.stringify(activity.data, null, 2)}</ValueContainer>
+    ),
   },
 };
 
-export const activityHasDetails = (activity: Activity) => {
+export const activityHasDetails = (activity: Pick<Activity, 'data'>) => {
   return activity.data && !isEmpty(activity.data);
 };
 
@@ -51,7 +53,9 @@ interface ActivityDetailsProps {
 
 const ActivityDetails = ({ activity, TitleContainer }: ActivityDetailsProps) => {
   const intl = useIntl();
-  const activityConfig = ActivityDetailComponents[activity.type] || ActivityDetailComponents.DEFAULT;
+  const activityConfig =
+    ActivityDetailComponents[activity.type as keyof typeof ActivityDetailComponents] ||
+    ActivityDetailComponents.DEFAULT;
   return (
     <React.Fragment>
       {TitleContainer && <TitleContainer>{intl.formatMessage(activityConfig.title)}</TitleContainer>}

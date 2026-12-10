@@ -12,14 +12,16 @@ yarn.lock
 build
 coverage
 .nyc_output
-test/cypress/screenshots
-test/cypress/videos
-test/cypress/downloads
+test/playwright/.artifacts
+test/playwright/.environments
+test/playwright/report
+test/playwright/test-results
 dist
 stage
 *.swp
 storybook-static
 .vimrc
+test_results.xml
 
 # VSCode & VSCode's extensions
 .vscode/*
@@ -39,6 +41,10 @@ storybook-static
 tsconfig.tsbuildinfo
 next-env.d.ts
 
+# Tool caches
+.eslintcache
+.prettiercache
+
 # Frontend components build files
 scripts/publish-components/.tmp
 .rollup.cache
@@ -55,3 +61,5 @@ public/static/cmaps
 
 lib/graphql/types/v2/index.ts
 lib/graphql/types/v2/gql.ts
+
+.codegraph

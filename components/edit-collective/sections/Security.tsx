@@ -2,20 +2,26 @@ import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { ExternalLink } from '@styled-icons/feather/ExternalLink';
 import { Formik } from 'formik';
-import { get, pick } from 'lodash';
+import { get, pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 import { margin } from 'styled-system';
 
 import { i18nGraphqlException } from '../../../lib/errors';
 import { gql } from '../../../lib/graphql/helpers';
+import type {
+  SecurityAccountQuery,
+  SecurityAccountQueryVariables,
+  UpdateSecuritySettingsMutation,
+  UpdateSecuritySettingsMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import Container from '../../Container';
 import { Box } from '../../Grid';
+import InputAmount from '../../InputAmount';
 import Link from '../../Link';
 import LoadingPlaceholder from '../../LoadingPlaceholder';
 import StyledCheckbox from '../../StyledCheckbox';
-import StyledInputAmount from '../../StyledInputAmount';
 import StyledInputField from '../../StyledInputField';
 import { H4, P } from '../../Text';
 import { Button } from '../../ui/Button';
@@ -75,7 +81,7 @@ const CheckboxContainer = styled.label`
   }
 `;
 
-const getInitialValues = account => {
+const getInitialValues = (account: object) => {
   return {
     require2FAForAdmins: get(account, 'policies.REQUIRE_2FA_FOR_ADMINS', false),
     payoutsTwoFactorAuth: {
@@ -85,25 +91,31 @@ const getInitialValues = account => {
   };
 };
 
-const Security = ({ collective }) => {
+const Security = ({ collective }: { collective: { slug: string } }) => {
   const intl = useIntl();
   const { toast } = useToast();
-  const { data, loading } = useQuery(securityAccountQuery, {
+  const { data, loading } = useQuery<SecurityAccountQuery, SecurityAccountQueryVariables>(securityAccountQuery, {
     variables: { slug: collective.slug },
   });
-  const [updateSecuritySettings, { loading: submitting }] = useMutation(updateSecuritySettingsMutation);
+  const [updateSecuritySettings, { loading: submitting }] = useMutation<
+    UpdateSecuritySettingsMutation,
+    UpdateSecuritySettingsMutationVariables
+  >(updateSecuritySettingsMutation);
 
   if (loading) {
     return <LoadingPlaceholder height={300} />;
   }
 
+  // A failed query throws here: there are no settings to edit without the account
+  const account = data!.account!;
+
   return (
     <Formik
       enableReinitialize
-      initialValues={getInitialValues(data.account)}
+      initialValues={getInitialValues(account)}
       onSubmit={async values => {
         try {
-          await updateSecuritySettings({ variables: { account: pick(data.account, ['id']), ...values } });
+          await updateSecuritySettings({ variables: { account: pick(account, ['id']), ...values } });
           toast({
             variant: 'success',
             message: <FormattedMessage id="Settings.Updated" defaultMessage="Settings updated." />,
@@ -145,7 +157,7 @@ const Security = ({ collective }) => {
                   <FormattedMessage
                     defaultMessage="All {account} admins must have 2FA"
                     id="/EO1Lu"
-                    values={{ account: data.account.name }}
+                    values={{ account: account.name }}
                   />
                 </P>
                 <P mt="5px" color="black.700" fontSize="14px" lineHeight="20px">
@@ -157,7 +169,7 @@ const Security = ({ collective }) => {
               </Box>
             </CheckboxContainer>
           </Container>
-          {data.account.isHost && (
+          {account.isHost && (
             <Container>
               <H4 htmlFor="rollingLimit" mb="16px" fontSize="16px" lineHeight="24px">
                 <FormattedMessage id="editCollective.rollingLimit.label" defaultMessage="Rolling payout limit" />
@@ -187,16 +199,14 @@ const Security = ({ collective }) => {
               {values.payoutsTwoFactorAuth.enabled && (
                 <StyledInputField name="rollingLimit" htmlFor="rollingLimit" disabled={loading} mr="24px">
                   {inputProps => (
-                    <StyledInputAmount
+                    <InputAmount
                       {...inputProps}
-                      currency={data.account.currency}
+                      currency={account.currency}
                       type="number"
-                      fontSize="14px"
                       value={values.payoutsTwoFactorAuth.rollingLimit}
                       onChange={value => setFieldValue('payoutsTwoFactorAuth.rollingLimit', value)}
                       min={100}
                       disabled={!values.payoutsTwoFactorAuth.enabled}
-                      px="2px"
                       placeholder={intl.formatMessage({
                         id: 'collective.contributionPolicy.placeholder',
                         defaultMessage: 'E.g. what types of contributions you will and will not accept.',
@@ -212,7 +222,7 @@ const Security = ({ collective }) => {
             <Button className="grow" variant="link" asChild>
               <Link
                 href={
-                  data.account.isHost
+                  account.isHost
                     ? 'https://documentation.opencollective.com/fiscal-hosts/setting-up-a-fiscal-host/fiscal-host-security#two-factor-authentication-for-payouts'
                     : 'https://documentation.opencollective.com/advanced/security-for-accounts/two-factor-authentication'
                 }

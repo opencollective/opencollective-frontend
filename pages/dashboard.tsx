@@ -1,17 +1,23 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
+import dayjs from 'dayjs';
 import { ArrowRight } from 'lucide-react';
 import { useRouter } from 'next/router';
+import type { ParsedUrlQuery } from 'querystring';
+import type { IntlShape, MessageValue } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import roles from '../lib/constants/roles';
+import { useApplyDashboardTheme } from '../lib/hooks/useDashboardTheme';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 import { require2FAForAdmins } from '../lib/policies';
 import type { Context } from '@/lib/apollo-client';
 import { CollectiveType } from '@/lib/constants/collectives';
-import type { DashboardQuery } from '@/lib/graphql/types/v2/graphql';
+import { canUseAsyncExports } from '@/lib/export-requests';
+import type { DashboardQuery, DashboardQueryVariables } from '@/lib/graphql/types/v2/graphql';
+import { AccountType } from '@/lib/graphql/types/v2/graphql';
 import type LoggedInUser from '@/lib/LoggedInUser';
-import { getDashboardRoute } from '@/lib/url-helpers';
+import { getDashboardMeRedirect, getDashboardRoute, getProfileCompletionRoute } from '@/lib/url-helpers';
 import { getWhitelabelProps } from '@/lib/whitelabel';
 
 import {
@@ -36,10 +42,15 @@ import { DashboardSidebar } from '@/components/dashboard/DashboardSidebar';
 import { DashboardTopbar } from '@/components/dashboard/DashboardTopbar';
 import ErrorPage from '@/components/ErrorPage';
 import Header from '@/components/Header';
-import I18nFormatters from '@/components/I18nFormatters';
+import I18nFormatters, { getI18nLink } from '@/components/I18nFormatters';
 import { SidebarInset, SidebarProvider } from '@/components/ui/Sidebar';
 
-const messages = defineMessages({
+const messages = defineMessages<{
+  readonly collectiveIsArchived: { readonly name: MessageValue };
+  readonly collectiveIsArchivedDescription: { readonly type: MessageValue };
+  readonly userIsArchived: Record<never, never>;
+  readonly userIsArchivedDescription: Record<never, never>;
+}>({
   collectiveIsArchived: {
     id: 'collective.isArchived',
     defaultMessage: '{name} has been archived.',
@@ -58,23 +69,49 @@ const messages = defineMessages({
   },
 });
 
-const getDefaultSectionForAccount = (account, loggedInUser) => {
+type DashboardPageAccount = NonNullable<DashboardQuery['account']> | typeof ROOT_PROFILE_ACCOUNT;
+
+const getDefaultSectionForAccount = (
+  account: DashboardPageAccount | null | undefined,
+  loggedInUser: LoggedInUser | null,
+) => {
   if (!account) {
     return null;
   } else if (account.type === 'ROOT') {
     return ROOT_SECTIONS.ALL_COLLECTIVES;
-  } else if (loggedInUser?.isAccountantOnly(account) && account.hasHosting) {
-    return ALL_SECTIONS.HOST_EXPENSES;
-  } else if (loggedInUser?.isAccountantOnly(account)) {
-    return ALL_SECTIONS.PAYMENT_RECEIPTS;
+  } else if (loggedInUser?.isAccountantOnly(account) && 'hasHosting' in account && account.hasHosting) {
+    return ALL_SECTIONS.PAY_DISBURSEMENTS;
   } else {
     return ALL_SECTIONS.OVERVIEW;
   }
 };
 
-const getNotification = (intl, account) => {
-  if (account?.isArchived) {
-    if (account.type === 'USER') {
+// Exported for tests
+export const getNotification = (
+  intl: IntlShape,
+  account: DashboardPageAccount | null | undefined,
+): React.ComponentProps<typeof NotificationBar> | undefined => {
+  if (!account || account.type === 'ROOT') {
+    return;
+  }
+
+  if ('platformSubscription' in account && account.platformSubscription?.isAccountOnHold) {
+    return {
+      type: 'error',
+      title: <FormattedMessage defaultMessage="Some features are currently unavailable" id="QDq3UK" />,
+      description: (
+        <FormattedMessage
+          defaultMessage="Your account has outstanding platform bills. Some features have been restricted until your balance is settled. Please review and pay from the <BillingLink>Platform Billing</BillingLink> section to restore full functionality, or <ContactLink>contact us</ContactLink> if you have any questions."
+          id="VNMs7D"
+          values={{
+            BillingLink: getI18nLink({ as: Link, href: getDashboardRoute(account, 'platform-subscription') }),
+            ContactLink: getI18nLink({ as: Link, href: '/contact' }),
+          }}
+        />
+      ),
+    };
+  } else if (account?.isArchived) {
+    if (account.type === AccountType.INDIVIDUAL) {
       return {
         type: 'warning',
         title: intl.formatMessage(messages.userIsArchived),
@@ -90,7 +127,7 @@ const getNotification = (intl, account) => {
       };
     }
   } else if (account?.type === CollectiveType.COLLECTIVE) {
-    if (!account?.host) {
+    if (!('host' in account) || !account.host) {
       return {
         type: 'error',
         inline: true,
@@ -111,7 +148,7 @@ const getNotification = (intl, account) => {
         ),
       };
     }
-    if (account?.hostApplication?.status === 'PENDING') {
+    if ('hostApplication' in account && account.hostApplication?.status === 'PENDING') {
       return {
         type: 'info',
         inline: true,
@@ -142,6 +179,26 @@ const getNotification = (intl, account) => {
         ),
       };
     }
+  } else if (
+    account?.isHost &&
+    account?.settings?.automaticBillingMigration &&
+    dayjs().diff(dayjs(account?.settings?.automaticBillingMigration), 'week') < 8
+  ) {
+    return {
+      type: 'info',
+      title: <FormattedMessage defaultMessage="New platform pricing" id="rLJm+c" />,
+      description: (
+        <FormattedMessage
+          defaultMessage="Your account has been migrated to the <PricingLink>new pricing</PricingLink>. The <BillinkLink>Platform Billing</BillinkLink> section of your dashboard will let you review your current usage and update your plan. Contact our <ContactLink>support team</ContactLink> if you have any questions."
+          id="automaticBillingMigrationDescription"
+          values={{
+            PricingLink: getI18nLink({ as: Link, href: '/pricing' }),
+            BillinkLink: getI18nLink({ as: Link, href: getDashboardRoute(account, 'platform-subscription') }),
+            ContactLink: getI18nLink({ as: Link, href: '/contact' }),
+          }}
+        />
+      ),
+    };
   }
 };
 
@@ -150,11 +207,11 @@ const getNotification = (intl, account) => {
  * If the user is not an admin of the host account, return the public profile URL instead
  */
 const getProfileUrl = (
-  loggedInUser: LoggedInUser,
-  contextAccount: DashboardQuery['account'],
-  account: { id: string; slug: string; type: string },
+  loggedInUser: LoggedInUser | null,
+  contextAccount: DashboardPageAccount | null | undefined,
+  account: { id?: string | number; slug?: string | null; type?: string | null; publicId?: string } | null | undefined,
 ) => {
-  if (!contextAccount) {
+  if (!contextAccount || contextAccount.type === 'ROOT') {
     return null;
   }
   const context =
@@ -164,31 +221,45 @@ const getProfileUrl = (
         ? contextAccount
         : null;
 
-  if (context && typeof account?.id === 'string') {
+  if (context && (typeof account?.id === 'string' || (account?.publicId && typeof account.publicId === 'string'))) {
     if (account?.type === CollectiveType.INDIVIDUAL) {
-      return getDashboardRoute({ slug: context.slug }, `people/${account?.id}`);
+      return getDashboardRoute({ slug: context.slug }, `people/${account?.publicId || account?.id}`);
     } else if ([CollectiveType.VENDOR, CollectiveType.ORGANIZATION].includes(account?.type as any)) {
-      return getDashboardRoute({ slug: context.slug }, `vendors/${account?.id}`);
+      return getDashboardRoute({ slug: context.slug }, `vendors/${account?.publicId || account?.id}`);
+    } else if (
+      [CollectiveType.COLLECTIVE, CollectiveType.PROJECT, CollectiveType.EVENT].includes(account?.type as any)
+    ) {
+      return getDashboardRoute({ slug: context.slug }, `hosted-collectives/${account?.publicId || account?.id}`);
+    } else if ([CollectiveType.FUND].includes(account?.type as any)) {
+      return getDashboardRoute({ slug: context.slug }, `hosted-funds/${account?.publicId || account?.id}`);
     }
   }
   return null;
 };
 
-function getBlocker(LoggedInUser, account, section) {
+function getBlocker(
+  LoggedInUser: LoggedInUser | null,
+  account: DashboardPageAccount | null | undefined,
+  section: string | null,
+) {
   if (!LoggedInUser) {
     return <FormattedMessage id="mustBeLoggedIn" defaultMessage="You must be logged in to see this page" />;
   } else if (!account) {
     return <FormattedMessage defaultMessage="This account doesn't exist" id="3ABdi3" />;
-  } else if (account.isIncognito) {
+  } else if ('isIncognito' in account && account.isIncognito) {
     return <FormattedMessage defaultMessage="You cannot edit this collective" id="ZonfjV" />;
-  } else if (account.type === 'ROOT' && LoggedInUser.isRoot) {
+  } else if (account.type === 'ROOT') {
+    // Only root users are given the `ROOT` profile
     return;
   }
 
   // Check permissions
   const isAdmin = LoggedInUser.isAdminOfCollective(account);
-  if (SECTIONS_ACCESSIBLE_TO_ACCOUNTANTS.includes(section)) {
-    if (!isAdmin && !LoggedInUser.hasRole(roles.ACCOUNTANT, account)) {
+  if (SECTIONS_ACCESSIBLE_TO_ACCOUNTANTS.includes(section!)) {
+    // The Exports section follows the export-request permissions (host admins and host accountants
+    // included): those users generate exports that deep-link to this page.
+    const canAccessExports = section === ALL_SECTIONS.EXPORTS && canUseAsyncExports(LoggedInUser, account);
+    if (!isAdmin && !LoggedInUser.isAccountantOnly(account) && !canAccessExports) {
       return (
         <FormattedMessage
           defaultMessage="You need to be logged in as an admin or accountant to view this page"
@@ -196,7 +267,7 @@ function getBlocker(LoggedInUser, account, section) {
         />
       );
     }
-  } else if (SECTIONS_ACCESSIBLE_TO_COMMUNITY_MANAGERS.includes(section)) {
+  } else if (SECTIONS_ACCESSIBLE_TO_COMMUNITY_MANAGERS.includes(section!)) {
     if (!isAdmin && !LoggedInUser.hasRole(roles.COMMUNITY_MANAGER, account)) {
       return (
         <FormattedMessage
@@ -210,19 +281,19 @@ function getBlocker(LoggedInUser, account, section) {
   }
 }
 
-function getSingleParam(queryParam: string | string[]): string {
+function getSingleParam(queryParam: string | string[] | undefined): string | undefined {
   return Array.isArray(queryParam) ? queryParam[0] : queryParam;
 }
 
-function getAsArray(queryParam: string | string[]): string[] {
+function getAsArray(queryParam: string | string[] | undefined): (string | undefined)[] {
   return Array.isArray(queryParam) ? queryParam : [queryParam];
 }
 
-const parseQuery = query => {
+const parseQuery = (query: ParsedUrlQuery) => {
   return {
     slug: getSingleParam(query.slug),
     section: getSingleParam(query.section),
-    subpath: getAsArray(query.subpath)?.filter(Boolean),
+    subpath: getAsArray(query.subpath)?.filter((param): param is string => Boolean(param)),
   };
 };
 
@@ -230,10 +301,10 @@ const parseQuery = query => {
 export const getServerSideProps = async (context: Context) => {
   const whitelabel = getWhitelabelProps(context);
   // Dashboard should always be opened on the platform domain
-  if (whitelabel.isWhitelabelDomain) {
+  if (whitelabel!.isWhitelabelDomain) {
     return {
       redirect: {
-        destination: process.env.WEBSITE_URL + (whitelabel.path || '/dashboard'),
+        destination: process.env.WEBSITE_URL + (whitelabel!.path || '/dashboard'),
         permanent: false,
       },
     };
@@ -248,52 +319,58 @@ const DashboardPage = () => {
   const { slug, section, subpath } = parseQuery(router.query);
   const { LoggedInUser, loadingLoggedInUser } = useLoggedInUser();
   const { workspace, setWorkspace } = useWorkspace();
+  useApplyDashboardTheme();
   const isRootUser = LoggedInUser?.isRoot;
-  const defaultSlug = workspace.slug || LoggedInUser?.collective.slug;
+  const hasWorkspaceAccess =
+    workspace.slug &&
+    (workspace.slug === LoggedInUser?.collective.slug || LoggedInUser?.canSeeDashboard({ slug: workspace.slug }));
+  const defaultSlug = hasWorkspaceAccess ? workspace.slug : LoggedInUser?.collective.slug;
   const activeSlug = slug || defaultSlug;
   const isRootProfile = activeSlug === ROOT_PROFILE_KEY;
 
-  const { data, loading, error } = useQuery(adminPanelQuery, {
-    variables: { slug: activeSlug },
-    skip: !activeSlug || !LoggedInUser || isRootProfile,
+  const { data, loading, error } = useQuery<DashboardQuery, DashboardQueryVariables>(adminPanelQuery, {
+    // The query is skipped without a slug
+    variables: { slug: activeSlug as string },
+    skip: !activeSlug || !LoggedInUser || isRootProfile || activeSlug === 'me',
   });
   const account = isRootProfile && isRootUser ? ROOT_PROFILE_ACCOUNT : data?.account;
   const selectedSection = section || getDefaultSectionForAccount(account, LoggedInUser);
 
   // Keep track of last visited workspace account and sections
   React.useEffect(() => {
-    if (activeSlug) {
+    if (activeSlug && activeSlug !== 'me') {
       if (LoggedInUser) {
         const membership = LoggedInUser.memberOf.find(val => val.collective.slug === activeSlug);
         setWorkspace({ slug: activeSlug, isHost: membership?.collective.isHost });
       }
     }
-    // If there is no slug set (that means /dashboard)
-    // And if there is an activeSlug (this means workspace OR LoggedInUser)
-    // And a LoggedInUser
-    // And if activeSlug is different than LoggedInUser slug
-    if (!slug && activeSlug && LoggedInUser && activeSlug !== LoggedInUser.collective.slug) {
+    // Redirect users that require profile completion
+    if (router.route !== '/signup' && LoggedInUser?.requiresProfileCompletion) {
+      router.replace(getProfileCompletionRoute(router.asPath));
+    }
+    // Redirect to activeSlug if no slug is provided
+    else if (!slug && activeSlug && LoggedInUser && activeSlug !== LoggedInUser.collective.slug) {
       router.replace(`/dashboard/${activeSlug}`);
     }
-    if (router.route !== '/signup' && LoggedInUser?.requiresProfileCompletion) {
-      router.replace('/signup/profile');
-    }
-    // If slug is `me` and there is a LoggedInUser, redirect to the user's dashboard
-    if (slug === 'me' && LoggedInUser) {
-      router.replace(`/dashboard/${LoggedInUser.collective.slug}${section ? `/${section}` : ''}`);
+    // If slug is `me` and there is a LoggedInUser, redirect to the user's dashboard, keeping the section, subpath
+    // and query (emails link to `/dashboard/me/...` because a user's slug can change after they are sent)
+    else if (slug === 'me' && LoggedInUser) {
+      router.replace(getDashboardMeRedirect(router.asPath, LoggedInUser.collective.slug));
     }
   }, [activeSlug, LoggedInUser]);
 
   // Clear last visited workspace account if not admin
   React.useEffect(() => {
-    if (account && !LoggedInUser.isAdminOfCollective(account) && !(isRootProfile && isRootUser)) {
+    if (account && !LoggedInUser!.canSeeDashboard(account) && !(isRootProfile && isRootUser)) {
       setWorkspace({ slug: undefined });
     }
   }, [account]);
 
   const notification = getNotification(intl, account);
-  const [expandedSection, setExpandedSection] = React.useState(null);
-  const isLoading = loading || loadingLoggedInUser;
+  const [expandedSection, setExpandedSection] = React.useState<string | null>(null);
+  // `me` is not an account: wait for the redirect to the user's slug instead of reporting a missing account
+  const isRedirectingFromMe = activeSlug === 'me' && Boolean(LoggedInUser);
+  const isLoading = loading || loadingLoggedInUser || isRedirectingFromMe;
   const blocker = !isLoading && getBlocker(LoggedInUser, account, selectedSection);
   const titleBase = intl.formatMessage({ id: 'Dashboard', defaultMessage: 'Dashboard' });
   const accountIdentifier = account && (account.name || `@${account.slug}`);
@@ -340,14 +417,16 @@ const DashboardPage = () => {
           <DashboardSidebar isLoading={isLoading} />
           <SidebarInset className="min-w-0">
             <DashboardTopbar />
-            {Boolean(notification) && <NotificationBar {...notification} />}
+            {Boolean(notification) && <NotificationBar {...notification!} />}
             <div className="flex-1 px-3 md:px-6">
               <div
                 className="flex min-h-[600px] flex-1 flex-col justify-center gap-6 pt-6 pb-12 md:flex-row lg:gap-12 lg:pt-8"
                 data-cy="admin-panel-container"
               >
                 {LoggedInUser &&
-                require2FAForAdmins(account) &&
+                account?.type !== 'ROOT' &&
+                // The helper asks for more policy fields than the one it reads
+                require2FAForAdmins(account as Parameters<typeof require2FAForAdmins>[0]) &&
                 !LoggedInUser.hasTwoFactorAuth &&
                 selectedSection !== 'user-security' ? (
                   <TwoFactorAuthRequiredMessage className="lg:mt-16" />
@@ -356,7 +435,8 @@ const DashboardPage = () => {
                     <DashboardSection
                       section={selectedSection}
                       isLoading={isLoading}
-                      account={account}
+                      // The `ROOT` profile is passed here too, sections only read its slug
+                      account={account as DashboardQuery['account']}
                       subpath={subpath}
                     />
                   </div>

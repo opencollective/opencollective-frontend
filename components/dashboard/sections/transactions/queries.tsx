@@ -1,9 +1,9 @@
 import { gql } from '@apollo/client';
 
-import { accountHoverCardFields } from '../../../AccountHoverCard';
+import { accountHoverCardFieldsFragment } from '../../../AccountHoverCard';
 
 export const transactionsTableQueryCollectionFragment = gql`
-  fragment TransactionsTableQueryCollectionFragment on TransactionCollection {
+  fragment TransactionsTableQueryCollection on TransactionCollection {
     totalCount
     offset
     limit
@@ -49,6 +49,14 @@ export const transactionsTableQueryCollectionFragment = gql`
         imageUrl
         type
         ...AccountHoverCardFields
+        mainProfile {
+          id
+          name
+          slug
+          imageUrl
+          type
+          ...AccountHoverCardFields
+        }
       }
       oppositeAccount {
         id
@@ -58,6 +66,14 @@ export const transactionsTableQueryCollectionFragment = gql`
         imageUrl
         type
         ...AccountHoverCardFields
+        mainProfile {
+          id
+          name
+          slug
+          imageUrl
+          type
+          ...AccountHoverCardFields
+        }
       }
       toAccount {
         id
@@ -66,6 +82,11 @@ export const transactionsTableQueryCollectionFragment = gql`
       expense {
         id
         type
+        legacyId
+      }
+      order {
+        id
+        legacyId
       }
       permissions {
         id
@@ -77,15 +98,17 @@ export const transactionsTableQueryCollectionFragment = gql`
         id
         service
       }
+      paymentProcessorUrl
     }
   }
-  ${accountHoverCardFields}
+  ${accountHoverCardFieldsFragment}
 `;
 
 export const transactionsTableQuery = gql`
   query TransactionsTable(
     $hostAccount: AccountReferenceInput
     $account: [AccountReferenceInput!]
+    $fromAccount: AccountReferenceInput
     $excludeAccount: [AccountReferenceInput!]
     $limit: Int!
     $offset: Int!
@@ -123,6 +146,7 @@ export const transactionsTableQuery = gql`
     transactions(
       host: $hostAccount
       account: $account
+      fromAccount: $fromAccount
       excludeAccount: $excludeAccount
       limit: $limit
       offset: $offset
@@ -158,7 +182,7 @@ export const transactionsTableQuery = gql`
       payoutMethod: $payoutMethod
       includeEditedReversedTransactions: $includeEditedReversedTransactions
     ) {
-      ...TransactionsTableQueryCollectionFragment
+      ...TransactionsTableQueryCollection
     }
   }
   ${transactionsTableQueryCollectionFragment}

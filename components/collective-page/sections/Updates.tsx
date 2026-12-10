@@ -1,7 +1,7 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
 import { Lock } from '@styled-icons/fa-solid/Lock';
-import { get, isEmpty } from 'lodash';
+import { get, isEmpty } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
@@ -25,7 +25,7 @@ import { P, Span } from '../../Text';
 import ContainerSectionContent from '../ContainerSectionContent';
 import SectionTitle from '../SectionTitle';
 
-export const getUpdatesSectionQueryVariables = (slug, isAdmin = false) => {
+export const getUpdatesSectionQueryVariables = (slug: string, isAdmin = false) => {
   return { slug, onlyPublishedUpdates: !isAdmin };
 };
 
@@ -34,7 +34,11 @@ export const updatesSectionQuery = gql`
   query UpdatesSection($slug: String!, $onlyPublishedUpdates: Boolean) {
     account(slug: $slug) {
       id
-      updates(limit: 3, onlyPublishedUpdates: $onlyPublishedUpdates) {
+      updates(
+        limit: 3
+        onlyPublishedUpdates: $onlyPublishedUpdates
+        orderBy: { field: PUBLISHED_AT, direction: DESC }
+      ) {
         nodes {
           id
           slug
@@ -74,7 +78,7 @@ const PrivateUpdateMesgBox = styled(MessageBox)`
 /**
  * Displays collective's updates.
  */
-const SectionUpdates = ({ collective, isAdmin }) => {
+const SectionUpdates = ({ collective, isAdmin }: { collective: { slug: string; name: string }; isAdmin?: boolean }) => {
   const { data } = useQuery<{ account: Account }>(updatesSectionQuery, {
     variables: getUpdatesSectionQueryVariables(collective.slug, isAdmin),
   });

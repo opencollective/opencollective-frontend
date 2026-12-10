@@ -5,7 +5,7 @@ import { FormattedMessage } from 'react-intl';
 
 import { IGNORED_TAGS } from '../lib/constants/collectives';
 import { API_V1_CONTEXT, gql } from '../lib/graphql/helpers';
-import type { Collective } from '../lib/graphql/types/v2/graphql';
+import type { TagStatsQuery, TagStatsQueryVariables } from '../lib/graphql/types/v2/graphql';
 import { editTagsMutation } from '../lib/graphql/v1/mutations';
 
 import { toast } from './ui/useToast';
@@ -28,14 +28,18 @@ const tagStatsQuery = gql`
 `;
 
 type EditTagsModalProps = {
-  collective: Collective;
+  collective: {
+    id: number | string;
+    tags?: string[];
+    host?: { slug?: string };
+  };
   onClose: () => void;
 };
 
 export default function EditTagsModal({ collective, onClose }: EditTagsModalProps) {
   const [editTags, { loading }] = useMutation(editTagsMutation, { context: API_V1_CONTEXT });
 
-  const { data: { tagStats } = { tagStats: null } } = useQuery(tagStatsQuery, {
+  const { data: { tagStats } = { tagStats: null } } = useQuery<TagStatsQuery, TagStatsQueryVariables>(tagStatsQuery, {
     variables: { ...(collective.host?.slug ? { host: { slug: collective.host.slug } } : {}) },
   });
 
@@ -43,7 +47,7 @@ export default function EditTagsModal({ collective, onClose }: EditTagsModalProp
     tags: collective.tags,
   };
 
-  const submit = async values => {
+  const submit = async (values: typeof initialValues) => {
     const { tags } = values;
     try {
       const variables = {
@@ -62,7 +66,7 @@ export default function EditTagsModal({ collective, onClose }: EditTagsModalProp
             defaultMessage="Error submiting form: {error}"
             id="FAV3Ng"
             values={{
-              error: e.message,
+              error: (e as Error).message,
             }}
           />
         ),
@@ -108,7 +112,9 @@ export default function EditTagsModal({ collective, onClose }: EditTagsModalProp
                           tags.map(t => t.value.toLowerCase()),
                         );
                       }}
-                      suggestedTags={tagStats?.nodes?.map(node => node.tag).filter(tag => !IGNORED_TAGS.includes(tag))}
+                      suggestedTags={tagStats?.nodes
+                        ?.flatMap(node => (node ? [node.tag] : []))
+                        .filter(tag => !(IGNORED_TAGS as readonly string[]).includes(tag))}
                     />
                   );
                 }}

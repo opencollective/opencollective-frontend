@@ -13,12 +13,14 @@ export const adminPanelQuery = gql`
       name
       legalName
       isHost
+      isPrivate
       type
       supportedExpenseTypes
       settings
       isArchived
       isActive
       isIncognito
+      hasPublicProfile
       imageUrl(height: 256)
       canHaveChangelogUpdates
       connectedAccounts {
@@ -72,6 +74,7 @@ export const adminPanelQuery = gql`
       }
       ... on AccountWithPlatformSubscription {
         platformSubscription {
+          isAccountOnHold
           plan {
             title
           }
@@ -91,7 +94,6 @@ export const adminPanelQuery = gql`
         ...NavbarFields
         VIRTUAL_CARDS
         USE_PAYMENT_METHODS
-        EMIT_GIFT_CARDS
         OFF_PLATFORM_TRANSACTIONS
         TAX_FORMS
         CHART_OF_ACCOUNTS
@@ -102,11 +104,13 @@ export const adminPanelQuery = gql`
         EXPECTED_FUNDS
         CHARGE_HOSTING_FEES
         KYC
+        ACCOUNTING_CATEGORIZATION_RULES
       }
       policies {
         id
         publicId
         REQUIRE_2FA_FOR_ADMINS
+        USE_VENDOR_POLICY
       }
       ... on Organization {
         hasHosting

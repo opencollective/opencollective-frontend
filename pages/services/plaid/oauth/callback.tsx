@@ -1,6 +1,8 @@
 import React from 'react';
 import { useMutation } from '@apollo/client';
-import Lottie from 'lottie-react';
+import dynamic from 'next/dynamic';
+
+const Lottie = dynamic(() => import('lottie-react'), { ssr: false });
 import { AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -29,7 +31,7 @@ const getWindowData = () => {
     return {};
   } else {
     try {
-      const plaidToken = JSON.parse(getFromLocalStorage(LOCAL_STORAGE_KEYS.PLAID_LINK_TOKEN));
+      const plaidToken = JSON.parse(getFromLocalStorage(LOCAL_STORAGE_KEYS.PLAID_LINK_TOKEN)!);
       return {
         receivedRedirectUri: window.location.href,
         accessToken: plaidToken.token,
@@ -45,7 +47,7 @@ const getWindowData = () => {
 const PlaidOAuthCallbackPage = () => {
   const intl = useIntl();
   const router = useRouter();
-  const [apiError, setApiError] = React.useState<string>(null);
+  const [apiError, setApiError] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
   const plaidStateId = router.query['oauth_state_id'] as string;
   const windowData = getWindowData();
@@ -67,20 +69,21 @@ const PlaidOAuthCallbackPage = () => {
           const result = await refreshPlaidAccount({
             variables: { transactionImport: { id: windowData.transactionImportId } },
           });
-          const resultTransactionsImport = result.data.refreshPlaidAccount.transactionsImport;
+          const resultTransactionsImport = result.data!.refreshPlaidAccount.transactionsImport;
           const hostSlug = resultTransactionsImport.account.slug;
           router.push(getOffPlatformTransactionsRoute(hostSlug, resultTransactionsImport.id));
         } else {
           const result = await connectPlaidAccount({
             variables: {
               publicToken,
+              linkToken: windowData.accessToken,
               host: { id: windowData.hostId },
-              sourceName: metadata.institution.name,
+              sourceName: metadata.institution!.name,
               name: metadata.accounts.map(a => a.name).join(', '),
             },
           });
 
-          const { transactionsImport } = result.data.connectPlaidAccount;
+          const { transactionsImport } = result.data!.connectPlaidAccount;
           const hostSlug = transactionsImport.account.slug;
           confettiFireworks(3000);
           router.push(getOffPlatformTransactionsRoute(hostSlug, transactionsImport.id));

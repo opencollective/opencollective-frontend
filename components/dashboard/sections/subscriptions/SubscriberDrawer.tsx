@@ -1,10 +1,18 @@
 import React from 'react';
-import { useQuery } from '@apollo/client';
+import { useMutation, useQuery } from '@apollo/client';
 import { TooltipTrigger } from '@radix-ui/react-tooltip';
 import dayjs from 'dayjs';
-import { Info, Link as Link2, Pencil } from 'lucide-react';
+import { Ban, Info, Link as Link2, Pencil, ShieldCheck } from 'lucide-react';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
+import { i18nGraphqlException } from '@/lib/errors';
+import type {
+  SetSubscriberBlockStatusMutation,
+  SetSubscriberBlockStatusMutationVariables,
+  SubscriberDrawerQuery,
+  SubscriberDrawerQueryVariables,
+  SubscriberFieldsFragment,
+} from '@/lib/graphql/types/v2/graphql';
 import { ExpenseStatus, ExpenseType } from '@/lib/graphql/types/v2/graphql';
 import formatAccountType from '@/lib/i18n/account-type';
 
@@ -12,22 +20,30 @@ import { CopyID } from '@/components/CopyId';
 import DrawerHeader from '@/components/DrawerHeader';
 import ExpenseStatusTag from '@/components/expenses/ExpenseStatusTag';
 import Link from '@/components/Link';
+import { useModal } from '@/components/ModalContext';
 import { Button } from '@/components/ui/Button';
 import { SheetBody } from '@/components/ui/Sheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Tooltip, TooltipContent } from '@/components/ui/Tooltip';
+import { useToast } from '@/components/ui/useToast';
 
 import Avatar from '../../../Avatar';
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import LinkCollective from '../../../LinkCollective';
 import LoadingPlaceholder from '../../../LoadingPlaceholder';
 import { DataTable } from '../../../table/DataTable';
+import type { ColumnDef } from '../../../table/tableFeatures';
 import { Badge } from '../../../ui/Badge';
 import { InfoList, InfoListItem } from '../../../ui/InfoList';
 
-import { subscriberDrawerQuery } from './queries';
+import { AccountStatusBadges } from './AccountStatusBadges';
+import { setSubscriberBlockStatusMutation, subscriberDrawerQuery } from './queries';
 
-const platformBillingsColumns = [
+type SubscriberExpense = NonNullable<
+  NonNullable<NonNullable<SubscriberDrawerQuery['account']>['expenses']['nodes']>[number]
+>;
+
+const platformBillingsColumns: ColumnDef<SubscriberExpense>[] = [
   {
     accessorKey: 'period',
     header: () => <FormattedMessage defaultMessage="Billing Period" id="Fields.billingPeriod" />,
@@ -55,7 +71,7 @@ const platformBillingsColumns = [
     accessorKey: 'amount',
     header: () => <FormattedMessage defaultMessage="Amount" id="Fields.amount" />,
     cell: ({ cell, row }) => {
-      const amount = cell.getValue();
+      const amount = cell.getValue() as SubscriberExpense['amount'];
       const billingData = row.original.platformBillingData;
       const additional = billingData?.additional;
 
@@ -129,6 +145,25 @@ const platformBillingsColumns = [
                     />
                   </div>
                 )}
+                {billingData.crowdfunding?.fee > 0 && (
+                  <div>
+                    <FormattedMessage
+                      defaultMessage="Crowdfunding fee ({feePercent}%): {amount}"
+                      id="GKeHBO"
+                      values={{
+                        feePercent: billingData.crowdfunding.feePercent,
+                        amount: (
+                          <FormattedMoneyAmount
+                            amount={billingData.crowdfunding.fee}
+                            currency="USD"
+                            precision={2}
+                            showCurrencyCode={false}
+                          />
+                        ),
+                      }}
+                    />
+                  </div>
+                )}
               </TooltipContent>
             </Tooltip>
           )}
@@ -157,7 +192,7 @@ const platformBillingsColumns = [
   },
   {
     accessorKey: 'action',
-    header: null,
+    header: '',
     meta: { className: 'text-right' },
     cell: ({ row }) => {
       const expense = row.original;
@@ -173,14 +208,73 @@ const platformBillingsColumns = [
   },
 ];
 
-const SubscriberDrawer = ({ id, openPlanModal }) => {
+type SubscriberDrawerProps = {
+  id: string;
+  /** The account is missing while it loads */
+  openPlanModal: (account: SubscriberFieldsFragment | null | undefined) => void;
+};
+
+const SubscriberDrawer = ({ id, openPlanModal }: SubscriberDrawerProps) => {
   const intl = useIntl();
-  const { data, loading: isLoading } = useQuery(subscriberDrawerQuery, {
+  const { toast } = useToast();
+  const { showConfirmationModal } = useModal();
+  const {
+    data,
+    loading: isLoading,
+    refetch,
+  } = useQuery<SubscriberDrawerQuery, SubscriberDrawerQueryVariables>(subscriberDrawerQuery, {
     variables: { id },
 
     fetchPolicy: 'cache-and-network',
   });
   const subscriber = data?.account;
+  const isBlocked = Boolean(
+    subscriber && 'platformSubscription' in subscriber && subscriber.platformSubscription?.isAccountOnHold,
+  );
+  const [setBlockStatus, { loading: settingBlockStatus }] = useMutation<
+    SetSubscriberBlockStatusMutation,
+    SetSubscriberBlockStatusMutationVariables
+  >(setSubscriberBlockStatusMutation);
+
+  const toggleBlockStatus = () => {
+    showConfirmationModal({
+      title: isBlocked
+        ? intl.formatMessage({ defaultMessage: 'Unblock this account?', id: 'e/R8uq' })
+        : intl.formatMessage({ defaultMessage: 'Block this account for unpaid billing?', id: 'GobD20' }),
+      description: isBlocked
+        ? intl.formatMessage({
+            defaultMessage: 'This will restore the account’s access to restricted features.',
+            id: 'Tbtew1',
+          })
+        : intl.formatMessage({
+            defaultMessage:
+              'This restricts host actions (e.g. approving applications and paying expenses) until the account is unblocked.',
+            id: '/m71yT',
+          }),
+      variant: isBlocked ? 'default' : 'destructive',
+      confirmLabel: isBlocked
+        ? intl.formatMessage({ defaultMessage: 'Unblock account', id: 'wahDRS' })
+        : intl.formatMessage({ defaultMessage: 'Block for unpaid billing', id: 'abH0gX' }),
+      onConfirm: async () => {
+        try {
+          await setBlockStatus({ variables: { account: { id }, isBlocked: !isBlocked } });
+          await refetch();
+          toast({
+            variant: 'success',
+            message: isBlocked
+              ? intl.formatMessage({ defaultMessage: 'Account unblocked', id: 'LubhTz' })
+              : intl.formatMessage({
+                  defaultMessage: 'Account blocked for unpaid platform billing',
+                  id: 'Mk7DRS',
+                }),
+          });
+        } catch (e) {
+          toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
+        }
+      },
+    });
+  };
+
   const actions = {
     primary: [
       {
@@ -190,6 +284,15 @@ const SubscriberDrawer = ({ id, openPlanModal }) => {
           openPlanModal(subscriber);
         },
         Icon: Pencil,
+      },
+      {
+        key: 'block',
+        label: isBlocked
+          ? intl.formatMessage({ defaultMessage: 'Unblock account', id: 'wahDRS' })
+          : intl.formatMessage({ defaultMessage: 'Block for unpaid billing', id: 'abH0gX' }),
+        onClick: toggleBlockStatus,
+        disabled: settingBlockStatus || isLoading,
+        Icon: isBlocked ? ShieldCheck : Ban,
       },
     ],
   };
@@ -217,12 +320,9 @@ const SubscriberDrawer = ({ id, openPlanModal }) => {
                   <Badge size="sm" type="outline">
                     {formatAccountType(intl, subscriber.type)}
                   </Badge>
-                  {subscriber.isFrozen && (
-                    <Badge size="sm" type="info">
-                      <FormattedMessage id="CollectiveStatus.Frozen" defaultMessage="Frozen" />
-                    </Badge>
-                  )}
-                  {!subscriber.isActive && (
+                  <AccountStatusBadges account={subscriber} />
+                  {/* The query does not select `isActive` */}
+                  {!(subscriber as typeof subscriber & { isActive?: boolean }).isActive && (
                     <Badge size="sm">
                       <FormattedMessage id="Archived" defaultMessage="Archived" />
                     </Badge>
@@ -305,14 +405,14 @@ const SubscriberDrawer = ({ id, openPlanModal }) => {
                 value={
                   <div className="flex flex-wrap gap-4">
                     {subscriber.members?.nodes?.map(admin => (
-                      <div className="flex items-center whitespace-nowrap" key={admin.id}>
+                      <div className="flex items-center whitespace-nowrap" key={admin!.id}>
                         <LinkCollective
-                          collective={admin.account}
+                          collective={admin!.account!}
                           className="flex items-center gap-2 font-medium text-slate-700 hover:text-slate-700 hover:underline"
                           withHoverCard
                           hoverCardProps={{ includeAdminMembership: { accountSlug: subscriber.slug } }}
                         >
-                          <Avatar collective={admin.account} radius={24} /> {admin.account.name}
+                          <Avatar collective={admin!.account} radius={24} /> {admin!.account!.name}
                         </LinkCollective>
                       </div>
                     ))}
@@ -327,7 +427,8 @@ const SubscriberDrawer = ({ id, openPlanModal }) => {
                     <DataTable
                       innerClassName="text-xs text-muted-foreground"
                       columns={platformBillingsColumns}
-                      data={subscriber.expenses?.nodes || []}
+                      // The API returns no `null` expenses
+                      data={(subscriber.expenses?.nodes || []) as SubscriberExpense[]}
                       mobileTableView
                       compact
                       meta={{ intl }}

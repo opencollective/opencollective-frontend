@@ -84,6 +84,7 @@ const buildCreateProviderMock = () => ({
         instructions: 'Test instructions',
         icon: 'venmo',
         referenceTemplate: '{contributionId}',
+        balanceAccountingCategory: null,
       },
     },
   },
@@ -97,6 +98,7 @@ const buildCreateProviderMock = () => ({
         icon: 'venmo',
         referenceTemplate: '{contributionId}',
         accountDetails: null,
+        balanceAccountingCategory: null,
         isArchived: false,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -110,11 +112,13 @@ const buildUpdateProviderMock = (providerId: string) => ({
     query: updateManualPaymentProviderMutation,
     variables: {
       manualPaymentProvider: { id: providerId },
+      // `ManualPaymentProviderUpdateInput` has no `type`: the API rejects updates that send one
       input: {
         name: 'Test',
         instructions: 'Test instructions',
         icon: 'venmo',
         referenceTemplate: '{contributionId}',
+        balanceAccountingCategory: null,
       },
     },
   },
@@ -128,6 +132,7 @@ const buildUpdateProviderMock = (providerId: string) => ({
         icon: 'venmo',
         referenceTemplate: '{contributionId}',
         accountDetails: null,
+        balanceAccountingCategory: null,
         isArchived: false,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),

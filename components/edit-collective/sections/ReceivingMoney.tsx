@@ -1,21 +1,27 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
 import { Paypal } from '@styled-icons/fa-brands/Paypal';
-import { get } from 'lodash';
+import { get } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 
 import hasFeature, { FEATURES } from '../../../lib/allowed-features';
 import { hasAccountMoneyManagement } from '@/lib/collective';
-import type { Account, ConnectedAccount } from '@/lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  CollectiveFeatureStatus,
+  ConnectedAccount,
+  EditCollectiveBankTransferHostQuery,
+  EditCollectiveBankTransferHostQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
+import FeatureNotSupported from '@/components/FeatureNotSupported';
 import { getI18nLink } from '@/components/I18nFormatters';
 import Stripe from '@/components/icons/Stripe';
-import PageFeatureNotSupported from '@/components/PageFeatureNotSupported';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
 
 import Loading from '../../Loading';
-import EditConnectedAccount from '../EditConnectedAccount';
 import EditPayPalAccount from '../EditPayPalAccount';
+import EditStripeAccount from '../EditStripeAccount';
 
 import BankTransferMethods from './receive-money/BankTransferMethods';
 import CustomPaymentMethods from './receive-money/CustomPaymentMethods';
@@ -27,15 +33,17 @@ const ReceivingMoney = ({
 }: {
   collective: Pick<Account, 'type' | 'slug' | 'isHost' | 'currency'> & {
     connectedAccounts: Pick<ConnectedAccount, 'service'>[];
+    features: {
+      [FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS]: CollectiveFeatureStatus;
+    };
   };
 }) => {
-  const { data, loading, refetch } = useQuery(editCollectiveBankTransferHostQuery, {
+  const { data, loading, refetch } = useQuery<
+    EditCollectiveBankTransferHostQuery,
+    EditCollectiveBankTransferHostQueryVariables
+  >(editCollectiveBankTransferHostQuery, {
     variables: { slug: collective.slug },
   });
-
-  if (!hasAccountMoneyManagement(collective)) {
-    return <PageFeatureNotSupported />;
-  }
 
   const host = data?.host;
   const manualPaymentProviders = host?.manualPaymentProviders || [];
@@ -43,6 +51,11 @@ const ReceivingMoney = ({
 
   if (loading) {
     return <Loading />;
+  } else if (
+    !hasAccountMoneyManagement(collective) ||
+    collective.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] === 'UNSUPPORTED'
+  ) {
+    return <FeatureNotSupported />;
   }
 
   return (
@@ -61,13 +74,7 @@ const ReceivingMoney = ({
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <EditConnectedAccount
-                // @ts-expect-error EditConnectedAccount is not typed yet
-                collective={collective}
-                service="stripe"
-                variation="RECEIVING"
-                connectedAccount={collective.connectedAccounts?.find(c => c.service === 'stripe')}
-              />
+              <EditStripeAccount collective={collective} />
             </CardContent>
           </Card>
           {hasFeature(collective, FEATURES.PAYPAL_DONATIONS) && (

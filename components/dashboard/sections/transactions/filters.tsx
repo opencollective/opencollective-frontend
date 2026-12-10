@@ -1,10 +1,10 @@
 import React from 'react';
-import { omit } from 'lodash';
+import { omit } from 'lodash-es';
 import { defineMessage } from 'react-intl';
 import { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../../lib/filters/filter-types';
-import { boolean, integer, isMulti, limit, offset } from '../../../../lib/filters/schemas';
+import { boolean, integer, isMulti, limitWithMax, offset } from '../../../../lib/filters/schemas';
 import type {
   Currency,
   PaymentMethodType,
@@ -36,7 +36,7 @@ const sortFilter = buildSortFilter({
 });
 const clearedAtDateFilter = {
   ...dateFilter,
-  toVariables: value => dateToVariables(value, 'cleared'),
+  toVariables: (value: z.infer<typeof dateFilter.schema>) => dateToVariables(value, 'cleared'),
   filter: {
     ...dateFilter.filter,
     labelMsg: defineMessage({ id: 'Gh3Obs', defaultMessage: 'Effective Date' }),
@@ -44,7 +44,7 @@ const clearedAtDateFilter = {
 };
 
 export const schema = z.object({
-  limit: limit.default(20),
+  limit: limitWithMax(10_000).default(20), // The API accepts up to 10,000 transactions per page
   offset,
   date: dateFilter.schema,
   clearedAt: clearedAtDateFilter.schema,
@@ -83,11 +83,11 @@ export const toVariables: FiltersToVariables<FilterValues, TransactionsTableQuer
   date: dateFilter.toVariables,
   clearedAt: clearedAtDateFilter.toVariables,
   amount: amountFilter.toVariables,
-  virtualCard: (virtualCardIds, key) => ({ [key]: virtualCardIds.map(id => ({ id })) }),
+  virtualCard: (virtualCardIds, key) => ({ [key]: virtualCardIds!.map(id => ({ id })) }), // Only called with a value
   expenseId: id => ({ expense: { legacyId: id } }),
   orderId: id => ({ order: { legacyId: id } }),
   paymentMethod: paymentMethodFilter.toVariables,
-  paymentMethodId: ids => ({ paymentMethod: ids.map(id => ({ id })) }),
+  paymentMethodId: ids => ({ paymentMethod: ids!.map(id => ({ id })) }), // Only called with a value
   payoutMethodId: id => ({ payoutMethod: { id } }),
 };
 
@@ -106,7 +106,7 @@ export const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
         {...props}
       />
     ),
-    valueRenderer: ({ value, intl }) => i18nTransactionType(intl, value),
+    valueRenderer: ({ value, intl }) => i18nTransactionType(intl!, value!), // Rendered with `intl` and a value
   },
   kind: {
     labelMsg: defineMessage({ id: 'Transaction.Kind', defaultMessage: 'Kind' }),
@@ -129,12 +129,12 @@ export const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
         />
       );
     },
-    valueRenderer: ({ value, intl }) => i18nTransactionKind(intl, value),
+    valueRenderer: ({ value, intl }) => i18nTransactionKind(intl!, value!), // Rendered with `intl` and a value
   },
   paymentMethod: paymentMethodFilter.filter,
   virtualCard: {
     labelMsg: defineMessage({ id: 'PayoutMethod.Type.VirtualCard', defaultMessage: 'Virtual Card' }),
-    valueRenderer: ({ value }) => <VirtualCardRenderer id={value} />,
+    valueRenderer: ({ value }) => <VirtualCardRenderer id={value!} />,
   },
   isRefund: {
     labelMsg: defineMessage({ defaultMessage: 'Is Refund', id: 'o+jEZR' }),
@@ -180,12 +180,13 @@ export const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
       <ComboSelectFilter
         isMulti
         options={Object.values(omit(ExpenseType, ExpenseType.FUNDING_REQUEST))
-          .map(value => ({ label: valueRenderer({ value, intl }), value }))
+          // The filter dropdown always provides the renderer
+          .map(value => ({ label: valueRenderer!({ value, intl }), value }))
           .sort(sortSelectOptions)}
         {...props}
       />
     ),
-    valueRenderer: ({ value, intl }) => i18nExpenseType(intl, value),
+    valueRenderer: ({ value, intl }) => i18nExpenseType(intl!, value!), // Rendered with `intl` and a value
   },
   orderId: {
     labelMsg: defineMessage({ defaultMessage: 'Contribution ID', id: 'cVkF3C' }),
@@ -235,15 +236,15 @@ export const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
   },
   group: {
     labelMsg: defineMessage({ defaultMessage: 'Group ID', id: 'nBKj/i' }),
-    valueRenderer: ({ value }) => value.substring(0, 8),
+    valueRenderer: ({ value }) => value!.substring(0, 8),
     Component: props => <ComboSelectFilter isMulti creatable {...props} valueRenderer={undefined} />, // undefined valueRenderer to show full group ID in select filter
   },
   payoutMethodId: {
     labelMsg: defineMessage({ defaultMessage: 'Payout Method', id: 'PayoutMethod' }),
-    valueRenderer: ({ value }) => value.split('-')[0],
+    valueRenderer: ({ value }) => value!.split('-')[0],
   },
   paymentMethodId: {
     labelMsg: defineMessage({ defaultMessage: 'Payment Method', id: 'paymentmethod.label' }),
-    valueRenderer: ({ value }) => value.split('-')[0],
+    valueRenderer: ({ value }) => value!.split('-')[0],
   },
 };

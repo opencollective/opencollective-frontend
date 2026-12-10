@@ -19,6 +19,8 @@ import { ImportedTransactionDataList } from './ImportedTransactionDataList';
 import { TransactionsImportRowNoteForm } from './TransactionsImportRowNoteForm';
 import { TransactionsImportRowStatusBadge } from './TransactionsImportRowStatusBadge';
 
+type ImportRow = NonNullable<NonNullable<TransactionsImportQuery['transactionsImport']>['rows']['nodes']>[number];
+
 export const TransactionsImportRowDrawer = ({
   getActions,
   row,
@@ -26,12 +28,12 @@ export const TransactionsImportRowDrawer = ({
   autoFocusNoteForm,
   ...props
 }: {
-  row: TransactionsImportQuery['transactionsImport']['rows']['nodes'][number];
-  getActions: GetActions<TransactionsImportQuery['transactionsImport']['rows']['nodes'][number]>;
+  row: ImportRow;
+  getActions: GetActions<ImportRow>;
   rowIndex: number;
-  autoFocusNoteForm: boolean;
+  autoFocusNoteForm?: boolean;
 } & ComponentProps<typeof Sheet>) => {
-  const dropdownTriggerRef = React.useRef(undefined);
+  const dropdownTriggerRef = React.useRef<HTMLButtonElement>(undefined!); // Set by React when the header mounts
   const [hasRawValuesExpanded, setHasRawValuesExpanded] = React.useState(false);
   return (
     <Sheet {...props}>
@@ -97,7 +99,7 @@ export const TransactionsImportRowDrawer = ({
                   <DataListItemLabel>
                     <FormattedMessage id="AddFundsModal.source" defaultMessage="Source" />
                   </DataListItemLabel>
-                  <DataListItemValue>{row.transactionsImport.source}</DataListItemValue>
+                  <DataListItemValue>{row.transactionsImport!.source}</DataListItemValue>
                 </DataListItem>
                 <DataListItem>
                   <DataListItemLabel>
@@ -131,7 +133,7 @@ export const TransactionsImportRowDrawer = ({
                   </DataListItem>
                   <DataListItem>
                     <CollapsibleContent className="mt-2 text-sm">
-                      <ImportedTransactionDataList row={row} transactionsImport={row.transactionsImport} hideBasics />
+                      <ImportedTransactionDataList row={row} transactionsImport={row.transactionsImport!} hideBasics />
                     </CollapsibleContent>
                   </DataListItem>
                 </Collapsible>
@@ -157,7 +159,7 @@ export const TransactionsImportRowDrawer = ({
                       <FormattedMessage id="TransactionImportRow.LinkedTo" defaultMessage="Linked to" />
                     </DataListItemLabel>
                     <DataListItemValue>
-                      <StyledLink href={`/${row.order.toAccount.slug}/contributions/${row.order.legacyId}`}>
+                      <StyledLink href={`/${row.order.toAccount!.slug}/contributions/${row.order.legacyId}`}>
                         <FormattedMessage
                           defaultMessage="Contribution #{id}"
                           id="Siv4wU"

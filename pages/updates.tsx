@@ -1,16 +1,25 @@
 import React, { useEffect } from 'react';
-import { omitBy } from 'lodash';
+import { omitBy } from 'lodash-es';
 import type { InferGetServerSidePropsType } from 'next';
+import type { NextRouter } from 'next/router';
 import { useRouter } from 'next/router';
+import type { ParsedUrlQueryInput } from 'querystring';
 import { FormattedMessage } from 'react-intl';
 
 import { FEATURES, getFeatureStatus, isFeatureSupported } from '../lib/allowed-features';
 import { getSSRQueryHelpers } from '../lib/apollo-client';
-import { shouldIndexAccountOnSearchEngines } from '../lib/collective';
+import { isHiddenAccount, shouldIndexAccountOnSearchEngines } from '../lib/collective';
 import { ERROR } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type { UpdatesPageQuery, UpdatesPageQueryVariables } from '../lib/graphql/types/v2/graphql';
+import { OrderDirection, UpdateDateTimeField } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
-import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getDashboardRoute } from '../lib/url-helpers';
+import {
+  addParentToURLIfMissing,
+  getCollectivePageCanonicalURL,
+  getDashboardRoute,
+  getWrongParentRedirect,
+} from '../lib/url-helpers';
 import type { NextParsedUrlQuery } from 'next/dist/server/request-meta';
 
 import Body from '../components/Body';
@@ -47,6 +56,7 @@ const updatesPageQuery = gql`
       name
       slug
       type
+      settings
       ... on Event {
         parent {
           id
@@ -107,23 +117,28 @@ const getPropsFromQuery = (query: NextParsedUrlQuery) => ({
   limit: Number(query?.limit) || UPDATES_PER_PAGE,
 });
 
-const getUpdatesVariables = props => {
+const getUpdatesVariables = (props: Partial<ReturnType<typeof getPropsFromQuery>>): UpdatesPageQueryVariables => {
   return {
-    collectiveSlug: props.slug,
+    collectiveSlug: props.slug!,
     offset: props.offset,
     limit: props.limit,
-    orderBy: { field: 'PUBLISHED_AT', direction: props.orderBy === 'oldest' ? 'ASC' : 'DESC' },
+    orderBy: {
+      field: UpdateDateTimeField.PUBLISHED_AT,
+      direction: props.orderBy === 'oldest' ? OrderDirection.ASC : OrderDirection.DESC,
+    },
     searchTerm: props.searchTerm,
   };
 };
 
 const updatesPageQueryHelper = getSSRQueryHelpers<
-  ReturnType<typeof getUpdatesVariables>,
-  ReturnType<typeof getPropsFromQuery>
+  UpdatesPageQueryVariables,
+  ReturnType<typeof getPropsFromQuery>,
+  UpdatesPageQuery
 >({
   query: updatesPageQuery,
   getPropsFromContext: ctx => getPropsFromQuery(ctx.query),
   getVariablesFromContext: (ctx, props) => getUpdatesVariables(props),
+  getRedirectFromContext: (ctx, data) => getWrongParentRedirect(ctx.query, data.account, '/updates'),
   skipClientIfSSRThrows404: true,
 });
 
@@ -150,7 +165,7 @@ export default function UpdatesPage(props: InferGetServerSidePropsType<typeof ge
     }
   }, [LoggedInUser]);
 
-  const updateQuery = (router, newParams) => {
+  const updateQuery = (router: NextRouter, newParams: ParsedUrlQueryInput) => {
     const query = omitBy({ ...router.query, ...newParams }, (value, key) => !value || ROUTE_PARAMS.includes(key));
     const pathname = router.asPath.split('?')[0];
     return router.push({ pathname, query });
@@ -164,7 +179,7 @@ export default function UpdatesPage(props: InferGetServerSidePropsType<typeof ge
           error={queryResult.error || updatesPageQueryHelper.getSSRErrorFromPageProps(props)}
         />
       );
-    } else if (!isFeatureSupported(collective, FEATURES.UPDATES)) {
+    } else if (!isFeatureSupported(collective, FEATURES.UPDATES) || isHiddenAccount(collective)) {
       return <ErrorPage error={{ type: ERROR.NOT_FOUND }} />;
     }
   }
@@ -227,10 +242,10 @@ export default function UpdatesPage(props: InferGetServerSidePropsType<typeof ge
             {updates && (
               <div className="mt-4 flex justify-center">
                 <Pagination
-                  total={updates.totalCount}
-                  limit={updates.limit}
-                  offset={updates.offset}
-                  onPageChange={page => updateQuery(router, { offset: (page - 1) * updates.limit })}
+                  total={updates.totalCount!}
+                  limit={updates.limit!}
+                  offset={updates.offset!}
+                  onPageChange={page => updateQuery(router, { offset: (page - 1) * updates.limit! })}
                 />
               </div>
             )}

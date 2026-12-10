@@ -1,4 +1,4 @@
-import { defineMessages } from 'react-intl';
+import { defineMessages, type IntlShape } from 'react-intl';
 
 import { CollectiveType } from '../constants/collectives';
 
@@ -23,6 +23,10 @@ const TypesI18n = defineMessages({
     id: 'ContributionType.Project',
     defaultMessage: 'Project',
   },
+  [CollectiveType.PLATFORM]: {
+    id: 'platform',
+    defaultMessage: 'Platform',
+  },
 });
 
 /**
@@ -33,8 +37,8 @@ const TypesI18n = defineMessages({
  * @param {object} `intl` - see `injectIntl`
  * @param {string} `type`
  */
-const formatAccountType = (intl, type): string => {
-  const i18nMsg = TypesI18n[type];
+const formatAccountType = (intl: IntlShape, type: string): string => {
+  const i18nMsg = TypesI18n[type as keyof typeof TypesI18n];
   return i18nMsg ? intl.formatMessage(i18nMsg) : type;
 };
 

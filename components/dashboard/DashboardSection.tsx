@@ -1,5 +1,5 @@
 import React, { useContext } from 'react';
-import { values } from 'lodash';
+import { values } from 'lodash-es';
 import { useIntl } from 'react-intl';
 
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
@@ -30,15 +30,15 @@ import AccountSettings from './sections/AccountSettings';
 import AllCollectives from './sections/collectives/AllCollectives';
 import HostApplications from './sections/collectives/HostApplications';
 import HostedCollectives from './sections/collectives/HostedCollectives';
-import PeopleRouter from './sections/community/People';
 import HostExpectedFunds from './sections/contributions/HostExpectedFunds';
 import IncomingContributions from './sections/contributions/IncomingContributions';
 import IncompleteContributions from './sections/contributions/IncompleteContributions';
+import InternalTransfers from './sections/contributions/InternalTransfers';
 import OutgoingContributions from './sections/contributions/OutgoingContributions';
 import Contributors from './sections/Contributors';
 import ApprovePaymentRequests from './sections/expenses/ApprovePaymentRequests';
-import HostExpenses from './sections/expenses/HostDashboardExpenses';
 import HostPaymentRequests from './sections/expenses/HostPaymentRequests';
+import IssuedPaymentRequests from './sections/expenses/IssuedPaymentRequests';
 import { PaidDisbursements } from './sections/expenses/PaidDisbursements';
 import PayDisbursements from './sections/expenses/PayDisbursements';
 import PaymentRequests from './sections/expenses/PaymentRequests';
@@ -57,6 +57,7 @@ import InvoicesReceipts from './sections/invoices-receipts/InvoicesReceipts';
 import HostDashboardTaxForms from './sections/legal-documents/HostDashboardTaxForms';
 import NotificationsSettings from './sections/NotificationsSettings';
 import Overview from './sections/overview/Overview';
+import PeopleRouter from './sections/People';
 import { DashboardPlatformSubscription } from './sections/platform-subscription/DashboardPlatformSubscription';
 import Reports from './sections/reports/Reports';
 import Search from './sections/search/Search';
@@ -87,13 +88,25 @@ import { DashboardContext } from './DashboardContext';
 import DashboardErrorBoundary from './DashboardErrorBoundary';
 import DashboardHeader from './DashboardHeader';
 
-const DASHBOARD_COMPONENTS = {
+/**
+ * Props passed to dashboard section components. Kept explicit so JSX checking
+ * does not depend on inferring a union of dozens of component types (where an
+ * extra prop like `subpath` fails against the inferred intersection).
+ */
+type DashboardComponentProps = {
+  accountSlug: string;
+  account: any;
+  subpath?: string[];
+  isDashboard?: boolean;
+};
+
+const DASHBOARD_COMPONENTS: Record<string, React.ComponentType<DashboardComponentProps>> = {
   [SECTIONS.HOSTED_COLLECTIVES]: HostedCollectives,
   [SECTIONS.CHART_OF_ACCOUNTS]: HostAdminAccountingSection,
   [SECTIONS.OFF_PLATFORM_CONNECTIONS]: OffPlatformConnections,
   [SECTIONS.OFF_PLATFORM_TRANSACTIONS]: OffPlatformTransactions,
   [SECTIONS.LEDGER_CSV_IMPORTS]: CSVTransactionsImports,
-  [SECTIONS.HOST_EXPENSES]: HostExpenses,
+  [SECTIONS.HOST_EXPENSES]: PayDisbursements,
   [SECTIONS.PAY_DISBURSEMENTS]: PayDisbursements,
   [SECTIONS.PAID_DISBURSEMENTS]: PaidDisbursements,
   [SECTIONS.APPROVE_PAYMENT_REQUESTS]: ApprovePaymentRequests,
@@ -108,6 +121,7 @@ const DASHBOARD_COMPONENTS = {
   [SECTIONS.EXPENSES]: ReceivedExpenses,
   [SECTIONS.PAYMENT_REQUESTS]: PaymentRequests,
   [SECTIONS.SUBMITTED_EXPENSES]: SubmittedExpenses,
+  [SECTIONS.ISSUED_PAYMENT_REQUESTS]: IssuedPaymentRequests,
   [SECTIONS.HOSTED_FUNDS]: HostedFunds,
   [SECTIONS.HOSTED_GRANTS]: HostedGrants,
   [SECTIONS.GRANTS]: Grants,
@@ -118,6 +132,7 @@ const DASHBOARD_COMPONENTS = {
   [SECTIONS.KYC]: KYCRequests,
   [SECTIONS.INCOMING_CONTRIBUTIONS]: IncomingContributions,
   [SECTIONS.OUTGOING_CONTRIBUTIONS]: OutgoingContributions,
+  [SECTIONS.INTERNAL_TRANSFERS]: InternalTransfers,
   [SECTIONS.HOST_EXPECTED_FUNDS]: HostExpectedFunds,
   [SECTIONS.INCOMPLETE_CONTRIBUTIONS]: IncompleteContributions,
   [SECTIONS.TRANSACTIONS]: AccountTransactions,
@@ -185,8 +200,11 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
     );
   }
 
-  const RootComponent = ROOT_COMPONENTS[section];
-  if (RootComponent && LoggedInUser.isRoot && activeSlug === ROOT_PROFILE_KEY) {
+  // An undefined section matches none of the maps below and ends on NotFound
+  const sectionKey = section as string;
+
+  const RootComponent = ROOT_COMPONENTS[sectionKey];
+  if (RootComponent && LoggedInUser!.isRoot && activeSlug === ROOT_PROFILE_KEY) {
     return (
       <div className="w-full">
         <DashboardErrorBoundary>
@@ -196,46 +214,49 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
     );
   }
 
-  const DashboardComponent = DASHBOARD_COMPONENTS[section];
+  const DashboardComponent = DASHBOARD_COMPONENTS[sectionKey];
   if (DashboardComponent) {
     return (
       <div className="h-full w-full">
         <DashboardErrorBoundary>
-          <DashboardComponent accountSlug={account.slug} account={account} subpath={subpath} isDashboard />
+          <DashboardComponent accountSlug={account!.slug} account={account} subpath={subpath} isDashboard />
         </DashboardErrorBoundary>
       </div>
     );
   }
 
   // Legacy settings component (new sections without AccountSettings)
-  const LegacySettingsComponent = LEGACY_SETTINGS_COMPONENTS[section];
+  const LegacySettingsComponent = LEGACY_SETTINGS_COMPONENTS[sectionKey];
   if (LegacySettingsComponent) {
     return (
       <div className="w-full">
         <DashboardErrorBoundary>
-          <LegacySettingsComponent accountSlug={account.slug} subpath={subpath} />
+          <LegacySettingsComponent accountSlug={account!.slug} account={account} subpath={subpath} />
         </DashboardErrorBoundary>
       </div>
     );
   }
 
   // Settings component
-  const SettingsComponent = SETTINGS_COMPONENTS[section];
+  const SettingsComponent = SETTINGS_COMPONENTS[sectionKey];
   if (SettingsComponent) {
     return (
       <div className="mx-auto w-full max-w-(--breakpoint-md)">
         <DashboardErrorBoundary>
-          <SettingsComponent account={account} accountSlug={account.slug} subpath={subpath} />
+          <SettingsComponent account={account!} accountSlug={account!.slug} subpath={subpath} />
         </DashboardErrorBoundary>
       </div>
     );
   }
 
-  if (values(LEGACY_SECTIONS).includes(section)) {
+  if (values(LEGACY_SECTIONS).includes(sectionKey)) {
     return (
       <div className="w-full">
-        {SECTION_LABELS[section] && section !== ALL_SECTIONS.GIFT_CARDS && (
-          <DashboardHeader className="mb-2" title={formatMessage(SECTION_LABELS[section])} />
+        {SECTION_LABELS[sectionKey as keyof typeof SECTION_LABELS] && (
+          <DashboardHeader
+            className="mb-2"
+            title={formatMessage(SECTION_LABELS[sectionKey as keyof typeof SECTION_LABELS])}
+          />
         )}
 
         <DashboardErrorBoundary>
@@ -245,11 +266,14 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
     );
   }
 
-  if (values(LEGACY_SETTINGS_SECTIONS).includes(section)) {
+  if (values(LEGACY_SETTINGS_SECTIONS).includes(sectionKey)) {
     return (
       <div className="mx-auto w-full max-w-(--breakpoint-md)">
-        {SECTION_LABELS[section] && section !== ALL_SECTIONS.GIFT_CARDS && (
-          <DashboardHeader className="mb-2" title={formatMessage(SECTION_LABELS[section])} />
+        {SECTION_LABELS[sectionKey as keyof typeof SECTION_LABELS] && (
+          <DashboardHeader
+            className="mb-2"
+            title={formatMessage(SECTION_LABELS[sectionKey as keyof typeof SECTION_LABELS])}
+          />
         )}
         <DashboardErrorBoundary>
           <AccountSettings account={account} section={section} />

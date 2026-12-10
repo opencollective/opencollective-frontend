@@ -2,6 +2,7 @@ import React from 'react';
 import { gql, useMutation, useQuery } from '@apollo/client';
 import { Download, FileText, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/router';
+import type { IntlShape } from 'react-intl';
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
@@ -9,16 +10,23 @@ import type { Action, GetActions } from '@/lib/actions/types';
 import dayjs from '@/lib/dayjs';
 import { i18nGraphqlException } from '@/lib/errors';
 import { formatFileSize } from '@/lib/file-utils';
-import type { FilterComponentConfigs, Views } from '@/lib/filters/filter-types';
+import type { FilterComponentConfigs, FilterConfig, Views } from '@/lib/filters/filter-types';
 import { integer } from '@/lib/filters/schemas';
-import type { ExportRequestsQuery, ExportRequestsQueryVariables } from '@/lib/graphql/types/v2/graphql';
+import type {
+  ExportRequestsQuery,
+  ExportRequestsQueryVariables,
+  RemoveExportRequestMutation,
+  RemoveExportRequestMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { ExportRequestStatus, ExportRequestType } from '@/lib/graphql/types/v2/graphql';
+import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 
 import Avatar from '../../../Avatar';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { useModal } from '../../../ModalContext';
 import { actionsColumn, DataTable } from '../../../table/DataTable';
+import type { ColumnDef } from '../../../table/tableFeatures';
 import { Badge } from '../../../ui/Badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/Tooltip';
 import { useToast } from '../../../ui/useToast';
@@ -92,7 +100,7 @@ const removeExportRequestMutation = gql`
   }
 `;
 
-const getColumns = ({ intl }) => {
+const getColumns = ({ intl }: { intl: IntlShape }): ColumnDef<ExportRequestNode>[] => {
   return [
     {
       accessorKey: 'name',
@@ -194,7 +202,7 @@ const getColumns = ({ intl }) => {
 
 const PAGE_SIZE = 20;
 
-const typeFilter = {
+const typeFilter: FilterConfig<ExportRequestType | undefined> = {
   schema: z.nativeEnum(ExportRequestType).optional(),
   filter: {
     labelMsg: defineMessage({ defaultMessage: 'Type', id: 'expense.type' }),
@@ -209,11 +217,11 @@ const typeFilter = {
         {...props}
       />
     ),
-    valueRenderer: ({ intl, value }) => intl.formatMessage(ExportTypeLabels[value]),
+    valueRenderer: ({ intl, value }) => intl!.formatMessage(ExportTypeLabels[value]), // Rendered with `intl`
   },
 };
 
-const statusFilter = {
+const statusFilter: FilterConfig<ExportRequestStatus | undefined> = {
   schema: z.nativeEnum(ExportRequestStatus).optional(),
   filter: {
     labelMsg: defineMessage({ defaultMessage: 'Status', id: 'expense.status' }),
@@ -228,7 +236,7 @@ const statusFilter = {
         {...props}
       />
     ),
-    valueRenderer: ({ intl, value }) => intl.formatMessage(ExportStatusLabels[value]),
+    valueRenderer: ({ intl, value }) => intl!.formatMessage(ExportStatusLabels[value]), // Rendered with `intl`
   },
 };
 
@@ -244,14 +252,20 @@ const filters: FilterComponentConfigs<z.infer<typeof schema>> = {
   status: statusFilter.filter,
 };
 
-const Exports = ({ accountSlug, subpath }: DashboardSectionProps) => {
+const Exports = ({ accountSlug, subpath, account }: DashboardSectionProps) => {
   const intl = useIntl();
   const router = useRouter();
   const { toast } = useToast();
   const { showConfirmationModal } = useModal();
+  const { LoggedInUser } = useLoggedInUser();
   const selectedExportRequestId = subpath?.[0] || null;
   const pushSubpath = React.useMemo(() => makePushSubpath(router), [router]);
-  const [removeExportRequest] = useMutation(removeExportRequestMutation);
+  const [removeExportRequest] = useMutation<RemoveExportRequestMutation, RemoveExportRequestMutationVariables>(
+    removeExportRequestMutation,
+  );
+
+  // Deleting an export is reserved for admins; accountants can request, download and rename them.
+  const canDelete = Boolean(account && LoggedInUser?.isAdminOfCollective(account));
 
   const views: Views<z.infer<typeof schema>> = [
     {
@@ -367,20 +381,22 @@ const Exports = ({ accountSlug, subpath }: DashboardSectionProps) => {
           label: intl.formatMessage({ defaultMessage: 'Download', id: 'Download' }),
           Icon: Download,
           href: exportRequest.file.url,
-          target: '_blank',
+          openInNewTab: true,
         });
       }
 
-      secondary.push({
-        key: 'delete',
-        label: intl.formatMessage({ defaultMessage: 'Delete', id: 'actions.delete' }),
-        Icon: Trash2,
-        onClick: () => handleRemove(exportRequest),
-      });
+      if (canDelete) {
+        secondary.push({
+          key: 'delete',
+          label: intl.formatMessage({ defaultMessage: 'Delete', id: 'actions.delete' }),
+          Icon: Trash2,
+          onClick: () => handleRemove(exportRequest),
+        });
+      }
 
       return { primary, secondary };
     },
-    [intl, handleRemove],
+    [intl, handleRemove, canDelete],
   );
 
   const columns = React.useMemo(() => getColumns({ intl }), [intl]);
@@ -413,12 +429,14 @@ const Exports = ({ accountSlug, subpath }: DashboardSectionProps) => {
             mobileTableView
             showQuickActions
           />
-          <Pagination queryFilter={queryFilter} total={data?.exportRequests?.totalCount} />
+          <Pagination queryFilter={queryFilter} total={data?.exportRequests?.totalCount as number | undefined} />{' '}
+          {/* The API always counts */}
         </div>
       )}
 
       <ExportRequestDetailsDrawer
         exportRequestId={selectedExportRequestId}
+        canDelete={canDelete}
         onClose={() => pushSubpath('')}
         onDelete={exportRequest => {
           handleRemove(exportRequest);

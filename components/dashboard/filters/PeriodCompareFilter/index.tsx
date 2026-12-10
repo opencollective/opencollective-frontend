@@ -2,7 +2,7 @@ import React from 'react';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import { clsx } from 'clsx';
 import type { Dayjs } from 'dayjs';
-import { isEqual, omit } from 'lodash';
+import { isEqual, omit } from 'lodash-es';
 import { ArrowRight, CalendarIcon, ChevronDown } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import type { z } from 'zod';
@@ -27,22 +27,28 @@ import { PeriodFilterCompare, PeriodFilterType, schema } from './schema';
 
 type PeriodCompareFilterValueType = z.infer<typeof schema>;
 
-const getAvailableTimeUnits = (value: PeriodCompareFilterValueType): TimeUnit[] => {
+const getAvailableTimeUnits = (value: PeriodCompareFilterValueType) => {
   const { dateTo, dateFrom } = getPeriodDates(value);
   let startDate = dateFrom;
   let endDate = dateTo;
   // All options (a subset of TimeUnit)
-  const timeUnits = [TimeUnit.HOUR, TimeUnit.DAY, TimeUnit.WEEK, TimeUnit.MONTH, TimeUnit.YEAR];
+  const timeUnits: (keyof typeof i18nTimeUnit)[] = [
+    TimeUnit.HOUR,
+    TimeUnit.DAY,
+    TimeUnit.WEEK,
+    TimeUnit.MONTH,
+    TimeUnit.YEAR,
+  ];
 
-  if (!dateFrom) {
+  if (!startDate) {
     startDate = dayjs.utc('2016-01-01');
   }
-  if (!dateTo) {
+  if (!endDate) {
     endDate = dayjs.utc();
   }
 
   // Return all time units that have a period of at least 2 and at most 400 units
-  const availableUnits = timeUnits.reduce((acc, unit) => {
+  const availableUnits = timeUnits.reduce<typeof timeUnits>((acc, unit) => {
     const periods = endDate.diff(startDate, getDayjsOpUnit(unit)) + 1;
     if (periods >= 2 && periods <= 400) {
       acc.push(unit);
@@ -62,7 +68,7 @@ function getClosestPeriodStart(date: Dayjs, timeUnit: TimeUnit) {
     : nextPeriodStart;
 }
 
-function formatShortDate(inputDate) {
+function formatShortDate(inputDate: dayjs.ConfigType) {
   const date = dayjs.utc(inputDate);
   const currentYear = dayjs.utc().year();
   const dateYear = date.year();
@@ -76,7 +82,7 @@ function formatShortDate(inputDate) {
   }
 }
 
-export function formatPeriod({ from, to }): string {
+export function formatPeriod({ from, to }: { from?: dayjs.ConfigType; to?: dayjs.ConfigType }): string {
   if (!from || !to) {
     return '';
   }
@@ -104,8 +110,9 @@ function getPeriodDates(value: PeriodCompareFilterValueType): {
   if (value.type === PeriodFilterType.ALL_TIME) {
     return { dateFrom: undefined, dateTo: undefined };
   }
-  const IsoTimeUnit = getDayjsIsoUnit(value.timeUnit);
-  const OpTimeUnit = getDayjsOpUnit(value.timeUnit);
+  // `timeUnit` and `compare` are always set by the schema's transform
+  const IsoTimeUnit = getDayjsIsoUnit(value.timeUnit!);
+  const OpTimeUnit = getDayjsOpUnit(value.timeUnit!);
 
   const now = dayjs.utc();
   let dateTo = now.endOf('day');
@@ -144,8 +151,8 @@ function getPeriodDates(value: PeriodCompareFilterValueType): {
     dateTo = dayjs.utc(value.lte).endOf(IsoTimeUnit);
   }
 
-  // Adjust dateFrom to closest period start
-  dateFrom = getClosestPeriodStart(dateFrom, value.timeUnit);
+  // Every non-ALL_TIME period sets `dateFrom`, either from its type or from `gte`
+  dateFrom = getClosestPeriodStart(dateFrom!, value.timeUnit!);
 
   let compareFrom, compareTo;
 
@@ -258,7 +265,7 @@ const PeriodCompareFilter = ({
           >
             <SelectPrimitive.Trigger asChild>
               <Button size="sm" variant="outline" className="gap-1 rounded-full">
-                <span>{intl.formatMessage(i18nPeriodFilterCompare[value.compare])}</span>
+                <span>{intl.formatMessage(i18nPeriodFilterCompare[value.compare!])}</span>
 
                 <ChevronDown size={16} className="text-muted-foreground" />
               </Button>
@@ -315,12 +322,13 @@ function RangeSelector({
   onChange: (val: PeriodCompareFilterValueType) => void;
 }) {
   const dateVariables = getPeriodDates(value);
+  // The range selector is not rendered for `ALL_TIME`, the only type without dates
   const initialValues = {
     ...value,
-    gte: dateVariables.dateFrom.format('YYYY-MM-DD'),
-    lte: dateVariables.dateTo.format('YYYY-MM-DD'),
+    gte: dateVariables.dateFrom!.format('YYYY-MM-DD'),
+    lte: dateVariables.dateTo!.format('YYYY-MM-DD'),
   };
-  const [tmpValue, setTmpValue] = React.useState(initialValues);
+  const [tmpValue, setTmpValue] = React.useState<PeriodCompareFilterValueType>(initialValues);
   const hasChanged = !isEqual(tmpValue, initialValues);
   const { success } = schema.safeParse(tmpValue);
   const canApply = hasChanged && success;
@@ -354,7 +362,7 @@ function RangeSelector({
         <Calendar
           weekStartsOn={1}
           mode="range"
-          defaultMonth={dateVariables.dateFrom.toDate()}
+          defaultMonth={dateVariables.dateFrom!.toDate()}
           selected={{
             from: dateRange.from.isValid() ? dateRange.from.toDate() : undefined,
             to: dateRange.to.isValid() ? dateRange.to.toDate() : undefined,

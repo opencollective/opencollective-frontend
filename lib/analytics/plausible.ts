@@ -1,23 +1,24 @@
 import type { AnalyticsEvent } from './events';
 import type { AnalyticsProperty } from './properties';
 
+type PlausibleOptions = {
+  u?: string;
+  props?: Record<string, string | boolean | number>;
+};
+
+type PlausibleFunction = {
+  (event: string, options: PlausibleOptions): void;
+  q?: [string, PlausibleOptions][];
+};
+
 declare global {
   interface Window {
-    plausible?: {
-      (
-        event: string,
-        options: {
-          u?: string;
-          props?: Record<string, string | boolean | number>;
-        },
-      ): void;
-      q?: any[];
-    };
+    plausible?: PlausibleFunction;
   }
 }
 
 type TrackOptions = {
-  props?: Record<AnalyticsProperty, string | number | boolean>;
+  props?: Partial<Record<AnalyticsProperty, string | number | boolean>>;
 };
 
 export function track(event: AnalyticsEvent | 'pageview', options: TrackOptions = {}) {
@@ -51,14 +52,6 @@ export function normalizeLocation(href: string): string {
       /(\/email\/unsubscribe\/)[^/]+\/[^/]+\/([^/]+)\/[^/]+(.*)/,
       '$1[email]/[slug]/$2/[token]$3',
     );
-  } else if (pathname.match(/\/[^/]+\/redeem\/.*/)) {
-    url.pathname = pathname.replace(/\/[^/]+\/redeem\/[^/]+(.*)/, '/[slug]/redeem/[code]$1');
-  } else if (pathname.startsWith('/redeem/')) {
-    url.pathname = pathname.replace(/\/redeem\/[^/]+(.*)/, '/redeem/[code]$1');
-  } else if (pathname.match(/\/[^/]+\/redeemed\/.*/)) {
-    url.pathname = pathname.replace(/\/[^/]+\/redeemed\/[^/]+(.*)/, '/[slug]/redeemed/[code]$1');
-  } else if (pathname.startsWith('/redeemed/')) {
-    url.pathname = pathname.replace(/\/redeemed\/[^/]+(.*)/, '/redeemed/[code]$1');
   }
 
   return url.href;
@@ -71,11 +64,11 @@ export function normalizeLocation(href: string): string {
     window.plausible =
       window.plausible ||
       function (...args) {
-        (window.plausible.q = window.plausible.q || []).push(args);
+        (window.plausible!.q = window.plausible!.q || []).push(args); // Only callable once set
       };
   }
 
-  let lastLocationPathName;
+  let lastLocationPathName: string | undefined;
 
   function trackPageView() {
     if (lastLocationPathName === location.pathname) {

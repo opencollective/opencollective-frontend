@@ -1,9 +1,8 @@
 import React from 'react';
-import type { ColumnDef, TableMeta } from '@tanstack/react-table';
 import { FormattedMessage } from 'react-intl';
 
 import type { GetActions } from '../../lib/actions/types';
-import type { Agreement } from '../../lib/graphql/types/v2/graphql';
+import type { Agreement, AgreementViewFieldsFragment } from '../../lib/graphql/types/v2/graphql';
 
 import { AccountHoverCard } from '../AccountHoverCard';
 import Avatar from '../Avatar';
@@ -12,6 +11,7 @@ import { Box } from '../Grid';
 import StyledHr from '../StyledHr';
 import StyledLinkButton from '../StyledLinkButton';
 import { actionsColumn, DataTable } from '../table/DataTable';
+import type { ColumnDef, TableMeta } from '../table/tableFeatures';
 import { P } from '../Text';
 import UploadedFilePreview from '../UploadedFilePreview';
 
@@ -27,7 +27,8 @@ const columns: ColumnDef<Agreement>[] = [
     meta: { className: 'w-40 sm:w-56' },
 
     cell: ({ cell }) => {
-      const account = cell.getValue() as Agreement['account'];
+      // The agreements are fetched with the AgreementViewFields fragment, which includes AccountHoverCardFields
+      const account = cell.getValue() as AgreementViewFieldsFragment['account'];
       return (
         <AccountHoverCard
           account={account}
@@ -85,6 +86,7 @@ const columns: ColumnDef<Agreement>[] = [
         <div className="flex justify-end">
           <UploadedFilePreview
             url={attachment?.url}
+            fileType={attachment?.type}
             size={32}
             borderRadius="8px"
             openFileViewer={() => meta?.onFilePreview(agreement)}

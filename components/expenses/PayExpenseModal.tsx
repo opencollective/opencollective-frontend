@@ -2,9 +2,9 @@ import React, { useEffect } from 'react';
 import { useQuery } from '@apollo/client';
 import { Check } from '@styled-icons/boxicons-regular/Check';
 import { FormikProvider, useFormik, useFormikContext } from 'formik';
-import { cloneDeep, kebabCase, omit, round } from 'lodash';
+import { cloneDeep, kebabCase, omit, round } from 'lodash-es';
 import { CircleHelp } from 'lucide-react';
-import { FormattedMessage, useIntl } from 'react-intl';
+import { FormattedMessage, type IntlShape, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 import type { BorderProps, SpaceProps } from 'styled-system';
 import { border, color, space, typography } from 'styled-system';
@@ -17,8 +17,12 @@ import { createError, ERROR } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
 import type {
   ExpenseHostFieldsFragment,
-  ExpensesListAdminFieldsFragmentFragment,
-  ExpensesListFieldsFragmentFragment,
+  ExpensesListAdminFieldsFragment,
+  ExpensesListFieldsFragment,
+  QuoteExpenseQuery,
+  QuoteExpenseQueryVariables,
+  ValidateTransferRequirementsQuery,
+  ValidateTransferRequirementsQueryVariables,
 } from '../../lib/graphql/types/v2/graphql';
 import { i18nPaymentMethodService } from '../../lib/i18n/payment-method-service';
 import i18nPayoutMethodType from '../../lib/i18n/payout-method-type';
@@ -26,9 +30,15 @@ import { i18nTaxType } from '../../lib/i18n/taxes';
 import { truncateMiddle } from '../../lib/utils';
 import { getAmountWithoutTaxes, getTaxAmount } from './lib/utils';
 
+import {
+  BalanceAccountingCategoryPicker,
+  getBalanceAccountingCategoryOption,
+  useBalanceAccountingCategories,
+} from '../accounting/BalanceAccountingCategoryPicker';
 import AmountWithExchangeRateInfo from '../AmountWithExchangeRateInfo';
 import FormattedMoneyAmount from '../FormattedMoneyAmount';
 import { Box, Flex } from '../Grid';
+import InputAmount from '../InputAmount';
 import LoadingPlaceholder from '../LoadingPlaceholder';
 import MessageBox from '../MessageBox';
 import { UpgradePlanCTA } from '../platform-subscriptions/UpgradePlanCTA';
@@ -36,7 +46,6 @@ import StyledButton from '../StyledButton';
 import StyledButtonSet from '../StyledButtonSet';
 import StyledCheckbox from '../StyledCheckbox';
 import StyledInput from '../StyledInput';
-import StyledInputAmount from '../StyledInputAmount';
 import StyledInputField from '../StyledInputField';
 import StyledModal, { ModalBody, ModalHeader } from '../StyledModal';
 import StyledSelect from '../StyledSelect';
@@ -49,7 +58,7 @@ import { FieldGroup } from './PayoutBankInformationForm';
 import PayoutMethodData from './PayoutMethodData';
 import PayoutMethodTypeWithIcon from './PayoutMethodTypeWithIcon';
 
-const quoteExpenseQuery = gql`
+export const quoteExpenseQuery = gql`
   query QuoteExpense($id: String!) {
     expense(expense: { id: $id }) {
       id
@@ -128,11 +137,19 @@ type TransferDetailsFieldsProps = {
   setDisabled: (disabled: boolean) => void;
 } & Pick<PayExpenseModalProps, 'expense' | 'host'>;
 
-const generateDefaultReference = (expense, limit) => {
+type FieldGroupField = Parameters<typeof FieldGroup>[0]['field'];
+type TransferRequirement = NonNullable<
+  NonNullable<NonNullable<ValidateTransferRequirementsQuery['expense']>['validateTransferRequirements']>[number]
+>;
+type TransferFieldGroup = NonNullable<
+  NonNullable<NonNullable<NonNullable<TransferRequirement['fields']>[number]>['group']>[number]
+>;
+
+const generateDefaultReference = (expense: Pick<PayExpenseModalExpense, 'legacyId' | 'account'>, limit: number) => {
   const id = expense.legacyId.toString();
   return [
-    expense.account.name
-      .replace(/ /g, '')
+    expense.account
+      .name!.replace(/ /g, '')
       .toUpperCase()
       .slice(0, limit - 1 - id.length),
     id,
@@ -142,7 +159,10 @@ const generateDefaultReference = (expense, limit) => {
 const TransferDetailFields = ({ expense, setDisabled, host }: TransferDetailsFieldsProps) => {
   const formik = useFormikContext();
   const generateReference = host.settings?.transferwise?.generateReference !== false;
-  const { data, loading, error } = useQuery(validateTransferRequirementsQuery, {
+  const { data, loading, error } = useQuery<
+    ValidateTransferRequirementsQuery,
+    ValidateTransferRequirementsQueryVariables
+  >(validateTransferRequirementsQuery, {
     variables: { id: expense.id },
   });
 
@@ -151,16 +171,19 @@ const TransferDetailFields = ({ expense, setDisabled, host }: TransferDetailsFie
   }, [loading, setDisabled]);
 
   useEffect(() => {
-    let referenceField;
+    // Holder object: TypeScript does not track assignments made inside the callbacks below
+    const found: { referenceField?: TransferFieldGroup } = {};
     data?.expense?.validateTransferRequirements?.find(requirement => {
-      return requirement.fields.find(field => {
-        const r = field?.group?.find(group => group.key === 'reference');
+      // `fields` is nullable in the schema; the code already dereferenced it unguarded
+      return requirement!.fields!.find(field => {
+        const r = field?.group?.find(group => group!.key === 'reference');
         if (r) {
-          referenceField = r;
+          found.referenceField = r;
         }
         return;
       });
     });
+    const referenceField = found.referenceField;
     if (referenceField) {
       const reference =
         expense.reference ||
@@ -185,11 +208,12 @@ const TransferDetailFields = ({ expense, setDisabled, host }: TransferDetailsFie
     return <LoadingPlaceholder height="40px" />;
   }
 
-  return data?.expense?.validateTransferRequirements?.map(({ fields }) =>
-    fields.map(field => (
+  return data?.expense?.validateTransferRequirements?.map(requirement =>
+    requirement!.fields!.map(field => (
       <FieldGroup
-        key={kebabCase(field.name)}
-        field={field}
+        key={kebabCase(field!.name || undefined)}
+        // The schema types these fields as nullable, FieldGroup expects the non-null shape of the same data
+        field={field as FieldGroupField}
         formik={formik}
         getFieldName={name => `transfer.${name}`}
         loading={loading}
@@ -198,32 +222,37 @@ const TransferDetailFields = ({ expense, setDisabled, host }: TransferDetailsFie
   );
 };
 
-const getPayoutLabel = (intl, type) => {
+const getPayoutLabel = (intl: IntlShape, type: string) => {
   return i18nPayoutMethodType(intl, type, { aliasBankAccountToTransferWise: true });
 };
 
-const DEFAULT_PAYMENT_METHOD_SERVICE = {
+const DEFAULT_PAYMENT_METHOD_SERVICE: Record<string, string> = {
   [PayoutMethodType.PAYPAL]: 'PAYPAL',
   [PayoutMethodType.BANK_ACCOUNT]: 'WISE',
 };
 
-const getPayoutOptionValue = (payoutMethod, isAuto, host) => {
-  const payoutMethodType = payoutMethod?.type;
+const getPayoutOptionValue = (
+  // Callers pass either the payout method or (see the AUTO/MANUAL switch) its type string, for which `type` is undefined
+  payoutMethod: { type?: string | null } | string | null | undefined,
+  isAuto: boolean,
+  host: PayExpenseModalHost,
+): { forceManual: boolean; action: string; paymentMethodService: string | null } => {
+  const payoutMethodType = typeof payoutMethod === 'string' ? undefined : payoutMethod?.type;
   if (payoutMethodType === PayoutMethodType.OTHER) {
     return { forceManual: true, action: 'PAY', paymentMethodService: null };
   } else if (payoutMethodType === PayoutMethodType.BANK_ACCOUNT && !host.transferwise) {
     return { forceManual: true, action: 'PAY', paymentMethodService: 'WISE' };
   } else if (!isAuto) {
-    const paymentMethodService = DEFAULT_PAYMENT_METHOD_SERVICE[payoutMethodType] || null;
+    const paymentMethodService = (payoutMethodType && DEFAULT_PAYMENT_METHOD_SERVICE[payoutMethodType]) || null;
     return { forceManual: true, action: 'PAY', paymentMethodService };
   } else {
     const isPaypalPayouts =
-      host.features[FEATURES.PAYPAL_PAYOUTS] === 'ACTIVE' &&
+      host.features.PAYPAL_PAYOUTS === 'ACTIVE' &&
       payoutMethodType === PayoutMethodType.PAYPAL &&
-      host.supportedPayoutMethods?.includes(PayoutMethodType.PAYPAL);
+      host.supportedPayoutMethods?.some(method => method === PayoutMethodType.PAYPAL);
     const isWiseOTT =
       payoutMethodType === PayoutMethodType.BANK_ACCOUNT &&
-      host.supportedPayoutMethods?.includes(PayoutMethodType.BANK_ACCOUNT) &&
+      host.supportedPayoutMethods?.some(method => method === PayoutMethodType.BANK_ACCOUNT) &&
       hasFeature(host, FEATURES.TRANSFERWISE_OTT);
     return {
       forceManual: false,
@@ -233,26 +262,54 @@ const getPayoutOptionValue = (payoutMethod, isAuto, host) => {
   }
 };
 
+type PayExpenseFormValues = {
+  paymentProcessorFeeInHostCurrency: number | null | undefined;
+  totalAmountPaidInHostCurrency: number | null;
+  feesPayer: string;
+  paymentMethodService: string | null;
+  balanceAccountingCategory: { value: string; label: string } | null;
+  forceManual: boolean;
+  action: string;
+  expenseAmountInHostCurrency: number | null | undefined;
+  clearedAt?: Date;
+};
+
 const DEFAULT_VALUES = Object.freeze({
   paymentProcessorFeeInHostCurrency: null,
   totalAmountPaidInHostCurrency: null,
   feesPayer: 'COLLECTIVE',
   paymentMethodService: null,
-});
+  balanceAccountingCategory: null,
+} satisfies Partial<PayExpenseFormValues>);
 
-const validate = values => {
-  const errors: Partial<Record<keyof typeof DEFAULT_VALUES, any>> = {};
-  if (isNaN(values.paymentProcessorFeeInHostCurrency)) {
+const validate = (values: PayExpenseFormValues) => {
+  const errors: Partial<Record<keyof PayExpenseFormValues, ReturnType<typeof createError>>> = {};
+  // Number() mirrors the coercion isNaN() applies to null/undefined
+  if (isNaN(Number(values.paymentProcessorFeeInHostCurrency))) {
     errors.paymentProcessorFeeInHostCurrency = createError(ERROR.FORM_FIELD_PATTERN);
   }
-  if (isNaN(values.totalAmountPaidInHostCurrency)) {
+  if (isNaN(Number(values.totalAmountPaidInHostCurrency))) {
     errors.totalAmountPaidInHostCurrency = createError(ERROR.FORM_FIELD_PATTERN);
   }
   return errors;
 };
 
-const getCanCustomizeFeesPayer = (expense, collective, isManualPayment, feeAmount) => {
-  const supportedPayoutMethods = [PayoutMethodType.BANK_ACCOUNT, PayoutMethodType.OTHER];
+const getCanCustomizeFeesPayer = (
+  expense: Pick<PayExpenseModalExpense, 'type' | 'payoutMethod' | 'currency'>,
+  collective: PayExpenseModalCollective | null,
+  isManualPayment: boolean,
+  feeAmount: number | null | undefined,
+) => {
+  // Platform settlements / billing are paid to the platform: the host always covers the fees, the
+  // payee (platform) never does. So don't allow customizing the fees payer for these.
+  if (['SETTLEMENT', 'PLATFORM_BILLING'].includes(expense.type)) {
+    return false;
+  }
+
+  const supportedPayoutMethods: Array<string | null | undefined> = [
+    PayoutMethodType.BANK_ACCOUNT,
+    PayoutMethodType.OTHER,
+  ];
   const isSupportedPayoutMethod = supportedPayoutMethods.includes(expense.payoutMethod?.type);
   const isSameCurrency = expense.currency === collective?.currency;
 
@@ -315,22 +372,39 @@ const SectionLabel = styled.p`
   text-transform: uppercase;
 `;
 
-const getInitialValues = (expense, host, blockAutomaticPayment = false) => {
+const getInitialValues = (
+  expense: PayExpenseModalExpense,
+  host: PayExpenseModalHost,
+  blockAutomaticPayment = false,
+): PayExpenseFormValues => {
   return {
     ...DEFAULT_VALUES,
     ...getPayoutOptionValue(expense.payoutMethod, !blockAutomaticPayment, host),
+    balanceAccountingCategory: getBalanceAccountingCategoryOption(expense.balanceAccountingCategory),
     feesPayer: expense.feesPayer || DEFAULT_VALUES.feesPayer,
     expenseAmountInHostCurrency:
       expense.currency === host.currency ? expense.amount : expense.amountInHostCurrency?.valueInCents,
   };
 };
 
-const calculateAmounts = ({ values, expense, quote, host, feesPayer }) => {
+const calculateAmounts = ({
+  values,
+  expense,
+  quote,
+  host,
+  feesPayer,
+}: {
+  values: PayExpenseFormValues;
+  expense: PayExpenseModalExpense;
+  quote: NonNullable<NonNullable<QuoteExpenseQuery['expense']>['quote']> | null | undefined;
+  host: PayExpenseModalHost;
+  feesPayer: string;
+}) => {
   const expenseAmountInHostCurrency = expense.amountInHostCurrency;
 
   if (values.forceManual) {
     const totalAmount = {
-      valueInCents: values.expenseAmountInHostCurrency + (values.paymentProcessorFeeInHostCurrency || 0),
+      valueInCents: Number(values.expenseAmountInHostCurrency) + (values.paymentProcessorFeeInHostCurrency || 0),
       currency: host.currency,
     };
     const paymentProcessorFee = {
@@ -341,14 +415,14 @@ const calculateAmounts = ({ values, expense, quote, host, feesPayer }) => {
     const effectiveRate = expense.currency !== host.currency && grossAmount / expense.amount;
     return { paymentProcessorFee, totalAmount, effectiveRate, expenseAmountInHostCurrency };
   } else if (quote) {
-    const effectiveRate = expense.currency !== host.currency && quote.sourceAmount.valueInCents / expense.amount;
+    const effectiveRate = expense.currency !== host.currency && quote.sourceAmount.valueInCents! / expense.amount;
     const totalAmount = cloneDeep(quote.sourceAmount);
     const expenseAmountInHostCurrency = {
-      valueInCents: quote.sourceAmount.valueInCents - quote.paymentProcessorFeeAmount.valueInCents,
+      valueInCents: quote.sourceAmount.valueInCents! - quote.paymentProcessorFeeAmount.valueInCents!,
       currency: quote.sourceAmount.currency,
     };
     if (feesPayer === 'PAYEE') {
-      totalAmount.valueInCents -= quote.paymentProcessorFeeAmount.valueInCents;
+      totalAmount.valueInCents! -= quote.paymentProcessorFeeAmount.valueInCents!;
     }
     return {
       paymentProcessorFee: quote.paymentProcessorFeeAmount,
@@ -368,38 +442,52 @@ const calculateAmounts = ({ values, expense, quote, host, feesPayer }) => {
   }
 };
 
-const getHandleSubmit = (intl, currency, onSubmit) => async values => {
-  const totalAmountPaidInHostCurrency =
-    values.expenseAmountInHostCurrency + (values.paymentProcessorFeeInHostCurrency || 0);
-  // Show a confirm if the fee is unusually high (more than 50% of the total amount)
-  if (
-    values.forceManual &&
-    values.paymentProcessorFeeInHostCurrency &&
-    values.paymentProcessorFeeInHostCurrency > totalAmountPaidInHostCurrency / 2 &&
-    !confirm(
-      intl.formatMessage(
-        {
-          defaultMessage:
-            'You are about to record a payment for {totalAmount} that includes a {paymentProcessorFeeAmount} payment processor fee. This fee looks unusually high.{newLine}{newLine}Are you sure you want to do this?',
-          id: 'UW7XhX',
-        },
-        {
-          totalAmount: formatCurrency(values.totalAmountPaidInHostCurrency, currency),
-          paymentProcessorFeeAmount: formatCurrency(values.paymentProcessorFeeInHostCurrency, currency),
-          newLine: '\n',
-        },
-      ),
-    )
-  ) {
-    return;
-  }
+const getHandleSubmit =
+  (
+    intl: IntlShape,
+    currency: PayExpenseModalHost['currency'],
+    onSubmit: PayExpenseModalProps['onSubmit'],
+    payoutMethodType: string,
+  ) =>
+  async (values: PayExpenseFormValues) => {
+    // Number() mirrors the coercion the + operator applies to null/undefined
+    const totalAmountPaidInHostCurrency =
+      Number(values.expenseAmountInHostCurrency) + (values.paymentProcessorFeeInHostCurrency || 0);
+    // Show a confirm if the fee is unusually high (more than 50% of the total amount)
+    if (
+      values.forceManual &&
+      values.paymentProcessorFeeInHostCurrency &&
+      values.paymentProcessorFeeInHostCurrency > totalAmountPaidInHostCurrency / 2 &&
+      !confirm(
+        intl.formatMessage(
+          {
+            defaultMessage:
+              'You are about to record a payment for {totalAmount} that includes a {paymentProcessorFeeAmount} payment processor fee. This fee looks unusually high.{newLine}{newLine}Are you sure you want to do this?',
+            id: 'UW7XhX',
+          },
+          {
+            totalAmount: formatCurrency(values.totalAmountPaidInHostCurrency, currency),
+            paymentProcessorFeeAmount: formatCurrency(values.paymentProcessorFeeInHostCurrency, currency),
+            newLine: '\n',
+          },
+        ),
+      )
+    ) {
+      return;
+    }
 
-  return onSubmit({ ...omit(values, 'expenseAmountInHostCurrency'), totalAmountPaidInHostCurrency });
-};
+    const isManualPayment = payoutMethodType === PayoutMethodType.OTHER || values.forceManual;
+    return onSubmit({
+      ...omit(values, 'expenseAmountInHostCurrency'),
+      totalAmountPaidInHostCurrency,
+      balanceAccountingCategory:
+        isManualPayment && values.balanceAccountingCategory ? { id: values.balanceAccountingCategory.value } : null,
+    });
+  };
 
 /** Expense fields needed by PayExpenseModal - combines list and admin fragments */
 type PayExpenseModalExpense = Pick<
-  ExpensesListFieldsFragmentFragment,
+  ExpensesListFieldsFragment,
   | 'id'
   | 'legacyId'
   | 'currency'
@@ -410,26 +498,26 @@ type PayExpenseModalExpense = Pick<
   | 'payoutMethod'
   | 'amountInHostCurrency'
 > &
-  Pick<ExpensesListAdminFieldsFragmentFragment, 'taxes'> & {
-    account: Pick<ExpensesListFieldsFragmentFragment['account'], 'name' | 'slug'>;
+  Pick<ExpensesListAdminFieldsFragment, 'taxes' | 'balanceAccountingCategory'> & {
+    account: Pick<ExpensesListFieldsFragment['account'], 'name' | 'slug'>;
   };
 
 /** Host fields needed by PayExpenseModal */
 type PayExpenseModalHost = Pick<
   ExpenseHostFieldsFragment,
-  'currency' | 'settings' | 'transferwise' | 'features' | 'supportedPayoutMethods' | 'platformSubscription'
+  'currency' | 'settings' | 'transferwise' | 'features' | 'supportedPayoutMethods' | 'platformSubscription' | 'slug'
 >;
 
 /** Collective fields needed by PayExpenseModal */
-type PayExpenseModalCollective = Pick<ExpensesListFieldsFragmentFragment['account'], 'currency'>;
+type PayExpenseModalCollective = Pick<ExpensesListFieldsFragment['account'], 'currency'>;
 
 type PayExpenseModalProps = {
-  canPayWithAutomaticPayment: boolean;
+  canPayWithAutomaticPayment?: boolean;
   expense: PayExpenseModalExpense;
   collective: PayExpenseModalCollective | null;
   host: PayExpenseModalHost;
   onClose: () => void;
-  onSubmit: (values: unknown) => Promise<void>;
+  onSubmit: (values: { action: string } & Record<string, unknown>) => Promise<void>;
   error?: Error;
 };
 
@@ -449,8 +537,17 @@ const PayExpenseModal = ({
   const payoutMethodType = expense.payoutMethod?.type || PayoutMethodType.OTHER;
   const blockAutomaticPayment = !canPayWithAutomaticPayment || requiresUpgrade(host, FEATURES.TRANSFERWISE);
   const initialValues = getInitialValues(expense, host, blockAutomaticPayment);
-  const formik = useFormik({ initialValues, validate, onSubmit: getHandleSubmit(intl, host.currency, onSubmit) });
+  // `clearedAt` is only set when the user picks an effective date (it is optional in the form values)
+  const formik = useFormik<PayExpenseFormValues>({
+    initialValues,
+    validate,
+    onSubmit: getHandleSubmit(intl, host.currency, onSubmit, expense.payoutMethod?.type || PayoutMethodType.OTHER),
+  });
   const isManualPayment = payoutMethodType === PayoutMethodType.OTHER || formik.values.forceManual;
+  const balanceCategories = useBalanceAccountingCategories(isManualPayment ? host.slug : undefined, {
+    expenseId: expense.id,
+    accountSlug: expense.account?.slug,
+  });
   const payoutMethodLabel = getPayoutLabel(intl, payoutMethodType);
   const hasBankInfoWithoutWise = payoutMethodType === PayoutMethodType.BANK_ACCOUNT && host.transferwise === null;
   const isScheduling = formik.values.action === 'SCHEDULE_FOR_PAYMENT';
@@ -460,7 +557,7 @@ const PayExpenseModal = ({
   const [isLoadingTransferDetails, setTransferDetailsLoadingState] = React.useState(false);
 
   const canQuote = host.transferwise && payoutMethodType === PayoutMethodType.BANK_ACCOUNT && !blockAutomaticPayment;
-  const quoteQuery = useQuery(quoteExpenseQuery, {
+  const quoteQuery = useQuery<QuoteExpenseQuery, QuoteExpenseQueryVariables>(quoteExpenseQuery, {
     variables: { id: expense.id },
     skip: !canQuote,
     fetchPolicy: 'no-cache',
@@ -486,15 +583,14 @@ const PayExpenseModal = ({
     [intl],
   );
 
-  const amountBatched = quoteQuery.data?.expense.host?.transferwise.amountBatched;
-  const amountInBalance = quoteQuery.data?.expense.host?.transferwise.balances.find(
-    balance => balance.currency === amountBatched?.currency,
-  );
+  const quoteTransferwise = quoteQuery.data?.expense?.host?.transferwise;
+  const amountBatched = quoteTransferwise?.amountBatched;
+  const amountInBalance = quoteTransferwise?.balances?.find(balance => balance.currency === amountBatched?.currency);
   const hasFunds =
     canQuote &&
     amountInBalance &&
     amountBatched &&
-    amountInBalance.valueInCents >= amountBatched.valueInCents + amounts.totalAmount?.valueInCents;
+    amountInBalance.valueInCents! >= amountBatched.valueInCents! + Number(amounts.totalAmount?.valueInCents);
 
   const isStripePayment = payoutMethodType === PayoutMethodType.STRIPE;
 
@@ -582,13 +678,12 @@ const PayExpenseModal = ({
                   }
                 >
                   {inputProps => (
-                    <StyledInputAmount
+                    <InputAmount
                       {...inputProps}
                       currency={host.currency}
                       currencyDisplay="FULL"
                       value={formik.values.expenseAmountInHostCurrency}
                       data-cy="expense-amount-paid"
-                      maxWidth="100%"
                       min={10 ** (2 - getDefaultCurrencyPrecision(host.currency))}
                       onChange={value => formik.setFieldValue('expenseAmountInHostCurrency', value)}
                     />
@@ -612,14 +707,12 @@ const PayExpenseModal = ({
                   }
                 >
                   {inputProps => (
-                    <StyledInputAmount
+                    <InputAmount
                       {...inputProps}
                       currency={host.currency}
                       currencyDisplay="FULL"
                       value={formik.values.paymentProcessorFeeInHostCurrency}
-                      maxWidth="100%"
                       min={0}
-                      max={formik.values.expenseAmountInHostCurrency || 100000000}
                       onChange={value => formik.setFieldValue('paymentProcessorFeeInHostCurrency', value)}
                     />
                   )}
@@ -647,11 +740,37 @@ const PayExpenseModal = ({
                           ? paymentServiceOptions.find(o => o.value === formik.values.paymentMethodService)
                           : undefined
                       }
-                      onChange={({ value }) => formik.setFieldValue('paymentMethodService', value)}
+                      onChange={option => formik.setFieldValue('paymentMethodService', option!.value)}
                       {...inputProps}
                     />
                   )}
                 </StyledInputField>
+                {balanceCategories.enabled && (
+                  <StyledInputField
+                    name="balanceAccountingCategory"
+                    htmlFor="balanceAccountingCategory"
+                    required={false}
+                    mt={3}
+                    label={<FormattedMessage defaultMessage="Paid from" id="jhYP1/" />}
+                    hint={
+                      <FormattedMessage
+                        defaultMessage="The balance or clearing account the funds were paid from."
+                        id="OfBJ2R"
+                      />
+                    }
+                  >
+                    {inputProps => (
+                      <BalanceAccountingCategoryPicker
+                        hostSlug={host.slug}
+                        inputId={inputProps.id || 'balanceAccountingCategory'}
+                        value={formik.values.balanceAccountingCategory}
+                        context={{ expenseId: expense.id, accountSlug: expense.account?.slug }}
+                        menuPortalTarget={null}
+                        onChange={value => formik.setFieldValue('balanceAccountingCategory', value)}
+                      />
+                    )}
+                  </StyledInputField>
+                )}
                 <StyledInputField
                   name="clearedAt"
                   htmlFor="clearedAt"
@@ -673,7 +792,6 @@ const PayExpenseModal = ({
                       name="clearedAt"
                       type="date"
                       data-cy="clearedAt"
-                      defaultValue={formik.values.clearedAt}
                       onChange={e => formik.setFieldValue('clearedAt', new Date(e.target.value))}
                     />
                   )}
@@ -799,7 +917,8 @@ const PayExpenseModal = ({
                     <LoadingPlaceholder height="16px" />
                   ) : amounts.isMultiCurrency ? (
                     <AmountWithExchangeRateInfo
-                      amount={amounts.expenseAmountInHostCurrency}
+                      // The multi-currency breakdown is only shown for expenses that have an amount in host currency
+                      amount={amounts.expenseAmountInHostCurrency!}
                       currencyCodeClassName="text-muted-foreground"
                       amountWrapperClassName="flex flex-row-reverse gap-1"
                     />
@@ -838,8 +957,8 @@ const PayExpenseModal = ({
               </MessageBox>
             )}
             {quote?.notices?.map(notice => (
-              <MessageBox key={notice.text} type={notice.type === 'INFO' ? 'info' : 'warning'} my={3}>
-                <p>{notice.text}</p>
+              <MessageBox key={notice!.text} type={notice!.type === 'INFO' ? 'info' : 'warning'} my={3}>
+                <p>{notice!.text}</p>
               </MessageBox>
             ))}
             {canQuote && hasFunds === false && (
@@ -852,13 +971,14 @@ const PayExpenseModal = ({
                   <FormattedMessage
                     id="PayExpenseModal.NotEnoughFundsOnWise"
                     defaultMessage="Your Wise {currency} account has insufficient balance to cover the existing batch plus this expense amount. You need {totalNeeded} and you currently only have {available}. Please add funds to your Wise {currency} account."
+                    // `hasFunds === false` under `canQuote` means the balance and the batched amount were both found and compared
                     values={{
-                      currency: amountInBalance.currency,
+                      currency: amountInBalance!.currency,
                       totalNeeded: formatCurrency(
-                        amountBatched.valueInCents + amounts.totalAmount.valueInCents,
-                        amountBatched.currency,
+                        amountBatched!.valueInCents! + amounts.totalAmount!.valueInCents!,
+                        amountBatched!.currency!,
                       ),
-                      available: formatCurrency(amountInBalance.valueInCents, amountInBalance.currency),
+                      available: formatCurrency(amountInBalance!.valueInCents!, amountInBalance!.currency!),
                     }}
                   />
                 </P>
@@ -874,11 +994,11 @@ const PayExpenseModal = ({
                   type="submit"
                   loading={formik.isSubmitting}
                   data-cy="mark-as-paid-button"
-                  disabled={
+                  disabled={Boolean(
                     !isManualPayment &&
                     (blockAutomaticPayment ||
-                      (canQuote && (quoteQuery.loading || hasFunds === false || isLoadingTransferDetails)))
-                  }
+                      (canQuote && (quoteQuery.loading || hasFunds === false || isLoadingTransferDetails))),
+                  )}
                 >
                   {isManualPayment ? (
                     <React.Fragment>

@@ -50,7 +50,7 @@ export type SignupStepProps = {
   createdAccount?: OrganizationSignupMutation['createOrganization'] | CollectiveSignupMutation['createCollective'];
 };
 
-const userInfoToAdminMember = ({ email, name }) => {
+const userInfoToAdminMember = ({ email, name }: { email?: string; name?: string }) => {
   return { memberInfo: { email, name }, role: roles.ADMIN };
 };
 
@@ -62,7 +62,7 @@ type InviteAdminsValuesSchema = z.infer<typeof inviteAdminsSchema>;
 
 export function InviteAdminForm({ nextStep, createdAccount }: SignupStepProps) {
   const intl = useIntl();
-  const formikRef = useRef<FormikProps<InviteAdminsValuesSchema>>(undefined);
+  const formikRef = useRef<FormikProps<InviteAdminsValuesSchema> | null>(null);
   const [inviteFieldsCount, setInviteFieldsCount] = useState(0);
   const [inviteMembers] = useMutation<InviteMembersMutation, InviteMembersMutationVariables>(inviteMembersMutation);
   const [loading, setLoading] = useState(false);
@@ -90,7 +90,7 @@ export function InviteAdminForm({ nextStep, createdAccount }: SignupStepProps) {
       setLoading(false);
       const gqlError = getErrorFromGraphqlException(error);
       if (gqlError?.payload?.code?.includes('SLUG')) {
-        formikRef.current?.setFieldError('organization.slug', formatErrorMessage(intl, gqlError));
+        formikRef.current?.setFieldError('organization.slug', formatErrorMessage(intl, gqlError) as string | undefined);
       }
       toast({
         variant: 'error',

@@ -1,8 +1,8 @@
 import { gql } from '@/lib/graphql/helpers';
 
-import { accountHoverCardFields } from '@/components/AccountHoverCard';
+import { accountHoverCardFieldsFragment } from '@/components/AccountHoverCard';
 
-export const planFeatures = gql`
+export const planFeaturesFragment = gql`
   fragment PlanFeatures on PlatformSubscriptionFeatures {
     TRANSFERWISE
     PAYPAL_PAYOUTS
@@ -20,12 +20,11 @@ export const planFeatures = gql`
     UPDATES
     RECEIVE_FINANCIAL_CONTRIBUTIONS
     RECEIVE_EXPENSES
-    RECEIVE_GRANTS
     ACCOUNT_MANAGEMENT
   }
 `;
 
-const fields = gql`
+const subscriberFieldsFragment = gql`
   fragment SubscriberFields on Account {
     id
     name
@@ -35,25 +34,15 @@ const fields = gql`
     imageUrl(height: 96)
     isFrozen
     isHost
+    hasPublicProfile
     tags
     settings
     createdAt
+    # Rows only count the children by type (opencollective/opencollective#9086)
     childrenAccounts {
       nodes {
         id
-        slug
-        name
         type
-        members(role: [ADMIN]) {
-          nodes {
-            id
-            account {
-              id
-              ...AccountHoverCardFields
-              emails
-            }
-          }
-        }
       }
     }
     members(role: [ADMIN]) {
@@ -91,6 +80,7 @@ const fields = gql`
         name
       }
       platformSubscription {
+        isAccountOnHold
         startDate
         plan {
           title
@@ -119,8 +109,8 @@ const fields = gql`
       }
     }
   }
-  ${planFeatures}
-  ${accountHoverCardFields}
+  ${planFeaturesFragment}
+  ${accountHoverCardFieldsFragment}
 `;
 
 export const subscribersQuery = gql`
@@ -163,7 +153,7 @@ export const subscribersQuery = gql`
       }
     }
   }
-  ${fields}
+  ${subscriberFieldsFragment}
 `;
 
 export const availablePlansQuery = gql`
@@ -193,7 +183,7 @@ export const availablePlansQuery = gql`
       }
     }
   }
-  ${planFeatures}
+  ${planFeaturesFragment}
 `;
 
 export const updateAccountPlatformSubscriptionMutation = gql`
@@ -209,7 +199,20 @@ export const updateAccountPlatformSubscriptionMutation = gql`
       ...SubscriberFields
     }
   }
-  ${fields}
+  ${subscriberFieldsFragment}
+`;
+
+export const setSubscriberBlockStatusMutation = gql`
+  mutation SetSubscriberBlockStatus($account: AccountReferenceInput!, $isBlocked: Boolean!) {
+    editAccountFlags(account: $account, isBlockedForUnpaidPlatformBilling: $isBlocked) {
+      id
+      ... on AccountWithPlatformSubscription {
+        platformSubscription {
+          isAccountOnHold
+        }
+      }
+    }
+  }
 `;
 
 export const subscriberDrawerQuery = gql`
@@ -245,5 +248,5 @@ export const subscriberDrawerQuery = gql`
     }
   }
 
-  ${fields}
+  ${subscriberFieldsFragment}
 `;

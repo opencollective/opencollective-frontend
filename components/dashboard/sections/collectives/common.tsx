@@ -1,6 +1,5 @@
 import React from 'react';
-import type { ColumnDef, TableMeta } from '@tanstack/react-table';
-import { groupBy, isNil, mapValues, toPairs } from 'lodash';
+import { groupBy, isNil, mapValues, toPairs } from 'lodash-es';
 import {
   Banknote,
   Eye,
@@ -8,11 +7,13 @@ import {
   Mail,
   MoreHorizontal,
   Pause,
+  Pencil,
   Play,
   Receipt,
   ReceiptText,
   SquareSigma,
   Unlink,
+  UserPlus,
   View,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -20,12 +21,18 @@ import type { IntlShape } from 'react-intl';
 import { FormattedDate, FormattedMessage } from 'react-intl';
 
 import { HOST_FEE_STRUCTURE } from '../../../../lib/constants/host-fee-structure';
-import type { AccountWithHost, HostedCollectiveFieldsFragment } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  CommunityAccountDetailQuery,
+  HostedCollectiveDetailQuery,
+  HostedCollectiveFieldsFragment,
+} from '../../../../lib/graphql/types/v2/graphql';
+import { MemberRole } from '../../../../lib/graphql/types/v2/graphql';
 import formatCollectiveType from '../../../../lib/i18n/collective-type';
 import { getDashboardRoute } from '../../../../lib/url-helpers';
 import { CollectiveType } from '@/lib/constants/collectives';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 
+import InviteMemberModal from '@/components/edit-collective/sections/team/InviteMemberModal';
 import { useModal } from '@/components/ModalContext';
 import { SubmitGrantFlowModal } from '@/components/submit-grant/SubmitGrantFlow';
 
@@ -34,6 +41,7 @@ import AddAgreementModal from '../../../agreements/AddAgreementModal';
 import Avatar from '../../../Avatar';
 import ContactCollectiveModal from '../../../ContactCollectiveModal';
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
+import type { ColumnDef, TableMeta } from '../../../table/tableFeatures';
 import { Badge } from '../../../ui/Badge';
 import {
   DropdownMenu,
@@ -55,7 +63,13 @@ export interface HostedCollectivesDataTableMeta extends TableMeta<any> {
   openCollectiveDetails?: (c: HostedCollectiveFieldsFragment) => void;
 }
 
-export const cols: Record<string, ColumnDef<any, any>> = {
+type AdminMember = NonNullable<NonNullable<HostedCollectiveFieldsFragment['members']['nodes']>[number]>;
+type AdminInvitation = NonNullable<NonNullable<HostedCollectiveFieldsFragment['memberInvitations']>[number]>;
+/** The team column lists admins, or the pending invitations when there is none */
+type TeamEntry = { id: string } & Partial<Pick<AdminMember, 'account'>> &
+  Partial<Pick<AdminInvitation, 'memberAccount'>>;
+
+export const cols: Record<string, ColumnDef<any>> = {
   collective: {
     accessorKey: 'collective',
     header: () => <FormattedMessage id="Collective" defaultMessage="Collective" />,
@@ -63,9 +77,12 @@ export const cols: Record<string, ColumnDef<any, any>> = {
       const { intl } = table.options.meta as {
         intl: IntlShape;
       };
-      const collective = row.original;
-      const children = mapValues(groupBy(collective.childrenAccounts?.nodes, 'type'), 'length');
-      const isChild = collective.parent;
+      const account = row.original;
+      const children = mapValues(groupBy(account.childrenAccounts?.nodes, 'type'), 'length');
+      const isChild = account.parent;
+      const admins = account.members?.nodes || [];
+      const invitedAdmins = account.memberInvitations || [];
+
       const secondLine = isChild ? (
         <FormattedMessage
           defaultMessage="{childAccountType} by {parentAccount}"
@@ -73,10 +90,10 @@ export const cols: Record<string, ColumnDef<any, any>> = {
           values={{
             childAccountType: (
               <Badge size="xs" type="outline">
-                {formatCollectiveType(intl, collective.type)}
+                {formatCollectiveType(intl, account.type)}
               </Badge>
             ),
-            parentAccount: collective.parent.name,
+            parentAccount: account.parent.name,
           }}
         />
       ) : (
@@ -86,19 +103,24 @@ export const cols: Record<string, ColumnDef<any, any>> = {
       );
       return (
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center">
-            <Avatar collective={collective} className="mr-4" radius={48} />
-            {collective.isFrozen && (
-              <Badge type="info" size="xs" className="mr-2">
+          <div className="flex items-center gap-2">
+            <Avatar collective={account} radius={48} />
+            {account.isFrozen && (
+              <Badge type="info" size="xs" className="ml-2">
                 <FormattedMessage id="CollectiveStatus.Frozen" defaultMessage="Frozen" />
               </Badge>
             )}
+            {admins.length === 0 && invitedAdmins.length > 0 && (
+              <Badge size="xs" className="whitespace-nowrap">
+                <FormattedMessage defaultMessage="Invited" id="NmK6zP" />
+              </Badge>
+            )}
             <div className="flex flex-col items-start">
-              <div className="flex items-center text-sm">{collective.name}</div>
+              <div className="flex items-center text-sm">{account.name}</div>
               <div className="text-xs">{secondLine}</div>
             </div>
           </div>
-          {Boolean(collective.policies?.COLLECTIVE_ADMINS_CAN_SEE_PAYOUT_METHODS) && (
+          {Boolean(account.policies?.COLLECTIVE_ADMINS_CAN_SEE_PAYOUT_METHODS) && (
             <Tooltip>
               <TooltipTrigger asChild>
                 <View className="cursor-help" size="16" />
@@ -148,18 +170,26 @@ export const cols: Record<string, ColumnDef<any, any>> = {
       const DISPLAYED_TEAM_MEMBERS = 3;
       const account = row.original;
       const admins = account.members?.nodes || [];
-      const displayed = admins.length > DISPLAYED_TEAM_MEMBERS ? admins.slice(0, DISPLAYED_TEAM_MEMBERS - 1) : admins;
-      const left = admins.length - displayed.length;
+      const invitedAdmins = account.memberInvitations || [];
+      const displayed =
+        admins.length > DISPLAYED_TEAM_MEMBERS
+          ? admins.slice(0, DISPLAYED_TEAM_MEMBERS - 1)
+          : admins.length === 0
+            ? invitedAdmins
+            : admins;
+      const left = admins.length > 0 && admins.length - displayed.length;
+
       return (
         <div className="flex gap-[-4px]">
-          {displayed.map(admin => (
+          {displayed.map((admin: TeamEntry) => (
             <AccountHoverCard
               key={admin.id}
-              account={admin.account}
+              // Members have an `account`, invitations a `memberAccount`
+              account={(admin.account || admin.memberAccount)!}
               includeAdminMembership={{ accountSlug: account.slug }}
               trigger={
                 <div className="ml-[-8px] flex items-center first:ml-0">
-                  <Avatar collective={admin.account} radius={24} displayTitle={false} />
+                  <Avatar collective={admin.account || admin.memberAccount} radius={24} displayTitle={false} />
                 </div>
               }
             />
@@ -417,32 +447,53 @@ export const MoreActionsMenu = ({
   collective,
   children,
   onEdit,
+  onEditSettings,
   openCollectiveDetails,
 }: {
-  collective: HostedCollectiveFieldsFragment & Partial<AccountWithHost>;
+  collective: NonNullable<CommunityAccountDetailQuery['account']> | NonNullable<HostedCollectiveDetailQuery['account']>;
   children: React.ReactNode;
   onEdit?: () => void;
+  /** Shows an "Edit" item opening the hosted edit-settings modal (AccountDetails header). */
+  onEditSettings?: () => void;
   openCollectiveDetails?: (c: HostedCollectiveFieldsFragment) => void;
 }) => {
   const router = useRouter();
   const { showModal } = useModal();
   const { account } = React.useContext(DashboardContext);
   const [openModal, setOpenModal] = React.useState<
-    null | 'ADD_FUNDS' | 'ADD_EXPENSE' | 'FREEZE' | 'UNHOST' | 'ADD_AGREEMENT' | 'CONTACT'
+    null | 'ADD_FUNDS' | 'ADD_EXPENSE' | 'FREEZE' | 'UNHOST' | 'ADD_AGREEMENT' | 'CONTACT' | 'INVITE_ADMIN'
   >(null);
 
   const { LoggedInUser } = useLoggedInUser();
 
-  const isCollectiveAdmin = LoggedInUser.isAdminOfCollective(collective);
+  // Only rendered in the dashboard, which requires a logged in user
+  const isCollectiveAdmin = LoggedInUser!.isAdminOfCollective(collective);
+  const adminMembers = collective?.members?.nodes || [];
+  const canInviteAdmin = Boolean(
+    adminMembers.length === 0 && LoggedInUser?.isHostAdmin(collective) && !isCollectiveAdmin,
+  );
 
   return (
     <React.Fragment>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
         <DropdownMenuContent className="min-w-[240px]" align="end">
+          {onEditSettings && (
+            <React.Fragment>
+              <DropdownMenuItem className="cursor-pointer" data-cy="actions-edit-settings" onClick={onEditSettings}>
+                <Pencil className="mr-2" size="16" />
+                <FormattedMessage id="Edit" defaultMessage="Edit" />
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </React.Fragment>
+          )}
           {openCollectiveDetails && (
             <React.Fragment>
-              <DropdownMenuItem className="cursor-pointer" onClick={() => openCollectiveDetails(collective)}>
+              <DropdownMenuItem
+                className="cursor-pointer"
+                // Only passed by the hosted accounts tables, whose rows are `HostedCollectiveFields`
+                onClick={() => openCollectiveDetails(collective as HostedCollectiveFieldsFragment)}
+              >
                 <Eye className="mr-2" size="16" />
                 <FormattedMessage defaultMessage="View details" id="MnpUD7" />
               </DropdownMenuItem>
@@ -488,6 +539,19 @@ export const MoreActionsMenu = ({
               <ReceiptText className="mr-2" size="16" />
               <FormattedMessage defaultMessage="View grant requests" id="HABa5r" />
             </DropdownMenuItem>
+          )}
+          {canInviteAdmin && (
+            <React.Fragment>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="cursor-pointer"
+                data-cy="invite-admin-btn"
+                onClick={() => setOpenModal('INVITE_ADMIN')}
+              >
+                <UserPlus className="mr-2" size="16" />
+                <FormattedMessage defaultMessage="Invite admin" id="collective.invite.admin" />
+              </DropdownMenuItem>
+            </React.Fragment>
           )}
           <DropdownMenuSeparator />
           <DropdownMenuItem
@@ -568,7 +632,7 @@ export const MoreActionsMenu = ({
       </DropdownMenu>
       {openModal && (
         <React.Fragment>
-          {openModal === 'ADD_FUNDS' && (
+          {openModal === 'ADD_FUNDS' && 'host' in collective && (
             <AddFundsModal
               host={collective.host}
               collective={collective}
@@ -576,29 +640,30 @@ export const MoreActionsMenu = ({
               onSuccess={onEdit}
             />
           )}
-          {openModal === 'ADD_EXPENSE' && (
+          {openModal === 'ADD_EXPENSE' && 'host' in collective && (
             <HostCreateExpenseModal
               open
               setOpen={() => setOpenModal(null)}
-              host={collective.host}
+              // All callers only render the menu for accounts hosted by the current host
+              host={collective.host!}
               account={collective}
             />
           )}
           {openModal === 'FREEZE' && (
             <FreezeAccountModal collective={collective} onClose={() => setOpenModal(null)} onSuccess={onEdit} />
           )}
-          {openModal === 'UNHOST' && (
+          {openModal === 'UNHOST' && 'host' in collective && (
             <UnhostAccountModal
               collective={collective}
-              host={collective.host}
+              host={collective.host!}
               onClose={() => setOpenModal(null)}
               onSuccess={onEdit}
             />
           )}
-          {openModal === 'ADD_AGREEMENT' && (
+          {openModal === 'ADD_AGREEMENT' && 'host' in collective && (
             <AddAgreementModal
               account={collective}
-              hostLegacyId={collective.host.legacyId}
+              hostLegacyId={collective.host!.legacyId}
               onClose={() => setOpenModal(null)}
               onCreate={() => setOpenModal(null)}
             />
@@ -607,6 +672,24 @@ export const MoreActionsMenu = ({
             <ContactCollectiveModal
               collective={{ ...collective, id: collective.legacyId }}
               onClose={() => setOpenModal(null)}
+            />
+          )}
+          {openModal === 'INVITE_ADMIN' && (
+            <InviteMemberModal
+              intl={undefined}
+              collective={collective as any}
+              membersIds={[
+                // Collection nodes are database rows, never `null`
+                ...adminMembers.map(m => m!.account?.id),
+                ...((collective as any).memberInvitations?.map((i: AdminInvitation) => i.memberAccount?.id) ?? []),
+              ]}
+              cancelHandler={() => {
+                setOpenModal(null);
+                onEdit?.();
+              }}
+              fixedRole={MemberRole.ADMIN}
+              showDescription={false}
+              showSince={false}
             />
           )}
         </React.Fragment>

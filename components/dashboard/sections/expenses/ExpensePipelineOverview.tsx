@@ -1,17 +1,23 @@
 import React from 'react';
+import type { ApolloClient } from '@apollo/client';
 import { useQuery } from '@apollo/client';
 import { Info } from '@styled-icons/feather/Info';
 import { clsx } from 'clsx';
 import { FormattedMessage } from 'react-intl';
 
 import { gql } from '../../../../lib/graphql/helpers';
-import type { Amount, ExpenseCollection, Host } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  ExpensePipelineOverviewQuery,
+  ExpensePipelineOverviewQueryVariables,
+  Host,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { getDashboardUrl } from '../../../../lib/stripe/dashboard';
+
+import { Skeleton } from '@/components/ui/Skeleton';
 
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import CcStripe from '../../../icons/Stripe';
 import TransferwiseIcon from '../../../icons/TransferwiseIcon';
-import LoadingPlaceholder from '../../../LoadingPlaceholder';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import StyledButton from '../../../StyledButton';
 import StyledCard from '../../../StyledCard';
@@ -21,8 +27,31 @@ import StyledTooltip from '../../../StyledTooltip';
 import PayExpensesScheduledForPaymentButton from './PayExpensesScheduledForPaymentButton';
 import TransferwiseDetailsIcon, { BalancesBreakdown } from './TransferwiseDetailsIcon';
 
-const ExpensePipelineOverviewQuery = gql`
+const expensePipelineOverviewQuery = gql`
   query ExpensePipelineOverview($hostSlug: String!, $currency: Currency!) {
+    host(slug: $hostSlug) {
+      id
+      slug
+      currency
+      transferwise {
+        id
+        amountBatched {
+          valueInCents
+          currency
+        }
+        balances {
+          valueInCents
+          currency
+        }
+      }
+      stripe {
+        issuingBalance {
+          valueInCents
+          currency
+        }
+        username
+      }
+    }
     wiseReadyToPay: expenses(
       host: { slug: $hostSlug }
       limit: 0
@@ -49,10 +78,6 @@ const ExpensePipelineOverviewQuery = gql`
     ) {
       totalCount
       totalAmount {
-        amount(currency: $currency) {
-          valueInCents
-          currency
-        }
         amountsByCurrency {
           valueInCents
           currency
@@ -62,16 +87,61 @@ const ExpensePipelineOverviewQuery = gql`
   }
 `;
 
+/** Expense process actions that change Wise pipeline aggregates or batched amounts. */
+const EXPENSE_PIPELINE_REFETCH_ACTIONS = new Set([
+  'APPROVE',
+  'UNAPPROVE',
+  'REQUEST_RE_APPROVAL',
+  'REJECT',
+  'SCHEDULE_FOR_PAYMENT',
+  'UNSCHEDULE_PAYMENT',
+  'PAY',
+  'MARK_AS_PAID',
+  'MARK_AS_PAID_WITH_STRIPE',
+]);
+
+export function shouldRefetchExpensePipeline(action?: string | null): boolean {
+  return Boolean(action && EXPENSE_PIPELINE_REFETCH_ACTIONS.has(action));
+}
+
+type ExpensePipelineOverviewRefetchHost = Pick<Host, 'slug' | 'currency'>;
+
+export function getExpensePipelineOverviewRefetchQueries(host?: ExpensePipelineOverviewRefetchHost | null) {
+  if (!host?.slug || !host?.currency) {
+    return [];
+  }
+
+  return [{ query: expensePipelineOverviewQuery, variables: { hostSlug: host.slug, currency: host.currency } }];
+}
+
+export function refetchExpensePipelineOverview(
+  client: ApolloClient<object>,
+  host?: ExpensePipelineOverviewRefetchHost | null,
+) {
+  if (!host?.slug || !host?.currency) {
+    return;
+  }
+
+  void client.query<ExpensePipelineOverviewQuery, ExpensePipelineOverviewQueryVariables>({
+    query: expensePipelineOverviewQuery,
+    variables: { hostSlug: host.slug, currency: host.currency },
+    fetchPolicy: 'network-only',
+  });
+}
+
+type ExpensePipelineOverviewHost = NonNullable<ExpensePipelineOverviewQuery['host']>;
+
 type ExpensePipelineOverviewProps = {
   className?: string;
-  host: Pick<Host, 'id' | 'legacyId' | 'currency' | 'transferwise' | 'stripe' | 'slug'>;
+  host: Pick<Host, 'id' | 'currency' | 'slug'>;
+  onBatchPaySuccess?: () => void;
 };
 
 export default function ExpensePipelineOverview(props: ExpensePipelineOverviewProps) {
-  const { data, loading, error } = useQuery<{
-    wiseReadyToPay: Pick<ExpenseCollection, 'totalCount' | 'totalAmount'>;
-    wiseScheduledForPayment: Pick<ExpenseCollection, 'totalCount' | 'totalAmount'>;
-  }>(ExpensePipelineOverviewQuery, {
+  const { data, loading, error, refetch } = useQuery<
+    ExpensePipelineOverviewQuery,
+    ExpensePipelineOverviewQueryVariables
+  >(expensePipelineOverviewQuery, {
     variables: {
       hostSlug: props.host.slug,
       currency: props.host.currency,
@@ -79,45 +149,59 @@ export default function ExpensePipelineOverview(props: ExpensePipelineOverviewPr
   });
 
   if (loading) {
-    return <LoadingPlaceholder height={150} />;
+    return <Skeleton className="h-[183.5px]" />;
   }
 
   if (error) {
     return <MessageBoxGraphqlError error={error} />;
   }
 
+  if (!data) {
+    return null;
+  }
+
   return (
     <div className={clsx('flex flex-col gap-4 sm:flex-row', props.className)}>
       <WiseStatus
         className="w-full"
-        host={props.host}
-        readyToPayAmount={data.wiseReadyToPay.totalAmount.amount}
+        host={data.host}
+        readyToPayAmount={data.wiseReadyToPay.totalAmount!.amount}
         readyToPayCount={data.wiseReadyToPay.totalCount}
-        readyToPayAmountByCurrency={data.wiseReadyToPay.totalAmount.amountsByCurrency}
-        scheduledForPaymentAmount={data.wiseScheduledForPayment.totalAmount.amount}
+        readyToPayAmountByCurrency={data.wiseReadyToPay.totalAmount!.amountsByCurrency}
         scheduledForPaymentCount={data.wiseScheduledForPayment.totalCount}
-        scheduledForPaymentAmountByCurrency={data.wiseScheduledForPayment.totalAmount.amountsByCurrency}
+        scheduledForPaymentAmountByCurrency={data.wiseScheduledForPayment.totalAmount!.amountsByCurrency}
+        onBatchPaySuccess={props.onBatchPaySuccess ?? refetch}
       />
-      {props.host?.stripe?.issuingBalance && <StripeIssuingStatus className="w-full" host={props.host} />}
+      {data.host?.stripe?.issuingBalance && <StripeIssuingStatus className="w-full" host={data.host} />}
     </div>
   );
 }
 
 type WiseStatusProps = {
   className: string;
-  host: Pick<Host, 'id' | 'transferwise' | 'currency' | 'slug'>;
-  readyToPayCount?: number;
-  readyToPayAmount?: Amount;
-  readyToPayAmountByCurrency?: Amount[];
-  scheduledForPaymentCount?: number;
-  scheduledForPaymentAmount?: Amount;
-  scheduledForPaymentAmountByCurrency?: Amount[];
+  host?: ExpensePipelineOverviewHost | null;
+  readyToPayCount?: number | null;
+  readyToPayAmount?: NonNullable<ExpensePipelineOverviewQuery['wiseReadyToPay']['totalAmount']>['amount'];
+  readyToPayAmountByCurrency?: NonNullable<
+    NonNullable<ExpensePipelineOverviewQuery['wiseReadyToPay']['totalAmount']>['amountsByCurrency']
+  > | null;
+  scheduledForPaymentCount?: number | null;
+  scheduledForPaymentAmountByCurrency?: NonNullable<
+    NonNullable<ExpensePipelineOverviewQuery['wiseScheduledForPayment']['totalAmount']>['amountsByCurrency']
+  > | null;
+  onBatchPaySuccess?: () => void;
 };
 
 function WiseStatus(props: WiseStatusProps) {
+  const amountBatched = props.host?.transferwise?.amountBatched;
+
   const mainBalance = React.useMemo(() => {
     return props.host?.transferwise?.balances?.find(b => b.currency === props.host?.currency);
   }, [props.host?.transferwise?.balances, props.host?.currency]);
+
+  // A missing balance counts as 0, which can't cover a positive batch
+  const canPayBatch =
+    (amountBatched?.valueInCents ?? 0) > 0 && (mainBalance?.valueInCents ?? 0) >= amountBatched!.valueInCents!;
 
   const isConnected = props.host?.transferwise?.balances;
 
@@ -156,7 +240,7 @@ function WiseStatus(props: WiseStatusProps) {
               amount={props.readyToPayAmount?.valueInCents}
             />
 
-            {props.readyToPayAmountByCurrency?.length > 0 && (
+            {(props.readyToPayAmountByCurrency?.length ?? 0) > 0 && (
               <StyledTooltip content={() => <BalancesBreakdown balances={props.readyToPayAmountByCurrency} />}>
                 <Info size={16} color="#76777A" />
               </StyledTooltip>
@@ -172,11 +256,11 @@ function WiseStatus(props: WiseStatusProps) {
           <div className="mt-2 flex gap-2 text-base text-slate-900">
             <FormattedMoneyAmount
               showCurrencyCode={false}
-              currency={props.host?.currency}
-              amount={props.host?.transferwise?.amountBatched?.valueInCents}
+              currency={amountBatched?.currency}
+              amount={amountBatched?.valueInCents}
             />
 
-            {props.scheduledForPaymentAmountByCurrency?.length > 0 && (
+            {(props.scheduledForPaymentAmountByCurrency?.length ?? 0) > 0 && (
               <StyledTooltip content={() => <BalancesBreakdown balances={props.scheduledForPaymentAmountByCurrency} />}>
                 <Info size={16} color="#76777A" />
               </StyledTooltip>
@@ -203,10 +287,13 @@ function WiseStatus(props: WiseStatusProps) {
           </StyledButton>
         </StyledLink>
 
-        {props.scheduledForPaymentAmount?.valueInCents > 0 &&
-          mainBalance?.valueInCents >= props.scheduledForPaymentAmount?.valueInCents && (
-            <PayExpensesScheduledForPaymentButton className="w-full" host={props.host} />
-          )}
+        {canPayBatch && (
+          <PayExpensesScheduledForPaymentButton
+            className="w-full"
+            host={props.host!} // A batch can only be paid when the host has a Wise batch
+            onSubmit={props.onBatchPaySuccess}
+          />
+        )}
       </div>
     </StyledCard>
   );
@@ -214,7 +301,7 @@ function WiseStatus(props: WiseStatusProps) {
 
 type StripeIssuingStatusProps = {
   className: string;
-  host: Pick<Host, 'stripe'>;
+  host: ExpensePipelineOverviewHost;
 };
 
 function StripeIssuingStatus(props: StripeIssuingStatusProps) {
@@ -236,7 +323,11 @@ function StripeIssuingStatus(props: StripeIssuingStatusProps) {
         />
       </div>
       <div className="mt-2 flex justify-items-stretch gap-3">
-        <StyledLink width="100%" openInNewTab href={getDashboardUrl('topups', props.host?.stripe?.username)}>
+        <StyledLink
+          width="100%"
+          openInNewTab
+          href={getDashboardUrl('topups', props.host?.stripe?.username ?? undefined)}
+        >
           <StyledButton buttonSize="tiny" width="100%">
             <FormattedMessage defaultMessage="Refill Balance" id="dqYT8G" />
           </StyledButton>

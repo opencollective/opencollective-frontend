@@ -1,7 +1,8 @@
 import React from 'react';
-import styled, { css } from 'styled-components';
-import type { FlexGrowProps, FlexWrapProps } from 'styled-system';
+import { css, styled } from 'styled-components';
+import type { FlexGrowProps, FlexWrapProps, SpaceProps } from 'styled-system';
 
+import type { FlexProps } from './Grid';
 import { Flex } from './Grid';
 import StyledButton from './StyledButton';
 import { Span } from './Text';
@@ -12,6 +13,7 @@ const FilterButton = styled(StyledButton).attrs({
 })<{
   height: string | number;
   padding: string | number;
+  'data-selected'?: boolean;
 }>`
   font-size: 14px;
   font-weight: 400;
@@ -51,32 +53,38 @@ const ButtonContainer = styled.span<{ flexGrow: FlexGrowProps['flexGrow'] }>`
     `}
 `;
 
-type StyledFiltersProps = {
-  filters: string[];
-  getLabel?: (filter: string) => string;
+type StyledFiltersProps<F extends string> = {
+  filters: F[];
+  getLabel?: (filter: F) => React.ReactNode;
   disabled?: boolean;
   buttonGrow?: FlexGrowProps['flexGrow'];
   minButtonWidth?: number | string;
   buttonHeight?: number | string;
   buttonPadding?: number | string;
   flexWrap?: FlexWrapProps['flexWrap'];
+  /** Forwarded to the flex container */
+  px?: SpaceProps['px'];
+  /** Forwarded to the flex container */
+  p?: SpaceProps['p'];
+  /** Forwarded to the flex container */
+  justifyContent?: FlexProps['justifyContent'];
 } & (
   | {
       multiSelect?: false;
-      onChange: (value: string) => void;
-      selected: string;
+      onChange: (value: F) => void;
+      selected: F;
     }
   | {
       multiSelect: true;
-      onChange: (value: string[]) => void;
-      selected: string[];
+      onChange: (value: F[]) => void;
+      selected: F[];
     }
 );
 
 /**
  * A controlled component to display a list of filters.
  */
-export default function StyledFilters(props: StyledFiltersProps) {
+export default function StyledFilters<F extends string>(props: StyledFiltersProps<F>) {
   const {
     minButtonWidth,
     buttonPadding,
@@ -91,7 +99,7 @@ export default function StyledFilters(props: StyledFiltersProps) {
   } = props;
 
   const onFilterClick = React.useCallback(
-    (clickedFilter: string) => {
+    (clickedFilter: F) => {
       if (multiSelect === true) {
         const idx = selected.indexOf(clickedFilter);
 
@@ -110,7 +118,7 @@ export default function StyledFilters(props: StyledFiltersProps) {
   );
 
   const isSelected = React.useCallback(
-    (filter: string) => {
+    (filter: F) => {
       if (multiSelect === true) {
         return selected.includes(filter);
       } else {

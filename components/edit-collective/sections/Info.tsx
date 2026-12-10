@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@apollo/client';
 import { getApplicableTaxesForCountry, TaxType } from '@opencollective/taxes';
 import type { FormikProps } from 'formik';
 import { Form } from 'formik';
-import { compact, get, isEqual, isNil, isUndefined, pick } from 'lodash';
+import { compact, get, isEqual, isNil, isUndefined, pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
@@ -13,9 +13,17 @@ import { Currency as CurrencyOptions } from '@/lib/constants/currency';
 import { VAT_OPTIONS } from '@/lib/constants/vat';
 import dayjs from '@/lib/dayjs';
 import { loadGoogleMaps } from '@/lib/google-maps';
-import type { Account, AccountUpdateInput, Currency } from '@/lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  Currency,
+  EditAccountMutation,
+  EditAccountMutationVariables,
+  InfoSettingsDashboardQuery,
+  InfoSettingsDashboardQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { AccountType } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
+import formatCollectiveType from '@/lib/i18n/collective-type';
 import { getDashboardRoute } from '@/lib/url-helpers';
 import { cn, omitDeepBy } from '@/lib/utils';
 
@@ -32,7 +40,9 @@ import { TimezonePicker } from '@/components/TimezonePicker';
 import { InputGroup } from '@/components/ui/Input';
 import LocationInput, { UserLocationInput } from '@/components/ui/LocationInput';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/Select';
+import { Separator } from '@/components/ui/Separator';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { Switch } from '@/components/ui/Switch';
 import { Textarea } from '@/components/ui/Textarea';
 
 import { Button } from '../../ui/Button';
@@ -42,7 +52,7 @@ import SocialLinksFormField from '../SocialLinksFormField';
 const { COLLECTIVE, FUND, PROJECT, EVENT, ORGANIZATION, INDIVIDUAL } = AccountType;
 
 const editAccountFragment = gql`
-  fragment EditAccountFragment on Account {
+  fragment EditAccount on Account {
     id
     legacyId
     name
@@ -52,8 +62,14 @@ const editAccountFragment = gql`
     description
     longDescription
     isActive
+    isPrivate
     isHost
     tags
+    hasPublicProfile
+    features {
+      id
+      PUBLIC_PROFILE
+    }
     location {
       name
       address
@@ -94,7 +110,7 @@ const editAccountMutation = gql`
   mutation EditAccount($account: AccountUpdateInput!) {
     editAccount(account: $account) {
       id
-      ...EditAccountFragment
+      ...EditAccount
     }
   }
   ${editAccountFragment}
@@ -104,7 +120,7 @@ export const infoSettingsDashboardQuery = gql`
   query InfoSettingsDashboard($id: String!) {
     account(id: $id) {
       id
-      ...EditAccountFragment
+      ...EditAccount
     }
   }
   ${editAccountFragment}
@@ -152,6 +168,11 @@ const baseInfo = z.object({
           number: z.string().max(255).optional(),
         })
         .optional(),
+      features: z
+        .object({
+          publicProfile: z.boolean().optional().nullable(),
+        })
+        .optional(),
     })
     .optional()
     .nullable(),
@@ -187,23 +208,31 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
   const intl = useIntl();
   const { showConfirmationModal } = useModal();
   const { refetchLoggedInUser } = useLoggedInUser();
-  const formikRef = useRef<FormikProps<FormValuesSchema>>(undefined);
+  const formikRef = useRef<FormikProps<FormValuesSchema>>(null);
   const [isLoadingGoogleMaps, setIsLoadingGoogleMaps] = useState(true);
   const { toast } = useToast();
-  const { data, loading } = useQuery(infoSettingsDashboardQuery, {
-    variables: { id: accountFromParent.id },
-  });
-  const [updateAccount, { loading: submitting }] = useMutation(editAccountMutation, {
-    refetchQueries: [
-      {
-        query: collectivePageQuery,
-        context: API_V1_CONTEXT,
-        variables: getCollectivePageQueryVariables(accountFromParent.slug),
-      },
-    ],
-  });
+  const { data, loading } = useQuery<InfoSettingsDashboardQuery, InfoSettingsDashboardQueryVariables>(
+    infoSettingsDashboardQuery,
+    {
+      variables: { id: accountFromParent.id },
+    },
+  );
+  const [updateAccount, { loading: submitting }] = useMutation<EditAccountMutation, EditAccountMutationVariables>(
+    editAccountMutation,
+    {
+      refetchQueries: [
+        {
+          query: collectivePageQuery,
+          context: API_V1_CONTEXT,
+          variables: getCollectivePageQueryVariables(accountFromParent.slug),
+        },
+      ],
+    },
+  );
 
-  const account = data?.account;
+  // Undefined while loading and when the query fails. The form is only rendered once loaded, and throws without it.
+  const account = data?.account as NonNullable<InfoSettingsDashboardQuery['account']>;
+  const exampleBaseUrl = account?.isPrivate ? `${process.env.WEBSITE_URL}/dashboard` : process.env.WEBSITE_URL;
 
   // Load Google Maps for address autocomplete. Individuals use a simplified location input.
   useEffect(() => {
@@ -225,16 +254,24 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
               ...Object.keys(individualShape.shape),
             ]),
             privateInstructions: get(account, 'data.privateInstructions'),
-            endsAt: account.endsAt && dayjs(account.endsAt).format('YYYY-MM-DDTHH:mm:ss'),
-            startsAt: account.startsAt && dayjs(account.startsAt).format('YYYY-MM-DDTHH:mm:ss'),
+            // Only events have these dates
+            endsAt:
+              'endsAt' in account ? account.endsAt && dayjs(account.endsAt).format('YYYY-MM-DDTHH:mm:ss') : undefined,
+            startsAt:
+              'startsAt' in account
+                ? account.startsAt && dayjs(account.startsAt).format('YYYY-MM-DDTHH:mm:ss')
+                : undefined,
           },
     [account],
   );
 
   const onSubmit = async (values: FormValuesSchema) => {
-    const diff = omitDeepBy(values, (value, key) => isEqual(value, get(account, key)) || isUndefined(value));
+    const diff = omitDeepBy(
+      values,
+      (value: unknown, key: string) => isEqual(value, get(account, key)) || isUndefined(value),
+    );
     if (diff.settings) {
-      diff.settings = pick(diff.settings, ['VAT', 'GST']);
+      diff.settings = pick(diff.settings, ['VAT', 'GST', 'features.publicProfile']);
     }
 
     try {
@@ -242,10 +279,11 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
         isNil(date)
           ? null
           : dayjs
-              .tz(date, values['timezone'] || 'UTC')
+              // Only events have a timezone
+              .tz(date, (values as z.infer<typeof eventShape>)['timezone'] || 'UTC')
               .utc()
               .toISOString();
-      const variables: { account: AccountUpdateInput } = {
+      const variables: EditAccountMutationVariables = {
         account: {
           id: account.id,
           ...diff,
@@ -279,7 +317,7 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
               values={{
                 previousHandle: account.slug,
                 newHandle: variables.account.slug,
-                exampleUrl: `https://opencollective.com/${account.slug}`,
+                exampleUrl: `${exampleBaseUrl}/${variables.account.slug}`,
               }}
             />
           ),
@@ -315,15 +353,30 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
     <FormikZod<FormValuesSchema>
       schema={formSchema}
       onSubmit={onSubmit}
-      initialValues={initialValues}
+      // Empty without an account, as while loading, when the form isn't rendered
+      initialValues={initialValues as FormValuesSchema}
       innerRef={formikRef}
     >
       {({ setFieldValue, values, dirty }) => {
         const taxes = getApplicableTaxesForCountry(
-          values.location?.country || get(account, 'location.country') || get(account, 'host.location.country'),
+          // Without any country there are no applicable taxes
+          (values.location?.country || get(account, 'location.country') || get(account, 'host.location.country'))!,
         );
+        const isPublicProfileEnabled = values.settings?.features?.publicProfile !== false;
         return (
           <Form className="flex flex-col gap-4">
+            <div className="flex w-full items-center gap-2 text-lg font-semibold">
+              <div className="shrink-0">
+                <FormattedMessage
+                  defaultMessage="{accountType} Details"
+                  id="mYx8sv"
+                  values={{
+                    accountType: formatCollectiveType(intl, account.type),
+                  }}
+                />
+              </div>
+              <Separator className="shrink" />
+            </div>
             <FormField
               name="image"
               label={
@@ -352,10 +405,12 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
                 account.type === INDIVIDUAL ? 'e.g. Miles, John, Ella' : 'e.g. OFiCo, Open Collective, Sentry'
               }
               hint={
-                <FormattedMessage
-                  defaultMessage="Display names are public and used wherever this profile appears publicly, like contributions, comments on updates, public info on expenses, etc."
-                  id="Fields.name.description"
-                />
+                account.isPrivate ? null : (
+                  <FormattedMessage
+                    defaultMessage="Display names are public and used wherever this profile appears publicly, like contributions, comments on updates, public info on expenses, etc."
+                    id="Fields.name.description"
+                  />
+                )
               }
             />
             {([ORGANIZATION, INDIVIDUAL].includes(account.type) || account.isHost) && (
@@ -387,57 +442,39 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
                 }
               />
             )}
-            {account.type !== EVENT && (
-              <FormField name="slug" label={<FormattedMessage id="account.slug.label" defaultMessage="Handle" />}>
-                {({ field }) => <InputGroup className="w-full" prepend="opencollective.com/" {...field} />}
-              </FormField>
+            {(!account.isPrivate || !account.isHost) && (
+              <FormField
+                name="description"
+                label={<FormattedMessage defaultMessage="Short description" id="collective.description.label" />}
+              />
             )}
             <FormField
-              name="tags"
-              label={<FormattedMessage defaultMessage="Tags" id="Tags" />}
-              hint={
-                <FormattedMessage
-                  defaultMessage="Tags help you improve your group’s discoverability and connect with similar initiatives across the world."
-                  id="collective.tags.info"
-                />
+              name="location"
+              label={
+                account.type !== INDIVIDUAL ? (
+                  <FormattedMessage defaultMessage="Location" id="SectionLocation.Title" />
+                ) : null
               }
             >
-              {({ field }) => (
-                <EditTags
-                  {...field}
-                  onChange={entries =>
-                    setFieldValue(
-                      field.name,
-                      entries.map(e => e.value),
-                    )
-                  }
-                />
-              )}
-            </FormField>
-            <FormField
-              name="description"
-              label={<FormattedMessage defaultMessage="Short description" id="collective.description.label" />}
-            />
-            <FormField
-              name="longDescription"
-              label={<FormattedMessage id="collective.about.title" defaultMessage="About" />}
-            >
-              {({ field }) => (
-                <RichTextEditor
-                  kind="ACCOUNT_LONG_DESCRIPTION"
-                  {...field}
-                  withStickyToolbar
-                  toolbarOffsetY={0}
-                  defaultValue={field.value}
-                  onChange={e => setFieldValue('longDescription', e.target.value)}
-                  videoEmbedEnabled
-                  withBorders
-                  placeholder={intl.formatMessage({
-                    defaultMessage: 'Tell your story and explain your purpose.',
-                    id: 'SectionAbout.Why',
-                  })}
-                />
-              )}
+              {({ field }) =>
+                account.type !== INDIVIDUAL ? (
+                  isLoadingGoogleMaps ? (
+                    <Skeleton className="h-10 w-full" />
+                  ) : (
+                    <LocationInput
+                      className="w-full"
+                      {...field}
+                      onChange={(location: object | null) => setFieldValue(field.name, location)}
+                    />
+                  )
+                ) : (
+                  <UserLocationInput
+                    {...field}
+                    location={field.value}
+                    onChange={(location: object | null) => setFieldValue(field.name, location)}
+                  />
+                )
+              }
             </FormField>
             {account.type === EVENT && (
               <React.Fragment>
@@ -487,80 +524,6 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
                 </FormField>
               </React.Fragment>
             )}
-            <FormField
-              name="location"
-              label={
-                account.type !== INDIVIDUAL ? (
-                  <FormattedMessage defaultMessage="Location" id="SectionLocation.Title" />
-                ) : null
-              }
-            >
-              {({ field }) =>
-                account.type !== INDIVIDUAL ? (
-                  isLoadingGoogleMaps ? (
-                    <Skeleton className="h-10 w-full" />
-                  ) : (
-                    <LocationInput
-                      className="w-full"
-                      {...field}
-                      onChange={location => setFieldValue(field.name, location)}
-                    />
-                  )
-                ) : (
-                  <UserLocationInput
-                    {...field}
-                    location={field.value}
-                    onChange={location => setFieldValue(field.name, location)}
-                  />
-                )
-              }
-            </FormField>
-            {![EVENT, PROJECT].includes(account.type) && (
-              <FormField
-                name="currency"
-                disabled={
-                  ([COLLECTIVE, FUND].includes(account.type) && account.isActive) || account.isHost ? true : false
-                }
-                label={<FormattedMessage id="Currency" defaultMessage="Currency" />}
-                hint={
-                  ([COLLECTIVE, FUND].includes(account.type) && account.isActive) || account.isHost ? (
-                    <FormattedMessage
-                      id="collective.currency.warning"
-                      defaultMessage="Active Collectives, Funds and Fiscal Hosts can't edit their currency. Contact <SupportLink>support</SupportLink> if this is an issue."
-                      values={{ SupportLink: I18nSupportLink }}
-                    />
-                  ) : (
-                    <FormattedMessage
-                      id="collective.currency.info"
-                      defaultMessage="Select the preferred currency used in your profile page."
-                    />
-                  )
-                }
-              >
-                {({ field }) => (
-                  <CurrencyPicker
-                    data-cy="organization-currency-trigger"
-                    disabled={field.disabled}
-                    availableCurrencies={CurrencyOptions}
-                    value={field.value}
-                    // deepscan-disable-next-line
-                    onChange={value => {
-                      setFieldValue(field.name, value as Currency);
-                    }}
-                  />
-                )}
-              </FormField>
-            )}
-            <FormField name="socialLinks" label={<FormattedMessage defaultMessage="Social Links" id="3bLmoU" />}>
-              {({ field }) => (
-                <SocialLinksFormField
-                  value={field.value || field.defaultValue}
-                  onChange={event => setFieldValue(field.name, event)}
-                  touched={field.formModified}
-                  useLegacyInput={false}
-                />
-              )}
-            </FormField>
             {taxes.includes(TaxType.VAT) && (
               <React.Fragment>
                 <FormField
@@ -663,6 +626,141 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
                 label={<FormattedMessage defaultMessage="GST number" id="EditCollective.GSTNumber" />}
                 placeholder="9429037631147"
               />
+            )}
+            <div className="mt-2 flex w-full items-center gap-2 text-lg font-semibold">
+              <div className="shrink-0">
+                <FormattedMessage defaultMessage="Profile Details" id="xKCHPI" />
+              </div>
+              <Separator className="shrink" />
+            </div>
+            {account.type === INDIVIDUAL && (
+              <FormField
+                name="settings.features.publicProfile"
+                label={<FormattedMessage defaultMessage="Public profile" id="Info.PublicProfile" />}
+              >
+                {() => (
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs text-muted-foreground">
+                      <FormattedMessage
+                        id="Info.PublicProfile.description"
+                        defaultMessage="The public profile is a public page that showcases your activity on the platform. Disabling it will hide this page, but your activity will still be visible throughout the platform as a contributor of collectives or as a core member of an organization."
+                      />
+                    </p>
+                    <Switch
+                      name="publicProfile"
+                      data-cy="toggle-public-profile"
+                      checked={values.settings?.features?.publicProfile !== false}
+                      onCheckedChange={checked => {
+                        setFieldValue('settings.features.publicProfile', checked);
+                      }}
+                    />
+                  </div>
+                )}
+              </FormField>
+            )}
+            {account.type !== EVENT && isPublicProfileEnabled && (
+              <FormField name="slug" label={<FormattedMessage id="account.slug.label" defaultMessage="Handle" />}>
+                {({ field }) => <InputGroup className="w-full" prepend={`${exampleBaseUrl}/`} {...field} />}
+              </FormField>
+            )}
+            {![EVENT, PROJECT].includes(account.type) && isPublicProfileEnabled && (
+              <FormField
+                name="currency"
+                disabled={
+                  ([COLLECTIVE, FUND].includes(account.type) && account.isActive) || account.isHost ? true : false
+                }
+                label={<FormattedMessage id="Currency" defaultMessage="Currency" />}
+                hint={
+                  ([COLLECTIVE, FUND].includes(account.type) && account.isActive) || account.isHost ? (
+                    <FormattedMessage
+                      id="collective.currency.warning"
+                      defaultMessage="Active Collectives, Funds and Fiscal Hosts can't edit their currency. Contact <SupportLink>support</SupportLink> if this is an issue."
+                      values={{ SupportLink: I18nSupportLink }}
+                    />
+                  ) : (
+                    <FormattedMessage
+                      id="collective.currency.info"
+                      defaultMessage="Select the preferred currency used in your profile page."
+                    />
+                  )
+                }
+              >
+                {({ field }) => (
+                  <CurrencyPicker
+                    data-cy="organization-currency-trigger"
+                    disabled={field.disabled}
+                    availableCurrencies={CurrencyOptions}
+                    value={field.value}
+                    // deepscan-disable-next-line
+                    onChange={value => {
+                      setFieldValue(field.name, value as Currency);
+                    }}
+                  />
+                )}
+              </FormField>
+            )}
+            {!account.isPrivate && isPublicProfileEnabled && (
+              <FormField
+                name="tags"
+                label={<FormattedMessage defaultMessage="Tags" id="Tags" />}
+                hint={
+                  <FormattedMessage
+                    defaultMessage="Tags help you improve your group’s discoverability and connect with similar initiatives across the world."
+                    id="collective.tags.info"
+                  />
+                }
+              >
+                {({ field }) => (
+                  <EditTags
+                    {...field}
+                    onChange={entries =>
+                      setFieldValue(
+                        field.name,
+                        entries.map(e => e.value),
+                      )
+                    }
+                  />
+                )}
+              </FormField>
+            )}
+            {!account.isPrivate && isPublicProfileEnabled && (
+              <FormField
+                name="longDescription"
+                label={<FormattedMessage id="collective.about.title" defaultMessage="About" />}
+              >
+                {({ field }) => (
+                  <RichTextEditor
+                    kind="ACCOUNT_LONG_DESCRIPTION"
+                    {...field}
+                    withStickyToolbar
+                    toolbarOffsetY={0}
+                    defaultValue={field.value}
+                    onChange={e => setFieldValue('longDescription', e.target.value)}
+                    videoEmbedEnabled
+                    withBorders
+                    placeholder={intl.formatMessage({
+                      defaultMessage: 'Tell your story and explain your purpose.',
+                      id: 'SectionAbout.Why',
+                    })}
+                  />
+                )}
+              </FormField>
+            )}
+            {!account.isPrivate && isPublicProfileEnabled && (
+              <FormField
+                name="socialLinks"
+                label={<FormattedMessage defaultMessage="Social Links" id="3bLmoU" />}
+                showError={false} // We can hide errors here because SocialLinksFormField proactively validates the URLs
+              >
+                {({ field }) => (
+                  <SocialLinksFormField
+                    value={field.value || field.defaultValue}
+                    onChange={event => setFieldValue(field.name, event)}
+                    touched={field.formModified}
+                    useLegacyInput={false}
+                  />
+                )}
+              </FormField>
             )}
             <div className="mt-4 flex flex-col gap-2 sm:justify-stretch">
               <Button data-cy="save" className="grow" type="submit" loading={submitting} disabled={!dirty}>

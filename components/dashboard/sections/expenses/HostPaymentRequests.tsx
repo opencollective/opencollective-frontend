@@ -1,8 +1,6 @@
 import React, { useContext, useMemo } from 'react';
 import { useQuery } from '@apollo/client';
-import type { ColumnDef } from '@tanstack/react-table';
-import { createColumnHelper } from '@tanstack/react-table';
-import { get } from 'lodash';
+import { get, omit } from 'lodash-es';
 import { useRouter } from 'next/router';
 import type { IntlShape } from 'react-intl';
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
@@ -16,12 +14,14 @@ import type {
   Host,
   HostDashboardExpensesQuery,
   HostDashboardExpensesQueryVariables,
+  HostPaymentRequestsMetadataQuery,
+  HostPaymentRequestsMetadataQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatusFilter } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import formatCollectiveType from '../../../../lib/i18n/collective-type';
 import i18nPayoutMethodType from '../../../../lib/i18n/payout-method-type';
-import { isFeatureEnabled } from '@/lib/allowed-features';
+import { FEATURES, isFeatureEnabled } from '@/lib/allowed-features';
 import { limit } from '@/lib/filters/schemas';
 import { useDrawer } from '@/lib/hooks/useDrawer';
 import { i18nExpenseType } from '@/lib/i18n/expense';
@@ -37,9 +37,12 @@ import LinkCollective from '../../../LinkCollective';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { ColumnHeader } from '../../../table/ColumnHeader';
 import { actionsColumn, DataTable } from '../../../table/DataTable';
+import type { ColumnDef } from '../../../table/tableFeatures';
+import { createColumnHelper } from '../../../table/tableFeatures';
 import { DashboardContext } from '../../DashboardContext';
 import DashboardHeader from '../../DashboardHeader';
 import { EmptyResults } from '../../EmptyResults';
+import { expenseKYCStatusFilter } from '../../filters/ExpenseKYCStatusFilter';
 import { expenseTagFilter } from '../../filters/ExpenseTagsFilter';
 import { Filterbar } from '../../filters/Filterbar';
 import { HostContextFilter, hostContextFilter } from '../../filters/HostContextFilter';
@@ -58,7 +61,7 @@ import {
 } from './filters';
 import { hostDashboardExpensesQuery, hostPaymentRequestsMetadataQuery } from './queries';
 
-type HostExpensesQueryNode = NonNullable<HostDashboardExpensesQuery['expenses']['nodes']>[number];
+type HostExpensesQueryNode = NonNullable<NonNullable<HostDashboardExpensesQuery['expenses']['nodes']>[number]>;
 
 const columnHelper = createColumnHelper<HostExpensesQueryNode>();
 
@@ -66,7 +69,7 @@ function getExpenseColumns(
   intl: IntlShape,
   host: HostDashboardExpensesQuery['host'],
 ): ColumnDef<HostExpensesQueryNode, unknown>[] {
-  return [
+  return columnHelper.columns([
     columnHelper.accessor('createdAt', {
       meta: { className: 'max-w-32', labelMsg: defineMessage({ defaultMessage: 'Date Submitted', id: 'jS+tfC' }) },
       header: ctx => <ColumnHeader {...ctx} filterKey="date" />,
@@ -236,20 +239,22 @@ function getExpenseColumns(
               <FormattedMoneyAmount amount={Math.abs(expense.amount)} currency={expense.currency} />
             </span>
             <span className="text-xs text-muted-foreground">
-              {i18nPayoutMethodType(intl, expense.payoutMethod?.type)}
+              {/* A missing type is labelled "Other" */}
+              {i18nPayoutMethodType(intl, expense.payoutMethod?.type as string) /* handles a missing type */}
             </span>
           </div>
         );
       },
     }),
     actionsColumn,
-  ];
+  ]);
 }
 
 const filterSchema = commonSchema.extend({
   account: z.string().optional(),
   hostContext: hostContextFilter.schema,
   limit: limit.default(20),
+  kycStatus: expenseKYCStatusFilter.schema,
 });
 
 type FilterValues = z.infer<typeof filterSchema>;
@@ -262,15 +267,17 @@ type FilterMeta = CommonFilterMeta & {
   hideExpensesMetaStatuses: boolean;
 };
 
-const toVariables: FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta> = {
+const toVariables: Partial<FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta>> = {
   ...commonToVariables,
   account: hostedAccountFilter.toVariables,
+  kycStatus: expenseKYCStatusFilter.toVariables,
 };
 
 const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
   ...commonFilters,
   account: hostedAccountFilter.filter,
   tag: expenseTagFilter.filter,
+  kycStatus: expenseKYCStatusFilter.filter,
 };
 
 const HostPaymentRequests = ({ accountSlug: hostSlug, subpath }: DashboardSectionProps) => {
@@ -309,10 +316,20 @@ const HostPaymentRequests = ({ accountSlug: hostSlug, subpath }: DashboardSectio
     [intl],
   );
 
+  const hasKycFeature = isFeatureEnabled(account, FEATURES.KYC);
+
+  const effectiveFilters = useMemo(() => {
+    return hasKycFeature ? filters : omit(filters, 'kycStatus');
+  }, [hasKycFeature]);
+
+  const effectiveSchema = useMemo(() => {
+    return hasKycFeature ? filterSchema : filterSchema.omit({ kycStatus: true });
+  }, [hasKycFeature]);
+
   const queryFilter = useQueryFilter({
-    schema: filterSchema,
+    schema: effectiveSchema,
     toVariables,
-    filters,
+    filters: effectiveFilters,
     meta: {
       currency: account.currency,
       hostSlug,
@@ -324,35 +341,48 @@ const HostPaymentRequests = ({ accountSlug: hostSlug, subpath }: DashboardSectio
     skipFiltersOnReset: ['hostContext'],
   });
 
+  // The filters schema has defaults for `limit` and `offset`
   const variables = {
     hostSlug,
     ...queryFilter.variables,
     fetchGrantHistory: false,
-  };
+  } as HostDashboardExpensesQueryVariables;
 
-  const { data, error, loading, refetch } = useQuery(hostDashboardExpensesQuery, {
-    variables,
-  });
+  const { data, error, loading, refetch } = useQuery<HostDashboardExpensesQuery, HostDashboardExpensesQueryVariables>(
+    hostDashboardExpensesQuery,
+    {
+      variables,
+      // Revalidate on mount so newly submitted expenses appear without a manual refresh
+      fetchPolicy: 'cache-and-network',
+    },
+  );
 
-  const { data: metaData } = useQuery(hostPaymentRequestsMetadataQuery, {
+  const { data: metaData, refetch: refetchMetadata } = useQuery<
+    HostPaymentRequestsMetadataQuery,
+    HostPaymentRequestsMetadataQueryVariables
+  >(hostPaymentRequestsMetadataQuery, {
     variables: {
       hostSlug,
       hostContext: queryFilter.values.hostContext,
     },
+    fetchPolicy: 'cache-and-network',
   });
 
   const viewsWithCount: Views<FilterValues> = useMemo(
     () =>
       views.map(view => ({
         ...view,
-        count: metaData?.[view.id]?.totalCount,
+        // The view ids are aliases of the metadata query, and the API never returns a null count
+        count: metaData?.[view.id as 'all' | 'pending' | 'approved' | 'rejected' | 'paid']?.totalCount as
+          number | undefined,
       })),
     [views, metaData],
   );
 
   const getExpenseActions = useExpenseActions({
     refetchList: () => {
-      refetch();
+      void refetch();
+      void refetchMetadata();
     },
     host: data?.host,
   });
@@ -388,7 +418,7 @@ const HostPaymentRequests = ({ accountSlug: hostSlug, subpath }: DashboardSectio
 
       {error ? (
         <MessageBoxGraphqlError error={error} />
-      ) : !loading && !data.expenses?.nodes.length ? (
+      ) : !loading && !data!.expenses?.nodes!.length ? (
         <EmptyResults
           entityType="EXPENSES"
           onResetFilters={() => queryFilter.resetFilters({})}
@@ -398,12 +428,13 @@ const HostPaymentRequests = ({ accountSlug: hostSlug, subpath }: DashboardSectio
         <React.Fragment>
           <DataTable
             mobileTableView
-            data={data?.expenses?.nodes ?? []}
+            // The API doesn't return null entries in the list
+            data={(data?.expenses?.nodes ?? []) as HostExpensesQueryNode[]}
             columns={expenseColumns}
-            onClickRow={(row, menuRef) => openDrawer(row.id, menuRef)}
+            onClickRow={(row, menuRef) => openDrawer(row.id, menuRef!)}
             getRowId={row => String(row.legacyId)}
             queryFilter={queryFilter}
-            loading={loading}
+            loading={loading && !data}
             getActions={getExpenseActions}
             nbPlaceholders={queryFilter.values.limit}
           />

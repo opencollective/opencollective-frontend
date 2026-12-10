@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Row, Table } from '@tanstack/react-table';
+import type { RowData } from '@tanstack/react-table';
 import { MoreHorizontal, PanelRightOpen } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
@@ -20,6 +20,8 @@ import {
 } from '../ui/DropdownMenu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/Tooltip';
 
+import type { Row, Table } from './tableFeatures';
+
 function DropdownActionItemContent({ action }: { action: Action }) {
   return (
     <React.Fragment>
@@ -33,7 +35,7 @@ function DropdownActionItemContent({ action }: { action: Action }) {
 export function DropdownActionItem({ action }: { action: Action }) {
   const item = action.href ? (
     <DropdownMenuItem asChild className="gap-2.5" disabled={action.disabled} data-cy={action['data-cy']}>
-      <Link href={action.href} target={action.target} onClick={action.onClick}>
+      <Link href={action.href} openInNewTab={action.openInNewTab} onClick={action.onClick}>
         <DropdownActionItemContent action={action} />
       </Link>
     </DropdownMenuItem>
@@ -59,13 +61,17 @@ export function DropdownActionItem({ action }: { action: Action }) {
 
   return item;
 }
-interface RowActionsMenuProps<TData> {
+interface RowActionsMenuProps<TData extends RowData> {
   table: Table<TData>;
   row: Row<TData>;
   actionsMenuTriggerRef: React.MutableRefObject<HTMLButtonElement>;
 }
 
-export function RowActionsMenu<TData>({ row, actionsMenuTriggerRef, table }: RowActionsMenuProps<TData>) {
+export function RowActionsMenu<TData extends RowData>({
+  row,
+  actionsMenuTriggerRef,
+  table,
+}: RowActionsMenuProps<TData>) {
   const { LoggedInUser } = useLoggedInUser();
   const hasQuickActionsPreviewEnabled = LoggedInUser?.hasPreviewFeatureEnabled(
     PREVIEW_FEATURE_KEYS.TABLE_QUICK_ACTIONS,
@@ -110,7 +116,7 @@ export function RowActionsMenu<TData>({ row, actionsMenuTriggerRef, table }: Row
                 onClick={action.onClick}
               >
                 {action.href ? (
-                  <Link href={action.href} target={action.target}>
+                  <Link href={action.href} openInNewTab={action.openInNewTab}>
                     <action.Icon size={16} />
                   </Link>
                 ) : (

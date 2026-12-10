@@ -32,7 +32,7 @@ export const UnlinkTransactionImportRowDialog = ({
             <FormattedMessage
               defaultMessage="This will unlink the transaction row from the associated {entityType,select,expense{expense} contribution{contribution} other{entity}} #{id}. The row will be set back to Pending."
               id="RevertTransactionImportDescription"
-              values={{ entityType, id: entityType === 'expense' ? row.expense.legacyId : row.order.legacyId }}
+              values={{ entityType, id: entityType === 'expense' ? row.expense!.legacyId : row.order!.legacyId }}
             />{' '}
             <FormattedMessage
               defaultMessage="The {entityType, select, expense{expense} contribution{contribution} other{entity}} itself will NOT be deleted or modified."

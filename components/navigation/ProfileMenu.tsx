@@ -1,6 +1,6 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
-import { get } from 'lodash';
+import { get } from 'lodash-es';
 import type { LucideIcon } from 'lucide-react';
 import {
   BookOpen,
@@ -15,9 +15,13 @@ import {
   User,
 } from 'lucide-react';
 import { useRouter } from 'next/router';
-import { FormattedMessage, useIntl } from 'react-intl';
+import { useIntl } from 'react-intl';
 
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  MemberInvitationsCountQuery,
+  MemberInvitationsCountQueryVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import type { UserContextProps } from '../../lib/hooks/useLoggedInUser';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { useWindowResize, VIEWPORTS } from '../../lib/hooks/useWindowResize';
@@ -25,6 +29,7 @@ import { cn } from '../../lib/utils';
 import useWhitelabelProvider from '@/lib/hooks/useWhitelabel';
 
 import Avatar from '../Avatar';
+import { DashboardThemeMenuRow } from '../DashboardThemeSwitcher';
 import Link from '../Link';
 import PreviewFeaturesModal from '../PreviewFeaturesModal';
 import SignupLogin from '../SignupLogin';
@@ -66,7 +71,7 @@ const MenuItem = ({
     Icon = ProfileMenuIconsMap[Icon as keyof typeof ProfileMenuIconsMap];
   }
   const classes = cn(
-    'group mx-2 flex h-9 items-center justify-between gap-2 overflow-hidden rounded-md px-2 text-left text-sm hover:bg-primary-foreground',
+    'group mx-2 flex h-9 items-center justify-between gap-2 overflow-hidden rounded-md px-2 text-left text-sm hover:bg-accent',
     className,
   );
   const content = (
@@ -95,29 +100,39 @@ const MenuItem = ({
   }
 
   return (
-    <Link href={href} className={classes} {...props}>
+    <Link href={href!} className={classes} {...props}>
       {content}
     </Link>
   );
 };
 
-const ProfileMenu = ({ logoutParameters }: { logoutParameters?: Parameters<UserContextProps['logout']>[0] }) => {
+const ProfileMenu = ({
+  logoutParameters,
+  showThemeSwitcher = false,
+}: {
+  logoutParameters?: Parameters<UserContextProps['logout']>[0];
+  /** Show the dashboard theme switcher (only rendered if the dark mode preview feature is enabled) */
+  showThemeSwitcher?: boolean;
+}) => {
   const whitelabel = useWhitelabelProvider();
   const router = useRouter();
   const intl = useIntl();
   const { LoggedInUser, logout } = useLoggedInUser();
   const [isMenuOpen, setMenuOpen] = React.useState(false);
   const [showPreviewFeaturesModal, setShowPreviewFeaturesModal] = React.useState(false);
-  const hasAvailablePreviewFeatures = LoggedInUser?.getAvailablePreviewFeatures()?.length > 0;
+  const hasAvailablePreviewFeatures = (LoggedInUser?.getAvailablePreviewFeatures()?.length ?? 0) > 0;
   const { viewport } = useWindowResize();
   const isMobile = viewport === VIEWPORTS.XSMALL;
-  const { data } = useQuery(memberInvitationsCountQuery, {
-    variables: { memberAccount: { slug: LoggedInUser?.collective?.slug } },
-    skip: !LoggedInUser,
+  const { data } = useQuery<MemberInvitationsCountQuery, MemberInvitationsCountQueryVariables>(
+    memberInvitationsCountQuery,
+    {
+      variables: { memberAccount: { slug: LoggedInUser?.collective?.slug } },
+      skip: !LoggedInUser,
 
-    // We ignore errors here because the logout action can trigger refetch before LoggedInUser is set to null and we don't really care if this query fails
-    errorPolicy: 'ignore',
-  });
+      // We ignore errors here because the logout action can trigger refetch before LoggedInUser is set to null and we don't really care if this query fails
+      errorPolicy: 'ignore',
+    },
+  );
 
   React.useEffect(() => {
     const handler = () => setMenuOpen(false);
@@ -131,7 +146,7 @@ const ProfileMenu = ({ logoutParameters }: { logoutParameters?: Parameters<UserC
     return <SignupLogin whitelabel={whitelabel} />;
   }
 
-  const pendingInvitations = data?.memberInvitations?.length > 0 ? data?.memberInvitations?.length : null;
+  const pendingInvitations = (data?.memberInvitations?.length ?? 0) > 0 ? data?.memberInvitations?.length : null;
   const menuLinks = whitelabel?.links?.filter(link => !!link.icon);
 
   const content = (
@@ -147,11 +162,13 @@ const ProfileMenu = ({ logoutParameters }: { logoutParameters?: Parameters<UserC
               </div>
             </div>
             <Separator className="my-1" />
-            <MenuItem
-              Icon={User}
-              href={`/${LoggedInUser.collective.slug}`}
-              label={intl.formatMessage({ id: 'menu.profile', defaultMessage: 'Profile' })}
-            />
+            {LoggedInUser.hasPublicProfile() && (
+              <MenuItem
+                Icon={User}
+                href={`/${LoggedInUser.collective.slug}`}
+                label={intl.formatMessage({ id: 'menu.profile', defaultMessage: 'Profile' })}
+              />
+            )}
             <MenuItem
               Icon={LayoutDashboard}
               href={`/dashboard/${LoggedInUser.collective.slug}`}
@@ -179,11 +196,6 @@ const ProfileMenu = ({ logoutParameters }: { logoutParameters?: Parameters<UserC
               <MenuItem
                 Icon={FlaskConical}
                 onClick={() => setShowPreviewFeaturesModal(true)}
-                appending={
-                  <Badge type="info" round size="sm">
-                    <FormattedMessage defaultMessage="New!" id="RlOKwP" />
-                  </Badge>
-                }
                 label={intl.formatMessage({
                   id: 'PreviewFeatures',
                   defaultMessage: 'Preview Features',
@@ -195,6 +207,7 @@ const ProfileMenu = ({ logoutParameters }: { logoutParameters?: Parameters<UserC
               href={`/dashboard/${LoggedInUser.collective.slug}/info`}
               label={intl.formatMessage({ id: 'Settings', defaultMessage: 'Settings' })}
             />
+            {showThemeSwitcher && <DashboardThemeMenuRow />}
             <Separator className="my-1" />
             {!whitelabel ? ( // <div className="min-h-10" />
               <React.Fragment>
@@ -217,10 +230,12 @@ const ProfileMenu = ({ logoutParameters }: { logoutParameters?: Parameters<UserC
                 <Separator className="my-1" />
               </React.Fragment>
             ) : (
-              menuLinks?.length > 0 && (
+              menuLinks &&
+              menuLinks.length > 0 && (
                 <React.Fragment>
+                  {/* Links without an icon are filtered out above */}
                   {menuLinks.map(({ label, href, icon }) => (
-                    <MenuItem key={href} Icon={icon} href={href} label={label} external />
+                    <MenuItem key={href} Icon={icon!} href={href} label={label} external />
                   ))}
                   <Separator className="my-1" />
                 </React.Fragment>

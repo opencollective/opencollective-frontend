@@ -2,7 +2,7 @@ import React from 'react';
 import { gql, useMutation } from '@apollo/client';
 import { ArrowLeft, FileText as FileTextIcon, Info, MapPin, Shield, User } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import type z from 'zod';
+import type { z } from 'zod';
 
 import { getAccountReferenceInput } from '@/lib/collective';
 import { i18nGraphqlException } from '@/lib/errors';
@@ -13,7 +13,7 @@ import { DataList, DataListItem } from '@/components/ui/DataList';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { useToast } from '@/components/ui/useToast';
 
-import { kycVerificationFields } from '../../graphql';
+import { kycVerificationFieldsFragment } from '../../graphql';
 import { KYCRequestAccountCard } from '../KYCRequestAccountCard';
 
 import type { ManualKYCRequestFormSchema } from './ManualKYCRequest';
@@ -34,9 +34,9 @@ export function ManualKYCRequestConfirmation(props: ManualKYCRequestConfirmation
       mutation RequestManualKYCVerification(
         $requestedByAccount: AccountReferenceInput!
         $verifyAccount: AccountReferenceInput!
-        $request: RequestKYCVerificationInput!
+        $request: SubmitKYCVerificationInput!
       ) {
-        requestKYCVerification(
+        submitKYCVerification(
           requestedByAccount: $requestedByAccount
           verifyAccount: $verifyAccount
           request: $request
@@ -45,13 +45,13 @@ export function ManualKYCRequestConfirmation(props: ManualKYCRequestConfirmation
           ...KYCVerificationFields
         }
       }
-      ${kycVerificationFields}
+      ${kycVerificationFieldsFragment}
     `,
     {
       refetchQueries: props.refetchQueries,
       variables: {
         requestedByAccount: getAccountReferenceInput(props.requestedByAccount),
-        verifyAccount: props.verifyAccount,
+        verifyAccount: getAccountReferenceInput(props.verifyAccount),
         request: { manual: props.request },
       },
     },

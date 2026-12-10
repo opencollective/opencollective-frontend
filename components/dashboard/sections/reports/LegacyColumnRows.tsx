@@ -1,5 +1,6 @@
 import React from 'react';
 import { CornerDownRight } from 'lucide-react';
+import type { MessageValue } from 'react-intl';
 import { defineMessage, useIntl } from 'react-intl';
 
 import { TransactionKind } from '../../../../lib/graphql/types/v2/graphql';
@@ -7,15 +8,20 @@ import { TransactionKind } from '../../../../lib/graphql/types/v2/graphql';
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import { InfoTooltipIcon } from '../../../InfoTooltipIcon';
 
+import type { ReportRow } from './report-builder/build-report';
 import { TransactionReportRowLabel } from './TransactionRowLabel';
 
-const legacyColumnHelpMessage = defineMessage({
+const legacyColumnHelpMessage = defineMessage<{ readonly date: MessageValue; readonly kind: string }>({
   defaultMessage:
     'This amount is included in the originating transactions above. As of {date} {kind, select, HOST_FEE_SHARE {Platform fees} PAYMENT_PROCESSOR_FEE {Payment processor fees} HOST_FEE {Host fees} TAX {Taxes} other {these}} are split into their own transaction kind.',
   id: 'YDaVYt',
 });
 
-const legacyColumns = [
+const legacyColumns: {
+  amountKey: 'platformFee' | 'paymentProcessorFee' | 'hostFee' | 'taxAmount';
+  kind: TransactionKind;
+  migrationDate: string;
+}[] = [
   {
     amountKey: 'platformFee',
     kind: TransactionKind.HOST_FEE_SHARE,
@@ -41,7 +47,15 @@ const legacyColumns = [
 /**
  * This component renders the legacy columns as rows in the transaction report.
  */
-export function LegacyColumnRows({ parentRow, currency, showCreditDebit }) {
+export function LegacyColumnRows({
+  parentRow,
+  currency,
+  showCreditDebit,
+}: {
+  parentRow: ReportRow;
+  currency?: string;
+  showCreditDebit: boolean;
+}) {
   const intl = useIntl();
   const displayedLegacyColumns = legacyColumns
     .map(col => ({

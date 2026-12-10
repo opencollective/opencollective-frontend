@@ -1,4 +1,5 @@
-import { isNil, isUndefined } from 'lodash';
+import { isNil, isUndefined } from 'lodash-es';
+import type { z } from 'zod';
 
 import { getDayjsIsoUnit } from '../../../../lib/date-utils';
 import dayjs from '../../../../lib/dayjs';
@@ -7,9 +8,14 @@ import type { TimeUnit } from '../../../../lib/graphql/types/v2/graphql';
 import { DateFilterType } from '../../filters/DateFilter/schema';
 import type { FilterValues as HostTransactionsFilterValues } from '../transactions/HostTransactions';
 
+import type { variablesSchema } from './ReportPeriodSelector';
 import type { GroupFilter } from './types';
 
-export const isCurrentPeriod = variables => {
+type PeriodVariables = z.infer<typeof variablesSchema>;
+// `null` when the report slug can't be parsed
+type PeriodDates = Pick<PeriodVariables, 'dateFrom' | 'dateTo'> | null;
+
+export const isCurrentPeriod = (variables: Pick<PeriodVariables, 'dateFrom' | 'timeUnit'>) => {
   const now = dayjs.utc();
   const dateFrom = dayjs.utc(variables.dateFrom);
   const dayjsIsoUnit = getDayjsIsoUnit(variables.timeUnit as TimeUnit);
@@ -17,9 +23,9 @@ export const isCurrentPeriod = variables => {
 };
 
 export const filterToHostTransactionsFilterValues = (
-  hostSlug,
+  hostSlug: string,
   groupFilter: GroupFilter,
-  variables,
+  variables: PeriodDates,
 ): Partial<HostTransactionsFilterValues> => {
   return {
     ...(!isUndefined(groupFilter.isHost) &&
@@ -43,8 +49,8 @@ export const filterToHostTransactionsFilterValues = (
       isRefund: groupFilter.isRefund,
     }),
     date: {
-      gte: dayjs.utc(variables.dateFrom).format('YYYY-MM-DD'),
-      lte: dayjs.utc(variables.dateTo).format('YYYY-MM-DD'),
+      gte: dayjs.utc(variables!.dateFrom).format('YYYY-MM-DD'),
+      lte: dayjs.utc(variables!.dateTo).format('YYYY-MM-DD'),
       type: DateFilterType.BETWEEN,
       tz: 'UTC',
     },
@@ -53,7 +59,7 @@ export const filterToHostTransactionsFilterValues = (
 
 export const filterToTransactionsFilterValues = (
   groupFilter: GroupFilter,
-  variables,
+  variables: PeriodDates,
 ): Partial<HostTransactionsFilterValues> => {
   return {
     ...(groupFilter.kind && {
@@ -69,8 +75,8 @@ export const filterToTransactionsFilterValues = (
       isRefund: groupFilter.isRefund,
     }),
     date: {
-      gte: dayjs.utc(variables.dateFrom).format('YYYY-MM-DD'),
-      lte: dayjs.utc(variables.dateTo).format('YYYY-MM-DD'),
+      gte: dayjs.utc(variables!.dateFrom).format('YYYY-MM-DD'),
+      lte: dayjs.utc(variables!.dateTo).format('YYYY-MM-DD'),
       type: DateFilterType.BETWEEN,
       tz: 'UTC',
     },

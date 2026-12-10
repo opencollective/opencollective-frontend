@@ -6,14 +6,43 @@ const { withSentryConfig } = require('@sentry/nextjs');
 const CopyPlugin = require('copy-webpack-plugin');
 const { WebpackManifestPlugin } = require('webpack-manifest-plugin');
 const path = require('path');
-require('./env');
-const { REWRITES } = require('./rewrites');
+const { SENTRY_APPLICATION_KEY } = require('./sentry.constants.ts');
+require('./env.ts');
+const { REWRITES } = require('./rewrites.ts');
+
+/** Limit static/page-data workers on memory-constrained CI/Vercel (see scripts/build_next.sh). */
+function getBuildWorkerCpus() {
+  if (process.env.NEXT_BUILD_CPUS) {
+    return Number(process.env.NEXT_BUILD_CPUS);
+  } else if (process.env.VERCEL || process.env.CI) {
+    return 2;
+  }
+  return undefined;
+}
+
+const buildWorkerCpus = getBuildWorkerCpus();
 
 const nextConfig = {
-  eslint: { ignoreDuringBuilds: true },
   useFileSystemPublicRoutes: true,
   productionBrowserSourceMaps: true,
   reactStrictMode: true,
+  // Pages Router leaves node_modules external; sanitize-html is CJS and
+  // require()s htmlparser2@12 (ESM-only), which Vercel's runtime cannot load.
+  // Bundle Pages deps like the App Router, and allow webpack CJS↔ESM interop.
+  bundlePagesRouterDependencies: true,
+  transpilePackages: [
+    'sanitize-html',
+    'htmlparser2',
+    'domhandler',
+    'domutils',
+    'domelementtype',
+    'dom-serializer',
+    'entities',
+  ],
+  experimental: {
+    esmExternals: 'loose',
+    ...(buildWorkerCpus !== undefined ? { cpus: buildWorkerCpus } : {}),
+  },
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -39,6 +68,14 @@ const nextConfig = {
   webpack: (config, { webpack, isServer, dev }) => {
     config.resolve.alias['@sentry/replay'] = false;
     config.resolve.alias['canvas'] = false; // https://github.com/wojtekmaj/react-pdf?tab=readme-ov-file#nextjs
+    // Keep the cache object built by Next.js (cacheDirectory, version,
+    // buildDependencies, and `maxMemoryGenerations: 0` which disables
+    // webpack's in-memory cache in dev). Replacing it resets those to webpack
+    // defaults, moving the cache to node_modules/.cache and keeping cache
+    // generations in memory across recompiles.
+    if (typeof config.cache !== 'boolean') {
+      config.cache = { ...config.cache, type: 'filesystem', compression: 'brotli' };
+    }
 
     config.plugins.push(
       // Ignore __tests__
@@ -53,9 +90,11 @@ const nextConfig = {
         API_URL: null,
         PDF_SERVICE_URL: null,
         ML_SERVICE_URL: null,
+        EXPENSE_CATEGORY_PREDICTION_ORG_SLUGS: '',
         DISABLE_MOCK_UPLOADS: false,
         DYNAMIC_IMPORT: true,
         WEBSITE_URL: null,
+        VERCEL_ENV: null,
         NEXT_IMAGES_URL: null,
         REST_URL: null,
         SENTRY_DSN: null,
@@ -68,7 +107,7 @@ const nextConfig = {
         SENTRY_TRACES_SAMPLE_RATE: null,
         OC_APPLICATION: null,
         HEROKU_SLUG_COMMIT: null,
-        LEDGER_SEPARATE_TAXES_AND_PAYMENT_PROCESSOR_FEES: false,
+        LEDGER_SEPARATE_TAXES_AND_PAYMENT_PROCESSOR_FEES: true,
         DISABLE_CONTACT_FORM: false,
       }),
     );
@@ -93,18 +132,23 @@ const nextConfig = {
       );
     }
 
+    // The worker and cMaps must come from the pdfjs-dist that react-pdf uses: another dependency can hoist a
+    // different major (pdf-parse pulls pdfjs-dist 5), and pdf.js refuses a worker whose version differs from its API.
+    const reactPdfPdfjsDir = path.dirname(
+      // eslint-disable-next-line n/no-extraneous-require
+      require.resolve('pdfjs-dist/package.json', { paths: [path.dirname(require.resolve('react-pdf/package.json'))] }),
+    );
     // Copying cMaps to get non-latin characters to work in PDFs (https://github.com/wojtekmaj/react-pdf#support-for-non-latin-characters)
     config.plugins.push(
       new CopyPlugin({
         patterns: [
           {
-            // eslint-disable-next-line n/no-extraneous-require
-            from: path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), 'cmaps'),
+            from: path.join(reactPdfPdfjsDir, 'cmaps'),
             to: path.join(__dirname, 'public/static/cmaps'),
           },
           {
-            // eslint-disable-next-line n/no-extraneous-require
-            from: path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), 'build/pdf.worker.min.mjs'),
+            // The legacy build bundles polyfills (e.g. `Promise.withResolvers`) for browsers like Safari < 17.4
+            from: path.join(reactPdfPdfjsDir, 'legacy/build/pdf.worker.min.mjs'),
             to: path.join(__dirname, 'public/static/scripts/pdf.worker.min.mjs'),
             info: { minimized: true },
           },
@@ -172,13 +216,13 @@ const nextConfig = {
       },
     });
 
-    // Load images in base64
+    // Load images in base64 (only for very small assets; larger files become URLs)
     config.module.rules.push({
       test: /\.(svg|png|jpg|gif)$/,
       use: {
         loader: 'url-loader',
         options: {
-          limit: 1000000,
+          limit: 8192,
         },
       },
       include: [path.resolve(__dirname, 'components')],
@@ -258,6 +302,12 @@ const nextConfig = {
   },
   async redirects() {
     return [
+      // Legacy security.txt location, see RFC 9116
+      {
+        source: '/security.txt',
+        destination: '/.well-known/security.txt',
+        permanent: true,
+      },
       // Legacy settings (/edit)
       {
         source: '/:slug/edit/:section*',
@@ -344,20 +394,19 @@ const nextConfig = {
 let exportedConfig = nextConfig;
 
 if (process.env.SENTRY_AUTH_TOKEN) {
-  exportedConfig = withSentryConfig(
-    {
-      ...nextConfig,
-      sentry: {
-        hideSourceMaps: true,
-      },
+  exportedConfig = withSentryConfig(nextConfig, {
+    org: 'open-collective',
+    project: 'oc-frontend',
+    authToken: process.env.SENTRY_AUTH_TOKEN,
+    applicationKey: SENTRY_APPLICATION_KEY,
+    silent: true,
+    // By default only `static/chunks/pages/**` and `static/chunks/app/**` are uploaded, so frames in shared
+    // chunks (`static/chunks/<id>-<hash>.js`, `appCommon`, `main`) stay minified in Sentry.
+    widenClientFileUpload: true,
+    sourcemaps: {
+      deleteSourcemapsAfterUpload: true,
     },
-    {
-      org: 'open-collective',
-      project: 'oc-frontend',
-      authToken: process.env.SENTRY_AUTH_TOKEN,
-      silent: true,
-    },
-  );
+  });
 } else if (process.env.OC_ENV === 'production') {
   // eslint-disable-next-line no-console
   console.warn('[!!! WARNING !!!] SENTRY_AUTH_TOKEN not found. Skipping Sentry configuration.');
