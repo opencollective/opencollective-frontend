@@ -8,6 +8,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { CollectiveType } from '../../../lib/constants/collectives';
 import { i18nGraphqlException } from '../../../lib/errors';
 import { AccountType, ExpenseStatus, ExpenseType } from '../../../lib/graphql/types/v2/graphql';
+import { expenseVendorSearchQuery } from '../lib/form-query';
 import { getPayeeChoice, getPayeeKind, PayeeKind } from '../lib/payee-choice';
 import { getLastUsedPayoutProfile } from '../lib/reconcile';
 import {
@@ -433,6 +434,11 @@ function VendorOptionWrapper() {
   }
 }
 
+const VENDOR_SEARCH_LIMIT = 20;
+
+const getVendorSearchResults = (data: { host?: { vendors?: { nodes?: unknown[] } } } | undefined) =>
+  data?.host?.vendors?.nodes as React.ComponentProps<typeof CollectivePickerAsync>['defaultCollectives'];
+
 // eslint-disable-next-line prefer-arrow-callback
 const VendorOption = React.memo(function VendorOption(props: {
   setFieldValue: ExpenseForm['setFieldValue'];
@@ -454,6 +460,18 @@ const VendorOption = React.memo(function VendorOption(props: {
   });
   // Setting a state variable to keep the Vendor option open when a vendor that is not part of the preloaded vendors is selected
   const [selectedVendor, setSelectedVendor] = React.useState(undefined);
+  const hostSlug = props.host.slug;
+  const accountId = props.account?.id;
+  // Same filter as the default options: only the vendors the expense account can use
+  const getSearchVariables = React.useCallback(
+    (searchTerm: string) => ({
+      hostSlug,
+      searchTerm,
+      canBeUsedWithAccounts: accountId ? [{ id: accountId }] : [],
+      limit: VENDOR_SEARCH_LIMIT,
+    }),
+    [hostSlug, accountId],
+  );
   const payeeKind = getPayeeKind(props.payeeSlug);
   const isPickingVendor = payeeKind === PayeeKind.VENDOR_PICKER || payeeKind === PayeeKind.NEW_VENDOR;
   const isVendorSelected =
@@ -478,7 +496,9 @@ const VendorOption = React.memo(function VendorOption(props: {
             loading={isCreatingVendor}
             types={['VENDOR']}
             creatable={isHostAdmin ? ['VENDOR'] : false}
-            includeVendorsForHostId={props.host.legacyId}
+            searchQuery={expenseVendorSearchQuery}
+            getSearchVariables={getSearchVariables}
+            getSearchResults={getVendorSearchResults}
             disabled={props.isSubmitting}
             defaultCollectives={props.vendorsForAccount}
             collective={
@@ -493,7 +513,6 @@ const VendorOption = React.memo(function VendorOption(props: {
               setSelectedVendor(selected);
               props.setFieldValue('payeeSlug', !slug ? PAYEE_SLUG_VENDOR : slug);
             }}
-            vendorVisibleToAccountIds={props.account.legacyId}
           />
         </div>
       }

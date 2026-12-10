@@ -52,9 +52,17 @@ export async function openAddFundsSourcePicker(page: Page, hostedCollectivesUrl:
 
 /** Types a search into an open vendor picker and waits for the answer to exactly that search. */
 export async function searchVendors(page: Page, term: string, picker: Picker = 'payee') {
-  const answered = page.waitForResponse(response => {
+  const answered = page.waitForResponse(async response => {
     const request = response.request().postDataJSON?.();
-    return request?.operationName === 'CollectivePickerSearch' && request.variables?.term === term;
+    // The payee picker searches with `host.vendors`, the Add Funds picker with `accounts`
+    const operationName = picker === 'payee' ? 'ExpenseVendorSearch' : 'CollectivePickerSearch';
+    if (request?.operationName !== operationName || request.variables?.searchTerm !== term) {
+      return false;
+    }
+    // A failed search must not count as an empty answer: an empty `nodes` array is a valid one
+    const body = await response.json().catch(() => null);
+    const nodes = picker === 'payee' ? body?.data?.host?.vendors?.nodes : body?.data?.accounts?.nodes;
+    return response.ok() && !body?.errors && Array.isArray(nodes);
   });
   await page.locator(`#${INPUT_ID[picker]}`).fill(term);
   await answered;

@@ -10,7 +10,6 @@ module.exports = {
         'components/collective-page/graphql/fragments.ts',
         'components/collective-page/graphql/queries.ts',
         'components/collective-page/hero/HeroTotalCollectiveContributionsWithData.tsx',
-        'components/CollectivePickerAsync.tsx',
         'components/CreateCollectiveMiniForm.tsx',
         'components/edit-collective/sections/PaymentReceipts.tsx',
         'components/SignInOrJoinFree.tsx',

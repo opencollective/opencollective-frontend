@@ -76,6 +76,8 @@ const AccountType = () => {
             value={selectedAccountOption}
             noCache
             types={['USER']}
+            skipGuests={false}
+            includeArchived
           />
         )}
       </StyledInputField>

@@ -191,6 +191,8 @@ const MoveReceivedContributions = () => {
           <CollectivePickerAsync
             inputId={id}
             collective={receiverAccount}
+            skipGuests={false}
+            includeArchived
             isClearable
             onChange={(option: PickerOption | null) => {
               setReceiverAccount(option?.value || null);
