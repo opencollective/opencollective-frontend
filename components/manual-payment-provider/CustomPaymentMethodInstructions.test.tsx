@@ -7,10 +7,9 @@ import '@testing-library/jest-dom';
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import jsQR from 'jsqr';
-
-import { Currency } from '@/lib/graphql/types/v2/graphql';
 import { createIntl, createIntlCache } from 'react-intl';
 
+import { Currency } from '@/lib/graphql/types/v2/graphql';
 import { withRequiredProviders } from '../../test/providers';
 
 import {
@@ -208,6 +207,20 @@ describe('CustomPaymentMethodInstructions', () => {
       expect(screen.getByText(/Reference: OC-789/)).toBeInTheDocument();
     });
 
+    it('escapes the resolved reference in the instructions HTML', () => {
+      const { container } = render(
+        withRequiredProviders(
+          <CustomPaymentMethodInstructions
+            instructions="<p>Reference: {reference}</p>"
+            referenceTemplate="<b>A&B</b> {contributionId}"
+            values={defaultValues}
+          />,
+        ),
+      );
+      expect(container.querySelector('b')).toBeNull();
+      expect(screen.getByText('Reference: <b>A&B</b> 789')).toBeInTheDocument();
+    });
+
     it('handles list formatting with variables', () => {
       const instructions = '<ul><li>Send {amount}</li><li>For {collective}</li></ul>';
       render(
@@ -337,5 +350,18 @@ describe('resolvePaymentReferenceFromTemplate', () => {
 
   it('leaves unknown placeholders in place', () => {
     expect(resolvePaymentReferenceFromTemplate('{unknown}', values, intl)).toBe('{unknown}');
+  });
+
+  it('does not resolve {account} or {reference} in the reference', () => {
+    const withAccount = { ...values, accountDetails: { accountHolderName: 'Holder', details: { IBAN: 'BE69' } } };
+    expect(resolvePaymentReferenceFromTemplate('{reference} {account} {contributionId}', withAccount, intl)).toBe(
+      '{reference} {account} 42',
+    );
+  });
+
+  it('resolves {collective} and {OrderId}', () => {
+    expect(resolvePaymentReferenceFromTemplate('{collective} donation {OrderId}', values, intl)).toBe(
+      'slug donation 42',
+    );
   });
 });

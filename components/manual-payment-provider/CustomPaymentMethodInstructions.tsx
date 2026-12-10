@@ -1,7 +1,7 @@
 import React from 'react';
 import type { TransformCallback } from 'interweave';
 import { Markup } from 'interweave';
-import { truncate } from 'lodash-es';
+import { escape, truncate } from 'lodash-es';
 import { CircleHelp, Smartphone } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { IntlShape } from 'react-intl';
@@ -52,7 +52,7 @@ const transform: TransformCallback = node => {
 
 type SegmentMode = 'instructionHtml' | 'referencePlain';
 
-/** Renders template segments; `{account}` is HTML in instructions and plain text in the reference template. */
+/** Renders template segments; `{account}` is only available in instructions, where it is rendered as HTML. */
 const renderTemplateSegment = (
   key: string,
   values: InstructionValues,
@@ -72,9 +72,8 @@ const renderTemplateSegment = (
     case 'contributionId':
       return values.OrderId.toString();
     case 'account':
-      return formatAccountDetails(values.accountDetails, {
-        asSafeHTML: mode === 'instructionHtml',
-      });
+      // Multi-line account details are not supported in the payment reference (they would break the EPC QR code)
+      return mode === 'instructionHtml' ? formatAccountDetails(values.accountDetails, { asSafeHTML: true }) : undefined;
     default:
       return undefined;
   }
@@ -114,7 +113,7 @@ const replaceVariablesInHTML = (
 
   return instructions.replace(/{([^\s{}][\s\S]*?)}/g, (match, key) => {
     if (key === 'reference') {
-      return resolvedReference;
+      return escape(resolvedReference);
     }
     const segment = renderTemplateSegment(key, values, intl, 'instructionHtml');
     if (segment !== undefined) {

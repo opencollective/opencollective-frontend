@@ -64,24 +64,16 @@ export type TEMPLATE_VARIABLES =
 /** Default payment reference template when none is configured. */
 export const DEFAULT_REFERENCE_TEMPLATE = '{contributionId}';
 
-export type ReferenceTemplateVariableInfo = { variable: TEMPLATE_VARIABLES; description: React.ReactNode };
+type TemplateVariableInfo = { variable: TEMPLATE_VARIABLES; description: React.ReactNode };
 
-export const COMMON_REFERENCE_TEMPLATE_VARIABLES: ReferenceTemplateVariableInfo[] = [
+/** Variables usable in both the payment reference template and the instructions */
+const REFERENCE_TEMPLATE_VARIABLES: TemplateVariableInfo[] = [
   {
     variable: 'contributionId',
     description: (
       <FormattedMessage
         id="CustomPaymentMethod.referenceTemplate.contributionId"
-        defaultMessage="Legacy numeric contribution ID (same value as order ID)."
-      />
-    ),
-  },
-  {
-    variable: 'OrderId',
-    description: (
-      <FormattedMessage
-        id="CustomPaymentMethod.referenceTemplate.orderId"
-        defaultMessage="Legacy numeric order ID (same as contribution ID)."
+        defaultMessage="Unique numeric ID of the contribution."
       />
     ),
   },
@@ -102,63 +94,8 @@ export const COMMON_REFERENCE_TEMPLATE_VARIABLES: ReferenceTemplateVariableInfo[
   },
 ];
 
-export const BANK_REFERENCE_TEMPLATE_VARIABLES: ReferenceTemplateVariableInfo[] = [
-  ...COMMON_REFERENCE_TEMPLATE_VARIABLES,
-  {
-    variable: 'account',
-    description: (
-      <FormattedMessage defaultMessage="Formatted bank account details based on the above account." id="AbOvK4" />
-    ),
-  },
-];
-
-type TemplateVariableInfo = { variable: TEMPLATE_VARIABLES; description: React.ReactNode };
-
-export const COMMON_TEMPLATE_VARIABLES: TemplateVariableInfo[] = [
-  {
-    variable: 'amount',
-    description: (
-      <FormattedMessage id="bankaccount.instructions.amount" defaultMessage="Total amount the payer should transfer." />
-    ),
-  },
-  {
-    variable: 'collective',
-    description: (
-      <FormattedMessage
-        id="bankaccount.instructions.collective"
-        defaultMessage="Collective to receive the funds. If you only have one Collective, you might not need to include this."
-      />
-    ),
-  },
-  {
-    variable: 'reference',
-    description: (
-      <FormattedMessage
-        id="bankaccount.instructions.reference"
-        defaultMessage="Unique ID code, to confirm receipt of funds."
-      />
-    ),
-  },
-  {
-    variable: 'contributionId',
-    description: (
-      <FormattedMessage
-        id="CustomPaymentMethod.instructions.contributionId"
-        defaultMessage="Legacy numeric contribution ID (same value as order ID)."
-      />
-    ),
-  },
-] as const;
-
-export const BANK_ACCOUNT_TEMPLATE_VARIABLE: TemplateVariableInfo = {
-  variable: 'account',
-  description: (
-    <FormattedMessage defaultMessage="Formatted bank account details based on the above account." id="AbOvK4" />
-  ),
-};
-
-/** Single list for edit dialogs: variables for both payment reference template and instructions (non–bank transfer). */
-export const EDIT_DIALOG_UNIFIED_VARIABLES_OTHER: ReferenceTemplateVariableInfo[] = [
+/** Variables for the edit dialogs of non-bank-transfer methods (payment reference template and instructions) */
+export const EDIT_DIALOG_UNIFIED_VARIABLES_OTHER: TemplateVariableInfo[] = [
   {
     variable: 'reference',
     description: (
@@ -168,16 +105,19 @@ export const EDIT_DIALOG_UNIFIED_VARIABLES_OTHER: ReferenceTemplateVariableInfo[
       />
     ),
   },
-  ...COMMON_REFERENCE_TEMPLATE_VARIABLES,
+  ...REFERENCE_TEMPLATE_VARIABLES,
 ];
 
 /** Same as above, including {account} for bank transfer dialogs. */
-export const EDIT_DIALOG_UNIFIED_VARIABLES_BANK: ReferenceTemplateVariableInfo[] = [
+export const EDIT_DIALOG_UNIFIED_VARIABLES_BANK: TemplateVariableInfo[] = [
   ...EDIT_DIALOG_UNIFIED_VARIABLES_OTHER,
   {
     variable: 'account',
     description: (
-      <FormattedMessage defaultMessage="Formatted bank account details based on the above account." id="AbOvK4" />
+      <FormattedMessage
+        defaultMessage="For instructions only: formatted bank account details based on the above account."
+        id="CustomPaymentMethod.Variables.accountInstructionsOnly"
+      />
     ),
   },
 ];

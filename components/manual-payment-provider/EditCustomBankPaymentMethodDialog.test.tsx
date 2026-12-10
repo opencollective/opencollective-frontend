@@ -395,8 +395,7 @@ describe('EditCustomBankPaymentMethodDialog', () => {
   });
 
   describe('Template Variables Help', () => {
-    it('renders variables help section including account variable', async () => {
-      const user = userEvent.setup();
+    it('renders variables help section including account variable', () => {
       render(
         withRequiredProviders(
           <MockedProvider mocks={[buildHostQueryMock()]} addTypename={false}>
@@ -410,7 +409,11 @@ describe('EditCustomBankPaymentMethodDialog', () => {
         ),
       );
 
-      await user.click(screen.getByRole('button', { name: /Available template variables/i }));
+      // The variables list is expanded by default
+      expect(screen.getByRole('button', { name: /Available template variables/i })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
 
       // Check that all variables are mentioned in the collapsible help section
       expect(screen.getAllByText(/{account}/).length).toBeGreaterThan(0);

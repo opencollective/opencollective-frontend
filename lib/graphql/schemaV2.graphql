@@ -9570,6 +9570,11 @@ type ManualPaymentProvider {
   accountDetails: JSON
 
   """
+  Plain-text template used to build the payment reference shown as {reference} in instructions (default {contributionId})
+  """
+  referenceTemplate: String
+
+  """
   The balance/clearing accounting category used to attribute payments through this provider
   """
   balanceAccountingCategory: AccountingCategory
@@ -16136,6 +16141,10 @@ type Individual implements Account {
   isRoot: Boolean!
   requiresProfileCompletion: Boolean
   isFollowingConversation(id: String!): Boolean!
+
+  """
+  Whether the user has two-factor authentication enabled. Only for the user and for root, null otherwise
+  """
   hasTwoFactorAuth: Boolean
   newsletterOptIn: Boolean
 
@@ -30707,6 +30716,11 @@ input ManualPaymentProviderCreateInput {
   accountDetails: JSON
 
   """
+  Plain-text template for the payment reference (e.g. {contributionId}). Variables: contributionId, amount, collective. Do not use {reference} here.
+  """
+  referenceTemplate: String
+
+  """
   The balance/clearing accounting category to attribute payments through this provider to
   """
   balanceAccountingCategory: AccountingCategoryReferenceInput
@@ -30732,6 +30746,11 @@ input ManualPaymentProviderUpdateInput {
   Bank account details for BANK_TRANSFER type providers
   """
   accountDetails: JSON
+
+  """
+  Plain-text template for the payment reference (e.g. {contributionId}). Variables: contributionId, amount, collective. Do not use {reference} here.
+  """
+  referenceTemplate: String
 
   """
   The balance/clearing accounting category to attribute payments through this provider to. Pass null to unset.

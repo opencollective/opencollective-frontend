@@ -19,7 +19,7 @@ type ManualPaymentDialogTemplateVariablesCollapsibleProps = {
 };
 
 /**
- * Collapsible list of template variables (collapsed by default), shared above payment reference + instructions.
+ * Collapsible list of template variables (expanded by default), shared above payment reference + instructions.
  */
 export function ManualPaymentDialogTemplateVariablesCollapsible({
   variables,

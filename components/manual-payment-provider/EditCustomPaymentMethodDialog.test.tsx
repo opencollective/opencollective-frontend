@@ -46,6 +46,8 @@ const mockProvider: ManualPaymentProvider = {
   updatedAt: new Date(),
 };
 
+const getReferencePreview = () => document.querySelector('[data-cy="payment-reference-template-preview"]');
+
 describe('EditCustomPaymentMethodDialog', () => {
   describe('Rendering - Add Mode', () => {
     it('renders dialog with "Add" title when provider is null', () => {
@@ -425,9 +427,76 @@ describe('EditCustomPaymentMethodDialog', () => {
     });
   });
 
-  describe('Template Variables Help', () => {
-    it('renders variables help section', async () => {
+  describe('Payment reference template', () => {
+    it('defaults to {contributionId} and previews the resolved reference', async () => {
       const user = userEvent.setup();
+      const onSave = jest.fn().mockResolvedValue(undefined);
+      render(
+        withRequiredProviders(
+          <EditCustomPaymentMethodDialog provider={null} onSave={onSave} onClose={jest.fn()} defaultCurrency="USD" />,
+        ),
+      );
+
+      const referenceInput = screen.getByLabelText(/^Payment reference$/i);
+      expect(referenceInput).toHaveValue('{contributionId}');
+      expect(getReferencePreview()).toHaveTextContent('76400');
+
+      await user.clear(referenceInput);
+      await user.type(referenceInput, '{{collective} donation {{contributionId}');
+      expect(getReferencePreview()).toHaveTextContent('acme donation 76400');
+
+      await user.type(screen.getByLabelText(/Payment Processor Name/i), 'Venmo');
+      await user.type(screen.getByTestId('rich-text-editor-mock'), 'Send to @username');
+      await user.click(screen.getByRole('button', { name: /save/i }));
+
+      await waitFor(() => {
+        expect(onSave).toHaveBeenCalledWith(
+          expect.objectContaining({ referenceTemplate: '{collective} donation {contributionId}' }),
+          undefined,
+        );
+      });
+    });
+
+    it('populates the template from the provider', () => {
+      render(
+        withRequiredProviders(
+          <EditCustomPaymentMethodDialog
+            provider={{ ...mockProvider, referenceTemplate: 'OC-{contributionId}' }}
+            onSave={jest.fn()}
+            onClose={jest.fn()}
+            defaultCurrency="USD"
+          />,
+        ),
+      );
+
+      expect(screen.getByLabelText(/^Payment reference$/i)).toHaveValue('OC-{contributionId}');
+      expect(getReferencePreview()).toHaveTextContent('OC-76400');
+    });
+
+    it('requires a template', async () => {
+      const user = userEvent.setup();
+      render(
+        withRequiredProviders(
+          <EditCustomPaymentMethodDialog
+            provider={mockProvider}
+            onSave={jest.fn()}
+            onClose={jest.fn()}
+            defaultCurrency="USD"
+          />,
+        ),
+      );
+
+      const referenceInput = screen.getByLabelText(/^Payment reference$/i);
+      await user.clear(referenceInput);
+      await user.tab();
+
+      expect(await screen.findByText('Payment reference template is required')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /save/i })).toBeDisabled();
+    });
+  });
+
+  describe('Template Variables Help', () => {
+    it('renders variables help section', () => {
       render(
         withRequiredProviders(
           <EditCustomPaymentMethodDialog
@@ -439,7 +508,11 @@ describe('EditCustomPaymentMethodDialog', () => {
         ),
       );
 
-      await user.click(screen.getByRole('button', { name: /Available template variables/i }));
+      // The variables list is expanded by default
+      expect(screen.getByRole('button', { name: /Available template variables/i })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
 
       // Check that common variables are mentioned (inside expanded collapsible)
       expect(screen.getAllByText(/{amount}/).length).toBeGreaterThan(0);
