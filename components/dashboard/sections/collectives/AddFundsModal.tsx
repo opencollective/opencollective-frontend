@@ -1318,38 +1318,46 @@ const AddFundsModalContentWithCollective = ({
                 )}
               </div>
               <div className="space-y-4 rounded-b-lg border-t bg-slate-50 px-10 py-5">
-                <div className="min-w-0">
-                  <div className="truncate text-sm text-muted-foreground">
-                    <FormattedMessage
-                      defaultMessage="{account} receives"
-                      id="AddFundsModal.accountReceives"
-                      values={{ account: recipientName }}
-                    />
-                  </div>
-                  <div
-                    className={cn('text-3xl font-bold tracking-tight tabular-nums', netAmount < 0 && 'text-red-600')}
-                    data-cy="add-funds-net-amount"
-                  >
-                    <FormattedMoneyAmount amount={netAmount} currency={currency} />
-                  </div>
+                {/* Reads like a receipt: what came in, each deduction, then what the account gets */}
+                <div className="text-sm tabular-nums">
                   {deductions.length > 0 && (
-                    <div className="mt-1 grid w-fit grid-cols-[auto_auto] gap-x-4 text-sm text-muted-foreground tabular-nums">
-                      <span>
-                        <FormattedMessage defaultMessage="Received" id="z/wUXE" />
-                      </span>
-                      <span className="text-right">
-                        <FormattedMoneyAmount amount={values.amount || 0} currency={currency} />
-                      </span>
+                    <div className="mb-2 space-y-1 border-b border-slate-300 pb-2 text-muted-foreground">
+                      <div className="flex justify-between gap-4">
+                        <span>
+                          <FormattedMessage defaultMessage="Amount received" id="u6JRVj" />
+                        </span>
+                        <span className="whitespace-nowrap">
+                          <FormattedMoneyAmount amount={values.amount || 0} currency={currency} />
+                        </span>
+                      </div>
                       {deductions.map(deduction => (
-                        <React.Fragment key={deduction.key}>
+                        <div key={deduction.key} className="flex justify-between gap-4">
                           <span>{deduction.label}</span>
-                          <span className="text-right">
+                          <span className="whitespace-nowrap">
                             <FormattedMoneyAmount amount={-deduction.amount} currency={currency} />
                           </span>
-                        </React.Fragment>
+                        </div>
                       ))}
                     </div>
                   )}
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="min-w-0 truncate font-semibold">
+                      <FormattedMessage
+                        defaultMessage="{account} receives"
+                        id="AddFundsModal.accountReceives"
+                        values={{ account: recipientName }}
+                      />
+                    </span>
+                    <span
+                      className={cn(
+                        'text-2xl font-bold tracking-tight whitespace-nowrap',
+                        netAmount < 0 && 'text-red-600',
+                      )}
+                      data-cy="add-funds-net-amount"
+                    >
+                      <FormattedMoneyAmount amount={netAmount} currency={currency} />
+                    </span>
+                  </div>
                 </div>
                 {fundError && (
                   <Alert variant="destructive" className="bg-white" data-cy="add-funds-error">
