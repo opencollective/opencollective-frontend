@@ -16,6 +16,7 @@ jest.mock('../../../lib/hooks/useLoggedInUser', () => () => ({}));
 jest.mock('../../../lib/address', () => ({
   getAddressFormFields: () => jest.fn<{ fields: AddressFieldConfig[]; optionalFields: string[] }, [string, string?]>,
   getStructuredAddressErrors: () => ({}),
+  normalizeStructuredAddress: (_country: string, structured: object) => structured,
 }));
 
 type AccountFromQuery = QueryResult<AccountTaxInformationQuery>['data']['account'];

@@ -235,3 +235,35 @@ export function getStructuredAddressErrors(
 
   return errors;
 }
+
+/**
+ * Returns the non-empty fields of a structured address that the country uses, with the state as a subdivision code
+ * (dropped when it does not match one), like the address fields do when they load an address.
+ */
+export function normalizeStructuredAddress(countryCode: string, structured: StructuredAddress): StructuredAddress {
+  const fieldRequirements = getCountryFields(countryCode) as ReturnType<typeof _typeGetCountryFields>;
+  const subRegions = (getCountryData(countryCode) as CountryData)?.sub_regions || [];
+  const normalized: StructuredAddress = {};
+  for (const ocFieldName of OC_ADDRESS_FIELDS) {
+    const value = structured[ocFieldName];
+    const isUsed =
+      !fieldRequirements || ocFieldName === 'address2' || fieldRequirements[FIELD_NAME_MAP[ocFieldName]] !== undefined;
+    if (value && isUsed) {
+      normalized[ocFieldName] = value;
+    }
+  }
+
+  if (normalized.zone && subRegions.length > 0) {
+    const zone = normalized.zone.toLowerCase();
+    const region =
+      subRegions.find(region => region.key === normalized.zone) ||
+      subRegions.find(region => (region.name as unknown as string).toLowerCase() === zone);
+    if (region) {
+      normalized.zone = region.key;
+    } else {
+      delete normalized.zone;
+    }
+  }
+
+  return normalized;
+}

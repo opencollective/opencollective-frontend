@@ -3,14 +3,14 @@ import { useMutation, useQuery } from '@apollo/client';
 import { getApplicableTaxesForCountry, TaxType } from '@opencollective/taxes';
 import type { FormikProps } from 'formik';
 import { Form } from 'formik';
-import { compact, get, isEqual, isNil, isPlainObject, isUndefined, omitBy, pick } from 'lodash-es';
+import { compact, get, isEqual, isNil, isPlainObject, isUndefined, pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { i18nGraphqlException } from '../../../lib/errors';
 import { RICH_ERROR_MESSAGES } from '../../../lib/form-utils';
 import { API_V1_CONTEXT, gql } from '../../../lib/graphql/helpers';
-import { getStructuredAddressErrors, type StructuredAddress } from '@/lib/address';
+import { getStructuredAddressErrors, normalizeStructuredAddress, type StructuredAddress } from '@/lib/address';
 import { Currency as CurrencyOptions } from '@/lib/constants/currency';
 import { VAT_OPTIONS } from '@/lib/constants/vat';
 import dayjs from '@/lib/dayjs';
@@ -206,11 +206,14 @@ const formSchema = z.union([
 
 type FormValuesSchema = z.infer<typeof formSchema>;
 
+// The address fields normalize the saved address when they load (state names to codes, unused fields removed)
 const getComparableAddress = (
   location: { country?: string | null; structured?: object | null } | null | undefined,
 ) => ({
   country: location?.country || null,
-  structured: omitBy(location?.structured || {}, value => isNil(value) || value === ''),
+  structured: location?.country
+    ? normalizeStructuredAddress(location.country, (location.structured || {}) as StructuredAddress)
+    : null,
 });
 
 const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 'slug'> }) => {
@@ -490,7 +493,7 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
             )}
             <FormField
               name="location"
-              // Errors on the structured address are shown below each address field
+              // Errors on nested fields (e.g. each structured address field) are shown below these fields
               showError={!isPlainObject(get(errors, 'location'))}
               label={
                 account.type !== INDIVIDUAL ? (
@@ -510,12 +513,23 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
                     />
                   )
                 ) : (
-                  <UserLocationInput
-                    {...field}
-                    location={field.value}
-                    errors={isPlainObject(meta.error) && (meta.touched || form.submitCount) ? meta.error : undefined}
-                    onChange={(location: object | null) => setFieldValue(field.name, location)}
-                  />
+                  <React.Fragment>
+                    <UserLocationInput
+                      {...field}
+                      location={field.value}
+                      errors={isPlainObject(meta.error) && (meta.touched || form.submitCount) ? meta.error : undefined}
+                      onChange={(location: object | null) => setFieldValue(field.name, location)}
+                    />
+                    {isPlainObject(meta.error) &&
+                      Boolean(meta.touched || form.submitCount) &&
+                      Object.entries(meta.error)
+                        .filter(([key, message]) => key !== 'structured' && typeof message === 'string')
+                        .map(([key, message]) => (
+                          <p key={key} className="text-sm text-red-600">
+                            {message as string}
+                          </p>
+                        ))}
+                  </React.Fragment>
                 )
               }
             </FormField>

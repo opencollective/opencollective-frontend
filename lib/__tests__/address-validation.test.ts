@@ -1,4 +1,4 @@
-import { getStructuredAddressErrors } from '../address';
+import { getStructuredAddressErrors, normalizeStructuredAddress } from '../address';
 
 // Uses the real lib-address data, the same Google address metadata the API validates against
 describe('getStructuredAddressErrors', () => {
@@ -60,5 +60,29 @@ describe('getStructuredAddressErrors', () => {
 
   it('returns no errors for an unknown country', () => {
     expect(getStructuredAddressErrors('XX', {})).toEqual({});
+  });
+});
+
+describe('normalizeStructuredAddress', () => {
+  it('converts state names to codes and drops unknown states', () => {
+    expect(normalizeStructuredAddress('IN', { city: 'Bengaluru', zone: 'Karnataka' })).toEqual({
+      city: 'Bengaluru',
+      zone: 'KA',
+    });
+    expect(normalizeStructuredAddress('IN', { city: 'Bengaluru', zone: 'KA' })).toEqual({
+      city: 'Bengaluru',
+      zone: 'KA',
+    });
+    expect(normalizeStructuredAddress('IN', { city: 'Bengaluru', zone: 'Atlantis' })).toEqual({ city: 'Bengaluru' });
+  });
+
+  it('drops empty fields and fields the country does not use', () => {
+    expect(normalizeStructuredAddress('GB', { address1: '10 Downing Street', address2: '', zone: 'London' })).toEqual({
+      address1: '10 Downing Street',
+    });
+  });
+
+  it('keeps a free-text state where the country has no list of states', () => {
+    expect(normalizeStructuredAddress('PG', { zone: 'NCD' })).toEqual({ zone: 'NCD' });
   });
 });
