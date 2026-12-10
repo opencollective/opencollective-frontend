@@ -9,7 +9,11 @@ import MessageBox from './MessageBox';
  * A `MessageBox` specialized to display GraphQL errors.
  * Accepts all props from `MessageBox`.
  */
-const MessageBoxGraphqlError = ({ error, ...props }) => {
+type MessageBoxGraphqlErrorProps = { error: unknown } & Partial<
+  Omit<React.ComponentProps<typeof MessageBox>, 'children'>
+>;
+
+const MessageBoxGraphqlError = ({ error, ...props }: MessageBoxGraphqlErrorProps) => {
   const intl = useIntl();
   return (
     <MessageBox type="error" withIcon {...props}>

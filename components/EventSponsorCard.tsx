@@ -9,10 +9,10 @@ import Container from './Container';
 import { P } from './Text';
 
 export type EventSponsor = {
-  id?: string;
+  id?: string | number;
   slug?: string;
-  name?: string;
-  createdAt?: string;
+  name?: string | null;
+  createdAt?: string | Date;
   tier?: { name?: string } | null;
 };
 

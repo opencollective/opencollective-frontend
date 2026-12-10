@@ -4,6 +4,7 @@ import { useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type { MergeAccountsMutation, MergeAccountsMutationVariables } from '../../lib/graphql/types/v2/graphql';
 
 import CollectivePickerAsync from '../CollectivePickerAsync';
 import ConfirmationModal from '../ConfirmationModal';
@@ -16,6 +17,8 @@ import StyledInputField from '../StyledInputField';
 import { P, Span } from '../Text';
 import { Alert, AlertDescription, AlertTitle } from '../ui/Alert';
 import { useToast } from '../ui/useToast';
+
+import type { PickerAccount, PickerOption } from './types';
 
 const mergeAccountsMutation = gql`
   mutation MergeAccounts($fromAccount: AccountReferenceInput!, $toAccount: AccountReferenceInput!, $dryRun: Boolean!) {
@@ -35,12 +38,14 @@ const mergeAccountsMutation = gql`
 `;
 
 const MergeAccountsForm = () => {
-  const [submitMergeAccounts, { loading }] = useMutation(mergeAccountsMutation);
-  const [mergeSummary, setMergeSummary] = React.useState(false);
+  const [submitMergeAccounts, { loading }] = useMutation<MergeAccountsMutation, MergeAccountsMutationVariables>(
+    mergeAccountsMutation,
+  );
+  const [mergeSummary, setMergeSummary] = React.useState<string | boolean | null | undefined>(false);
   const [hasConfirmedOwnership, setHasConfirmedOwnership] = React.useState(false);
   const [hasConfirmedRisk, setHasConfirmedRisk] = React.useState(false);
-  const [fromAccount, setFromAccount] = React.useState(null);
-  const [toAccount, setToAccount] = React.useState(null);
+  const [fromAccount, setFromAccount] = React.useState<PickerAccount | null>(null);
+  const [toAccount, setToAccount] = React.useState<PickerAccount | null>(null);
   const { toast } = useToast();
   const isValid = fromAccount && toAccount;
   const intl = useIntl();
@@ -51,18 +56,19 @@ const MergeAccountsForm = () => {
       const result = await submitMergeAccounts({
         variables: {
           dryRun,
-          fromAccount: { legacyId: fromAccount.id },
-          toAccount: { legacyId: toAccount.id },
+          // The buttons are disabled until both accounts are selected. Picker ids are numeric legacy ids
+          fromAccount: { legacyId: fromAccount!.id as number },
+          toAccount: { legacyId: toAccount!.id as number },
         },
       });
 
-      const resultMessage = result.data.mergeAccounts.message;
+      const resultMessage = result.data!.mergeAccounts.message;
       if (dryRun) {
         setHasConfirmedOwnership(false);
         setHasConfirmedRisk(false);
         setMergeSummary(resultMessage);
       } else {
-        const successMessage = `@${fromAccount.slug} has been merged into @${toAccount.slug}`;
+        const successMessage = `@${fromAccount!.slug} has been merged into @${toAccount!.slug}`;
         toast({
           variant: 'success',
           message: !resultMessage ? successMessage : `${successMessage}\n${resultMessage}`,
@@ -101,7 +107,7 @@ const MergeAccountsForm = () => {
           {({ id }) => (
             <CollectivePickerAsync
               inputId={id}
-              onChange={option => setFromAccount(option?.value || null)}
+              onChange={(option: PickerOption | null) => setFromAccount(option?.value || null)}
               collective={fromAccount}
               includeAllVendors
               isClearable
@@ -116,10 +122,12 @@ const MergeAccountsForm = () => {
           {({ id }) => (
             <CollectivePickerAsync
               inputId={id}
-              onChange={option => setToAccount(option?.value || null)}
-              filterResults={accounts => (!fromAccount ? accounts : accounts.filter(a => a.id !== fromAccount.id))}
+              onChange={(option: PickerOption | null) => setToAccount(option?.value || null)}
+              filterResults={(accounts: PickerAccount[]) =>
+                !fromAccount ? accounts : accounts.filter(a => a.id !== fromAccount.id)
+              }
               collective={toAccount}
-              types={fromAccount ? getMergeTargetTypes(fromAccount.type) : undefined}
+              types={fromAccount ? getMergeTargetTypes(fromAccount.type!) : undefined}
               includeAllVendors
               isClearable
               noCache // Don't cache to prevent showing merged collectives
@@ -185,7 +193,7 @@ const MergeAccountsForm = () => {
   );
 };
 
-const getMergeCTA = (fromAccount, toAccount) => {
+const getMergeCTA = (fromAccount: PickerAccount | null, toAccount: PickerAccount | null) => {
   if (!fromAccount || !toAccount) {
     return 'Merge';
   } else {
@@ -193,7 +201,7 @@ const getMergeCTA = (fromAccount, toAccount) => {
   }
 };
 
-const getMergeTargetTypes = fromAccountType =>
+const getMergeTargetTypes = (fromAccountType: string) =>
   // Projects can also be merged into collectives hosted by the same host
   fromAccountType === 'PROJECT' ? [fromAccountType, 'COLLECTIVE'] : [fromAccountType];
 

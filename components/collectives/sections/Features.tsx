@@ -1,6 +1,7 @@
 import React, { Fragment, useState } from 'react';
 import { ArrowRight } from '@styled-icons/feather/ArrowRight';
 import { themeGet } from '@styled-system/theme-get';
+import type { IntlShape } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import styled, { css } from 'styled-components';
 
@@ -81,7 +82,15 @@ const LineBreak = styled.br`
   }
 `;
 
-const features = [
+type FeatureId =
+  | 'shareBudget'
+  | 'receiveContributions'
+  | 'manageExpenses'
+  | 'engageCommunity'
+  | 'celebrateSupporters'
+  | 'getMonthlyReports';
+
+const features: { id: FeatureId; learnMoreLink: string | null }[] = [
   {
     id: 'shareBudget',
     learnMoreLink: 'https://documentation.opencollective.com/collectives/managing-money',
@@ -165,7 +174,12 @@ const messages = defineMessages({
   },
 });
 
-const FeatureTitle = ({ id, intl, activeFeature, ...props }) => {
+const FeatureTitle = ({
+  id,
+  intl,
+  activeFeature,
+  ...props
+}: { id: FeatureId; intl: IntlShape; activeFeature: FeatureId } & Omit<React.ComponentProps<typeof Flex>, 'id'>) => {
   const iconUrl =
     activeFeature === id ? `/static/images/home/${id}-icon.png` : `/static/images/home/${id}-icon-black.png`;
 
@@ -191,7 +205,12 @@ const FeatureTitle = ({ id, intl, activeFeature, ...props }) => {
   );
 };
 
-const FeatureDescription = ({ intl, id, learnMoreLink, ...props }) => (
+const FeatureDescription = ({
+  intl,
+  id,
+  learnMoreLink,
+  ...props
+}: { intl: IntlShape; id: FeatureId; learnMoreLink: string | null } & Omit<React.ComponentProps<typeof Box>, 'id'>) => (
   <Box {...props}>
     <P
       fontSize={['16px', null, null, null, '18px']}
@@ -218,7 +237,7 @@ const FeatureDescription = ({ intl, id, learnMoreLink, ...props }) => (
   </Box>
 );
 
-const Feature = ({ id, learnMoreLink, intl }) => (
+const Feature = ({ id, learnMoreLink, intl }: { id: FeatureId; learnMoreLink: string | null; intl: IntlShape }) => (
   <Container width={1} display="flex" mr={2} flexDirection="column">
     <FeatureTitle intl={intl} id={id} activeFeature={id} display={[null, 'none']} />
     <Container
@@ -252,7 +271,13 @@ const Feature = ({ id, learnMoreLink, intl }) => (
   </Container>
 );
 
-const Features = ({ sectionTitle, sectionSubtitle }) => {
+const Features = ({
+  sectionTitle,
+  sectionSubtitle,
+}: {
+  sectionTitle?: React.ReactNode;
+  sectionSubtitle?: React.ReactNode;
+}) => {
   const [activeFeature, setActiveFeature] = useState(features[0]);
   const intl = useIntl();
 

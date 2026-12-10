@@ -1,4 +1,5 @@
 import React, { Fragment } from 'react';
+import type { MutationFunction } from '@apollo/client';
 import { graphql } from '@apollo/client/react/hoc';
 import { get, pick } from 'lodash-es';
 import type { IntlShape } from 'react-intl';
@@ -6,7 +7,14 @@ import { FormattedMessage } from 'react-intl';
 
 import { formatCurrency } from '../lib/currency-utils';
 import { gql } from '../lib/graphql/helpers';
-import type { Currency } from '../lib/graphql/types/v2/graphql';
+import type {
+  Currency,
+  SendMoneyToCollectiveMutation,
+  SendMoneyToCollectiveMutationVariables,
+  SendMoneyToCollectivePaymentMethodsQuery,
+  SendMoneyToCollectivePaymentMethodsQueryVariables,
+} from '../lib/graphql/types/v2/graphql';
+import { ContributionFrequency } from '../lib/graphql/types/v2/graphql';
 import { collectiveBalanceFragment } from '../lib/graphql/v1/fragments';
 import type LoggedInUser from '../lib/LoggedInUser';
 import { compose } from '../lib/utils';
@@ -36,9 +44,7 @@ type SendMoneyToCollectiveBtnProps = {
       paymentMethods?: Array<{ id: string; service?: string; name?: string }>;
     };
   };
-  sendMoneyToCollective?: (
-    options: Record<string, unknown>,
-  ) => Promise<{ data?: { createOrder?: { order?: unknown } } }>;
+  sendMoneyToCollective?: MutationFunction<SendMoneyToCollectiveMutation, SendMoneyToCollectiveMutationVariables>;
   confirmTransfer?: () => void;
   isTransferApproved?: boolean;
   customButton?: (props: { onClick: () => void; children: React.ReactNode }) => React.ReactNode;
@@ -83,15 +89,16 @@ class SendMoneyToCollectiveBtn extends React.Component<SendMoneyToCollectiveBtnP
       fromAccount: pick(fromCollective, ['slug']),
       description,
       paymentMethod: { id: paymentMethods[0].id },
-      frequency: 'ONETIME',
+      frequency: ContributionFrequency.ONETIME,
       isBalanceTransfer: true,
     };
     try {
-      await this.props.sendMoneyToCollective({
+      // Injected by the `graphql` HOC
+      await this.props.sendMoneyToCollective!({
         variables: { order },
         // We need to update the store manually because the response comes from API V2
-        update: (store, { data: { createOrder } }) => {
-          const balance = createOrder.order.fromAccount.stats.balance.valueInCents;
+        update: (store, { data }) => {
+          const balance = data!.createOrder.order.fromAccount!.stats!.balance.valueInCents;
           store.writeFragment({
             fragment: collectiveBalanceFragment,
             id: `CollectiveStatsType:${fromCollective.id}`,
@@ -135,7 +142,7 @@ class SendMoneyToCollectiveBtn extends React.Component<SendMoneyToCollectiveBtnP
                       id="SendMoneyToCollective.btn"
                       defaultMessage="Send {amount} to {collective}"
                       values={{
-                        amount: formatCurrency(amount, currency, { locale: this.props.intl.locale }),
+                        amount: formatCurrency(amount, currency, { locale: this.props.intl!.locale }),
                         collective: toCollective.name,
                       }}
                     />
@@ -183,7 +190,11 @@ type PaymentMethodsQueryProps = {
   LoggedInUser?: LoggedInUser;
 };
 
-const addPaymentMethodsData = graphql(paymentMethodsQuery, {
+const addPaymentMethodsData = graphql<
+  PaymentMethodsQueryProps,
+  SendMoneyToCollectivePaymentMethodsQuery,
+  SendMoneyToCollectivePaymentMethodsQueryVariables
+>(paymentMethodsQuery, {
   options: (props: PaymentMethodsQueryProps) => ({
     variables: {
       slug: get(props, 'fromCollective.slug'),
@@ -213,7 +224,11 @@ const sendMoneyToCollectiveMutation = gql`
   }
 `;
 
-const addSendMoneyToCollectiveMutation = graphql(sendMoneyToCollectiveMutation, {
+const addSendMoneyToCollectiveMutation = graphql<
+  object,
+  SendMoneyToCollectiveMutation,
+  SendMoneyToCollectiveMutationVariables
+>(sendMoneyToCollectiveMutation, {
   name: 'sendMoneyToCollective',
 });
 

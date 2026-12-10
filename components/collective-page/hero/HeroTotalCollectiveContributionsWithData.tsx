@@ -30,7 +30,7 @@ export const getTotalCollectiveContributionsQueryVariables = (slug: string): { s
  * This component fetches its own data because we don't want to query these fields
  * for regular collective.
  */
-const HeroTotalCollectiveContributionsWithData = ({ collective }) => {
+const HeroTotalCollectiveContributionsWithData = ({ collective }: { collective: { slug: string } }) => {
   const { data, loading, error } = useQuery(totalCollectiveContributionsQuery, {
     variables: getTotalCollectiveContributionsQueryVariables(collective.slug),
     context: API_V1_CONTEXT,

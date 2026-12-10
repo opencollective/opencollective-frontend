@@ -3,6 +3,8 @@ import { gql } from '@apollo/client';
 import { HandCoinsIcon, MessageCircle, ReceiptIcon, ShapesIcon } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import type { PlatformSubscriptionTiersQuery } from '@/lib/graphql/types/v2/graphql';
+
 import { PlatformSubscriptionTiers } from '@/components/platform-subscriptions/constants';
 import { Button } from '@/components/ui/Button';
 
@@ -40,8 +42,12 @@ export const pricingPageQuery = gql`
   }
 `;
 
-function TierPricePlansDisplay({ packages }) {
+type PricingTier = NonNullable<NonNullable<PlatformSubscriptionTiersQuery['platformSubscriptionTiers']>[number]>;
+
+function TierPricePlansDisplay({ packages: packagesWithNulls }: { packages: Array<PricingTier | null> | undefined }) {
   const intl = useIntl();
+  // The API does not return null tiers
+  const packages = packagesWithNulls as PricingTier[] | undefined;
   const [selectedPackageId, setSelectedPackageId] = React.useState<string>();
   const selectedPackage = packages?.find(pkg => pkg.id === selectedPackageId) ?? packages?.[0];
 
@@ -130,8 +136,8 @@ function TierPricePlansDisplay({ packages }) {
           </div>
         </div>
 
-        {packages?.length > 1 && (
-          <Select value={selectedPackage?.id} onValueChange={setSelectedPackageId}>
+        {packages && packages.length > 1 && (
+          <Select value={selectedPackage?.id as string | undefined} onValueChange={setSelectedPackageId}>
             <SelectTrigger
               className="mt-4 w-full bg-white text-left text-sm [&>span]:line-clamp-1"
               aria-label={intl.formatMessage({ defaultMessage: 'Select a plan', id: 'Pricing-SelectPlan' })}
@@ -140,7 +146,7 @@ function TierPricePlansDisplay({ packages }) {
             </SelectTrigger>
             <SelectContent>
               {packages.map(pkg => (
-                <SelectItem key={pkg.id} value={pkg.id}>
+                <SelectItem key={pkg.id} value={pkg.id!}>
                   <FormattedMessage
                     defaultMessage="{collectives, plural, one {# Active Collective} other {# Active Collectives}} / {expenses} Expenses per month"
                     id="Pricing-PackageOption"
@@ -159,7 +165,7 @@ function TierPricePlansDisplay({ packages }) {
   );
 }
 
-export default function Pricing({ data }) {
+export default function Pricing({ data }: { data: PlatformSubscriptionTiersQuery | undefined }) {
   return (
     <div className="min-h-screen pt-12 pb-16">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -199,7 +205,7 @@ export default function Pricing({ data }) {
               <CardContent>
                 <PlatformSubscriptionTierCard key={tier} tier={tier}>
                   <TierPricePlansDisplay
-                    packages={data?.platformSubscriptionTiers.filter(plan => plan.type === tier)}
+                    packages={data?.platformSubscriptionTiers?.filter(plan => plan!.type === tier)}
                   />
                 </PlatformSubscriptionTierCard>
               </CardContent>

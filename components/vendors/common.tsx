@@ -10,7 +10,7 @@ export const VendorContactTag = elementFromClass(
 
 export const getUseVendorPolicyLabel = (
   policy: UseVendorPolicy | null | undefined,
-  orgName: string | undefined,
+  orgName: string | null | undefined,
   intl: IntlShape,
 ): string => {
   switch (policy) {
@@ -29,7 +29,7 @@ export const getUseVendorPolicyLabel = (
 
 export const getEffectiveVendorPolicyLabel = (
   vendor: { useVendorPolicy?: UseVendorPolicy | null },
-  host: { name?: string; policies?: { USE_VENDOR_POLICY?: UseVendorPolicy | null } } | null | undefined,
+  host: { name?: string | null; policies?: { USE_VENDOR_POLICY?: UseVendorPolicy | null } } | null | undefined,
   intl: IntlShape,
 ): { label: string; isInherited: boolean } => {
   const isInherited = !vendor.useVendorPolicy;

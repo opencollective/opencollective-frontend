@@ -91,7 +91,7 @@ const FormWithStyles = styled(Form)`
   justify-content: space-between;
 `;
 
-const params = {
+const params: Record<number, { height: number; src: string }> = {
   0: {
     height: 114,
     src: '/static/images/create-collective/onboardingWelcomeIllustration.png',
@@ -141,20 +141,20 @@ type OnboardingModalProps = {
     collective: OnboardingMember['member'];
     memberOf?: Array<{ id: number; role?: string; collective: { id: number } }>;
   };
-  editCollectiveMembers?: (options: {
+  editCollectiveMembers: (options: {
     variables: {
       collectiveId: number;
       members: Array<{ id: number; role?: string; member: OnboardingMember['member'] }>;
     };
   }) => Promise<unknown>;
-  editCollectiveContact?: (options: {
+  editCollectiveContact: (options: {
     variables: { collective: OnboardingFormValues & { id: number } };
   }) => Promise<unknown>;
   showOnboardingModal?: boolean;
   data?: { memberInvitations?: OnboardingMemberInvitation[] };
-  setShowOnboardingModal?: (show: boolean) => void;
+  setShowOnboardingModal: (show: boolean) => void;
   /** @ignore from injectIntl */
-  intl?: IntlShape;
+  intl: IntlShape;
   router: Router;
 };
 
@@ -250,7 +250,7 @@ class OnboardingModal extends React.Component<OnboardingModalProps, OnboardingMo
     }
   };
 
-  getStepParams = (step: number, param: 'height' | 'src') => {
+  getStepParams = <K extends 'height' | 'src'>(step: number, param: K) => {
     return params[step][param];
   };
 

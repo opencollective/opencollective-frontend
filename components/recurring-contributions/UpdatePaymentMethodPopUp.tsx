@@ -137,7 +137,7 @@ const sortAndFilterPaymentMethods = (
   paymentMethods: UpdatePaymentMethodPM[] | null,
   contribution: RecurringContribution,
   addedPaymentMethod?: UpdatePaymentMethodPM | null,
-  existingPaymentMethod?: UpdatePaymentMethodPM,
+  existingPaymentMethod?: UpdatePaymentMethodPM | null,
 ) => {
   if (!paymentMethods) {
     return null;
@@ -510,7 +510,7 @@ const UpdatePaymentMethodPopUp = ({
                   const res = await submitAddPaymentMethod({
                     variables: {
                       creditCardInfo: newCreditCardInfo,
-                      name: get(newStripePaymentMethod, 'name'),
+                      name: get(newStripePaymentMethod, 'name')!,
                       account: { id: account.id },
                     },
                   });
@@ -540,7 +540,7 @@ const UpdatePaymentMethodPopUp = ({
               loading={isSubmitting}
               data-cy="recurring-contribution-update-pm-button"
               onClick={async () => {
-                const success = await updatePaymentMethod(selectedPaymentMethod);
+                const success = await updatePaymentMethod(selectedPaymentMethod!);
                 if (success) {
                   onCloseEdit();
                 }

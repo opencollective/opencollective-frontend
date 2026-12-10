@@ -1,4 +1,5 @@
 import React from 'react';
+import type { RowData } from '@tanstack/react-table';
 import { clsx } from 'clsx';
 import { RotateCcw, Settings2 } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -16,7 +17,7 @@ import {
 
 import type { Table } from './tableFeatures';
 
-export function ColumnToggleDropdown<TData>({ table }: { table: Table<TData> }) {
+export function ColumnToggleDropdown<TData extends RowData>({ table }: { table: Table<TData> }) {
   const { hasDefaultColumnVisibility, setColumnVisibility, defaultColumnVisibility } = table.options.meta;
   const intl = useIntl();
 

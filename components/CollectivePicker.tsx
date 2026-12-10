@@ -2,9 +2,9 @@ import React from 'react';
 import { PopoverPortal } from '@radix-ui/react-popover';
 import { groupBy, intersection, isEqual, last, sortBy, truncate } from 'lodash-es';
 import memoizeOne from 'memoize-one';
-import type { IntlShape } from 'react-intl';
+import type { IntlShape, MessageDescriptor } from 'react-intl';
 import { defineMessages, FormattedMessage } from 'react-intl';
-import type { SelectInstance } from 'react-select';
+import type { FormatOptionLabelMeta, SelectInstance } from 'react-select';
 import { styled } from 'styled-components';
 import { isEmail } from 'validator';
 
@@ -22,7 +22,7 @@ import type { StyledSelectProps } from './StyledSelect';
 import StyledSelect from './StyledSelect';
 import { Span } from './Text';
 
-const CollectiveTypesI18n = defineMessages({
+const CollectiveTypesI18n: Partial<Record<string, MessageDescriptor>> = defineMessages({
   [CollectiveType.COLLECTIVE]: {
     id: 'collective.types.collective',
     defaultMessage: '{n, plural, one {Collective} other {Collectives}}',
@@ -65,9 +65,9 @@ const CollectiveLabelTextContainer = styled.div`
  */
 export const DefaultCollectiveLabel = (
   { value: collective }: { value?: Collective | null },
-  context?: { selectValue?: CollectiveOption[] },
+  context?: FormatOptionLabelMeta<CollectiveOption>,
 ) => {
-  const selected = (context?.selectValue ?? []).some(o => o.value.slug === collective.slug);
+  const selected = (context?.selectValue ?? []).some(o => o.value?.slug === collective?.slug);
   return !collective ? (
     <Span fontSize="12px" lineHeight="18px" color="black.500">
       <FormattedMessage defaultMessage="No collective" id="159cQ8" />
@@ -105,7 +105,7 @@ const { USER, ORGANIZATION, COLLECTIVE, FUND, EVENT, PROJECT, VENDOR } = Collect
 
 const sortedAccountTypes = [VENDOR, 'INDIVIDUAL', USER, ORGANIZATION, COLLECTIVE, FUND, EVENT, PROJECT];
 
-const isSameCollective = (a, b) => {
+const isSameCollective = (a?: Collective | null, b?: Collective | null) => {
   if (a?.id && b?.id && a.id === b.id) {
     return true;
   }
@@ -115,13 +115,13 @@ const isSameCollective = (a, b) => {
   return false;
 };
 
-const getCollectivesFromOptions = options => {
-  const collectives = [];
+const getCollectivesFromOptions = (options: CollectiveOption[]) => {
+  const collectives: Array<Collective | null | undefined> = [];
   options.forEach(option => {
     if (option[FLAG_COLLECTIVE_PICKER_COLLECTIVE]) {
       collectives.push(option.value);
     } else if (option.options) {
-      option.options.forEach(subOption => {
+      option.options.forEach((subOption: CollectiveOption) => {
         if (subOption[FLAG_COLLECTIVE_PICKER_COLLECTIVE]) {
           collectives.push(subOption.value);
         }
@@ -131,7 +131,8 @@ const getCollectivesFromOptions = options => {
   return collectives;
 };
 
-const isCollectiveInList = (collective, collectives) => collectives.some(c => isSameCollective(collective, c));
+const isCollectiveInList = (collective: Collective, collectives: Array<Collective | null | undefined>) =>
+  collectives.some(c => isSameCollective(collective, c));
 
 type Collective = {
   id?: number | string;
@@ -157,7 +158,7 @@ type CollectiveOption = {
   [FLAG_INVITE_NEW]?: boolean;
 };
 
-type BuildOption = (collective: Collective) => CollectiveOption;
+type BuildOption = (collective: Collective | null) => CollectiveOption | null;
 
 type CollectivePickerProps = Omit<
   StyledSelectProps,
@@ -173,12 +174,16 @@ type CollectivePickerProps = Omit<
 > & {
   inputId?: string;
   /** @ignore from injectIntl */
-  intl?: IntlShape;
+  intl: IntlShape;
   collectives?: Collective[];
   creatable?: boolean | string[];
   customOptions?: CollectiveOption[];
   customOptionsPosition?: string;
-  formatOptionLabel?: (option: CollectiveOption, context?: unknown, intl?: IntlShape) => React.ReactNode;
+  formatOptionLabel?: (
+    option: CollectiveOption,
+    context?: FormatOptionLabelMeta<CollectiveOption>,
+    intl?: IntlShape,
+  ) => React.ReactNode;
   getDefaultOptions?: (buildOption: BuildOption, allOptions: CollectiveOption[]) => unknown;
   getOptions?: (buildOption: BuildOption) => unknown;
   groupByType?: boolean;
@@ -217,9 +222,9 @@ type CollectivePickerProps = Omit<
 };
 
 type CollectivePickerState = {
-  createFormCollectiveType: string;
-  displayInviteMenu: boolean;
-  menuIsOpen: boolean;
+  createFormCollectiveType: string | null;
+  displayInviteMenu: boolean | null;
+  menuIsOpen: boolean | null;
   createdCollectives: Collective[];
   searchText: string;
   showCreatedCollective?: boolean;
@@ -238,7 +243,7 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
     getDefaultOptions: () => undefined,
     getOptions: () => undefined,
     formatOptionLabel: DefaultCollectiveLabel,
-    sortFunc: collectives => sortBy(collectives, 'name'),
+    sortFunc: (collectives: Collective[]) => sortBy(collectives, 'name'),
   };
 
   constructor(props: CollectivePickerProps) {
@@ -255,14 +260,17 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
     searchText: '',
   };
 
-  containerRef: React.RefObject<HTMLDivElement>;
+  containerRef: React.RefObject<HTMLDivElement | null>;
 
-  selectRef: React.RefObject<SelectInstance<unknown, boolean>>;
+  selectRef: React.RefObject<SelectInstance<unknown, boolean> | null>;
 
   /**
    * Function to generate a single select option
    */
-  buildCollectiveOption(collective: Collective): CollectiveOption {
+  buildCollectiveOption(collective: Collective): CollectiveOption;
+  buildCollectiveOption(collective: null): null;
+  buildCollectiveOption(collective: Collective | null): CollectiveOption | null;
+  buildCollectiveOption(collective: Collective | null): CollectiveOption | null {
     if (collective === null) {
       return null;
     } else {
@@ -278,34 +286,48 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
    * @param {function} sortFunc
    * @param {object} intl
    */
-  getOptionsFromCollectives = memoizeOne((collectives, groupByType, sortFunc, intl) => {
-    if (!collectives || collectives.length === 0) {
-      return [];
-    }
+  getOptionsFromCollectives = memoizeOne(
+    (
+      collectives: Collective[] | undefined,
+      groupByType: boolean | undefined,
+      sortFunc: NonNullable<CollectivePickerProps['sortFunc']>,
+      intl: IntlShape,
+    ) => {
+      if (!collectives || collectives.length === 0) {
+        return [];
+      }
 
-    // If not grouped, just sort the collectives by names and return their options
-    if (!groupByType) {
-      return sortFunc(collectives).map(this.buildCollectiveOption);
-    }
+      // If not grouped, just sort the collectives by names and return their options
+      if (!groupByType) {
+        return sortFunc(collectives).map(collective => this.buildCollectiveOption(collective));
+      }
 
-    // Group collectives under categories, sort the categories labels and the collectives inside them
-    const collectivesByTypes = groupBy(collectives, 'type');
-    const sortedActiveTypes = intersection(sortedAccountTypes, Object.keys(collectivesByTypes));
+      // Group collectives under categories, sort the categories labels and the collectives inside them
+      const collectivesByTypes = groupBy(collectives, 'type');
+      const sortedActiveTypes = intersection(sortedAccountTypes, Object.keys(collectivesByTypes));
 
-    return sortedActiveTypes.map(type => {
-      const sectionI18n = CollectiveTypesI18n[type];
-      const sortedCollectives = sortFunc(collectivesByTypes[type]);
-      const i18nParams = { count: sortedCollectives.length, n: sortedCollectives.length };
-      const sectionLabel = sectionI18n ? intl.formatMessage(sectionI18n, i18nParams) : type;
-      return {
-        label: sectionLabel || '',
-        options: sortedCollectives.map(this.buildCollectiveOption),
-      };
-    });
-  });
+      return sortedActiveTypes.map(type => {
+        const sectionI18n = CollectiveTypesI18n[type];
+        const sortedCollectives = sortFunc(collectivesByTypes[type]);
+        const i18nParams = { count: sortedCollectives.length, n: sortedCollectives.length };
+        const sectionLabel = sectionI18n ? intl.formatMessage(sectionI18n, i18nParams) : type;
+        return {
+          label: sectionLabel || '',
+          options: sortedCollectives.map(collective => this.buildCollectiveOption(collective)),
+        };
+      });
+    },
+  );
 
   getAllOptions = memoizeOne(
-    (collectivesOptions, customOptions, createdCollectives, searchText, loading, isLoading) => {
+    (
+      collectivesOptions: CollectiveOption[],
+      customOptions: CollectiveOption[] | undefined,
+      createdCollectives: Collective[],
+      searchText: string,
+      loading: boolean | undefined,
+      isLoading: boolean | undefined,
+    ) => {
       const {
         creatable,
         invitable,
@@ -323,7 +345,7 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
         const existingCollectives = getCollectivesFromOptions(collectivesOptions);
         const newCreatedCollectives = createdCollectives.filter(c => !isCollectiveInList(c, existingCollectives));
         if (newCreatedCollectives.length > 0) {
-          options = [...newCreatedCollectives.map(this.buildCollectiveOption), ...options];
+          options = [...newCreatedCollectives.map(collective => this.buildCollectiveOption(collective)), ...options];
         }
       }
 
@@ -380,7 +402,7 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
     },
   );
 
-  onChange = (option, actionMeta) => {
+  onChange = (option: CollectiveOption, actionMeta?: unknown) => {
     if (option?.[FLAG_NEW_COLLECTIVE] && this.props.onSelectNewCollectiveOption && this.state.searchText.trim()) {
       if (this.props.loading || this.props.isLoading) {
         return;
@@ -399,12 +421,12 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
     }
   };
 
-  onInputChange = newTerm => {
+  onInputChange = (newTerm: string) => {
     this.props.onInputChange?.(newTerm);
     this.setState({ searchText: newTerm });
   };
 
-  setCreateFormCollectiveType = type => {
+  setCreateFormCollectiveType = (type: string) => {
     if (typeof this.props.onCreateClick === 'function') {
       this.props.onChange?.({ label: null, value: null });
       this.setState({ menuIsOpen: false });
@@ -414,7 +436,7 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
     }
   };
 
-  getMenuIsOpen(menuIsOpenFromProps: boolean) {
+  getMenuIsOpen(menuIsOpenFromProps?: boolean) {
     if (this.state.createFormCollectiveType || this.props.isDisabled) {
       return false;
     } else if (typeof menuIsOpenFromProps !== 'undefined') {
@@ -442,19 +464,21 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
   getValue = () => {
     if (this.props.collective !== undefined) {
       return this.props.isMulti && Array.isArray(this.props.collective)
-        ? this.props.collective.map(this.buildCollectiveOption)
+        ? this.props.collective.map(collective => this.buildCollectiveOption(collective))
         : // `isMulti` is not a discriminated prop: the single-collective branch is asserted here
           this.buildCollectiveOption(this.props.collective as Collective);
     } else if (this.state.showCreatedCollective) {
-      return this.buildCollectiveOption(last(this.state.createdCollectives));
+      // `showCreatedCollective` is only set once a collective has been created
+      return this.buildCollectiveOption(last(this.state.createdCollectives)!);
     } else {
-      return this.props.getOptions(this.buildCollectiveOption);
+      // Defaulted by `defaultProps`
+      return this.props.getOptions!(this.buildCollectiveOption);
     }
   };
 
   onNewCollectiveOptionCreated = (collective: Collective) => {
     this.onInputChange('');
-    this.selectRef.current.blur();
+    this.selectRef.current?.blur();
     const { onChange } = this.props;
     if (onChange) {
       onChange({ label: collective.name, value: collective, isNew: true });
@@ -496,7 +520,8 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
       ...props
     } = this.props;
     const { createFormCollectiveType, createdCollectives, displayInviteMenu, searchText } = this.state;
-    const collectiveOptions = this.getOptionsFromCollectives(collectives, groupByType, sortFunc, intl);
+    // `sortFunc` is defaulted by `defaultProps`
+    const collectiveOptions = this.getOptionsFromCollectives(collectives, groupByType, sortFunc!, intl);
     const allOptions = this.getAllOptions(
       collectiveOptions,
       customOptions,
@@ -516,17 +541,22 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
               inputId={inputId}
               options={allOptions}
               defaultValue={getDefaultOptions && getDefaultOptions(this.buildCollectiveOption, allOptions)}
-              menuIsOpen={this.getMenuIsOpen(menuIsOpen)}
+              // `null` (menu not opened yet) is passed on purpose: react-select then treats the menu as controlled and closed
+              menuIsOpen={this.getMenuIsOpen(menuIsOpen) as boolean | undefined}
               isDisabled={Boolean(createFormCollectiveType) || displayInviteMenu || isDisabled}
               onMenuOpen={this.openMenu}
               onMenuClose={this.closeMenu}
               value={this.getValue()}
-              onChange={this.onChange}
+              // react-select hands over the selected option (an array in multi mode), typed as `CollectiveOption` by this component's props
+              onChange={this.onChange as React.ComponentProps<typeof StyledSelect>['onChange']}
               noOptionsMessage={searchText ? undefined : () => null}
               isSearchable={isSearchable ?? true}
-              formatOptionLabel={(option: CollectiveOption, context) => {
+              formatOptionLabel={(selectOption: unknown, context) => {
+                // The select's options are `CollectiveOption`s
+                const option = selectOption as CollectiveOption;
                 if (option[FLAG_COLLECTIVE_PICKER_COLLECTIVE]) {
-                  return formatOptionLabel(option, context, intl);
+                  // Defaulted by `defaultProps`
+                  return formatOptionLabel!(option, context as FormatOptionLabelMeta<CollectiveOption>, intl);
                 } else if (option[FLAG_NEW_COLLECTIVE]) {
                   return renderNewCollectiveOption ? (
                     renderNewCollectiveOption({
@@ -547,7 +577,7 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
                 } else if (option[FLAG_INVITE_NEW]) {
                   return (
                     <InviteCollectiveDropdownOption
-                      isSearching={!!searchText && !collectives.length}
+                      isSearching={!!searchText && !collectives!.length}
                       expenseType={expenseType}
                       onClick={() => {
                         onInvite?.(true);
@@ -582,7 +612,7 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
                 addLoggedInUserAsAdmin={addLoggedInUserAsAdmin}
                 excludeAdminFields={this.props.excludeAdminFields}
                 optionalFields={this.props.createCollectiveOptionalFields}
-                onSuccess={collective => {
+                onSuccess={(collective: Collective) => {
                   if (onChange) {
                     onChange({ label: collective.name, value: collective, isNew: true });
                   }

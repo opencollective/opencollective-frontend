@@ -125,13 +125,16 @@ const formatValue = (key: string, value: any, context: any) => {
 
 const wrapInDiv = (content: React.ReactNode, i: number) => <div key={i}>{content}</div>;
 
-const formatSimpleDiff = (prev, next, context, key = '') => {
+const formatSimpleDiff = (prev: unknown, next: unknown, context: unknown, key = ''): React.ReactNode => {
   const formattedKey = startCase(key);
   if (typeof prev === 'object' && typeof next === 'object') {
-    const keys = uniq([...Object.keys(prev), ...Object.keys(next)]);
+    // `typeof null` is also 'object', in which case `Object.keys` throws like it did before
+    const prevObject = prev as Record<string, unknown>;
+    const nextObject = next as Record<string, unknown>;
+    const keys = uniq([...Object.keys(prevObject), ...Object.keys(nextObject)]);
     return (
       <div className="flex flex-col">
-        {flatten(keys.map(k => formatSimpleDiff(prev[k], next[k], context, k))).map(wrapInDiv)}
+        {flatten(keys.map(k => formatSimpleDiff(prevObject[k], nextObject[k], context, k))).map(wrapInDiv)}
       </div>
     );
   } else if ((!prev && typeof next === 'object') || (!next && typeof prev === 'object')) {

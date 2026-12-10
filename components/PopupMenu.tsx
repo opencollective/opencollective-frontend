@@ -37,7 +37,7 @@ const PopupMenu = ({
   popupMarginTop = undefined,
 }: PopupMenuProps) => {
   const [isOpen, setOpen] = React.useState(false);
-  const ref = React.useRef(undefined);
+  const ref = React.useRef<HTMLDivElement>(null);
   useGlobalBlur(
     ref,
     outside => {
@@ -60,7 +60,7 @@ const PopupMenu = ({
       {isOpen && (
         <Popper
           placement={placement || 'bottom'}
-          referenceElement={ref?.current}
+          referenceElement={ref.current ?? undefined}
           modifiers={[
             {
               name: 'offset',

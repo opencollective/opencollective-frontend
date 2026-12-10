@@ -9,6 +9,11 @@ import { createError, ERROR, i18nGraphqlException } from '../../lib/errors';
 import FormPersister from '../../lib/form-persister';
 import { formatFormErrorMessage } from '../../lib/form-utils';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  CreateConversationMutation,
+  CreateConversationMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
+import type LoggedInUser from '../../lib/LoggedInUser';
 
 import EditTags from '../EditTags';
 import CreateConversationFAQ from '../faqs/CreateConversationFAQ';
@@ -74,11 +79,30 @@ const validate = (values: CreateConversationValues) => {
  *
  * /!\ Can only be used with data from API V2.
  */
-const CreateConversationForm = ({ collective, LoggedInUser, suggestedTags, onSuccess, disabled = false, loading }) => {
+type CreateConversationFormProps = {
+  collective: { id: string; slug: string };
+  LoggedInUser?: LoggedInUser | null;
+  suggestedTags?: string[] | null;
+  onSuccess: (conversation: NonNullable<CreateConversationMutation['createConversation']>) => unknown;
+  disabled?: boolean;
+  loading?: boolean;
+};
+
+const CreateConversationForm = ({
+  collective,
+  LoggedInUser,
+  suggestedTags,
+  onSuccess,
+  disabled = false,
+  loading,
+}: CreateConversationFormProps) => {
   const intl = useIntl();
   const { slug: collectiveSlug } = collective;
   const { formatMessage } = useIntl();
-  const [createConversation, { error: submitError }] = useMutation(createConversationMutation);
+  const [createConversation, { error: submitError }] = useMutation<
+    CreateConversationMutation,
+    CreateConversationMutationVariables
+  >(createConversationMutation);
   const [formPersister] = React.useState(new FormPersister());
   const [uploading, setUploading] = React.useState(false);
 
@@ -86,14 +110,14 @@ const CreateConversationForm = ({ collective, LoggedInUser, suggestedTags, onSuc
     initialValues: {
       title: '',
       html: '',
-      tags: [],
+      tags: [] as string[],
     },
     validate,
     onSubmit: async values => {
       const account = pick(collective, ['id']);
       const response = await createConversation({ variables: { ...values, account } });
       formPersister.clearValues();
-      return onSuccess(response.data.createConversation);
+      return onSuccess(response.data!.createConversation!);
     },
   });
 
@@ -118,7 +142,7 @@ const CreateConversationForm = ({ collective, LoggedInUser, suggestedTags, onSuc
   }, [values.title, values.html, values.tags]);
 
   const onChangeTags = useCallback(
-    options =>
+    (options: Array<{ label: string; value: string }>) =>
       setFieldValue(
         'tags',
         options.map(el => el.value),
@@ -134,7 +158,6 @@ const CreateConversationForm = ({ collective, LoggedInUser, suggestedTags, onSuc
             <LoadingPlaceholder height={36} />
           ) : (
             <StyledInput
-              name="title"
               {...getFieldProps('title')}
               bare
               data-cy="conversation-title-input"
@@ -192,9 +215,8 @@ const CreateConversationForm = ({ collective, LoggedInUser, suggestedTags, onSuc
                 <LoadingPlaceholder height={38} />
               ) : (
                 <EditTags
-                  name="tags"
                   {...getFieldProps('tags')}
-                  suggestedTags={suggestedTags}
+                  suggestedTags={suggestedTags ?? undefined}
                   onChange={onChangeTags}
                 />
               )}

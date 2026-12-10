@@ -50,7 +50,7 @@ const isValidAuthorization = (
   return (
     authorization &&
     new Date(authorization.expiresAt) > new Date() &&
-    difference(requestedScopes, authorization.scope).length === 0
+    difference(requestedScopes, authorization.scope ?? []).length === 0
   );
 };
 
@@ -111,13 +111,14 @@ const OAuthAuthorizePage = () => {
           <MessageBoxGraphqlError error={error} />
         ) : (
           <ApplicationApproveScreen
-            application={data!.application} // The query has loaded without error
-            redirectUri={query['redirect_uri']}
-            codeChallenge={query['code_challenge']}
-            codeChallengeMethod={query['code_challenge_method']}
+            application={data!.application!} // The query has loaded without error
+            // These URL params are plain strings (a repeated param, which would be an array, was never handled)
+            redirectUri={query['redirect_uri'] as string | undefined}
+            codeChallenge={query['code_challenge'] as string | undefined}
+            codeChallengeMethod={query['code_challenge_method'] as string | undefined}
             autoApprove={hasExistingAuthorization}
-            state={query['state']}
-            scope={query['scope']}
+            state={query['state'] as string | undefined}
+            scope={query['scope'] as string | undefined}
           />
         )}
       </Flex>

@@ -5,6 +5,11 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  ApplicationsQuery,
+  CreateApplicationMutation,
+  CreateApplicationMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
 
 import { Flex } from '../Grid';
 import StyledButton from '../StyledButton';
@@ -34,16 +39,28 @@ const INITIAL_VALUES = {
   redirectUri: '',
 };
 
-const CreateOauthApplicationModal = ({ account, onSuccess, onClose, ...props }) => {
+type CreateOauthApplicationModalProps = {
+  account: NonNullable<ApplicationsQuery['account']>;
+  onSuccess: (
+    application: NonNullable<CreateApplicationMutation['createApplication']>,
+    account: NonNullable<ApplicationsQuery['account']>,
+  ) => unknown;
+  onClose: () => void;
+};
+
+const CreateOauthApplicationModal = ({ account, onSuccess, onClose, ...props }: CreateOauthApplicationModalProps) => {
   const intl = useIntl();
   const { toast } = useToast();
   const [isWaitingForOnSuccess, setIsWaitingForOnSuccess] = React.useState(false);
-  const [createApplication] = useMutation(createApplicationMutation, {
-    update: cache => {
-      const accountCacheId = cache.identify(account);
-      cache.modify({ id: accountCacheId, fields: { oAuthApplications: (_, { DELETE }) => DELETE } });
+  const [createApplication] = useMutation<CreateApplicationMutation, CreateApplicationMutationVariables>(
+    createApplicationMutation,
+    {
+      update: cache => {
+        const accountCacheId = cache.identify(account);
+        cache.modify({ id: accountCacheId, fields: { oAuthApplications: (_, { DELETE }) => DELETE } });
+      },
     },
-  });
+  );
 
   return (
     <StyledModal onClose={onClose} data-cy="create-oauth-app-modal" {...props}>
@@ -61,11 +78,11 @@ const CreateOauthApplicationModal = ({ account, onSuccess, onClose, ...props }) 
               variant: 'success',
               message: intl.formatMessage(
                 { defaultMessage: 'Application "{name}" created', id: 'E8zg4M' },
-                { name: result.data.createApplication.name },
+                { name: result.data!.createApplication!.name },
               ),
             });
             setIsWaitingForOnSuccess(true);
-            await onSuccess(result.data.createApplication, account);
+            await onSuccess(result.data!.createApplication!, account);
           } catch (e) {
             toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
           } finally {

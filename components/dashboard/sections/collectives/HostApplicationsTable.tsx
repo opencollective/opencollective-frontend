@@ -139,7 +139,7 @@ const columns: ColumnDef<HostApplicationFieldsFragment>[] = [
   },
   {
     accessorKey: 'actions',
-    header: null,
+    header: '',
     meta: { className: 'w-14' },
     cell: ({ table, row }) => {
       const { openApplication } = table.options.meta as ApplicationMeta;

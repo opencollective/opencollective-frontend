@@ -94,19 +94,20 @@ class CreateCollective extends Component<CreateCollectiveProps, CreateCollective
 
     // try mutation
     try {
-      const res = await this.props.createCollective({
+      // Injected by the `graphql` HOC below
+      const res = await this.props.createCollective!({
         variables: {
           collective,
           host: this.props.host ? { slug: this.props.host.slug } : null,
           message,
-          inviteMembers: inviteMembers.map(invite => ({
+          inviteMembers: inviteMembers!.map(invite => ({
             ...invite,
             memberAccount: { legacyId: invite.memberAccount.id },
           })),
         },
       });
       const newCollective = res.data.createCollective;
-      await this.props.refetchLoggedInUser();
+      await this.props.refetchLoggedInUser!();
       this.props.router
         .push({
           pathname: `/${newCollective.slug}/onboarding`,
@@ -116,7 +117,7 @@ class CreateCollective extends Component<CreateCollectiveProps, CreateCollective
         })
         .then(() => window.scrollTo(0, 0));
     } catch (err) {
-      const errorMsg = i18nGraphqlException(this.props.intl, err);
+      const errorMsg = i18nGraphqlException(this.props.intl!, err);
       this.setState({ error: errorMsg, creating: false });
     }
   }

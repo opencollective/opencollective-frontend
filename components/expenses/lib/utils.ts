@@ -1,6 +1,8 @@
 import { isNil, round, sumBy } from 'lodash-es';
+import type { IntlShape } from 'react-intl';
 
 import { diffExchangeRates } from '../../../lib/currency-utils';
+import type { CurrencyExchangeRate, CurrencyExchangeRateInput } from '../../../lib/graphql/types/v2/graphql';
 
 import type { ExpenseItemFormValues } from '../types/FormValues';
 
@@ -9,20 +11,40 @@ import type { ExpenseItemFormValues } from '../types/FormValues';
 export const FX_RATE_WARNING_THRESHOLD = 0.02;
 export const FX_RATE_ERROR_THRESHOLD = 0.1;
 
-export const isTaxRateValid = rate => !isNil(rate) && rate >= 0 && rate <= 1;
+export const isTaxRateValid = (rate: number | null | undefined) => !isNil(rate) && rate >= 0 && rate <= 1;
 
-export const getTaxAmount = (baseAmount, tax) => {
-  return Math.round(baseAmount * tax.rate);
+type TaxInput = { rate?: number; isDisabled?: boolean | null; type?: string; idNumber?: string | null };
+
+export const getTaxAmount = (baseAmount: number | null | undefined, tax: TaxInput) => {
+  // Number() mirrors the coercion the * operator applies to null
+  return Math.round(Number(baseAmount) * tax.rate!);
 };
 
 /**
  * Given an user-provided exchange rate and a reference, if both can safely be compared, this function will return
  * warnings/errors when both values are too different.
  */
-export const getExpenseExchangeRateWarningOrError = (intl, exchangeRate, referenceExchangeRate) => {
-  const exchangeRatesDiff = diffExchangeRates(exchangeRate, referenceExchangeRate);
+/** An exchange rate, as held by the expense form values */
+type FormExchangeRate = {
+  value?: number;
+  source?: string;
+  fromCurrency?: string;
+  toCurrency?: string;
+  date?: string;
+};
 
-  if (exchangeRatesDiff > FX_RATE_ERROR_THRESHOLD) {
+export const getExpenseExchangeRateWarningOrError = (
+  intl: IntlShape,
+  exchangeRate: FormExchangeRate | CurrencyExchangeRate | CurrencyExchangeRateInput | null | undefined,
+  referenceExchangeRate: FormExchangeRate | CurrencyExchangeRate | CurrencyExchangeRateInput | null | undefined,
+) => {
+  // diffExchangeRates compares the rates field by field and ignores the missing ones
+  const exchangeRatesDiff = diffExchangeRates(
+    exchangeRate as CurrencyExchangeRateInput,
+    referenceExchangeRate as CurrencyExchangeRateInput,
+  );
+
+  if (exchangeRatesDiff !== null && exchangeRatesDiff > FX_RATE_ERROR_THRESHOLD) {
     return {
       error: intl.formatMessage(
         {
@@ -30,10 +52,10 @@ export const getExpenseExchangeRateWarningOrError = (intl, exchangeRate, referen
             "This exchange rate is too different from the one in our records ({value}) for that date and won't be accepted.",
           id: 'cEI/zq',
         },
-        { value: round(referenceExchangeRate.value, 7) },
+        { value: round(referenceExchangeRate!.value, 7) },
       ),
     };
-  } else if (exchangeRatesDiff > FX_RATE_WARNING_THRESHOLD) {
+  } else if (exchangeRatesDiff !== null && exchangeRatesDiff > FX_RATE_WARNING_THRESHOLD) {
     return {
       warning: intl.formatMessage(
         {
@@ -41,7 +63,7 @@ export const getExpenseExchangeRateWarningOrError = (intl, exchangeRate, referen
             'This exchange rate is notably different from the one in our records ({value}) for this date.',
           id: 'mLRswr',
         },
-        { value: round(referenceExchangeRate.value, 7) },
+        { value: round(referenceExchangeRate!.value, 7) },
       ),
     };
   }
@@ -64,24 +86,30 @@ const itemHasValidAmount = (expenseCurrency: string, item: ExpenseItemFormValues
 
 const sumItemsAmounts = (expenseCurrency: string, items: ExpenseItemFormValues[]): number => {
   return sumBy(items, item => {
-    const amountInCents = item.amountV2.valueInCents;
+    // Only called once every item passed `itemHasValidAmount`: the amount is set, and so is the rate when currencies differ
+    const amountInCents = item.amountV2.valueInCents!;
     return item.amountV2.currency === expenseCurrency
       ? amountInCents
-      : Math.round(amountInCents * item.amountV2.exchangeRate.value);
+      : Math.round(amountInCents * item.amountV2.exchangeRate!.value);
   });
 };
 
-export const computeExpenseAmounts = (expenseCurrency: string, items: ExpenseItemFormValues[], taxes) => {
+export const computeExpenseAmounts = (
+  expenseCurrency: string,
+  items: ExpenseItemFormValues[],
+  taxes: TaxInput[] | null | undefined,
+) => {
   const areAllItemsValid = items.every(item => itemHasValidAmount(expenseCurrency, item));
   const activeTaxes = taxes?.filter(tax => !tax.isDisabled) || [];
   const hasTaxes = Boolean(activeTaxes.length);
   const areAllTaxesValid = !hasTaxes || activeTaxes.every(tax => isTaxRateValid(tax.rate));
   const totalInvoiced = !areAllItemsValid ? null : sumItemsAmounts(expenseCurrency, items);
   const allTaxes = sumBy(activeTaxes, tax => getTaxAmount(totalInvoiced, tax));
-  const totalAmount = areAllItemsValid && areAllTaxesValid ? totalInvoiced + allTaxes : null;
+  // `totalInvoiced` is only null when `areAllItemsValid` is false
+  const totalAmount = areAllItemsValid && areAllTaxesValid ? totalInvoiced! + allTaxes : null;
   return { hasTaxes, totalInvoiced, totalAmount };
 };
 
-export const getAmountWithoutTaxes = (totalAmount, taxes) => {
+export const getAmountWithoutTaxes = (totalAmount: number, taxes: TaxInput[] | null | undefined) => {
   return totalAmount / (1 + sumBy(taxes, 'rate'));
 };

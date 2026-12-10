@@ -5,7 +5,13 @@ import CollectiveContactForm from './CollectiveContactForm';
 import StyledModal, { ModalHeader } from './StyledModal';
 import { H2 } from './Text';
 
-const ContactCollectiveModal = ({ collective, onClose }) => {
+const ContactCollectiveModal = ({
+  collective,
+  onClose,
+}: {
+  collective: React.ComponentProps<typeof CollectiveContactForm>['collective'];
+  onClose: () => void;
+}) => {
   const [hasData, setHasData] = React.useState(false);
   return (
     <StyledModal role="alertdialog" onClose={onClose} hasUnsavedChanges={hasData}>

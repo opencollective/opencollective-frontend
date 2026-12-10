@@ -144,7 +144,7 @@ export const AdditionalDetailsSection = memoWithGetFormProps(function Additional
                 editorMinHeight={72}
                 onChange={e => props.setFieldValue('privateMessage', e.target.value)}
                 disabled={props.isSubmitting}
-                defaultValue={props.privateMessage}
+                defaultValue={props.privateMessage ?? undefined}
                 fontSize="13px"
                 data-cy="ExpenseNotesEditor"
                 aria-label={intl.formatMessage({ defaultMessage: 'Additional notes', id: 'xqG0ln' })}

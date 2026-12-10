@@ -124,9 +124,23 @@ type InputTypeLocationValue = {
   structured?: Record<string, string>;
 };
 
+/** A suggestion selected in the Geosuggest input, or the "Online" pseudo location */
+type LocationSuggest =
+  | { isOnline: true; address?: string }
+  | {
+      isOnline?: false;
+      label?: string;
+      location: { lat: number; lng: number };
+      gmaps: {
+        address_components: { types: string[]; short_name: string }[];
+        adr_address: string;
+        formatted_address: string;
+      };
+    };
+
 type InputTypeLocationProps = {
   value?: InputTypeLocationValue;
-  intl?: IntlShape;
+  intl: IntlShape;
   className?: string;
   onChange: (location: InputTypeLocationValue | null) => void;
   options?: Record<string, unknown>;
@@ -134,7 +148,7 @@ type InputTypeLocationProps = {
 };
 
 type InputTypeLocationState = {
-  value: InputTypeLocationValue;
+  value: InputTypeLocationValue | null | undefined;
   eventUrlError: boolean;
 };
 
@@ -158,19 +172,19 @@ class InputTypeLocation extends React.Component<InputTypeLocationProps, InputTyp
     }
   }
 
-  geoSuggestRef: React.RefObject<Geosuggest>;
+  geoSuggestRef: React.RefObject<Geosuggest | null>;
 
   messages: Record<string, { id: string; defaultMessage: string }>;
 
-  removeCountryFromAddress(address) {
+  removeCountryFromAddress(address: string) {
     return address.split(', ').slice(0, -1).join(', ');
   }
 
-  handleChange(value) {
+  handleChange(value: LocationSuggest | null) {
     if (!value) {
       this.setState({ value: null });
       return this.props.onChange(null);
-    } else if (value.isOnline) {
+    } else if (value.isOnline === true) {
       const location = { name: 'Online', address: value.address };
       this.setState({ value: location });
       return this.props.onChange(location);
@@ -199,7 +213,8 @@ class InputTypeLocation extends React.Component<InputTypeLocationProps, InputTyp
       country,
       lat: value.location.lat,
       long: value.location.lng,
-      structured: omitBy(structured, isNil),
+      // Nil entries were removed
+      structured: omitBy(structured, isNil) as Record<string, string>,
     };
 
     this.setState({ value: location });
@@ -227,7 +242,8 @@ class InputTypeLocation extends React.Component<InputTypeLocationProps, InputTyp
           <Fragment>
             <Container position="relative">
               <GeoSuggestItem
-                onSuggestSelect={event => this.handleChange(event)}
+                // The suggestions have the Google Maps `gmaps` result attached
+                onSuggestSelect={event => this.handleChange(event as LocationSuggest)}
                 placeholder={this.props.placeholder}
                 initialValue={this.props.value?.name}
                 fixtures={[
@@ -244,7 +260,8 @@ class InputTypeLocation extends React.Component<InputTypeLocationProps, InputTyp
               <Container position="absolute" top="0.5em" right="1em">
                 <ClearIcon
                   onClick={() => {
-                    this.geoSuggestRef.current.clear();
+                    // The input is mounted along with this icon
+                    this.geoSuggestRef.current!.clear();
                     this.handleChange(null);
                   }}
                 />
@@ -265,7 +282,7 @@ class InputTypeLocation extends React.Component<InputTypeLocationProps, InputTyp
                       {...field}
                       width="100%"
                       placeholder="https://meet.jit.si/opencollective"
-                      defaultValue={this.state.value.address}
+                      defaultValue={this.state.value!.address}
                       onBlur={e => {
                         if (e.target.value && !isURL(e.target.value)) {
                           this.setState({ eventUrlError: true });

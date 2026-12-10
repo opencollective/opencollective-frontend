@@ -9,7 +9,19 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { i18nGraphqlException } from '../../lib/errors';
-import { type Expense, ExpenseLockableFields, ExpenseStatus, ExpenseType } from '../../lib/graphql/types/v2/graphql';
+import {
+  type AccountsDashboardQuery,
+  type AccountsDashboardQueryVariables,
+  type EditExpenseMutation,
+  type EditExpenseMutationVariables,
+  type Expense,
+  ExpenseLockableFields,
+  ExpenseStatus,
+  ExpenseType,
+  type ExpenseUpdateInput,
+  type MoveExpenseMutation,
+  type MoveExpenseMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import { cn } from '../../lib/utils';
 import { type ExpenseSubmissionPlan, getExpenseEditInputSlice } from '../submit-expense/lib/expense-input';
 import { EDIT_EXPENSE_STEPS } from '../submit-expense/lib/form-steps';
@@ -30,7 +42,7 @@ import {
 import { PayoutMethodFormContent } from '../submit-expense/form/PayoutMethodSection';
 import { InvoiceFormOption } from '../submit-expense/form/TypeOfExpenseSection';
 import { WhoIsGettingPaidForm } from '../submit-expense/form/WhoIsGettingPaidSection';
-import type { ExpenseFormValues } from '../submit-expense/useExpenseForm';
+import type { ExpenseForm, ExpenseFormValues } from '../submit-expense/useExpenseForm';
 import { InviteeAccountType, useExpenseForm, YesNoOption } from '../submit-expense/useExpenseForm';
 import { Alert, AlertDescription } from '../ui/Alert';
 import { Badge } from '../ui/Badge';
@@ -56,7 +68,29 @@ import { toast } from '../ui/useToast';
 import { editExpenseMutation, moveExpenseMutation } from './graphql/mutations';
 import { usePayoutMethodForm } from './usePayoutMethodForm';
 
-const RenderFormFields = ({ field, onSubmit, expense, handleClose }) => {
+type EditExpenseField =
+  | 'title'
+  | 'expenseDetails'
+  | 'expenseItems'
+  | 'payoutMethod'
+  | 'payee'
+  | 'paidBy'
+  | 'type'
+  | 'attachments'
+  | 'invoiceFile'
+  | 'attachReceipts'
+  | 'privateMessage';
+
+type EditExpenseSubmit = (values: Partial<ExpenseUpdateInput>) => Promise<void>;
+
+type EditExpenseFormProps = { expense: Expense; onSubmit: EditExpenseSubmit };
+
+const RenderFormFields = ({
+  field,
+  onSubmit,
+  expense,
+  handleClose,
+}: EditExpenseFormProps & { field: EditExpenseField; handleClose: () => void }) => {
   switch (field) {
     case 'title':
       return <EditExpenseTitle onSubmit={onSubmit} expense={expense} />;
@@ -82,7 +116,7 @@ const RenderFormFields = ({ field, onSubmit, expense, handleClose }) => {
   }
 };
 
-const EditPaidBy = ({ expense, handleClose }) => {
+const EditPaidBy = ({ expense, handleClose }: { expense: Expense; handleClose: () => void }) => {
   const schema = z.object({
     destinationAccount: z.object({
       id: z.string().optional(),
@@ -91,9 +125,12 @@ const EditPaidBy = ({ expense, handleClose }) => {
     }),
   });
 
-  const { data, loading } = useQuery(accountsQuery, {
+  // `parent` is only on the account types with a parent: the expense queries select it with `... on AccountWithParent`
+  const parentSlug =
+    'parent' in expense.account ? (expense.account.parent as { slug?: string } | null | undefined)?.slug : undefined;
+  const { data, loading } = useQuery<AccountsDashboardQuery, AccountsDashboardQueryVariables>(accountsQuery, {
     variables: {
-      accountSlug: expense.account.parent?.slug ?? expense.account.slug,
+      accountSlug: parentSlug ?? expense.account.slug,
       limit: 100, // TODO: This is the max limit of childrenAccounts, when refactoring the Collective Picker Async to work with GQL v2, this limitation can be worked around
     },
   });
@@ -105,10 +142,12 @@ const EditPaidBy = ({ expense, handleClose }) => {
   );
 
   const intl = useIntl();
-  const [moveExpense, { loading: submitting }] = useMutation(moveExpenseMutation);
+  const [moveExpense, { loading: submitting }] = useMutation<MoveExpenseMutation, MoveExpenseMutationVariables>(
+    moveExpenseMutation,
+  );
 
   const onSubmit = React.useCallback(
-    async values => {
+    async (values: z.infer<typeof schema>) => {
       try {
         const { data } = await moveExpense({
           variables: {
@@ -123,7 +162,7 @@ const EditPaidBy = ({ expense, handleClose }) => {
             <FormattedMessage
               defaultMessage="Expense moved to {accountName}"
               id="v+/yA3"
-              values={{ accountName: data.moveExpense.account.name }}
+              values={{ accountName: data!.moveExpense.account.name }}
             />
           ),
         });
@@ -186,7 +225,7 @@ const EditPaidBy = ({ expense, handleClose }) => {
   );
 };
 
-const EditPayee = ({ expense, onSubmit }) => {
+const EditPayee = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const startOptions = React.useRef({
     expenseId: expense.legacyId,
     isInlineEdit: true,
@@ -250,7 +289,7 @@ const EditPayee = ({ expense, onSubmit }) => {
   );
 };
 
-const EditPayoutMethod = ({ expense, onSubmit }) => {
+const EditPayoutMethod = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const intl = useIntl();
   const expenseForm = usePayoutMethodForm(expense, onSubmit);
   return (
@@ -264,7 +303,7 @@ const EditPayoutMethod = ({ expense, onSubmit }) => {
   );
 };
 
-const EditDraftPayoutMethod = ({ expense, onSubmit }) => {
+const EditDraftPayoutMethod = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const startOptions = React.useRef({
     expenseId: expense.legacyId,
     isInlineEdit: true,
@@ -314,7 +353,7 @@ const EditDraftPayoutMethod = ({ expense, onSubmit }) => {
   );
 };
 
-const EditExpenseDetails = ({ expense, onSubmit }) => {
+const EditExpenseDetails = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const startOptions = React.useRef({
     expenseId: expense.legacyId,
     isInlineEdit: true,
@@ -366,7 +405,7 @@ const EditExpenseDetails = ({ expense, onSubmit }) => {
   );
 };
 
-const AttachReceipts = ({ expense, onSubmit }) => {
+const AttachReceipts = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const startOptions = React.useRef({
     expenseId: expense.legacyId,
     isInlineEdit: true,
@@ -443,7 +482,7 @@ const getEditExpenseTypeSteps = (intl: IntlShape): StepItem[] => {
   ];
 };
 
-const EditExpenseType = ({ expense, onSubmit }) => {
+const EditExpenseType = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const intl = useIntl();
 
   const startOptions = React.useRef({
@@ -515,7 +554,7 @@ const EditExpenseType = ({ expense, onSubmit }) => {
   );
 };
 
-const ExpenseTypeStep = ({ expenseForm }) => {
+const ExpenseTypeStep = ({ expenseForm }: { expenseForm: ExpenseForm }) => {
   const { nextStep } = useStepper();
 
   // Get supported expense types from account, default to both INVOICE and RECEIPT for backward compatibility
@@ -601,8 +640,10 @@ const ExpenseTypeStep = ({ expenseForm }) => {
   );
 };
 
-const EditTypeDetailsStep = ({ expenseForm }) => {
+const EditTypeDetailsStep = ({ expenseForm }: { expenseForm: ExpenseForm }) => {
   const { prevStep } = useStepper();
+  // Still called with the click event, which Formik uses to prevent the default submission
+  const handleSubmit: () => void = expenseForm.handleSubmit;
 
   return (
     <React.Fragment>
@@ -661,7 +702,7 @@ const EditTypeDetailsStep = ({ expenseForm }) => {
           disabled={expenseForm.initialLoading || expenseForm.isLoadingOptions}
           type="submit"
           loading={expenseForm.isSubmitting}
-          onClick={expenseForm.handleSubmit}
+          onClick={handleSubmit}
         >
           <FormattedMessage defaultMessage="Save" id="save" />
         </Button>
@@ -670,7 +711,7 @@ const EditTypeDetailsStep = ({ expenseForm }) => {
   );
 };
 
-const EditPrivateMessage = ({ expense, onSubmit }) => {
+const EditPrivateMessage = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const schema = z.object({
     privateMessage: z.string().optional(),
   });
@@ -722,7 +763,7 @@ const EditPrivateMessage = ({ expense, onSubmit }) => {
   );
 };
 
-const EditExpenseTitle = ({ expense, onSubmit }) => {
+const EditExpenseTitle = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const schema = z.object({
     description: z.string().min(1),
   });
@@ -774,18 +815,7 @@ export default function EditExpenseDialog({
   showTriggerTooltip = true,
 }: {
   expense: Expense;
-  field:
-    | 'title'
-    | 'expenseDetails'
-    | 'expenseItems'
-    | 'payoutMethod'
-    | 'payee'
-    | 'paidBy'
-    | 'type'
-    | 'attachments'
-    | 'invoiceFile'
-    | 'attachReceipts'
-    | 'privateMessage';
+  field: EditExpenseField;
   title: string;
   description?: string;
   dialogContentClassName?: string;
@@ -796,12 +826,12 @@ export default function EditExpenseDialog({
 }) {
   const [open, setOpen] = React.useState(false);
   const intl = useIntl();
-  const [editExpense] = useMutation(editExpenseMutation);
+  const [editExpense] = useMutation<EditExpenseMutation, EditExpenseMutationVariables>(editExpenseMutation);
 
   const handleClose = () => setOpen(false);
 
   const onSubmit = React.useCallback(
-    async values => {
+    async (values: Partial<ExpenseUpdateInput>) => {
       try {
         const editInput = {
           ...values,

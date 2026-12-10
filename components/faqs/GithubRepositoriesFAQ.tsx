@@ -9,7 +9,7 @@ import { Button } from '../ui/Button';
 /**
  * FAQ associated to the `GithubRepositories` component.
  */
-const GithubRepositoriesFAQ = ({ className }) => (
+const GithubRepositoriesFAQ = ({ className }: { className?: string }) => (
   <div className={className}>
     <div className="rounded-lg border border-border px-4">
       <Accordion type="single" collapsible>

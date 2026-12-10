@@ -39,6 +39,17 @@ export type ReconcileState = {
   exchangeRateRequests: CurrencyExchangeRateRequest[];
 };
 
+/** An item of an expense draft. Drafts are a JSON scalar in the API, so their content is not typed by the schema. */
+type DraftExpenseItem = {
+  id?: string;
+  url?: string;
+  description?: string;
+  incurredAt?: string;
+  amount?: number;
+  currency?: Currency;
+  amountV2?: { valueInCents?: number; currency?: Currency };
+};
+
 type Touched = Partial<Record<keyof ExpenseFormValues, boolean>>;
 
 type ReconcileResult = {
@@ -99,7 +110,7 @@ export function getLastUsedPayoutProfile(
 /** The payout method most recently used for the given payee, if still available */
 export function getLastUsedPayoutMethod(
   options: Pick<ExpenseFormOptions, 'recentlySubmittedExpenses' | 'payoutMethods'>,
-  payeeSlug: string,
+  payeeSlug: string | null | undefined,
 ) {
   const lastUsedPayoutMethodId = (options.recentlySubmittedExpenses?.nodes || []).find(
     e => e && e.payee.slug === payeeSlug && e.payoutMethod?.id,
@@ -135,7 +146,7 @@ export function getValueUpdates(before: unknown, after: unknown, path = ''): Val
 
 // ---- Exchange rates ----
 
-const needsExchangeRate = (expectedCurrency: string) => (ei: ExpenseItem) =>
+const needsExchangeRate = (expectedCurrency: string | undefined) => (ei: ExpenseItem) =>
   expectedCurrency &&
   ei.amount?.currency &&
   ei.amount.currency !== expectedCurrency &&
@@ -164,7 +175,7 @@ export function getExchangeRateUpdates(
  */
 export function applyExchangeRates(
   values: ExpenseFormValues,
-  expenseCurrency: Currency,
+  expenseCurrency: Currency | undefined,
   rates: ExchangeRate[],
 ): ExpenseFormValues {
   if (isEmpty(rates)) {
@@ -177,10 +188,10 @@ export function applyExchangeRates(
       const exchangeRate =
         rates.find(
           rate =>
-            rate.fromCurrency === ei.amount.currency &&
+            rate.fromCurrency === ei.amount!.currency &&
             rate.toCurrency === expenseCurrency &&
             (!ei.incurredAt || dayjs.utc(ei.incurredAt).isSame(dayjs.utc(rate.date), 'day')),
-        ) || rates.find(rate => rate.fromCurrency === ei.amount.currency && rate.toCurrency === expenseCurrency);
+        ) || rates.find(rate => rate.fromCurrency === ei.amount!.currency && rate.toCurrency === expenseCurrency);
       const rate = pick(exchangeRate, ['date', 'fromCurrency', 'toCurrency', 'value', 'source']);
       result = set(result, `expenseItems.${i}.amount.exchangeRate`, rate);
       result = set(result, `expenseItems.${i}.amount.referenceExchangeRate`, rate);
@@ -259,7 +270,7 @@ const hydrateFromExpense: Rule = {
         v.hasInvoiceOption = YesNoOption.NO;
       }
       if (attachedFiles) {
-        v.additionalAttachments = attachedFiles.map(af => af.url);
+        v.additionalAttachments = attachedFiles.map((af: { url: string }) => af.url);
       }
     }
 
@@ -268,7 +279,7 @@ const hydrateFromExpense: Rule = {
     }
 
     if (isDraft) {
-      v.expenseItems = (expense.draft?.items ?? []).map(ei => ({
+      v.expenseItems = (expense.draft?.items ?? []).map((ei: DraftExpenseItem) => ({
         id: !isDuplicate ? ei.id : undefined,
         key: ei.id,
         attachment: ei.url,
@@ -384,18 +395,18 @@ const attachmentsFollowExpenseType: Rule = {
 
     let v = values;
     if (values.expenseTypeOption === ExpenseType.INVOICE) {
-      if (values.expenseItems.length === 1 && values.expenseItems[0].attachment) {
-        v = set(v, 'invoiceFile', values.expenseItems[0].attachment);
+      if (values.expenseItems!.length === 1 && values.expenseItems![0].attachment) {
+        v = set(v, 'invoiceFile', values.expenseItems![0].attachment);
         v = set(v, 'expenseItems.0.attachment', null);
         v = set(v, 'hasInvoiceOption', YesNoOption.YES);
       } else {
-        const movedAttachments = values.expenseItems.filter(item => item.attachment).map(item => item.attachment);
+        const movedAttachments = values.expenseItems!.filter(item => item.attachment).map(item => item.attachment);
         if (movedAttachments.length) {
           v = set(v, 'additionalAttachments', [...(values.additionalAttachments ?? []), ...movedAttachments]);
           v = set(
             v,
             'expenseItems',
-            values.expenseItems.map(item => (item.attachment ? { ...item, attachment: null } : item)),
+            values.expenseItems!.map(item => (item.attachment ? { ...item, attachment: null } : item)),
           );
         }
       }
@@ -403,7 +414,7 @@ const attachmentsFollowExpenseType: Rule = {
       v = set(
         v,
         'expenseItems',
-        values.expenseItems.map(item => ({ ...item, attachment: values.invoiceFile })),
+        values.expenseItems!.map(item => ({ ...item, attachment: values.invoiceFile })),
       );
       v = set(v, 'invoiceFile', null);
     }
@@ -463,7 +474,7 @@ const clearUnavailableCategory: Rule = {
     // Only check the category against the list after a host change: the list leaves out the host-only
     // categories for non-admins, so it may not have the category of an expense being edited
     const categories = options.accountingCategories || [];
-    const hostChanged = Boolean(previousOptions?.host) && previousOptions.host.slug !== options.host?.slug;
+    const hostChanged = Boolean(previousOptions?.host) && previousOptions!.host!.slug !== options.host?.slug;
     if (!categories.length || (hostChanged && !categories.some(c => c.id === values.accountingCategoryId))) {
       return { values: { ...values, accountingCategoryId: null } };
     }
@@ -500,8 +511,8 @@ const useSingleAvailableCurrency: Rule = {
     if (
       context.phase === 'ready' &&
       options.availableReferenceCurrencies?.length === 1 &&
-      values.expenseItems.length === 1 &&
-      !values.expenseItems[0].amount?.currency
+      values.expenseItems!.length === 1 &&
+      !values.expenseItems![0].amount?.currency
     ) {
       return { values: set(values, 'expenseItems.0.amount.currency', options.availableReferenceCurrencies[0]) };
     }
@@ -521,7 +532,7 @@ const referenceCurrencyFromExpense: Rule = {
       options.expense?.id &&
       options.expense.currency &&
       !values.referenceCurrency &&
-      options.availableReferenceCurrencies?.length > 1
+      (options.availableReferenceCurrencies?.length ?? 0) > 1
     ) {
       return { values: { ...values, referenceCurrency: options.expense.currency } };
     }
@@ -647,20 +658,20 @@ const itemCurrenciesFollowPayoutMethod: Rule = {
     // draft), keep that currency instead of coercing it to the payout method's.
     const isCompletingDraftWithCurrency =
       options.expense?.status === ExpenseStatus.DRAFT &&
-      options.expense.draft?.items?.some(i => i.amountV2?.currency ?? i.currency);
+      options.expense.draft?.items?.some((i: DraftExpenseItem) => i.amountV2?.currency ?? i.currency);
     if (
       payoutMethodCurrency &&
       options.allowDifferentItemCurrency &&
       !isItemCurrencyChosen &&
       !isCompletingDraftWithCurrency &&
-      values.expenseItems[0]?.amount?.currency !== payoutMethodCurrency &&
+      values.expenseItems![0]?.amount?.currency !== payoutMethodCurrency &&
       // The items are not edited when editing the payout method inline
       !context.startOptions.isInlineEdit
     ) {
       return {
         values: {
           ...values,
-          expenseItems: values.expenseItems.map(ei => ({
+          expenseItems: values.expenseItems!.map(ei => ({
             ...ei,
             amount: { ...ei.amount, currency: payoutMethodCurrency },
           })),
@@ -681,13 +692,13 @@ const titleFromSingleItem: Rule = {
   ],
   run: ({ values, options, context }) => {
     if (
-      values.expenseItems.length === 1 &&
-      !isEmpty(values.expenseItems[0].description) &&
+      values.expenseItems!.length === 1 &&
+      !isEmpty(values.expenseItems![0].description) &&
       !context.titleEdited &&
       !options.lockedFields?.includes?.(ExpenseLockableFields.DESCRIPTION) &&
       values.expenseTypeOption !== ExpenseType.GRANT
     ) {
-      return { values: { ...values, title: values.expenseItems[0].description } };
+      return { values: { ...values, title: values.expenseItems![0].description } };
     }
   },
 };
@@ -713,9 +724,10 @@ const exchangeRates: Rule = {
 
     const expenseCurrency = options.expenseCurrency;
     const exchangeRateRequests = uniqBy(
-      values.expenseItems.filter(needsExchangeRate(expenseCurrency)).map(ei => ({
-        fromCurrency: ei.amount.currency as Currency,
-        toCurrency: expenseCurrency,
+      values.expenseItems!.filter(needsExchangeRate(expenseCurrency)).map(ei => ({
+        fromCurrency: ei.amount!.currency as Currency,
+        // `needsExchangeRate` only keeps the items when there is an expense currency
+        toCurrency: expenseCurrency!,
         // A `null` incurredAt (e.g. a duplicated expense) gives an Invalid Date here. It serializes to `null`, which
         // the API reads as "now" (`undefined` already gives now). Once a date is set, `needsExchangeRate` asks for a
         // new rate if the fetched one is more than 2 days off.
@@ -725,7 +737,7 @@ const exchangeRates: Rule = {
     );
 
     let v = values;
-    values.expenseItems.forEach((ei, i) => {
+    values.expenseItems!.forEach((ei, i) => {
       if (expenseCurrency && ei.amount?.currency === expenseCurrency) {
         v = set(v, `expenseItems.${i}.amount.exchangeRate`, null);
       }

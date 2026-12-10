@@ -8,7 +8,7 @@ import { i18nSearchCount } from '../lib/i18n/search';
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/Select';
 
-const abbreviateNumber = number => {
+const abbreviateNumber = (number: number) => {
   if (number >= 1000000000) {
     return `${(number / 1000000000).toFixed(1)}B`;
   } else if (number >= 1000000) {
@@ -51,7 +51,7 @@ const Tabs = <Id extends string>({ tabs, selectedId, onChange, ...props }: TabsP
   if (viewport === VIEWPORTS.XSMALL) {
     return (
       // The select items values are the tab ids
-      <Select onValueChange={val => onChange(val as Id)} value={selectedId ?? ''}>
+      <Select onValueChange={val => onChange!(val as Id)} value={selectedId ?? ''}>
         <SelectTrigger data-cy={`view-${selectedId}`} className={selectedId && 'font-medium text-primary'}>
           <SelectValue
             className="font-bold"

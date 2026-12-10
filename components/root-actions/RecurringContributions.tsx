@@ -1,6 +1,11 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
 
+import type {
+  RecurringContributionsQuery,
+  RecurringContributionsQueryVariables,
+} from '../../lib/graphql/types/v2/graphql';
+
 import CollectivePickerAsync from '../CollectivePickerAsync';
 import DashboardHeader from '../dashboard/DashboardHeader';
 import { Box } from '../Grid';
@@ -9,12 +14,17 @@ import { manageContributionsQuery } from '../recurring-contributions/graphql/que
 import RecurringContributionsContainer from '../recurring-contributions/RecurringContributionsContainer';
 import StyledInputField from '../StyledInputField';
 
+import type { PickerAccount, PickerOption } from './types';
+
 const RecurringContributions = () => {
-  const [account, setAccount] = React.useState(null);
-  const { data, loading } = useQuery(manageContributionsQuery, {
-    skip: !account,
-    variables: { slug: account?.slug },
-  });
+  const [account, setAccount] = React.useState<PickerAccount | null | undefined>(null);
+  const { data, loading } = useQuery<RecurringContributionsQuery, RecurringContributionsQueryVariables>(
+    manageContributionsQuery,
+    {
+      skip: !account,
+      variables: { slug: account?.slug as string }, // The query is skipped until an account is selected
+    },
+  );
   return (
     <Box>
       <DashboardHeader title="Recurring Contributions" className="mb-10" />
@@ -22,7 +32,7 @@ const RecurringContributions = () => {
         {({ id }) => (
           <CollectivePickerAsync
             inputId={id}
-            onChange={({ value }) => setAccount(value)}
+            onChange={({ value }: PickerOption) => setAccount(value)}
             collective={account}
             skipGuests={false}
           />

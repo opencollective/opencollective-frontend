@@ -64,7 +64,7 @@ type EditCollectiveFormProps = {
   account: NonNullable<DashboardQuery['account']>;
   section?: string;
   host?: unknown;
-  status?: string;
+  status?: string | null;
   onSubmit: (collective: { id: number; HostCollectiveId?: number | null }) => Promise<void>;
   LoggedInUser: LoggedInUserType;
   router: NextRouter;

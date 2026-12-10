@@ -209,7 +209,7 @@ class ContributionFlowSuccess extends React.Component<
 
     if (paymentIntentClientSecret) {
       try {
-        const stripe = await getStripe(null, this.props.router.query.stripeAccount);
+        const stripe = await getStripe(undefined, this.props.router.query.stripeAccount);
         const paymentIntentResult = await stripe.retrievePaymentIntent(paymentIntentClientSecret);
         this.setState({
           paymentIntentResult,
@@ -265,14 +265,14 @@ class ContributionFlowSuccess extends React.Component<
         const tierSlug = order.tier?.slug;
 
         const path = tierSlug
-          ? `/${order.toAccount.slug}/contribute/${tierSlug}-${order.tier!.legacyId}/checkout/payment`
-          : `/${order.toAccount.slug}/donate/payment`;
+          ? `/${order.toAccount!.slug}/contribute/${tierSlug}-${order.tier!.legacyId}/checkout/payment`
+          : `/${order.toAccount!.slug}/donate/payment`;
 
         const url = new URL(path, window.location.origin);
         url.searchParams.set('error', stripeErrorMessage);
-        url.searchParams.set('interval', getIntervalFromGQLV2Frequency(order.frequency));
-        url.searchParams.set('amount', order.amount.value.toString());
-        url.searchParams.set('contributeAs', order.fromAccount.slug);
+        url.searchParams.set('interval', getIntervalFromGQLV2Frequency(order.frequency!));
+        url.searchParams.set('amount', order.amount.value!.toString());
+        url.searchParams.set('contributeAs', order.fromAccount!.slug);
 
         if (queryParams.redirect && !Array.isArray(queryParams.redirect)) {
           url.searchParams.set('redirect', queryParams.redirect);
@@ -376,8 +376,8 @@ class ContributionFlowSuccess extends React.Component<
     // Only rendered for a pending order
     const order = data.order!;
     const manualPaymentProvider = order.manualPaymentProvider;
-    const amount = order.amount.valueInCents;
-    const platformTipAmount = order.platformTipAmount.valueInCents;
+    const amount = order.amount.valueInCents!;
+    const platformTipAmount = order.platformTipAmount!.valueInCents!;
     const totalAmount = amount + platformTipAmount;
     const currency = order.amount.currency;
     // Never null, as there is a default fallback icon
@@ -400,7 +400,7 @@ class ContributionFlowSuccess extends React.Component<
                 <FormattedMessage
                   defaultMessage="Please follow the instructions below to complete your payment. These instructions have also been sent to your email. We’ll notify you once your contribution has been received, processed, and credited to {collective}."
                   id="n5a/81"
-                  values={{ collective: <strong>{order.toAccount.name}</strong> }}
+                  values={{ collective: <strong>{order.toAccount!.name}</strong> }}
                 />
               </p>
             </div>
@@ -422,7 +422,7 @@ class ContributionFlowSuccess extends React.Component<
                 </div>
                 <div>
                   <CustomPaymentMethodInstructions
-                    instructions={manualPaymentProvider.instructions}
+                    instructions={manualPaymentProvider.instructions!}
                     values={{
                       amount: { valueInCents: totalAmount, currency },
                       collectiveSlug: get(data, 'order.toAccount.slug', ''),
@@ -441,7 +441,7 @@ class ContributionFlowSuccess extends React.Component<
                 <FormattedMessage
                   id="NewContributionFlow.Pending.VisitCollective"
                   defaultMessage="Visit {collective}'s page"
-                  values={{ collective: order.toAccount.name }}
+                  values={{ collective: order.toAccount!.name }}
                 />
                 <span>&rarr;</span>
               </Button>

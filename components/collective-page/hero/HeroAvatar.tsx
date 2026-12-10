@@ -4,6 +4,7 @@ import { Mutation } from '@apollo/client/react/components';
 import { Camera } from '@styled-icons/feather/Camera';
 import { inRange } from 'lodash-es';
 import dynamic from 'next/dynamic';
+import type { IntlShape } from 'react-intl';
 import { FormattedMessage } from 'react-intl';
 import styled, { css } from 'styled-components';
 
@@ -25,6 +26,8 @@ import LoadingPlaceholder from '../../LoadingPlaceholder';
 import StyledButton from '../../StyledButton';
 import { P, Span } from '../../Text';
 import { useToast } from '../../ui/useToast';
+
+import type { HeroCollective } from './Hero';
 
 const AVATAR_SIZE = 128;
 
@@ -88,11 +91,19 @@ const Triangle = styled.div`
   text-shadow: -2px -3px 4px rgba(121, 121, 121, 0.5);
 `;
 
-const HeroAvatar = ({ collective, isAdmin, intl }) => {
+type HeroAvatarProps = {
+  collective: Pick<HeroCollective, 'id' | 'type' | 'image' | 'imageUrl'> &
+    React.ComponentProps<typeof Avatar>['collective'];
+  isAdmin?: boolean;
+  /** Injected by `injectIntl` */
+  intl: IntlShape;
+};
+
+const HeroAvatar = ({ collective, isAdmin, intl }: HeroAvatarProps) => {
   const [editing, setEditing] = React.useState(false);
   const [showModal, setshowModal] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
-  const [uploadedImage, setUploadedImage] = React.useState<UploadedImage>(null);
+  const [uploadedImage, setUploadedImage] = React.useState<UploadedImage | null>(null);
   const borderRadius = getAvatarBorderRadius(collective.type);
   const [editImage] = useMutation(editCollectiveAvatarMutation, { context: API_V1_CONTEXT });
   const { toast, dismissToasts } = useToast();

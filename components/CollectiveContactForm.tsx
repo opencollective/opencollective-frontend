@@ -1,9 +1,11 @@
 import React from 'react';
+import type { ApolloError } from '@apollo/client';
 import { useMutation } from '@apollo/client';
 import { get } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 
 import { gql } from '../lib/graphql/helpers';
+import type { SendMessageMutation, SendMessageMutationVariables } from '../lib/graphql/types/v2/graphql';
 
 import { useToast } from './ui/useToast';
 import { Box } from './Grid';
@@ -23,11 +25,23 @@ const sendMessageMutation = gql`
   }
 `;
 
-const CollectiveContactForm = ({ collective, isModal = false, onClose = undefined, onChange = undefined }) => {
+const CollectiveContactForm = ({
+  collective,
+  isModal = false,
+  onClose = undefined,
+  onChange = undefined,
+}: {
+  collective: { slug: string; name?: string | null; [key: string]: unknown };
+  isModal?: boolean;
+  onClose?: () => void;
+  onChange?: (values: { subject: string; message: string }) => void;
+}) => {
   const [subject, setSubject] = React.useState('');
   const [message, setMessage] = React.useState('');
-  const [error, setError] = React.useState(null);
-  const [submit, { data, loading }] = useMutation(sendMessageMutation);
+  const [error, setError] = React.useState<ApolloError | null>(null);
+  const [submit, { data, loading }] = useMutation<SendMessageMutation, SendMessageMutationVariables>(
+    sendMessageMutation,
+  );
   const { toast } = useToast();
 
   // Dispatch changes to onChange if set
@@ -140,7 +154,8 @@ const CollectiveContactForm = ({ collective, isModal = false, onClose = undefine
                 onClose?.();
               }
             } catch (e) {
-              setError(e);
+              // `submit` rejects with an `ApolloError`
+              setError(e as ApolloError);
             }
           }}
         >

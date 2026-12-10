@@ -151,7 +151,8 @@ function getPeriodDates(value: PeriodCompareFilterValueType): {
     dateTo = dayjs.utc(value.lte).endOf(IsoTimeUnit);
   }
 
-  dateFrom = getClosestPeriodStart(dateFrom, value.timeUnit!);
+  // Every non-ALL_TIME period sets `dateFrom`, either from its type or from `gte`
+  dateFrom = getClosestPeriodStart(dateFrom!, value.timeUnit!);
 
   let compareFrom, compareTo;
 

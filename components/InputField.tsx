@@ -44,7 +44,9 @@ type FieldGroupProps = {
   isPrivate?: boolean;
   name?: string;
   /** Rendering hint: `error` shows the error state */
-  validationState?: string;
+  validationState?: string | null;
+  onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void;
+  onFocus?: (event: React.FocusEvent<HTMLInputElement>) => void;
 } & Record<string, unknown>;
 
 function FieldGroup({ label, help, pre, post, after, button, className, isPrivate, ...props }: FieldGroupProps) {
@@ -125,7 +127,7 @@ const HelpBlock = styled(Box)`
   font-size: 0.75rem;
 `;
 
-type InputFieldValue = string | number | boolean | unknown[] | Record<string, unknown>;
+type InputFieldValue = string | number | boolean | null | unknown[] | Record<string, unknown>;
 
 type InputFieldProps = {
   name: string;
@@ -165,8 +167,8 @@ type InputFieldProps = {
 };
 
 type InputFieldState = {
-  value: InputFieldValue;
-  validationState: string;
+  value: InputFieldValue | undefined;
+  validationState: string | null;
 };
 
 /**
@@ -188,13 +190,13 @@ class InputField extends React.Component<InputFieldProps, InputFieldState> {
 
   input: React.ReactNode;
 
-  validate(value: InputFieldValue) {
+  validate(value: InputFieldValue | undefined) {
     if (!value) {
       return !this.props.required;
     }
     const type = this.props.type || 'text';
     if (this.props.validate && !type.match(/^date/)) {
-      return this.props.validate(value);
+      return this.props.validate(value as InputFieldValue);
     }
     switch (this.props.type) {
       case 'email':
@@ -371,7 +373,11 @@ class InputField extends React.Component<InputFieldProps, InputFieldState> {
         );
         break;
 
-      case 'component':
+      case 'component': {
+        // Spread order: the props of the field (including its `onChange`) override the default handler
+        const componentProps = Object.assign({ onChange: this.handleChange }, field, field.options);
+        // The `component` type always comes with a component
+        const FieldComponent = field.component!;
         this.input = (
           <div>
             {horizontal && (
@@ -380,7 +386,7 @@ class InputField extends React.Component<InputFieldProps, InputFieldState> {
                   <Label label={capitalizeLabel(field.label)} />
                 </Box>
                 <Box width={[1, 10 / 12]}>
-                  <field.component onChange={this.handleChange} {...field} {...field.options} />
+                  <FieldComponent {...componentProps} />
                 </Box>
               </Flex>
             )}
@@ -392,7 +398,7 @@ class InputField extends React.Component<InputFieldProps, InputFieldState> {
                   </Box>
                 )}
                 <Box width={1}>
-                  <field.component onChange={this.handleChange} {...field} {...field.options} />
+                  <FieldComponent {...componentProps} />
                   {field.description && <HelpBlock>{field.description}</HelpBlock>}
                 </Box>
               </Flex>
@@ -400,6 +406,7 @@ class InputField extends React.Component<InputFieldProps, InputFieldState> {
           </div>
         );
         break;
+      }
 
       case 'location':
         this.input = (
@@ -412,7 +419,7 @@ class InputField extends React.Component<InputFieldProps, InputFieldState> {
             <Box width={1}>
               <InputTypeLocation
                 value={this.state.value || field.defaultValue}
-                onChange={event => this.handleChange(event)}
+                onChange={(location: InputFieldValue) => this.handleChange(location)}
                 placeholder={field.placeholder}
                 options={field.options}
               />
@@ -464,7 +471,9 @@ class InputField extends React.Component<InputFieldProps, InputFieldState> {
         this.input = (
           <FieldGroup
             onChange={event => {
-              return this.handleChange(event.target.value.length === 0 ? null : Math.round(event.target.value * 100));
+              return this.handleChange(
+                event.target.value.length === 0 ? null : Math.round(Number(event.target.value) * 100),
+              );
             }}
             type="number"
             pre={field.pre}
@@ -502,7 +511,8 @@ class InputField extends React.Component<InputFieldProps, InputFieldState> {
             defaultOption = selectOptions.find(option => option.value === field.defaultValue);
             defaultValue = defaultOption;
           } else {
-            defaultOption = selectOptions.find(option => Object.keys(option)[0] === field.defaultValue);
+            defaultOption = selectOptions.find(option => Object.keys(option)[0] === field.defaultValue)!;
+            // The default value comes from the options
             defaultValue = {
               key: Object.keys(defaultOption)[0],
               value: Object.keys(defaultOption)[0],
@@ -545,8 +555,9 @@ class InputField extends React.Component<InputFieldProps, InputFieldState> {
                 return { key: value, value: value, label: label };
               })
             }
-            onChange={(option: { value?: InputFieldValue }) => {
-              this.handleChange(option.value);
+            onChange={(option: unknown) => {
+              // Every option has a value
+              this.handleChange((option as { value: InputFieldValue }).value);
             }}
           />
         );

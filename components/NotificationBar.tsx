@@ -53,7 +53,7 @@ const NotificationBarContainer = styled(Container)<{ $isSticky: boolean }>`
     `}
 `;
 
-const getBackgroundColor = type => {
+const getBackgroundColor = (type?: string) => {
   switch (type) {
     case 'warning':
       return themeGet('colors.yellow.100');

@@ -50,7 +50,7 @@ const PDFViewerContent = ({
   limitToPageWidth = true,
   ...props
 }: PDFViewerProps) => {
-  const [numPages, setNumPages] = useState(null);
+  const [numPages, setNumPages] = useState<number | null>(null);
   const [wrapperWidth, setWrapperWidth] = useState(0);
   const [pageWidth, setPageWidth] = useState(0);
 
@@ -97,7 +97,7 @@ const PDFViewerContent = ({
           props.onLoadSuccess?.(pdfDetails);
         }}
       >
-        {Array.from(new Array(numPages), (el, index) => (
+        {Array.from(new Array(numPages ?? 1), (el, index) => (
           <Page
             className="pdf-page"
             pageNumber={index + 1}

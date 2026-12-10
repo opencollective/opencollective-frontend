@@ -294,7 +294,7 @@ class BannerIframe extends React.Component<BannerIframeProps> {
   renderTopContributors = (collective: NonNullable<BannerTopContributorsQuery['account']>) => {
     const [orgs, individuals] = partition(
       ('contributors' in collective && collective.contributors?.nodes) || [],
-      c => c.type !== CollectiveType.USER,
+      c => c!.type !== CollectiveType.USER,
     );
     return <TopContributors organizations={orgs} individuals={individuals} currency={collective.currency} />;
   };

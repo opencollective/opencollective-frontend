@@ -31,14 +31,25 @@ const Table = styled.table<{ mt?: number | string }>`
   }
 `;
 
-export const makeBudgetTableRow = (key, values) => {
+type BudgetTableRow = React.ReactNode[] & { key?: string };
+
+export const makeBudgetTableRow = (key: string, values: BudgetTableRow) => {
   values.key = key;
   return values;
 };
 
-export const BudgetTable = ({ headers, rows, truncate = undefined, ...props }) => {
+export const BudgetTable = ({
+  headers,
+  rows,
+  truncate = undefined,
+  ...props
+}: {
+  headers: React.ReactElement[];
+  rows?: BudgetTableRow[];
+  truncate?: number;
+} & React.ComponentProps<typeof Table>) => {
   if (truncate) {
-    rows = rows.slice(0, truncate);
+    rows = rows?.slice(0, truncate);
   }
 
   return (
@@ -54,7 +65,7 @@ export const BudgetTable = ({ headers, rows, truncate = undefined, ...props }) =
         {rows?.map(row => (
           <tr key={row.key}>
             {row.map((cell, i) => (
-              <td key={cell?.key || `${row.key}-${i}`}>{cell}</td>
+              <td key={(React.isValidElement(cell) && cell.key) || `${row.key}-${i}`}>{cell}</td>
             ))}
           </tr>
         ))}

@@ -2,7 +2,7 @@ import React from 'react';
 
 import CustomStyledIcon from './CustomStyledIcon';
 
-const CreditCard = ({ size, ...props }) => {
+const CreditCard = ({ size, ...props }: React.ComponentProps<typeof CustomStyledIcon>) => {
   return (
     <CustomStyledIcon width={size || 26} height={size || 18} viewBox="0 0 26 18" fill="none" {...props}>
       <g id="Credit Card">

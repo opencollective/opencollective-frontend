@@ -27,7 +27,17 @@ const Main = styled.main<{ backgroundColor?: string }>`
  * and that the footer/topbar will not be displayed, while preserving the normal DOM structure
  * and meta.
  */
-const EmbeddedPage = ({ children, description, title, canonicalURL, collective, backgroundColor }) => {
+const EmbeddedPage = ({
+  children,
+  description,
+  title,
+  canonicalURL,
+  collective,
+  backgroundColor,
+}: Pick<React.ComponentProps<typeof Header>, 'description' | 'title' | 'canonicalURL' | 'collective'> & {
+  children?: React.ReactNode;
+  backgroundColor?: string;
+}) => {
   return (
     <Fragment>
       <GlobalStyles />

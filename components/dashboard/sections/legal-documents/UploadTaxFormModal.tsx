@@ -50,7 +50,7 @@ export const UploadTaxFormModal = ({
     uploadTaxFormMutation,
   );
   return (
-    <Dialog {...props} onOpenChange={loading ? null : props.setOpen}>
+    <Dialog {...props} onOpenChange={loading ? undefined : props.setOpen}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>

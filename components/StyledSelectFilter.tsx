@@ -1,11 +1,12 @@
 import React from 'react';
+import type { ControlProps, CSSObjectWithLabel } from 'react-select';
 
 import type { StyledSelectProps } from './StyledSelect';
 import StyledSelect from './StyledSelect';
 
-export const getSelectFilterStyles = (stylesFromProps = undefined) => ({
+export const getSelectFilterStyles = (stylesFromProps?: StyledSelectProps['styles']) => ({
   ...(stylesFromProps || null),
-  control: (baseStyles, state) => {
+  control: (baseStyles: CSSObjectWithLabel, state: ControlProps) => {
     const styles = {
       ...baseStyles,
       background: 'var(--color-gray-50)',
@@ -13,7 +14,8 @@ export const getSelectFilterStyles = (stylesFromProps = undefined) => ({
       padding: '0 8px',
       fontWeight: 500,
       borderColor: 'var(--color-gray-200)',
-      ...(stylesFromProps?.control || null),
+      // `control` overrides are react-select style objects
+      ...((stylesFromProps?.control as CSSObjectWithLabel | undefined) || null),
       '&:hover': {
         borderColor: 'var(--color-gray-300)',
       },

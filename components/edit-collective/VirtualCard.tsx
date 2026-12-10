@@ -88,14 +88,14 @@ const Action = styled.button<{ color?: string } & SpaceProps>`
   outline: none;
   text-align: inherit;
 
-  color: ${props => props.theme.colors[props.color]?.[500] || props.color || props.theme.colors.black[900]};
+  color: ${props => props.theme.colors[props.color!]?.[500] || props.color || props.theme.colors.black[900]};
 
   &:hover {
-    color: ${props => props.theme.colors[props.color]?.[300] || props.color || props.theme.colors.black[700]};
+    color: ${props => props.theme.colors[props.color!]?.[300] || props.color || props.theme.colors.black[700]};
   }
 
   &[disabled] {
-    color: ${props => props.theme.colors[props.color]?.[200] || props.color || props.theme.colors.black[600]};
+    color: ${props => props.theme.colors[props.color!]?.[200] || props.color || props.theme.colors.black[600]};
   }
 `;
 

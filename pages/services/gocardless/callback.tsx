@@ -52,7 +52,7 @@ const getWindowData = () => {
     return {};
   } else {
     try {
-      const gocardlessData = JSON.parse(getFromLocalStorage(LOCAL_STORAGE_KEYS.GOCARDLESS_DATA));
+      const gocardlessData = JSON.parse(getFromLocalStorage(LOCAL_STORAGE_KEYS.GOCARDLESS_DATA)!);
       return {
         requisitionId: gocardlessData.requisitionId,
         hostId: gocardlessData.hostId,

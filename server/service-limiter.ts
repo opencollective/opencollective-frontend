@@ -1,6 +1,8 @@
 import debug from 'debug';
+import type { NextFunction, Response } from 'express';
 
 import logger from './logger.ts';
+import type { HyperwatchRequest } from './types.ts';
 
 const nonEssentialRobots = ['Ahrefs', 'Bluechip Backlinks', 'PetalBot', 'Semrush', 'Shenma', 'SpiderFoot', 'WebMeUp'];
 
@@ -17,13 +19,13 @@ function increaseServiceLevel(newLevel: number): void {
   }
 }
 
-const onServiceLimited = (req, res) => {
+const onServiceLimited = (req: HyperwatchRequest, res: Response) => {
   logger.info(`Service limited for '${req.ip}' '${req.headers['user-agent']}'`);
   const message = `Service Limited. Try again later. Please contact support@opencollective.com if it persists.`;
   res.status(503).send(message);
 };
 
-async function serviceLimiterMiddleware(req, res, next): Promise<void> {
+async function serviceLimiterMiddleware(req: HyperwatchRequest, res: Response, next: NextFunction): Promise<void> {
   if (!req.identity && req.hyperwatch) {
     req.identity = await req.hyperwatch.getIdentity();
   }

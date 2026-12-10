@@ -6,6 +6,7 @@ import { Linkedin } from '@styled-icons/feather/Linkedin';
 import { Mail } from '@styled-icons/feather/Mail';
 import { Twitter } from '@styled-icons/feather/Twitter';
 import copy from 'copy-to-clipboard';
+import type { IntlShape, MessageValue } from 'react-intl';
 import { defineMessages } from 'react-intl';
 
 import { linkedInShareURL, mailToURL, tweetURL } from '../../lib/url-helpers';
@@ -32,16 +33,27 @@ const messages = defineMessages({
   },
 });
 
-let updateCopyBtnTimeout = null;
+// Declares the values taken by the message above
+const valueMessages = defineMessages<{ shareTitle: { collective: MessageValue } }>({
+  shareTitle: messages.shareTitle,
+});
+
+let updateCopyBtnTimeout: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * Buttons to share the tier page.
  */
-const ShareButtons = ({ pageUrl, intl, collective: { name, twitterHandle } }) => {
+type ShareButtonsProps = {
+  pageUrl: string;
+  intl: IntlShape;
+  collective: { name: string; twitterHandle?: string };
+};
+
+const ShareButtons = ({ pageUrl, intl, collective: { name, twitterHandle } }: ShareButtonsProps) => {
   const [copied, setCopied] = React.useState(false);
   const copyMsg = copied ? intl.formatMessage(messages.copied) : intl.formatMessage(messages.copy);
-  const defaultShareTitle = intl.formatMessage(messages.shareTitle, { collective: name });
-  const twitterShareMsg = intl.formatMessage(messages.shareTitle, {
+  const defaultShareTitle = intl.formatMessage(valueMessages.shareTitle, { collective: name });
+  const twitterShareMsg = intl.formatMessage(valueMessages.shareTitle, {
     collective: twitterHandle ? `@${twitterHandle}` : name,
   });
 

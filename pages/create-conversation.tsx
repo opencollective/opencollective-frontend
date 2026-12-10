@@ -13,6 +13,7 @@ import type {
   CreateConversationPageQuery,
   CreateConversationPageQueryVariables,
 } from '../lib/graphql/types/v2/graphql';
+import type LoggedInUser from '../lib/LoggedInUser';
 
 import CollectiveNavbar from '../components/collective-navbar';
 import { NAVBAR_CATEGORIES } from '../components/collective-navbar/constants';
@@ -37,7 +38,7 @@ import { withUser } from '../components/UserProvider';
  */
 type CreateConversationPageProps = {
   collectiveSlug: string;
-  LoggedInUser?: Record<string, unknown>;
+  LoggedInUser?: LoggedInUser | null;
   loadingLoggedInUser?: boolean;
   router: import('next/router').NextRouter;
   data: DataValue<CreateConversationPageQuery, CreateConversationPageQueryVariables>;
@@ -64,7 +65,7 @@ class CreateConversationPage extends React.Component<CreateConversationPageProps
 
   getSuggestedTags(collective: CreateConversationPageProps['data']['account']) {
     const tagsStats = (collective && collective.conversationsTags) || null;
-    return tagsStats && tagsStats.map(({ tag }) => tag);
+    return tagsStats && tagsStats.map(stat => stat!.tag);
   }
 
   render() {

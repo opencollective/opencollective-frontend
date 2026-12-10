@@ -68,7 +68,7 @@ class ConversationsPage extends React.Component<ConversationsPageProps> {
   /** Must only be called when dataIsReady */
   renderConversations(conversations: React.ComponentProps<typeof ConversationsList>['conversations']) {
     const { collectiveSlug } = this.props;
-    if (conversations.length > 0) {
+    if (conversations!.length > 0) {
       return <ConversationsList collectiveSlug={collectiveSlug} conversations={conversations} />;
     } else {
       return (
@@ -146,32 +146,37 @@ class ConversationsPage extends React.Component<ConversationsPageProps> {
                       {this.renderConversations(conversations)}
                     </Box>
                     <Box mb={3} flex="1 1 27%">
-                      {collective.conversationsTags.length > 0 && (
+                      {collective!.conversationsTags!.length > 0 && (
                         <React.Fragment>
                           <H4 px={2} mb={3}>
                             <FormattedMessage id="Tags" defaultMessage="Tags" />
                           </H4>
                           <Flex flexWrap="wrap" mx={2}>
-                            {collective.conversationsTags.map(({ tag }) =>
-                              tag === this.props.tag ? (
-                                <StyledTag
-                                  key={tag}
-                                  type="info"
-                                  variant="rounded-right"
-                                  mb="4px"
-                                  mr="4px"
-                                  closeButtonProps={{ onClick: this.resetTag }}
-                                >
-                                  {tag}
-                                </StyledTag>
-                              ) : (
-                                <Link key={tag} href={{ pathname: `/${collectiveSlug}/conversations`, query: { tag } }}>
-                                  <StyledTag variant="rounded-right" mb="4px" mr="4px">
+                            {collective!
+                              .conversationsTags!.map(stat => stat!.tag)
+                              .map(tag =>
+                                tag === this.props.tag ? (
+                                  <StyledTag
+                                    key={tag}
+                                    type="info"
+                                    variant="rounded-right"
+                                    mb="4px"
+                                    mr="4px"
+                                    closeButtonProps={{ onClick: this.resetTag }}
+                                  >
                                     {tag}
                                   </StyledTag>
-                                </Link>
-                              ),
-                            )}
+                                ) : (
+                                  <Link
+                                    key={tag}
+                                    href={{ pathname: `/${collectiveSlug}/conversations`, query: { tag } }}
+                                  >
+                                    <StyledTag variant="rounded-right" mb="4px" mr="4px">
+                                      {tag}
+                                    </StyledTag>
+                                  </Link>
+                                ),
+                              )}
                           </Flex>
                         </React.Fragment>
                       )}

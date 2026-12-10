@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@apollo/client';
 import { PlusCircle } from '@styled-icons/feather/PlusCircle';
 import { Form, Formik } from 'formik';
 import { get, isNil, map, pick } from 'lodash-es';
+import type { NextRouter } from 'next/router';
 import { withRouter } from 'next/router';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
@@ -169,13 +170,35 @@ const applyToHostMutation = gql`
   ${hostFieldsFragment}
 `;
 
-const INITIAL_FORM_VALUES = { message: '', areTosChecked: false, collective: null, inviteMembers: [] };
+type ApplyingAccount = {
+  id?: string | number;
+  slug?: string;
+  name?: string;
+  admins?: { nodes: Array<{ account: { id: string | number } }> };
+  memberInvitations?: Array<{ memberAccount: { id: string | number } }>;
+};
+
+type InvitedMember = { role?: string; memberAccount: { id?: string | number } };
+
+type ApplyToHostFormValues = {
+  message: string;
+  areTosChecked: boolean;
+  collective: ApplyingAccount | null | undefined;
+  inviteMembers: InvitedMember[];
+};
+
+const INITIAL_FORM_VALUES: ApplyToHostFormValues = {
+  message: '',
+  areTosChecked: false,
+  collective: null,
+  inviteMembers: [],
+};
 const STEPS: Record<'INFORMATION' | 'APPLY', { name: string; label?: React.ReactNode }> = {
   INFORMATION: { name: 'Information', label: <FormattedMessage defaultMessage="Information" id="E80WrK" /> },
   APPLY: { name: 'Apply', label: <FormattedMessage id="ApplyToHost" defaultMessage="Apply" /> },
 };
 
-const getAccountInput = collective => {
+const getAccountInput = (collective: { id?: string | number }) => {
   return typeof collective.id === 'number' ? { legacyId: collective.id } : { id: collective.id };
 };
 
@@ -247,7 +270,15 @@ const ConfirmButtons = ({ onClose, onBack, onSubmit, isSubmitting, canSubmit, is
  * A modal to apply to a given host
  * This modal triggers a query when mounted
  */
-const ApplyToHostModal = ({ hostSlug, collective, onClose, onSuccess, router, ...props }) => {
+type ApplyToHostModalProps = Omit<React.ComponentProps<typeof StyledModal>, 'onClose' | 'children'> & {
+  hostSlug: string;
+  collective?: ApplyingAccount;
+  onClose: () => void;
+  onSuccess?: (result: unknown) => unknown;
+  router: NextRouter;
+};
+
+const ApplyToHostModal = ({ hostSlug, collective, onClose, onSuccess, router, ...props }: ApplyToHostModalProps) => {
   const query = collective ? applyToHostModalQuery : applyToHostWithAccountsQuery;
   const { data, loading, error } = useQuery(query, {
     variables: { hostSlug, collectiveSlug: collective?.slug },
@@ -257,7 +288,7 @@ const ApplyToHostModal = ({ hostSlug, collective, onClose, onSuccess, router, ..
   const intl = useIntl();
   const { toast } = useToast();
   const [step, setStep] = React.useState(STEPS.INFORMATION);
-  const contentRef = React.useRef(undefined);
+  const contentRef = React.useRef<HTMLFormElement>(null);
   const canApply = Boolean(data?.host?.isOpenToApplications);
   const collectives = map(get(data, 'loggedInAccount.memberOf.nodes'), 'account');
   const selectedCollective = collective
@@ -288,7 +319,7 @@ const ApplyToHostModal = ({ hostSlug, collective, onClose, onSuccess, router, ..
           </ModalBody>
         </React.Fragment>
       ) : (
-        <Formik
+        <Formik<ApplyToHostFormValues>
           validateOnBlur={false}
           initialValues={{ ...INITIAL_FORM_VALUES, collective: selectedCollective }}
           validate={values => {
@@ -305,7 +336,7 @@ const ApplyToHostModal = ({ hostSlug, collective, onClose, onSuccess, router, ..
           }}
           onSubmit={async values => {
             if (isOSCHost) {
-              await router.push(`/opensource/apply/intro?collectiveSlug=${values.collective.slug}`);
+              await router.push(`/opensource/apply/intro?collectiveSlug=${values.collective!.slug}`);
               window.scrollTo(0, 0);
               return;
             }
@@ -314,7 +345,7 @@ const ApplyToHostModal = ({ hostSlug, collective, onClose, onSuccess, router, ..
               const result = await applyToHost({
                 variables: {
                   host: getAccountInput(host),
-                  collective: getAccountInput(values.collective),
+                  collective: getAccountInput(values.collective!),
                   message: values.message,
                   inviteMembers: values.inviteMembers.map(invite => ({
                     ...invite,
@@ -331,7 +362,7 @@ const ApplyToHostModal = ({ hostSlug, collective, onClose, onSuccess, router, ..
                   // Rich-text message descriptors do not type their values; see the `as never` idiom in `lib/errors`
                   message: intl.formatMessage(messages.SUCCESS, {
                     hostName: host.name,
-                    collectiveName: values.collective.name,
+                    collectiveName: values.collective!.name,
                     type: result.data.applyToHost.isApproved ? 'APPROVED' : 'SENT',
                   } as never),
                 });
@@ -415,7 +446,9 @@ const ApplyToHostModal = ({ hostSlug, collective, onClose, onSuccess, router, ..
                                   isDisabled={Boolean(collective)}
                                   error={field.error}
                                   onBlur={() => form.setFieldTouched(field.name, true)}
-                                  onChange={({ value }) => form.setFieldValue(field.name, value)}
+                                  onChange={({ value }: { value: ApplyingAccount }) =>
+                                    form.setFieldValue(field.name, value)
+                                  }
                                   isSearchable={collectives.length > 8}
                                   types={['COLLECTIVE']}
                                   creatable
@@ -462,8 +495,8 @@ const ApplyToHostModal = ({ hostSlug, collective, onClose, onSuccess, router, ..
                                       <FormattedMessage id="administrators" defaultMessage="Administrators" />
                                       {values.collective &&
                                         ` (${
-                                          values.collective?.admins?.nodes.length +
-                                          values.collective?.memberInvitations?.length +
+                                          (values.collective?.admins?.nodes.length as number) +
+                                          (values.collective?.memberInvitations?.length as number) +
                                           values.inviteMembers.length
                                         }/${host.policies.COLLECTIVE_MINIMUM_ADMINS.numberOfAdmins})`}
                                     </P>
@@ -521,7 +554,7 @@ const ApplyToHostModal = ({ hostSlug, collective, onClose, onSuccess, router, ..
                                       collective={null}
                                       types={['USER']}
                                       data-cy="admin-picker"
-                                      filterResults={collectives =>
+                                      filterResults={(collectives: Array<{ id?: string | number }>) =>
                                         collectives.filter(
                                           collective =>
                                             !values.inviteMembers.some(
@@ -529,7 +562,7 @@ const ApplyToHostModal = ({ hostSlug, collective, onClose, onSuccess, router, ..
                                             ),
                                         )
                                       }
-                                      onChange={option => {
+                                      onChange={(option: { value: { id?: string | number } }) => {
                                         setFieldValue('inviteMembers', [
                                           ...values.inviteMembers,
                                           { role: 'ADMIN', memberAccount: option.value },
@@ -591,7 +624,7 @@ const ApplyToHostModal = ({ hostSlug, collective, onClose, onSuccess, router, ..
                                             TOSLink: getI18nLink({
                                               href: host.termsUrl,
                                               openInNewTabNoFollow: true,
-                                              onClick: e => e.stopPropagation(), // don't check the checkbox when clicking on the link
+                                              onClick: (e: React.MouseEvent) => e.stopPropagation(), // don't check the checkbox when clicking on the link
                                             }),
                                           }}
                                         />

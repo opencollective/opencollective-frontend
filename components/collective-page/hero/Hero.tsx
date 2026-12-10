@@ -9,7 +9,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 
 import { CollectiveType } from '../../../lib/constants/collectives';
-import type { SocialLink } from '../../../lib/graphql/types/v2/graphql';
+import type { Currency, SocialLink } from '../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../lib/hooks/useLoggedInUser';
 import { twitterProfileUrl } from '../../../lib/url-helpers';
 
@@ -106,7 +106,7 @@ export type HeroCollective = {
   name: string;
   type: string;
   description?: string;
-  currency?: string;
+  currency?: Currency;
   isHost?: boolean;
   isApproved?: boolean;
   isArchived?: boolean;
@@ -129,7 +129,7 @@ export type HeroCollective = {
   imageUrl?: string;
   coreContributors?: unknown[];
   financialContributors?: unknown[];
-  tiers?: unknown[];
+  tiers?: Array<{ slug?: string | null; id?: number | string }>;
   events?: unknown[];
   projects?: unknown[];
 };
@@ -170,10 +170,10 @@ const Hero = ({ collective, host, isAdmin, onPrimaryColorChange }: HeroProps) =>
   const displayedConnectedAccount = connectedAccountIsHost ? null : firstConnectedAccount;
   // get only unique references
   const companies = [...new Set(collective.company?.trim().toLowerCase().split(' '))];
-  const tagCount = collective.tags?.length;
-  const displayedTags = collective.tags?.slice(0, 3);
-  const hiddenTags = collective.tags?.slice(3);
-  const numberOfHiddenTags = hiddenTags?.length;
+  const tagCount = collective.tags?.length ?? 0;
+  const displayedTags = collective.tags?.slice(0, 3) ?? [];
+  const hiddenTags = collective.tags?.slice(3) ?? [];
+  const numberOfHiddenTags = hiddenTags.length;
   const hasHosting = collective.hasHosting;
 
   // Cancel edit mode when user navigates out to another collective
@@ -277,7 +277,7 @@ const Hero = ({ collective, host, isAdmin, onPrimaryColorChange }: HeroProps) =>
                       ))}
                       {tagCount > 3 && (
                         <Dropdown trigger="click">
-                          {({ triggerProps, dropdownProps }) => (
+                          {({ triggerProps, dropdownProps }: { triggerProps: object; dropdownProps: object }) => (
                             <React.Fragment>
                               <StyledTag
                                 as={StyledButton}
@@ -341,7 +341,7 @@ const Hero = ({ collective, host, isAdmin, onPrimaryColorChange }: HeroProps) =>
                       )}
                     </ContactCollectiveBtn>
                   )}
-                  {hasSocialLinks && <HeroSocialLinks socialLinks={collective.socialLinks} relMe />}
+                  {hasSocialLinks && <HeroSocialLinks socialLinks={collective.socialLinks!} relMe />}
                   {!hasSocialLinks && collective.twitterHandle && (
                     <StyledLink
                       data-cy="twitterProfileUrl"
@@ -388,7 +388,7 @@ const Hero = ({ collective, host, isAdmin, onPrimaryColorChange }: HeroProps) =>
                             collective={collective.parentCollective}
                             noTitle
                           >
-                            <TruncatedTextWithTooltip value={collective.parentCollective.name} cursor="pointer" />
+                            <TruncatedTextWithTooltip value={collective.parentCollective!.name} cursor="pointer" />
                           </StyledLink>
                         ),
                       }}

@@ -96,7 +96,7 @@ const columns: (ColumnDef<CategoryRow> & { accessorKey: string })[] = [
   },
   {
     accessorKey: 'actions',
-    header: null,
+    header: '',
     meta: { className: 'w-14' },
     cell: ({ table, row }) => {
       if ((table.options.meta as AccountingCategoriesTableMeta).disabled) {
@@ -208,7 +208,7 @@ export function AccountingCategoriesTable(props: AccountingCategoriesTableProps)
       <AccountingCategoryDrawer
         hasHosting={props.hasHosting}
         open={!!selectedCategory}
-        accountingCategory={selectedCategory}
+        accountingCategory={selectedCategory || undefined}
         onClose={() => setSelectedCategoryId(null)}
         onEdit={props.onEdit}
         onDelete={props.onDelete}

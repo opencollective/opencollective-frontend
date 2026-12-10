@@ -74,9 +74,9 @@ type CreateFundFormProps = {
   error?: string;
   host?: { faqUrl?: string; name?: string; termsUrl?: string };
   loading?: boolean;
-  onSubmit?: (values: CreateFundFormValues) => void;
+  onSubmit: (values: CreateFundFormValues) => void;
   /** @ignore from injectIntl */
-  intl?: IntlShape;
+  intl: IntlShape;
   onChange?: () => void;
   github?: Record<string, unknown>;
   router: Router;
@@ -165,7 +165,7 @@ class CreateFundForm extends React.Component<CreateFundFormProps> {
               {formik => {
                 const { values, errors, touched, setFieldValue } = formik;
 
-                const handleSlugChange = e => {
+                const handleSlugChange = (e: React.ChangeEvent<HTMLInputElement>) => {
                   if (!touched.slug) {
                     setFieldValue('slug', suggestSlug(e.target.value));
                   }
@@ -198,7 +198,7 @@ class CreateFundForm extends React.Component<CreateFundFormProps> {
                     >
                       {inputProps => (
                         <Field
-                          onChange={e => {
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                             setFieldValue('slug', e.target.value);
                           }}
                           as={StyledInputGroup}

@@ -4,6 +4,8 @@ import { size } from 'lodash-es';
 import type { MessageValue } from 'react-intl';
 import { defineMessages, FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
+import type { ConversationListFragment } from '../../lib/graphql/types/v2/graphql';
+
 import Avatar from '../Avatar';
 import Container from '../Container';
 import { Box, Flex } from '../Grid';
@@ -22,11 +24,19 @@ const messages = defineMessages<{ commentsCount: { n: MessageValue } }>({
   },
 });
 
-const ConversationListItem = ({ conversation, collectiveSlug }) => {
+type ConversationItem = NonNullable<NonNullable<ConversationListFragment['nodes']>[number]>;
+
+const ConversationListItem = ({
+  conversation,
+  collectiveSlug,
+}: {
+  conversation: ConversationItem;
+  collectiveSlug: string;
+}) => {
   const { formatMessage } = useIntl();
   const { id, slug, title, summary, createdAt, fromAccount, followers, stats } = conversation;
   const hasFollowers = followers && size(followers.nodes) > 0;
-  const hasComments = stats && stats.commentsCount > 0;
+  const hasComments = stats && (stats.commentsCount ?? 0) > 0;
   return (
     <Flex>
       <Box mr={3}>
@@ -89,7 +99,13 @@ const ConversationListItem = ({ conversation, collectiveSlug }) => {
 /**
  * Displays a list of conversations
  */
-const ConversationsList = ({ collectiveSlug, conversations }) => {
+const ConversationsList = ({
+  collectiveSlug,
+  conversations,
+}: {
+  collectiveSlug: string;
+  conversations?: ConversationListFragment['nodes'];
+}) => {
   if (!conversations || conversations.length === 0) {
     return null;
   }
@@ -97,8 +113,9 @@ const ConversationsList = ({ collectiveSlug, conversations }) => {
   return (
     <StyledCard>
       {conversations.map((conversation, idx) => (
-        <Container key={conversation.id} borderTop={!idx ? undefined : '1px solid'} borderColor="black.300" p={3}>
-          <ConversationListItem collectiveSlug={collectiveSlug} conversation={conversation} />
+        // Nodes of the collection are never null
+        <Container key={conversation!.id} borderTop={!idx ? undefined : '1px solid'} borderColor="black.300" p={3}>
+          <ConversationListItem collectiveSlug={collectiveSlug} conversation={conversation!} />
         </Container>
       ))}
     </StyledCard>

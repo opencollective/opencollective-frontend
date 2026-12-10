@@ -4,11 +4,15 @@ import type { IntlShape } from 'react-intl';
 import { defineMessages, FormattedMessage } from 'react-intl';
 import type {
   ContainerProps,
+  ControlProps,
+  CSSObjectWithLabel,
   DropdownIndicatorProps,
   GroupBase,
   GroupHeadingProps,
+  MultiValueProps,
   OptionProps,
   Props as ReactSelectProps,
+  Theme as ReactSelectTheme,
   ValueContainerProps,
 } from 'react-select';
 import Select, { components as ReactSelectComponents } from 'react-select';
@@ -23,6 +27,7 @@ import Container from './Container';
 import { Flex } from './Grid';
 import SearchIcon from './SearchIcon';
 import StyledHr from './StyledHr';
+import type { StyledTagProps } from './StyledTag';
 import StyledTag from './StyledTag';
 import { P } from './Text';
 
@@ -41,11 +46,23 @@ const Messages = defineMessages({
   },
 });
 
+/** Props of the select that are read by the custom components below, but are not part of the `react-select` types */
+type CustomSelectProps = {
+  'data-cy'?: string;
+  'data-testid'?: string;
+  truncationThreshold?: number;
+  useCompactMode?: boolean;
+};
+
 const Option = ({ innerProps, ...props }: OptionProps & { 'data-cy': string }) => (
   <ReactSelectComponents.Option
     {...props}
     innerProps={
-      { ...innerProps, 'data-cy': 'select-option', title: props.data['title'] } as React.HTMLProps<HTMLDivElement>
+      {
+        ...innerProps,
+        'data-cy': 'select-option',
+        title: (props.data as { title?: string })['title'],
+      } as React.HTMLProps<HTMLDivElement>
     }
   />
 );
@@ -56,31 +73,33 @@ const SelectContainer = ({ innerProps, ...props }: ContainerProps) => (
     innerProps={
       {
         ...innerProps,
-        'data-cy': props.selectProps['data-cy'] || 'select',
-        'data-testid': props.selectProps['data-testid'] || 'select',
+        'data-cy': (props.selectProps as CustomSelectProps)['data-cy'] || 'select',
+        'data-testid': (props.selectProps as CustomSelectProps)['data-testid'] || 'select',
       } as React.HTMLProps<HTMLDivElement>
     }
   />
 );
 
-const MultiValue = ({ children, removeProps, ...props }) => {
-  let title;
+const MultiValue = ({ children, removeProps, ...props }: MultiValueProps) => {
+  // react-select types the remove handlers for a `div`, they are spread on the tag's close button
+  const closeButtonProps = removeProps as Record<string, unknown> as StyledTagProps['closeButtonProps'];
+  let title: string | undefined;
   if (typeof children === 'string') {
     title = children;
     children = truncate(children, { length: 32 });
   }
 
-  if (props.selectProps.useCompactMode) {
+  if ((props.selectProps as CustomSelectProps).useCompactMode) {
     return (
-      <StyledTag m="4px" variant="rounded" maxHeight="24px" closeButtonProps={removeProps}>
-        <Container maxWidth={16} overflow="hidden" title={props.data.label || title}>
+      <StyledTag m="4px" variant="rounded" maxHeight="24px" closeButtonProps={closeButtonProps}>
+        <Container maxWidth={16} overflow="hidden" title={(props.data as { label?: string }).label || title}>
           {children}
         </Container>
       </StyledTag>
     );
   } else {
     return (
-      <StyledTag m="4px" variant="rounded-right" maxHeight="none" closeButtonProps={removeProps} title={title}>
+      <StyledTag m="4px" variant="rounded-right" maxHeight="none" closeButtonProps={closeButtonProps} title={title}>
         {children}
       </StyledTag>
     );
@@ -89,15 +108,17 @@ const MultiValue = ({ children, removeProps, ...props }) => {
 
 const ValueContainer = ({ children, ...rest }: ValueContainerProps) => {
   const selectedCount = rest.getValue().length;
-  const truncationThreshold = rest.selectProps['truncationThreshold'] || 3;
+  const truncationThreshold = (rest.selectProps as CustomSelectProps).truncationThreshold || 3;
   const isTruncate = selectedCount > truncationThreshold;
 
-  let firstChild = [];
-  let elementNames;
+  let firstChild: React.ReactNode[] = [];
+  let elementNames: string | undefined;
 
   if (isTruncate) {
-    firstChild = [children[0][0], children[1]];
-    elementNames = children[0]
+    // `react-select` passes the selected values, followed by the input, as the children of its value container
+    const [values, input] = children as [React.ReactElement<{ data: { label: string } }>[], React.ReactNode];
+    firstChild = [values[0], input];
+    elementNames = values
       .slice(1)
       .map(child => child.props.data.label)
       .join(', ');
@@ -159,7 +180,7 @@ const GroupHeading = ({ children, ...props }: GroupHeadingProps) => (
 const customComponents = { SelectContainer, Option, MultiValue, GroupHeading, ValueContainer };
 const searchableCustomComponents = { ...customComponents, DropdownIndicator: DropdownSearchIndicator };
 
-const getComponents = (components, useSearchIcon) => {
+const getComponents = (components: StyledSelectProps['components'], useSearchIcon?: boolean) => {
   const baseComponents = useSearchIcon ? searchableCustomComponents : customComponents;
   if (!components) {
     return baseComponents;
@@ -171,33 +192,34 @@ const getComponents = (components, useSearchIcon) => {
 /**
  * Adapts react-select's colors to the dark theme.
  */
-const getDarkSelectTheme = (selectTheme, theme: DefaultTheme) => baseTheme => {
-  const base = typeof selectTheme === 'function' ? selectTheme(baseTheme) : { ...baseTheme, ...selectTheme };
-  const { black, white, primary, red } = theme.colors;
-  return {
-    ...base,
-    colors: {
-      ...base.colors,
-      neutral0: white.full,
-      neutral5: black[50],
-      neutral10: black[100],
-      neutral20: black[300],
-      neutral30: black[400],
-      neutral40: black[500],
-      neutral50: black[500],
-      neutral60: black[600],
-      neutral70: black[700],
-      neutral80: black[800],
-      neutral90: black[900],
-      primary: primary[500],
-      primary75: primary[400],
-      primary50: primary[200],
-      primary25: primary[100],
-      danger: red[500],
-      dangerLight: red[100],
-    },
+const getDarkSelectTheme =
+  (selectTheme: StyledSelectProps['theme'], theme: DefaultTheme) => (baseTheme: ReactSelectTheme) => {
+    const base = typeof selectTheme === 'function' ? selectTheme(baseTheme) : { ...baseTheme, ...selectTheme };
+    const { black, white, primary, red } = theme.colors;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        neutral0: white.full,
+        neutral5: black[50],
+        neutral10: black[100],
+        neutral20: black[300],
+        neutral30: black[400],
+        neutral40: black[500],
+        neutral50: black[500],
+        neutral60: black[600],
+        neutral70: black[700],
+        neutral80: black[800],
+        neutral90: black[900],
+        primary: primary[500],
+        primary75: primary[400],
+        primary50: primary[200],
+        primary25: primary[100],
+        danger: red[500],
+        dangerLight: red[100],
+      },
+    };
   };
-};
 
 /**
  * Binds our custom theme and wordings to a regular `react-select`'s `Select`.
@@ -249,14 +271,14 @@ export const makeStyledSelect = (SelectComponent, { alwaysSearchable = false } =
         onBlur?.(event);
       },
       styles: {
-        valueContainer: baseStyles => {
+        valueContainer: (baseStyles: CSSObjectWithLabel) => {
           if (styles?.valueContainer) {
             return { ...baseStyles, ...styles.valueContainer };
           } else {
             return baseStyles;
           }
         },
-        control: (baseStyles, state) => {
+        control: (baseStyles: CSSObjectWithLabel, state: ControlProps) => {
           const customStyles: Record<string, unknown> = { borderColor: theme.colors.black[300] };
 
           if (error) {
@@ -287,14 +309,15 @@ export const makeStyledSelect = (SelectComponent, { alwaysSearchable = false } =
             return { ...baseStyles, ...customStyles, ...styles?.control };
           }
         },
-        option: (baseStyles, state) => {
+        option: (baseStyles: CSSObjectWithLabel, state: OptionProps) => {
+          const optionData = state.data as { __background__?: string };
           const customStyles: Record<string, unknown> = { cursor: state.isDisabled ? 'default' : 'pointer' };
 
-          if (state.data.__background__) {
+          if (optionData.__background__) {
             // Ability to force background by setting a special option prop
             // `white` is mapped to the theme surface so that it adapts to dark mode
             customStyles.background =
-              state.data.__background__ === 'white' ? theme.colors.white.full : state.data.__background__;
+              optionData.__background__ === 'white' ? theme.colors.white.full : optionData.__background__;
             // Interactive content (e.g. create buttons) uses isDisabled to prevent selection
             // but should not inherit react-select's greyed-out disabled styling
             if (state.isDisabled) {
@@ -316,11 +339,11 @@ export const makeStyledSelect = (SelectComponent, { alwaysSearchable = false } =
 
           return { ...baseStyles, ...customStyles, ...styles?.option };
         },
-        singleValue: baseStyles => ({
+        singleValue: (baseStyles: CSSObjectWithLabel) => ({
           ...baseStyles,
           width: '100%',
         }),
-        menu: baseStyles => {
+        menu: (baseStyles: CSSObjectWithLabel) => {
           return hideMenu
             ? STYLES_DISPLAY_NONE
             : {
@@ -330,7 +353,7 @@ export const makeStyledSelect = (SelectComponent, { alwaysSearchable = false } =
                 zIndex: 10,
               };
         },
-        menuList: baseStyles => ({
+        menuList: (baseStyles: CSSObjectWithLabel) => ({
           ...baseStyles,
           ...styles?.menuList,
           paddingTop: 0,
@@ -339,11 +362,11 @@ export const makeStyledSelect = (SelectComponent, { alwaysSearchable = false } =
         indicatorSeparator: () => ({
           display: 'none',
         }),
-        clearIndicator: baseStyles => ({
+        clearIndicator: (baseStyles: CSSObjectWithLabel) => ({
           ...baseStyles,
           cursor: 'pointer',
         }),
-        dropdownIndicator: baseStyles => {
+        dropdownIndicator: (baseStyles: CSSObjectWithLabel) => {
           if (hideDropdownIndicator) {
             return STYLES_DISPLAY_NONE;
           } else if (styles?.dropdownIndicator) {
@@ -352,12 +375,12 @@ export const makeStyledSelect = (SelectComponent, { alwaysSearchable = false } =
             return baseStyles;
           }
         },
-        menuPortal: baseStyles => ({
+        menuPortal: (baseStyles: CSSObjectWithLabel) => ({
           ...baseStyles,
           zIndex: 99999,
           pointerEvents: 'auto',
         }),
-        input: baseStyles => {
+        input: (baseStyles: CSSObjectWithLabel) => {
           if (styles?.input) {
             return { ...baseStyles, ...styles.input };
           } else {
@@ -405,4 +428,4 @@ const StyledSelect: StyledSelectCustomComponent = makeStyledSelect(Select);
 /**
  * @deprecated Use `ui/Select` instead
  */
-export default injectIntl(StyledSelect, { forwardRef: true }) as undefined as StyledSelectCustomComponent;
+export default injectIntl(StyledSelect, { forwardRef: true }) as StyledSelectCustomComponent;

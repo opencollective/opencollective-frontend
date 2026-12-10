@@ -50,13 +50,13 @@ export default function Pagination(props: PaginationProps) {
   const currentPage = Math.ceil(props.offset / props.limit) + 1;
 
   const pageUrl = React.useMemo(() => {
-    if (useCallback) {
+    if ('onPageChange' in props) {
       return null;
     }
 
     const baseUrl = 'route' in props ? props.route : router.asPath.split('?')[0];
     return (page: number) => {
-      const query = new URLSearchParams(qs.encode(omit(router.query, props.ignoredQueryParams)));
+      const query = new URLSearchParams(qs.encode(omit(router.query, props.ignoredQueryParams ?? [])));
       query.set('offset', `${props.limit * (page - 1)}`);
       query.set('limit', `${props.limit}`);
       return `${baseUrl}?${query.toString()}`;
@@ -69,10 +69,11 @@ export default function Pagination(props: PaginationProps) {
         return;
       }
 
-      if (!useCallback) {
-        router.push(pageUrl(page));
-      } else {
+      if ('onPageChange' in props) {
         props.onPageChange(page);
+      } else {
+        // `pageUrl` is only null when the callback variant is used
+        router.push(pageUrl!(page));
       }
     },
     [router, useCallback, pageUrl, totalPages],
@@ -86,7 +87,8 @@ export default function Pagination(props: PaginationProps) {
     }
 
     return function PageComponent(props: PageComponentProps) {
-      return <Link href={pageUrl(props.page)}>{props.children}</Link>;
+      // `pageUrl` is only null when the callback variant is used
+      return <Link href={pageUrl!(props.page)}>{props.children}</Link>;
     };
   }, [useCallback, onPageChange]);
 
@@ -118,8 +120,8 @@ type CommonVariantProps = {
   currentPage: number;
   totalPages: number;
   isDisabled: boolean;
-  onPageChange?: (page: number) => void;
-  pageUrl?: (page: number) => string;
+  onPageChange: (page: number) => void;
+  pageUrl?: ((page: number) => string) | null;
   useCallback: boolean;
   PageComponent: React.FC<PageComponentProps>;
 };
@@ -129,17 +131,18 @@ type InputPaginationProps = object;
 
 function InputPagination(props: InputPaginationProps & CommonVariantProps) {
   const changePage = React.useCallback(
-    ({ target, key = undefined }) => {
-      if (key && key !== 'Enter') {
+    (event: React.FocusEvent<HTMLInputElement> | React.KeyboardEvent<HTMLInputElement>) => {
+      if ('key' in event && event.key && event.key !== 'Enter') {
         return;
       }
 
-      const { value } = target;
+      const { value } = event.target as HTMLInputElement;
       if (!value || !parseInt(value) || parseInt(value) === props.currentPage) {
         return;
       }
 
-      props.onPageChange(value);
+      // The input value (a string) is forwarded as is
+      props.onPageChange(value as never);
     },
     [props.currentPage, props.onPageChange],
   );

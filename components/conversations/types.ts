@@ -1,54 +1,44 @@
-import type { AccountType, CommentFieldsFragment, CommentType } from '../../lib/graphql/types/v2/graphql';
+import type { AccountType, Activity, CommentFieldsFragment, CommentType } from '../../lib/graphql/types/v2/graphql';
 
 type CommentItem = CommentFieldsFragment;
 
-type ThreadItem =
-  | CommentItem
-  | {
-      __typename?: 'Activity';
-      id: string;
-    };
+type ThreadItem = CommentItem | (Partial<Activity> & { __typename?: 'Activity'; id: string });
 
-// Used in jsdoc comment of javascript Thread component
-// ts-unused-exports:disable-next-line
 export type ThreadProps = {
+  variant?: undefined;
   items: ThreadItem[];
   onCommentDeleted?: (comment: CommentItem) => void;
-  collective?: { slug: string; type: AccountType };
+  collective?: { slug: string; type: AccountType } | null;
   hasMore: boolean;
   loading?: boolean;
   fetchMore?: () => void;
   getClickedComment?: (comment: CommentItem) => void;
 };
 
-export type SmallThreadProps = ThreadProps & {
+export type SmallThreadProps = Omit<ThreadProps, 'variant'> & {
   variant: 'small';
-  CommentEntity?: { HostApplicationId: string } | { ExpenseId: string };
+  CommentEntity?: { HostApplicationId?: string | null } | { ExpenseId?: string | null };
   onCommentCreated: (comment: CommentItem) => Promise<void> | void;
   canUsePrivateNote?: boolean;
   defaultType?: CommentType;
   canComment?: boolean;
 };
 
-// Used in jsdoc comment of javascript Thread component
-// ts-unused-exports:disable-next-line
 export type ThreadPropsWithVariant = ThreadProps | SmallThreadProps;
 
 export type CommentProps = {
   comment: CommentItem;
-  reactions: object;
-  canEdit?: boolean;
-  canDelete?: boolean;
-  canReply?: boolean;
+  reactions?: Record<string, number> | null;
+  canEdit?: boolean | null;
+  canDelete?: boolean | null;
+  canReply?: boolean | null;
   isConversationRoot?: boolean;
   withoutActions?: boolean;
   maxCommentHeight?: number;
-  onDelete: (comment: CommentItem) => Promise<void> | void;
-  onReplyClick: (comment: CommentItem) => void;
+  onDelete?: (comment: CommentItem) => unknown;
+  onReplyClick?: (comment: CommentItem) => void;
 };
 
-// Used in jsdoc comment of javascript Thread component
-// ts-unused-exports:disable-next-line
 export type CommentPropsWithVariant = CommentProps & {
   variant?: 'small';
 };

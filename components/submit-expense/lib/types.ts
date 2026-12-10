@@ -23,25 +23,32 @@ export enum InviteeAccountType {
   ORGANIZATION = 'ORGANIZATION',
 }
 
+type ExpenseItemExchangeRate = {
+  value?: number;
+  source?: string;
+  fromCurrency?: string;
+  toCurrency?: string;
+  date?: string;
+};
+
+type FormQueryLoggedInAccount = NonNullable<ExpenseFormSchemaQuery['loggedInAccount']>;
+type FormQueryExpense = NonNullable<ExpenseFormSchemaQuery['expense']>;
+type FormQueryPayoutMethod = NonNullable<NonNullable<FormQueryLoggedInAccount['payoutMethods']>[number]>;
+type FormPayoutMethod = MakeOptional<FormQueryPayoutMethod, 'createdAt' | 'updatedAt'>;
+
 export type ExpenseItem = {
   id?: string;
   key?: string; // used to enable FlipMove animations (will either be a generated uuid on "Add item", or using the expense item id)
   description?: string;
-  incurredAt?: string;
+  incurredAt?: string | null;
   amount?: {
     value?: number;
-    valueInCents?: number;
-    currency?: string;
-    exchangeRate?: {
-      value?: number;
-      source?: string;
-      fromCurrency?: string;
-      toCurrency?: string;
-      date?: string;
-    };
-    referenceExchangeRate?: ExpenseItem['amount']['exchangeRate'] | { source: 'OPENCOLLECTIVE' };
+    valueInCents?: number | null;
+    currency?: string | null;
+    exchangeRate?: ExpenseItemExchangeRate | null;
+    referenceExchangeRate?: ExpenseItemExchangeRate | { source: 'OPENCOLLECTIVE' };
   };
-  attachment?: Attachment;
+  attachment?: Attachment | null;
 };
 
 export enum RecurrenceFrequencyOption {
@@ -60,11 +67,11 @@ export enum YesNoOption {
 export type Attachment =
   | string
   | {
-      id?: string;
-      name?: string;
-      size?: number;
-      type?: string;
-      url?: string;
+      id?: string | null;
+      name?: string | null;
+      size?: number | null;
+      type?: string | null;
+      url?: string | null;
     };
 
 export type ExpenseFormValues = {
@@ -90,7 +97,7 @@ export type ExpenseFormValues = {
     };
   };
 
-  inviteNote?: string;
+  inviteNote?: string | null;
 
   recurrenceFrequency?: RecurrenceFrequencyOption;
   recurrenceEndAt?: string;
@@ -103,22 +110,22 @@ export type ExpenseFormValues = {
     data?: { currency?: string; accountHolderName?: string } & Record<string, unknown>;
   };
 
-  payeeSlug?: string;
+  payeeSlug?: string | null;
   payeeLocation?: LocationInput;
-  expenseTypeOption?: ExpenseType;
-  payoutMethodId?: string;
+  expenseTypeOption?: ExpenseType | null;
+  payoutMethodId?: string | null;
   title?: string;
-  accountingCategoryId?: string;
+  accountingCategoryId?: string | null;
   tags?: string[];
-  privateMessage?: string;
+  privateMessage?: string | null;
   expenseItems?: ExpenseItem[];
   additionalAttachments?: Attachment[];
-  referenceCurrency?: Currency; // The "payment source" currency to use for conversions
+  referenceCurrency?: Currency | null; // The "payment source" currency to use for conversions
   hasTax?: boolean;
   tax?: {
     rate: number;
-    idNumber: string;
-  };
+    idNumber?: string | null;
+  } | null;
   acknowledgedCollectiveInvoiceExpensePolicy?: boolean;
   acknowledgedCollectiveReceiptExpensePolicy?: boolean;
   acknowledgedCollectiveTitleExpensePolicy?: boolean;
@@ -129,7 +136,7 @@ export type ExpenseFormValues = {
   acknowledgedHostGrantExpensePolicy?: boolean;
   hasInvoiceOption?: YesNoOption;
   invoiceFile?: Attachment;
-  invoiceNumber?: string;
+  invoiceNumber?: string | null;
   invoiceInfo?: string;
 };
 
@@ -137,12 +144,9 @@ export type ExpenseFormOptions = {
   schema: z.ZodType<RecursivePartial<ExpenseFormValues>>;
   supportedExpenseTypes?: ExpenseType[];
   allowInvite?: boolean;
-  payoutProfiles?: ExpenseFormSchemaQuery['loggedInAccount'][];
-  payoutMethods?: Array<
-    MakeOptional<ExpenseFormSchemaQuery['loggedInAccount']['payoutMethods'][number], 'createdAt' | 'updatedAt'>
-  >;
-  payoutMethod?:
-    ExpenseFormSchemaQuery['loggedInAccount']['payoutMethods'][number] | ExpenseFormValues['newPayoutMethod'];
+  payoutProfiles?: FormQueryLoggedInAccount[];
+  payoutMethods?: FormPayoutMethod[];
+  payoutMethod?: FormPayoutMethod | ExpenseFormValues['newPayoutMethod'];
   supportedPayoutMethods?: PayoutMethodType[];
   newPayoutMethodTypes?: PayoutMethodType[];
   expenseTags?: ExpenseFormSchemaHostFieldsFragment['expensesTags'];
@@ -154,7 +158,7 @@ export type ExpenseFormOptions = {
   host?: ExpenseFormSchemaHostFieldsFragment;
   vendorsForAccount?: ExpenseVendorFieldsFragment[];
   showVendorsOption?: boolean;
-  account?: ExpenseFormSchemaQuery['account'] | ExpenseFormSchemaQuery['expense']['account'];
+  account?: ExpenseFormSchemaQuery['account'] | FormQueryExpense['account'];
   payee?: ExpenseFormSchemaQuery['payee'];
   isAdminOfPayee?: boolean;
   isAdminOfPayeeHost?: boolean;
@@ -162,7 +166,7 @@ export type ExpenseFormOptions = {
   submitter?: ExpenseFormSchemaQuery['submitter'];
   loggedInAccount?: ExpenseFormSchemaQuery['loggedInAccount'];
   expense?: ExpenseFormSchemaQuery['expense'];
-  totalInvoicedInExpenseCurrency?: number;
+  totalInvoicedInExpenseCurrency?: number | null;
   invitee?: ExpenseFormValues['inviteeNewIndividual'] | ExpenseFormValues['inviteeNewOrganization'];
   expenseCurrency?: Currency;
   availableReferenceCurrencies?: Currency[]; // Available currencies that can be selected as reference
@@ -171,7 +175,7 @@ export type ExpenseFormOptions = {
   hasExpenseItemDate?: boolean;
   canSetupRecurrence?: boolean;
   canChangeAccount?: boolean;
-  lockedFields?: ExpenseLockableFields[];
+  lockedFields?: Array<ExpenseLockableFields | null>;
   hasInvalidAccount?: boolean;
   isPaypalConnectEnabled?: boolean;
 };
