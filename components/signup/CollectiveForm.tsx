@@ -65,7 +65,7 @@ type CreateCollectiveValuesSchema = z.infer<typeof createCollectiveSchema>;
 
 export function CollectiveForm({ nextStep, setCreatedAccount }: SignupStepProps) {
   const intl = useIntl();
-  const formikRef = useRef<FormikProps<CreateCollectiveValuesSchema>>(undefined);
+  const formikRef = useRef<FormikProps<CreateCollectiveValuesSchema> | null>(null);
   const { refetchLoggedInUser } = useLoggedInUser();
   const [createCollective] = useMutation<CollectiveSignupMutation>(collectiveSignupMutation);
   const [isLoadingGoogleMaps, setIsLoadingGoogleMaps] = useState(true);
@@ -84,7 +84,7 @@ export function CollectiveForm({ nextStep, setCreatedAccount }: SignupStepProps)
           collective,
         },
       });
-      setCreatedAccount(result.data.createCollective);
+      setCreatedAccount!(result.data!.createCollective);
       toast({
         variant: 'success',
         message: intl.formatMessage({
@@ -99,7 +99,7 @@ export function CollectiveForm({ nextStep, setCreatedAccount }: SignupStepProps)
       setLoading(false);
       const gqlError = getErrorFromGraphqlException(error);
       if (gqlError?.payload?.code?.includes('SLUG')) {
-        formikRef.current?.setFieldError('collective.slug', formatErrorMessage(intl, gqlError));
+        formikRef.current?.setFieldError('collective.slug', formatErrorMessage(intl, gqlError) as string | undefined);
       }
       toast({
         variant: 'error',
@@ -109,7 +109,7 @@ export function CollectiveForm({ nextStep, setCreatedAccount }: SignupStepProps)
   };
 
   const handleTagUpdate = useCallback(
-    tags => {
+    (tags: Array<{ value: string }>) => {
       if (formikRef.current) {
         formikRef.current.setFieldValue(
           'collective.tags',
@@ -128,7 +128,8 @@ export function CollectiveForm({ nextStep, setCreatedAccount }: SignupStepProps)
     <FormikZod<CreateCollectiveValuesSchema>
       schema={createCollectiveSchema}
       onSubmit={onSubmit}
-      initialValues={{}}
+      // The form starts empty: the schema requires the values once filled
+      initialValues={{} as CreateCollectiveValuesSchema}
       innerRef={formikRef}
     >
       {({ touched, setFieldValue, isValid }) => (

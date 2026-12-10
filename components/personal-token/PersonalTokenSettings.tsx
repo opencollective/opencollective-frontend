@@ -10,6 +10,12 @@ import { styled } from 'styled-components';
 import { stripTime } from '../../lib/date-utils';
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  PersonalTokenQuery,
+  PersonalTokenQueryVariables,
+  UpdatePersonalTokenMutation,
+  UpdatePersonalTokenMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import useClipboard from '../../lib/hooks/useClipboard';
 
 import { Flex } from '../Grid';
@@ -70,7 +76,7 @@ const CodeContainer = styled(Span)`
   margin-right: 8px;
 `;
 
-const ObfuscatedClientSecret = ({ secret }) => {
+const ObfuscatedClientSecret = ({ secret }: { secret: string | null | undefined }) => {
   const [show, setShow] = React.useState(false);
   const { isCopied, copy } = useClipboard();
   return (
@@ -97,13 +103,19 @@ const ObfuscatedClientSecret = ({ secret }) => {
 
 const LABEL_STYLES = { fontWeight: 700, fontSize: '16px', lineHeight: '24px' };
 
-const PersonalTokenSettings = ({ backPath, id }) => {
+const PersonalTokenSettings = ({ backPath, id }: { backPath: string; id: string }) => {
   const intl = useIntl();
   const router = useRouter();
   const { toast } = useToast();
   const [showDeleteModal, setShowDeleteModal] = React.useState(false);
-  const { data, loading, error } = useQuery(personalTokenQuery, { variables: { id } });
-  const [updateToken] = useMutation(updatePersonalTokenMutation);
+  const { data, loading, error } = useQuery<PersonalTokenQuery, PersonalTokenQueryVariables>(personalTokenQuery, {
+    variables: { id },
+  });
+  // Only read in the branch rendered once the query succeeded
+  const currentToken = data?.personalToken as NonNullable<PersonalTokenQuery['personalToken']>;
+  const [updateToken] = useMutation<UpdatePersonalTokenMutation, UpdatePersonalTokenMutationVariables>(
+    updatePersonalTokenMutation,
+  );
 
   return (
     <div data-cy="personal-token-settings">
@@ -120,7 +132,7 @@ const PersonalTokenSettings = ({ backPath, id }) => {
         <div>
           <Flex width="100%" alignItems="center">
             <H3 fontSize="18px" fontWeight="700">
-              {data.personalToken.name}
+              {currentToken.name}
             </H3>
             <StyledHr ml={2} flex="1" borderColor="black.400" />
           </Flex>
@@ -130,7 +142,7 @@ const PersonalTokenSettings = ({ backPath, id }) => {
             </H4>
             <Flex flexWrap="wrap" justifyContent="space-between">
               <Flex flexDirection="column" width="100%" data-cy="personalToken-token">
-                <ObfuscatedClientSecret secret={data.personalToken.token} />
+                <ObfuscatedClientSecret secret={currentToken.token} />
               </Flex>
             </Flex>
           </StyledCard>
@@ -151,10 +163,10 @@ const PersonalTokenSettings = ({ backPath, id }) => {
           </P>
           <Formik
             initialValues={{
-              ...data.personalToken,
-              name: data.personalToken.name || '',
-              expiresAt: data.personalToken.expiresAt ? stripTime(data.personalToken.expiresAt) : '',
-              scope: (data.personalToken.scope || []).map(scope => ({ value: scope, label: scope })),
+              ...currentToken,
+              name: currentToken.name || '',
+              expiresAt: currentToken.expiresAt ? stripTime(currentToken.expiresAt) : '',
+              scope: (currentToken.scope || []).map(scope => ({ value: scope, label: scope })),
             }}
             validate={values => validatePersonalTokenValues(intl, values)}
             onSubmit={async (values, { resetForm }) => {
@@ -171,14 +183,16 @@ const PersonalTokenSettings = ({ backPath, id }) => {
                   variant: 'success',
                   message: intl.formatMessage(
                     { defaultMessage: 'Personal token "{name}" updated', id: 'aS9iWV' },
-                    { name: result.data.updatePersonalToken.name },
+                    { name: result.data!.updatePersonalToken.name },
                   ),
                 });
                 resetForm({
                   values: {
-                    ...result.data.updatePersonalToken,
-                    expiresAt: stripTime(result.data.updatePersonalToken.expiresAt),
-                    scope: (data.personalToken.scope || []).map(scope => ({ value: scope, label: scope })),
+                    ...result.data!.updatePersonalToken,
+                    // Validated to have at least 3 characters
+                    name: result.data!.updatePersonalToken.name as string,
+                    expiresAt: stripTime(result.data!.updatePersonalToken.expiresAt),
+                    scope: (currentToken.scope || []).map(scope => ({ value: scope, label: scope })),
                   },
                 });
               } catch (e) {
@@ -282,7 +296,7 @@ const PersonalTokenSettings = ({ backPath, id }) => {
                   })}
                 >
                   {({ field }) => {
-                    return <StyledInput {...field} type="date" min={stripTime(new Date())} />;
+                    return <StyledInput {...field} type="date" min={stripTime(new Date())!} />;
                   }}
                 </StyledInputFormikField>
                 <Flex gap="16px" justifyContent="space-between" mt={4}>
@@ -312,7 +326,7 @@ const PersonalTokenSettings = ({ backPath, id }) => {
           </Formik>
           {showDeleteModal && (
             <DeletePersonalTokenModal
-              personalToken={data.personalToken}
+              personalToken={currentToken}
               onClose={() => setShowDeleteModal(false)}
               onDelete={() => router.push(backPath)}
             />

@@ -9,7 +9,19 @@ import { Span } from './Text';
 /**
  * Displays a location object
  */
-const LocationAddress = ({ location, isLoading = false, showMessageIfEmpty = false, singleLine = false }) => {
+type LocationAddressProps = {
+  location?: { address?: string | null; country?: string | null } | null;
+  isLoading?: boolean;
+  showMessageIfEmpty?: boolean;
+  singleLine?: boolean;
+};
+
+const LocationAddress = ({
+  location,
+  isLoading = false,
+  showMessageIfEmpty = false,
+  singleLine = false,
+}: LocationAddressProps) => {
   const intl = useIntl();
   if (isLoading) {
     return (

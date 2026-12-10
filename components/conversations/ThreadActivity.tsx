@@ -2,6 +2,8 @@ import React from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import styled, { useTheme } from 'styled-components';
 
+import type { Activity } from '../../lib/graphql/types/v2/graphql';
+
 import Avatar from '../Avatar';
 import DateTime from '../DateTime';
 import { Box as Container, Flex } from '../Grid';
@@ -24,16 +26,19 @@ const ActivityMessage = styled.span`
   color: ${props => props.color};
 `;
 
-const ThreadActivity = ({ activity }) => {
+type ThreadActivityData = Omit<Partial<Activity>, 'account'> & {
+  account?: { slug?: string; host?: { slug?: string | null } | null } | null;
+};
+
+const ThreadActivity = ({ activity }: { activity: ThreadActivityData }) => {
   const intl = useIntl();
   const theme = useTheme();
   const activityColors = getActivityColors(activity.type, theme);
   const message = getActivityMessage(activity);
+  const activityInfo = activity.type ? ACTIVITIES_INFO[activity.type] : undefined;
   const details =
-    ACTIVITIES_INFO[activity.type]?.renderDetails?.(activity.data) ||
-    activity.data?.message ||
-    activity.data?.error?.message;
-  const DataRenderer = ACTIVITIES_INFO[activity.type]?.DataRenderer;
+    activityInfo?.renderDetails?.(activity.data) || activity.data?.message || activity.data?.error?.message;
+  const DataRenderer = activityInfo?.DataRenderer;
 
   return (
     <div>
@@ -59,7 +64,7 @@ const ThreadActivity = ({ activity }) => {
                         hoverCardContentProps: { side: 'top' },
                         includeAdminMembership: {
                           accountSlug: activity.account?.slug,
-                          hostSlug: activity.account?.host?.slug,
+                          hostSlug: activity.account?.host?.slug ?? undefined,
                         },
                       }}
                     />

@@ -17,7 +17,7 @@ import StyledLink from '../StyledLink';
 import StyledTag from '../StyledTag';
 import { P } from '../Text';
 
-const MaskSVG = props => (
+const MaskSVG = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
     width="216"
@@ -115,10 +115,10 @@ const StyledBackgroundMask = styled(MaskSVG)`
   position: absolute;
 `;
 
-const getBackground = collective => {
+const getBackground = (collective: StyledCollectiveCardProps['collective']) => {
   const parent = collective.parentCollective || collective.parent;
   const backgroundImage = collective.backgroundImageUrl || parent?.backgroundImageUrl;
-  const primaryColor = get(collective.settings, 'collectivePage.primaryColor', '#1776E1');
+  const primaryColor = get(collective.settings, 'collectivePage.primaryColor', '#1776E1') as string; // The setting is a color
   return backgroundImage ? `url(${backgroundImage}) 0 0 / cover no-repeat, ${primaryColor}` : primaryColor;
 };
 

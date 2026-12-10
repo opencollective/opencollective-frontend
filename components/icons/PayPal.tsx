@@ -2,7 +2,12 @@ import React from 'react';
 
 import CustomStyledIcon from './CustomStyledIcon';
 
-const PayPal = ({ width = undefined, height = undefined, size = undefined, ...props }) => {
+const PayPal = ({
+  width = undefined,
+  height = undefined,
+  size = undefined,
+  ...props
+}: React.ComponentProps<typeof CustomStyledIcon>) => {
   return (
     <CustomStyledIcon
       width={size || width || 21}

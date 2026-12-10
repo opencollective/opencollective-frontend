@@ -4,6 +4,7 @@ import { SearchIcon } from 'lucide-react';
 import { useIntl } from 'react-intl';
 import { z } from 'zod';
 
+import type { SearchResultsPageQuery, SearchResultsPageQueryVariables } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import type { useQueryFilterReturnType } from '../../lib/hooks/useQueryFilter';
 import useQueryFilter from '../../lib/hooks/useQueryFilter';
@@ -35,6 +36,14 @@ import { getSearchVariables, NarrowSearchMessage, SEARCH_LIMITS } from './limits
 import { searchResultsPageQuery } from './queries';
 import type { SearchEntityNodeMap } from './types';
 
+const searchResultsSchema = z.object({
+  workspace: z.string().optional(),
+  limit: z.coerce.number().default(10),
+  offset: z.coerce.number().default(0),
+  searchTerm: z.string().optional(),
+  entity: z.nativeEnum(SearchEntity).default(SearchEntity.ALL),
+});
+
 export const SearchResults = () => {
   const intl = useIntl();
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -45,14 +54,8 @@ export const SearchResults = () => {
       ? { slug: account.slug, type: 'account' }
       : undefined;
 
-  const queryFilter = useQueryFilter({
-    schema: z.object({
-      workspace: z.string().optional(),
-      limit: z.coerce.number().default(10),
-      offset: z.coerce.number().default(0),
-      searchTerm: z.string().optional(),
-      entity: z.nativeEnum(SearchEntity).default(SearchEntity.ALL),
-    }),
+  const queryFilter = useQueryFilter<typeof searchResultsSchema, SearchResultsPageQueryVariables>({
+    schema: searchResultsSchema,
     filters: {},
     toVariables: {
       workspace: val => {
@@ -64,6 +67,7 @@ export const SearchResults = () => {
             return { host: { slug: context.slug } };
           }
         }
+        return {};
       },
       // The maximum page size is applied by `getSearchVariables`
       limit: (limit, key, meta, values) => {
@@ -77,7 +81,7 @@ export const SearchResults = () => {
           commentsLimit: 0,
           hostApplicationsLimit: 0,
         };
-        switch (values.entity) {
+        switch (values!.entity) {
           case SearchEntity.ALL:
             return {
               defaultLimit: 5,
@@ -118,6 +122,7 @@ export const SearchResults = () => {
               hostApplicationsLimit: limit,
             };
         }
+        return {};
       },
       entity: val => {
         switch (val) {
@@ -150,26 +155,30 @@ export const SearchResults = () => {
     setInput(queryFilter.values.searchTerm || '');
   }, [queryFilter.values.searchTerm]);
 
-  const { data, loading, error } = useQuery(searchResultsPageQuery, {
-    variables: {
-      ...getSearchVariables({
-        ...queryFilter.variables,
-        includeAccounts: true,
-        includeTransactions: true,
-        includeExpenses: true,
-        includeOrders: true,
-        includeUpdates: true,
-        includeComments: true,
-        includeHostApplications: false, // Host applications are not displayed on this page
-      }),
-      imageHeight: 72,
+  const { data, loading, error } = useQuery<SearchResultsPageQuery, SearchResultsPageQueryVariables>(
+    searchResultsPageQuery,
+    {
+      // The variables from the filters complete the required ones (defaultLimit and, when not skipped, searchTerm)
+      variables: {
+        ...getSearchVariables({
+          ...queryFilter.variables,
+          includeAccounts: true,
+          includeTransactions: true,
+          includeExpenses: true,
+          includeOrders: true,
+          includeUpdates: true,
+          includeComments: true,
+          includeHostApplications: false, // Host applications are not displayed on this page
+        }),
+        imageHeight: 72,
+      } as SearchResultsPageQueryVariables,
+      notifyOnNetworkStatusChange: true,
+      // Each entity can fail on its own (e.g. a search too broad for PostgreSQL): keep the results of the others
+      errorPolicy: 'all',
+      fetchPolicy: 'cache-and-network',
+      skip: !queryFilter.values.searchTerm,
     },
-    notifyOnNetworkStatusChange: true,
-    // Each entity can fail on its own (e.g. a search too broad for PostgreSQL): keep the results of the others
-    errorPolicy: 'all',
-    fetchPolicy: 'cache-and-network',
-    skip: !queryFilter.values.searchTerm,
-  });
+  );
 
   const handleKeyDown = React.useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -193,7 +202,7 @@ export const SearchResults = () => {
   const totalCount = allResults
     ?.map(result => result?.collection.totalCount || 0)
     .reduce((total, count) => total + count, 0);
-  const tabCount = (result?: { totalCountIsCapped?: boolean; collection: { totalCount?: number } }) => ({
+  const tabCount = (result?: { totalCountIsCapped?: boolean; collection: { totalCount?: number | null } } | null) => ({
     count: result?.collection.totalCount,
     isCountCapped: result?.totalCountIsCapped,
   });
@@ -245,54 +254,70 @@ type SearchResultsListGroup = {
     maxScore?: number;
     scores?: ReadonlyArray<{ id: string; score: number }>;
     totalCountIsCapped?: boolean;
-    collection: { totalCount: number; nodes: any[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    collection: { totalCount?: number | null; nodes?: any[] | null }; // eslint-disable-line @typescript-eslint/no-explicit-any
   };
   renderNode: (node) => React.ReactNode;
   filterNodes?: (nodes) => any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
 };
 
 const getGroupNodes = (group: SearchResultsListGroup) => {
-  const nodes = sortNodesByScore(group.result?.collection.nodes, group.result?.scores);
+  const nodes = sortNodesByScore(group.result?.collection.nodes ?? undefined, group.result?.scores);
   return group.filterNodes ? group.filterNodes(nodes) : nodes;
 };
 
-function SearchResultsList({ data, queryFilter, totalCount, loading }) {
+function SearchResultsList({
+  data,
+  queryFilter,
+  totalCount,
+  loading,
+}: {
+  data: SearchResultsPageQuery | undefined;
+  queryFilter: useQueryFilterReturnType<typeof searchResultsSchema, SearchResultsPageQueryVariables>;
+  totalCount: number | undefined;
+  loading: boolean;
+}) {
   const { LoggedInUser } = useLoggedInUser();
   const results = data?.search.results;
   const groups: SearchResultsListGroup[] = [
     {
       entity: SearchEntity.ACCOUNTS,
       result: results?.accounts,
-      renderNode: account => <AccountResult account={account} highlights={results.accounts.highlights?.[account.id]} />,
+      renderNode: account => (
+        <AccountResult account={account} highlights={results!.accounts!.highlights?.[account.id]} />
+      ),
     },
     {
       entity: SearchEntity.EXPENSES,
       result: results?.expenses,
-      renderNode: expense => <ExpenseResult expense={expense} highlights={results.expenses.highlights?.[expense.id]} />,
+      renderNode: expense => (
+        <ExpenseResult expense={expense} highlights={results!.expenses!.highlights?.[expense.id]} />
+      ),
     },
     {
       entity: SearchEntity.ORDERS,
       result: results?.orders,
-      renderNode: order => <OrderResult order={order} highlights={results.orders.highlights?.[order.id]} />,
+      renderNode: order => <OrderResult order={order} highlights={results!.orders!.highlights?.[order.id]} />,
     },
     {
       entity: SearchEntity.TRANSACTIONS,
       result: results?.transactions,
       renderNode: transaction => (
-        <TransactionResult transaction={transaction} highlights={results.transactions.highlights?.[transaction.id]} />
+        <TransactionResult transaction={transaction} highlights={results!.transactions!.highlights?.[transaction.id]} />
       ),
     },
     {
       entity: SearchEntity.UPDATES,
       result: results?.updates,
-      renderNode: update => <UpdateResult update={update} highlights={results.updates.highlights?.[update.id]} />,
+      renderNode: update => <UpdateResult update={update} highlights={results!.updates!.highlights?.[update.id]} />,
     },
     {
       entity: SearchEntity.COMMENTS,
       result: results?.comments,
       // We still have some comments on deleted entities. See https://github.com/opencollective/opencollective/issues/7734.
-      filterNodes: nodes => nodes?.filter(comment => getCommentUrl(comment, LoggedInUser)),
-      renderNode: comment => <CommentResult comment={comment} highlights={results.comments.highlights?.[comment.id]} />,
+      filterNodes: nodes => nodes?.filter(comment => getCommentUrl(comment, LoggedInUser!)),
+      renderNode: comment => (
+        <CommentResult comment={comment} highlights={results!.comments!.highlights?.[comment.id]} />
+      ),
     },
   ];
 
@@ -328,7 +353,7 @@ function SearchResultsList({ data, queryFilter, totalCount, loading }) {
           <SearchResultsGroup
             key={group.entity}
             entity={group.entity}
-            totalCount={group.result?.collection.totalCount}
+            totalCount={group.result?.collection.totalCount ?? undefined}
             isTotalCountCapped={group.result?.totalCountIsCapped}
             nodes={getGroupNodes(group)}
             renderNode={group.renderNode}
@@ -347,7 +372,7 @@ function SearchResultsList({ data, queryFilter, totalCount, loading }) {
   return (
     <SearchResultsGroup
       entity={group.entity}
-      totalCount={group.result?.collection.totalCount}
+      totalCount={group.result?.collection.totalCount ?? undefined}
       isTotalCountCapped={group.result?.totalCountIsCapped}
       nodes={getGroupNodes(group)}
       onStandaloneTab
@@ -394,7 +419,8 @@ function SearchResultsGroup<E extends Exclude<keyof SearchEntityNodeMap, SearchE
   } else if (!totalCount && !loading) {
     return null;
   }
-  const moreCount = totalCount - nodes?.length;
+  // NaN while loading (when both are undefined), which is not used then
+  const moreCount = (totalCount as number) - (nodes?.length as number);
   return (
     <div className="space-y-3 text-sm">
       {label && <p className="font-medium text-muted-foreground">{label}</p>}
@@ -403,7 +429,7 @@ function SearchResultsGroup<E extends Exclude<keyof SearchEntityNodeMap, SearchE
           ? Array.from({ length: queryFilter.values.limit }, (_, i) => i + 1).map(id => (
               <LoadingResult key={`skeleton-${id}`} />
             ))
-          : nodes.map(node => {
+          : nodes!.map(node => {
               const { href, onClick } = getLinkProps({ entity, data: node });
 
               return (
@@ -436,7 +462,7 @@ function SearchResultsGroup<E extends Exclude<keyof SearchEntityNodeMap, SearchE
             </span>
           </button>
         )}
-        {onStandaloneTab && <SearchResultsPagination totalCount={totalCount} queryFilter={queryFilter} />}
+        {onStandaloneTab && <SearchResultsPagination totalCount={totalCount!} queryFilter={queryFilter} />}
       </div>
     </div>
   );

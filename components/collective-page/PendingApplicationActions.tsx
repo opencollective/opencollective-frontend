@@ -3,6 +3,11 @@ import { useMutation } from '@apollo/client';
 import { useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
+import type {
+  ProcessHostApplicationMutation,
+  ProcessHostApplicationMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
+import { ProcessHostApplicationAction } from '../../lib/graphql/types/v2/graphql';
 
 import AcceptRejectButtons from '../dashboard/sections/collectives/AcceptRejectButtons';
 import { processApplicationMutation } from '../dashboard/sections/collectives/queries';
@@ -12,19 +17,22 @@ import { useToast } from '../ui/useToast';
 
 interface PendingApplicationActionsProps {
   refetch?(...args: unknown[]): unknown;
-  collective?: React.ComponentProps<typeof AcceptRejectButtons>['collective'];
+  collective: { id: number; host?: { id: number } | null };
 }
 
 export default function PendingApplicationActions({ collective, refetch }: PendingApplicationActionsProps) {
   const intl = useIntl();
   const { toast } = useToast();
-  const [callProcessApplication, { loading }] = useMutation(processApplicationMutation);
+  const [callProcessApplication, { loading }] = useMutation<
+    ProcessHostApplicationMutation,
+    ProcessHostApplicationMutationVariables
+  >(processApplicationMutation);
 
-  const processApplication = async (action: string, message?: string) => {
+  const processApplication = async (action: ProcessHostApplicationAction, message?: string) => {
     try {
       await callProcessApplication({
         variables: {
-          host: { legacyId: collective.host.id },
+          host: { legacyId: collective.host!.id },
           account: { legacyId: collective.id },
           action,
           message,
@@ -44,9 +52,14 @@ export default function PendingApplicationActions({ collective, refetch }: Pendi
       <AcceptRejectButtons
         collective={collective}
         isLoading={loading}
-        onApprove={() => processApplication('APPROVE')}
-        onReject={message => processApplication('REJECT', message)}
-        customButton={props => <NotificationBarButton {...props} />}
+        onApprove={() => processApplication(ProcessHostApplicationAction.APPROVE)}
+        onReject={(message: string) => processApplication(ProcessHostApplicationAction.REJECT, message)}
+        customButton={(props: {
+          onClick: () => void;
+          disabled?: boolean;
+          loading?: boolean;
+          children: React.ReactNode;
+        }) => <NotificationBarButton {...props} />}
       />
     </Flex>
   );

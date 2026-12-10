@@ -1,7 +1,7 @@
 import React from 'react';
 
 const useGlobalBlur = (
-  ref: React.RefObject<HTMLElement> | HTMLElement,
+  ref: React.RefObject<HTMLElement | null> | HTMLElement | undefined,
   callback: (isOutside: boolean) => void,
   closingEvents: string[] = ['mousedown'],
 ) => {

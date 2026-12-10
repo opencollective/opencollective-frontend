@@ -86,7 +86,7 @@ const ContributorCardWithTier = ({ contribution, ...props }: ContributorCardWith
                 <FormattedMoneyAmount
                   amount={
                     !isNil(contribution.platformTipAmount?.valueInCents)
-                      ? contribution.amount.valueInCents + contribution.platformTipAmount.valueInCents
+                      ? contribution.amount.valueInCents! + contribution.platformTipAmount.valueInCents
                       : contribution.amount.valueInCents
                   }
                   currency={contribution.amount.currency}

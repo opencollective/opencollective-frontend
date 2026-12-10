@@ -1,10 +1,12 @@
 import React from 'react';
 
+import type { BanAccountsMutation } from '../../lib/graphql/types/v2/graphql';
+
 import Container from '../Container';
 import LinkCollective from '../LinkCollective';
 import { P } from '../Text';
 
-const BanAccountsSummary = ({ dryRunData }) => {
+const BanAccountsSummary = ({ dryRunData }: { dryRunData: BanAccountsMutation['banAccount'] }) => {
   return (
     <React.Fragment>
       <P whiteSpace="pre-wrap" lineHeight="24px">

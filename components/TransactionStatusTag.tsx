@@ -1,5 +1,5 @@
 import React from 'react';
-import type { MessageDescriptor } from 'react-intl';
+import type { IntlShape, MessageDescriptor } from 'react-intl';
 import { defineMessages, useIntl } from 'react-intl';
 
 import { ORDER_STATUS } from '../lib/constants/order-status';
@@ -9,7 +9,17 @@ import I18nFormatters from './I18nFormatters';
 import StyledTag from './StyledTag';
 import StyledTooltip from './StyledTooltip';
 
-const getTransactionStatusMsgType = transaction => {
+type TransactionStatusTagTransaction = {
+  isRefund?: boolean | null;
+  isOrderRejected?: boolean | null;
+  isRefunded?: boolean | null;
+  order?: { status?: string | null } | null;
+};
+
+const isPendingStatus = (status?: string | null): status is string =>
+  ([ORDER_STATUS.PENDING] as Array<string | null | undefined>).includes(status);
+
+const getTransactionStatusMsgType = (transaction: TransactionStatusTagTransaction) => {
   if (transaction.isRefund) {
     return 'success';
   }
@@ -41,14 +51,14 @@ const msg = defineMessages({
   },
 });
 
-const formatStatus = (intl, transaction) => {
+const formatStatus = (intl: IntlShape, transaction: TransactionStatusTagTransaction) => {
   if (transaction.isRefund) {
     return intl.formatMessage(msg.completed);
   } else if (transaction.isOrderRejected && transaction.isRefunded) {
     return intl.formatMessage(msg.rejected);
   } else if (transaction.isRefunded) {
     return intl.formatMessage(msg.refunded);
-  } else if ([ORDER_STATUS.PENDING].includes(transaction.order?.status)) {
+  } else if (isPendingStatus(transaction.order?.status)) {
     return i18nOrderStatus(intl, transaction.order.status);
   } else {
     return intl.formatMessage(msg.completed);
@@ -62,7 +72,10 @@ const tooltipMessages: Record<string, MessageDescriptor> = defineMessages({
   },
 });
 
-const TransactionStatusTag = ({ transaction, ...props }) => {
+const TransactionStatusTag = ({
+  transaction,
+  ...props
+}: { transaction: TransactionStatusTagTransaction } & Omit<React.ComponentProps<typeof StyledTag>, 'type'>) => {
   const intl = useIntl();
 
   const tag = (
@@ -78,9 +91,10 @@ const TransactionStatusTag = ({ transaction, ...props }) => {
     </StyledTag>
   );
 
-  if ([ORDER_STATUS.PENDING].includes(transaction.order?.status)) {
+  const orderStatus = transaction.order?.status;
+  if (isPendingStatus(orderStatus)) {
     return (
-      <StyledTooltip content={() => intl.formatMessage(tooltipMessages[transaction.order.status], I18nFormatters)}>
+      <StyledTooltip content={() => intl.formatMessage(tooltipMessages[orderStatus], I18nFormatters)}>
         {tag}
       </StyledTooltip>
     );

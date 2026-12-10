@@ -7,6 +7,12 @@ import styled, { css } from 'styled-components';
 import { formatCurrency } from '../../lib/currency-utils';
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  BanAccountSearchQuery,
+  BanAccountSearchQueryVariables,
+  BanAccountsMutation,
+  BanAccountsMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import { stripHTML } from '../../lib/html';
 
 import ConfirmationModal from '../ConfirmationModal';
@@ -114,21 +120,28 @@ const AccountsContainer = styled.div`
   margin-top: 20px;
 `;
 
+type BanSearchAccount = NonNullable<NonNullable<BanAccountSearchQuery['accounts']['nodes']>[number]>;
+
 const BanAccountsWithSearch = () => {
   const [searchTerm, setSearchTerm] = React.useState('');
-  const { data, loading, error, refetch } = useQuery(searchQuery, {
-    variables: { term: searchTerm },
+  const { data, loading, error, refetch } = useQuery<BanAccountSearchQuery, BanAccountSearchQueryVariables>(
+    searchQuery,
+    {
+      variables: { term: searchTerm },
 
-    skip: !searchTerm,
-  });
-  const [selectedAccounts, setSelectedAccounts] = React.useState([]);
+      skip: !searchTerm,
+    },
+  );
+  const [selectedAccounts, setSelectedAccounts] = React.useState<BanSearchAccount[]>([]);
   const [includeAssociatedAccounts, setIncludeAssociatedAccounts] = React.useState(true);
-  const [dryRunData, setDryRunData] = React.useState(null);
-  const [_banAccounts, { loading: submitting }] = useMutation(banAccountsMutation);
+  const [dryRunData, setDryRunData] = React.useState<BanAccountsMutation['banAccount'] | null>(null);
+  const [_banAccounts, { loading: submitting }] = useMutation<BanAccountsMutation, BanAccountsMutationVariables>(
+    banAccountsMutation,
+  );
   const { toast } = useToast();
   const intl = useIntl();
   const isValid = Boolean(selectedAccounts?.length);
-  const toggleAccountSelection = account => {
+  const toggleAccountSelection = (account: BanSearchAccount) => {
     return !selectedAccounts.some(selectedAccount => selectedAccount.id === account.id)
       ? setSelectedAccounts(uniqBy([...selectedAccounts, account], 'id'))
       : setSelectedAccounts(selectedAccounts.filter(a => a.id !== account.id));
@@ -163,7 +176,11 @@ const BanAccountsWithSearch = () => {
       ) : data?.accounts?.nodes?.length ? (
         <div>
           <Flex my={3} alignItems="center">
-            <StyledButton buttonSize="small" onClick={() => setSelectedAccounts(data.accounts.nodes)} mr={2}>
+            <StyledButton
+              buttonSize="small"
+              onClick={() => setSelectedAccounts(data.accounts.nodes as BanSearchAccount[])}
+              mr={2}
+            >
               Select all
             </StyledButton>
             <StyledButton buttonSize="small" onClick={() => setSelectedAccounts([])} mr={3}>
@@ -177,7 +194,8 @@ const BanAccountsWithSearch = () => {
           </Flex>
 
           <AccountsContainer>
-            {data.accounts.nodes.map(account => (
+            {/* The API doesn't return null accounts in this list */}
+            {(data.accounts.nodes as BanSearchAccount[]).map(account => (
               <CardContainer
                 key={account.id}
                 $isSelected={selectedAccounts.some(a => a.id === account.id)}
@@ -199,18 +217,18 @@ const BanAccountsWithSearch = () => {
                   pb={3}
                   px={2}
                   fontSize="11px"
-                  title={truncate(stripHTML(account.longDescription), { length: 256 })}
+                  title={truncate(stripHTML(account.longDescription!), { length: 256 })}
                 >
                   <div>
                     <hr className="my-5" />
 
                     <Box>
                       <strong>Received</strong>:{' '}
-                      {formatCurrency(account.stats.totalAmountReceived.valueInCents, account.currency)}
+                      {formatCurrency(account.stats!.totalAmountReceived.valueInCents, account.currency)}
                     </Box>
                     <Box>
                       <strong>Spent</strong>:{' '}
-                      {formatCurrency(account.stats.totalAmountSpent.valueInCents, account.currency)}
+                      {formatCurrency(account.stats!.totalAmountSpent.valueInCents, account.currency)}
                     </Box>
 
                     {account.description && (
@@ -257,7 +275,7 @@ const BanAccountsWithSearch = () => {
         onClick={async () => {
           try {
             const result = await banAccounts(true);
-            setDryRunData(result.data.banAccount);
+            setDryRunData(result.data!.banAccount);
           } catch (e) {
             toast({
               variant: 'error',
@@ -283,8 +301,8 @@ const BanAccountsWithSearch = () => {
               refetch(); // Refresh the search results, no need to wait for it
               toast({
                 variant: 'success',
-                title: `Successfully banned ${result.data.banAccount.accounts.length} accounts`,
-                message: <P whiteSpace="pre-wrap">{result.data.banAccount.message}</P>,
+                title: `Successfully banned ${result.data!.banAccount.accounts.length} accounts`,
+                message: <P whiteSpace="pre-wrap">{result.data!.banAccount.message}</P>,
               });
             } catch (e) {
               toast({

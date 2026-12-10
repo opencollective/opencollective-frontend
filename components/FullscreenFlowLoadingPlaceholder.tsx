@@ -31,7 +31,7 @@ export const FullscreenFlowLoadingPlaceholder = ({ handleOnClose }: { handleOnCl
           {Boolean(handleOnClose) && (
             <header className="flex min-w-screen items-center justify-end px-4 py-3">
               <Button
-                onClick={() => handleOnClose()}
+                onClick={() => handleOnClose?.()}
                 variant="ghost"
                 className="flex cursor-pointer items-center gap-2 px-4 py-3 text-base leading-5 font-medium text-slate-800"
                 asChild

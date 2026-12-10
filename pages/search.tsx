@@ -347,7 +347,7 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
     const { data, intl } = this.props;
     const { error, loading, accounts, tagStats } = data || {};
     const tags = this.props.tag || [];
-    const hiddenSelectedTags = differenceWith(tags, tagStats?.nodes, (selectedTag, { tag }) => selectedTag === tag);
+    const hiddenSelectedTags = differenceWith(tags, tagStats?.nodes, (selectedTag, stat) => selectedTag === stat!.tag);
 
     if (error) {
       return <ErrorPage data={this.props.data} />;
@@ -503,7 +503,7 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
                 <Flex flexWrap="wrap">
                   {uniqBy(
                     // `showTagFilterSection` implies that there are tags
-                    tagStats!.nodes!.map(node => node.tag),
+                    tagStats!.nodes!.map(node => node!.tag),
                     toLower,
                   )
                     ?.filter(tag => !IGNORED_TAGS.includes(tag as 'user' | 'community'))
@@ -547,8 +547,8 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
                     </Box>
                   ))
                 : accounts?.nodes?.map(collective => (
-                    <Box key={collective.slug} my={3} mx={2}>
-                      <CollectiveCardContainer key={collective.id}>
+                    <Box key={collective!.slug} my={3} mx={2}>
+                      <CollectiveCardContainer key={collective!.id}>
                         <SearchCollectiveCard collective={collective} />
                       </CollectiveCardContainer>
                     </Box>
@@ -614,9 +614,9 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
               </Flex>
             )}
           </Flex>
-          {accounts?.nodes?.length !== 0 && totalCount > limit && (
+          {accounts?.nodes?.length !== 0 && totalCount! > limit! && (
             <Container display="flex" justifyContent="center" fontSize="14px" my={3}>
-              <Pagination offset={offset} total={totalCount} limit={limit} />
+              <Pagination offset={offset} total={totalCount!} limit={limit!} />
             </Container>
           )}
 

@@ -32,9 +32,9 @@ export type ExpenseSubmissionPlan =
   | { kind: 'edit'; variables: EditExpenseFromDashboardMutationVariables };
 
 /** Expense types whose items carry their own attachment (receipt) */
-const TYPES_WITH_ITEM_ATTACHMENTS: ExpenseType[] = [ExpenseType.RECEIPT, ExpenseType.CHARGE];
+const TYPES_WITH_ITEM_ATTACHMENTS: Array<ExpenseType | undefined> = [ExpenseType.RECEIPT, ExpenseType.CHARGE];
 
-const getAttachmentUrl = (attachment: Attachment): string =>
+const getAttachmentUrl = (attachment: Attachment | undefined): string | undefined =>
   typeof attachment === 'string' ? attachment : attachment?.url;
 
 export function generateGrantTitle(
@@ -86,16 +86,17 @@ function getInvoiceFileInput(values: ExpenseFormValues): ExpenseCreateInput['inv
 }
 
 function getItemsInput(values: ExpenseFormValues): ExpenseCreateInput['items'] {
-  return values.expenseItems.map(ei => ({
+  // The form schema requires items, and each of them to have an amount
+  return values.expenseItems!.map(ei => ({
     id: ei.id,
     description: ei.description,
     amountV2: {
-      valueInCents: ei.amount.valueInCents,
-      currency: ei.amount.currency as Currency,
-      exchangeRate: ei.amount.exchangeRate
+      valueInCents: ei.amount!.valueInCents,
+      currency: ei.amount!.currency as Currency,
+      exchangeRate: ei.amount!.exchangeRate
         ? ({
-            ...pick(ei.amount.exchangeRate, ['source', 'rate', 'value', 'fromCurrency', 'toCurrency']),
-            date: standardizeExpenseItemIncurredAt(ei.amount.exchangeRate.date || ei.incurredAt),
+            ...pick(ei.amount!.exchangeRate, ['source', 'rate', 'value', 'fromCurrency', 'toCurrency']),
+            date: standardizeExpenseItemIncurredAt(ei.amount!.exchangeRate.date || ei.incurredAt),
           } as CurrencyExchangeRateInput)
         : null,
     },

@@ -1,9 +1,12 @@
 import React from 'react';
 import { get } from 'lodash-es';
+import type { IntlShape, MessageValue, NoMessageValues } from 'react-intl';
 import { defineMessages, FormattedMessage } from 'react-intl';
 
 import { CollectiveType } from '../../lib/constants/collectives';
+import type { GraphQLV1Collective } from '../../lib/custom_typings/GraphQLV1';
 import { moneyCanMoveFromEvent } from '../../lib/events';
+import type LoggedInUser from '../../lib/LoggedInUser';
 import injectIntl from '@/lib/injectIntl';
 
 import NotificationBar, { NotificationBarButton, NotificationBarLink } from '../NotificationBar';
@@ -11,7 +14,28 @@ import SendMoneyToCollectiveBtn from '../SendMoneyToCollectiveBtn';
 
 import PendingApplicationActions from './PendingApplicationActions';
 
-const messages = defineMessages({
+const messages = defineMessages<{
+  readonly collectiveCreated: NoMessageValues;
+  readonly collectiveCreatedDescription: { readonly host: MessageValue };
+  readonly collectiveApprovedDescription: { readonly host: MessageValue };
+  readonly fundCreated: NoMessageValues;
+  // The text has no `host`, but one is given
+  readonly fundCreatedDescription: { readonly host: MessageValue };
+  readonly fundCreatedApprovedDescription: { readonly host: MessageValue };
+  readonly eventCreated: NoMessageValues;
+  readonly projectCreated: NoMessageValues;
+  readonly organizationCreated: NoMessageValues;
+  readonly organizationCreateDescription: NoMessageValues;
+  readonly collectiveArchived: { readonly name: MessageValue };
+  readonly collectiveArchivedDescription: { readonly name: MessageValue };
+  readonly approvalPending: NoMessageValues;
+  readonly approvalPendingDescription: { readonly host: MessageValue };
+  // The text has no `collective`, but one is given
+  readonly 'event.over.sendMoneyToParent.title': NoMessageValues;
+  readonly 'event.over.sendMoneyToParent.description': { readonly collective: MessageValue };
+  readonly tooFewAdmins: { readonly missingAdminsCount: MessageValue };
+  readonly tooFewAdminsDescription: { readonly missingAdminsCount: MessageValue };
+}>({
   // Collective Created
   collectiveCreated: {
     id: 'collective.created',
@@ -99,9 +123,34 @@ const messages = defineMessages({
 
 type Notification = React.ComponentProps<typeof NotificationBar>;
 
-const getNotification = (intl, status, collective, host, LoggedInUser, refetch): Notification | null => {
+type NotificationCollective = Omit<GraphQLV1Collective, 'parentCollective' | 'host'> & {
+  isApproved?: boolean;
+  admins: unknown[];
+  endsAt?: string | null;
+  parentCollective?: GraphQLV1Collective & { coreContributors?: Array<{ isAdmin?: boolean }> };
+  host?: GraphQLV1Collective | null;
+};
+
+type CollectiveNotificationBarProps = {
+  intl: IntlShape;
+  status?: string;
+  collective: NotificationCollective;
+  host?: GraphQLV1Collective | null;
+  LoggedInUser?: LoggedInUser | null;
+  refetch?: React.ComponentProps<typeof PendingApplicationActions>['refetch'];
+};
+
+const getNotification = ({
+  intl,
+  status,
+  collective,
+  host,
+  LoggedInUser,
+  refetch,
+}: CollectiveNotificationBarProps): Notification | null | undefined => {
   const numberOfAdmins = collective.parentCollective
-    ? collective.parentCollective.coreContributors?.filter(c => c.isAdmin)?.length + collective.admins.length
+    ? // `Number` keeps the `NaN` we get when the parent has no core contributors
+      Number(collective.parentCollective.coreContributors?.filter(c => c.isAdmin)?.length) + collective.admins.length
     : collective.admins.length;
   if (status === 'collectiveCreated') {
     switch (collective.type) {
@@ -116,7 +165,7 @@ const getNotification = (intl, status, collective, host, LoggedInUser, refetch):
         if (collective.isApproved) {
           return {
             title: intl.formatMessage(messages.collectiveCreated),
-            description: intl.formatMessage(messages.collectiveApprovedDescription, { host: host.name }),
+            description: intl.formatMessage(messages.collectiveApprovedDescription, { host: host!.name }),
             type: 'success',
             inline: true,
           };
@@ -132,7 +181,7 @@ const getNotification = (intl, status, collective, host, LoggedInUser, refetch):
     if (collective.isApproved) {
       return {
         title: intl.formatMessage(messages.fundCreated),
-        description: intl.formatMessage(messages.fundCreatedApprovedDescription, { host: host.name }),
+        description: intl.formatMessage(messages.fundCreatedApprovedDescription, { host: host!.name }),
         type: 'success',
         inline: true,
       };
@@ -175,15 +224,15 @@ const getNotification = (intl, status, collective, host, LoggedInUser, refetch):
     LoggedInUser?.isAdminOfCollectiveOrHost(collective) &&
     collective.isApproved &&
     host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.freeze &&
-    host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins > numberOfAdmins &&
+    (host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins ?? 0) > numberOfAdmins &&
     collective.features?.RECEIVE_FINANCIAL_CONTRIBUTIONS === 'DISABLED'
   ) {
     return {
       title: intl.formatMessage(messages.tooFewAdmins, {
-        missingAdminsCount: host.policies.COLLECTIVE_MINIMUM_ADMINS.numberOfAdmins - collective.admins.length,
+        missingAdminsCount: host.policies.COLLECTIVE_MINIMUM_ADMINS.numberOfAdmins! - collective.admins.length,
       }),
       description: intl.formatMessage(messages.tooFewAdminsDescription, {
-        missingAdminsCount: host.policies.COLLECTIVE_MINIMUM_ADMINS.numberOfAdmins - collective.admins.length,
+        missingAdminsCount: host.policies.COLLECTIVE_MINIMUM_ADMINS.numberOfAdmins! - collective.admins.length,
       }),
       type: 'warning',
       actions: (
@@ -199,17 +248,19 @@ const getNotification = (intl, status, collective, host, LoggedInUser, refetch):
     return {
       title: intl.formatMessage(messages['event.over.sendMoneyToParent.title']),
       description: intl.formatMessage(messages['event.over.sendMoneyToParent.description'], {
-        collective: collective.parentCollective.name,
+        collective: collective.parentCollective!.name,
       }),
       type: 'info',
       actions: (
         <SendMoneyToCollectiveBtn
           fromCollective={collective}
-          toCollective={collective.parentCollective}
+          toCollective={collective.parentCollective!}
           LoggedInUser={LoggedInUser}
-          amount={collective.stats.balance}
+          amount={collective.stats!.balance!}
           currency={collective.currency}
-          customButton={props => <NotificationBarButton {...props} />}
+          customButton={(props: { onClick: () => void; children: React.ReactNode }) => (
+            <NotificationBarButton {...props} />
+          )}
         />
       ),
     };
@@ -219,8 +270,8 @@ const getNotification = (intl, status, collective, host, LoggedInUser, refetch):
 /**
  * Adds a notification bar for the collective.
  */
-const CollectiveNotificationBar = ({ intl, status, collective, host, LoggedInUser, refetch }) => {
-  const notification = getNotification(intl, status, collective, host, LoggedInUser, refetch);
+const CollectiveNotificationBar = (props: CollectiveNotificationBarProps) => {
+  const notification = getNotification(props);
 
   return !notification ? null : <NotificationBar {...notification} />;
 };

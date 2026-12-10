@@ -142,7 +142,7 @@ function getPayoutMethodDetailItems(props: PayoutMethodDetailsProps) {
 }
 
 export function PayoutMethodDetailsContainer(props: {
-  payoutMethod: ExpenseForm['options']['payoutMethod'];
+  payoutMethod: NonNullable<ExpenseForm['options']['payoutMethod']>;
   maxItems?: number;
   className?: string;
   privateMessage?: React.ReactNode;

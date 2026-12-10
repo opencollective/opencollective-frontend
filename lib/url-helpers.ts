@@ -210,7 +210,7 @@ export const getOffPlatformTransactionsRoute = (hostSlug: string, importId: stri
   }
 };
 
-export const getCSVTransactionsImportRoute = (hostSlug: string, importId = null) => {
+export const getCSVTransactionsImportRoute = (hostSlug: string, importId: string | null = null) => {
   const base = `/dashboard/${hostSlug}/ledger-csv-imports`;
   if (importId) {
     return `${base}/${importId}`;
@@ -534,7 +534,7 @@ const getUpdatePageUrl = (update: Update) => {
   return `${getCollectivePageRoute(update.account)}/updates/${update.slug}`;
 };
 
-export const getUpdateUrl = (update: Update, loggedInUser: LoggedInUser) => {
+export const getUpdateUrl = (update: Update, loggedInUser: LoggedInUser | null) => {
   if (loggedInUser && loggedInUser.isAdminOfCollective(update.account)) {
     return `${getDashboardRoute(update.account, 'updates')}/${update.id}`;
   } else {
@@ -546,7 +546,7 @@ const getOrderPageUrl = (order: Order) => {
   return `${getCollectivePageRoute(order.toAccount)}/contributions/${order.legacyId}`;
 };
 
-export const getOrderUrl = (order: Order, loggedInUser: LoggedInUser) => {
+export const getOrderUrl = (order: Order, loggedInUser: LoggedInUser | null) => {
   if (loggedInUser) {
     if (loggedInUser.isAdminOfCollective(order.fromAccount)) {
       return `${getDashboardRoute(order.fromAccount, 'contributions')}?orderId=${order.id}`;

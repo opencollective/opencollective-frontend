@@ -32,15 +32,19 @@ type OrdersFiltersProps = {
   currency?: Currency;
   filters?: Record<string, string>;
   hasStatus?: boolean;
-  onChange: (filters: Record<string, string>) => void;
+  onChange: (filters: Record<string, string | null>) => void;
 };
 
 const OrdersFilters = ({ currency, filters, hasStatus, onChange }: OrdersFiltersProps) => {
-  const getFilterProps = (name: string, valueModifier?: (value: unknown) => unknown) => ({
+  const getFilterProps = (
+    name: string,
+    valueModifier?: (value: Parameters<typeof encodeDateInterval>[0]) => unknown,
+  ) => ({
     inputId: `orders-filter-${name}`,
     value: filters?.[name],
     onChange: (value: unknown) => {
-      const preparedValue = valueModifier ? valueModifier(value) : value;
+      // Only the period filter has a modifier, and it gives a date interval
+      const preparedValue = valueModifier ? valueModifier(value as Parameters<typeof encodeDateInterval>[0]) : value;
       // The filters give strings, or encode their value to one
       onChange({ ...filters, [name]: value === 'ALL' ? null : (preparedValue as string) });
     },

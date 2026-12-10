@@ -33,7 +33,8 @@ const ChangelogTrigger = ({ setShowNewsAndUpdates, setChangelogViewDate }: Chang
             query: changelogTriggerLoggedInUserQuery,
           }),
         );
-        data.LoggedInUser.hasSeenLatestChangelogEntry = true;
+        // The query is read from the cache, as the trigger only renders for a logged in user
+        data!.LoggedInUser.hasSeenLatestChangelogEntry = true;
         store.writeQuery({ query: changelogTriggerLoggedInUserQuery, data });
       },
     });

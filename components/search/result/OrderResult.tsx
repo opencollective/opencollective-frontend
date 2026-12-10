@@ -33,7 +33,7 @@ export function OrderResult({
               id="HV6RkT"
               values={{
                 fromAccount: <span className="text-foreground">{order.fromAccount?.name || 'Incognito'}</span>,
-                toAccount: <span className="text-foreground">{order.toAccount.name}</span>,
+                toAccount: <span className="text-foreground">{order.toAccount!.name}</span>,
               }}
             />
           </div>

@@ -5,7 +5,13 @@ import { useIntl } from 'react-intl';
 import { formatCurrency } from '../../lib/currency-utils';
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
-import type { Currency } from '../../lib/graphql/types/v2/graphql';
+import type {
+  MoveContributionsTiersQuery,
+  MoveContributionsTiersQueryVariables,
+  MoveReceivedContributionsMutation,
+  MoveReceivedContributionsMutationVariables,
+  OrdersPickerSearchQuery,
+} from '../../lib/graphql/types/v2/graphql';
 
 import Avatar from '../Avatar';
 import CollectivePickerAsync from '../CollectivePickerAsync';
@@ -22,6 +28,8 @@ import StyledSelect from '../StyledSelect';
 import StyledTag from '../StyledTag';
 import { P, Span } from '../Text';
 import { useToast } from '../ui/useToast';
+
+import type { PickerAccount, PickerOption } from './types';
 
 const moveReceivedContributionsMutation = gql`
   mutation MoveReceivedContributions($orders: [OrderReferenceInput!]!, $tier: TierReferenceInput) {
@@ -76,31 +84,20 @@ const accountTiersQuery = gql`
   }
 `;
 
-type MoveAccount = {
-  id?: number | string;
-  slug?: string;
-  name?: string;
-};
+type MoveAccount = PickerAccount;
 
-type MoveTier = {
-  id?: number | string;
-  legacyId?: number;
-  slug?: string;
-  name?: string;
-};
+type MoveTier = NonNullable<
+  NonNullable<
+    Extract<NonNullable<MoveContributionsTiersQuery['account']>, { tiers: unknown }>['tiers']['nodes']
+  >[number]
+>;
 
 type TierOption = { value: MoveTier | 'custom'; label: string };
 
 type OrderOption = {
-  value: {
-    id?: number | string;
-    legacyId?: number;
-    description?: string;
-    createdAt?: string;
-    amount?: { valueInCents?: number; currency?: Currency };
+  value: NonNullable<NonNullable<OrdersPickerSearchQuery['orders']['nodes']>[number]> & {
+    // Not selected by the query, so the avatar below always gets undefined
     receiverAccount?: Record<string, unknown>;
-    toAccount?: { slug?: string };
-    tier?: { slug?: string; legacyId?: number; name?: string };
   };
 };
 
@@ -117,12 +114,16 @@ const getTierOption = (tier: MoveTier): TierOption => {
   return { value: tier, label: `#${tier.legacyId} - ${tier.name}` };
 };
 
-const getTiersOptions = (tiers: MoveTier[], accountSettings): TierOption[] => {
+const getTiersOptions = (
+  tiers: Array<MoveTier | null> | null | undefined,
+  accountSettings: { disableCustomContributions?: boolean } | null | undefined,
+): TierOption[] => {
   if (!tiers) {
     return [];
   }
 
-  const tiersOptions = tiers.map(getTierOption);
+  // The API doesn't return null tiers in this list
+  const tiersOptions = (tiers as MoveTier[]).map(getTierOption);
   if (!accountSettings?.disableCustomContributions) {
     tiersOptions.unshift({ value: 'custom', label: 'Custom contribution' });
   }
@@ -134,7 +135,7 @@ const MoveReceivedContributions = () => {
   // Local state and hooks
   const intl = useIntl();
   const { toast } = useToast();
-  const [receiverAccount, setReceiverAccount] = React.useState<MoveAccount>(null);
+  const [receiverAccount, setReceiverAccount] = React.useState<MoveAccount | null>(null);
   const [hasConfirmationModal, setHasConfirmationModal] = React.useState(false);
   const [selectedOrdersOptions, setSelectedOrderOptions] = React.useState<ReadonlyArray<OrderOption>>([]);
   const [newTier, setNewTier] = React.useState<MoveTier | 'custom' | null>(null);
@@ -142,25 +143,31 @@ const MoveReceivedContributions = () => {
   const callToAction = getCallToAction(selectedOrdersOptions, newTier);
 
   // Fetch tiers
-  const tiersQueryVariables = { accountSlug: receiverAccount?.slug };
+  // The query is skipped until an account is selected
+  const tiersQueryVariables = { accountSlug: receiverAccount?.slug as string };
   const tiersQueryOptions = { skip: !receiverAccount, variables: tiersQueryVariables };
-  const { data: tiersData, loading: tiersLoading } = useQuery(accountTiersQuery, tiersQueryOptions);
-  const tiersNodes = tiersData?.account.tiers?.nodes;
-  const accountSettings = tiersData?.account.settings;
+  const { data: tiersData, loading: tiersLoading } = useQuery<
+    MoveContributionsTiersQuery,
+    MoveContributionsTiersQueryVariables
+  >(accountTiersQuery, tiersQueryOptions);
+  const tiersAccount = tiersData?.account;
+  const tiersNodes = tiersAccount && 'tiers' in tiersAccount ? tiersAccount.tiers?.nodes : undefined;
+  const accountSettings = tiersAccount?.settings;
   const tiersOptions = React.useMemo(() => getTiersOptions(tiersNodes, accountSettings), [tiersNodes, accountSettings]);
 
   // Move contributions mutation
-  const [submitMoveContributions] = useMutation(moveReceivedContributionsMutation);
+  const [submitMoveContributions] = useMutation<
+    MoveReceivedContributionsMutation,
+    MoveReceivedContributionsMutationVariables
+  >(moveReceivedContributionsMutation);
   const moveContributions = async () => {
     try {
       // Prepare variables
       const ordersInputs = selectedOrdersOptions.map(({ value }) => ({ id: value.id }));
-      const mutationVariables: {
-        orders: Array<{ id?: number | string }>;
-        tier: { isCustom: true } | { id?: number | string };
-      } = {
+      // The button is disabled until a tier is selected
+      const mutationVariables: MoveReceivedContributionsMutationVariables = {
         orders: ordersInputs,
-        tier: newTier === 'custom' ? { isCustom: true } : { id: newTier.id },
+        tier: newTier === 'custom' ? { isCustom: true } : { id: newTier!.id },
       };
 
       // Submit
@@ -185,7 +192,7 @@ const MoveReceivedContributions = () => {
             inputId={id}
             collective={receiverAccount}
             isClearable
-            onChange={option => {
+            onChange={(option: PickerOption | null) => {
               setReceiverAccount(option?.value || null);
               setSelectedOrderOptions([]);
               setNewTier(null);
@@ -199,7 +206,8 @@ const MoveReceivedContributions = () => {
           <OrdersPickerAsync
             value={selectedOrdersOptions}
             inputId={id}
-            onChange={options => setSelectedOrderOptions(options)}
+            // The picker is multi-select: it passes the list of selected options
+            onChange={options => setSelectedOrderOptions(options as ReadonlyArray<OrderOption>)}
             disabled={!receiverAccount}
             closeMenuOnSelect={false}
             account={receiverAccount}
@@ -217,7 +225,7 @@ const MoveReceivedContributions = () => {
             inputId={id}
             disabled={!tiersData}
             isLoading={tiersLoading}
-            onChange={({ value }) => setNewTier(value)}
+            onChange={(option: TierOption | null) => setNewTier(option!.value)}
             options={tiersOptions}
             value={!newTier || newTier === 'custom' ? null : getTierOption(newTier)}
           />
@@ -247,10 +255,10 @@ const MoveReceivedContributions = () => {
             ) : (
               <StyledLink
                 as={Link}
-                href={`/${receiverAccount.slug}/contribute/${newTier.slug}-${newTier.legacyId}`}
+                href={`/${receiverAccount!.slug}/contribute/${newTier!.slug}-${newTier!.legacyId}`}
                 openInNewTab
               >
-                {newTier.name} (#{newTier.legacyId})
+                {newTier!.name} (#{newTier!.legacyId})
               </StyledLink>
             )}
             .
@@ -259,11 +267,11 @@ const MoveReceivedContributions = () => {
             {selectedOrdersOptions.map(({ value: order }, index) => (
               <Container
                 key={order.id}
-                title={order.description}
+                title={order.description ?? undefined}
                 borderTop={!index ? undefined : '1px solid lightgrey'}
                 p={2}
               >
-                <Flex alignItems="center" title={order.description}>
+                <Flex alignItems="center" title={order.description ?? undefined}>
                   <Avatar collective={order.receiverAccount} size={24} />
                   <StyledTag fontSize="10px" mx={2} minWidth={75}>
                     #{order.legacyId}
@@ -272,17 +280,17 @@ const MoveReceivedContributions = () => {
                     <Span fontSize="13px">
                       {intl.formatDate(order.createdAt)}
                       {' - '}
-                      {formatCurrency(order.amount.valueInCents, order.amount.currency, {
+                      {formatCurrency(order.amount.valueInCents, order.amount.currency!, {
                         locale: intl.locale,
                       })}{' '}
-                      contribution to @{order.toAccount.slug}
+                      contribution to @{order.toAccount!.slug}
                     </Span>
                     <Span fontSize="13px">
                       Current tier:{' '}
                       {order.tier ? (
                         <StyledLink
                           as={Link}
-                          href={`/${order.toAccount.slug}/contribute/${order.tier.slug}-${order.tier.legacyId}`}
+                          href={`/${order.toAccount!.slug}/contribute/${order.tier.slug}-${order.tier.legacyId}`}
                           openInNewTab
                         >
                           {order.tier.name}

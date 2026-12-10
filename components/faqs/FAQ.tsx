@@ -165,14 +165,14 @@ const EntryContainer = styled.div<EntryContainerProps>`
 type FAQProps = {
   children?: React.ReactNode;
   /** The title to display above entries. Set to null to disable it. */
-  title?: string;
+  title?: string | null;
   /** Props for styling the title */
   titleProps?: Record<string, unknown>;
   /** If true, a border will be displayed on the left  */
   withBorderLeft?: boolean;
   /** If true, will display a button with a chevron instead of the `+` sign  */
   withNewButtons?: boolean;
-} & Omit<React.ComponentProps<typeof Container>, 'children'>;
+} & Omit<React.ComponentProps<typeof Container>, 'children' | 'title'>;
 
 /**
  * A small FAQ with expendable contents.

@@ -26,7 +26,7 @@ const OPTION_LABELS = defineMessages<{
   },
 });
 
-export const parseAmountRange = (strValue: string): [] | [number] | [number, number] => {
+export const parseAmountRange = (strValue: string | undefined): [] | [number] | [number, number] => {
   if (!strValue) {
     return [];
   } else if (strValue.endsWith('+')) {
@@ -39,16 +39,16 @@ export const parseAmountRange = (strValue: string): [] | [number] | [number, num
 
 const getOption = (
   intl: IntlShape,
-  currency: Currency,
-  minAmount: number = undefined,
-  maxAmount: number = undefined,
+  currency: Currency | undefined,
+  minAmount: number | undefined = undefined,
+  maxAmount: number | undefined = undefined,
 ) => {
   const { locale } = intl;
   return {
     value: maxAmount ? `${minAmount}-${maxAmount}` : `${minAmount}+`,
     label: intl.formatMessage(OPTION_LABELS[maxAmount ? 'rangeFromTo' : 'rangeFrom'], {
-      minAmount: formatCurrency(minAmount * 100, currency, { precision: 0, locale }),
-      maxAmount: formatCurrency(maxAmount * 100, currency, { precision: 0, locale }),
+      minAmount: formatCurrency(minAmount! * 100, currency, { precision: 0, locale }),
+      maxAmount: formatCurrency(maxAmount! * 100, currency, { precision: 0, locale }),
     }),
   };
 };
@@ -74,7 +74,8 @@ const AmountFilter = ({ currency, onChange, value, steps = [0, 50, 500, 5000], .
       inputId="expenses-amount-filter"
       data-cy="expenses-filter-amount"
       value={value ? getOption(intl, currency, min, max) : allExpensesOption}
-      onChange={({ value }) => onChange(value)}
+      // The select is not clearable, so the selected option is never null
+      onChange={option => onChange(option!.value)}
       options={options}
       {...props}
     />

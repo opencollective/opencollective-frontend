@@ -9,7 +9,7 @@ import Link from '../Link';
 import { Button } from '../ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/Card';
 
-export const ContributionCategoryPicker = ({ collective }) => {
+export const ContributionCategoryPicker = ({ collective }: { collective: { slug: string; type: string } }) => {
   return (
     <div className="max-w-5xl px-4">
       <div className="mb-8">

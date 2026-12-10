@@ -103,7 +103,7 @@ const StyledButtonContent = styled.button.withConfig({
   /** Special prop to render borderless */
   ${props => {
     if (props.asLink || props.isBorderless) {
-      const baseActiveStyles = props.theme.buttons[props.buttonStyle]?.['&:active'] || {};
+      const baseActiveStyles = (props.buttonStyle && props.theme.buttons[props.buttonStyle])?.['&:active'] || {};
 
       return css`
         background: transparent;

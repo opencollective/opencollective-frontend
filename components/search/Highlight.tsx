@@ -3,7 +3,7 @@ import { Markup } from 'interweave';
 
 import { cn } from '@/lib/utils';
 
-export function Highlight({ content, className }: { content?: string; className?: string }) {
+export function Highlight({ content, className }: { content?: string | null; className?: string }) {
   return (
     <Markup
       className={cn(

@@ -207,6 +207,43 @@ export const processApplicationMutation = gql`
   ${hostApplicationFieldsFragment}
 `;
 
+/**
+ * Fields of the children table of a hosted account (projects, events). Not part of `HostedCollectiveFields`, whose
+ * list rows only count the children (opencollective/opencollective#9086).
+ */
+export const hostedCollectiveChildFieldsFragment = gql`
+  fragment HostedCollectiveChildFields on Account {
+    id
+    publicId
+    slug
+    name
+    type
+    stats {
+      id
+      balance {
+        valueInCents
+        currency
+      }
+    }
+    ... on AccountWithHost {
+      hostFeesStructure
+      hostFeePercent
+      approvedAt
+    }
+    members(role: [ADMIN]) {
+      nodes {
+        id
+        account {
+          id
+          ...AccountHoverCardFields
+          emails
+        }
+      }
+    }
+  }
+  ${accountHoverCardFieldsFragment}
+`;
+
 export const hostedCollectiveFieldsFragment = gql`
   fragment HostedCollectiveFields on Account {
     id
@@ -313,35 +350,11 @@ export const hostedCollectiveFieldsFragment = gql`
       startsAt
       endsAt
     }
+    # List rows only count the children by type, see HostedCollectiveChildFields
     childrenAccounts {
       nodes {
         id
-        publicId
-        slug
-        name
         type
-        stats {
-          id
-          balance {
-            valueInCents
-            currency
-          }
-        }
-        ... on AccountWithHost {
-          hostFeesStructure
-          hostFeePercent
-          approvedAt
-        }
-        members(role: [ADMIN]) {
-          nodes {
-            id
-            account {
-              id
-              ...AccountHoverCardFields
-              emails
-            }
-          }
-        }
       }
     }
     memberInvitations(role: [ADMIN]) {
@@ -516,6 +529,12 @@ export const hostedCollectiveDetailQuery = gql`
         }
       }
       ...HostedCollectiveFields
+      childrenAccounts {
+        nodes {
+          id
+          ...HostedCollectiveChildFields
+        }
+      }
       transactions(limit: 10, offset: 0, kind: [ADDED_FUNDS, CONTRIBUTION, EXPENSE]) {
         nodes {
           id
@@ -582,6 +601,7 @@ export const hostedCollectiveDetailQuery = gql`
   }
 
   ${hostedCollectiveFieldsFragment}
+  ${hostedCollectiveChildFieldsFragment}
 `;
 
 export const allCollectivesQuery = gql`

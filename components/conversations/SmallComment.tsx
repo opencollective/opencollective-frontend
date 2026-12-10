@@ -3,7 +3,7 @@ import { clsx } from 'clsx';
 import { LockIcon, NotepadText } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
-import commentTypes from '../../lib/constants/commentTypes';
+import { CommentType } from '../../lib/graphql/types/v2/graphql';
 import { cn } from '../../lib/utils';
 
 import { AccountHoverCard } from '../AccountHoverCard';
@@ -23,7 +23,7 @@ export default function SmallComment(props: CommentProps) {
   const hasActions = !isEditing;
   const comment = props.comment;
   const { ref, anchorHash, isHighlighted } = useCommentAnchor(comment);
-  const isPrivateNote = comment.type === commentTypes.PRIVATE_NOTE;
+  const isPrivateNote = comment.type === CommentType.PRIVATE_NOTE;
 
   return (
     <div
@@ -42,7 +42,8 @@ export default function SmallComment(props: CommentProps) {
           <div className="relative">
             <div className={clsx('timeline-indicator absolute top-[-16px] bottom-[-16px] left-[20px] border-l')} />
             <AccountHoverCard
-              account={comment.fromAccount}
+              // The hover card handles missing accounts
+              account={comment.fromAccount as React.ComponentProps<typeof AccountHoverCard>['account']}
               trigger={
                 <div className="relative">
                   <Avatar collective={comment.fromAccount} radius={40} />
@@ -65,27 +66,35 @@ export default function SmallComment(props: CommentProps) {
                 canEdit={props.canEdit}
                 isEditing={isEditing}
                 showEditIcon={false}
-                prepareVariables={(comment, html) => ({ comment: { id: comment.id, html } })}
+                prepareVariables={(comment: { id: string }, html: string) => ({ comment: { id: comment.id, html } })}
                 disableEditor={() => setEditing(false)}
                 warnIfUnsavedChanges
                 required
               >
-                {({ isEditing, setValue, setUploading }) =>
+                {({
+                  isEditing,
+                  setValue,
+                  setUploading,
+                }: {
+                  isEditing: boolean;
+                  setValue: (draft: string) => void;
+                  setUploading?: (uploading: boolean) => void;
+                }) =>
                   !isEditing ? (
                     <HTMLContent
                       fontSize="14px"
                       maxCollapsedHeight={400}
                       collapsable
                       collapsePadding={22}
-                      content={comment.html}
+                      content={comment.html ?? undefined}
                       data-cy="comment-body"
                       readMoreMessage={<FormattedMessage defaultMessage="Read more" id="ContributeCard.ReadMore" />}
                     />
                   ) : (
                     <RichTextEditor
                       kind="COMMENT"
-                      defaultValue={comment.html}
-                      onChange={e => setValue(e.target.value)}
+                      defaultValue={comment.html ?? undefined}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setValue(e.target.value)}
                       fontSize="14px"
                       autoFocus
                       setUploading={setUploading}
@@ -117,7 +126,7 @@ export default function SmallComment(props: CommentProps) {
             onDelete={props.onDelete}
             onEditClick={() => setEditing(true)}
             onReplyClick={() => {
-              props.onReplyClick(comment);
+              props.onReplyClick?.(comment);
             }}
           />
         )}

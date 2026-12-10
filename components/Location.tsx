@@ -21,7 +21,7 @@ interface LocationProps {
     lat?: number;
     long?: number;
     country?: string;
-  };
+  } | null;
 }
 
 /**
@@ -55,9 +55,10 @@ function Location({ location, showTitle = true }: Readonly<LocationProps>) {
     return null;
   }
 
+  // Missing coordinates are coerced to `NaN`, which selects the search link (an empty address is looked up as "undefined")
   const openStreetMapLink =
-    isNaN(lat) || isNaN(long)
-      ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(address)}`
+    isNaN(lat as number) || isNaN(long as number)
+      ? `https://www.openstreetmap.org/search?query=${encodeURIComponent(address as string)}`
       : `https://www.openstreetmap.org/?mlat=${lat}&amp;mlon=${long}#map=16/${lat}/${long}`;
 
   return (

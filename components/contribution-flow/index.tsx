@@ -195,7 +195,7 @@ type ContributionFlowState = {
   stepProfile: ContributionFlowStepProfile | null;
   stepPayment: ContributionFlowStepPayment | null;
   stepSummary: ContributionFlowStepSummary | null;
-  step: string;
+  step: string | undefined;
   stepDetails: ContributionFlowStepDetails;
 };
 
@@ -311,12 +311,12 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
       this.setState({ stepProfile: this.getDefaultStepProfile() });
 
       // reset the state if it was a guest
-      if (this.state.stepProfile.isGuest) {
-        const previousEmail = this.state.stepProfile.email;
+      if (this.state.stepProfile!.isGuest) {
+        const previousEmail = this.state.stepProfile!.email;
         const newStepProfile = this.getDefaultStepProfile();
         const hasChangedEmail = previousEmail && previousEmail !== newStepProfile.email;
         this.setState({ stepProfile: newStepProfile, stepSummary: null, stepPayment: null });
-        if (hasChangedEmail && ![STEPS.DETAILS, STEPS.PROFILE].includes(this.state.step)) {
+        if (hasChangedEmail && ![STEPS.DETAILS, STEPS.PROFILE].includes(this.state.step!)) {
           this.pushStepRoute(STEPS.PROFILE); // Force user to re-fill profile
         }
       }
@@ -355,7 +355,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
         this.setState({ isNavigating: true }, async () => {
           await this.props.router.replace(
             { pathname: route, query: omitBy(queryHelper.encode(expectedUrlState), isNil) },
-            null,
+            undefined,
             { scroll: false, shallow: true },
           );
           this.setState({ isNavigating: false });
@@ -491,7 +491,11 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
 
       const returnUrl = new URL(`${baseRoute}/donate/success`);
       returnUrl.searchParams.set('OrderId', order.id);
-      returnUrl.searchParams.set('stripeAccount', (stripeData?.stripe as { stripeAccount?: string })?.stripeAccount);
+      // Existing behavior: a missing account is written as the string 'undefined'
+      returnUrl.searchParams.set(
+        'stripeAccount',
+        String((stripeData?.stripe as { stripeAccount?: string })?.stripeAccount),
+      );
 
       const queryParams = this.getQueryParams();
       if (queryParams.redirect) {
@@ -552,7 +556,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
     if (!response) {
       this.handleError(message);
     } else if (response.paymentIntent) {
-      const stripe = await getStripe(null, account);
+      const stripe = await getStripe(undefined, account ?? undefined);
       const result = await stripe!.handleCardAction(response.paymentIntent.client_secret);
       if (result.error) {
         this.handleError(result.error.message);
@@ -801,7 +805,9 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
     const encodedQueryParams = newQueryParams || queryHelper.encode(queryParams);
     const route = this.getRoute(stepName === 'details' ? '' : stepName);
     const navigateFn = replace ? router.replace : router.push;
-    await navigateFn({ pathname: route, query: omitBy(encodedQueryParams, value => !value) }, null, { shallow: true });
+    await navigateFn({ pathname: route, query: omitBy(encodedQueryParams, value => !value) }, undefined, {
+      shallow: true,
+    });
     this.setState({ isNavigating: false });
     this.scrollToTop();
 

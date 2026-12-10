@@ -116,7 +116,7 @@ export const WhoIsGettingPaidForm = memoWithGetFormProps(function WhoIsGettingPa
   const isUSHostWithTaxFormsEnabled =
     props.host?.location?.country === 'US' && isFeatureEnabled(props.host, FEATURES.TAX_FORMS);
   const isUSEntityRequired = React.useCallback(
-    (account: ExpenseForm['options']['payoutProfiles'][number] | ExpenseForm['options']['payee']) => {
+    (account: NonNullable<ExpenseForm['options']['payoutProfiles']>[number] | ExpenseForm['options']['payee']) => {
       if (!isUSHostWithTaxFormsEnabled || !account) {
         return false;
       }
@@ -508,7 +508,7 @@ const VendorOption = React.memo(function VendorOption(props: {
 });
 
 function LegalNameWarning(props: {
-  account: ExpenseForm['options']['payoutProfiles'][number] | ExpenseForm['options']['payee'];
+  account: NonNullable<ExpenseForm['options']['payoutProfiles']>[number] | ExpenseForm['options']['payee'];
   updateLegalName: ExpenseForm['actions']['updateLegalName'];
 }) {
   const intl = useIntl();
@@ -574,7 +574,7 @@ function LegalNameWarning(props: {
 }
 
 function USPersonWarning(props: {
-  account: ExpenseForm['options']['payoutProfiles'][number] | ExpenseForm['options']['payee'];
+  account: NonNullable<ExpenseForm['options']['payoutProfiles']>[number] | ExpenseForm['options']['payee'];
   updateUSEntityStatus: ExpenseForm['actions']['updateUSEntityStatus'];
 }) {
   const intl = useIntl();

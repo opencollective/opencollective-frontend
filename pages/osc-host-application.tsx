@@ -166,7 +166,7 @@ const OSCHostApplication = ({
   const hasHost = collective && host?.id;
   const popularTags =
     hostData?.tagStats?.nodes
-      ?.map(({ tag }) => tag)
+      ?.map(stat => stat!.tag)
       .filter(tag => !(IGNORED_TAGS as readonly string[]).includes(tag)) || [];
 
   React.useEffect(() => {

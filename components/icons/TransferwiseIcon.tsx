@@ -5,7 +5,7 @@ import CustomStyledIcon from './CustomStyledIcon';
 /**
  * Set color to `#00cdff` to use the default Transferwise color.
  */
-const TransferwiseIcon = props => {
+const TransferwiseIcon = (props: React.ComponentProps<typeof CustomStyledIcon>) => {
   return (
     <CustomStyledIcon size="64" viewBox="-0.753 -0.753 9.424 9.407" {...props}>
       <path

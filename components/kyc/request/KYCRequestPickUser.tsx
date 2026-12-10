@@ -40,7 +40,7 @@ export function KYCRequestPickUser(props: KYCRequestPickUserProps) {
           types={[CollectiveType.USER]}
           noCache
           limit={20}
-          onChange={({ value }) => {
+          onChange={({ value }: { value: Account }) => {
             props.onSelectedAccountChange(value);
           }}
         />

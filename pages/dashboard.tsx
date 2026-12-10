@@ -301,10 +301,10 @@ const parseQuery = (query: ParsedUrlQuery) => {
 export const getServerSideProps = async (context: Context) => {
   const whitelabel = getWhitelabelProps(context);
   // Dashboard should always be opened on the platform domain
-  if (whitelabel.isWhitelabelDomain) {
+  if (whitelabel!.isWhitelabelDomain) {
     return {
       redirect: {
-        destination: process.env.WEBSITE_URL + (whitelabel.path || '/dashboard'),
+        destination: process.env.WEBSITE_URL + (whitelabel!.path || '/dashboard'),
         permanent: false,
       },
     };
@@ -361,7 +361,7 @@ const DashboardPage = () => {
 
   // Clear last visited workspace account if not admin
   React.useEffect(() => {
-    if (account && !LoggedInUser.canSeeDashboard(account) && !(isRootProfile && isRootUser)) {
+    if (account && !LoggedInUser!.canSeeDashboard(account) && !(isRootProfile && isRootUser)) {
       setWorkspace({ slug: undefined });
     }
   }, [account]);

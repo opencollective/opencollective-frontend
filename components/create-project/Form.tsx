@@ -73,8 +73,9 @@ type CreateProjectFormProps = {
   error?: string;
   parent?: Record<string, unknown>;
   loading?: boolean;
-  onSubmit?: (values: CreateProjectFormValues) => void;
-  intl?: IntlShape;
+  onSubmit: (values: CreateProjectFormValues) => void;
+  /** @ignore from injectIntl */
+  intl: IntlShape;
   onChange?: (values: CreateProjectFormValues) => void;
   github?: Record<string, unknown>;
   router: Router;
@@ -153,7 +154,7 @@ class CreateProjectForm extends React.Component<CreateProjectFormProps> {
               {formik => {
                 const { handleSubmit, errors, touched, setFieldValue } = formik;
 
-                const handleSlugChange = e => {
+                const handleSlugChange = (e: React.ChangeEvent<HTMLInputElement>) => {
                   if (!touched.slug) {
                     setFieldValue('slug', suggestSlug(e.target.value));
                   }
@@ -186,12 +187,12 @@ class CreateProjectForm extends React.Component<CreateProjectFormProps> {
                     >
                       {inputProps => (
                         <Field
-                          onChange={e => {
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                             setFieldValue('slug', e.target.value);
                           }}
                           as={StyledInputGroup}
                           {...inputProps}
-                          prepend={`opencollective.com/${parent.slug}/projects/`}
+                          prepend={`opencollective.com/${parent!.slug}/projects/`}
                           placeholder={placeholders.slug}
                         />
                       )}

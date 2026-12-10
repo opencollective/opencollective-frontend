@@ -242,7 +242,7 @@ const ContactForm = () => {
                     useCompactMode
                     types={['COLLECTIVE', 'ORGANIZATION', 'EVENT', 'PROJECT', 'USER', 'FUND']}
                     createCollectiveOptionalFields={['location.address', 'location.country']}
-                    onChange={value =>
+                    onChange={(value: { value: Parameters<typeof getCollectivePageCanonicalURL>[0] }[]) =>
                       setFieldValue(
                         'relatedCollectives',
                         value.map(element => getCollectivePageCanonicalURL(element.value)),

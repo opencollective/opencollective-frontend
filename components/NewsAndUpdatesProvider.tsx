@@ -9,7 +9,7 @@ const NewsAndUpdatesContext = React.createContext<NewsAndUpdatesContextValue>({
   setShowNewsAndUpdates: () => {},
 });
 
-const NewsAndUpdatesProvider = ({ children }) => {
+const NewsAndUpdatesProvider = ({ children }: { children: React.ReactNode }) => {
   const [showNewsAndUpdates, setShowNewsAndUpdates] = useState(false);
 
   const context = {
@@ -24,10 +24,12 @@ export const useNewsAndUpdates = () => {
   return useContext(NewsAndUpdatesContext);
 };
 
-export const withNewsAndUpdates = WrappedComponent => {
-  const WithNewsAndUpdates = props => (
+export const withNewsAndUpdates = <P extends object>(
+  WrappedComponent: React.ComponentType<P> & { getInitialProps?: (context: unknown) => unknown },
+) => {
+  const WithNewsAndUpdates = (props: Partial<P>) => (
     <NewsAndUpdatesContext.Consumer>
-      {context => <WrappedComponent {...context} {...props} />}
+      {context => <WrappedComponent {...(context as P)} {...(props as P)} />}
     </NewsAndUpdatesContext.Consumer>
   );
 

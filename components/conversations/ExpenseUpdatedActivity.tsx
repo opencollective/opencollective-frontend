@@ -80,7 +80,8 @@ const PayoutMethodReplacedMessage = defineMessage({
 /** Title for system expense updates, `null` to fall back to the generic "Expense updated" */
 export const getExpenseUpdatedMessage = (data: ExpenseUpdatedActivityData): MessageDescriptor | null => {
   if (isTaxFormUpdate(data)) {
-    return TaxFormMessages[data.newData?.taxFormStatus] || TaxFormUpdatedMessage;
+    const taxFormStatus = data.newData?.taxFormStatus as LegalDocumentRequestStatus | undefined;
+    return (taxFormStatus && TaxFormMessages[taxFormStatus]) || TaxFormUpdatedMessage;
   } else if (isPayoutMethodUpdate(data)) {
     return isPayoutMethodReplaced(data) ? PayoutMethodReplacedMessage : PayoutMethodUpdatedMessage;
   } else {
@@ -99,7 +100,7 @@ export const getExpenseUpdatedIcon = (data: ExpenseUpdatedActivityData) => {
 };
 
 /** Flattens `{ details: { address: { city } } }` into `{ 'details.address.city': value }` */
-const flattenObject = (obj: Record<string, unknown>, prefix = ''): Record<string, unknown> =>
+const flattenObject = (obj: Record<string, unknown> | undefined, prefix = ''): Record<string, unknown> =>
   Object.entries(obj || {}).reduce((result, [key, value]) => {
     const path = prefix ? `${prefix}.${key}` : key;
     if (isPlainObject(value)) {
@@ -120,8 +121,12 @@ const formatValue = (value: unknown): React.ReactNode => {
 };
 
 const getPayoutMethodChanges = (previous: PayoutMethodSnapshot, next: PayoutMethodSnapshot) => {
-  const before = { name: previous.name, currency: previous.currency, ...flattenObject(previous.data) };
-  const after = { name: next.name, currency: next.currency, ...flattenObject(next.data) };
+  const before: Record<string, unknown> = {
+    name: previous.name,
+    currency: previous.currency,
+    ...flattenObject(previous.data),
+  };
+  const after: Record<string, unknown> = { name: next.name, currency: next.currency, ...flattenObject(next.data) };
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   return keys
     .filter(key => !isEqual(before[key], after[key]))

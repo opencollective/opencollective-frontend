@@ -21,7 +21,7 @@ const AttachedFiles = ({ files, onRemove, openFileViewer, size = 88 }: AttachedF
   return (
     <Flex flexWrap="wrap" gridGap="16px">
       {files?.map((file, idx) => (
-        <Box key={file['id'] || file['url'] || `local-file-${idx}`}>
+        <Box key={(file instanceof File ? undefined : file.id || file.url) || `local-file-${idx}`}>
           {file instanceof File ? (
             <LocalFilePreview size={88} file={file} />
           ) : (

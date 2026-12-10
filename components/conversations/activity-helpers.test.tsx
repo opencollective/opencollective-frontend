@@ -7,7 +7,7 @@ import { ACTIVITIES_INFO } from './activity-helpers';
 const renderDetails = (data: Record<string, unknown>) =>
   render(
     <IntlProvider locale="en">
-      <div>{ACTIVITIES_INFO.COLLECTIVE_EXPENSE_ERROR.renderDetails(data)}</div>
+      <div>{ACTIVITIES_INFO.COLLECTIVE_EXPENSE_ERROR.renderDetails?.(data)}</div>
     </IntlProvider>,
   );
 

@@ -53,7 +53,7 @@ type HeaderProps = {
   /** If true, a no-robots meta will be added to the page */
   noRobots?: boolean;
   /** @ignore from injectIntl */
-  intl?: IntlShape;
+  intl: IntlShape;
   LoggedInUser?: Record<string, unknown>;
   loading?: boolean;
 };
@@ -84,7 +84,7 @@ class Header extends React.Component<HeaderProps> {
       }
     }
 
-    if (!title.match(/open collective/i)) {
+    if (!title!.match(/open collective/i)) {
       title = `${title} - Open Collective`;
     }
 
@@ -128,7 +128,7 @@ class Header extends React.Component<HeaderProps> {
         rel: 'alternate',
         type: 'application/rss+xml',
         title: intl.formatMessage({ id: 'updates', defaultMessage: 'Updates' }),
-        href: `https://rss.opencollective.com/${collective.slug}/updates.rss`,
+        href: `https://rss.opencollective.com/${collective!.slug}/updates.rss`,
       });
     }
 

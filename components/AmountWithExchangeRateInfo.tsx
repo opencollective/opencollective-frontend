@@ -1,10 +1,14 @@
 import React from 'react';
 import { InfoCircle } from '@styled-icons/boxicons-regular/InfoCircle';
 import { round } from 'lodash-es';
-import type { IntlShape } from 'react-intl';
+import type { IntlShape, MessageDescriptor } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
-import type { CurrencyExchangeRate, CurrencyExchangeRateInput } from '../lib/graphql/types/v2/graphql';
+import type {
+  CurrencyExchangeRate,
+  CurrencyExchangeRateInput,
+  CurrencyExchangeRateSourceType,
+} from '../lib/graphql/types/v2/graphql';
 import { cn } from '../lib/utils';
 
 import DateTime from './DateTime';
@@ -19,7 +23,7 @@ type AmountWithExchangeRateInfoProps = {
     value?: number | null;
     valueInCents?: number | null;
   };
-  amountClassName?: string;
+  amountClassName?: string | null;
   showCurrencyCode?: boolean;
   invertIconPosition?: boolean;
   warning?: React.ReactNode;
@@ -34,14 +38,14 @@ type FxRateInfoOptions = {
   error?: React.ReactNode;
 };
 
-const I18N_FX_RATE_SOURCE_LABEL = defineMessages({
+const I18N_FX_RATE_SOURCE_LABEL: Partial<Record<CurrencyExchangeRateSourceType, MessageDescriptor>> = defineMessages({
   USER: {
     id: 'Tags.USER',
     defaultMessage: 'User',
   },
 });
 
-const FX_RATE_SOURCE_LABEL = {
+const FX_RATE_SOURCE_LABEL: Partial<Record<CurrencyExchangeRateSourceType, string>> = {
   PAYPAL: 'PayPal',
   OPENCOLLECTIVE: 'Open Collective',
   WISE: 'Wise',
@@ -120,16 +124,16 @@ const AmountWithExchangeRateInfo = ({
       display="block"
       containerVerticalAlign="middle"
       noTooltip={!exchangeRate}
-      content={() => formatFxRateInfo(intl, exchangeRate, { warning, error })}
+      content={() => (exchangeRate ? formatFxRateInfo(intl, exchangeRate, { warning, error }) : null)}
     >
       {/* `noWrap` is not a valid `flex-wrap` value (browsers ignore it); preserved for behaviour parity - see PLAN.md */}
       <Flex flexWrap="nowrap" alignItems="center" flexDirection={invertIconPosition ? 'row-reverse' : 'row'} gap="4px">
         <div className={cn('flex flex-row gap-1 whitespace-nowrap', amountWrapperClassName)}>
           <FormattedMoneyAmount
-            amount={valueInCents ?? Math.round(value * 100)}
+            amount={valueInCents ?? Math.round(value! * 100)}
             currency={currency}
             precision={2}
-            amountClassName={amountClassName || null}
+            amountClassName={amountClassName || undefined}
             showCurrencyCode={showCurrencyCode}
             isApproximate={exchangeRate?.isApproximate}
             currencyCodeClassName={currencyCodeClassName}

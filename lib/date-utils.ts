@@ -75,7 +75,7 @@ export const getIntervalFromContributionFrequency = (
 /**
  * Takes a date and returns it as a string in the format YYYY-MM-DD
  */
-export const stripTime = date => {
+export const stripTime = (date: ConfigType) => {
   if (!date) {
     return null;
   } else {

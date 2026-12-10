@@ -1,8 +1,10 @@
+import type { IntlShape } from 'react-intl';
+
 import { verifyFieldLength } from '../../lib/form-utils';
 import { OAuthScope } from '../../lib/graphql/types/v2/graphql';
 
-export const validatePersonalTokenValues = (intl, values) => {
-  const errors = {};
+export const validatePersonalTokenValues = (intl: IntlShape, values: object) => {
+  const errors: Record<string, unknown> = {};
   verifyFieldLength(intl, errors, values, 'name', 3, 100);
   return errors;
 };

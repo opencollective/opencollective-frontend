@@ -87,7 +87,7 @@ type SearchFormProps = {
   className?: string;
   onClearFilter?: () => void;
   /** @ignore from injectIntl */
-  intl?: IntlShape;
+  intl: IntlShape;
   /** Padding on the wrapper, defaults to 1 */
   py?: number;
   showSearchButton?: boolean;
@@ -106,9 +106,10 @@ class SearchForm extends React.Component<SearchFormProps, SearchFormState> {
     this.state = { isLoading: false };
   }
 
-  handleSubmit = event => {
+  handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const searchInput = event.target.elements.q;
+    // The submitted form has an input named "q"
+    const searchInput = event.currentTarget.elements.namedItem('q') as HTMLInputElement;
     this.setState({ isLoading: true });
     this.props.router.push({ pathname: '/search', query: { q: searchInput.value } });
     this.props.closeSearchModal?.();

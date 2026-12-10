@@ -1,4 +1,5 @@
 import React from 'react';
+import type { RowData } from '@tanstack/react-table';
 import { clsx } from 'clsx';
 import { ArrowDown10, ArrowDownZA, ArrowUp10, ArrowUpDown, ArrowUpZA, CheckIcon, EyeOff, Filter } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -17,7 +18,7 @@ import {
 
 import type { Column, Table } from './tableFeatures';
 
-interface ColumnHeaderProps<TData, TValue> {
+interface ColumnHeaderProps<TData extends RowData, TValue> {
   table: Table<TData>;
   column: Column<TData, TValue>;
   sortField?: string;
@@ -25,7 +26,7 @@ interface ColumnHeaderProps<TData, TValue> {
   sortType?: 'alphabetic' | 'numerical';
 }
 
-export function ColumnHeader<TData, TValue>({
+export function ColumnHeader<TData extends RowData, TValue>({
   table,
   column,
   sortField,

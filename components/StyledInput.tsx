@@ -14,7 +14,7 @@ import { background, border, color, flexbox, layout, space, typography } from 's
 import { overflow } from '../lib/styled-system-custom-properties';
 import { defaultShouldForwardProp } from '@/lib/styled_components_utils';
 
-const getBorderColor = ({ error = undefined, success = undefined }) => {
+const getBorderColor = ({ error = undefined, success = undefined }: { error?: unknown; success?: unknown }) => {
   if (error) {
     return themeGet('colors.red.500');
   }

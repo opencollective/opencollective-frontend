@@ -1,7 +1,9 @@
 import React from 'react';
 import { ChevronDown } from '@styled-icons/boxicons-regular/ChevronDown';
 import { InfoCircle } from '@styled-icons/boxicons-regular/InfoCircle';
+import type { ConfigType } from 'dayjs';
 import { has } from 'lodash-es';
+import type { IntlShape } from 'react-intl';
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
 
 import { parseDateInterval, stripTime } from '../../lib/date-utils';
@@ -22,15 +24,21 @@ import FilterButtonContainer from './FilterButtonContainer';
 
 const DEFAULT_INTERVAL = { from: '', to: '', timezoneType: 'local' };
 
+/** The interval as stored internally, with dates formatted as '2020-01-01' */
+type StoredInterval = { from: string | null; to: string | null; timezoneType: string };
+
+type IntervalObject = { from?: ConfigType; to?: ConfigType; timezoneType?: string };
+
 /**
  * Get a date range as stored internally from a `value` prop, that can be either an object
  * like { from, to } or a stringified value (see `encodeDateInterval`).
  */
-const getIntervalFromValue = value => {
-  const isIntervalObject = value => typeof value === 'object' && has(value, 'from') && has(value, 'to');
-  const intervalFromValue = isIntervalObject(value) ? { ...value } : parseDateInterval(value);
+const getIntervalFromValue = (value: string | IntervalObject | undefined): StoredInterval => {
+  const isIntervalObject = (value: unknown): value is IntervalObject =>
+    typeof value === 'object' && has(value, 'from') && has(value, 'to');
+  const intervalFromValue: IntervalObject = isIntervalObject(value) ? { ...value } : parseDateInterval(value as string);
   if (intervalFromValue.timezoneType === 'UTC') {
-    const toUTC = date => (date ? dayjs.utc(date) : null);
+    const toUTC = (date: ConfigType) => (date ? dayjs.utc(date) : null);
     intervalFromValue.from = toUTC(intervalFromValue.from);
     intervalFromValue.to = toUTC(intervalFromValue.to);
   }
@@ -46,7 +54,7 @@ const getIntervalFromValue = value => {
  * Update `interval` with a new value for `from` or `to` and return the updated interval
  * as a new object.
  */
-const getNewInterval = (interval, changeField, newValue) => {
+const getNewInterval = (interval: StoredInterval, changeField: 'from' | 'to', newValue: string) => {
   const newInterval = { ...interval };
   newInterval[changeField] = newValue;
   return newInterval;
@@ -56,7 +64,7 @@ const getNewInterval = (interval, changeField, newValue) => {
  * Date is locally stored as '2020-01-01'. We need to force the time to make sure it's not modified
  * by timezones when parsed.
  */
-const parseDateForDateRange = (dateStr, isEndOfDay) => {
+const parseDateForDateRange = (dateStr: string | null, isEndOfDay: boolean) => {
   if (!dateStr) {
     return null;
   } else if (!isEndOfDay) {
@@ -68,7 +76,7 @@ const parseDateForDateRange = (dateStr, isEndOfDay) => {
 
 const UTC_LABEL = defineMessage({ defaultMessage: 'Coordinated Universal Time', id: '94IjMb' });
 
-const getTimeZoneTypeName = (intl, timezone) => {
+const getTimeZoneTypeName = (intl: IntlShape, timezone: string) => {
   if (timezone === 'local') {
     try {
       return intl.timeZone || dayjs.tz.guess();
@@ -83,11 +91,11 @@ const getTimeZoneTypeName = (intl, timezone) => {
 };
 
 type PeriodFilterFormProps = {
-  onChange: (interval: { from: string; to: string; timezoneType: string }) => void;
+  onChange: (interval: StoredInterval) => void;
   onValidate?: (isValid: boolean) => void;
-  value?: Partial<{ from: string; to: string; timezoneType: string }>;
-  minDate?: string;
-  inputId: string;
+  value: StoredInterval;
+  minDate?: string | null;
+  inputId?: string;
   omitPresets?: boolean;
   disabled?: boolean;
 };
@@ -105,7 +113,7 @@ const PeriodFilterForm = ({
   const intl = useIntl();
   const formattedMin = stripTime(minDate);
 
-  const setDate = (changeField, date) => {
+  const setDate = (changeField: 'from' | 'to', date: string) => {
     const newInterval = getNewInterval(value, changeField, date);
     onChange(newInterval);
 
@@ -191,7 +199,7 @@ const PeriodFilterForm = ({
             lineHeight={1}
             fontSize="13px"
             value={value.from || ''}
-            min={formattedMin}
+            min={formattedMin ?? undefined}
             onChange={e => setDate('from', e.target.value)}
             disabled={disabled}
           />
@@ -213,8 +221,8 @@ const PeriodFilterForm = ({
             lineHeight={1}
             fontSize="13px"
             value={value.to || ''}
-            min={formattedMin}
-            max={stripTime(new Date())}
+            min={formattedMin ?? undefined}
+            max={stripTime(new Date())!}
             onChange={e => setDate('to', e.target.value)}
             disabled={disabled}
           />
@@ -240,7 +248,7 @@ interface PeriodFilterProps {
         timezoneType?: string;
       };
   inputId?: string;
-  minDate?: string;
+  minDate?: string | null;
 }
 
 const PeriodFilter = ({ onChange, value, inputId, minDate = null, ...props }: PeriodFilterProps) => {

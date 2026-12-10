@@ -2,7 +2,7 @@ import React from 'react';
 
 import CustomStyledIcon from './CustomStyledIcon';
 
-const AddReactionIcon = props => (
+const AddReactionIcon = (props: React.ComponentProps<typeof CustomStyledIcon>) => (
   <CustomStyledIcon fill="none" width="17" height="16" viewBox="0 0 17 16" {...props}>
     <path
       fill="#9D9FA3"

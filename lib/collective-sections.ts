@@ -427,7 +427,11 @@ export const hasSection = (sections: SectionsList | null | undefined, sectionNam
   }
 };
 
-export const isSectionEnabled = (sections: SectionsList | null | undefined, sectionName: string, isAdmin?: boolean) => {
+export const isSectionEnabled = (
+  sections: SectionsList | null | undefined,
+  sectionName: string,
+  isAdmin?: boolean | null,
+) => {
   const path = getSectionPath(sections, sectionName);
   if (path) {
     const section = get(sections, path);

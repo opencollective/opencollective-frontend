@@ -8,6 +8,16 @@ import { isHeavyAccount, isIndividualAccount } from '../../../lib/collective';
 import { TransactionKind } from '../../../lib/constants/transactions';
 import { EMPTY_ARRAY } from '../../../lib/constants/utils';
 import { gql } from '../../../lib/graphql/helpers';
+import type {
+  BudgetSectionForIndividualQuery,
+  BudgetSectionForIndividualQueryVariables,
+  BudgetSectionWithHostQuery,
+  BudgetSectionWithHostQueryVariables,
+  BudgetSectionWithoutHostQuery,
+  BudgetSectionWithoutHostQueryVariables,
+  TransactionKind as GraphQLTransactionKind,
+} from '../../../lib/graphql/types/v2/graphql';
+import type LoggedInUser from '../../../lib/LoggedInUser';
 import { getCollectivePageRoute } from '../../../lib/url-helpers';
 
 import { accountingCategorySelectFieldsFragment } from '@/components/AccountingCategorySelect';
@@ -217,7 +227,7 @@ const budgetSectionWithHostQuery = gql`
   ${budgetSectionAccountFieldsFragment}
 `;
 
-export const getBudgetSectionQuery = (hasHost, isIndividual) => {
+export const getBudgetSectionQuery = (hasHost: boolean, isIndividual: boolean) => {
   if (hasHost) {
     return budgetSectionWithHostQuery;
   } else if (isIndividual) {
@@ -227,15 +237,28 @@ export const getBudgetSectionQuery = (hasHost, isIndividual) => {
   }
 };
 
-export const getBudgetSectionQueryVariables = (collectiveSlug, isIndividual, host, isHost) => {
+export const getBudgetSectionQueryVariables = (
+  collectiveSlug: string,
+  isIndividual: boolean,
+  host: { slug?: string } | null | undefined,
+  isHost: boolean | null | undefined,
+):
+  | BudgetSectionWithHostQueryVariables
+  | BudgetSectionWithoutHostQueryVariables
+  | BudgetSectionForIndividualQueryVariables => {
   if (isIndividual) {
-    return { slug: collectiveSlug, limit: 3, kind: getDefaultKinds().filter(kind => kind !== TransactionKind.EXPENSE) };
+    return {
+      slug: collectiveSlug,
+      limit: 3,
+      // `TransactionKind` has the same values as the generated enum
+      kind: getDefaultKinds().filter(kind => kind !== TransactionKind.EXPENSE) as GraphQLTransactionKind[],
+    };
   } else {
     return {
       slug: collectiveSlug,
       host: host ? { slug: host.slug } : null,
       limit: 3,
-      kind: getDefaultKinds({ isHost: Boolean(isHost) }),
+      kind: getDefaultKinds({ isHost: Boolean(isHost) }) as GraphQLTransactionKind[],
       heavyAccount: isHeavyAccount(collectiveSlug),
     };
   }
@@ -249,9 +272,17 @@ const BudgetItemContainer = styled.div<{ $isFirst?: boolean }>`
     `}
 `;
 
-const FILTERS = ['all', 'expenses', 'transactions'];
+type BudgetFilter = 'all' | 'expenses' | 'transactions';
 
-const geFilterLabel = (filter, isIndividual) => {
+const FILTERS: BudgetFilter[] = ['all', 'expenses', 'transactions'];
+
+type BudgetData = BudgetSectionWithHostQuery | BudgetSectionWithoutHostQuery | BudgetSectionForIndividualQuery;
+
+type BudgetExpense = NonNullable<NonNullable<NonNullable<BudgetData['expenses']>['nodes']>[number]>;
+
+type BudgetTransaction = NonNullable<NonNullable<NonNullable<BudgetData['transactions']>['nodes']>[number]>;
+
+const geFilterLabel = (filter: BudgetFilter, isIndividual: boolean) => {
   switch (filter) {
     case 'all':
       return <FormattedMessage id="SectionTransactions.All" defaultMessage="All" />;
@@ -268,7 +299,11 @@ const geFilterLabel = (filter, isIndividual) => {
   }
 };
 
-const getBudgetItems = (transactions, expenses, filter) => {
+const getBudgetItems = (
+  transactions: BudgetTransaction[],
+  expenses: BudgetExpense[],
+  filter: BudgetFilter,
+): Array<BudgetTransaction | BudgetExpense> => {
   if (filter === 'expenses') {
     return expenses;
   } else if (filter === 'transactions') {
@@ -276,13 +311,25 @@ const getBudgetItems = (transactions, expenses, filter) => {
   } else {
     const expenseIds = expenses.map(expense => expense.id);
     const transactionsWithoutMatchingExpense = transactions.filter(
-      transaction => !expenseIds.includes(transaction.expense?.id),
+      transaction => !(expenseIds as Array<string | undefined>).includes(transaction.expense?.id),
     );
     return orderBy([...transactionsWithoutMatchingExpense, ...expenses], 'createdAt', 'desc').slice(0, 3);
   }
 };
 
-const ViewAllLink = ({ collective, filter, hasExpenses, hasTransactions, isIndividual }) => {
+const ViewAllLink = ({
+  collective,
+  filter,
+  hasExpenses,
+  hasTransactions,
+  isIndividual,
+}: {
+  collective: Parameters<typeof getCollectivePageRoute>[0];
+  filter: BudgetFilter;
+  hasExpenses: boolean;
+  hasTransactions: boolean;
+  isIndividual: boolean;
+}) => {
   const isFilterAll = filter === 'all';
   if (filter === 'expenses' || (isFilterAll && hasExpenses && !hasTransactions)) {
     return (
@@ -329,18 +376,32 @@ const ViewAllLink = ({ collective, filter, hasExpenses, hasTransactions, isIndiv
  * The budget section. Shows the expenses, the latest transactions and some statistics
  * abut the global budget of the collective.
  */
-const SectionBudget = ({ collective, LoggedInUser }) => {
-  const [filter, setFilter] = React.useState('all');
+const SectionBudget = ({
+  collective,
+  LoggedInUser,
+}: {
+  collective: React.ComponentProps<typeof BudgetStats>['collective'] &
+    Parameters<typeof getCollectivePageRoute>[0] & { slug: string; host?: { slug?: string } | null };
+  LoggedInUser?: LoggedInUser | null;
+}) => {
+  const [filter, setFilter] = React.useState<BudgetFilter>('all');
   const isIndividual = isIndividualAccount(collective) && !collective.isHost;
-  const budgetQueryResult = useQuery(getBudgetSectionQuery(Boolean(collective.host), isIndividual), {
+  const budgetQueryResult = useQuery<
+    BudgetData,
+    | BudgetSectionWithHostQueryVariables
+    | BudgetSectionWithoutHostQueryVariables
+    | BudgetSectionForIndividualQueryVariables
+  >(getBudgetSectionQuery(Boolean(collective.host), isIndividual), {
     variables: getBudgetSectionQueryVariables(collective.slug, isIndividual, collective.host, collective.isHost),
     // Revalidate on mount so newly submitted expenses appear without a manual refresh
     fetchPolicy: 'cache-and-network',
   });
   const { data, refetch } = budgetQueryResult;
+  const account = data?.account;
 
-  const transactions = get(data, 'transactions.nodes') || EMPTY_ARRAY;
-  const expenses = get(data, 'expenses.nodes') || EMPTY_ARRAY;
+  // The queries return no null nodes
+  const transactions = (get(data, 'transactions.nodes') || EMPTY_ARRAY) as BudgetTransaction[];
+  const expenses = (get(data, 'expenses.nodes') || EMPTY_ARRAY) as BudgetExpense[];
   const budgetItemsParams = [transactions, expenses, filter];
   const allItems = React.useMemo(() => getBudgetItems(transactions, expenses, filter), budgetItemsParams);
   const isLoading = !allItems.length && budgetQueryResult.loading;
@@ -407,7 +468,16 @@ const SectionBudget = ({ collective, LoggedInUser }) => {
                   >
                     {item.__typename === 'Expense' ? (
                       <DebitItem>
-                        <ExpenseBudgetItem expense={item} host={item.host || data.account.host} showAmountSign />
+                        <ExpenseBudgetItem
+                          // The queries select the fields that the item displays
+                          expense={item as React.ComponentProps<typeof ExpenseBudgetItem>['expense']}
+                          host={
+                            (('host' in item && item.host) ||
+                              (account && 'host' in account ? account.host : undefined) ||
+                              undefined) as React.ComponentProps<typeof ExpenseBudgetItem>['host']
+                          }
+                          showAmountSign
+                        />
                       </DebitItem>
                     ) : (
                       <TransactionItem transaction={item} collective={collective} />

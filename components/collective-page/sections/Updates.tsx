@@ -25,7 +25,7 @@ import { P, Span } from '../../Text';
 import ContainerSectionContent from '../ContainerSectionContent';
 import SectionTitle from '../SectionTitle';
 
-export const getUpdatesSectionQueryVariables = (slug, isAdmin = false) => {
+export const getUpdatesSectionQueryVariables = (slug: string, isAdmin = false) => {
   return { slug, onlyPublishedUpdates: !isAdmin };
 };
 
@@ -78,7 +78,7 @@ const PrivateUpdateMesgBox = styled(MessageBox)`
 /**
  * Displays collective's updates.
  */
-const SectionUpdates = ({ collective, isAdmin }) => {
+const SectionUpdates = ({ collective, isAdmin }: { collective: { slug: string; name: string }; isAdmin?: boolean }) => {
   const { data } = useQuery<{ account: Account }>(updatesSectionQuery, {
     variables: getUpdatesSectionQueryVariables(collective.slug, isAdmin),
   });

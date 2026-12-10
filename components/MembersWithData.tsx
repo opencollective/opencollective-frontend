@@ -8,7 +8,14 @@ import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
 import { gql } from '../lib/graphql/helpers';
-import type { Currency } from '../lib/graphql/types/v2/graphql';
+import type {
+  AccountType,
+  BannerMembersQuery,
+  BannerMembersQueryVariables,
+  Currency,
+  MemberRole,
+} from '../lib/graphql/types/v2/graphql';
+import { OrderDirection } from '../lib/graphql/types/v2/graphql';
 import injectIntl from '../lib/injectIntl';
 import type LoggedInUser from '../lib/LoggedInUser';
 
@@ -29,69 +36,30 @@ const MembersContainer = styled.div`
   }
 `;
 
+type V2MemberNode = NonNullable<NonNullable<NonNullable<BannerMembersQuery['account']>['members']['nodes']>[number]>;
+
 /** Shape consumed by `Member` and `CollectiveCard`, built from the v2 members nodes */
 type MemberNode = {
-  id?: string;
-  role?: string;
-  createdAt?: string;
-  collective?: { id?: number | string; name?: string };
-  stats?: { totalDonations?: number };
-  tier?: { id?: string; name?: string };
-  member?: {
-    id?: string;
-    type?: string;
-    name?: string;
-    company?: string;
-    description?: string;
-    slug?: string;
-    imageUrl?: string;
-    backgroundImage?: string;
-    isIncognito?: boolean;
-  };
-};
-
-type V2MemberNode = {
   id: string;
   role: string;
   createdAt: string;
-  tier?: { id: string; name?: string } | null;
-  totalDonations: { valueInCents: number };
-  account?: {
+  tier?: { id: string; name?: string | null } | null;
+  stats: { totalDonations?: number | null };
+  member: {
     id: string;
-    type: string;
-    name?: string;
-    description?: string;
-    slug?: string;
-    imageUrl?: string;
-    backgroundImageUrl?: string;
-    isIncognito?: boolean;
-    company?: string;
-  } | null;
-};
-
-type MembersQueryVariables = {
-  collectiveSlug: string;
-  role?: string[];
-  accountType?: string[];
-  limit?: number;
-  offset?: number;
-  orderByTotalContributed?: 'DESC' | 'ASC';
-};
-
-type MembersQueryData = {
-  account?: { id: string; name?: string; members: { totalCount?: number; nodes: V2MemberNode[] } } | null;
-  error?: { message?: string };
-  fetchMore: (options: {
-    variables: { offset: number; limit: number };
-    updateQuery: (
-      previousResult: MembersQueryData,
-      options: { fetchMoreResult?: MembersQueryData },
-    ) => MembersQueryData;
-  }) => Promise<unknown>;
+    type?: string;
+    name?: string | null;
+    company?: string | null;
+    description?: string | null;
+    slug?: string | null;
+    imageUrl?: string | null;
+    backgroundImage?: string | null;
+    isIncognito?: boolean | null;
+  };
 };
 
 type OwnProps = {
-  collective?: {
+  collective: {
     id?: number | string;
     slug: string;
     name?: string;
@@ -109,13 +77,13 @@ type OwnProps = {
 };
 
 type Props = OwnProps & {
-  data?: DataValue<MembersQueryData, MembersQueryVariables>;
-  fetchMore?: () => Promise<unknown>;
+  data: DataValue<BannerMembersQuery, BannerMembersQueryVariables>;
+  fetchMore: () => Promise<unknown>;
   intl: IntlShape;
 };
 
 type State = {
-  role?: string;
+  role: string | null;
   loading: boolean;
 };
 
@@ -133,7 +101,7 @@ const toMemberNode = (node: V2MemberNode, intl: IntlShape): MemberNode => ({
         id: node.account.id,
         type: node.account.type === 'INDIVIDUAL' ? 'USER' : node.account.type,
         name: node.account.name,
-        company: node.account.company,
+        company: 'company' in node.account ? node.account.company : undefined,
         description: node.account.description,
         slug: node.account.slug,
         imageUrl: node.account.imageUrl,
@@ -161,7 +129,7 @@ class MembersWithData extends React.Component<Props, State> {
     this.onChange();
   }
 
-  node: HTMLDivElement;
+  node: HTMLDivElement | null = null;
 
   onChange = () => {
     const { onChange } = this.props;
@@ -170,8 +138,9 @@ class MembersWithData extends React.Component<Props, State> {
     }
   };
 
-  fetchMore = e => {
-    e.target.blur();
+  fetchMore = (e: React.MouseEvent<HTMLButtonElement>) => {
+    // The click handler is on the button itself and its only children are text, so the target is the button
+    (e.target as HTMLButtonElement).blur();
     this.setState({ loading: true });
     this.props.fetchMore().then(() => {
       this.setState({ loading: false });
@@ -188,7 +157,9 @@ class MembersWithData extends React.Component<Props, State> {
     if (!data.account?.members?.nodes) {
       return <div />;
     }
-    let members = data.account.members.nodes.filter(Boolean).map(node => toMemberNode(node, this.props.intl));
+    let members = data.account.members.nodes
+      .filter((node): node is V2MemberNode => Boolean(node))
+      .map(node => toMemberNode(node, this.props.intl));
     // Count on the raw nodes: v2 returns one node per membership, de-duplicated below
     const hasMore = data.account.members.nodes.length < (data.account.members.totalCount ?? 0);
     if (members.length === 0 && !hasMore) {
@@ -199,7 +170,8 @@ class MembersWithData extends React.Component<Props, State> {
     // it's important to have a consistent sorting across environments and browsers
     members.sort((a, b) => {
       if (b.stats.totalDonations !== a.stats.totalDonations) {
-        return b.stats.totalDonations - a.stats.totalDonations;
+        // `Number()` matches the implicit coercion of the subtraction
+        return Number(b.stats.totalDonations) - Number(a.stats.totalDonations);
       } else if (a.createdAt !== b.createdAt) {
         return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
       } else {
@@ -213,7 +185,7 @@ class MembersWithData extends React.Component<Props, State> {
 
     const size = members.length > 50 ? 'small' : 'large';
     let viewMode = (type && type.split(',')[0]) || 'USER';
-    if (tier && tier.name.match(/sponsor/i)) {
+    if (tier?.name?.match(/sponsor/i)) {
       viewMode = 'ORGANIZATION';
     }
     return (
@@ -304,37 +276,42 @@ const membersQuery = gql`
   }
 `;
 
-const addMembersData = graphql<OwnProps, MembersQueryData, MembersQueryVariables>(membersQuery, {
+const addMembersData = graphql<OwnProps, BannerMembersQuery, BannerMembersQueryVariables>(membersQuery, {
   options: props => ({
     variables: {
       collectiveSlug: props.collective.slug,
       offset: 0,
-      accountType: props.type ? props.type.split(',').map(type => (type === 'USER' ? 'INDIVIDUAL' : type)) : undefined,
-      role: props.memberRole ? [props.memberRole] : undefined,
-      orderByTotalContributed: props.orderBy === 'totalDonations' ? 'DESC' : undefined,
+      // The `type` and `memberRole` props hold the names of `AccountType`/`MemberRole` values
+      accountType: props.type
+        ? (props.type.split(',').map(type => (type === 'USER' ? 'INDIVIDUAL' : type)) as AccountType[])
+        : undefined,
+      role: props.memberRole ? [props.memberRole as MemberRole] : undefined,
+      orderByTotalContributed: props.orderBy === 'totalDonations' ? OrderDirection.DESC : undefined,
       limit: props.limit || MEMBERS_PER_PAGE * 2,
     },
   }),
   props: ({ data }) => ({
     data,
     fetchMore: () => {
-      return data.fetchMore({
+      // The "load more" button is only rendered once the data is loaded
+      return data!.fetchMore({
         variables: {
-          offset: data.account.members.nodes.length,
+          offset: data!.account!.members.nodes!.length,
           limit: MEMBERS_PER_PAGE,
         },
         updateQuery: (previousResult, { fetchMoreResult }) => {
           if (!fetchMoreResult?.account) {
             return previousResult;
           }
+          const previousAccount = previousResult.account!;
           return {
             ...previousResult,
             account: {
-              ...previousResult.account,
+              ...previousAccount,
               members: {
-                ...previousResult.account.members,
+                ...previousAccount.members,
                 totalCount: fetchMoreResult.account.members.totalCount,
-                nodes: [...previousResult.account.members.nodes, ...fetchMoreResult.account.members.nodes],
+                nodes: [...(previousAccount.members.nodes ?? []), ...(fetchMoreResult.account.members.nodes ?? [])],
               },
             },
           };

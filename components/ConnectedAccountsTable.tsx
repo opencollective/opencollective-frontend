@@ -137,7 +137,7 @@ export const ConnectedAccountsTable = ({ connectedAccounts, disconnect, reconnec
                   />
                 </p>
               )}
-              {connectedAccount.accountsMirrored?.length > 0 && (
+              {!!connectedAccount.accountsMirrored?.length && (
                 <p className="text-xs text-gray-500">
                   <FormattedMessage
                     id="EditWiseAccounts.hasAccountsMirrored"
@@ -145,9 +145,9 @@ export const ConnectedAccountsTable = ({ connectedAccounts, disconnect, reconnec
                     values={{
                       names: (
                         <span className="inline-flex gap-1">
-                          {connectedAccount.accountsMirrored.map(account => (
-                            <DescriptionLink key={account.slug} account={account} />
-                          ))}
+                          {connectedAccount.accountsMirrored.map(account =>
+                            account ? <DescriptionLink key={account.slug} account={account} /> : null,
+                          )}
                         </span>
                       ),
                     }}

@@ -60,11 +60,30 @@ const payoutMethodLabels = defineMessages({
   },
 });
 
+type PayoutMethodDataFields = {
+  email?: string;
+  content?: string;
+  accountHolderName?: string;
+  currency?: string;
+  details?: Record<string, string | undefined>;
+};
+
+type SelectedPayoutMethod = {
+  id?: string | number;
+  type: string;
+  name?: string | null;
+  isSaved?: boolean;
+  isDeletable?: boolean;
+  data?: PayoutMethodDataFields | null;
+};
+
+type PayoutMethodOption = { value: SelectedPayoutMethod | null; title?: string | undefined };
+
 type PayoutMethodSelectProps = {
   /** @ignore from injectIntl */
   intl: IntlShape;
   /** @ignore from mutation */
-  removePayoutMethod?: (object) => Promise<any>;
+  removePayoutMethod?: (options: { variables: { id: string | number } }) => Promise<any>;
   /** Use this prop to control the component */
   payoutMethod?: {
     id: string | number;
@@ -98,8 +117,8 @@ type PayoutMethodSelectProps = {
     };
   };
   allowNull?: boolean;
-  onChange: (object) => void;
-  onRemove?: (object) => void;
+  onChange: (option: { value: SelectedPayoutMethod | null }) => void;
+  onRemove?: (payoutMethod: SelectedPayoutMethod) => void;
 };
 
 /**
@@ -107,9 +126,9 @@ type PayoutMethodSelectProps = {
  * from `StyledSelect`.
  */
 class PayoutMethodSelect extends React.Component<PayoutMethodSelectProps> {
-  state = { removingPayoutMethod: null };
+  state: { removingPayoutMethod: SelectedPayoutMethod | null } = { removingPayoutMethod: null };
 
-  getPayoutMethodLabel = payoutMethod => {
+  getPayoutMethodLabel = (payoutMethod: SelectedPayoutMethod | null | undefined) => {
     if (!payoutMethod) {
       return this.props.intl.formatMessage(payoutMethodLabels.none);
     } else if (payoutMethod.id) {
@@ -120,16 +139,17 @@ class PayoutMethodSelect extends React.Component<PayoutMethodSelectProps> {
       } else if (payoutMethod.type === PayoutMethodType.PAYPAL) {
         return `PayPal - ${get(payoutMethod.data, 'email')}`;
       } else if (payoutMethod.type === PayoutMethodType.BANK_ACCOUNT) {
-        if (payoutMethod.data.details?.IBAN) {
-          return `IBAN ${payoutMethod.data.details.IBAN}`;
-        } else if (payoutMethod.data.details?.accountNumber) {
-          return `A/N ${payoutMethod.data.details.accountNumber}`;
-        } else if (payoutMethod.data.details?.clabe) {
-          return `Clabe ${payoutMethod.data.details.clabe}`;
-        } else if (payoutMethod.data.details?.bankgiroNumber) {
-          return `BankGiro ${payoutMethod.data.details.bankgiroNumber}`;
+        const data = payoutMethod.data!;
+        if (data.details?.IBAN) {
+          return `IBAN ${data.details.IBAN}`;
+        } else if (data.details?.accountNumber) {
+          return `A/N ${data.details.accountNumber}`;
+        } else if (data.details?.clabe) {
+          return `Clabe ${data.details.clabe}`;
+        } else if (data.details?.bankgiroNumber) {
+          return `BankGiro ${data.details.bankgiroNumber}`;
         } else {
-          return `${payoutMethod.data.accountHolderName} (${payoutMethod.data.currency})`;
+          return `${data.accountHolderName} (${data.currency})`;
         }
       } else if (payoutMethod.type === PayoutMethodType.OTHER) {
         const content = payoutMethod.data?.content?.replace(/\n|\t/g, ' ');
@@ -155,13 +175,13 @@ class PayoutMethodSelect extends React.Component<PayoutMethodSelectProps> {
     }
   };
 
-  getPayoutMethodTitle = pm => {
-    if (pm.type === PayoutMethodType.OTHER && pm.data?.content?.length > MAX_PAYOUT_OPTION_DATA_LENGTH) {
-      return pm.data.content;
+  getPayoutMethodTitle = (pm: SelectedPayoutMethod) => {
+    if (pm.type === PayoutMethodType.OTHER && (pm.data?.content?.length ?? 0) > MAX_PAYOUT_OPTION_DATA_LENGTH) {
+      return pm.data!.content;
     }
   };
 
-  getDefaultData(payoutMethodType) {
+  getDefaultData(payoutMethodType: string): PayoutMethodDataFields {
     switch (payoutMethodType) {
       case PayoutMethodType.PAYPAL:
         return { email: '' };
@@ -172,16 +192,16 @@ class PayoutMethodSelect extends React.Component<PayoutMethodSelectProps> {
     }
   }
 
-  async removePayoutMethod(payoutMethod) {
-    await this.props.removePayoutMethod({ variables: { id: payoutMethod.id } });
+  async removePayoutMethod(payoutMethod: SelectedPayoutMethod) {
+    await this.props.removePayoutMethod!({ variables: { id: payoutMethod.id! } });
     this.setState({ removingPayoutMethod: null });
-    this.props.onRemove(payoutMethod);
+    this.props.onRemove!(payoutMethod);
     if (this.props.payoutMethod?.id === payoutMethod.id) {
       this.props.onChange({ value: null });
     }
   }
 
-  formatOptionLabel = ({ value }, { context }) => {
+  formatOptionLabel = ({ value }: { value?: SelectedPayoutMethod }, { context }: { context: string }) => {
     const isMenu = context === 'menu';
 
     const isDeletable =
@@ -210,74 +230,85 @@ class PayoutMethodSelect extends React.Component<PayoutMethodSelectProps> {
     );
   };
 
-  getOptionFromPayoutMethod = pm => ({
+  getOptionFromPayoutMethod = (pm: SelectedPayoutMethod): PayoutMethodOption => ({
     value: pm,
     title: this.getPayoutMethodTitle(pm),
   });
 
-  getOptions = memoizeOne((host, payoutMethods, payee) => {
-    let payerHostSupportedPayoutMethods;
-    if (host) {
-      payerHostSupportedPayoutMethods = host.supportedPayoutMethods || EMPTY_ARRAY;
-    } else {
-      // For collectives without a host, we allow expenses to be submitted with the "Other"/"Custom" payout method
-      // This is mostly for people trying out the platform
-      payerHostSupportedPayoutMethods = [PayoutMethodType.OTHER, PayoutMethodType.BANK_ACCOUNT];
-    }
-
-    const payeeIsSelfHosted = payee && payee.id === payee.host?.id;
-    const payeeIsCollectiveFamilyType = payee && AccountTypesWithHost.includes(payee.type);
-    const payeeIsSameHost = payee && host && payee.host?.id === host.id;
-
-    let pmTypes;
-
-    if (payeeIsSameHost) {
-      pmTypes = [PayoutMethodType.ACCOUNT_BALANCE];
-    } else {
-      pmTypes = payerHostSupportedPayoutMethods
-        // Credit Card (Virtual Card) is generally not a Payout Method acceptable on the Frontend
-        .filter(type => type !== PayoutMethodType.CREDIT_CARD)
-        // Account Balance is not possible on different Hosts
-        .filter(type => type !== PayoutMethodType.ACCOUNT_BALANCE);
-      // Other not available for regular Collectives, Funds, Projects, Events
-      if (payeeIsCollectiveFamilyType && !payeeIsSelfHosted) {
-        pmTypes = pmTypes.filter(type => type !== PayoutMethodType.OTHER);
+  getOptions = memoizeOne(
+    (
+      host: NonNullable<PayoutMethodSelectProps['collective']>['host'],
+      payoutMethods: PayoutMethodSelectProps['payoutMethods'],
+      payee: PayoutMethodSelectProps['payee'],
+    ) => {
+      let payerHostSupportedPayoutMethods: readonly string[];
+      if (host) {
+        payerHostSupportedPayoutMethods = host.supportedPayoutMethods || EMPTY_ARRAY;
+      } else {
+        // For collectives without a host, we allow expenses to be submitted with the "Other"/"Custom" payout method
+        // This is mostly for people trying out the platform
+        payerHostSupportedPayoutMethods = [PayoutMethodType.OTHER, PayoutMethodType.BANK_ACCOUNT];
       }
-    }
 
-    // No "New" Payout Methods for Collectives unless Self Hosted
-    // TODO: maybe we should not filter when the loggedInAccount is an admin of the payee's host
-    const creatablePmTypes =
-      payeeIsCollectiveFamilyType && !payeeIsSelfHosted
-        ? []
-        : pmTypes.filter(pmType => ![PayoutMethodType.ACCOUNT_BALANCE, PayoutMethodType.STRIPE].includes(pmType));
+      const payeeIsSelfHosted = payee && payee.id === payee.host?.id;
+      const payeeIsCollectiveFamilyType = payee && (AccountTypesWithHost as readonly string[]).includes(payee.type);
+      const payeeIsSameHost = payee && host && payee.host?.id === host.id;
 
-    const groupedPms = groupBy(payoutMethods, 'type');
+      let pmTypes: string[];
 
-    const categorized = pmTypes.map(pmType => ({
-      label: i18nPayoutMethodType(this.props.intl, pmType),
-      options: [
-        // Add existing payout methods for this type
-        ...get(groupedPms, pmType, []).map(this.getOptionFromPayoutMethod),
-        // Add "+ Create new ..." for this payment type
-        creatablePmTypes.includes(pmType)
-          ? this.getOptionFromPayoutMethod({
-              type: pmType,
-              isSaved: true,
-              data: this.getDefaultData(pmType),
-            })
-          : null,
-      ].filter(option => option !== null),
-    }));
+      if (payeeIsSameHost) {
+        pmTypes = [PayoutMethodType.ACCOUNT_BALANCE];
+      } else {
+        pmTypes = payerHostSupportedPayoutMethods
+          // Credit Card (Virtual Card) is generally not a Payout Method acceptable on the Frontend
+          .filter(type => type !== PayoutMethodType.CREDIT_CARD)
+          // Account Balance is not possible on different Hosts
+          .filter(type => type !== PayoutMethodType.ACCOUNT_BALANCE);
+        // Other not available for regular Collectives, Funds, Projects, Events
+        if (payeeIsCollectiveFamilyType && !payeeIsSelfHosted) {
+          pmTypes = pmTypes.filter(type => type !== PayoutMethodType.OTHER);
+        }
+      }
 
-    if (this.props.allowNull) {
-      categorized.unshift({
-        value: null,
-      });
-    }
+      // No "New" Payout Methods for Collectives unless Self Hosted
+      // TODO: maybe we should not filter when the loggedInAccount is an admin of the payee's host
+      const creatablePmTypes =
+        payeeIsCollectiveFamilyType && !payeeIsSelfHosted
+          ? []
+          : pmTypes.filter(pmType => ![PayoutMethodType.ACCOUNT_BALANCE, PayoutMethodType.STRIPE].includes(pmType));
 
-    return categorized;
-  });
+      const groupedPms = groupBy(payoutMethods, 'type');
+
+      const categorized: Array<{ label: string; options: PayoutMethodOption[] } | PayoutMethodOption> = pmTypes.map(
+        pmType => ({
+          label: i18nPayoutMethodType(this.props.intl, pmType),
+          options: [
+            // Add existing payout methods for this type
+            ...get(groupedPms, pmType, []).map(pm =>
+              // Payout methods always have a type once saved
+              this.getOptionFromPayoutMethod(pm as SelectedPayoutMethod),
+            ),
+            // Add "+ Create new ..." for this payment type
+            creatablePmTypes.includes(pmType)
+              ? this.getOptionFromPayoutMethod({
+                  type: pmType,
+                  isSaved: true,
+                  data: this.getDefaultData(pmType),
+                })
+              : null,
+          ].filter((option): option is PayoutMethodOption => option !== null),
+        }),
+      );
+
+      if (this.props.allowNull) {
+        categorized.unshift({
+          value: null,
+        });
+      }
+
+      return categorized;
+    },
+  );
 
   render() {
     const { payoutMethods, defaultPayoutMethod, payoutMethod, payee, collective, ...props } = this.props;
@@ -286,10 +317,15 @@ class PayoutMethodSelect extends React.Component<PayoutMethodSelectProps> {
     const value = !isEmpty(payoutMethod) && this.getOptionFromPayoutMethod(payoutMethod);
 
     const payeeIsCollectiveFamilyType = payee && (AccountTypesWithHost as readonly string[]).includes(payee.type);
-    const payeeIsSameHost = payee && payee.host?.id === collective.host?.id;
+    // The component dereferences `collective` here, so it has to be provided
+    const payeeIsSameHost = payee && payee.host?.id === collective!.host?.id;
 
-    const styledSelectOptions = this.getOptions(collective.host, payoutMethods, payee);
-    const hasSuitablePayoutMethodOption = styledSelectOptions.find(({ options }) => options?.length > 0) ? true : false;
+    const styledSelectOptions = this.getOptions(collective!.host, payoutMethods, payee);
+    const hasSuitablePayoutMethodOption = styledSelectOptions.find(
+      option => 'options' in option && (option.options?.length ?? 0) > 0,
+    )
+      ? true
+      : false;
 
     if (payeeIsCollectiveFamilyType && !payeeIsSameHost) {
       if (!collective?.host?.isTrustedHost) {

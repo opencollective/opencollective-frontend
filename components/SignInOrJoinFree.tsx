@@ -12,6 +12,14 @@ import { resendOTP, signin, signup, verifyEmail } from '../lib/api';
 import type { ApiError } from '../lib/errors';
 import { createError, ERROR, formatErrorMessage, i18nGraphqlException } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type {
+  SignInOrJoinFreeCompleteProfileMutation,
+  SignInOrJoinFreeCompleteProfileMutationVariables,
+  SignInOrJoinFreeNewsletterOptInMutation,
+  SignInOrJoinFreeNewsletterOptInMutationVariables,
+  SignInOrJoinFreeSignupProfileQuery,
+  SignInOrJoinFreeSignupProfileQueryVariables,
+} from '../lib/graphql/types/v2/graphql';
 import { getWebsiteUrl, isTrustedSigninRedirectionUrl } from '../lib/utils';
 import injectIntl from '@/lib/injectIntl';
 
@@ -76,7 +84,7 @@ type SignInOrJoinFreeProps = {
   /** Label for signIn, defaults to "Continue with your email" */
   signInLabel?: React.ReactNode;
   /** @ignore from injectIntl */
-  intl?: IntlShape;
+  intl: IntlShape;
   router: Router;
   hideFooter?: boolean;
   isOAuth?: boolean;
@@ -89,7 +97,7 @@ type SignInOrJoinFreeProps = {
     };
   };
   /* From UserProvider / withUser */
-  login?: (token: string) => Promise<unknown>;
+  login: (token: string) => Promise<unknown>;
   /** whether the input needs to be auto-focused */
   autoFocus?: boolean;
   /** whether to update the page title when the sign in form is active */
@@ -104,7 +112,7 @@ type SignInOrJoinFreeProps = {
 
 type SignInOrJoinFreeState = {
   form: SignInOrJoinFreeForm;
-  error?: string;
+  error?: string | null;
   submitting: boolean;
   unknownEmailError: boolean;
   email: string;
@@ -118,7 +126,7 @@ type SignInOrJoinFreeState = {
   newsletterOptIn?: boolean;
   tosOptIn?: boolean;
   /** Set once `/users/signup` has sent a code: the form is replaced by the code step */
-  signupSessionId?: string;
+  signupSessionId?: string | null;
 };
 
 /**
@@ -172,7 +180,7 @@ class SignInOrJoinFree extends React.Component<SignInOrJoinFreeProps, SignInOrJo
 
   signIn = async (
     email: string,
-    password: string = null,
+    password: string | null = null,
     { sendLink = false, resetPassword = false }: { sendLink?: boolean; resetPassword?: boolean } = {},
   ) => {
     if (this.state.submitting) {
@@ -264,7 +272,7 @@ class SignInOrJoinFree extends React.Component<SignInOrJoinFreeProps, SignInOrJo
       this.setState({
         submitting: false,
         signupSessionId: response.sessionId,
-        email: data.email,
+        email: data.email!,
         name: data.name,
         newsletterOptIn: data.newsletterOptIn,
       });
@@ -278,9 +286,12 @@ class SignInOrJoinFree extends React.Component<SignInOrJoinFreeProps, SignInOrJo
     }
   };
 
-  showSignupError(error: { type?: string; message?: string } | string) {
+  showSignupError(error: { type?: string; message?: string } | string | null) {
+    // `null` disables the generic fallback, so that the error message is used
     const message =
-      (typeof error === 'string' ? error : formatErrorMessage(this.props.intl, error, null) || error?.message) ||
+      (typeof error === 'string'
+        ? error
+        : formatErrorMessage(this.props.intl, error, null as never) || error?.message) ||
       formatErrorMessage(this.props.intl, createError(ERROR.UNKNOWN));
     toast({ variant: 'error', message });
   }
@@ -301,7 +312,8 @@ class SignInOrJoinFree extends React.Component<SignInOrJoinFreeProps, SignInOrJo
 
   resendSignupCode = async () => {
     const { email, signupSessionId } = this.state;
-    const response = await resendOTP({ email, sessionId: signupSessionId });
+    // The code step is only displayed with a session
+    const response = await resendOTP({ email, sessionId: signupSessionId! });
     if (this.state.signupSessionId !== signupSessionId) {
       return; // The visitor went back and started another sign-up meanwhile
     } else if (response.success) {
@@ -328,7 +340,7 @@ class SignInOrJoinFree extends React.Component<SignInOrJoinFreeProps, SignInOrJo
 
     this.setState({ submitting: true });
     const { email, signupSessionId } = this.state;
-    const response = await verifyEmail({ email, otp, sessionId: signupSessionId });
+    const response = await verifyEmail({ email, otp, sessionId: signupSessionId! });
     if (!response.success) {
       if (response.error?.type === 'NOT_FOUND') {
         this.restartSignup();
@@ -357,18 +369,26 @@ class SignInOrJoinFree extends React.Component<SignInOrJoinFreeProps, SignInOrJo
    * (Writing `me` to the cache here makes pages that watch it refetch before the name is saved.)
    */
   async saveNewProfile(token: string) {
-    const { client } = this.props;
+    const client = this.props.client!; // Injected by `withApollo`
     const { name, newsletterOptIn } = this.state;
     const options = { context: { headers: { authorization: `Bearer ${token}` } }, fetchPolicy: 'no-cache' as const };
     try {
-      const { data } = await client.query({ query: signupProfileQuery, ...options });
-      await client.mutate({
+      const { data } = await client.query<
+        SignInOrJoinFreeSignupProfileQuery,
+        SignInOrJoinFreeSignupProfileQueryVariables
+      >({ query: signupProfileQuery, ...options });
+      await client.mutate<SignInOrJoinFreeCompleteProfileMutation, SignInOrJoinFreeCompleteProfileMutationVariables>({
         mutation: completeSignupProfileMutation,
-        variables: { account: { id: data.me.id, name } },
+        // The token was issued for the account that was just created
+        variables: { account: { id: data.me!.id, name } },
         ...options,
       });
       if (newsletterOptIn) {
-        await client.mutate({ mutation: signupNewsletterOptInMutation, variables: { newsletterOptIn }, ...options });
+        await client.mutate<SignInOrJoinFreeNewsletterOptInMutation, SignInOrJoinFreeNewsletterOptInMutationVariables>({
+          mutation: signupNewsletterOptInMutation,
+          variables: { newsletterOptIn },
+          ...options,
+        });
       }
     } catch (error) {
       // The account exists and is verified: sign in anyway, the profile can be completed later
@@ -440,11 +460,16 @@ class SignInOrJoinFree extends React.Component<SignInOrJoinFreeProps, SignInOrJo
                     name={this.state.name}
                     newsletterOptIn={this.state.newsletterOptIn}
                     tosOptIn={this.state.tosOptIn}
-                    onEmailChange={email =>
+                    onEmailChange={(email: string) =>
                       this.setState({ email, unknownEmailError: false, emailAlreadyExists: false })
                     }
                     // Computed key: `CreateProfile` reports the field name to update
-                    onFieldChange={(name, value) => this.setState({ [name]: value } as SignInOrJoinFreeState)}
+                    onFieldChange={(name: string, value: unknown) =>
+                      this.setState({ [name]: value } as Pick<
+                        SignInOrJoinFreeState,
+                        'name' | 'newsletterOptIn' | 'tosOptIn'
+                      >)
+                    }
                     onSubmit={this.createProfile}
                     onSecondaryAction={routes.signin || (() => this.switchForm('signin'))}
                     submitting={submitting}

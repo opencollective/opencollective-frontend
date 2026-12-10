@@ -27,7 +27,7 @@ type StyledLinkProps = BorderProps &
 
 // Style props should not be forwarded to the DOM, nor to components passed with `as`
 const FILTERED_PROPS = new Set([
-  ...compose(border, color, layout, space, typography, textDecoration, whiteSpace, background).propNames,
+  ...(compose(border, color, layout, space, typography, textDecoration, whiteSpace, background).propNames ?? []),
   'buttonStyle',
   'buttonSize',
   'openInNewTab',

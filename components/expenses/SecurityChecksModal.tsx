@@ -2,12 +2,14 @@ import React from 'react';
 import { ChevronDown } from '@styled-icons/feather/ChevronDown';
 import { ChevronUp } from '@styled-icons/feather/ChevronUp';
 import { themeGet } from '@styled-system/theme-get';
-import { compact, find, first, uniq } from 'lodash-es';
+import { compact, first, uniq } from 'lodash-es';
 import { ShieldAlert, ShieldCheck } from 'lucide-react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 
+import type { Expense } from '../../lib/graphql/types/v2/graphql';
 import useKeyboardKey, { S } from '../../lib/hooks/useKeyboardKey';
+import type { ButtonStyle } from '../../lib/theme/variants/button';
 
 import { Box, Flex } from '../Grid';
 import StyledButton from '../StyledButton';
@@ -28,7 +30,15 @@ const SecurityCheckItem = styled(Flex)`
   }
 `;
 
-const LEVEL_TAG_STYLE = { PASS: 'success', HIGH: 'error', MEDIUM: 'warning', LOW: 'info' };
+type SecurityCheckData = NonNullable<NonNullable<Expense['securityChecks']>[number]>;
+type SecurityCheckedExpense = Pick<Expense, 'securityChecks'>;
+
+const LEVEL_TAG_STYLE: Record<string, 'success' | 'error' | 'warning' | 'info'> = {
+  PASS: 'success',
+  HIGH: 'error',
+  MEDIUM: 'warning',
+  LOW: 'info',
+};
 const LEVEL_ORDER = ['HIGH', 'MEDIUM', 'LOW', 'PASS'];
 const Scope = {
   USER: 'USER',
@@ -39,8 +49,8 @@ const Scope = {
   ATTACHMENTS: 'ATTACHMENTS',
 };
 
-export const expenseRequiresSecurityConfirmation = expense =>
-  expense?.securityChecks?.filter(check => check.level === 'HIGH').length > 0;
+export const expenseRequiresSecurityConfirmation = (expense: SecurityCheckedExpense | null | undefined) =>
+  (expense?.securityChecks?.filter(check => check!.level === 'HIGH').length ?? 0) > 0;
 
 const I18nScopes = defineMessages({
   ALL: {
@@ -73,7 +83,7 @@ const I18nScopes = defineMessages({
   },
 });
 
-const SecurityCheck = check => {
+const SecurityCheck = (check: SecurityCheckData) => {
   const intl = useIntl();
   const [isExpanded, setExpanded] = React.useState(false);
 
@@ -126,7 +136,16 @@ const SecurityCheck = check => {
   );
 };
 
-const SecurityChecksModal = ({ expense, onClose, onConfirm = undefined, ...modalProps }) => {
+const SecurityChecksModal = ({
+  expense,
+  onClose,
+  onConfirm = undefined,
+  ...modalProps
+}: {
+  expense: SecurityCheckedExpense;
+  onClose: () => void;
+  onConfirm?: () => void;
+} & Omit<React.ComponentProps<typeof StyledModal>, 'onClose'>) => {
   const intl = useIntl();
   const [scope, setScope] = React.useState<string>();
 
@@ -152,16 +171,16 @@ const SecurityChecksModal = ({ expense, onClose, onConfirm = undefined, ...modal
       <ModalBody mb={0} mt="24px">
         <StyledFilters
           p={0}
-          filters={['ALL', ...uniq(expense.securityChecks?.map(check => check.scope))] as string[]}
+          filters={['ALL', ...uniq(expense.securityChecks?.map(check => check!.scope))] as string[]}
           getLabel={key => intl.formatMessage(I18nScopes[key])}
           onChange={filter => (filter === 'ALL' ? setScope(undefined) : setScope(filter))}
           selected={scope}
         />
         <StyledCard mt={3}>
           {expense.securityChecks
-            ?.filter(check => (scope ? check.scope === scope : true))
+            ?.filter(check => (scope ? check!.scope === scope : true))
             .map(check => (
-              <SecurityCheck key={check.message} {...check} />
+              <SecurityCheck key={check!.message} {...check!} />
             ))}
         </StyledCard>
       </ModalBody>
@@ -204,17 +223,26 @@ const RoundButton = styled(StyledRoundButton)`
   margin: 0;
 `;
 
-const LEVEL_BUTTON_STYLE = {
+const LEVEL_BUTTON_STYLE: Record<string, ButtonStyle> = {
   PASS: 'successSecondary',
   HIGH: 'dangerSecondary',
   MEDIUM: 'warningSecondary',
   LOW: 'secondary',
 };
 
-export const SecurityChecksButton = ({ expense, enableKeyboardShortcuts, ...buttonProps }) => {
+export const SecurityChecksButton = ({
+  expense,
+  enableKeyboardShortcuts,
+  ...buttonProps
+}: {
+  expense: SecurityCheckedExpense;
+  enableKeyboardShortcuts?: boolean;
+} & Omit<React.ComponentProps<typeof RoundButton>, 'onClick' | 'buttonStyle'>) => {
   const [displayModal, setDisplayModal] = React.useState(false);
-  const highRiskChecks = expense?.securityChecks?.filter(check => check.level === 'HIGH').length || 0;
-  const higherRisk = first(compact(LEVEL_ORDER.map(level => find(expense?.securityChecks, { level }))));
+  const highRiskChecks = expense?.securityChecks?.filter(check => check!.level === 'HIGH').length || 0;
+  const higherRisk = first(
+    compact(LEVEL_ORDER.map(level => expense?.securityChecks?.find(check => check?.level === level))),
+  );
   const ShieldIcon = highRiskChecks ? ShieldAlert : ShieldCheck;
 
   useKeyboardKey({
@@ -231,7 +259,7 @@ export const SecurityChecksButton = ({ expense, enableKeyboardShortcuts, ...butt
     <React.Fragment>
       <RoundButton
         {...buttonProps}
-        buttonStyle={LEVEL_BUTTON_STYLE[higherRisk?.level] || 'secondary'}
+        buttonStyle={(higherRisk?.level && LEVEL_BUTTON_STYLE[higherRisk.level]) || 'secondary'}
         onClick={() => setDisplayModal(true)}
       >
         {highRiskChecks ? <Indicator>{highRiskChecks}</Indicator> : null}

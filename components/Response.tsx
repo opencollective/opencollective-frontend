@@ -18,10 +18,10 @@ type Props = {
       slug?: string;
     };
     description?: string;
-    status?: string;
+    status: string;
     count?: number;
   };
-  intl?: IntlShape;
+  intl: IntlShape;
 };
 
 class Response extends React.Component<Props> {
@@ -72,7 +72,7 @@ class Response extends React.Component<Props> {
             <Container fontSize="0.75rem" color="black.600">
               {description || user.description}
             </Container>
-            {count > 1 && (
+            {(count ?? 0) > 1 && (
               <Container pt={1} fontSize="0.75rem" color="black.600">
                 <FormattedMessage defaultMessage="{count} tickets" id="1qa6YU" values={{ count }} />
               </Container>

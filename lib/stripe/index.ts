@@ -29,7 +29,7 @@ export const loadStripeJs = async (): Promise<void> => {
   }
 };
 
-const getStripe = async (token?: string, stripeAccount?: string | string[]): Promise<Stripe> => {
+const getStripe = async (token?: string | null, stripeAccount?: string | string[]): Promise<Stripe> => {
   // Next.js query params can be repeated (`string[]`); Stripe only accepts a single account id.
   const stripeAccountId = Array.isArray(stripeAccount) ? stripeAccount[0] : stripeAccount;
   const instanceId = stripeAccountId || 'default';

@@ -182,7 +182,7 @@ const toVariables: Partial<FiltersToVariables<z.infer<typeof schema>, HostedVirt
   orderBy: orderByFilter.toVariables,
   date: dateFilter.toVariables,
   amount: (value, key, meta) => {
-    const { minAmount, maxAmount } = amountFilter.toVariables!(value, key, meta); // defined by the filter
+    const { minAmount, maxAmount } = amountFilter.toVariables!(value, key, meta)!; // defined by the filter
     return omitBy(
       {
         amountFrom: {
