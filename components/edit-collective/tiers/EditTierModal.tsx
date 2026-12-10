@@ -1,8 +1,10 @@
 import React from 'react';
 import { useMutation } from '@apollo/client';
 import { getApplicableTaxes } from '@opencollective/taxes';
+import type { FormikProps } from 'formik';
 import { Form, Formik, useFormikContext } from 'formik';
 import { capitalize, isNil, omit } from 'lodash-es';
+import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 
@@ -14,6 +16,15 @@ import { getIntervalFromContributionFrequency } from '../../../lib/date-utils';
 import { i18nGraphqlException } from '../../../lib/errors';
 import { requireFields } from '../../../lib/form-utils';
 import { gql } from '../../../lib/graphql/helpers';
+import type {
+  CreateTierMutation,
+  CreateTierMutationVariables,
+  DeleteTierMutation,
+  DeleteTierMutationVariables,
+  EditTierMutation,
+  EditTierMutationVariables,
+  EditTiersFieldsFragment,
+} from '../../../lib/graphql/types/v2/graphql';
 import { useNavigationWarning } from '../../../lib/hooks/useNavigationWarning';
 import { i18nTaxDescription, i18nTaxType } from '../../../lib/i18n/taxes';
 import { getCollectivePageRoute } from '../../../lib/url-helpers';
@@ -42,12 +53,71 @@ const { FUND, PROJECT } = CollectiveType;
 const { TIER, TICKET, MEMBERSHIP, SERVICE, PRODUCT, DONATION } = TierTypes;
 const { FIXED, FLEXIBLE } = AmountTypes;
 
+type Interval = (typeof INTERVALS)[keyof typeof INTERVALS];
+
+type Amount = Partial<EditTiersFieldsFragment['amount']>;
+
+/** A tier of `listTierQuery`, any field can be missing from the one being created */
+type TierModalTier = Partial<
+  Pick<
+    EditTiersFieldsFragment,
+    | 'id'
+    | 'legacyId'
+    | 'slug'
+    | 'name'
+    | 'description'
+    | 'frequency'
+    | 'presets'
+    | 'singleTicket'
+    | 'button'
+    | 'invoiceTemplate'
+    | 'useStandalonePage'
+  >
+> & {
+  // The form uses the values of `TierTypes` and `AmountTypes`, which are strings
+  type?: string;
+  amountType?: string;
+  amount?: Amount | null;
+  goal?: Amount | null;
+  minimumAmount?: Amount | null;
+  maxQuantity?: number | string | null;
+};
+
+type TierFormValues = Omit<TierModalTier, 'frequency'> & {
+  /** The form also uses `onetime`, and `null` for one time contributions */
+  interval?: Interval | 'onetime' | null;
+};
+
+type TaxAccount = {
+  settings?: Record<string, unknown>;
+  countryISO?: string;
+  location?: { country: string };
+};
+
+type TierModalHost = TaxAccount & {
+  settings?: { invoice?: { templates?: { default?: { title: string }; alternative?: { title: string } } } };
+};
+
+type TierModalCollective = TaxAccount & {
+  slug: string;
+  id?: number;
+  type?: string;
+  currency?: string;
+  host?: TierModalHost | null;
+};
+
+type CloseModal = (options?: { ignoreCloseWarning?: boolean }) => void;
+
 /**
  * Returns tier type options for the type select. Filters by supportedTierTypes when provided.
  * @param supportedTierTypes - Optional array of tier types the account supports (from API supportedTierTypes field).
  *        When null/undefined, all types are shown.
  */
-export function getTierTypeOptions(intl, collectiveType, supportedTierTypes: string[] | null = null) {
+export function getTierTypeOptions(
+  intl: Pick<IntlShape, 'formatMessage'>,
+  collectiveType: string | undefined,
+  supportedTierTypes: string[] | null = null,
+) {
   const allSimplifiedTierTypes = [
     {
       value: TIER,
@@ -86,10 +156,10 @@ export function getTierTypeOptions(intl, collectiveType, supportedTierTypes: str
   return tierTypes;
 }
 
-function getReceiptTemplates(intl, host) {
+function getReceiptTemplates(intl: IntlShape, host: TierModalHost | null | undefined) {
   const receiptTemplates = host?.settings?.invoice?.templates;
 
-  const receiptTemplateTitles = [];
+  const receiptTemplateTitles: { value: string; label: string }[] = [];
   if (receiptTemplates?.default) {
     receiptTemplateTitles.push({
       value: 'default',
@@ -105,11 +175,21 @@ function getReceiptTemplates(intl, host) {
   return receiptTemplateTitles;
 }
 
-const collectiveSupportsInterval = collective => {
+const collectiveSupportsInterval = (collective: TierModalCollective) => {
   return collective.type !== CollectiveType.EVENT;
 };
 
-function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) {
+function FormFields({
+  collective,
+  values,
+  hideTypeSelect,
+  supportedTierTypes,
+}: {
+  collective: TierModalCollective;
+  values: TierFormValues;
+  hideTypeSelect: boolean;
+  supportedTierTypes?: string[] | null;
+}) {
   const intl = useIntl();
   const tierTypeOptions = React.useMemo(
     () => getTierTypeOptions(intl, collective.type, supportedTierTypes),
@@ -141,9 +221,14 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
 
   const receiptTemplateOptions = getReceiptTemplates(intl, collective.host);
 
-  const taxes = getApplicableTaxes(collective, collective.host, values.type);
+  // `values.type` holds one of the options of the type select
+  const taxes = getApplicableTaxes(
+    collective,
+    collective.host as TaxAccount | null,
+    values.type as Parameters<typeof getApplicableTaxes>[2],
+  );
 
-  const formik = useFormikContext();
+  const formik = useFormikContext<TierFormValues>();
 
   // Enforce certain rules when updating
   React.useEffect(() => {
@@ -155,7 +240,7 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
     }
 
     // No interval for products and tickets
-    if ([PRODUCT, TICKET].includes(values.type)) {
+    if (([PRODUCT, TICKET] as (string | undefined)[]).includes(values.type)) {
       formik.setFieldValue('interval', null);
     }
   }, [values.interval, values.type]);
@@ -178,7 +263,8 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
                 data-cy={`select-${field.name}`}
                 error={field.error}
                 onBlur={() => form.setFieldTouched(field.name, true)}
-                onChange={({ value }) => form.setFieldValue(field.name, value)}
+                // The select is not clearable, an option is always provided
+                onChange={option => form.setFieldValue(field.name, option!.value)}
                 options={tierTypeOptions}
                 value={tierTypeOptions.find(option => option.value === field.value)}
               />
@@ -218,27 +304,29 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
       >
         {({ field }) => <StyledTextarea data-cy={field.name} maxLength={510} width="100%" showCount {...field} />}
       </StyledInputFormikField>
-      {[DONATION, MEMBERSHIP, TIER, SERVICE].includes(values.type) && intervalOptions.length > 1 && (
-        <StyledInputFormikField
-          name="interval"
-          label={intl.formatMessage({ id: 'tier.interval.label', defaultMessage: 'Interval' })}
-          labelFontWeight="bold"
-          mt="3"
-          required
-        >
-          {({ field, form }) => (
-            <StyledSelect
-              inputId={field.name}
-              data-cy={`select-${field.name}`}
-              error={field.error}
-              onBlur={() => form.setFieldTouched(field.name, true)}
-              onChange={({ value }) => form.setFieldValue(field.name, value)}
-              options={intervalOptions}
-              value={intervalOptions.find(option => option.value === field.value)}
-            />
-          )}
-        </StyledInputFormikField>
-      )}
+      {([DONATION, MEMBERSHIP, TIER, SERVICE] as (string | undefined)[]).includes(values.type) &&
+        intervalOptions.length > 1 && (
+          <StyledInputFormikField
+            name="interval"
+            label={intl.formatMessage({ id: 'tier.interval.label', defaultMessage: 'Interval' })}
+            labelFontWeight="bold"
+            mt="3"
+            required
+          >
+            {({ field, form }) => (
+              <StyledSelect
+                inputId={field.name}
+                data-cy={`select-${field.name}`}
+                error={field.error}
+                onBlur={() => form.setFieldTouched(field.name, true)}
+                // The select is not clearable, an option is always provided
+                onChange={option => form.setFieldValue(field.name, option!.value)}
+                options={intervalOptions}
+                value={intervalOptions.find(option => option.value === field.value)}
+              />
+            )}
+          </StyledInputFormikField>
+        )}
       {values.interval !== 'flexible' && (
         <StyledInputFormikField
           name="amountType"
@@ -255,7 +343,8 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
               data-cy={field.name}
               error={field.error}
               onBlur={() => form.setFieldTouched(field.name, true)}
-              onChange={({ value }) => form.setFieldValue(field.name, value)}
+              // The select is not clearable, an option is always provided
+              onChange={option => form.setFieldValue(field.name, option!.value)}
               options={amountTypeOptions}
               value={amountTypeOptions.find(option => option.value === field.value)}
             />
@@ -368,8 +457,8 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
           )}
         </StyledInputFormikField>
       )}
-      {([TICKET, PRODUCT, MEMBERSHIP].includes(values.type) ||
-        (values.type === TIER && ![FUND, PROJECT].includes(collective.type))) && (
+      {(([TICKET, PRODUCT, MEMBERSHIP] as (string | undefined)[]).includes(values.type) ||
+        (values.type === TIER && !([FUND, PROJECT] as (string | undefined)[]).includes(collective.type))) && (
         <React.Fragment>
           <StyledInputFormikField
             name="maxQuantity"
@@ -391,7 +480,7 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
           </FieldDescription>
         </React.Fragment>
       )}
-      {![FUND].includes(collective.type) && (
+      {!([FUND] as (string | undefined)[]).includes(collective.type) && (
         <StyledInputFormikField
           name="button"
           label={intl.formatMessage({
@@ -468,7 +557,7 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
           </FieldDescription>
         </React.Fragment>
       )}
-      {![FUND, PROJECT].includes(collective.type) && (
+      {!([FUND, PROJECT] as (string | undefined)[]).includes(collective.type) && (
         <React.Fragment>
           <StyledInputFormikField
             name="useStandalonePage"
@@ -498,7 +587,7 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
                   "Create a <link>standalone</link> page for this tier? It's like a mini-crowdfunding campaign page that you can add a detailed description and video to, and link to directly",
               },
               {
-                link: function StandaloneTierPageLink(...msg) {
+                link: function StandaloneTierPageLink(...msg: React.ReactNode[]) {
                   if (!values.id) {
                     return <span>{msg}</span>;
                   } else {
@@ -540,7 +629,8 @@ function FormFields({ collective, values, hideTypeSelect, supportedTierTypes }) 
                 data-cy={field.name}
                 error={field.error}
                 onBlur={() => form.setFieldTouched(field.name, true)}
-                onChange={({ value }) => form.setFieldValue(field.name, value)}
+                // The select is not clearable, an option is always provided
+                onChange={option => form.setFieldValue(field.name, option!.value)}
                 options={receiptTemplateOptions}
                 value={receiptTemplateOptions.find(option => option.value === (field.value ?? 'default'))}
               />
@@ -612,7 +702,21 @@ const ContributeCardPreviewContainer = styled.div`
   }
 `;
 
-export default function EditTierModal({ tier, collective, onClose, onUpdate, forcedType, supportedTierTypes }) {
+export default function EditTierModal({
+  tier,
+  collective,
+  onClose,
+  onUpdate,
+  forcedType,
+  supportedTierTypes,
+}: {
+  tier?: TierModalTier | null;
+  collective: TierModalCollective;
+  onClose: () => void;
+  onUpdate?: (result: unknown) => void;
+  forcedType?: string;
+  supportedTierTypes?: string[] | null;
+}) {
   const [formDirty, setFormDirty] = React.useState(false);
   const intl = useIntl();
 
@@ -668,14 +772,12 @@ export default function EditTierModal({ tier, collective, onClose, onUpdate, for
   );
 }
 
-function ContributeCardPreview({ tier, collective }) {
-  const intl = useIntl();
-
+function ContributeCardPreview({ tier, collective }: { tier: TierFormValues; collective: TierModalCollective }) {
   const previewTier = {
     ...tier,
     id: tier.legacyId,
     slug: 'preview-slug',
-    stats: {},
+    stats: {} as { availableQuantity?: number | string },
   };
   if (tier.maxQuantity) {
     previewTier.stats.availableQuantity = tier.maxQuantity;
@@ -683,7 +785,13 @@ function ContributeCardPreview({ tier, collective }) {
 
   return (
     <ContributeCardPreviewContainer>
-      <ContributeTier isPreview intl={intl} tier={previewTier} collective={collective} hideContributors />
+      <ContributeTier
+        isPreview
+        // The preview renders the form values while they're being edited, any of them can still be missing
+        tier={previewTier as React.ComponentProps<typeof ContributeTier>['tier']}
+        collective={collective}
+        hideContributors
+      />
     </ContributeCardPreviewContainer>
   );
 }
@@ -780,7 +888,7 @@ const deleteTierMutation = gql`
   }
 `;
 
-const getRequiredFields = values => {
+const getRequiredFields = (values: TierFormValues) => {
   const fields = ['name', 'type', 'amountType'];
 
   // Depending on amount type
@@ -804,6 +912,17 @@ function EditTierFormInner({
   isConfirmingDelete,
   setFormDirty,
   supportedTierTypes,
+}: {
+  formik: FormikProps<TierFormValues>;
+  tier?: TierModalTier | null;
+  collective: TierModalCollective;
+  onClose: CloseModal;
+  forcedType?: string;
+  onDeleteTierClick: () => void;
+  isDeleting: boolean;
+  isConfirmingDelete: boolean;
+  setFormDirty?: (dirty: boolean) => void;
+  supportedTierTypes?: string[] | null;
 }) {
   const intl = useIntl();
   const { values, isSubmitting, dirty } = formik;
@@ -861,7 +980,8 @@ function EditTierFormInner({
             data-cy="cancel-btn"
             variant="outline"
             disabled={isSubmitting || isDeleting || isConfirmingDelete}
-            onClick={onClose}
+            // Called without the click event: it has no `ignoreCloseWarning` option
+            onClick={() => onClose()}
             className="min-w-24"
           >
             <FormattedMessage id="actions.cancel" defaultMessage="Cancel" />
@@ -886,19 +1006,38 @@ function EditTierFormInner({
   );
 }
 
-function EditTierForm({ tier, collective, onClose, onUpdate, forcedType, setFormDirty, supportedTierTypes }) {
+function EditTierForm({
+  tier,
+  collective,
+  onClose,
+  onUpdate,
+  forcedType,
+  setFormDirty,
+  supportedTierTypes,
+}: {
+  tier?: TierModalTier | null;
+  collective: TierModalCollective;
+  onClose: CloseModal;
+  onUpdate?: (result: unknown) => void;
+  forcedType?: string;
+  setFormDirty: (dirty: boolean) => void;
+  supportedTierTypes?: string[] | null;
+}) {
   const intl = useIntl();
   const isEditing = Boolean(tier?.id);
-  const initialValues = React.useMemo(() => {
+  const initialValues = React.useMemo<TierFormValues>(() => {
     if (isEditing) {
       return {
-        ...omit(tier, ['__typename', 'endsAt', 'customFields', 'availableQuantity']),
-        amount: omit(tier.amount, '__typename'),
-        interval: collectiveSupportsInterval(collective) ? getIntervalFromContributionFrequency(tier.frequency) : null,
-        goal: omit(tier.goal, '__typename'),
-        minimumAmount: omit(tier.minimumAmount, '__typename'),
-        description: tier.description || '',
-        presets: tier.presets || [1000],
+        // `isEditing` implies that there's a tier, with all the fields of `EditTiersFields`
+        ...omit(tier!, ['__typename', 'endsAt', 'customFields', 'availableQuantity']),
+        amount: omit(tier!.amount, '__typename'),
+        interval: collectiveSupportsInterval(collective)
+          ? getIntervalFromContributionFrequency(tier!.frequency!)
+          : null,
+        goal: omit(tier!.goal, '__typename'),
+        minimumAmount: omit(tier!.minimumAmount, '__typename'),
+        description: tier!.description || '',
+        presets: tier!.presets || [1000],
       };
     } else {
       return {
@@ -919,7 +1058,10 @@ function EditTierForm({ tier, collective, onClose, onUpdate, forcedType, setForm
 
   const formMutation = isEditing ? editTierMutation : createTierMutation;
 
-  const [submitFormMutation] = useMutation(formMutation, {
+  const [submitFormMutation] = useMutation<
+    EditTierMutation | CreateTierMutation,
+    EditTierMutationVariables | CreateTierMutationVariables
+  >(formMutation, {
     update: cache => {
       // Invalidate the cache for the collective page query to make sure we'll fetch the latest data next time we visit
       const __typename = collective.type === CollectiveType.EVENT ? 'Event' : 'Collective';
@@ -935,7 +1077,9 @@ function EditTierForm({ tier, collective, onClose, onUpdate, forcedType, setForm
     },
   });
 
-  const [deleteTier, { loading: isDeleting }] = useMutation(deleteTierMutation);
+  const [deleteTier, { loading: isDeleting }] = useMutation<DeleteTierMutation, DeleteTierMutationVariables>(
+    deleteTierMutation,
+  );
 
   const [isConfirmingDelete, setIsConfirmingDelete] = React.useState(false);
   const { toast } = useToast();
@@ -945,16 +1089,17 @@ function EditTierForm({ tier, collective, onClose, onUpdate, forcedType, setForm
   }, []);
 
   const onConfirmDelete = React.useCallback(
-    async keepRecurringContributions => {
+    async (keepRecurringContributions: boolean) => {
       try {
+        // The delete button is only displayed when there's a tier
         await deleteTier({
           variables: {
-            tier: { id: tier.id },
+            tier: { id: tier!.id },
             stopRecurringContributions: !keepRecurringContributions,
           },
           update: cache => {
-            cache.evict({ id: cache.identify(tier) }); // Evict from GraphQL V1
-            cache.evict({ id: cache.identify({ __typename: 'Tier', id: tier.legacyId }) }); // Evict from GraphQL V2
+            cache.evict({ id: cache.identify(tier!) }); // Evict from GraphQL V1
+            cache.evict({ id: cache.identify({ __typename: 'Tier', id: tier!.legacyId }) }); // Evict from GraphQL V2
             cache.gc();
           },
         });
@@ -963,7 +1108,7 @@ function EditTierForm({ tier, collective, onClose, onUpdate, forcedType, setForm
           variant: 'success',
           message: intl.formatMessage(
             { defaultMessage: '{type, select, TICKET {Ticket} other {Tier}} deleted.', id: 'r5PByj' },
-            { type: tier.type },
+            { type: tier!.type },
           ),
         });
       } catch (e) {
@@ -983,8 +1128,10 @@ function EditTierForm({ tier, collective, onClose, onUpdate, forcedType, setForm
         onSubmit={async values => {
           const tier = {
             ...omit(values, ['interval', 'legacyId', 'slug']),
-            frequency: getGQLV2FrequencyFromInterval(values.interval),
-            maxQuantity: parseInt(values.maxQuantity),
+            // `null` and `onetime` fall in the default case
+            frequency: getGQLV2FrequencyFromInterval(values.interval as Interval),
+            // `parseInt` converts its argument to a string: an empty value gives `NaN`
+            maxQuantity: parseInt(values.maxQuantity as string),
             goal: !isNil(values.goal?.valueInCents) ? values.goal : null,
             amount: !isNil(values.amount?.valueInCents) ? values.amount : null,
             minimumAmount: !isNil(values.minimumAmount?.valueInCents) ? values.minimumAmount : null,
@@ -992,7 +1139,11 @@ function EditTierForm({ tier, collective, onClose, onUpdate, forcedType, setForm
           };
 
           try {
-            const result = await submitFormMutation({ variables: { tier, account: { legacyId: collective.id } } });
+            const result = await submitFormMutation({
+              // Validation requires the name and types, and edited tiers have an id
+              variables: { tier, account: { legacyId: collective.id } } as
+                EditTierMutationVariables | CreateTierMutationVariables,
+            });
             onUpdate?.(result);
             toast({
               variant: 'success',
@@ -1031,7 +1182,7 @@ function EditTierForm({ tier, collective, onClose, onUpdate, forcedType, setForm
       </Formik>
       {isConfirmingDelete && (
         <ConfirmTierDeleteModal
-          tier={tier}
+          tier={tier!}
           isDeleting={isDeleting}
           onClose={() => setIsConfirmingDelete(false)}
           onConfirmDelete={onConfirmDelete}

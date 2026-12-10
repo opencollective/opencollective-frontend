@@ -88,7 +88,7 @@ export const W8BenTaxFormValuesSchema = BaseFormSchema.merge(
 type W8BenTaxFormValues = z.infer<typeof W8BenTaxFormValuesSchema>;
 
 export const getInitialValuesForW8Ben = (
-  schema,
+  schema: z.ZodTypeAny,
   user: LoggedInUser,
   account: AccountFromTaxInformationQuery,
 ): W8BenTaxFormValues => {
@@ -129,7 +129,7 @@ export const W8BenTaxFormFields = ({ formik }: { formik: FormikProps<W8BenTaxFor
           <InputTypeCountry
             inputId={field.id}
             name={field.name}
-            onChange={value => setFieldValue(field.name, value as CountryIso)}
+            onChange={(value: string) => setFieldValue(field.name, value as CountryIso)}
             value={field.value}
             error={field.error}
             required={field.required}

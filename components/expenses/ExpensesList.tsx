@@ -81,10 +81,10 @@ const ExpensesTotal = ({
     let isApproximate = false;
     let total = 0;
     let currency = collective?.currency || host?.currency;
-    for (const expense of expenses) {
-      total += expense[expenseFieldForTotalAmount]?.valueInCents || expense.amount;
-      currency = currency || expense[expenseFieldForTotalAmount]?.currency;
-      if (expense[expenseFieldForTotalAmount]?.exchangeRate?.isApproximate) {
+    for (const expense of expenses!) {
+      total += expense[expenseFieldForTotalAmount!]?.valueInCents || expense.amount;
+      currency = currency || expense[expenseFieldForTotalAmount!]?.currency;
+      if (expense[expenseFieldForTotalAmount!]?.exchangeRate?.isApproximate) {
         isApproximate = true;
       }
     }
@@ -136,8 +136,8 @@ const ExpensesList = ({
       if (nextIndex < 0) {
         nextIndex = 0;
       }
-      if (nextIndex >= expenses.length) {
-        nextIndex = expenses.length - 1;
+      if (nextIndex >= expenses!.length) {
+        nextIndex = expenses!.length - 1;
       }
       setSelectedExpenseIndex(nextIndex);
     }
@@ -155,12 +155,12 @@ const ExpensesList = ({
     keyMatch: ENTER_KEY,
     callback: () => {
       if (selectedExpenseIndex !== undefined && hasKeyboardShortcutsEnabled) {
-        setOpenExpenseLegacyId(expenses[selectedExpenseIndex].legacyId);
+        setOpenExpenseLegacyId!(expenses![selectedExpenseIndex!].legacyId);
       }
     },
   });
   useEffect(() => {
-    const selectedExpense = expenses?.[selectedExpenseIndex];
+    const selectedExpense = expenses?.[selectedExpenseIndex!];
     if (selectedExpense) {
       const expenseElement = document.getElementById(`expense-${selectedExpense?.legacyId}`);
       (expenseElement as HTMLElement & { scrollIntoViewIfNeeded?: () => void })?.scrollIntoViewIfNeeded?.();
@@ -176,7 +176,7 @@ const ExpensesList = ({
       {useDrawer && (
         <ExpenseDrawer
           openExpenseLegacyId={openExpenseLegacyId}
-          handleClose={() => setOpenExpenseLegacyId(null)}
+          handleClose={() => setOpenExpenseLegacyId!(null)}
           initialExpenseValues={expenseInDrawer}
         />
       )}
@@ -190,7 +190,7 @@ const ExpensesList = ({
         ))
       ) : (
         <FlipMove enterAnimation="fade" leaveAnimation="fade" disableAllAnimations={DISABLE_ANIMATIONS}>
-          {expenses.map((expense, idx) => (
+          {expenses!.map((expense, idx) => (
             <div
               key={expense.id}
               id={`expense-${expense.legacyId}`}
@@ -203,21 +203,22 @@ const ExpensesList = ({
                   expense={expense as React.ComponentProps<typeof SubmittedExpenseListItem>['expense']}
                   onDuplicateClick={onDuplicateClick}
                   onClick={() => {
-                    setOpenExpenseLegacyId(expense.legacyId);
+                    setOpenExpenseLegacyId!(expense.legacyId);
                   }}
                 />
               ) : (
                 <ExpenseBudgetItem
                   isInverted={isInverted}
-                  expense={expense}
-                  host={host || expense.host}
+                  // The callers' queries select the fields the item needs, beyond what the list reads
+                  expense={expense as React.ComponentProps<typeof ExpenseBudgetItem>['expense']}
+                  host={(host || expense.host) as React.ComponentProps<typeof ExpenseBudgetItem>['host']}
                   showProcessActions
                   view={view}
                   onProcess={onProcess}
                   selected={!openExpenseLegacyId && selectedExpenseIndex === idx}
                   expandExpense={(e, attachmentUrl) => {
                     e.preventDefault();
-                    setOpenExpenseLegacyId(expense.legacyId, attachmentUrl);
+                    setOpenExpenseLegacyId!(expense.legacyId, attachmentUrl);
                   }}
                   useDrawer={useDrawer}
                 />

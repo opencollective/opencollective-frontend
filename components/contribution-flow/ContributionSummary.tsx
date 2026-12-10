@@ -19,6 +19,13 @@ import StyledLink from '../StyledLink';
 import StyledTooltip from '../StyledTooltip';
 import { Span } from '../Text';
 
+import type {
+  ContributionFlowCollective,
+  ContributionFlowStepDetails,
+  ContributionFlowStepPayment,
+  ContributionFlowStepSummary,
+  ContributionFlowTier,
+} from './types';
 import { getTotalAmount } from './utils';
 
 const AmountLine = styled.div.attrs<{ 'data-cy'?: string } & ColorProps & TypographyProps>({
@@ -59,6 +66,20 @@ const ContributionSummary = ({
   currency,
   tier,
   renderTax = undefined,
+}: {
+  collective: Pick<ContributionFlowCollective, 'name'>;
+  stepDetails: ContributionFlowStepDetails;
+  stepSummary: ContributionFlowStepSummary | null;
+  stepPayment: ContributionFlowStepPayment | null;
+  currency: string;
+  tier?: Pick<ContributionFlowTier, 'name' | 'type'>;
+  renderTax?:
+    | ((components: {
+        AmountLine: React.ElementType;
+        Amount: React.ElementType;
+        Label: React.ElementType;
+      }) => React.ReactNode)
+    | null;
 }) => {
   const intl = useIntl();
   const amount = stepDetails.amount;
@@ -71,8 +92,8 @@ const ContributionSummary = ({
     aboutURL?: string;
   };
   const pmFeeInfo = getPaymentMethodFees(stepPayment?.paymentMethod, totalAmount, currency) as PaymentMethodFeeInfo;
-  const platformTip = get(stepDetails, 'platformTip', 0);
-  const showQuantity = stepDetails.quantity > 1 || ['TICKET', 'PRODUCT'].includes(tier?.type);
+  const platformTip = get(stepDetails, 'platformTip', 0) ?? 0;
+  const showQuantity = stepDetails.quantity > 1 || ['TICKET', 'PRODUCT'].includes(tier?.type as string); // Never included without a tier
   const contributionName = tier?.name ? `${collective.name} - "${tier.name}"` : collective.name;
   return (
     <Container data-cy="contribution-summary">
@@ -103,10 +124,10 @@ const ContributionSummary = ({
           ) : (
             <AmountLine color="black.700">
               <Label>
-                {i18nTaxType(intl, stepSummary.taxType)} {stepSummary.percentage}%
+                {i18nTaxType(intl, stepSummary!.taxType!)} {stepSummary!.percentage}%
               </Label>
               <Amount>
-                <FormattedMoneyAmount amount={stepSummary.amount} currency={currency} />
+                <FormattedMoneyAmount amount={stepSummary!.amount} currency={currency} />
               </Amount>
             </AmountLine>
           ))}
@@ -208,7 +229,7 @@ const ContributionSummary = ({
                   </StyledTooltip>
                 </Box>
               )}
-              <FormattedMoneyAmount amount={totalAmount - pmFeeInfo.fee - platformTip} currency={currency} />
+              <FormattedMoneyAmount amount={totalAmount - pmFeeInfo.fee! - platformTip} currency={currency} />
             </Amount>
           </AmountLine>
         </React.Fragment>
@@ -223,7 +244,8 @@ const ContributionSummary = ({
               values={{
                 date: (
                   <FormattedDate
-                    value={getNextChargeDate(new Date(), stepDetails.interval, undefined)}
+                    // Not null for recurring intervals
+                    value={getNextChargeDate(new Date(), stepDetails.interval, undefined)!}
                     day="numeric"
                     month="long"
                     year="numeric"
@@ -240,7 +262,11 @@ const ContributionSummary = ({
                 values={{ item: <FormattedMessage defaultMessage="Next charge date" id="1u4k2w" /> }}
               />{' '}
               <FormattedDate
-                value={getNextChargeDate(new Date(), stepDetails.interval, stepPayment?.paymentMethod?.service)}
+                value={getNextChargeDate(
+                  new Date(),
+                  stepDetails.interval,
+                  stepPayment?.paymentMethod?.service ?? undefined,
+                )!}
                 day="numeric"
                 month="long"
                 year="numeric"
@@ -254,7 +280,8 @@ const ContributionSummary = ({
                       values={{
                         date: (
                           <FormattedDate
-                            value={getNextChargeDate(new Date(), stepDetails.interval, undefined)}
+                            // Not null for recurring intervals
+                            value={getNextChargeDate(new Date(), stepDetails.interval, undefined)!}
                             day="numeric"
                             month="long"
                             year="numeric"

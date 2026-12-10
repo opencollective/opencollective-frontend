@@ -1,6 +1,7 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
+import type LoggedInUser from '../lib/LoggedInUser';
 import { getDashboardRoute } from '../lib/url-helpers';
 
 import AuthenticatedPage from '../components/AuthenticatedPage';
@@ -13,7 +14,7 @@ class Apps extends React.Component {
   render() {
     return (
       <AuthenticatedPage title="Applications">
-        {LoggedInUser => (
+        {(LoggedInUser: LoggedInUser) => (
           <Flex flexDirection="column" alignItems="center" justifyContent="center" width={1} my={5}>
             <MessageBox type="info" withIcon>
               <FormattedMessage

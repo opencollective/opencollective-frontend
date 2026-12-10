@@ -25,8 +25,8 @@ type UserContextValue = {
   loadingLoggedInUser: boolean;
   errorLoggedInUser: Error | string | null;
   LoggedInUser: UserClass | null;
-  logout: (arg?: { redirect?: string; skipQueryRefetch?: boolean }) => Promise<void>;
-  login: (token?: string) => Promise<UserClass | null>;
+  logout: (arg?: { redirect?: string; skipQueryRefetch?: boolean }) => Promise<void | null>;
+  login: (token?: string) => Promise<UserClass | null | undefined>;
   refetchLoggedInUser: () => Promise<unknown>;
   updateLoggedInUserFromCache: () => void;
 };
@@ -43,7 +43,7 @@ export const UserContext = React.createContext<UserContextValue>({
 
 type Props = {
   getLoggedInUser: (options?: {
-    token?: string;
+    token?: string | null;
     twoFactorAuthenticatorCode?: string;
     twoFactorAuthenticationType?: string;
   }) => Promise<UserClass | null>;
@@ -63,9 +63,10 @@ type State = {
 };
 
 class UserProvider extends React.Component<Props, State> {
-  state = {
+  state: State = {
     loadingLoggedInUser: this.props.initialLoggedInUser ? false : true,
-    LoggedInUser: this.props.initialLoggedInUser,
+    // `_app` always provides the initial user (or `null`)
+    LoggedInUser: this.props.initialLoggedInUser as UserClass | null,
     errorLoggedInUser: null,
   };
 
@@ -74,7 +75,14 @@ class UserProvider extends React.Component<Props, State> {
 
     // Disable auto-login on SignIn page
     if (Router.pathname !== '/signin') {
-      await this.login();
+      try {
+        await this.login();
+      } catch (e) {
+        // The user closed the 2FA prompt: they simply stay logged out, `login` already stored the error in the state
+        if (get(e, 'cause.type') !== ERROR.TWO_FACTOR_AUTH_CANCELED) {
+          throw e;
+        }
+      }
     }
   }
 
@@ -82,7 +90,7 @@ class UserProvider extends React.Component<Props, State> {
     window.removeEventListener('storage', this.checkLogin);
   }
 
-  checkLogin = event => {
+  checkLogin = (event: StorageEvent) => {
     if (event.key === 'LoggedInUser') {
       if (event.oldValue && !event.newValue) {
         return this.setState({ LoggedInUser: null });
@@ -92,8 +100,9 @@ class UserProvider extends React.Component<Props, State> {
         return this.setState({ LoggedInUser: new UserClass(value) });
       }
 
-      const { value: oldValue } = JSON.parse(event.oldValue);
-      const { value } = JSON.parse(event.newValue);
+      // Both values are set here: the cases where one of them is missing are handled above
+      const { value: oldValue } = JSON.parse(event.oldValue!);
+      const { value } = JSON.parse(event.newValue!);
 
       if (!isEqual(oldValue, value)) {
         this.setState({ LoggedInUser: new UserClass(value) });
@@ -106,24 +115,29 @@ class UserProvider extends React.Component<Props, State> {
 
     this.setState({ LoggedInUser: null, errorLoggedInUser: null });
     // Clear the Apollo store without automatically refetching queries
-    await this.props.client.clearStore();
+    // `client` and `router` are injected by `withApollo` and `withRouter`
+    await this.props.client!.clearStore();
 
     // By default, we refetch all queries to make sure we don't display stale data
     if (!skipQueryRefetch) {
-      await this.props.client.reFetchObservableQueries();
+      await this.props.client!.reFetchObservableQueries();
     } else {
       // Send any request to API to clear rootRedirectDashboard cookie
-      await this.props.client.query({ query: loggedInUserQuery, context: API_V1_CONTEXT, fetchPolicy: 'network-only' });
+      await this.props.client!.query({
+        query: loggedInUserQuery,
+        context: API_V1_CONTEXT,
+        fetchPolicy: 'network-only',
+      });
     }
 
     if (redirect) {
-      this.props.router.push({
+      this.props.router!.push({
         pathname: redirect,
       });
     }
   };
 
-  login = async (token?: string): Promise<UserClass | null> => {
+  login = async (token?: string): Promise<UserClass | null | undefined> => {
     const { getLoggedInUser, twoFactorAuthPrompt, intl } = this.props;
 
     try {
@@ -156,13 +170,15 @@ class UserProvider extends React.Component<Props, State> {
         while (true) {
           try {
             const token = getFromLocalStorage(LOCAL_STORAGE_KEYS.TWO_FACTOR_AUTH_TOKEN);
-            type PromptOptions = Parameters<TwoFactorAuthContextValue['prompt']['open']>[0];
-            const decodedToken = decodeJwt(token) as {
+            type PromptOptions = NonNullable<Parameters<TwoFactorAuthContextValue['prompt']['open']>[0]>;
+            // The token was stored by the failed login
+            const decodedToken = decodeJwt(token!) as {
               supported2FAMethods?: PromptOptions['supportedMethods'];
               authenticationOptions?: PromptOptions['authenticationOptions'];
             };
 
-            const result = await twoFactorAuthPrompt.open({
+            // Injected by `withTwoFactorAuthenticationPrompt`
+            const result = await twoFactorAuthPrompt!.open({
               supportedMethods: decodedToken.supported2FAMethods,
               authenticationOptions: decodedToken.authenticationOptions,
               allowRecovery: true,
@@ -181,9 +197,9 @@ class UserProvider extends React.Component<Props, State> {
               twoFactorAuthenticationType: result.type,
             });
             if (result.type === 'recovery_code') {
-              this.props.router.replace({
+              this.props.router!.replace({
                 pathname: '/dashboard/[slug]/user-security',
-                query: { slug: LoggedInUser.collective.slug },
+                query: { slug: LoggedInUser!.collective.slug },
               });
             } else {
               this.setState({
@@ -201,7 +217,7 @@ class UserProvider extends React.Component<Props, State> {
 
             // Stop loop if user cancelled the prompt
             if (apiError.type === 'TWO_FACTOR_AUTH_CANCELED') {
-              throw new Error(formatErrorMessage(intl, apiError), { cause: e });
+              throw new Error(formatErrorMessage(intl, apiError)!, { cause: e });
             }
 
             // Stop loop if too many requests or token is invalid
@@ -272,6 +288,7 @@ class UserProvider extends React.Component<Props, State> {
 
 const { Consumer: UserConsumer } = UserContext;
 
+// Left untyped: its ~50 callers rely on the loose props, typing it is a separate change
 const withUser = WrappedComponent => {
   const WithUser = props => <UserConsumer>{context => <WrappedComponent {...context} {...props} />}</UserConsumer>;
 

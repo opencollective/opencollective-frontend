@@ -4,7 +4,7 @@
  *
  * @returns countryCode: {string} two-letters ISO code or null if any error occurs
  */
-const fetchGeoLocation = async (): Promise<string> => {
+const fetchGeoLocation = async (): Promise<string | null> => {
   if (!process.browser) {
     return null;
   }

@@ -101,7 +101,7 @@ function buildFieldsSchema(values: ExpenseFormValues, options: Omit<ExpenseFormO
       .string()
       .nullish()
       .refine(slug => {
-        const { kind } = getPayeeChoice({ ...values, payeeSlug: slug });
+        const { kind } = getPayeeChoice({ ...values, payeeSlug: slug ?? undefined });
         if (kind === PayeeKind.INVITE_NEW || kind === PayeeKind.INVITE_EXISTING_USER) {
           return true;
         }
@@ -115,8 +115,8 @@ function buildFieldsSchema(values: ExpenseFormValues, options: Omit<ExpenseFormO
         return true;
       }
 
-      if (options.account?.supportedExpenseTypes?.length > 0) {
-        return options.account.supportedExpenseTypes.includes(v);
+      if ((options.account?.supportedExpenseTypes?.length ?? 0) > 0) {
+        return options.account!.supportedExpenseTypes!.includes(v);
       }
 
       return true;
@@ -135,7 +135,10 @@ function buildFieldsSchema(values: ExpenseFormValues, options: Omit<ExpenseFormO
           return true;
         }
 
-        if (options.payee?.type === CollectiveType.VENDOR && !options.payee?.['hasPayoutMethod']) {
+        if (
+          options.payee?.type === CollectiveType.VENDOR &&
+          !('hasPayoutMethod' in options.payee && options.payee.hasPayoutMethod)
+        ) {
           return false;
         }
 
@@ -144,8 +147,9 @@ function buildFieldsSchema(values: ExpenseFormValues, options: Omit<ExpenseFormO
           const payee = options.payee;
           const account = options.account;
           const host = account && 'host' in account ? account.host : null;
-          if (payee?.['host'] && host && payee['host'].id !== host.id) {
-            if (!payee['host'].payoutMethods?.some(pm => pm.id === v)) {
+          const payeeHost = payee && 'host' in payee ? payee.host : null;
+          if (payeeHost && host && payeeHost.id !== host.id) {
+            if (!payeeHost.payoutMethods?.some(pm => pm.id === v)) {
               return false;
             }
           } else if (!options.payee?.payoutMethods?.some(pm => pm.id === v)) {
@@ -161,8 +165,8 @@ function buildFieldsSchema(values: ExpenseFormValues, options: Omit<ExpenseFormO
       .refine(v => {
         if (
           options.isAccountingCategoryRequired &&
-          options.accountingCategories?.length > 0 &&
-          !options.accountingCategories.some(ac => ac.id === v) &&
+          (options.accountingCategories?.length ?? 0) > 0 &&
+          !options.accountingCategories!.some(ac => ac.id === v) &&
           !isNull(v) && // null represents "I don't know" and is a valid option
           values.expenseTypeOption !== ExpenseType.GRANT
         ) {
@@ -179,7 +183,7 @@ function buildFieldsSchema(values: ExpenseFormValues, options: Omit<ExpenseFormO
           return true;
         }
 
-        return v.length > 0;
+        return v!.length > 0;
       }, requiredMessage)
       .refine(v => !v || v.length <= 255, {
         message: 'Expense description is too long (max 255 characters).',
@@ -200,10 +204,11 @@ function buildFieldsSchema(values: ExpenseFormValues, options: Omit<ExpenseFormO
       .refine(
         v => {
           // If multiple currencies are supported, the reference currency must be set
-          if (options.availableReferenceCurrencies.length > 1) {
-            return v && options.availableReferenceCurrencies.includes(v);
+          const availableReferenceCurrencies = options.availableReferenceCurrencies!;
+          if (availableReferenceCurrencies.length > 1) {
+            return v && availableReferenceCurrencies.includes(v);
           } else {
-            return !v || v === options.availableReferenceCurrencies[0];
+            return !v || v === availableReferenceCurrencies[0];
           }
         },
         value => ({
@@ -262,11 +267,13 @@ function buildFieldsSchema(values: ExpenseFormValues, options: Omit<ExpenseFormO
             ])
             .nullish()
             .refine(attachment => {
-              if (
-                [ExpenseType.GRANT, ExpenseType.INVOICE, ExpenseType.SETTLEMENT, ExpenseType.PLATFORM_BILLING].includes(
-                  values.expenseTypeOption,
-                )
-              ) {
+              const typesWithoutItemAttachment: Array<ExpenseType | undefined> = [
+                ExpenseType.GRANT,
+                ExpenseType.INVOICE,
+                ExpenseType.SETTLEMENT,
+                ExpenseType.PLATFORM_BILLING,
+              ];
+              if (typesWithoutItemAttachment.includes(values.expenseTypeOption)) {
                 return true;
               }
 
@@ -705,7 +712,7 @@ function buildSchemaForValues(
       )
     : fieldsSchema;
 
-  return schema.superRefine((value: RecursivePartial<ExpenseFormValues>, ctx) => {
+  return schema.superRefine((value, ctx) => {
     const validatesPayerAndPayee =
       !validatedKeys || (validatedKeys.includes('accountSlug') && validatedKeys.includes('payeeSlug'));
     if (validatesPayerAndPayee && value.accountSlug && value.payeeSlug && value.accountSlug === value.payeeSlug) {

@@ -7,10 +7,13 @@ import { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables, Views } from '../../../../lib/filters/filter-types';
 import {
-  type Account,
+  type AccountExpensesQuery,
+  type AccountExpensesQueryVariables,
   type ExpensesPageQueryVariables,
   ExpenseStatusFilter,
   ExpenseType,
+  type PaymentRequestsMetadataQuery,
+  type PaymentRequestsMetadataQueryVariables,
   PayoutMethodType,
 } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
@@ -58,13 +61,19 @@ type FilterValues = z.infer<typeof schema>;
 
 type FilterMeta = CommonFilterMeta & {
   accountSlug: string;
-  childrenAccounts?: Array<Account>;
+  childrenAccounts?: Array<
+    NonNullable<
+      NonNullable<
+        NonNullable<NonNullable<PaymentRequestsMetadataQuery['account']>['childrenAccounts']>['nodes']
+      >[number]
+    >
+  >;
   expenseTags?: string[];
   hostSlug?: string;
   includeUncategorized: boolean;
 };
 
-const toVariables: FiltersToVariables<FilterValues, ExpensesPageQueryVariables, FilterMeta> = {
+const toVariables: Partial<FiltersToVariables<FilterValues, ExpensesPageQueryVariables, FilterMeta>> = {
   ...commonToVariables,
   account: (slug, key, meta) => {
     if (!slug) {
@@ -85,7 +94,8 @@ const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
     Component: ({ meta, ...props }) => {
       return (
         <ComboSelectFilter
-          options={meta.childrenAccounts.map(account => ({
+          // `meta` and `childrenAccounts` are only set when the account has children accounts
+          options={meta!.childrenAccounts!.map(account => ({
             value: account.slug,
             label: <AccountRenderer account={account} inOptionsList />,
           }))}
@@ -93,7 +103,7 @@ const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
         />
       );
     },
-    valueRenderer: ({ value }) => <AccountRenderer account={{ slug: value }} />,
+    valueRenderer: ({ value }) => <AccountRenderer account={{ slug: value! }} />,
   },
   kycStatus: expenseKYCStatusFilter.filter,
 };
@@ -144,7 +154,7 @@ const PaymentRequests = ({ accountSlug }: DashboardSectionProps) => {
     data: metadata,
     loading: loadingMetaData,
     refetch: refetchMetadata,
-  } = useQuery(paymentRequestsMetadataQuery, {
+  } = useQuery<PaymentRequestsMetadataQuery, PaymentRequestsMetadataQueryVariables>(paymentRequestsMetadataQuery, {
     variables: { accountSlug },
     // Revalidate on mount so counts aren't stale when navigating back to this page
     fetchPolicy: 'cache-and-network',
@@ -154,7 +164,9 @@ const PaymentRequests = ({ accountSlug }: DashboardSectionProps) => {
     () =>
       views.map(view => ({
         ...view,
-        count: metadata?.[view.id]?.totalCount,
+        // The view ids are aliases of the metadata query, and the API never returns a null count
+        count: metadata?.[view.id as 'all' | 'pending' | 'approved' | 'rejected' | 'paid']?.totalCount as
+          number | undefined,
       })),
     [views, metadata],
   );
@@ -174,12 +186,16 @@ const PaymentRequests = ({ accountSlug }: DashboardSectionProps) => {
     return hasKycFeature ? base : base.omit({ kycStatus: true });
   }, [hasKycFeature, hostSlug]);
 
+  // Only accounts that can have a host have the field
+  const accountHost = metadata?.account && 'host' in metadata.account ? metadata.account.host : undefined;
+
   const omitExpenseTypes = [ExpenseType.GRANT];
 
   const filterMeta: FilterMeta = {
     currency: metadata?.account?.currency,
-    childrenAccounts: metadata?.account?.childrenAccounts?.nodes.length
-      ? [metadata.account, ...metadata.account.childrenAccounts.nodes]
+    childrenAccounts: metadata?.account?.childrenAccounts?.nodes!.length
+      ? // The API doesn't return null entries in the list
+        ([metadata.account, ...metadata.account.childrenAccounts!.nodes!] as FilterMeta['childrenAccounts'])
       : undefined,
     accountSlug,
     hostSlug: hostSlug,
@@ -196,19 +212,23 @@ const PaymentRequests = ({ accountSlug }: DashboardSectionProps) => {
     views,
   });
 
-  const { data, loading, refetch, error } = useQuery(accountExpensesQuery, {
-    variables: {
-      account: { slug: accountSlug },
-      hostSlug,
-      includeFiscalHostNote: Boolean(hostSlug),
-      fetchHostForExpenses: false, // Already fetched at the root level
-      hasAmountInCreatedByAccountCurrency: false,
-      fetchGrantHistory: false,
-      ...queryFilter.variables,
+  const { data, loading, refetch, error } = useQuery<AccountExpensesQuery, AccountExpensesQueryVariables>(
+    accountExpensesQuery,
+    {
+      // The filters schema has defaults for `limit` and `offset`
+      variables: {
+        account: { slug: accountSlug },
+        hostSlug,
+        includeFiscalHostNote: Boolean(hostSlug),
+        fetchHostForExpenses: false, // Already fetched at the root level
+        hasAmountInCreatedByAccountCurrency: false,
+        fetchGrantHistory: false,
+        ...queryFilter.variables,
+      } as AccountExpensesQueryVariables,
+      // Revalidate on mount so newly submitted expenses appear without a manual refresh
+      fetchPolicy: 'cache-and-network',
     },
-    // Revalidate on mount so newly submitted expenses appear without a manual refresh
-    fetchPolicy: 'cache-and-network',
-  });
+  );
 
   const refetchAfterExpenseChange = useCallback(
     ({ refetchPipeline = true }: { refetchPipeline?: boolean } = {}) => {
@@ -222,7 +242,7 @@ const PaymentRequests = ({ accountSlug }: DashboardSectionProps) => {
   );
 
   const onExpenseProcess = useCallback(
-    action => {
+    (action?: string) => {
       refetchAfterExpenseChange({ refetchPipeline: shouldRefetchExpensePipeline(action) });
     },
     [refetchAfterExpenseChange],
@@ -280,7 +300,7 @@ const PaymentRequests = ({ accountSlug }: DashboardSectionProps) => {
 
         {!loading && error ? (
           <MessageBoxGraphqlError error={error} />
-        ) : !loading && !data.expenses?.nodes.length ? (
+        ) : !loading && !data!.expenses?.nodes!.length ? (
           <EmptyResults
             entityType="EXPENSES"
             onResetFilters={() => queryFilter.resetFilters({})}
@@ -291,7 +311,7 @@ const PaymentRequests = ({ accountSlug }: DashboardSectionProps) => {
             <ExpensesList
               isLoading={(loading && !data) || (loadingMetaData && !metadata)}
               collective={metadata?.account}
-              host={metadata?.account?.host}
+              host={accountHost}
               expenses={data?.expenses?.nodes}
               onProcess={onExpenseProcess}
               nbPlaceholders={queryFilter.values.limit}

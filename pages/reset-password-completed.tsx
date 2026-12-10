@@ -2,6 +2,8 @@ import React, { Fragment } from 'react';
 import { LayoutDashboard } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
+import type LoggedInUser from '../lib/LoggedInUser';
+
 import { getI18nLink } from '../components/I18nFormatters';
 import Image from '../components/Image';
 import Link from '../components/Link';
@@ -14,7 +16,7 @@ const ResetPasswordCompleted = ({
   LoggedInUser,
   loadingLoggedInUser,
 }: {
-  LoggedInUser?: unknown;
+  LoggedInUser?: LoggedInUser | null;
   loadingLoggedInUser?: boolean;
 }) => {
   return (

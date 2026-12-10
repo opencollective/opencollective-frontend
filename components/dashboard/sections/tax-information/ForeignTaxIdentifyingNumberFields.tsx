@@ -12,11 +12,13 @@ import { HintText } from './HintText';
  * Foreign tax identifying number (FTIN) input, with the "FTIN not legally required" checkbox
  * (W-8BEN line 6a/6b, W-8BEN-E line 9b/9c). One of the two must be filled.
  */
-export const ForeignTaxIdentifyingNumberFields = ({
+export const ForeignTaxIdentifyingNumberFields = <
+  Values extends { taxpayerIdentificationNumberForeign?: string; ftinNotLegallyRequired?: boolean },
+>({
   formik,
   label,
 }: {
-  formik: FormikProps<{ taxpayerIdentificationNumberForeign?: string; ftinNotLegallyRequired?: boolean }>;
+  formik: FormikProps<Values>;
   label: string;
 }) => {
   const { values } = formik;

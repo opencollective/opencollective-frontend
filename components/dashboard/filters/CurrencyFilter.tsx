@@ -15,11 +15,12 @@ export const currencyFilter: FilterConfig<z.infer<typeof schema>> = {
     Component: props => {
       const options = useMemo(
         () =>
-          (props.meta.currencies || []).map(value => ({
+          // The pages using this filter set `meta`
+          (props.meta!.currencies || []).map((value: string) => ({
             label: value,
             value,
           })),
-        [props.meta.currencies],
+        [props.meta!.currencies],
       );
       return <ComboSelectFilter options={options} {...props} isMulti />;
     },

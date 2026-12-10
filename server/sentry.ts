@@ -32,11 +32,11 @@ const updateScopeWithNextContext = (scope: Scope, ctx?: NextContext): void => {
       scope.setExtra('pathname', pathname);
     } else {
       scope.setTag('ssr', true);
-      scope.setExtra('url', req.url);
-      scope.setExtra('method', req.method);
-      scope.setExtra('headers', req.headers);
-      scope.setExtra('params', req.params);
-      scope.setExtra('query', req.query);
+      scope.setExtra('url', req!.url);
+      scope.setExtra('method', req!.method);
+      scope.setExtra('headers', req!.headers);
+      scope.setExtra('params', req!.params);
+      scope.setExtra('query', req!.query);
     }
 
     if (errorInfo) {
@@ -56,26 +56,29 @@ const updateScopeWithWindowContext = (scope: Scope): void => {
  * Helper to extract Sentry tags from an error
  */
 const captureException = (err: ErrorWithStatusCode, ctx?: NextContext): string | undefined => {
-  const scope = Sentry.getCurrentScope();
-  if (err.message) {
-    // De-duplication currently doesn't work correctly for SSR / browser errors
-    // so we force deduplication by error message if it is present
-    scope.setFingerprint([err.message]);
-  }
+  // Use a temporary scope: the current scope is shared between requests on the server, so setting
+  // the fingerprint/extras directly on it would leak them to unrelated events.
+  return Sentry.withScope(scope => {
+    if (err.message) {
+      // De-duplication currently doesn't work correctly for SSR / browser errors
+      // so we force deduplication by error message if it is present
+      scope.setFingerprint([err.message]);
+    }
 
-  if (err.statusCode) {
-    scope.setExtra('statusCode', err.statusCode);
-  }
+    if (err.statusCode) {
+      scope.setExtra('statusCode', err.statusCode);
+    }
 
-  updateScopeWithWindowContext(scope);
-  updateScopeWithNextContext(scope, ctx);
+    updateScopeWithWindowContext(scope);
+    updateScopeWithNextContext(scope, ctx);
 
-  if (process.env.SENTRY_DSN) {
-    return Sentry.captureException(err);
-  } else {
-    // eslint-disable-next-line no-console
-    console.error(`[Sentry disabled] The following error would be reported`, err);
-  }
+    if (process.env.SENTRY_DSN) {
+      return Sentry.captureException(err);
+    } else {
+      // eslint-disable-next-line no-console
+      console.error(`[Sentry disabled] The following error would be reported`, err);
+    }
+  });
 };
 
 const captureMessage = (
@@ -83,16 +86,17 @@ const captureMessage = (
   opts?: Parameters<typeof Sentry.captureMessage>[1],
   ctx?: NextContext,
 ): string | undefined => {
-  const scope = Sentry.getCurrentScope();
-  updateScopeWithWindowContext(scope);
-  updateScopeWithNextContext(scope, ctx);
+  return Sentry.withScope(scope => {
+    updateScopeWithWindowContext(scope);
+    updateScopeWithNextContext(scope, ctx);
 
-  if (process.env.SENTRY_DSN) {
-    return Sentry.captureMessage(message, opts);
-  } else {
-    // eslint-disable-next-line no-console
-    console.error(`[Sentry disabled] The following message would be reported: ${message}`);
-  }
+    if (process.env.SENTRY_DSN) {
+      return Sentry.captureMessage(message, opts);
+    } else {
+      // eslint-disable-next-line no-console
+      console.error(`[Sentry disabled] The following message would be reported: ${message}`);
+    }
+  });
 };
 
 const sentryLib = { Sentry, captureException, captureMessage };

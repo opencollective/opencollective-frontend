@@ -2,13 +2,30 @@ import React, { Fragment, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { formatCurrency } from '../../lib/currency-utils';
+import type { Currency } from '../../lib/graphql/types/v2/graphql';
+import type LoggedInUserType from '../../lib/LoggedInUser';
 
 import SendMoneyToCollectiveBtn from '../SendMoneyToCollectiveBtn';
 import StyledModal, { ModalBody, ModalFooter, ModalHeader } from '../StyledModal';
 import { P } from '../Text';
 import { Button } from '../ui/Button';
 
-const SendFundsToCollectiveSection = ({ collective, toCollective, LoggedInUser }) => {
+type TransferCollective = Parameters<LoggedInUserType['isAdminOfCollectiveOrHost']>[0] & {
+  id?: number;
+  name?: string;
+};
+
+type SendFundsToCollectiveSectionProps = {
+  collective: TransferCollective & { currency: Currency; stats: { balance: number } };
+  toCollective: TransferCollective;
+  LoggedInUser: LoggedInUserType;
+};
+
+const SendFundsToCollectiveSection = ({
+  collective,
+  toCollective,
+  LoggedInUser,
+}: SendFundsToCollectiveSectionProps) => {
   const { locale } = useIntl();
   const [modal, setModal] = useState({ type: 'Transfer', show: false, isApproved: false });
 

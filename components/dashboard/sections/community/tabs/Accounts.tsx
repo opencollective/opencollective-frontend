@@ -15,7 +15,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import type { AccountDetailData } from '../queries';
 
 type AccountsProps = {
-  account?: AccountDetailData;
+  account?: AccountDetailData | null;
   host?: { id?: string } | null;
   loading?: boolean;
   onEdit?: () => void;

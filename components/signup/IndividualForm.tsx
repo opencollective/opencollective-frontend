@@ -10,6 +10,13 @@ import { z } from 'zod';
 
 import { resendOTP, signup, verifyEmail } from '@/lib/api';
 import { formatErrorMessage, i18nGraphqlException } from '@/lib/errors';
+import type {
+  CompleteProfileInfoQuery,
+  CompleteProfileInfoQueryVariables,
+  CompleteProfileMutation,
+  CompleteProfileSetPasswordMutation,
+  CompleteProfileSetPasswordMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import { cn } from '@/lib/utils';
 
@@ -129,7 +136,7 @@ export function EmailVerificationSteps({ step, nextStep, nextActionFlow }: Signu
   const intl = useIntl();
   const { toast } = useToast();
   const { login } = useLoggedInUser();
-  const formikRef = React.useRef<FormikProps<EmailVerificationFormValuesSchema>>(undefined);
+  const formikRef = React.useRef<FormikProps<EmailVerificationFormValuesSchema> | null>(null);
   const [loading, setLoading] = React.useState(false);
 
   const onSubmit = React.useCallback(
@@ -140,7 +147,7 @@ export function EmailVerificationSteps({ step, nextStep, nextActionFlow }: Signu
         if (response.success) {
           nextStep(SignupSteps.VERIFY_OTP, {
             email: values.email,
-            session: response.sessionId,
+            session: response.sessionId!, // Set when the signup succeeded
           });
         } else {
           resetCaptcha();
@@ -422,10 +429,17 @@ export function CompleteProfileSteps({ nextStep }: SignupStepProps) {
   const intl = useIntl();
   const { toast } = useToast();
   const { refetchLoggedInUser, LoggedInUser, login } = useLoggedInUser();
-  const formikRef = React.useRef<FormikProps<CompleteProfileFormValuesSchema>>(undefined);
-  const { data, refetch: refetchMe } = useQuery(profileQuery, { skip: !LoggedInUser });
-  const [updateAccount] = useMutation(completeProfileMutation);
-  const [setPassword] = useMutation(setPasswordMutation);
+  const formikRef = React.useRef<FormikProps<CompleteProfileFormValuesSchema> | null>(null);
+  const { data, refetch: refetchMe } = useQuery<CompleteProfileInfoQuery, CompleteProfileInfoQueryVariables>(
+    profileQuery,
+    {
+      skip: !LoggedInUser,
+    },
+  );
+  const [updateAccount] = useMutation<CompleteProfileMutation>(completeProfileMutation);
+  const [setPassword] = useMutation<CompleteProfileSetPasswordMutation, CompleteProfileSetPasswordMutationVariables>(
+    setPasswordMutation,
+  );
   const [loading, setLoading] = React.useState(false);
   const [passwordScore, setPasswordScore] = React.useState(0);
 
@@ -436,8 +450,8 @@ export function CompleteProfileSteps({ nextStep }: SignupStepProps) {
         await updateAccount({ variables: { account: omit(values, ['password']) } });
         if (values.password) {
           const result = await setPassword({ variables: { password: values.password } });
-          if (result.data.setPassword.token) {
-            await login(result.data.setPassword.token);
+          if (result.data!.setPassword.token) {
+            await login(result.data!.setPassword.token);
           }
         }
         await refetchLoggedInUser();
@@ -481,7 +495,8 @@ export function CompleteProfileSteps({ nextStep }: SignupStepProps) {
     <FormikZod<CompleteProfileFormValuesSchema>
       schema={completeProfileFormSchema}
       onSubmit={onSubmit}
-      initialValues={{}}
+      // The form starts empty: the schema requires the values once filled
+      initialValues={{} as CompleteProfileFormValuesSchema}
       innerRef={formikRef}
       validate={validate}
     >
@@ -522,7 +537,13 @@ export function CompleteProfileSteps({ nextStep }: SignupStepProps) {
                 </FormField>
               </div>
               {/* This hidden input acts as a username cue for password managers */}
-              <input type="email" name="email" value={data?.me?.email} className="hidden" disabled />
+              <input
+                type="email"
+                name="email"
+                value={data?.me?.email as string | undefined}
+                className="hidden"
+                disabled
+              />
               <FormField
                 name="name"
                 label={<FormattedMessage id="DisplayName" defaultMessage="Display Name" />}
@@ -560,7 +581,7 @@ export function CompleteProfileSteps({ nextStep }: SignupStepProps) {
                   </FormField>
                   <div className="mt-2 w-full self-center px-1">
                     <PasswordStrengthBar
-                      password={'password' in values && values.password}
+                      password={('password' in values && values.password) || ''}
                       onChangeScore={score => setPasswordScore(score)}
                     />
                   </div>

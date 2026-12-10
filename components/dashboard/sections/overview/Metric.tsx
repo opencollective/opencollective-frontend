@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { clsx } from 'clsx';
 import { isNil } from 'lodash-es';
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { FormattedMessage } from 'react-intl';
 
 import type { Amount, Currency, TimeSeriesAmount } from '../../../../lib/graphql/types/v2/graphql';
@@ -15,9 +16,9 @@ import { Badge } from '../../../ui/Badge';
 import { Skeleton } from '../../../ui/Skeleton';
 import { Tabs, TabsList, TabsTrigger } from '../../../ui/Tabs';
 
-import ComparisonChart from './ComparisonChart';
+const ComparisonChart = dynamic(() => import('./ComparisonChart'), { ssr: false });
 
-export function getPercentageDifference(current: number, previous?: number) {
+export function getPercentageDifference(current: number, previous?: number | null) {
   if (isNil(previous)) {
     return undefined;
   }
@@ -31,18 +32,18 @@ interface BaseMetricProps {
   count?: {
     current: number;
     comparison?: number;
-  };
+  } | null;
   amount?: {
-    current: Amount;
-    comparison?: Amount;
-  };
+    current?: Amount | null;
+    comparison?: Amount | null;
+  } | null;
   label?: React.ReactNode;
   loading?: boolean;
   onExpand?: () => void;
   timeseries?: {
-    current: TimeSeriesAmount;
+    current?: TimeSeriesAmount;
     comparison?: TimeSeriesAmount;
-    currency?: Currency;
+    currency?: Currency | null;
   };
   helpLabel?: React.ReactNode;
   noTimeseriesLabel?: React.ReactNode;
@@ -93,14 +94,16 @@ export function Metric({
     if (!timeseries?.current) {
       return undefined;
     }
-    const transformNodes = (ts: typeof timeseries.current) => ({
-      ...ts,
-      nodes: ts.nodes.map(node => ({
-        ...node,
-        amount: undefined,
-        count: node.count ?? 0,
-      })),
-    });
+    // Count series have no amounts, `formatSeriesData` then reads `count`
+    const transformNodes = (ts: TimeSeriesAmount) =>
+      ({
+        ...ts,
+        nodes: ts.nodes.map(node => ({
+          ...node,
+          amount: undefined as Amount | undefined,
+          count: node.count ?? 0,
+        })),
+      }) as TimeSeriesAmount;
     return {
       current: transformNodes(timeseries.current),
       comparison: timeseries.comparison ? transformNodes(timeseries.comparison) : undefined,
@@ -110,8 +113,8 @@ export function Metric({
 
   const effectiveTimeseries = showViewToggle && view === 'count' ? countTimeseries : timeseries;
   const effectiveTimeseriesHasNonZeroNodes =
-    effectiveTimeseries?.current?.nodes?.length > 0 &&
-    effectiveTimeseries.current.nodes.some(n => (n.count ?? n.amount?.valueInCents ?? n.amount?.value ?? 0) > 0);
+    (effectiveTimeseries?.current?.nodes?.length ?? 0) > 0 &&
+    effectiveTimeseries!.current!.nodes.some(n => (n.count ?? n.amount?.valueInCents ?? n.amount?.value ?? 0) > 0);
 
   let value, comparisonValue;
   if (effectiveAmount?.current) {
@@ -121,7 +124,8 @@ export function Metric({
     value = effectiveCount.current;
     comparisonValue = effectiveCount.comparison;
   }
-  const percentageDiff = getPercentageDifference(value, comparisonValue);
+  // `value` is only unset when `comparisonValue` is too, and then there's no difference to compute
+  const percentageDiff = getPercentageDifference(value as number, comparisonValue);
   const isButton = 'onClick' in props;
   const Comp = isButton ? 'button' : 'div';
 
@@ -165,12 +169,13 @@ export function Metric({
               <span className="block text-2xl font-bold">
                 {effectiveAmount?.current ? (
                   <FormattedMoneyAmount
+                    // Amounts are always queried with `valueInCents` and `currency`
                     amount={
                       useAbsoluteAmount
-                        ? Math.abs(effectiveAmount.current.valueInCents)
-                        : effectiveAmount.current.valueInCents
+                        ? Math.abs(effectiveAmount.current.valueInCents!)
+                        : effectiveAmount.current.valueInCents!
                     }
-                    currency={effectiveAmount.current.currency}
+                    currency={effectiveAmount.current.currency!}
                     precision={2}
                     showCurrencyCode={showCurrencyCode}
                   />
@@ -195,15 +200,15 @@ export function Metric({
                       <FormattedMoneyAmount
                         amount={
                           useAbsoluteAmount
-                            ? Math.abs(effectiveAmount.comparison.valueInCents)
-                            : effectiveAmount.comparison.valueInCents
+                            ? Math.abs(effectiveAmount.comparison!.valueInCents!)
+                            : effectiveAmount.comparison!.valueInCents!
                         }
-                        currency={effectiveAmount.comparison.currency}
+                        currency={effectiveAmount.comparison!.currency!}
                         precision={2}
                         showCurrencyCode={false}
                       />
                     ) : (
-                      effectiveCount.comparison?.toLocaleString()
+                      effectiveCount!.comparison?.toLocaleString()
                     ),
                   }}
                 />
@@ -216,15 +221,15 @@ export function Metric({
                       <FormattedMoneyAmount
                         amount={
                           useAbsoluteAmount
-                            ? Math.abs(effectiveAmount.comparison.valueInCents)
-                            : effectiveAmount.comparison.valueInCents
+                            ? Math.abs(effectiveAmount.comparison!.valueInCents!)
+                            : effectiveAmount.comparison!.valueInCents!
                         }
-                        currency={effectiveAmount.comparison.currency}
+                        currency={effectiveAmount.comparison!.currency!}
                         precision={2}
                         showCurrencyCode={false}
                       />
                     ) : (
-                      effectiveCount.comparison.toLocaleString()
+                      effectiveCount!.comparison!.toLocaleString()
                     ),
                   }}
                 />
@@ -239,7 +244,12 @@ export function Metric({
           effectiveTimeseries &&
           (effectiveTimeseriesHasNonZeroNodes ? (
             <div className={clsx('relative', expanded ? 'h-[220px]' : 'h-[110px]')}>
-              <ComparisonChart expanded={expanded} color={color} {...effectiveTimeseries} />
+              <ComparisonChart
+                expanded={expanded}
+                color={color}
+                {...effectiveTimeseries}
+                current={effectiveTimeseries.current!}
+              />
             </div>
           ) : (
             <div className="flex grow flex-col items-center justify-center">
@@ -271,7 +281,7 @@ export function ChangeBadge({
   showIcon = true,
   size = 'sm',
   ...props
-}: BadgeProps & { percentageDiff: number; showSign?: boolean; showIcon?: boolean }) {
+}: BadgeProps & { percentageDiff?: number; showSign?: boolean; showIcon?: boolean }) {
   if (!percentageDiff) {
     return null;
   }

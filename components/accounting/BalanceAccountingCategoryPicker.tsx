@@ -4,7 +4,11 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { FEATURES, isFeatureEnabled } from '../../lib/allowed-features';
 import { i18nGraphqlException } from '../../lib/errors';
-import type { AccountingCategory } from '../../lib/graphql/types/v2/graphql';
+import type {
+  AccountingCategory,
+  BalanceAccountingCategoryPickerQuery,
+  BalanceAccountingCategoryPickerQueryVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { PREVIEW_FEATURE_KEYS } from '../../lib/preview-features';
 
@@ -64,9 +68,13 @@ export const useBalanceAccountingCategories = (
   const hasPreview = useHasBalanceCategoriesPreview();
   const { account } = React.useContext(DashboardContext);
   const contextFeature = account ? isFeatureEnabled(account, FEATURES.CHART_OF_ACCOUNTS) : null;
-  const { data, loading } = useQuery(balanceAccountingCategoryPickerQuery, {
+  const { data, loading } = useQuery<
+    BalanceAccountingCategoryPickerQuery,
+    BalanceAccountingCategoryPickerQueryVariables
+  >(balanceAccountingCategoryPickerQuery, {
     variables: {
-      hostSlug,
+      // The query is skipped when there is no hostSlug
+      hostSlug: hostSlug!,
       account: context?.accountSlug ? { slug: context.accountSlug } : null,
       order: context?.orderId ? { id: context.orderId } : null,
       expense: context?.expenseId ? { id: context.expenseId } : null,
@@ -75,7 +83,11 @@ export const useBalanceAccountingCategories = (
   });
 
   const options = React.useMemo(
-    () => (data?.host?.balanceAccountingCategories?.nodes || []).map(getBalanceAccountingCategoryOption),
+    // getBalanceAccountingCategoryOption only returns null for a null node, which the API does not return
+    () =>
+      (data?.host?.balanceAccountingCategories?.nodes || []).map(
+        getBalanceAccountingCategoryOption,
+      ) as BalanceAccountingCategoryOption[],
     [data],
   );
 

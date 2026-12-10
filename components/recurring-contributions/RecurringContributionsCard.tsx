@@ -18,6 +18,7 @@ import { P, Span } from '../Text';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/Tooltip';
 
 import RecurringContributionsPopUp from './RecurringContributionsPopUp';
+import type { ListedRecurringContribution } from './types';
 
 const messages = defineMessages<{ manage: Record<string, never>; tag: { status: MessageValue } }>({
   manage: {
@@ -31,6 +32,20 @@ const messages = defineMessages<{ manage: Record<string, never>; tag: { status: 
   },
 });
 
+type RecurringContributionsCardProps = {
+  collective: React.ComponentProps<typeof StyledCollectiveCard>['collective'];
+  status: string;
+  contribution: ListedRecurringContribution;
+  account: React.ComponentProps<typeof RecurringContributionsPopUp>['account'];
+  isEditing?: boolean;
+  canEdit?: boolean;
+  isAdmin?: boolean;
+  onCloseEdit: () => void;
+  onEdit: () => void;
+  showPaymentMethod?: boolean;
+  position?: string;
+};
+
 const RecurringContributionsCard = ({
   collective,
   status,
@@ -43,7 +58,7 @@ const RecurringContributionsCard = ({
   onEdit,
   showPaymentMethod = true,
   ...props
-}) => {
+}: RecurringContributionsCardProps) => {
   const { formatMessage } = useIntl();
   const isError = status === ORDER_STATUS.ERROR;
   const isRejected = status === ORDER_STATUS.REJECTED;
@@ -95,9 +110,11 @@ const RecurringContributionsCard = ({
                     lineHeight="14px"
                     fontWeight="bold"
                     truncateOverflow
-                    title={getPaymentMethodName(contribution.paymentMethod)}
+                    title={getPaymentMethodName(
+                      contribution.paymentMethod as Parameters<typeof getPaymentMethodName>[0],
+                    )}
                   >
-                    {getPaymentMethodName(contribution.paymentMethod)}
+                    {getPaymentMethodName(contribution.paymentMethod as Parameters<typeof getPaymentMethodName>[0])}
                   </P>
                   <P fontSize="11px" color="black.700" truncateOverflow>
                     {getPaymentMethodMetadata(contribution.paymentMethod)}
@@ -113,11 +130,17 @@ const RecurringContributionsCard = ({
             <P fontSize="14px" lineHeight="20px" fontWeight="bold" data-cy="recurring-contribution-amount-contributed">
               <FormattedMoneyAmount
                 amount={contribution.totalAmount.valueInCents}
-                interval={contribution.frequency.toLowerCase().slice(0, -2)}
+                // "month" or "year": only recurring contributions are listed
+                interval={
+                  contribution.frequency.toLowerCase().slice(0, -2) as React.ComponentProps<
+                    typeof FormattedMoneyAmount
+                  >['interval']
+                }
                 currency={contribution.totalAmount.currency}
               />
             </P>
-            {contribution.platformTipAmount?.valueInCents > 0 && (
+            {/* Comparing a missing amount is false */}
+            {(contribution.platformTipAmount?.valueInCents as number) > 0 && (
               <Tooltip delayDuration={0}>
                 <TooltipTrigger asChild>
                   <Span display="inline-flex" fontSize="12px" lineHeight="20px" color="black.700" cursor="help">
@@ -130,8 +153,8 @@ const RecurringContributionsCard = ({
                     />
                     {' + '}
                     <FormattedMoneyAmount
-                      amount={contribution.platformTipAmount.valueInCents}
-                      currency={contribution.platformTipAmount.currency || contribution.amount.currency}
+                      amount={contribution.platformTipAmount!.valueInCents!}
+                      currency={contribution.platformTipAmount!.currency || contribution.amount.currency}
                       showCurrencyCode={false}
                       precision="auto"
                     />

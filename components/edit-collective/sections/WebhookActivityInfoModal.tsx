@@ -8,7 +8,7 @@ import { i18nWebhookEventType } from '../../../lib/i18n/webhook-event-type';
 import StyledModal, { ModalBody, ModalHeader } from '../../StyledModal';
 import { P } from '../../Text';
 
-const getFakeActivity = (type, data) => {
+const getFakeActivity = (type: string, data: object) => {
   return {
     createdAt: '2022-07-18T10:30:44.479Z',
     id: 309906,
@@ -72,7 +72,7 @@ const getFakeTransaction = () => ({
 });
 
 // All expenses have the same payload format
-const getFakeExpenseEventActivity = type => {
+const getFakeExpenseEventActivity = (type: string) => {
   return getFakeActivity(type, {
     expense: {
       id: 9214,
@@ -136,11 +136,14 @@ const ExpenseEvents = [
   WebhookEvents.COLLECTIVE_EXPENSE_UPDATED,
 ];
 
-const WebhookEventInfo = {
-  ...ExpenseEvents.reduce((acc, type) => {
-    acc[type] = () => getFakeExpenseEventActivity(type);
-    return acc;
-  }, {}),
+const WebhookEventInfo: Record<string, () => ReturnType<typeof getFakeActivity>> = {
+  ...ExpenseEvents.reduce(
+    (acc, type) => {
+      acc[type] = () => getFakeExpenseEventActivity(type);
+      return acc;
+    },
+    {} as Record<string, () => ReturnType<typeof getFakeActivity>>,
+  ),
   [WebhookEvents.COLLECTIVE_TRANSACTION_CREATED]: () =>
     getFakeActivity(WebhookEvents.COLLECTIVE_TRANSACTION_CREATED, {
       fromCollective: getFakeIndividual(),
@@ -163,7 +166,7 @@ const WebhookEventInfo = {
     }),
 };
 
-export const hasWebhookEventInfo = event => Boolean(WebhookEventInfo[event]);
+export const hasWebhookEventInfo = (event: string) => Boolean(WebhookEventInfo[event]);
 
 const CodeContainer = styled.pre`
   max-width: 500px;
@@ -171,10 +174,10 @@ const CodeContainer = styled.pre`
   overflow: auto;
 `;
 
-const WebhookActivityInfoModal = ({ activity, onClose = undefined, ...props }) => {
+const WebhookActivityInfoModal = ({ activity, onClose }: { activity: string; onClose: () => void }) => {
   const intl = useIntl();
   return (
-    <StyledModal onClose={onClose} {...props}>
+    <StyledModal onClose={onClose}>
       <ModalHeader>
         <FormattedMessage
           defaultMessage='Details for the "{event}" webhook event'

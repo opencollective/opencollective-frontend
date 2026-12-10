@@ -1,6 +1,7 @@
 import React from 'react';
 import { graphql } from '@apollo/client/react/hoc';
 
+import { canApplyToFiscalHost } from '../lib/collective';
 import { API_V1_CONTEXT } from '../lib/graphql/helpers';
 
 import AuthenticatedPage from '../components/AuthenticatedPage';
@@ -11,6 +12,7 @@ import Loading from '../components/Loading';
 import { withUser } from '../components/UserProvider';
 import AcceptContributionsThroughAFiscalHost from '@/components/accept-financial-contributions/AcceptContributionsThroughAFiscalHost';
 import { SuccessPage } from '@/components/accept-financial-contributions/SuccessPage';
+import { UnsupportedAccountTypeForHostApplication } from '@/components/accept-financial-contributions/UnsupportedAccountTypeForHostApplication';
 
 type AcceptFinancialContributionsPageProps = {
   slug?: string;
@@ -18,7 +20,7 @@ type AcceptFinancialContributionsPageProps = {
   hostSlug?: string;
   loadingLoggedInUser?: boolean;
   LoggedInUser?: Record<string, unknown>;
-  data?: {
+  data: {
     loading?: boolean;
     error?: unknown;
     Collective?: Record<string, unknown>;
@@ -50,6 +52,8 @@ class AcceptFinancialContributionsPage extends React.Component<AcceptFinancialCo
           </Container>
         ) : state === 'success' ? (
           <SuccessPage collective={collective as never} hostSlug={hostSlug} />
+        ) : collective && !canApplyToFiscalHost(collective) ? (
+          <UnsupportedAccountTypeForHostApplication account={collective as never} />
         ) : (
           <AcceptContributionsThroughAFiscalHost collective={collective as never} />
         )}

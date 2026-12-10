@@ -6,7 +6,15 @@ import { AlertTriangle, ArchiveIcon, Plug } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../../../lib/errors';
-import type { TransactionsImport } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  DeleteConnectedAccountMutation,
+  DeleteConnectedAccountMutationVariables,
+  DeleteTransactionsImportMutation,
+  DeleteTransactionsImportMutationVariables,
+  EditTransactionsImportMutation,
+  EditTransactionsImportMutationVariables,
+  TransactionsImport,
+} from '../../../../lib/graphql/types/v2/graphql';
 import type { PlaidDialogStatus } from '@/lib/hooks/usePlaidConnectDialog';
 import { useRedirectToGoCardlessConnect } from '@/lib/hooks/useRedirectToGoCardlessConnect';
 
@@ -92,9 +100,17 @@ export default function TransactionsImportSettingsModal({
   const intl = useIntl();
   const apolloClient = useApolloClient();
   const { redirectToGoCardlessConnect, isRedirecting } = useRedirectToGoCardlessConnect();
-  const [editTransactionsImport] = useMutation(editTransactionsImportMutation);
-  const [deleteConnectedAccount, { loading: isDisconnecting }] = useMutation(deleteConnectedAccountMutation);
-  const [deleteTransactionsImport, { loading: isDeleting }] = useMutation(deleteTransactionsImportMutation);
+  const [editTransactionsImport] = useMutation<EditTransactionsImportMutation, EditTransactionsImportMutationVariables>(
+    editTransactionsImportMutation,
+  );
+  const [deleteConnectedAccount, { loading: isDisconnecting }] = useMutation<
+    DeleteConnectedAccountMutation,
+    DeleteConnectedAccountMutationVariables
+  >(deleteConnectedAccountMutation);
+  const [deleteTransactionsImport, { loading: isDeleting }] = useMutation<
+    DeleteTransactionsImportMutation,
+    DeleteTransactionsImportMutationVariables
+  >(deleteTransactionsImportMutation);
 
   // If the modal unmounts mid-sync, the sync button can't reset the request flag itself, which would leave
   // the parent polling forever. Mirror the latest values in refs so the unmount cleanup can clear it.
@@ -169,7 +185,10 @@ export default function TransactionsImportSettingsModal({
               initialValues={transactionsImport}
               onSubmit={async values => {
                 try {
-                  await editTransactionsImport({ variables: { ...omit(values, ['__typename']) } });
+                  await editTransactionsImport({
+                    // The whole import is sent, and the server ignores what the mutation does not declare
+                    variables: { ...omit(values, ['__typename']) } as EditTransactionsImportMutationVariables,
+                  });
                   onOpenChange(false);
                   toast({
                     variant: 'success',

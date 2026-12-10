@@ -16,15 +16,16 @@ type UseKeyboardKeyProps = {
 
 const useKeyboardKey = ({ callback, keyMatch, disableOnInput }: UseKeyboardKeyProps) => {
   React.useEffect(() => {
-    const onKeyDown = event => {
-      if (disableOnInput !== false && INPUT_ELEMENTS.includes(event.target.tagName)) {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Key events target elements
+      if (disableOnInput !== false && INPUT_ELEMENTS.includes((event.target as HTMLElement).tagName)) {
         return;
       }
 
       const isRecognizedKey =
         'key' in event
           ? event.key === keyMatch.key || event.key === keyMatch.keyName
-          : event.keyCode === keyMatch.keyCode;
+          : (event as KeyboardEvent).keyCode === keyMatch.keyCode; // For browsers without `key`
 
       if (isRecognizedKey) {
         callback(event);
@@ -45,8 +46,9 @@ export const useKeyboardSequence = ({
 }: Omit<UseKeyboardKeyProps, 'keyMatch'> & { sequence: KeyMatch[] }) => {
   const [sequenceIndex, setSequenceIndex] = React.useState(0);
   React.useEffect(() => {
-    const onKeyDown = event => {
-      if (disableOnInput !== false && INPUT_ELEMENTS.includes(event.target.tagName)) {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Key events target elements
+      if (disableOnInput !== false && INPUT_ELEMENTS.includes((event.target as HTMLElement).tagName)) {
         return;
       }
 

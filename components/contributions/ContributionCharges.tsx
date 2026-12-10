@@ -10,6 +10,7 @@ import { getDashboardRoute } from '@/lib/url-helpers';
 
 import { DashboardContext } from '../dashboard/DashboardContext';
 import { useTransactionActions } from '../dashboard/sections/transactions/actions';
+import type { FilterMeta as TransactionFilterMeta } from '../dashboard/sections/transactions/filters';
 import {
   filters as transactionFilters,
   schema as transactionFilterSchema,
@@ -26,7 +27,9 @@ import { Button } from '../ui/Button';
 
 import { getPrimaryContributionTransaction } from './transactionUtils';
 
-type ContributionTransaction = ContributionDrawerQuery['order']['transactions'][number];
+type ContributionDrawerOrder = NonNullable<ContributionDrawerQuery['order']>;
+
+type ContributionTransaction = NonNullable<NonNullable<ContributionDrawerOrder['transactions']>[number]>;
 
 type ChargeGroup = {
   group: string;
@@ -38,7 +41,7 @@ type ChargeGroup = {
 const chargeColumnHelper = createColumnHelper<ChargeGroup>();
 
 function getChargeGroupAmount(
-  order: ContributionDrawerQuery['order'],
+  order: ContributionDrawerOrder,
   transactions: ContributionTransaction[],
   primaryTransaction: ContributionTransaction,
 ): ContributionTransaction['amount'] {
@@ -67,11 +70,12 @@ function getChargeGroupAmount(
   };
 }
 
-function buildChargeGroups(order: ContributionDrawerQuery['order']): ChargeGroup[] {
+function buildChargeGroups(order: ContributionDrawerOrder): ChargeGroup[] {
   const byGroup = new Map<string, ContributionTransaction[]>();
 
   for (const transaction of order?.transactions || []) {
-    byGroup.set(transaction.group, [...(byGroup.get(transaction.group) || []), transaction]);
+    // The list has no null entries
+    byGroup.set(transaction!.group, [...(byGroup.get(transaction!.group) || []), transaction!]);
   }
 
   return Array.from(byGroup.entries())
@@ -122,9 +126,9 @@ const chargeColumns: ColumnDef<ChargeGroup>[] = [
     meta: { className: 'min-w-0 max-w-64' },
     header: () => <FormattedMessage defaultMessage="Description" id="Fields.description" />,
     cell: ({ row, table }) => {
-      const { intl } = table.options.meta;
+      const { intl } = table.options.meta!; // Always set by `DataTable`
       const { primaryTransaction } = row.original;
-      const description = primaryTransaction.description || i18nTransactionKind(intl, primaryTransaction.kind);
+      const description = primaryTransaction.description || i18nTransactionKind(intl!, primaryTransaction.kind!);
       return (
         <div className="truncate" title={description}>
           {description}
@@ -141,7 +145,8 @@ const chargeColumns: ColumnDef<ChargeGroup>[] = [
         <FormattedMoneyAmount amount={amount.valueInCents} currency={amount.currency} precision={2} showCurrencyCode />
       );
     },
-  }),
+    // The accessor column is typed with its value (Amount), while the list holds columns of any value
+  }) as ColumnDef<ChargeGroup>,
   chargeColumnHelper.display({
     id: 'status',
     header: () => <FormattedMessage defaultMessage="Status" id="tzMNF3" />,
@@ -158,7 +163,11 @@ export function ContributionCharges({
   order: ContributionDrawerQuery['order'];
 }) {
   const chargeGroups = React.useMemo(() => (order ? buildChargeGroups(order) : []), [order]);
-  const transactionsQueryFilter = useQueryFilter<typeof transactionFilterSchema, TransactionsTableQueryVariables>({
+  const transactionsQueryFilter = useQueryFilter<
+    typeof transactionFilterSchema,
+    TransactionsTableQueryVariables,
+    TransactionFilterMeta
+  >({
     schema: transactionFilterSchema,
     toVariables: transactionFiltersToVariables,
     filters: transactionFilters,
@@ -179,7 +188,7 @@ export function ContributionCharges({
     restrictRefundToHostDashboard: true,
   });
   const getChargeActions = React.useCallback(
-    (chargeGroup: ChargeGroup, onCloseFocusRef) =>
+    (chargeGroup: ChargeGroup, onCloseFocusRef: Parameters<typeof getChargeTransactionActions>[1]) =>
       getChargeTransactionActions(chargeGroup.primaryTransaction, onCloseFocusRef),
     [getChargeTransactionActions],
   );

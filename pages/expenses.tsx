@@ -1,9 +1,9 @@
 import React from 'react';
 import { has, isNil, omitBy } from 'lodash-es';
 import type { InferGetServerSidePropsType } from 'next';
+import { useRouter } from 'next/router';
 import type { MessageValue } from 'react-intl';
 import { defineMessages, useIntl } from 'react-intl';
-import type { z } from 'zod';
 
 import { FEATURES, isFeatureSupported } from '../lib/allowed-features';
 import { APOLLO_ERROR_PROP_NAME, APOLLO_QUERY_DATA_PROP_NAME, getSSRQueryHelpers } from '../lib/apollo-client';
@@ -13,8 +13,8 @@ import { PayoutMethodType } from '../lib/constants/payout-method';
 import { generateNotFoundError } from '../lib/errors';
 import { ExpenseStatus } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
-import { getCollectivePageCanonicalURL } from '../lib/url-helpers';
-import type { ExpensesPageQuery, HostDashboardExpensesQueryVariables } from '@/lib/graphql/types/v2/graphql';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
+import type { ExpensesPageQuery, ExpensesPageQueryVariables } from '@/lib/graphql/types/v2/graphql';
 import { getSSRVariablesFromQuery } from '@/lib/hooks/useQueryFilter';
 
 import CollectiveNavbar from '../components/collective-navbar';
@@ -33,7 +33,7 @@ const messages = defineMessages<{ readonly title: { readonly collectiveName: Mes
   },
 });
 
-const getPropsFromQuery = query => ({
+const getPropsFromQuery = (query: Record<string, string>) => ({
   parentCollectiveSlug: query.parentCollectiveSlug || null,
   collectiveSlug: query.collectiveSlug,
   query: omitBy(
@@ -51,12 +51,12 @@ const getPropsFromQuery = query => ({
       orderBy: query.orderBy,
     },
     isNil,
-  ),
+  ) as ExpensesPageProps['query'], // `omitBy` loses the type of each parameter
 });
 
 type ExpensesPageProps = {
   collectiveSlug: string;
-  parentCollectiveSlug: string;
+  parentCollectiveSlug: string | null;
   query: Partial<{
     offset: number;
     limit: number;
@@ -72,22 +72,26 @@ type ExpensesPageProps = {
   }>;
 };
 
-const expensePageQueryHelpers = getSSRQueryHelpers<z.infer<typeof schema>, ExpensesPageProps, ExpensesPageQuery>({
+const expensePageQueryHelpers = getSSRQueryHelpers<ExpensesPageQueryVariables, ExpensesPageProps, ExpensesPageQuery>({
   query: expensesPageQuery,
-  getPropsFromContext: ctx => getPropsFromQuery(ctx.query),
+  // Route and query parameters given only once, so they are strings
+  getPropsFromContext: ctx => getPropsFromQuery(ctx.query as Record<string, string>),
   // getVariablesFromContext: (ctx, props) => getVariablesFromProps(props),
   getVariablesFromContext: ctx => ({
-    account: { slug: ctx.query.collectiveSlug },
-    ...getSSRVariablesFromQuery<typeof schema, HostDashboardExpensesQueryVariables, FilterMeta>({
+    // Route parameters are single strings
+    account: { slug: ctx.query.collectiveSlug as string },
+    // `limit` always has a value, from the default of the filters schema
+    ...(getSSRVariablesFromQuery<typeof schema, ExpensesPageQueryVariables, FilterMeta>({
       query: ctx.query,
       schema,
       toVariables,
       defaultFilterValues: {
         direction: EXPENSE_DIRECTION.RECEIVED,
       },
-    }),
-    accountSlug: ctx.query.collectiveSlug,
+    }) as ExpensesPageQueryVariables),
+    accountSlug: ctx.query.collectiveSlug as string,
   }),
+  getRedirectFromContext: (ctx, data) => getWrongParentRedirect(ctx.query, data.account, '/expenses'),
   skipClientIfSSRThrows404: true,
 });
 
@@ -104,6 +108,11 @@ export default function ExpensesPage(props: InferGetServerSidePropsType<typeof g
   const account = data?.account;
   const expenses = data?.expenses;
   const { LoggedInUser } = useLoggedInUser();
+  const router = useRouter();
+
+  React.useEffect(() => {
+    addParentToURLIfMissing(router, account, '/expenses');
+  }, [router, account]);
 
   const metadata = {
     ...getCollectivePageMetadata(account),

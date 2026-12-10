@@ -1,5 +1,7 @@
 import React from 'react';
+import type { DataValue } from '@apollo/client/react/hoc';
 import { graphql } from '@apollo/client/react/hoc';
+import type { NextPageContext } from 'next';
 import { withRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
@@ -7,9 +9,11 @@ import hasFeature, { FEATURES } from '../lib/allowed-features';
 import { expenseSubmissionAllowed, getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import { generateNotFoundError } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type LoggedInUser from '../lib/LoggedInUser';
 import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getCollectivePageRoute } from '../lib/url-helpers';
 import UrlQueryHelper from '../lib/UrlQueryHelper';
 import { compose } from '../lib/utils';
+import type { CreateExpensePageQuery, CreateExpensePageQueryVariables } from '@/lib/graphql/types/v2/graphql';
 
 import CollectiveNavbar from '../components/collective-navbar';
 import { collectiveNavbarFieldsFragment } from '../components/collective-page/graphql/fragments';
@@ -36,48 +40,38 @@ type CreateExpensePageProps = {
   collectiveSlug: string;
   parentCollectiveSlug?: string;
   customData?: Record<string, unknown>;
-  LoggedInUser?: Record<string, unknown>;
+  LoggedInUser?: LoggedInUser;
   loadingLoggedInUser?: boolean;
-  router?: import('next/router').NextRouter;
-  data?: {
-    loading?: boolean;
-    error?: unknown;
-    refetch?: (...args: unknown[]) => unknown;
-    account?: {
-      id?: number;
-      slug?: string;
-      type?: string;
-      isArchived?: boolean;
-      supportedExpenseTypes?: string[];
-      parentCollective?: { slug?: string };
-      parent?: { slug?: string };
-      [key: string]: unknown;
-    };
-  };
+  router: import('next/router').NextRouter;
+  data: DataValue<CreateExpensePageQuery, CreateExpensePageQueryVariables>;
 };
 
 class CreateExpensePage extends React.Component<CreateExpensePageProps> {
-  static getInitialProps({ query: query }) {
+  static getInitialProps({ query: query }: NextPageContext) {
     return CreateExpensePageUrlQueryHelper.decode(query);
   }
 
   componentDidMount() {
     const { router, data } = this.props;
     const account = data?.account;
-    addParentToURLIfMissing(router, account as never, '/expenses/new');
+    addParentToURLIfMissing(router, account, '/expenses/new');
 
     if (this.props.LoggedInUser) {
       this.props.data.refetch();
     }
   }
 
-  componentDidUpdate(oldProps) {
+  componentDidUpdate(oldProps: CreateExpensePageProps) {
+    if (this.props.data?.account !== oldProps.data?.account || this.props.router?.asPath !== oldProps.router?.asPath) {
+      addParentToURLIfMissing(this.props.router, this.props.data?.account, '/expenses/new');
+    }
+
     if (!oldProps.LoggedInUser && this.props.LoggedInUser) {
       this.props.data.refetch();
     }
   }
 
-  getPageMetaData(collective) {
+  getPageMetaData(collective: CreateExpensePageProps['data']['account']) {
     const baseMetadata = getCollectivePageMetadata(collective);
     const canonicalURL = `${getCollectivePageCanonicalURL(collective)}/expenses/new`;
     if (collective) {
@@ -146,7 +140,7 @@ class CreateExpensePage extends React.Component<CreateExpensePageProps> {
               submitExpenseTo={collectiveSlug}
               customData={customData}
               onClose={() => {
-                router.push(`${getCollectivePageRoute(collective as never)}/expenses`);
+                router.push(`${getCollectivePageRoute(collective)}/expenses`);
               }}
             />
           </React.Fragment>
@@ -228,7 +222,12 @@ const createExpensePageQuery = gql`
   ${collectiveNavbarFieldsFragment}
 `;
 
-const addCreateExpensePageData = graphql(createExpensePageQuery, {
+const addCreateExpensePageData = graphql<
+  Pick<CreateExpensePageProps, 'collectiveSlug'>,
+  CreateExpensePageQuery,
+  CreateExpensePageQueryVariables,
+  { data?: CreateExpensePageProps['data'] }
+>(createExpensePageQuery, {
   options: {
     fetchPolicy: 'cache-and-network',
   },

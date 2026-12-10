@@ -10,9 +10,14 @@ import dayjs from './dayjs';
 /**
  * If a date doesn't have any data attached, API returns nothing.
  * But we need to make sure all series show 0 in these cases rather than `NaN` which
- * is shown by default by Apex charts.
+ * would otherwise be shown by the charts.
  */
-export const alignSeries = (series, sort = (a, b) => +new Date(a.x) - +new Date(b.x)) => {
+type DataPoint = { x: string | number | Date; y: number };
+
+export const alignSeries = <S extends { data: DataPoint[] }>(
+  series: S[],
+  sort = (a: DataPoint, b: DataPoint) => +new Date(a.x) - +new Date(b.x),
+) => {
   const indexesBySeries = series.map(singleSeries => singleSeries.data.map(d => d.x));
   const uniqueIndexes = uniq(flatten(indexesBySeries));
   indexesBySeries.forEach((_, idx) => {
@@ -27,7 +32,7 @@ export const alignSeries = (series, sort = (a, b) => +new Date(a.x) - +new Date(
 };
 
 export const extractSeriesFromTimeSeries = (
-  timeSeries,
+  timeSeries: ArrayLike<object> | null | undefined,
   {
     x,
     y,
@@ -46,12 +51,12 @@ export const extractSeriesFromTimeSeries = (
   return { series, categories };
 };
 
-export const formatAmountForLegend = (value, currency, locale, isCompactNotation = true) => {
+export const formatAmountForLegend = (value: unknown, currency: string, locale: string, isCompactNotation = true) => {
   return new Intl.NumberFormat(locale, {
     currency,
     style: 'currency',
     notation: isCompactNotation ? 'compact' : 'standard',
-  }).format(value);
+  }).format(value as number); // `format` converts its argument to a number
 };
 
 /**
@@ -74,12 +79,13 @@ export const formatSeriesData = ({
       const { amount, count } = node;
       return {
         x: i,
-        y: amount ? Math.abs(amount.value ?? (amount.valueInCents ? amount.valueInCents / 100 : 0)) : count,
+        // Series without amounts are queried with `count`
+        y: amount ? Math.abs(amount.value ?? (amount.valueInCents ? amount.valueInCents / 100 : 0)) : count!,
       };
     });
   }
 
-  const keyedData = {};
+  const keyedData: Record<string, { x: number; y: number }> = {};
 
   const unit = timeUnit.toLowerCase() as ManipulateType;
   const startDate = dayjs.utc(dateFrom).startOf(timeUnit === 'WEEK' ? 'isoWeek' : (unit as OpUnitType));
@@ -92,7 +98,8 @@ export const formatSeriesData = ({
   while (currentDate.isBefore(endDate) || currentDate.isSame(endDate)) {
     keyedData[currentDate.toISOString()] = {
       x: i,
-      y: now.isAfter(currentDate) ? 0 : undefined,
+      // Future periods are left `undefined`, so that charts don't plot them
+      y: (now.isAfter(currentDate) ? 0 : undefined) as number,
     };
     i++;
     currentDate = currentDate.add(1, unit);
@@ -104,7 +111,7 @@ export const formatSeriesData = ({
     if (keyedData[date]) {
       keyedData[date].y = amount
         ? Math.abs(amount.value ?? (amount.valueInCents ? amount.valueInCents / 100 : 0))
-        : count;
+        : count!;
     } else {
       // Will be caught by error boundary.
       throw new Error('Time series data not aligned');
@@ -125,7 +132,7 @@ export const formatDateLabel = ({
   startDate: string;
   index: number;
   timeUnit: string;
-}): string => {
+}): string | undefined => {
   const unit = timeUnit.toLowerCase() as ManipulateType;
   const tu = timeUnit.toUpperCase();
   const date = dayjs.utc(startDate).add(index, unit);

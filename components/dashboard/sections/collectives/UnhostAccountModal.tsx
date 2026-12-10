@@ -5,7 +5,13 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { formatCurrency } from '../../../../lib/currency-utils';
 import { i18nGraphqlException } from '../../../../lib/errors';
 import { gql } from '../../../../lib/graphql/helpers';
-import type { Currency } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  AccountInfoForLeaveHostQuery,
+  AccountInfoForLeaveHostQueryVariables,
+  Currency,
+  UnhostAccountMutation,
+  UnhostAccountMutationVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 
 import { getPortabilitySummary, leaveHostQuery } from '@/components/edit-collective/LeaveHostModal';
 
@@ -49,16 +55,16 @@ const unhostAccountMutation = gql`
 `;
 
 type UnhostAccount = {
-  id?: number | string;
-  name?: string;
-  slug?: string;
+  id?: string;
+  name?: string | null;
+  slug: string;
   currency?: Currency;
-  stats?: { balance?: { valueInCents?: number; currency?: Currency } };
+  stats?: { balance: { valueInCents?: number | null; currency?: Currency | null } } | null;
 };
 
 type UnhostAccountModalProps = {
   collective: UnhostAccount;
-  host: { legacyId?: number; name?: string };
+  host: { legacyId?: number; name?: string | null };
   onClose: () => void;
   onSuccess?: () => void;
 };
@@ -73,24 +79,27 @@ const UnhostAccountModal = ({ collective, host, ...props }: UnhostAccountModalPr
     loading: loadingAccount,
     error: accountError,
     data: accountData,
-  } = useQuery(leaveHostQuery, {
+  } = useQuery<AccountInfoForLeaveHostQuery, AccountInfoForLeaveHostQueryVariables>(leaveHostQuery, {
     variables: { slug: collective.slug },
   });
 
   const portabilitySummary = getPortabilitySummary(accountData?.account);
 
-  const [unhostAccount, { loading }] = useMutation(unhostAccountMutation, {
-    variables: {
-      account: {
-        id: collective.id,
+  const [unhostAccount, { loading }] = useMutation<UnhostAccountMutation, UnhostAccountMutationVariables>(
+    unhostAccountMutation,
+    {
+      variables: {
+        account: {
+          id: collective.id,
+        },
+        message,
+        pauseContributions,
+        messageForContributors,
       },
-      message,
-      pauseContributions,
-      messageForContributors,
+      refetchQueries: ['HostDashboardHostedCollectives'],
+      awaitRefetchQueries: true,
     },
-    refetchQueries: ['HostDashboardHostedCollectives'],
-    awaitRefetchQueries: true,
-  });
+  );
 
   if (accountError) {
     return <MessageBoxGraphqlError error={accountError} />;
@@ -98,7 +107,11 @@ const UnhostAccountModal = ({ collective, host, ...props }: UnhostAccountModalPr
 
   return (
     <StyledModal maxWidth={600} {...props}>
-      <CollectiveModalHeader collective={collective} mb={3} />
+      {/* The header only renders the name, and a `null` one renders as empty */}
+      <CollectiveModalHeader
+        collective={collective as React.ComponentProps<typeof CollectiveModalHeader>['collective']}
+        mb={3}
+      />
       <ModalBody>
         {loadingAccount ? (
           <div className="space-y-3">
@@ -124,15 +137,16 @@ const UnhostAccountModal = ({ collective, host, ...props }: UnhostAccountModalPr
                 values={{ fiscalHostName: host.name }}
               />
             </P>
-            {collective.stats.balance.valueInCents > 0 && (
+            {/* The API always returns the stats, with the balance amount and currency */}
+            {collective.stats!.balance.valueInCents! > 0 && (
               <MessageBox type="warning" mb={2}>
                 <FormattedMessage
                   defaultMessage="The Collective's balance must be zero to un-host, including its Events or Projects. There is a remaining balance of {collectiveBalanceAmount}. You can pay out these funds by <Link>processing expenses.</Link>"
                   id="J2/jVu"
                   values={{
                     collectiveBalanceAmount: formatCurrency(
-                      collective.stats.balance.valueInCents,
-                      collective.stats.balance.currency,
+                      collective.stats!.balance.valueInCents!,
+                      collective.stats!.balance.currency!,
                       { locale: intl.locale },
                     ),
                     Link: value => (
@@ -283,7 +297,7 @@ const UnhostAccountModal = ({ collective, host, ...props }: UnhostAccountModalPr
             minWidth={90}
             disabled={
               loadingAccount ||
-              collective.stats.balance.valueInCents > 0 ||
+              collective.stats!.balance.valueInCents! > 0 ||
               (portabilitySummary.totalCount > 0 && !messageForContributors)
             }
             loading={loading}

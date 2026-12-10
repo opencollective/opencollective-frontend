@@ -6,7 +6,7 @@ import HostTransactionReport from './HostTransactionReport';
 import HostTransactionReportList from './HostTransactionReportsList';
 
 const HostDashboardReports = ({ accountSlug: hostSlug, subpath }: DashboardSectionProps) => {
-  if (subpath[0]) {
+  if (subpath![0]) {
     return <HostTransactionReport accountSlug={hostSlug} subpath={subpath} />;
   }
 

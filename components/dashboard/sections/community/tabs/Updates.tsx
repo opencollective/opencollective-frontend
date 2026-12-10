@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import { integer } from '@/lib/filters/schemas';
 import { gql } from '@/lib/graphql/helpers';
+import type { AccountDetailUpdatesQuery, AccountDetailUpdatesQueryVariables } from '@/lib/graphql/types/v2/graphql';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 
 import Avatar from '@/components/Avatar';
@@ -101,7 +102,7 @@ const columns: ColumnDef<UpdateRow>[] = [
 ];
 
 type UpdatesProps = {
-  account?: AccountDetailData;
+  account?: AccountDetailData | null;
 };
 
 export function Updates({ account }: UpdatesProps) {
@@ -111,11 +112,14 @@ export function Updates({ account }: UpdatesProps) {
     skipRouter: true,
   });
 
-  const { data, loading, error } = useQuery(accountDetailUpdatesQuery, {
-    variables: { accountId: account?.id, ...queryFilter.variables },
-    skip: !account?.id,
-    fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
-  });
+  const { data, loading, error } = useQuery<AccountDetailUpdatesQuery, Partial<AccountDetailUpdatesQueryVariables>>(
+    accountDetailUpdatesQuery,
+    {
+      variables: { accountId: account?.id, ...queryFilter.variables },
+      skip: !account?.id,
+      fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
+    },
+  );
 
   const updates = data?.account?.updates;
   const totalCount = updates?.totalCount || 0;

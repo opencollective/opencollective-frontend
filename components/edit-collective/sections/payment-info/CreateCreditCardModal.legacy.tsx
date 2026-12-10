@@ -2,10 +2,17 @@ import React from 'react';
 import { useMutation } from '@apollo/client';
 import { DialogTitle } from '@radix-ui/react-dialog';
 import { CardElement, Elements } from '@stripe/react-stripe-js';
+import type { Stripe, StripeElements } from '@stripe/stripe-js';
 import { get, merge, pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '@/lib/errors';
+import type {
+  AddCreditCardRecurringContributionsMutation,
+  AddCreditCardRecurringContributionsMutationVariables,
+  ConfirmCreditCardRecurringContributionsMutation,
+  ConfirmCreditCardRecurringContributionsMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { getStripe, stripeTokenToPaymentMethod } from '@/lib/stripe';
 
 import NewCreditCardForm from '@/components/NewCreditCardForm';
@@ -17,17 +24,40 @@ import { Button } from '@/components/ui/Button';
 import { Dialog, DialogContent, DialogHeader } from '@/components/ui/Dialog';
 import { useToast } from '@/components/ui/useToast';
 
-export default function CreateCreditCardModal({ account, open, onOpenChange, onUpdate }) {
+type CardState = {
+  cardInfo?: unknown;
+  stripe?: Stripe;
+  stripeElements?: StripeElements;
+};
+
+export default function CreateCreditCardModal({
+  account,
+  open,
+  onOpenChange,
+  onUpdate,
+}: {
+  /** `id` is the numeric id of GraphQL v1 collectives */
+  account: { slug: string; id?: number };
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onUpdate: () => void | Promise<unknown>;
+}) {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const [card, setCard] = React.useState(null);
+  const [card, setCard] = React.useState<CardState | null>(null);
   const intl = useIntl();
   const { toast } = useToast();
 
-  const [addCreditCard] = useMutation(addCreditCardMutation, {
+  const [addCreditCard] = useMutation<
+    AddCreditCardRecurringContributionsMutation,
+    AddCreditCardRecurringContributionsMutationVariables
+  >(addCreditCardMutation, {
     refetchQueries: ['ManagePaymentMethods'],
   });
 
-  const [confirmCreditCard] = useMutation(confirmCreditCardMutation, {
+  const [confirmCreditCard] = useMutation<
+    ConfirmCreditCardRecurringContributionsMutation,
+    ConfirmCreditCardRecurringContributionsMutationVariables
+  >(confirmCreditCardMutation, {
     refetchQueries: ['ManagePaymentMethods'],
   });
 
@@ -35,22 +65,27 @@ export default function CreateCreditCardModal({ account, open, onOpenChange, onU
     try {
       setIsSubmitting(true);
 
-      const cardElement = card.stripeElements.getElement(CardElement);
-      const { token, error } = await card.stripe.createToken(cardElement);
+      // Set once Stripe is ready. Saving before that throws, which is reported by the `catch` below
+      const cardElement = card!.stripeElements!.getElement(CardElement)!;
+      const { token, error } = await card!.stripe!.createToken(cardElement);
       if (error) {
         throw error;
       }
-      const newStripePaymentMethod = stripeTokenToPaymentMethod(token);
+      // A token created from the card element has its `card`
+      const newStripePaymentMethod = stripeTokenToPaymentMethod(
+        token as Parameters<typeof stripeTokenToPaymentMethod>[0],
+      );
       const newCreditCardInfo = merge(newStripePaymentMethod.data, pick(newStripePaymentMethod, ['token']));
       const res = await addCreditCard({
         variables: {
           creditCardInfo: newCreditCardInfo,
-          name: get(newStripePaymentMethod, 'name'),
+          name: get(newStripePaymentMethod, 'name')!,
           account: { legacyId: account.id },
         },
       });
 
-      const { paymentMethod, stripeError } = res.data.addCreditCard;
+      // A failed mutation throws, there is data otherwise
+      const { paymentMethod, stripeError } = res.data!.addCreditCard;
       if (stripeError) {
         const stripe = await getStripe();
         const result = await stripe.confirmCardSetup(stripeError.response.setupIntent.client_secret);

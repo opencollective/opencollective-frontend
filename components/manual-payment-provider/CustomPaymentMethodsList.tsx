@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Edit, X } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import type { Account, ManualPaymentProvider } from '@/lib/graphql/types/v2/graphql';
+import type { Account, ManualPaymentProviderFieldsFragment } from '@/lib/graphql/types/v2/graphql';
 
 import FlipMove from '@/components/FlipMove';
 
@@ -16,11 +16,11 @@ import { getManualPaymentProviderIconComponent } from './ManualPaymentProviderIc
 
 type CustomPaymentMethodsListProps = {
   account: Pick<Account, 'slug' | 'currency'>;
-  customPaymentProviders: ManualPaymentProvider[];
+  customPaymentProviders: ManualPaymentProviderFieldsFragment[];
   onClickEdit: (providerId: string) => void;
   onClickRemove: (providerId: string) => void;
-  onReorder: (newList: ManualPaymentProvider[]) => void;
-  canEdit?: boolean;
+  onReorder: (newList: ManualPaymentProviderFieldsFragment[]) => void;
+  canEdit?: boolean | null;
 };
 
 export const CustomPaymentMethodsList = ({
@@ -88,7 +88,7 @@ export const CustomPaymentMethodsList = ({
                 <CardHeader className="flex items-center justify-between">
                   <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                     {(() => {
-                      const IconComponent = getManualPaymentProviderIconComponent(provider);
+                      const IconComponent = getManualPaymentProviderIconComponent(provider)!; // Never null: there is a fallback icon
                       return <IconComponent className="h-5 w-5" />;
                     })()}
                     {provider.name}

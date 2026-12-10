@@ -4,6 +4,8 @@ import { FormattedMessage } from 'react-intl';
 
 import { getErrorFromGraphqlException } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type { MemberInvitationsPageQuery, MemberInvitationsPageQueryVariables } from '../lib/graphql/types/v2/graphql';
+import type LoggedInUser from '../lib/LoggedInUser';
 
 import AuthenticatedPage from '../components/AuthenticatedPage';
 import Container from '../components/Container';
@@ -53,7 +55,8 @@ class MemberInvitationsPage extends React.Component {
     try {
       const hash = window.location.hash;
       const regex = /invitation-(\d+)/;
-      const idStr = regex.exec(hash)[1];
+      // Without a match this throws, and the `catch` below returns null
+      const idStr = regex.exec(hash)![1];
       const idInt = parseInt(idStr);
       return idInt || null;
     } catch {
@@ -64,8 +67,8 @@ class MemberInvitationsPage extends React.Component {
   render() {
     return (
       <AuthenticatedPage title="Pending invitations" disableSignup>
-        {LoggedInUser => (
-          <Query
+        {(LoggedInUser: LoggedInUser) => (
+          <Query<MemberInvitationsPageQuery, MemberInvitationsPageQueryVariables>
             query={memberInvitationsPageQuery}
             variables={{ memberAccount: { slug: LoggedInUser.collective.slug } }}
             fetchPolicy="network-only"

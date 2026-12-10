@@ -17,6 +17,11 @@ jest.mock('trix', () => ({
   },
 }));
 
+type TestEditor = ReturnType<RichTextEditor['getEditor']>;
+
+/** A Trix editor stub that only implements what the test needs */
+const asEditor = (stub: Partial<TestEditor>) => stub as TestEditor;
+
 describe('RichTextEditor', () => {
   const defaultProps = {
     id: 'rich-text-editor-test',
@@ -89,7 +94,7 @@ describe('RichTextEditor', () => {
     it('inserts a youtube iframe with referrer policy for YouTube error 153', () => {
       const { ref } = renderEditor();
       const insertAttachment = jest.fn();
-      jest.spyOn(ref.current, 'getEditor').mockReturnValue({ insertAttachment });
+      jest.spyOn(ref.current, 'getEditor').mockReturnValue(asEditor({ insertAttachment }));
 
       ref.current.embedIframe('https://www.youtube.com/watch?v=G2IWYXxO324');
 
@@ -109,7 +114,7 @@ describe('RichTextEditor', () => {
     it('does not add referrer policy for anchor.fm embeds', () => {
       const { ref } = renderEditor();
       const insertAttachment = jest.fn();
-      jest.spyOn(ref.current, 'getEditor').mockReturnValue({ insertAttachment });
+      jest.spyOn(ref.current, 'getEditor').mockReturnValue(asEditor({ insertAttachment }));
 
       ref.current.embedIframe('https://anchor.fm/my-podcast/embed/episodes/my-episode-e123abc');
 
@@ -121,6 +126,53 @@ describe('RichTextEditor', () => {
         }),
       );
       expect(insertAttachment.mock.calls[0][0].content).not.toContain('referrerpolicy');
+    });
+  });
+
+  describe('autolink', () => {
+    // Minimal Trix-like editor: like the real one, applying an attribute synchronously dispatches `trix-change`
+    const mockEditor = (text: string, onChange: () => void) => {
+      const hrefs: { range: number[]; href: string }[] = [];
+      let selectedRange = [0, 0];
+      return {
+        hrefs,
+        getDocument: () => ({
+          toString: () => text,
+          getCommonAttributesAtRange: range => ({
+            href: hrefs.find(h => h.range[0] === range[0] && h.range[1] === range[1])?.href,
+          }),
+        }),
+        getSelectedRange: () => selectedRange,
+        setSelectedRange: range => {
+          selectedRange = range;
+        },
+        canActivateAttribute: () => true,
+        activateAttribute: jest.fn((attribute: string, value: string) => {
+          hrefs.push({ range: selectedRange, href: value });
+          onChange();
+        }),
+      };
+    };
+
+    it('links every URL without nesting a call per URL (OC-FRONTEND-JCZ)', () => {
+      const { ref } = renderEditor();
+      const urls = Array.from({ length: 200 }, (_, i) => `https://example.com/pull/${i}`);
+      const text = `${urls.join(' \n')}.\n`;
+      let depth = 0;
+      let maxDepth = 0;
+      const editor = mockEditor(text, () => {
+        depth++;
+        maxDepth = Math.max(maxDepth, depth);
+        ref.current.handleChange({ target: { innerText: text } });
+        depth--;
+      });
+      jest.spyOn(ref.current, 'getEditor').mockReturnValue(asEditor(editor));
+
+      ref.current.handleChange({ target: { innerText: text } });
+
+      expect(maxDepth).toBe(1);
+      expect(editor.activateAttribute).toHaveBeenCalledTimes(urls.length);
+      expect(editor.hrefs.map(h => h.href)).toEqual(urls);
     });
   });
 

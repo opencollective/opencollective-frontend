@@ -96,5 +96,23 @@ describe('UrlQueryHelper', () => {
         anotherAmount: '200',
       });
     });
+
+    it('passes empty values through without calling the encoders', () => {
+      expect(
+        queryHelper.encode({
+          amount: null,
+          quantity: null,
+          tags: undefined,
+          data: null,
+          anotherAmountAlias: null,
+        }),
+      ).toEqual({
+        amount: null,
+        quantity: null,
+        tags: undefined,
+        data: null,
+        anotherAmount: null,
+      });
+    });
   });
 });

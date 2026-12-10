@@ -1,17 +1,16 @@
-import type { Account } from './graphql/types/v2/graphql';
+import type { Account, Host, Organization } from './graphql/types/v2/graphql';
 import { AccountType, MemberRole } from './graphql/types/v2/graphql';
 import { hasAccountMoneyManagement } from './collective';
 import type LoggedInUser from './LoggedInUser';
 
-export type ExportRequestAccount = Pick<Account, 'slug' | 'type'> & {
-  parent?: { slug: string } | null;
-  host?: { slug: string } | null;
-  hasMoneyManagement?: boolean;
-  isHost?: boolean;
-};
+export type ExportRequestAccount = Pick<Account, 'slug' | 'type'> &
+  Partial<Pick<Organization, 'hasMoneyManagement' | 'isHost'>> & {
+    parent?: Pick<Account, 'slug'> | null;
+    host?: Pick<Host, 'slug'> | null;
+  };
 
 /** Whether async exports are implemented for this account type (the worker only processes transactions exports). */
-function supportsAsyncExports(account: ExportRequestAccount): boolean {
+function supportsAsyncExports(account: ExportRequestAccount): boolean | undefined {
   return (
     account?.type === AccountType.COLLECTIVE ||
     account?.type === AccountType.PROJECT ||
@@ -28,12 +27,12 @@ function supportsAsyncExports(account: ExportRequestAccount): boolean {
 export function canUseAsyncExports(
   loggedInUser: LoggedInUser | null | undefined,
   account: ExportRequestAccount,
-): boolean {
+): boolean | undefined {
   if (!loggedInUser || !account || !supportsAsyncExports(account)) {
     return false;
   }
 
-  const isAccountantOf = (target: { slug: string }) =>
+  const isAccountantOf = (target: { slug: string } | null | undefined) =>
     Boolean(target?.slug) && loggedInUser.hasRole(MemberRole.ACCOUNTANT, target);
 
   return (

@@ -17,7 +17,7 @@ type State = {
   stripe: Stripe | null;
 };
 
-const StripeLoaderContext = React.createContext({
+const StripeLoaderContext = React.createContext<{ isStripeLoaded?: boolean; loadStripe: () => void | Promise<void> }>({
   isStripeLoaded: false,
   loadStripe() {},
 });
@@ -47,8 +47,14 @@ class StripeProvider extends React.Component<Props, State> {
     }
 
     this.setState({ loading: true });
-    const stripe = await getStripe(this.props.token);
-    this.setState({ stripe, loading: false, isStripeLoaded: true });
+    try {
+      const stripe = await getStripe(this.props.token);
+      this.setState({ stripe, loading: false, isStripeLoaded: true });
+    } catch {
+      // Stripe.js is often blocked by browser extensions or networks. Payment forms load it again when
+      // needed and show an error there, so we only reset the state to allow a retry.
+      this.setState({ loading: false });
+    }
   };
 
   render() {

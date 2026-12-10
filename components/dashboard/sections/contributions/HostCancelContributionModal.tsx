@@ -93,7 +93,7 @@ const AccountSummary: React.FC<{
 
 const ContributionDetail: React.FC<{
   order: OrderData;
-  currency?: string;
+  currency?: string | null;
   summaryAmount: number;
 }> = ({ order, currency, summaryAmount }) => {
   const fromAccountName = order.fromAccount?.name || order.fromAccount?.slug;
@@ -165,7 +165,7 @@ const ContributionDetail: React.FC<{
 
 type HostCancelContributionFormProps = {
   order: OrderData;
-  currency?: string;
+  currency?: string | null;
   showRemoveAsContributor: boolean;
   onClose: () => void;
 };

@@ -11,7 +11,7 @@ declare global {
   }
 }
 
-const getRecaptchaSiteKey = (): string => getEnvVar('RECAPTCHA_SITE_KEY');
+const getRecaptchaSiteKey = (): string | undefined => getEnvVar('RECAPTCHA_SITE_KEY');
 
 const getRecaptchaScriptUrl = (): string => {
   const apiKey = getRecaptchaSiteKey();

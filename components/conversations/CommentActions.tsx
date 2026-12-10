@@ -11,6 +11,11 @@ import { styled } from 'styled-components';
 
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  CommentFieldsFragment,
+  DeleteCommentMutation,
+  DeleteCommentMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import useClipboard from '../../lib/hooks/useClipboard';
 import useGlobalBlur from '../../lib/hooks/useGlobalBlur';
 
@@ -69,6 +74,13 @@ const AdminActionButtons = ({
   onEdit,
   copyLinkToClipboard,
   closePopup,
+}: {
+  canEdit?: boolean | null;
+  canDelete?: boolean | null;
+  openDeleteConfirmation: () => void;
+  onEdit: () => void;
+  copyLinkToClipboard: () => void;
+  closePopup: () => void;
 }) => {
   return (
     <React.Fragment>
@@ -112,7 +124,7 @@ const AdminActionButtons = ({
   );
 };
 
-const ReplyButton = ({ onReplyClick }) => {
+const ReplyButton = ({ onReplyClick }: { onReplyClick: () => void }) => {
   return (
     <React.Fragment>
       <CommentBtn data-cy="reply-comment-btn" onClick={onReplyClick}>
@@ -140,6 +152,18 @@ const REACT_POPPER_MODIFIERS = [
   },
 ];
 
+type CommentActionsProps = {
+  comment: CommentFieldsFragment;
+  anchorHash: string;
+  isConversationRoot?: boolean;
+  canEdit?: boolean | null;
+  canDelete?: boolean | null;
+  onDelete?: (comment: CommentFieldsFragment) => unknown;
+  onEditClick: () => void;
+  canReply?: boolean | null;
+  onReplyClick: () => void;
+};
+
 const CommentActions = ({
   comment,
   anchorHash,
@@ -150,15 +174,17 @@ const CommentActions = ({
   onEditClick,
   canReply,
   onReplyClick,
-}) => {
+}: CommentActionsProps) => {
   const intl = useIntl();
   const { copy } = useClipboard();
   const { toast } = useToast();
-  const [isDeleting, setDeleting] = React.useState(null);
+  const [isDeleting, setDeleting] = React.useState<boolean | null>(null);
   const [showAdminActions, setShowAdminActions] = React.useState(false);
-  const [refElement, setRefElement] = React.useState(null);
-  const [popperElement, setPopperElement] = React.useState(null);
-  const [deleteComment, { error: deleteError }] = useMutation(deleteCommentMutation);
+  const [refElement, setRefElement] = React.useState<HTMLButtonElement | null>(null);
+  const [popperElement, setPopperElement] = React.useState<HTMLDivElement | null>(null);
+  const [deleteComment, { error: deleteError }] = useMutation<DeleteCommentMutation, DeleteCommentMutationVariables>(
+    deleteCommentMutation,
+  );
   const { styles, attributes, state } = usePopper(refElement, popperElement, {
     placement: 'bottom-end',
     modifiers: REACT_POPPER_MODIFIERS,
@@ -235,7 +261,12 @@ const CommentActions = ({
           type="delete"
           onClose={() => setDeleting(false)}
           continueHandler={async () => {
-            await deleteComment({ variables: { id: comment.id } });
+            try {
+              await deleteComment({ variables: { id: comment.id! } });
+            } catch {
+              return; // The error is displayed in the modal through the mutation's `error`
+            }
+
             if (onDelete) {
               await onDelete(comment);
             }
@@ -260,7 +291,7 @@ const CommentActions = ({
           <Container padding={2} borderRadius={8} border="1px solid #e1e4e6">
             <CommentMetadata comment={comment} />
             <Container mt={3} maxHeight={150} overflowY="auto">
-              <HTMLContent content={comment.html} fontSize="12px" data-cy="comment-body" />
+              <HTMLContent content={comment.html ?? undefined} fontSize="12px" data-cy="comment-body" />
             </Container>
           </Container>
           {deleteError && (

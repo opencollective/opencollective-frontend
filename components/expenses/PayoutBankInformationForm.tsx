@@ -1,14 +1,17 @@
 import React, { useEffect } from 'react';
 import { useQuery } from '@apollo/client';
 import { getEmojiByCountryCode } from 'country-currency-emoji-flags';
+import type { FormikContextType } from 'formik';
 import { useFormikContext } from 'formik';
 import { compact, get, kebabCase, partition } from 'lodash-es';
+import type { IntlShape, MessageDescriptor } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import { formatCurrency } from '../../lib/currency-utils';
 import { createError, ERROR } from '../../lib/errors';
 import { formatFormErrorMessage } from '../../lib/form-utils';
 import { gql } from '../../lib/graphql/helpers';
+import type { Currency } from '../../lib/graphql/types/v2/graphql';
 
 import { ComboSelect } from '../ComboSelect';
 import CurrencyPicker from '../CurrencyPicker';
@@ -20,8 +23,47 @@ import { Input } from '../ui/Input';
 import { Separator } from '../ui/Separator';
 import { Skeleton } from '../ui/Skeleton';
 
-const formatStringOptions = strings => strings.map(s => ({ label: s, value: s }));
-const formatTransferWiseSelectOptions = (fieldName, values) => {
+/** A field of the bank account details, as described by Wise */
+type RequiredInput = {
+  key: string;
+  name: string;
+  type?: string;
+  required?: boolean;
+  example?: string;
+  hint?: string;
+  minLength?: number;
+  maxLength?: number;
+  validationRegexp?: string;
+  validationError?: string;
+  refreshRequirementsOnChange?: boolean;
+  valuesAllowed?: Array<{ key: string; name: string }>;
+};
+
+type TransactionMethod = {
+  type: string;
+  title: string;
+  fields: Array<{ name: string; group: RequiredInput[] }>;
+};
+
+type AvailableCurrency = { code: string; minInvoiceAmount?: number };
+
+type WiseHost = {
+  slug?: string;
+  currency?: Currency;
+  transferwise?: { availableCurrencies?: AvailableCurrency[] };
+};
+
+type ClassNames = {
+  labelClassName?: string;
+  hintClassName?: string;
+  errorClassName?: string;
+  fieldClassName?: string;
+};
+
+type GetFieldName = (name: string) => string;
+
+const formatStringOptions = (strings: string[]) => strings.map(s => ({ label: s, value: s }));
+const formatTransferWiseSelectOptions = (fieldName: string, values: NonNullable<RequiredInput['valuesAllowed']>) => {
   const lastPart = fieldName.split('.').pop();
   if (lastPart === 'country') {
     return values.map(({ key, name }) => ({ value: key, label: `${getEmojiByCountryCode(key)} ${name}` }));
@@ -32,7 +74,7 @@ const formatTransferWiseSelectOptions = (fieldName, values) => {
 
 const WISE_PLATFORM_COLLECTIVE_SLUG = process.env.WISE_PLATFORM_COLLECTIVE_SLUG || process.env.TW_API_COLLECTIVE_SLUG;
 
-const msg = defineMessages({
+const msg: Record<'fieldRequired', MessageDescriptor> = defineMessages({
   fieldRequired: {
     id: 'FieldRequired',
     defaultMessage: '{name} is required.',
@@ -72,8 +114,10 @@ const requiredFieldsQuery = gql`
   }
 `;
 
-const validateRequiredInput = (intl, input, required) =>
-  required ? value => (value ? undefined : intl.formatMessage(msg.fieldRequired, { name: input.name })) : undefined;
+const validateRequiredInput = (intl: IntlShape, input: { name: string }, required: boolean) =>
+  required
+    ? (value: string) => (value ? undefined : intl.formatMessage(msg.fieldRequired, { name: input.name }))
+    : undefined;
 
 const i18nFieldLabels = defineMessages({
   'Recipient type': {
@@ -114,6 +158,16 @@ const i18nFieldLabels = defineMessages({
   },
 });
 
+type FieldProps = ClassNames & {
+  input: RequiredInput;
+  getFieldName: GetFieldName;
+  disabled?: boolean;
+  loading?: boolean;
+  /** Called when a change to the field may change the required fields */
+  refetch?: () => void;
+  formik: FormikContextType<unknown>;
+};
+
 const Field = ({
   input,
   getFieldName,
@@ -121,16 +175,18 @@ const Field = ({
   loading,
   refetch = undefined,
   formik,
-  labelClassName = null,
-  hintClassName = null,
-  errorClassName = null,
-  fieldClassName = null,
-}) => {
+  labelClassName,
+  hintClassName,
+  errorClassName,
+  fieldClassName,
+}: FieldProps) => {
   const intl = useIntl();
   const isAccountHolderName = input.key === 'accountHolderName';
   const fieldName = isAccountHolderName ? getFieldName(input.key) : getFieldName(`details.${input.key}`);
   const required = disabled ? false : input.required;
-  const label = i18nFieldLabels[input.name] ? intl.formatMessage(i18nFieldLabels[input.name]) : input.name;
+  // Only some of the names returned by Wise have a translation
+  const i18nLabel = i18nFieldLabels[input.name as keyof typeof i18nFieldLabels];
+  const label = i18nLabel ? intl.formatMessage(i18nLabel) : input.name;
   const comboOptions = React.useMemo(
     () =>
       input.type === 'radio' || input.type === 'select'
@@ -141,7 +197,7 @@ const Field = ({
 
   const { setFieldValue } = formik;
   const comboOnChange = React.useCallback(
-    value => {
+    (value: string) => {
       setFieldValue(fieldName, value);
       if (input.refreshRequirementsOnChange && refetch) {
         refetch();
@@ -150,10 +206,14 @@ const Field = ({
     [fieldName, input.refreshRequirementsOnChange, refetch, setFieldValue],
   );
 
-  let validate = validateRequiredInput(intl, input, required);
+  let validate: ((value: string) => string | null | undefined) | undefined = validateRequiredInput(
+    intl,
+    input,
+    Boolean(required),
+  );
   if (input.type === 'text') {
     if (input.validationRegexp || input.minLength || input.maxLength) {
-      validate = value => {
+      validate = (value: string) => {
         if (!value && required) {
           return formatFormErrorMessage(intl, createError(ERROR.FORM_FIELD_REQUIRED));
         }
@@ -242,13 +302,12 @@ const Field = ({
 
 export const FieldGroup = ({
   field,
-  labelClassName = null,
-  hintClassName = null,
-  errorClassName = null,
-  fieldClassName = null,
+  labelClassName,
+  hintClassName,
+  errorClassName,
+  fieldClassName,
   ...props
-}: { field: { group: Array<{ key: string }> } } & Omit<React.ComponentProps<typeof Field>, 'input'> &
-  Record<string, unknown>) => {
+}: { field: { group: RequiredInput[] } } & Omit<FieldProps, 'input'> & Record<string, unknown>) => {
   return (
     <div className="flex-1">
       {field.group.map(input => (
@@ -294,6 +353,17 @@ const i18nTransactionTypeLabels = defineMessages({
   // TODO: Figure out the "Wire" option
 });
 
+type DetailsFormProps = ClassNames & {
+  disabled?: boolean;
+  getFieldName: GetFieldName;
+  onlyDataFields?: boolean;
+  formik: FormikContextType<unknown>;
+  host?: WiseHost | null;
+  currency: string;
+  alwaysSave?: boolean;
+  sectionHeaderClassName?: string;
+};
+
 const DetailsForm = ({
   disabled,
   getFieldName,
@@ -307,10 +377,12 @@ const DetailsForm = ({
   hintClassName,
   errorClassName,
   fieldClassName,
-}) => {
+}: DetailsFormProps) => {
   const intl = useIntl();
   const needsRefetchRef = React.useRef(false);
-  const { loading, error, data, refetch } = useQuery(requiredFieldsQuery, {
+  const { loading, error, data, refetch } = useQuery<{
+    host?: { transferwise?: { requiredFields?: TransactionMethod[] } };
+  }>(requiredFieldsQuery, {
     // A) If `fixedCurrency` was passed in PayoutBankInformationForm (2) (3)
     //    then `host` is not set and we'll use the Platform Wise account
     // B) If `host` is set, we expect to be in 2 cases:
@@ -344,10 +416,11 @@ const DetailsForm = ({
 
   const transactionTypeValues = React.useMemo(
     () =>
-      (data?.host?.transferwise?.requiredFields ?? []).map(rf => ({
-        label: i18nTransactionTypeLabels[rf.title] ? intl.formatMessage(i18nTransactionTypeLabels[rf.title]) : rf.title,
-        value: rf.type,
-      })),
+      (data?.host?.transferwise?.requiredFields ?? []).map(rf => {
+        // Only some of the titles returned by Wise have a translation
+        const i18nLabel = i18nTransactionTypeLabels[rf.title as keyof typeof i18nTransactionTypeLabels];
+        return { label: i18nLabel ? intl.formatMessage(i18nLabel) : rf.title, value: rf.type };
+      }),
     [data?.host?.transferwise?.requiredFields, intl],
   );
 
@@ -357,7 +430,7 @@ const DetailsForm = ({
   const { setFieldValue } = formik;
   const { type, currency: formCurrencyValue } = get(formik.values, dataFieldName);
   const onComboChange = React.useCallback(
-    value => {
+    (value: string) => {
       setFieldValue(dataFieldName, { type, currency: formCurrencyValue });
       setFieldValue(transactionMethodFieldName, value);
     },
@@ -451,7 +524,7 @@ const DetailsForm = ({
               disabled={disabled}
               field={field}
               formik={formik}
-              getFieldName={string => getFieldName(compact(['data', string]).join('.'))}
+              getFieldName={(string: string) => getFieldName(compact(['data', string]).join('.'))}
               host={host}
               key={kebabCase(field.name)}
               loading={loading}
@@ -484,7 +557,7 @@ const DetailsForm = ({
               disabled={disabled}
               field={field}
               formik={formik}
-              getFieldName={string => getFieldName(compact(['data', string]).join('.'))}
+              getFieldName={(string: string) => getFieldName(compact(['data', string]).join('.'))}
               host={host}
               key={kebabCase(field.name)}
               loading={loading}
@@ -549,6 +622,21 @@ const availableCurrenciesQuery = gql`
  *   * If `fixedCurrency` is set, we don't need `availableCurrencies`
  *   * If `fixedCurrency` is not set, we'll fetch `availableCurrencies` from the Platform Wise account
  */
+type PayoutBankInformationFormProps = ClassNames & {
+  isNew?: boolean;
+  getFieldName: GetFieldName;
+  /** The host the expense is submitted to. Defaults to the platform's Wise account */
+  host?: WiseHost | null;
+  fixedCurrency?: string | false;
+  ignoreBlockedCurrencies?: boolean;
+  /** Adds an empty option to the currencies */
+  optional?: boolean;
+  disabled?: boolean;
+  alwaysSave?: boolean;
+  onlyDataFields?: boolean;
+  sectionHeaderClassName?: string;
+};
+
 const PayoutBankInformationForm = ({
   isNew,
   getFieldName,
@@ -559,13 +647,13 @@ const PayoutBankInformationForm = ({
   disabled = false,
   alwaysSave = false,
   onlyDataFields = false,
-  sectionHeaderClassName = null,
-  labelClassName = null,
-  hintClassName = null,
-  errorClassName = null,
-  fieldClassName = null,
-}) => {
-  const { data, loading } = useQuery(availableCurrenciesQuery, {
+  sectionHeaderClassName,
+  labelClassName,
+  hintClassName,
+  errorClassName,
+  fieldClassName,
+}: PayoutBankInformationFormProps) => {
+  const { data, loading } = useQuery<{ host?: WiseHost }>(availableCurrenciesQuery, {
     variables: { slug: WISE_PLATFORM_COLLECTIVE_SLUG, ignoreBlockedCurrencies },
     // Skip fetching/loading if the currency is fixed (2) (3)
     // Or if availableCurrencies is already available. Expense Flow + Host with Wise configured (1)
@@ -581,7 +669,7 @@ const PayoutBankInformationForm = ({
 
   const { setFieldValue } = formik;
   const onCurrencyPickerChange = React.useCallback(
-    value => {
+    (value: string) => {
       setFieldValue(dataFieldName, {});
       setFieldValue(currencyFieldName, value);
     },
@@ -592,7 +680,7 @@ const PayoutBankInformationForm = ({
     // Fiscal Host with Wise configured (1) OR Platform account as fallback (1) or default (2) (3)
     // NOTE: If `fixedCurrency is set`, `wiseHost` will be null (at least today)
     const availableCurrencies = wiseHost?.transferwise?.availableCurrencies;
-    let currencies;
+    let currencies: Array<{ label: string; value: string | null }> | undefined;
     if (fixedCurrency) {
       currencies = formatStringOptions([fixedCurrency]);
     } else if (availableCurrencies) {
@@ -607,7 +695,10 @@ const PayoutBankInformationForm = ({
     return currencies;
   }, [fixedCurrency, optional, wiseHost?.transferwise?.availableCurrencies]);
 
-  const availableCurrencies = React.useMemo(() => (currencies || []).map(c => c.value).filter(Boolean), [currencies]);
+  const availableCurrencies = React.useMemo(
+    () => (currencies || []).map(c => c.value).filter((value): value is string => Boolean(value)),
+    [currencies],
+  );
 
   const items = (formik?.values as { items?: Array<{ amountV2?: { valueInCents?: number }; amount?: number }> })?.items;
 
@@ -619,13 +710,16 @@ const PayoutBankInformationForm = ({
     }
 
     // Only validate minimum amount if the form has items
-    if (items?.length > 0) {
+    if (items && items.length > 0) {
       const invoiceTotalAmount = items.reduce(
         (amount, attachment) => amount + (attachment.amountV2?.valueInCents || attachment.amount || 0),
         0,
       );
+      // Known bug: `availableCurrencies` only holds currency codes, so the minimum is never found and this
+      // validation never fails. See https://github.com/opencollective/opencollective/issues/9224
       const minAmountForSelectedCurrency =
-        availableCurrencies.find(c => c.code === selectedCurrency)?.minInvoiceAmount * 100;
+        ((availableCurrencies as Array<string & Partial<AvailableCurrency>>).find(c => c.code === selectedCurrency)
+          ?.minInvoiceAmount as number) * 100;
       if (invoiceTotalAmount < minAmountForSelectedCurrency) {
         return formatMessage(
           {

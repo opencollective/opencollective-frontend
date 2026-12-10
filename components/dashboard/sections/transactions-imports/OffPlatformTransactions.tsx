@@ -5,11 +5,12 @@ import dynamic from 'next/dynamic';
 
 const Lottie = dynamic(() => import('lottie-react'), { ssr: false });
 import { Info, MessageSquare, RotateCcw } from 'lucide-react';
+import type { IntlShape } from 'react-intl';
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { i18nGraphqlException } from '../../../../lib/errors';
-import type { FilterConfig } from '../../../../lib/filters/filter-types';
+import type { FilterConfig, Views } from '../../../../lib/filters/filter-types';
 import { integer, isMulti } from '../../../../lib/filters/schemas';
 import type {
   Amount,
@@ -17,6 +18,7 @@ import type {
   OffPlatformTransactionsQueryVariables,
   TransactionsImport,
   TransactionsImportAccount,
+  TransactionsImportStatsFragment,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { TransactionsImportRowStatus } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
@@ -156,9 +158,16 @@ const offPlatformTransactionsQuery = gql`
   ${transactionsImportStatsFragment}
 `;
 
+type OffPlatformHost = NonNullable<OffPlatformTransactionsQuery['host']>;
+type OffPlatformRow = NonNullable<OffPlatformHost['offPlatformTransactions']['nodes']>[number];
+type FiltersMeta = {
+  institutionAccounts?: NonNullable<OffPlatformTransactionsQuery['transactionsImport']>['institutionAccounts'];
+  transactionsImports?: NonNullable<OffPlatformHost['transactionsImports']>['nodes'];
+};
+
 const DEFAULT_PAGE_SIZE = 20;
 
-const getViews = intl =>
+const getViews = (intl: IntlShape) =>
   [
     {
       id: 'ALL',
@@ -187,8 +196,8 @@ const getViews = intl =>
     },
   ] as const;
 
-const addCountsToViews = (views, stats) => {
-  const viewIdToStatsKey = {
+const addCountsToViews = (views: Views<z.infer<typeof queryFilterSchema>>, stats: TransactionsImportStatsFragment) => {
+  const viewIdToStatsKey: Record<string, keyof Omit<TransactionsImportStatsFragment, '__typename'>> = {
     PENDING: 'pending',
     IGNORED: 'ignored',
     ON_HOLD: 'onHold',
@@ -214,12 +223,13 @@ const rowStatusFilter: FilterConfig<z.infer<typeof rowStatusFilterSchema>> = {
     Component: ({ valueRenderer, intl, ...props }) => (
       <ComboSelectFilter
         options={Object.values(TransactionsImportRowStatus)
-          .map(value => ({ label: valueRenderer({ intl, value }), value }))
+          // The filter dropdown always provides the renderer
+          .map(value => ({ label: valueRenderer!({ intl, value }), value }))
           .sort(sortSelectOptions)}
         {...props}
       />
     ),
-    valueRenderer: ({ intl, value }) => i18nTransactionsRowStatus(intl, value),
+    valueRenderer: ({ intl, value }) => i18nTransactionsRowStatus(intl!, value!), // Rendered with `intl` and a value
   },
 };
 
@@ -231,7 +241,7 @@ const subAccountFilter: FilterConfig<z.infer<typeof subAccountFilterSchema>> = {
     static: true,
     hide: ({ meta }) => !meta.institutionAccounts || meta.institutionAccounts.length < 2,
     Component: ({ meta, ...props }) => {
-      const institutionAccounts = meta.institutionAccounts as TransactionsImportAccount[];
+      const institutionAccounts = meta!.institutionAccounts as TransactionsImportAccount[];
       return (
         <ComboSelectFilter
           isMulti
@@ -243,7 +253,10 @@ const subAccountFilter: FilterConfig<z.infer<typeof subAccountFilterSchema>> = {
       );
     },
     valueRenderer: ({ value, meta }) => {
-      const account = meta.institutionAccounts?.find(account => account.accountId === value);
+      const account = (meta!.institutionAccounts as FiltersMeta['institutionAccounts'])?.find(
+        // `accountId` is not a field of `TransactionsImportAccount`, see the query
+        account => (account as { accountId?: string }).accountId === value,
+      );
       return account?.name;
     },
   },
@@ -256,7 +269,7 @@ const transactionsImportFilter: FilterConfig<z.infer<typeof transactionsImportFi
     labelMsg: defineMessage({ defaultMessage: 'Connection', id: 'KtZV9p' }),
     static: true,
     Component: ({ meta, ...props }) => {
-      const transactionsImports = meta.transactionsImports as TransactionsImport[];
+      const transactionsImports = meta!.transactionsImports as TransactionsImport[];
       return (
         <ComboSelectFilter
           options={transactionsImports
@@ -270,7 +283,7 @@ const transactionsImportFilter: FilterConfig<z.infer<typeof transactionsImportFi
       );
     },
     valueRenderer: ({ value, meta }) => {
-      const transactionsImport = meta.transactionsImports?.find(
+      const transactionsImport = (meta!.transactionsImports as FiltersMeta['transactionsImports'])?.find(
         transactionsImport => transactionsImport.id === value || transactionsImport.publicId === value,
       );
       if (!transactionsImport) {
@@ -304,7 +317,7 @@ const defaultFilterValues = {
   status: TransactionsImportRowStatus.PENDING,
 };
 
-export const OffPlatformTransactions = ({ accountSlug }) => {
+export const OffPlatformTransactions = ({ accountSlug }: { accountSlug: string }) => {
   const intl = useIntl();
   const { toast } = useToast();
   const { account } = React.useContext(DashboardContext);
@@ -364,13 +377,13 @@ export const OffPlatformTransactions = ({ accountSlug }) => {
       >({
         query: offPlatformTransactionsQuery,
 
-        variables: { ...variables, limit: 100_000, fetchOnlyRowIds: true, hasImportFilter: false },
+        variables: { ...variables!, limit: 100_000, fetchOnlyRowIds: true, hasImportFilter: false },
       });
 
       if (error) {
         toast({ variant: 'error', message: i18nGraphqlException(intl, error) });
       } else {
-        return data.host.offPlatformTransactions.nodes.map(row => row.id) || [];
+        return data.host!.offPlatformTransactions.nodes!.map(row => row.id) || [];
       }
     },
   });
@@ -474,7 +487,7 @@ export const OffPlatformTransactions = ({ accountSlug }) => {
             <Filterbar
               className="mb-4"
               {...queryFilter}
-              views={addCountsToViews(queryFilter.views, host.offPlatformTransactionsStats)}
+              views={addCountsToViews(queryFilter.views!, host.offPlatformTransactionsStats!)}
               meta={filtersMeta}
             />
 
@@ -494,7 +507,7 @@ export const OffPlatformTransactions = ({ accountSlug }) => {
                   <Lottie animationData={SyncAnimation} loop autoPlay className="max-w-[600px]" />
                 </div>
               )}
-              <DataTable<OffPlatformTransactionsQuery['host']['offPlatformTransactions']['nodes'][number]>
+              <DataTable<OffPlatformRow>
                 loading={loading || isInitialSync}
                 getRowClassName={row =>
                   row.original.status === TransactionsImportRowStatus.IGNORED
@@ -511,12 +524,12 @@ export const OffPlatformTransactions = ({ accountSlug }) => {
                 openDrawer={row => setFocus({ rowId: row.original.id })}
                 onClickRow={(row, _, e) => {
                   // Ignore click when on checkbox, "Note" icon or links (e.g. Match column)
-                  if (!(e.target as Element).closest('a, button')) {
+                  if (!(e!.target as Element).closest('a, button')) {
                     setFocus({ rowId: row.original.id });
                   }
                 }}
                 emptyMessage={() => {
-                  if (host.transactionsImports.totalCount === 0) {
+                  if (host.transactionsImports!.totalCount === 0) {
                     return (
                       <FormattedMessage
                         defaultMessage="No bank accounts connected. Go to the <Link>connected bank accounts</Link> to setup your first connection."
@@ -575,11 +588,10 @@ export const OffPlatformTransactions = ({ accountSlug }) => {
                   {
                     header: 'Source',
                     cell: ({ row }) => {
-                      const importRow =
-                        row.original as (typeof data)['host']['offPlatformTransactions']['nodes'][number];
+                      const importRow = row.original;
                       return (
                         <div>
-                          <div className="mb-1 font-medium">{importRow.transactionsImport.source}</div>
+                          <div className="mb-1 font-medium">{importRow.transactionsImport!.source}</div>
                           {importRow.institutionAccount && (
                             <div className="text-sm text-neutral-500">
                               {importRow.institutionAccount.name || `#${importRow.institutionAccount.id}`}
@@ -602,12 +614,12 @@ export const OffPlatformTransactions = ({ accountSlug }) => {
                     },
                     cell: ({ cell }) => {
                       const amount = cell.getValue() as Amount;
-                      const isCredit = amount.valueInCents > 0;
+                      const isCredit = amount.valueInCents! > 0;
                       return (
                         <div
                           className={cn('font-semibold antialiased', isCredit ? 'text-green-600' : 'text-slate-700')}
                         >
-                          {amount.valueInCents > 0 ? '+' : ''}
+                          {amount.valueInCents! > 0 ? '+' : ''}
                           <FormattedMoneyAmount amount={amount.valueInCents} currency={amount.currency} />
                         </div>
                       );
@@ -622,14 +634,13 @@ export const OffPlatformTransactions = ({ accountSlug }) => {
                   {
                     header: 'Collective',
                     cell: ({ row }) => {
-                      const importRow =
-                        row.original as (typeof data)['host']['offPlatformTransactions']['nodes'][number];
+                      const importRow = row.original;
                       let displayedAccounts;
 
                       if (importRow.expense) {
-                        displayedAccounts = [row.original.expense.account];
+                        displayedAccounts = [row.original.expense!.account];
                       } else if (importRow.order) {
-                        displayedAccounts = [row.original.order.toAccount];
+                        displayedAccounts = [row.original.order!.toAccount];
                       } else {
                         displayedAccounts = importRow.assignedAccounts;
                       }
@@ -656,7 +667,7 @@ export const OffPlatformTransactions = ({ accountSlug }) => {
                           <Button
                             variant="link"
                             className="h-auto p-0"
-                            onClick={() => setOpenMatch({ type: 'expense', legacyId: row.original.expense.legacyId })}
+                            onClick={() => setOpenMatch({ type: 'expense', legacyId: row.original.expense!.legacyId })}
                           >
                             <FormattedMessage
                               id="E9pJQz"
@@ -671,7 +682,7 @@ export const OffPlatformTransactions = ({ accountSlug }) => {
                             variant="link"
                             className="h-auto p-0"
                             onClick={() =>
-                              setOpenMatch({ type: 'contribution', legacyId: row.original.order.legacyId })
+                              setOpenMatch({ type: 'contribution', legacyId: row.original.order!.legacyId })
                             }
                           >
                             <FormattedMessage

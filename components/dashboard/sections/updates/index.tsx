@@ -6,7 +6,12 @@ import { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables, Views } from '../../../../lib/filters/filter-types';
 import { integer } from '../../../../lib/filters/schemas';
-import type { UpdatesDashboardQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  UpdatesDashboardMetadataQuery,
+  UpdatesDashboardMetadataQueryVariables,
+  UpdatesDashboardQuery,
+  UpdatesDashboardQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import { getDashboardRoute } from '../../../../lib/url-helpers';
 import { FEATURES } from '@/lib/allowed-features';
@@ -44,7 +49,11 @@ const schema = z.object({
   status: updateStatusFilter.schema,
 });
 
-const UpdatePost = ({ update, account }) => {
+type DashboardUpdate = NonNullable<
+  NonNullable<NonNullable<UpdatesDashboardQuery['account']>['updates']['nodes']>[number]
+>;
+
+const UpdatePost = ({ update, account }: { update: DashboardUpdate; account: { slug: string } }) => {
   const reactionCount = update.reactions ? sum(Object.values(update.reactions)) : 0;
   const commentsCount = update.comments?.totalCount || 0;
 
@@ -83,7 +92,7 @@ const filters: FilterComponentConfigs<FilterValues> = {
   status: updateStatusFilter.filter,
 };
 
-const toVariables: FiltersToVariables<z.infer<typeof schema>, UpdatesDashboardQueryVariables> = {
+const toVariables: Partial<FiltersToVariables<z.infer<typeof schema>, UpdatesDashboardQueryVariables>> = {
   status: updateStatusFilter.toVariables,
 };
 
@@ -94,7 +103,7 @@ const UpdatesList = () => {
     data: metadata,
     loading: metadataLoading,
     error: metadataError,
-  } = useQuery(updatesDashboardMetadataQuery, {
+  } = useQuery<UpdatesDashboardMetadataQuery, UpdatesDashboardMetadataQueryVariables>(updatesDashboardMetadataQuery, {
     variables: {
       slug: account.slug,
     },
@@ -104,7 +113,8 @@ const UpdatesList = () => {
     {
       id: UPDATE_STATUS.PUBLISHED,
       label: intl.formatMessage({ defaultMessage: 'Published', id: 'update.status.published' }),
-      count: metadata?.account?.PUBLISHED?.totalCount,
+      // The API always returns `totalCount`, it is only `undefined` while loading
+      count: metadata?.account?.PUBLISHED?.totalCount as number | undefined,
       filter: {
         status: UPDATE_STATUS.PUBLISHED,
       },
@@ -112,7 +122,7 @@ const UpdatesList = () => {
     {
       id: UPDATE_STATUS.DRAFTED,
       label: intl.formatMessage({ defaultMessage: 'Drafts', id: 'update.tabs.drafts' }),
-      count: metadata?.account?.DRAFTS?.totalCount,
+      count: metadata?.account?.DRAFTS?.totalCount as number | undefined,
       filter: {
         status: UPDATE_STATUS.DRAFTED,
       },
@@ -130,7 +140,7 @@ const UpdatesList = () => {
     previousData,
     loading: queryLoading,
     error: queryError,
-  } = useQuery(updatesDashboardQuery, {
+  } = useQuery<UpdatesDashboardQuery, UpdatesDashboardQueryVariables>(updatesDashboardQuery, {
     variables: {
       slug: account.slug,
       ...queryFilter.variables,
@@ -171,7 +181,7 @@ const UpdatesList = () => {
           ) : loading ? (
             // eslint-disable-next-line react/no-array-index-key
             Array.from({ length: 3 }).map((_, index) => <Skeleton className="h-4 w-80" key={index} />)
-          ) : updates?.nodes.length === 0 ? (
+          ) : updates?.nodes!.length === 0 ? (
             <EmptyResults
               hasFilters={queryFilter.hasFilters}
               entityType="UPDATES"
@@ -179,10 +189,15 @@ const UpdatesList = () => {
             />
           ) : (
             <React.Fragment>
+              {/* Collection nodes are database rows, never `null` */}
               {updates?.nodes?.map(update => (
-                <UpdatePost key={update.publicId} update={update} account={account} />
+                <UpdatePost key={update!.publicId} update={update!} account={account} />
               ))}
-              <Pagination total={(data || previousData)?.account?.updates?.totalCount} queryFilter={queryFilter} />
+              {/* `Pagination` handles an `undefined` total while loading */}
+              <Pagination
+                total={(data || previousData)?.account?.updates?.totalCount as number}
+                queryFilter={queryFilter}
+              />
             </React.Fragment>
           )}
         </div>
@@ -197,7 +212,8 @@ enum UpdateDashboardAction {
 }
 
 const Updates = ({ subpath, accountSlug }: DashboardSectionProps) => {
-  const [action, id] = subpath;
+  // `pages/dashboard` always passes an array
+  const [action, id] = subpath!;
 
   if (Object.values(UpdateDashboardAction).includes(action as UpdateDashboardAction)) {
     return <UpdateFormView updateId={action === UpdateDashboardAction.EDIT ? id : null} accountSlug={accountSlug} />;

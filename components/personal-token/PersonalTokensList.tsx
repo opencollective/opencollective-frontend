@@ -4,6 +4,7 @@ import { KeyRound, Plus } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { gql } from '../../lib/graphql/helpers';
+import type { PersonalTokensQuery, PersonalTokensQueryVariables } from '../../lib/graphql/types/v2/graphql';
 import { getPersonalTokenSettingsRoute } from '../../lib/url-helpers';
 
 import DateTime from '../DateTime';
@@ -17,13 +18,9 @@ import { Button } from '../ui/Button';
 
 import CreatePersonalTokenModal from './CreatePersonalTokenModal';
 
-type PersonalTokenRow = {
-  id: string;
-  publicId: string;
-  name?: string | null;
-  scope?: string[] | null;
-  expiresAt?: string | null;
-};
+type PersonalTokenRow = NonNullable<
+  NonNullable<NonNullable<NonNullable<PersonalTokensQuery['individual']>['personalTokens']>['nodes']>[number]
+>;
 
 const personalTokenQuery = gql`
   query PersonalTokens($slug: String!, $limit: Int, $offset: Int) {
@@ -47,12 +44,25 @@ const personalTokenQuery = gql`
   }
 `;
 
-const PersonalTokensList = ({ account, onPersonalTokenCreated, offset = 0 }) => {
+type PersonalTokensListProps = {
+  account: { slug: string };
+  onPersonalTokenCreated: (
+    personalToken: Parameters<typeof getPersonalTokenSettingsRoute>[1],
+    account: Parameters<typeof getPersonalTokenSettingsRoute>[0],
+  ) => unknown;
+  offset?: number;
+};
+
+const PersonalTokensList = ({ account, onPersonalTokenCreated, offset = 0 }: PersonalTokensListProps) => {
   const intl = useIntl();
   const variables = { slug: account.slug, limit: 12, offset: offset };
   const [showCreatePersonalToken, setShowCreatePersonalTokenModal] = React.useState(false);
-  const { data, loading, error } = useQuery(personalTokenQuery, { variables });
+  const { data, loading, error } = useQuery<PersonalTokensQuery, PersonalTokensQueryVariables>(personalTokenQuery, {
+    variables,
+  });
   const tokens = data?.individual?.personalTokens;
+  // The table cells are only rendered once the query returned the account
+  const individual = data?.individual as NonNullable<PersonalTokensQuery['individual']>;
 
   const columns: ColumnDef<PersonalTokenRow>[] = [
     {
@@ -65,12 +75,12 @@ const PersonalTokensList = ({ account, onPersonalTokenCreated, offset = 0 }) => 
           </div>
           <div className="min-w-0">
             <Link
-              href={getPersonalTokenSettingsRoute(data.individual, row.original)}
+              href={getPersonalTokenSettingsRoute(individual, row.original)}
               className="font-medium text-foreground hover:underline"
             >
               {row.original.name ?? <FormattedMessage defaultMessage="Unnamed token" id="3IwVoe" />}
             </Link>
-            {row.original.scope?.length > 0 && (
+            {row.original.scope && row.original.scope.length > 0 && (
               <p className="truncate text-sm text-muted-foreground">
                 <FormattedMessage
                   defaultMessage="Scopes: {scopes}"
@@ -105,7 +115,7 @@ const PersonalTokensList = ({ account, onPersonalTokenCreated, offset = 0 }) => 
                 </span>
               ))}
             <Button asChild size="xs" variant="outline">
-              <Link href={getPersonalTokenSettingsRoute(data.individual, row.original)}>
+              <Link href={getPersonalTokenSettingsRoute(individual, row.original)}>
                 <FormattedMessage id="Settings" defaultMessage="Settings" />
               </Link>
             </Button>
@@ -142,7 +152,7 @@ const PersonalTokensList = ({ account, onPersonalTokenCreated, offset = 0 }) => 
         </Button>
         {showCreatePersonalToken && (
           <CreatePersonalTokenModal
-            account={data?.individual}
+            account={individual} // The button that opens the modal is disabled without the account
             onClose={() => setShowCreatePersonalTokenModal(false)}
             onSuccess={onPersonalTokenCreated}
             disabled={!data?.individual}
@@ -162,17 +172,17 @@ const PersonalTokensList = ({ account, onPersonalTokenCreated, offset = 0 }) => 
         <DataTable
           loading={loading}
           nbPlaceholders={3}
-          data={tokens?.nodes}
+          data={tokens?.nodes as PersonalTokenRow[]} // The API does not return null nodes
           columns={columns}
           hideHeader
           mobileTableView
           getRowDataCy={() => 'personal-token'}
         />
       )}
-      {tokens?.totalCount > variables.limit && (
+      {(tokens?.totalCount ?? 0) > variables.limit && (
         <div className="flex justify-center">
           <Pagination
-            total={tokens.totalCount}
+            total={tokens!.totalCount!}
             limit={variables.limit}
             offset={variables.offset}
             ignoredQueryParams={['slug', 'section']}

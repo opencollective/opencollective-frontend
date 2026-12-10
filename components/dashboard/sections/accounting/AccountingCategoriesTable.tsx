@@ -11,6 +11,7 @@ import type {
 
 import Loading from '../../../Loading';
 import { DataTable } from '../../../table/DataTable';
+import type { ColumnDef } from '../../../table/tableFeatures';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../../ui/DropdownMenu';
 import { TableActionsButton } from '../../../ui/Table';
 
@@ -19,30 +20,35 @@ import type { EditableAccountingCategoryFields } from './AccountingCategoryForm'
 import { AccountingCategoryAppliesToI18n, AccountingCategoryTypeLabel } from './AccountingCategoryForm';
 
 type AccountingCategoriesTableMeta = {
+  hasHosting?: boolean;
   disabled?: boolean;
-  onDelete: (category: Pick<AccountingCategory, 'id'>) => void;
-  onRowEdit: (category: AccountingCategory) => void;
+  onDelete: (category: CategoryRow) => void;
+  onRowEdit: (category: CategoryRow) => void;
 };
 
-const columns = [
+type CategoryRow = Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>;
+
+const columns: (ColumnDef<CategoryRow> & { accessorKey: string })[] = [
   {
     accessorKey: 'code',
     header: () => <FormattedMessage id="AccountingCategory.code" defaultMessage="Code" />,
-    meta: { input: { required: true, maxLength: 255 } },
+    meta: { input: { required: true, maxLength: 255 } } as ColumnDef<CategoryRow>['meta'], // `input` is not part of the column meta type
     cell: ({ cell }) => {
       return (
-        <div className="inline-block rounded-xl bg-slate-50 px-2 py-1 font-bold text-slate-800">{cell.getValue()}</div>
+        <div className="inline-block rounded-xl bg-slate-50 px-2 py-1 font-bold text-slate-800">
+          {cell.getValue() as CategoryRow['code']}
+        </div>
       );
     },
   },
   {
     accessorKey: 'name',
     header: () => <FormattedMessage defaultMessage="Name" id="Fields.name" />,
-    meta: { input: { required: true, maxLength: 255 } },
+    meta: { input: { required: true, maxLength: 255 } } as ColumnDef<CategoryRow>['meta'], // `input` is not part of the column meta type
     cell: ({ cell, row }) => {
       return (
         <div className="flex flex-col">
-          <span className="font-bold text-slate-800">{cell.getValue()}</span>
+          <span className="font-bold text-slate-800">{cell.getValue() as CategoryRow['name']}</span>
           {row.original.friendlyName && (
             <span className="text-xs text-muted-foreground italic">{row.original.friendlyName}</span>
           )}
@@ -53,7 +59,7 @@ const columns = [
   {
     accessorKey: 'hostOnly',
     header: ({ table }) =>
-      table.options.meta.hasHosting ? (
+      (table.options.meta as AccountingCategoriesTableMeta).hasHosting ? (
         <FormattedMessage defaultMessage="Visible only to Host admins" id="JM47p6" />
       ) : (
         <FormattedMessage defaultMessage="Visible only to Organization admins" id="pWKR0F" />
@@ -71,23 +77,29 @@ const columns = [
     accessorKey: 'kind',
     header: () => <FormattedMessage defaultMessage="Type" id="Type" />,
     cell: ({ row }) => (
-      <AccountingCategoryTypeLabel kind={row.original.kind} expensesTypes={row.original.expensesTypes} />
+      <AccountingCategoryTypeLabel
+        kind={row.original.kind!}
+        // The API returns no `null` expense types
+        expensesTypes={
+          row.original.expensesTypes as React.ComponentProps<typeof AccountingCategoryTypeLabel>['expensesTypes']
+        }
+      />
     ),
   },
   {
     accessorKey: 'appliesTo',
     header: () => <FormattedMessage defaultMessage="Applies to" id="6WqHWi" />,
     cell: ({ cell }) => {
-      const value = cell.getValue();
+      const value = cell.getValue() as CategoryRow['appliesTo'];
       return <FormattedMessage {...AccountingCategoryAppliesToI18n[value || 'ALL']} />;
     },
   },
   {
     accessorKey: 'actions',
-    header: null,
+    header: '',
     meta: { className: 'w-14' },
     cell: ({ table, row }) => {
-      if (table.options.meta.disabled) {
+      if ((table.options.meta as AccountingCategoriesTableMeta).disabled) {
         return null;
       }
       return (
@@ -125,17 +137,17 @@ const columns = [
 
 type AccountingCategoriesTableProps = {
   hostSlug: string;
-  accountingCategories: Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>[];
+  accountingCategories: CategoryRow[];
   loading?: boolean;
   isFiltered?: boolean;
   isAdmin?: boolean;
-  onDelete: (category: Pick<AccountingCategory, 'id'>) => void;
-  onEdit: (category: Pick<AccountingCategory, 'id' | EditableAccountingCategoryFields>) => void;
+  onDelete: (category: CategoryRow) => void;
+  onEdit: (category: CategoryRow) => void;
   hasHosting: boolean;
 };
 
 export function AccountingCategoriesTable(props: AccountingCategoriesTableProps) {
-  const [selectedCategoryId, setSelectedCategoryId] = React.useState(null);
+  const [selectedCategoryId, setSelectedCategoryId] = React.useState<string | null>(null);
   const [isInitiallyEditing, setIsInitiallyEditing] = React.useState(false);
 
   const selectedCategory = React.useMemo(
@@ -196,7 +208,7 @@ export function AccountingCategoriesTable(props: AccountingCategoriesTableProps)
       <AccountingCategoryDrawer
         hasHosting={props.hasHosting}
         open={!!selectedCategory}
-        accountingCategory={selectedCategory}
+        accountingCategory={selectedCategory || undefined}
         onClose={() => setSelectedCategoryId(null)}
         onEdit={props.onEdit}
         onDelete={props.onDelete}

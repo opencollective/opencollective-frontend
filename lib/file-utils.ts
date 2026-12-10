@@ -1,4 +1,4 @@
-export const formatFileSize = (bytes: number): string => {
+export const formatFileSize = (bytes: number | null | undefined): string => {
   if (bytes === null || bytes === undefined) {
     return '—';
   } else if (bytes === 0) {

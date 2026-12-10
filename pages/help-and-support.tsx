@@ -1,5 +1,6 @@
 import React from 'react';
 import { Mail } from 'lucide-react';
+import type { NextPageContext } from 'next';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import { getEnvVar } from '@/lib/env-utils';
@@ -30,7 +31,7 @@ const messages = defineMessages({
   },
 });
 
-const renderFormContent = formConfirmation => {
+const renderFormContent = (formConfirmation: string | undefined) => {
   if (formConfirmation === 'success') {
     return <ContactUsSuccess />;
   }
@@ -89,7 +90,7 @@ const renderFormContent = formConfirmation => {
   );
 };
 
-const HelpAndSupport = ({ action, formConfirmation }) => {
+const HelpAndSupport = ({ action, formConfirmation }: { action?: string; formConfirmation?: string }) => {
   const { formatMessage } = useIntl();
 
   return (
@@ -109,7 +110,7 @@ const HelpAndSupport = ({ action, formConfirmation }) => {
   );
 };
 
-HelpAndSupport.getInitialProps = async ctx => ({
+HelpAndSupport.getInitialProps = async (ctx: NextPageContext) => ({
   ...ctx.query,
 });
 

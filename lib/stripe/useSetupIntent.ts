@@ -4,7 +4,8 @@ import type { SetupIntent, Stripe } from '@stripe/stripe-js';
 
 import { gql } from '../graphql/helpers';
 import type { AccountReferenceInput, SetupIntent as GraphQLSetupIntent } from '../graphql/types/v2/graphql';
-import { loadScriptAsync } from '../utils';
+
+import { loadStripeJs } from './index';
 
 const createSetupIntentMutation = gql`
   mutation CreateSetupIntent($host: AccountReferenceInput!, $account: AccountReferenceInput!) {
@@ -29,7 +30,7 @@ export default function useSetupIntent({
   account,
   host,
   skip,
-}: UseSetupIntentOptions): [StripeSetupIntent, Stripe, boolean, Error] {
+}: UseSetupIntentOptions): [StripeSetupIntent | null, Stripe | null, boolean, Error | null] {
   const apolloClient = useApolloClient();
   const [error, setError] = React.useState<Error | null>(null);
   const [loading, setLoading] = React.useState<boolean>(false);
@@ -37,9 +38,16 @@ export default function useSetupIntent({
   const [setupIntent, setSetupIntent] = React.useState<StripeSetupIntent | null>(null);
 
   React.useEffect(() => {
+    let isActive = true; // False once `skip` changes, so a late load failure doesn't overwrite the newer request's state
     async function load() {
-      if (typeof window.Stripe === 'undefined') {
-        await loadScriptAsync('https://js.stripe.com/dahlia/stripe.js');
+      try {
+        await loadStripeJs();
+      } catch (e) {
+        if (isActive) {
+          setError(e as Error);
+          setLoading(false);
+        }
+        return;
       }
 
       const createSetupIntentResp = await apolloClient.mutate<{ createSetupIntent: GraphQLSetupIntent }>({
@@ -52,23 +60,25 @@ export default function useSetupIntent({
         errorPolicy: 'all',
       });
 
-      if (createSetupIntentResp.errors?.length > 0) {
+      // `undefined > 0` is false
+      if ((createSetupIntentResp.errors?.length as number) > 0) {
         setError(new ApolloError({ graphQLErrors: createSetupIntentResp.errors }));
         setLoading(false);
         return;
       }
 
       const { setupIntentClientSecret, stripeAccountPublishableSecret, stripeAccount } =
-        createSetupIntentResp.data?.createSetupIntent ?? {};
-      const stripe = window.Stripe(stripeAccountPublishableSecret, stripeAccount ? { stripeAccount } : {});
+        createSetupIntentResp.data?.createSetupIntent ?? ({} as Partial<GraphQLSetupIntent>);
+      // `loadStripeJs` has resolved, so `window.Stripe` is defined. Stripe throws on a missing key or secret.
+      const stripe = window.Stripe!(stripeAccountPublishableSecret!, stripeAccount ? { stripeAccount } : {});
       setStripe(stripe);
 
       try {
-        const setupIntentResult = await stripe.retrieveSetupIntent(setupIntentClientSecret);
+        const setupIntentResult = await stripe.retrieveSetupIntent(setupIntentClientSecret!);
         if (setupIntentResult.error) {
           setError(new Error('Setup Intent Retrieve error', { cause: setupIntentResult.error }));
         } else {
-          (setupIntentResult.setupIntent as StripeSetupIntent).stripeAccount = stripeAccount;
+          (setupIntentResult.setupIntent as StripeSetupIntent).stripeAccount = stripeAccount!;
           setSetupIntent(setupIntentResult.setupIntent as StripeSetupIntent);
         }
       } catch (e) {
@@ -86,6 +96,7 @@ export default function useSetupIntent({
     load();
 
     return () => {
+      isActive = false;
       setLoading(false);
       setError(null);
       setSetupIntent(null);

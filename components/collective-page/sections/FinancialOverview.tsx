@@ -3,6 +3,8 @@ import { useQuery } from '@apollo/client';
 
 import { isHeavyAccount } from '../../../lib/collective';
 import { gql } from '../../../lib/graphql/helpers';
+import type { BudgetSectionQuery, BudgetSectionQueryVariables } from '../../../lib/graphql/types/v2/graphql';
+import type LoggedInUser from '../../../lib/LoggedInUser';
 
 import { Flex } from '../../Grid';
 import LoadingPlaceholder from '../../LoadingPlaceholder';
@@ -50,7 +52,7 @@ export const budgetSectionQuery = gql`
   }
 `;
 
-export const getBudgetSectionVariables = collective => ({
+export const getBudgetSectionVariables = (collective: { slug: string }) => ({
   slug: collective.slug,
   heavyAccount: isHeavyAccount(collective.slug),
 });
@@ -59,8 +61,15 @@ export const getBudgetSectionVariables = collective => ({
  * The budget section. Shows the expenses, the latest transactions and some statistics
  * abut the global budget of the collective.
  */
-const SectionFinancialOverview = ({ collective, LoggedInUser }) => {
-  const budgetQueryResult = useQuery(budgetSectionQuery, {
+const SectionFinancialOverview = ({
+  collective,
+  LoggedInUser,
+}: {
+  collective: { slug: string } & React.ComponentProps<typeof BudgetStats>['collective'] &
+    React.ComponentProps<typeof ExpenseBudget>['collective'];
+  LoggedInUser?: LoggedInUser | null;
+}) => {
+  const budgetQueryResult = useQuery<BudgetSectionQuery, BudgetSectionQueryVariables>(budgetSectionQuery, {
     variables: getBudgetSectionVariables(collective),
   });
   const { data, refetch } = budgetQueryResult;

@@ -9,11 +9,26 @@ import { z } from 'zod';
 import { i18nGraphqlException } from '@/lib/errors';
 import { limit, offset } from '@/lib/filters/schemas';
 import type {
+  Amount,
+  CancelMemberInvitationInAccountDetailMutation,
+  CancelMemberInvitationInAccountDetailMutationVariables,
   CommunityAccountDetailQuery,
   CommunityAccountDetailQueryVariables,
   CommunityAccountOverviewQuery,
+  CommunityAccountOverviewQueryVariables,
+  Currency,
+  TimeSeriesAmount,
+  TransactionsTableQuery,
+  TransactionsTableQueryVariables,
 } from '@/lib/graphql/types/v2/graphql';
-import { AccountType, CommunityRelationType, TransactionKind, TransactionType } from '@/lib/graphql/types/v2/graphql';
+import {
+  AccountType,
+  CommunityRelationType,
+  DateTimeField,
+  OrderDirection,
+  TransactionKind,
+  TransactionType,
+} from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 import formatCollectiveType from '@/lib/i18n/collective-type';
@@ -81,7 +96,10 @@ const VendorPolicyValue = ({
   );
 };
 
-type RecentTransaction = NonNullable<AccountDetailData['recentContributions']>['nodes'][number];
+type RecentTransaction = NonNullable<
+  NonNullable<NonNullable<AccountDetailData['recentContributions']>['nodes']>[number]
+>;
+type PendingInvitation = NonNullable<NonNullable<HostedAccountDetailData['memberInvitations']>[number]>;
 
 const cancelMemberInvitationMutation = gql`
   mutation CancelMemberInvitationInAccountDetail($invitation: MemberInvitationReferenceInput!) {
@@ -104,7 +122,8 @@ const InteractionValue = ({
   const canOpen = Boolean(tx.expense || tx.order);
   const amount = (
     <FormattedMoneyAmount
-      amount={Math.abs(tx.netAmount.valueInCents)}
+      // The API always returns the value of an amount
+      amount={Math.abs(tx.netAmount.valueInCents!)}
       currency={tx.netAmount.currency as any}
       showCurrencyCode={false}
     />
@@ -182,7 +201,7 @@ const HostedAccountDetailsCard = ({
           label={<FormattedMessage defaultMessage="Name" id="Fields.name" />}
           value={account?.name || account?.slug}
         />
-        {account?.tags?.length > 0 && (
+        {account?.tags && account.tags.length > 0 && (
           <DataListItem
             label={<FormattedMessage defaultMessage="Tags" id="Tags" />}
             value={
@@ -196,7 +215,7 @@ const HostedAccountDetailsCard = ({
             }
           />
         )}
-        {account?.socialLinks?.length > 0 && (
+        {account?.socialLinks && account.socialLinks.length > 0 && (
           <DataListItem
             label={<FormattedMessage defaultMessage="Social Links" id="3bLmoU" />}
             value={<HeroSocialLinks className="size-6" socialLinks={account.socialLinks} />}
@@ -270,7 +289,7 @@ const CommunityDetailsCard = ({
   onEditVendor?: () => void;
 }) => {
   const intl = useIntl();
-  const vendorInfo = account?.type === 'VENDOR' ? account['vendorInfo'] : null;
+  const vendorInfo = account?.type === 'VENDOR' && 'vendorInfo' in account ? account.vendorInfo : null;
   return (
     <DashboardContentCard
       title={<FormattedMessage defaultMessage="Details" id="Details" />}
@@ -333,7 +352,7 @@ const CommunityDetailsCard = ({
           isUSEntity={account?.isUSEntity}
           isLoading={isLoading}
         />
-        {account?.socialLinks?.length > 0 && (
+        {account?.socialLinks && account.socialLinks.length > 0 && (
           <DataListItem
             label={<FormattedMessage defaultMessage="Social Links" id="3bLmoU" />}
             value={<HeroSocialLinks className="size-6" socialLinks={account.socialLinks} />}
@@ -364,7 +383,8 @@ const CommunityDetailsCard = ({
               value={
                 'canBeUsedWithAccounts' in account && account.canBeUsedWithAccounts.length > 0 ? (
                   <StackedAvatars
-                    accounts={account.canBeUsedWithAccounts}
+                    // The list holds accounts, never `null`
+                    accounts={account.canBeUsedWithAccounts as React.ComponentProps<typeof StackedAvatars>['accounts']}
                     imageSize={24}
                     withHoverCard={{ includeAdminMembership: true }}
                   />
@@ -436,7 +456,8 @@ const PlatformActivityCard = ({
   const firstInteraction = account?.firstTransaction?.nodes?.[0];
   const latestInteraction = [account?.recentContributions?.nodes?.[0], account?.recentPayouts?.nodes?.[0]]
     .filter(Boolean)
-    .sort((a, b) => +new Date(b.clearedAt || b.createdAt) - +new Date(a.clearedAt || a.createdAt))[0];
+    // Empty entries are filtered out above
+    .sort((a, b) => +new Date(b!.clearedAt || b!.createdAt) - +new Date(a!.clearedAt || a!.createdAt))[0];
   return (
     <DashboardContentCard title={<FormattedMessage defaultMessage="Platform Activity" id="PlatformActivity" />}>
       <DataList className="text-sm">
@@ -525,14 +546,17 @@ const AboutCard = ({
 }) => {
   const intl = useIntl();
   const { LoggedInUser } = useLoggedInUser();
-  const [invitationToCancel, setInvitationToCancel] = React.useState(null);
-  const [cancelMemberInvitation] = useMutation(cancelMemberInvitationMutation);
+  const [invitationToCancel, setInvitationToCancel] = React.useState<PendingInvitation | null>(null);
+  const [cancelMemberInvitation] = useMutation<
+    CancelMemberInvitationInAccountDetailMutation,
+    CancelMemberInvitationInAccountDetailMutationVariables
+  >(cancelMemberInvitationMutation);
   const admins = account?.members?.nodes || [];
   // Individuals show the accounts they administer ("Admin of") instead of admins.
   const isAdminOf = account?.type === AccountType.INDIVIDUAL;
   const adminOf = account && 'adminOf' in account ? account.adminOf?.nodes || [] : [];
   const displayedMembers = isAdminOf ? adminOf : admins;
-  const pendingInvitations = (account as any)?.memberInvitations || [];
+  const pendingInvitations: PendingInvitation[] = (account as any)?.memberInvitations || [];
   const isHostedCollective = Boolean(host?.id && account && 'host' in account && account.host?.id === host?.id);
   const canManageInvitationsAsHostAdmin = Boolean(
     isHostedCollective &&
@@ -564,15 +588,16 @@ const AboutCard = ({
               }
               value={
                 <div className="flex flex-wrap items-baseline gap-2" data-cy="admins-list">
+                  {/* Members are database rows with an account */}
                   {displayedMembers.map(admin => (
-                    <Badge key={admin.id} size="sm" type="outline" className="truncate text-nowrap">
+                    <Badge key={admin!.id} size="sm" type="outline" className="truncate text-nowrap">
                       <LinkCollective
-                        collective={admin.account}
+                        collective={admin!.account}
                         withHoverCard
                         className="flex items-center gap-1 text-nowrap"
                       >
-                        <Avatar collective={admin.account} size={16} />
-                        <span className="truncate">{admin.account.name || admin.account.slug}</span>
+                        <Avatar collective={admin!.account} size={16} />
+                        <span className="truncate">{admin!.account!.name || admin!.account!.slug}</span>
                       </LinkCollective>
                     </Badge>
                   ))}
@@ -643,7 +668,8 @@ const AboutCard = ({
               await refetch?.();
               setInvitationToCancel(null);
             } catch (e) {
-              (e as Error).message = i18nGraphqlException(intl, e);
+              // A caught error always gives a message
+              (e as Error).message = i18nGraphqlException(intl, e)!;
               throw e;
             }
           }}
@@ -670,13 +696,17 @@ const FinancialSummaryCard = ({
 }) => {
   const intl = useIntl();
 
-  const communityQuery = useQuery<CommunityAccountOverviewQuery>(communityAccountOverviewQuery, {
-    variables: {
-      accountId: account?.id,
-      hostSlug,
+  const communityQuery = useQuery<CommunityAccountOverviewQuery, CommunityAccountOverviewQueryVariables>(
+    communityAccountOverviewQuery,
+    {
+      variables: {
+        // Skipped without an id
+        accountId: account?.id as string,
+        hostSlug,
+      },
+      skip: !account?.id || !hostSlug,
     },
-    skip: !account?.id || !hostSlug,
-  });
+  );
 
   const recentCreditsQueryFilter = useQueryFilter({
     schema: recentTransactionsSchema,
@@ -690,13 +720,13 @@ const FinancialSummaryCard = ({
     skipRouter: true,
   });
 
-  const recentCreditsQuery = useQuery(transactionsTableQuery, {
+  const recentCreditsQuery = useQuery<TransactionsTableQuery, TransactionsTableQueryVariables>(transactionsTableQuery, {
     variables: {
       fromAccount: { id: account?.id },
       hostAccount: { slug: hostSlug },
       includeIncognitoTransactions: true,
       includeChildrenTransactions: false,
-      sort: { field: 'CREATED_AT', direction: 'DESC' },
+      sort: { field: DateTimeField.CREATED_AT, direction: OrderDirection.DESC },
       limit: 5,
       offset: 0,
       type: TransactionType.CREDIT,
@@ -705,13 +735,13 @@ const FinancialSummaryCard = ({
     notifyOnNetworkStatusChange: true,
   });
 
-  const recentDebitsQuery = useQuery(transactionsTableQuery, {
+  const recentDebitsQuery = useQuery<TransactionsTableQuery, TransactionsTableQueryVariables>(transactionsTableQuery, {
     variables: {
       fromAccount: { id: account?.id },
       hostAccount: { slug: hostSlug },
       includeIncognitoTransactions: true,
       includeChildrenTransactions: false,
-      sort: { field: 'CREATED_AT', direction: 'DESC' },
+      sort: { field: DateTimeField.CREATED_AT, direction: OrderDirection.DESC },
       limit: 5,
       offset: 0,
       type: TransactionType.DEBIT,
@@ -725,7 +755,8 @@ const FinancialSummaryCard = ({
     account?.name ||
     account?.legalName ||
     account?.slug ||
-    formatCollectiveType(intl, account?.type || expectedAccountType);
+    // Callers give the expected type while the account is loading
+    formatCollectiveType(intl, (account?.type || expectedAccountType)!);
   const overviewAccount = communityQuery.data?.account;
 
   const allTransactionSummaries = overviewAccount?.communityStats?.transactionSummary ?? [];
@@ -758,13 +789,15 @@ const FinancialSummaryCard = ({
           loading={isLoading}
           showTimeSeries
           expanded
-          amount={{ current: totalContributed }}
-          count={{ current: chargeCount }}
+          // `Metric` handles missing values while loading and without transactions
+          amount={{ current: totalContributed as Amount }}
+          count={{ current: chargeCount as number }}
           timeseries={
             credits
               ? {
-                  current: credits,
-                  currency: credits?.nodes[0]?.amount?.currency,
+                  // Same data, `Metric` is typed with the schema type
+                  current: credits as TimeSeriesAmount,
+                  currency: credits?.nodes[0]?.amount?.currency as Currency | undefined,
                 }
               : undefined
           }
@@ -782,14 +815,14 @@ const FinancialSummaryCard = ({
           loading={isLoading}
           showTimeSeries
           expanded
-          amount={{ current: totalPaid }}
-          count={{ current: submittedExpensesCount }}
+          amount={{ current: totalPaid as Amount }}
+          count={{ current: submittedExpensesCount as number }}
           color="#dc2626"
           timeseries={
             debits
               ? {
-                  current: debits,
-                  currency: debits?.nodes[0]?.amount?.currency,
+                  current: debits as TimeSeriesAmount,
+                  currency: debits?.nodes[0]?.amount?.currency as Currency | undefined,
                 }
               : undefined
           }
@@ -799,7 +832,8 @@ const FinancialSummaryCard = ({
             <FormattedMessage defaultMessage="Recently Received" id="RecentlyReceived" />
           </h3>
           <TransactionsTable
-            transactions={recentCredits}
+            // The table reads the `TransactionsTable` query selection
+            transactions={recentCredits as React.ComponentProps<typeof TransactionsTable>['transactions']}
             loading={recentCreditsQuery.loading}
             nbPlaceholders={5}
             queryFilter={recentCreditsQueryFilter}
@@ -812,7 +846,7 @@ const FinancialSummaryCard = ({
             onClickRow={handleTransactionTableRowClick}
             columns={['date', 'account', 'amount', 'currency']}
             footer={
-              recentCredits?.nodes?.length > 0 && (
+              (recentCredits?.nodes?.length as number) > 0 && (
                 <div className="flex min-h-[49px] w-full items-center justify-center border-t">
                   <button
                     onClick={() => handleTabChange(AccountDetailView.TRANSACTIONS)}
@@ -830,7 +864,7 @@ const FinancialSummaryCard = ({
             <FormattedMessage defaultMessage="Recently Disbursed" id="RecentlyDisbursed" />
           </h3>
           <TransactionsTable
-            transactions={recentDebits}
+            transactions={recentDebits as React.ComponentProps<typeof TransactionsTable>['transactions']}
             loading={recentDebitsQuery.loading}
             nbPlaceholders={5}
             queryFilter={recentDebitsQueryFilter}
@@ -843,7 +877,7 @@ const FinancialSummaryCard = ({
             onClickRow={handleTransactionTableRowClick}
             columns={['date', 'account', 'amount', 'currency']}
             footer={
-              recentDebits?.nodes?.length > 0 && (
+              (recentDebits?.nodes?.length as number) > 0 && (
                 <div className="flex min-h-[49px] w-full items-center justify-center border-t">
                   <button
                     onClick={() => handleTabChange(AccountDetailView.TRANSACTIONS)}
@@ -870,9 +904,9 @@ export const Overview = ({
   onEditSettings,
 }: {
   query: QueryResult<CommunityAccountDetailQuery, CommunityAccountDetailQueryVariables>;
-  expectedAccountType: AccountType;
+  expectedAccountType?: AccountType;
   handleTabChange: (tab: AccountDetailView, moneyMovementsView?: MoneyMovementsView) => void;
-  handleTransactionTableRowClick: TransactionsTableProps['onClickRow'];
+  handleTransactionTableRowClick: NonNullable<TransactionsTableProps['onClickRow']>;
   onEditVendor?: () => void;
   /** Opens the shared edit-settings modal, mounted by the `AccountDetails` shell. */
   onEditSettings?: () => void;
@@ -889,7 +923,7 @@ export const Overview = ({
     (tx: RecentTransaction) => {
       handleTransactionTableRowClick({
         original: tx,
-      } as unknown as Parameters<TransactionsTableProps['onClickRow']>[0]);
+      } as unknown as Parameters<NonNullable<TransactionsTableProps['onClickRow']>>[0]);
     },
     [handleTransactionTableRowClick],
   );
@@ -920,14 +954,15 @@ export const Overview = ({
       {isHostedAccount ? (
         <HostedFinancialSummaryCard
           account={account}
-          hostSlug={query.variables.hostSlug}
+          // The query is always made with variables
+          hostSlug={query.variables!.hostSlug}
           handleTabChange={handleTabChange}
           handleTransactionTableRowClick={handleTransactionTableRowClick}
         />
       ) : (
         <FinancialSummaryCard
           account={account}
-          hostSlug={query.variables.hostSlug}
+          hostSlug={query.variables!.hostSlug}
           expectedAccountType={expectedAccountType}
           loading={query.loading}
           handleTabChange={handleTabChange}

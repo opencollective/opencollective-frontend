@@ -63,6 +63,7 @@ function CreateEventPage({ parentCollectiveSlug }: { parentCollectiveSlug: strin
   });
   const title = intl.formatMessage({ defaultMessage: 'New event', id: 'C+Npdp' });
   const parent = data?.account;
+  const parentHost = parent && 'host' in parent ? parent.host : undefined;
   const isAdmin = LoggedInUser && parent && LoggedInUser.isAdminOfCollective(parent);
 
   React.useEffect(() => {
@@ -72,7 +73,7 @@ function CreateEventPage({ parentCollectiveSlug }: { parentCollectiveSlug: strin
   }, []);
 
   const handleCreateEvent = React.useCallback(
-    async createdEvent => {
+    async (createdEvent: Parameters<React.ComponentProps<typeof CreateEventForm>['onSuccess']>[0]) => {
       // Refresh the logged in user so the new event (inherited from its parent) is available in the
       // account switcher without a full page reload.
       await refetchLoggedInUser();
@@ -171,12 +172,12 @@ function CreateEventPage({ parentCollectiveSlug }: { parentCollectiveSlug: strin
                   defaultMessage="This account is currently frozen and cannot be used to create events."
                   id="10vwJU"
                 />{' '}
-                {isFeatureEnabled(parent['host'], FEATURES.CONTACT_FORM) && (
+                {isFeatureEnabled(parentHost, FEATURES.CONTACT_FORM) && (
                   <FormattedMessage
                     defaultMessage="Please <ContactLink>contact</ContactLink> your fiscal host for more details."
                     id="KxBiJC"
                     values={{
-                      ContactLink: getI18nLink({ href: `${getCollectivePageRoute(parent['host'])}/contact` }),
+                      ContactLink: getI18nLink({ href: `${getCollectivePageRoute(parentHost)}/contact` }),
                     }}
                   />
                 )}

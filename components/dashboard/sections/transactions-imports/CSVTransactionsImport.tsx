@@ -24,13 +24,15 @@ import { z } from 'zod';
 
 import { i18nGraphqlException } from '../../../../lib/errors';
 import { formatFileSize } from '../../../../lib/file-utils';
-import type { FilterConfig } from '../../../../lib/filters/filter-types';
+import type { FilterConfig, Views } from '../../../../lib/filters/filter-types';
 import { integer } from '../../../../lib/filters/schemas';
 import type {
-  Account,
   Amount,
   TransactionsImportQuery,
   TransactionsImportQueryVariables,
+  TransactionsImportStatsFragment,
+  TransactionsImportStatsQuery,
+  TransactionsImportStatsQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { TransactionsImportRowStatus } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
@@ -81,7 +83,8 @@ import { TransactionsImportRowStatusBadge } from './TransactionsImportRowStatusB
 import TransactionsImportSettingsModal from './TransactionsImportSettingsModal';
 
 const getSteps = (intl: IntlShape): StepItem[] => {
-  const getPrefix = stepNum => intl.formatMessage({ defaultMessage: 'Step {stepNum}:', id: 'Z9Dody' }, { stepNum });
+  const getPrefix = (stepNum: number) =>
+    intl.formatMessage({ defaultMessage: 'Step {stepNum}:', id: 'Z9Dody' }, { stepNum });
   return [
     {
       id: 'import-csv',
@@ -223,9 +226,12 @@ const transactionsImportQuery = gql`
   ${transactionsImportAssignmentFieldsFragment}
 `;
 
+type ImportData = NonNullable<TransactionsImportQuery['transactionsImport']>;
+type ImportRow = NonNullable<ImportData['rows']['nodes']>[number];
+
 const DEFAULT_PAGE_SIZE = 50;
 
-const getViews = intl =>
+const getViews = (intl: IntlShape) =>
   [
     {
       id: 'ALL',
@@ -254,8 +260,8 @@ const getViews = intl =>
     },
   ] as const;
 
-const addCountsToViews = (views, stats) => {
-  const viewIdToStatsKey = {
+const addCountsToViews = (views: Views<z.infer<typeof queryFilterSchema>>, stats: TransactionsImportStatsFragment) => {
+  const viewIdToStatsKey: Record<string, keyof Omit<TransactionsImportStatsFragment, '__typename'>> = {
     PENDING: 'pending',
     IGNORED: 'ignored',
     ON_HOLD: 'onHold',
@@ -275,12 +281,13 @@ const rowStatusFilter: FilterConfig<z.infer<typeof rowStatusFilterSchema>> = {
     Component: ({ valueRenderer, intl, ...props }) => (
       <ComboSelectFilter
         options={Object.values(TransactionsImportRowStatus)
-          .map(value => ({ label: valueRenderer({ intl, value }), value }))
+          // The filter dropdown always provides the renderer
+          .map(value => ({ label: valueRenderer!({ intl, value }), value }))
           .sort(sortSelectOptions)}
         {...props}
       />
     ),
-    valueRenderer: ({ intl, value }) => i18nTransactionsRowStatus(intl, value),
+    valueRenderer: ({ intl, value }) => i18nTransactionsRowStatus(intl!, value!), // Rendered with `intl` and a value
   },
 };
 
@@ -300,7 +307,7 @@ const defaultFilterValues = {
   status: TransactionsImportRowStatus.PENDING,
 };
 
-export const CSVTransactionsImport = ({ accountSlug, importId }) => {
+export const CSVTransactionsImport = ({ accountSlug, importId }: { accountSlug: string; importId: string }) => {
   const intl = useIntl();
   const router = useRouter();
   const { toast } = useToast();
@@ -343,9 +350,9 @@ export const CSVTransactionsImport = ({ accountSlug, importId }) => {
     : importRows.findIndex(row => row.id === focus.rowId || row.publicId === focus.rowId);
 
   const { getActions, setRowsStatus } = useTransactionsImportActions({
-    host: importData?.account?.['host'],
+    host: importData?.account && 'host' in importData.account ? importData.account.host : undefined,
     onUpdateSuccess: () =>
-      client.query({
+      client.query<TransactionsImportStatsQuery, TransactionsImportStatsQueryVariables>({
         query: transactionsImportStatsQuery,
         variables: { importId },
         fetchPolicy: 'network-only',
@@ -355,13 +362,13 @@ export const CSVTransactionsImport = ({ accountSlug, importId }) => {
       const { data, error } = await apolloClient.query<TransactionsImportQuery, TransactionsImportQueryVariables>({
         query: transactionsImportQuery,
 
-        variables: { ...variables, limit: 100_000, fetchOnlyRowIds: true },
+        variables: { ...variables!, limit: 100_000, fetchOnlyRowIds: true },
       });
 
       if (error) {
         toast({ variant: 'error', message: i18nGraphqlException(intl, error) });
       } else {
-        return data.transactionsImport.rows.nodes.map(row => row.id) || [];
+        return data.transactionsImport!.rows.nodes!.map(row => row.id) || [];
       }
     },
   });
@@ -388,7 +395,7 @@ export const CSVTransactionsImport = ({ accountSlug, importId }) => {
         <LoadingPlaceholder height={300} />
       ) : error ? (
         <MessageBoxGraphqlError error={error} />
-      ) : !importData || importData.account.slug !== accountSlug || !['CSV', 'MANUAL'].includes(importType) ? (
+      ) : !importData || importData.account!.slug !== accountSlug || !['CSV', 'MANUAL'].includes(importType!) ? (
         <NotFound />
       ) : (
         <React.Fragment>
@@ -402,8 +409,8 @@ export const CSVTransactionsImport = ({ accountSlug, importId }) => {
                     ) : stepProps.id === 'map-csv' ? (
                       <StepMapCSVColumns
                         importId={importId}
-                        file={csvFile}
-                        currency={(importData.account as Account).currency}
+                        file={csvFile!} // This step is only reached after selecting a file
+                        currency={importData.account!.currency}
                         onSuccess={refetch}
                       />
                     ) : null}
@@ -460,12 +467,12 @@ export const CSVTransactionsImport = ({ accountSlug, importId }) => {
                         className="flex max-w-full min-w-0 gap-1 align-middle hover:underline"
                         openInNewTab
                         href={importData.file.url}
-                        title={importData.file.name}
+                        title={importData.file.name!}
                       >
                         <Button size="xs" variant="outline" className="max-w-56 min-w-0 overflow-hidden">
                           <Download size={16} className="shrink-0" />
                           <span className="min-w-0 flex-1 truncate">{importData.file.name}</span>
-                          <span className="shrink-0 whitespace-nowrap"> ({formatFileSize(importData.file.size)})</span>
+                          <span className="shrink-0 whitespace-nowrap"> ({formatFileSize(importData.file.size!)})</span>
                         </Button>
                       </Link>
                     )}
@@ -522,7 +529,7 @@ export const CSVTransactionsImport = ({ accountSlug, importId }) => {
                 <Filterbar
                   className="mb-4"
                   {...queryFilter}
-                  views={addCountsToViews(queryFilter.views, importData?.stats)}
+                  views={addCountsToViews(queryFilter.views!, importData?.stats)}
                 />
 
                 {/** Select all message */}
@@ -541,7 +548,7 @@ export const CSVTransactionsImport = ({ accountSlug, importId }) => {
                       <Lottie animationData={SyncAnimation} loop autoPlay className="max-w-[600px]" />
                     </div>
                   )}
-                  <DataTable<TransactionsImportQuery['transactionsImport']['rows']['nodes'][number]>
+                  <DataTable<ImportRow>
                     loading={loading || isInitialSync}
                     getRowClassName={row =>
                       row.original.status === TransactionsImportRowStatus.IGNORED
@@ -558,7 +565,7 @@ export const CSVTransactionsImport = ({ accountSlug, importId }) => {
                     openDrawer={row => setFocus({ rowId: row.original.publicId })}
                     onClickRow={(row, _, e) => {
                       // Ignore click when on checkbox, "Note" icon or links (e.g. Match column)
-                      if (!(e.target as Element).closest('a, button')) {
+                      if (!(e!.target as Element).closest('a, button')) {
                         setFocus({ rowId: row.original.publicId });
                       }
                     }}
@@ -616,7 +623,7 @@ export const CSVTransactionsImport = ({ accountSlug, importId }) => {
                         },
                         cell: ({ cell }) => {
                           const amount = cell.getValue() as Amount;
-                          const isCredit = amount.valueInCents > 0;
+                          const isCredit = amount.valueInCents! > 0;
                           return (
                             <div
                               className={cn(
@@ -644,7 +651,7 @@ export const CSVTransactionsImport = ({ accountSlug, importId }) => {
                                 variant="link"
                                 className="h-auto p-0"
                                 onClick={() =>
-                                  setOpenMatch({ type: 'expense', legacyId: row.original.expense.legacyId })
+                                  setOpenMatch({ type: 'expense', legacyId: row.original.expense!.legacyId })
                                 }
                               >
                                 <Avatar collective={row.original.expense.account} size={24} />
@@ -661,7 +668,7 @@ export const CSVTransactionsImport = ({ accountSlug, importId }) => {
                                 variant="link"
                                 className="h-auto p-0"
                                 onClick={() =>
-                                  setOpenMatch({ type: 'contribution', legacyId: row.original.order.legacyId })
+                                  setOpenMatch({ type: 'contribution', legacyId: row.original.order!.legacyId })
                                 }
                               >
                                 <Avatar collective={row.original.order.toAccount} size={24} />
@@ -726,8 +733,8 @@ export const CSVTransactionsImport = ({ accountSlug, importId }) => {
       ) : null}
       {hasSettingsModal && (
         <TransactionsImportSettingsModal
-          hostId={importData.account.id}
-          transactionsImport={importData as typeof importData & Required<Pick<typeof importData, 'account'>>} // Account is nullable because of the @skip(fetchOnlyRowIds) directive
+          hostId={importData!.account!.id} // The modal is opened from the loaded import
+          transactionsImport={importData as ImportData & Required<Pick<ImportData, 'account'>>} // Account is nullable because of the @skip(fetchOnlyRowIds) directive
           onOpenChange={setHasSettingsModal}
           hasRequestedSync={hasRequestedSync}
           setHasRequestedSync={setHasRequestedSync}

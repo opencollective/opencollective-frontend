@@ -2,14 +2,17 @@ import React, { useState } from 'react';
 import { useMutation } from '@apollo/client';
 import { Lock } from '@styled-icons/material/Lock';
 import { get } from 'lodash-es';
+import type { NextRouter } from 'next/router';
 import { withRouter } from 'next/router';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
-import commentTypes from '../../lib/constants/commentTypes';
 import type { OCError } from '../../lib/errors';
 import { createError, ERROR, formatErrorMessage, getErrorFromGraphqlException } from '../../lib/errors';
 import { formatFormErrorMessage } from '../../lib/form-utils';
 import { gql } from '../../lib/graphql/helpers';
+import type { CreateCommentMutation, CreateCommentMutationVariables } from '../../lib/graphql/types/v2/graphql';
+import { CommentType } from '../../lib/graphql/types/v2/graphql';
+import type LoggedInUser from '../../lib/LoggedInUser';
 
 import Container from '../Container';
 import ContainerOverlay from '../ContainerOverlay';
@@ -54,26 +57,32 @@ const messages = defineMessages({
   },
 });
 
-const getRedirectUrl = (router, id) => {
+const getRedirectUrl = (router: NextRouter, id?: string) => {
   const anchor = id ? `#${id}` : '';
   return `/create-account?next=${encodeURIComponent(router.asPath + anchor)}`;
 };
 
-const isAutoFocused = id => {
+const isAutoFocused = (id?: string) => {
   return id && typeof window !== 'undefined' && get(window, 'location.hash') === `#${id}`;
 };
 
 /** A small helper to make the form work with params from both API V1 & V2 */
 type CommentParams = {
   html: string;
-  type?: string;
-  ConversationId?: number | string;
+  type?: CommentType;
+  ConversationId?: string;
   expense?: { id?: string; legacyId?: number };
   update?: { id?: string; legacyId?: number };
   hostApplication?: { id: string };
 };
 
-const prepareCommentParams = (html, conversationId, expenseId, updateId, hostApplicationId) => {
+const prepareCommentParams = (
+  html: string,
+  conversationId?: string | null,
+  expenseId?: string | number | null,
+  updateId?: string | number | null,
+  hostApplicationId?: string | null,
+) => {
   const comment: CommentParams = { html };
   if (conversationId) {
     comment.ConversationId = conversationId;
@@ -101,6 +110,28 @@ const prepareCommentParams = (html, conversationId, expenseId, updateId, hostApp
  * Form for users to post comments on either expenses, conversations or updates.
  * If user is not logged in, the form will default to a sign in/up form.
  */
+type CommentFormProps = {
+  id?: string;
+  ConversationId?: string | null;
+  ExpenseId?: string | number | null;
+  UpdateId?: string | number | null;
+  HostApplicationId?: string | null;
+  onSuccess?: (comment: NonNullable<CreateCommentMutation['createComment']>) => unknown;
+  /** Injected by `withRouter` */
+  router: NextRouter;
+  /** Injected by `withUser` */
+  loadingLoggedInUser?: boolean;
+  /** Injected by `withUser` */
+  LoggedInUser?: LoggedInUser | null;
+  isDisabled?: boolean;
+  canUsePrivateNote?: boolean;
+  defaultType?: CommentType;
+  replyingToComment?: { id?: string | null; html?: string | null } | null;
+  minHeight?: number;
+  submitButtonJustify?: React.ComponentProps<typeof Flex>['justifyContent'];
+  submitButtonVariant?: React.ComponentProps<typeof Button>['variant'];
+};
+
 const CommentForm = ({
   id,
   ConversationId,
@@ -113,25 +144,27 @@ const CommentForm = ({
   LoggedInUser,
   isDisabled,
   canUsePrivateNote,
-  defaultType = commentTypes.COMMENT,
+  defaultType = CommentType.COMMENT,
   replyingToComment,
   minHeight = 250,
   submitButtonJustify,
   submitButtonVariant,
-}) => {
-  const [createComment, { loading, error }] = useMutation(createCommentMutation);
+}: CommentFormProps) => {
+  const [createComment, { loading, error }] = useMutation<CreateCommentMutation, CreateCommentMutationVariables>(
+    createCommentMutation,
+  );
   const intl = useIntl();
   const [html, setHtml] = useState('');
   const [resetValue, setResetValue] = useState<number | string>();
-  const [asPrivateNote, setPrivateNote] = useState(defaultType === commentTypes.PRIVATE_NOTE);
+  const [asPrivateNote, setPrivateNote] = useState(defaultType === CommentType.PRIVATE_NOTE);
   const [validationError, setValidationError] = useState<OCError | null>();
   const [uploading, setUploading] = useState(false);
   const { formatMessage } = intl;
   const isRichTextDisabled = isDisabled || !LoggedInUser || loading;
 
-  const postComment = async event => {
+  const postComment = async (event: React.FormEvent) => {
     event.preventDefault();
-    const type = asPrivateNote ? commentTypes.PRIVATE_NOTE : commentTypes.COMMENT;
+    const type = asPrivateNote ? CommentType.PRIVATE_NOTE : CommentType.COMMENT;
 
     if (!html) {
       setValidationError(createError(ERROR.FORM_FIELD_REQUIRED));
@@ -140,16 +173,24 @@ const CommentForm = ({
       if (type) {
         comment.type = type;
       }
-      const response = await createComment({ variables: { comment } });
-      setResetValue(response.data.createComment.id);
+      let response: Awaited<ReturnType<typeof createComment>>;
+      try {
+        response = await createComment({ variables: { comment } });
+      } catch {
+        return; // The error is displayed below the form through the mutation's `error`
+      }
+
+      // The API returns the created comment on success
+      const createdComment = response.data!.createComment!;
+      setResetValue(createdComment.id ?? undefined);
       if (onSuccess) {
-        return onSuccess(response.data.createComment);
+        return onSuccess(createdComment);
       }
     }
   };
 
   const getDefaultValueWhenReplying = () => {
-    let value = `<blockquote><div>${replyingToComment.html}</div></blockquote>`;
+    let value = `<blockquote><div>${replyingToComment!.html}</div></blockquote>`;
     if (html) {
       value = `${value} ${html}`;
     }
@@ -180,7 +221,7 @@ const CommentForm = ({
           //  When Key is updated the text editor default value will be updated too
           <div key={replyingToComment?.id}>
             <RichTextEditor
-              defaultValue={replyingToComment?.id && getDefaultValueWhenReplying()}
+              defaultValue={replyingToComment?.id ? getDefaultValueWhenReplying() : undefined}
               kind="COMMENT"
               withBorders
               inputName="html"

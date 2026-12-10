@@ -1,10 +1,13 @@
 import React from 'react';
 import { gql, useQuery } from '@apollo/client';
 import { findKey, omit, pick } from 'lodash-es';
+import type { GetServerSidePropsContext } from 'next';
 import type { NextRouter } from 'next/router';
 import { useRouter } from 'next/router';
+import type { ParsedUrlQuery } from 'querystring';
 import { FormattedMessage } from 'react-intl';
 
+import type { SignupPageQuery, SignupPageQueryVariables } from '@/lib/graphql/types/v2/graphql';
 import { getDashboardRoute, isRelativeHref } from '@/lib/url-helpers';
 
 import Body from '@/components/Body';
@@ -12,6 +15,7 @@ import Header from '@/components/Header';
 import Image from '@/components/Image';
 import Link from '@/components/Link';
 import { CollectiveForm } from '@/components/signup/CollectiveForm';
+import type { SignupStepProps } from '@/components/signup/common';
 import { InviteAdminForm, SignupSteps } from '@/components/signup/common';
 import { CompleteProfileSteps, EmailVerificationSteps } from '@/components/signup/IndividualForm';
 import { OrganizationForm } from '@/components/signup/OrganizationForm';
@@ -29,7 +33,7 @@ const signupPageQuery = gql`
   }
 `;
 
-const STEP_URLS = {
+const STEP_URLS: Partial<Record<SignupSteps, string>> = {
   [SignupSteps.EMAIL_INPUT]: '/signup',
   [SignupSteps.VERIFY_OTP]: '/signup/verify',
   [SignupSteps.COMPLETE_PROFILE]: '/signup/profile',
@@ -51,16 +55,16 @@ enum NEXT_ACTION_FLOWS {
 }
 
 // ts-unused-exports:disable-next-line
-export const getServerSideProps = async ({ query }) => {
+export const getServerSideProps = async ({ query }: GetServerSidePropsContext) => {
   return {
     props: { query: pick(query, ['next']) },
   };
 };
 
 // ts-unused-exports:disable-next-line
-export default function SignupPage(props) {
+export default function SignupPage(props: { query?: ParsedUrlQuery }) {
   const router = useRouter();
-  const [nextActionFlow, setNextActionFlow] = React.useState<NEXT_ACTION_FLOWS>(
+  const [nextActionFlow, setNextActionFlow] = React.useState<NEXT_ACTION_FLOWS | null>(
     findKey(NEXT_ACTION_FLOWS, f => f === router.query?.step) || router.query?.organization === 'true'
       ? NEXT_ACTION_FLOWS.ORGANIZATION
       : router.query?.collective === 'true'
@@ -76,8 +80,10 @@ export default function SignupPage(props) {
           : DEFAULT_STEPS,
     [nextActionFlow],
   );
-  const { data, loading } = useQuery(signupPageQuery, { fetchPolicy: 'network-only' });
-  const [createdAccount, setCreatedAccount] = React.useState(null);
+  const { data, loading } = useQuery<SignupPageQuery, SignupPageQueryVariables>(signupPageQuery, {
+    fetchPolicy: 'network-only',
+  });
+  const [createdAccount, setCreatedAccount] = React.useState<SignupStepProps['createdAccount'] | null>(null);
   const [step, setStep] = React.useState<SignupSteps>(
     STEP_URLS[router.query?.step as SignupSteps] ? (router.query?.step as SignupSteps) : steps[0],
   );
@@ -90,7 +96,7 @@ export default function SignupPage(props) {
   const previousAsPath = React.useRef(router.asPath);
 
   const nextStep = React.useCallback(
-    (requestedStep?: SignupSteps, query?: Record<string, string | string[]>) => {
+    (requestedStep?: SignupSteps, query?: ParsedUrlQuery) => {
       isNavigatingToStep.current = true;
       setStep(prev => {
         const nextStep = steps[steps.indexOf(prev) + 1];
@@ -206,7 +212,7 @@ export default function SignupPage(props) {
           ) : (
             <React.Fragment>
               {[SignupSteps.EMAIL_INPUT, SignupSteps.VERIFY_OTP].includes(step) && (
-                <EmailVerificationSteps step={step} nextStep={nextStep} nextActionFlow={nextActionFlow} />
+                <EmailVerificationSteps step={step} nextStep={nextStep} nextActionFlow={nextActionFlow ?? undefined} />
               )}
               {step === SignupSteps.COMPLETE_PROFILE && <CompleteProfileSteps step={step} nextStep={nextStep} />}
               {step === SignupSteps.CREATE_ORG && (

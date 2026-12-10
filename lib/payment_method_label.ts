@@ -22,12 +22,14 @@ import { PAYMENT_METHOD_SERVICE, PAYMENT_METHOD_TYPE } from './constants/payment
  * string if payment method has no expiry date.
  * @param {PaymentMethod} pm
  */
-export function paymentMethodExpiration(pm): string {
+export function paymentMethodExpiration(pm: { expiryDate?: string | Date | null; data?: unknown }): string {
   /* The expiryDate field will show up for prepaid cards */
+  const expMonth: unknown = get(pm, 'data.expMonth');
   return pm.expiryDate
     ? dayjs(pm.expiryDate).format('MM/YYYY')
     : get(pm, 'data.expMonth') || get(pm, 'data.expYear')
-      ? `${padStart(get(pm, 'data.expMonth'), 2, '0')}/${get(pm, 'data.expYear')}`
+      ? // The month is a number, `padStart` converts it
+        `${padStart(expMonth as string, 2, '0')}/${get(pm, 'data.expYear')}`
       : '';
 }
 
@@ -36,7 +38,7 @@ export function paymentMethodExpiration(pm): string {
  * or using abreviations like "AMEX" for American Express.
  * @param {string} brand
  */
-function formatCreditCardBrand(brand: string): string {
+function formatCreditCardBrand(brand: string): string | null {
   brand = brand.toUpperCase();
 
   if (brand === 'UNKNOWN') {
@@ -59,7 +61,7 @@ export const getPaymentMethodName = ({
   type,
 }: {
   name?: string;
-  data?;
+  data?: unknown;
   service?: string;
   type?: string;
 }): string => {
@@ -68,7 +70,8 @@ export const getPaymentMethodName = ({
   } else if (type === PAYMENT_METHOD_TYPE.PREPAID) {
     return `Prepaid: ${name}`;
   } else if (type === PAYMENT_METHOD_TYPE.CREDITCARD) {
-    const brand = data && data.brand && formatCreditCardBrand(data.brand);
+    const cardData = data as { brand?: string } | null | undefined; // Credit card data has the brand
+    const brand = cardData && cardData.brand && formatCreditCardBrand(cardData.brand);
     return `${brand || 'Credit card'} **** ${name || ''}`;
   } else if (service === PAYMENT_METHOD_SERVICE.PAYPAL) {
     return 'PayPal';

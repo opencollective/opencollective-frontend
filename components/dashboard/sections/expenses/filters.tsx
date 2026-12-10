@@ -82,7 +82,7 @@ export const toVariables: FiltersToVariables<
   amount: amountFilter.toVariables,
   payout: value => ({ payoutMethodType: value }),
   tag: expenseTagFilter.toVariables,
-  virtualCard: virtualCardIds => ({ virtualCards: virtualCardIds.map(id => ({ id })) }),
+  virtualCard: virtualCardIds => ({ virtualCards: virtualCardIds!.map(id => ({ id })) }),
   payoutMethodId: id => ({ payoutMethod: { id } }),
   type: expenseTypeFilter.toVariables,
   status: expenseStatusFilter.toVariables,
@@ -106,24 +106,24 @@ export const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
     Component: ({ valueRenderer, intl, ...props }) => (
       <ComboSelectFilter
         options={Object.values(PayoutMethodType).map(value => ({
-          label: valueRenderer({ value, intl }),
+          label: valueRenderer!({ value, intl }),
           value,
         }))}
         {...props}
       />
     ),
-    valueRenderer: ({ value, intl }) => i18nPayoutMethodType(intl, value),
+    valueRenderer: ({ value, intl }) => i18nPayoutMethodType(intl!, value!),
   },
   tag: expenseTagFilter.filter,
   chargeHasReceipts: {
     labelMsg: defineMessage({ id: 'expenses.chargeHasReceiptsFilter', defaultMessage: 'Virtual Card Charge Receipts' }),
     Component: ({ valueRenderer, intl, ...props }) => (
       <ComboSelectFilter
-        options={[true, false].map(value => ({ value, label: valueRenderer({ value, intl }) }))}
+        options={[true, false].map(value => ({ value, label: valueRenderer!({ value, intl }) }))}
         {...props}
       />
     ),
-    valueRenderer: ({ value, intl }) => i18nChargeHasReceipts(intl, value),
+    valueRenderer: ({ value, intl }) => i18nChargeHasReceipts(intl!, value),
   },
   lastCommentBy: {
     labelMsg: defineMessage({ id: 'expenses.lastCommentByFilter', defaultMessage: 'Last Comment By' }),
@@ -133,13 +133,13 @@ export const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
         () =>
           Object.values(LastCommentBy).map(value => ({
             value,
-            label: valueRenderer({ value, intl }),
+            label: valueRenderer!({ value, intl }),
           })),
         [valueRenderer, intl],
       );
       return <ComboSelectFilter options={options} isMulti {...props} />;
     },
-    valueRenderer: ({ value, intl }) => intl.formatMessage(LastCommentByFilterLabels[value]),
+    valueRenderer: ({ value, intl }) => intl!.formatMessage(LastCommentByFilterLabels[value!]),
   },
   fromAccounts: expensePayeeFilter.filter,
   approvedByAccount: {
@@ -156,10 +156,10 @@ export const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
   },
   virtualCard: {
     labelMsg: defineMessage({ id: 'PayoutMethod.Type.VirtualCard', defaultMessage: 'Virtual Card' }),
-    valueRenderer: ({ value }) => <VirtualCardRenderer id={value} />,
+    valueRenderer: ({ value }) => <VirtualCardRenderer id={value!} />,
   },
   payoutMethodId: {
     labelMsg: defineMessage({ defaultMessage: 'Payout Method', id: 'PayoutMethod' }),
-    valueRenderer: ({ value }) => value.split('-')[0],
+    valueRenderer: ({ value }) => value!.split('-')[0],
   },
 };

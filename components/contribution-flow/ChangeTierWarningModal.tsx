@@ -4,7 +4,13 @@ import { FormattedMessage } from 'react-intl';
 import ConfirmationModal from '../ConfirmationModal';
 import { P } from '../Text';
 
-const ChangeTierWarningModal = ({ onClose, tierName, onConfirm }) => {
+type ChangeTierWarningModalProps = {
+  onClose: () => void;
+  tierName?: string | null;
+  onConfirm: () => void;
+};
+
+const ChangeTierWarningModal = ({ onClose, tierName, onConfirm }: ChangeTierWarningModalProps) => {
   return (
     <ConfirmationModal
       width="100%"

@@ -3,7 +3,7 @@ import { useRouter } from 'next/router';
 
 import Loading from './Loading';
 
-const Redirect = ({ to }) => {
+const Redirect = ({ to }: { to: string }) => {
   const router = useRouter();
 
   useEffect(() => {

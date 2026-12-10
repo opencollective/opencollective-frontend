@@ -247,7 +247,7 @@ export default function RepositoryInformation({ customData }: RepositoryInformat
       label: intl.formatMessage(i18nLabels.repositoryLicense),
       value: (
         <div className="flex flex-wrap items-center gap-2">
-          <span>{hasLicense ? `${license} (${formatSpdxLicense(license)})` : intl.formatMessage(msg.notFound)}</span>
+          <span>{hasLicense ? `${license} (${formatSpdxLicense(license!)})` : intl.formatMessage(msg.notFound)}</span>
           {customData?.licenseSpdxId && license && customData.licenseSpdxId.toLowerCase() !== license.toLowerCase() && (
             <span className="text-muted-foreground">
               {intl.formatMessage(msg.licenseManually, { license: customData.licenseSpdxId })}

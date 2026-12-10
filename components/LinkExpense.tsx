@@ -31,13 +31,16 @@ const LinkExpense = ({ collective, expense, onClick, className, ...props }: Link
   const expenseId = expense.legacyId || expense.id;
   const href = `${parentCollectiveSlugRoute}/${collective.slug}/expenses/${expenseId}`;
 
-  if (onClick) {
-    props['onClick'] = e => {
-      e.preventDefault();
-      onClick(expenseId);
-    };
-  }
-  return <Link href={href} className={className} {...props} />;
+  const clickProps = onClick
+    ? {
+        onClick: (e: React.MouseEvent<HTMLAnchorElement>) => {
+          e.preventDefault();
+          // An expense has a `legacyId` or an `id`
+          onClick(expenseId!);
+        },
+      }
+    : {};
+  return <Link href={href} className={className} {...props} {...clickProps} />;
 };
 
 export default LinkExpense;

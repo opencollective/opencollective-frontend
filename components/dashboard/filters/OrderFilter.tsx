@@ -9,7 +9,7 @@ import type { FilterComponentProps, FilterConfig } from '../../../lib/filters/fi
 import { Button } from '../../ui/Button';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '../../ui/Select';
 
-export const parseChronologicalOrderInput = str => {
+export const parseChronologicalOrderInput = (str: string) => {
   const [field, direction] = str.split(',');
   return { field, direction };
 };
@@ -35,7 +35,8 @@ export function buildOrderByFilter<T extends [OrderFilterKey, ...OrderFilterKey[
       static: true,
       StandaloneComponent: buildOrderByFilterComponent(schema, i18nLabels),
       // The generic indexed access is deferred, which the react-intl 12 overloads cannot resolve: widen to a plain descriptor
-      valueRenderer: ({ value, intl }) => intl.formatMessage(i18nLabels[value] as MessageDescriptor),
+      // Value renderers always receive `intl`
+      valueRenderer: ({ value, intl }) => intl!.formatMessage(i18nLabels[value] as MessageDescriptor),
     },
   };
 }
@@ -48,7 +49,8 @@ function buildOrderByFilterComponent<T extends [string, ...string[]]>(
     const intl = useIntl();
     const options = schema.removeDefault().options.map(value => ({
       value,
-      label: intl.formatMessage(i18nLabels[value]),
+      // `options` are the enum's values, which are the keys of `i18nLabels`
+      label: intl.formatMessage(i18nLabels[value as z.infer<z.ZodEnum<T>>] as MessageDescriptor),
     }));
     const option = options.find(o => o.value === value) || options[0];
     const Icon = value.endsWith(',DESC') ? ArrowDownNarrowWide : ArrowDownWideNarrow;

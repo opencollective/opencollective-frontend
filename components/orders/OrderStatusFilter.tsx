@@ -7,16 +7,23 @@ import { sortSelectOptions } from '../../lib/utils';
 
 import { StyledSelectFilter } from '../StyledSelectFilter';
 
-const OrderStatusFilter = ({ onChange, value, ...props }) => {
+type OrderStatusFilterProps = {
+  onChange: (value: string) => void;
+  value?: string;
+  inputId?: string;
+};
+
+const OrderStatusFilter = ({ onChange, value, ...props }: OrderStatusFilterProps) => {
   const intl = useIntl();
-  const getOption = value => ({ label: i18nOrderStatus(intl, value), value });
+  const getOption = (value: string) => ({ label: i18nOrderStatus(intl, value), value });
   const options = [getOption('ALL'), ...Object.values(ORDER_STATUS).map(getOption)];
 
   return (
     <StyledSelectFilter
       inputId="order-status-filter"
       isSearchable={false}
-      onChange={({ value }) => onChange(value)}
+      // A selected option cannot be cleared
+      onChange={option => onChange(option!.value)}
       value={getOption(value || 'ALL')}
       options={options.sort(sortSelectOptions)}
       {...props}

@@ -28,13 +28,13 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '../
 import { ROOT_PROFILE_KEY } from './constants';
 import { DashboardContext } from './DashboardContext';
 
-const CREATE_NEW_LINKS = {
+const CREATE_NEW_LINKS: Record<string, string> = {
   ORGANIZATION: '/signup/organization',
   FUND: '/fund/create',
   COLLECTIVE: '/signup/collective',
 };
 
-const EMPTY_GROUP_STATE = {
+const EMPTY_GROUP_STATE: Record<string, { emptyMessage: ReactElement; linkLabel: ReactElement }> = {
   [CollectiveType.COLLECTIVE]: {
     emptyMessage: (
       <FormattedMessage defaultMessage="Create a collective to collect and spend money transparently" id="MZB6HL" />
@@ -52,32 +52,37 @@ const EMPTY_GROUP_STATE = {
   },
 };
 
-const getGroupedAdministratedAccounts = memoizeOne((loggedInUser): Record<string, any[]> => {
-  const isAdministratedAccount = m =>
-    ['ADMIN', 'ACCOUNTANT', 'COMMUNITY_MANAGER'].includes(m.role) && !m.collective.isIncognito;
-  let administratedAccounts = loggedInUser?.memberOf.filter(isAdministratedAccount).map(m => m.collective) || [];
+const getGroupedAdministratedAccounts = memoizeOne(
+  (loggedInUser: LoggedInUser | null | undefined): Record<string, GraphQLV1Collective[]> => {
+    const isAdministratedAccount = (m: LoggedInUser['memberOf'][number]) =>
+      ['ADMIN', 'ACCOUNTANT', 'COMMUNITY_MANAGER'].includes(m.role) &&
+      // The LoggedInUser query fetches `isIncognito`, the API v1 type doesn't list it
+      !(m.collective as { isIncognito?: boolean }).isIncognito;
+    let administratedAccounts = loggedInUser?.memberOf.filter(isAdministratedAccount).map(m => m.collective) || [];
 
-  // Filter out accounts if the user is also an admin of the parent of that account (since we already show the parent)
-  const childAccountIds = flatten<{ id: number }>(administratedAccounts.map(a => a.children)).map(a => a.id);
-  administratedAccounts = administratedAccounts
-    .filter(a => !childAccountIds.includes(a.id))
-    .filter(a => a.type !== 'VENDOR');
-  administratedAccounts = uniqBy([...administratedAccounts], a => a.id).filter(Boolean);
+    // Filter out accounts if the user is also an admin of the parent of that account (since we already show the parent)
+    // The LoggedInUser query fetches `children` for every membership
+    const childAccountIds = flatten<{ id: number }>(administratedAccounts.map(a => a.children!)).map(a => a.id);
+    administratedAccounts = administratedAccounts
+      .filter(a => !childAccountIds.includes(a.id))
+      .filter(a => a.type !== 'VENDOR');
+    administratedAccounts = uniqBy([...administratedAccounts], a => a.id).filter(Boolean);
 
-  // Filter out Archived accounts and group it separately
-  const archivedAccounts = administratedAccounts.filter(a => a.isArchived);
-  const activeAccounts = administratedAccounts.filter(a => !a.isArchived);
+    // Filter out Archived accounts and group it separately
+    const archivedAccounts = administratedAccounts.filter(a => a.isArchived);
+    const activeAccounts = administratedAccounts.filter(a => !a.isArchived);
 
-  const groupedAccounts = {
-    [CollectiveType.COLLECTIVE]: [],
-    [CollectiveType.ORGANIZATION]: [],
-    ...groupBy(activeAccounts, a => a.type),
-  };
-  if (archivedAccounts?.length > 0) {
-    groupedAccounts['ARCHIVED'] = archivedAccounts;
-  }
-  return groupedAccounts;
-});
+    const groupedAccounts: Record<string, GraphQLV1Collective[]> = {
+      [CollectiveType.COLLECTIVE]: [],
+      [CollectiveType.ORGANIZATION]: [],
+      ...groupBy(activeAccounts, a => a.type),
+    };
+    if (archivedAccounts?.length > 0) {
+      groupedAccounts['ARCHIVED'] = archivedAccounts;
+    }
+    return groupedAccounts;
+  },
+);
 
 /**
  * Returns true when `account` already appears in the grouped accounts, either at the top level or
@@ -118,11 +123,12 @@ export const includeActiveAccountInGroups = (
 
   return {
     ...groupedAccounts,
-    [activeAccount.type]: [...(groupedAccounts[activeAccount.type] || []), activeAccount],
+    // A missing type keeps being listed under "undefined"
+    [activeAccount.type as string]: [...(groupedAccounts[activeAccount.type as string] || []), activeAccount],
   };
 };
 
-const generateOptionDescription = (collective: GraphQLV1Collective, LoggedInUser: LoggedInUser) => {
+const generateOptionDescription = (collective: GraphQLV1Collective, LoggedInUser: LoggedInUser | null) => {
   if (LoggedInUser && !LoggedInUser.isAdminOfCollective(collective)) {
     if (LoggedInUser.isAccountantOnly(collective)) {
       return <FormattedMessage id="Member.Role.ACCOUNTANT" defaultMessage="Accountant" />;
@@ -179,8 +185,8 @@ const MenuEntry = ({
   activeSlug,
   handleClose,
 }: {
-  account: any;
-  activeSlug: string;
+  account: GraphQLV1Collective;
+  activeSlug: string | null;
   handleClose: () => void;
 }) => {
   const hasActiveChild = !!account.children?.some(child => child.slug === activeSlug);
@@ -214,7 +220,7 @@ const MenuEntry = ({
         >
           <Option collective={account} className="flex-1" />
         </Link>
-        {account.children?.length > 0 && (
+        {account.children && account.children.length > 0 && (
           <CollapsibleTrigger asChild>
             <Button
               data-expand-button
@@ -228,7 +234,7 @@ const MenuEntry = ({
           </CollapsibleTrigger>
         )}
       </DropdownMenuItem>
-      {account.children?.length > 0 && (
+      {account.children && account.children.length > 0 && (
         <CollapsibleContent className="m-0 p-0">
           {account.children
             ?.slice() // Create a copy to that we can sort the otherwise immutable array
@@ -263,7 +269,11 @@ const AccountSwitcher = () => {
   // user can see it and switch back to it.
   groupedAccounts = includeActiveAccountInGroups(groupedAccounts, dashboardAccount, loggedInUserCollective);
   const rootAccounts = flatten(Object.values(groupedAccounts));
-  const allAdministratedAccounts = [...rootAccounts, ...flatten(rootAccounts.map(a => a.children))];
+  // Accounts without children leave `undefined` entries, only searched when the dashboard account is not loaded
+  const allAdministratedAccounts = [
+    ...rootAccounts,
+    ...flatten(rootAccounts.map(a => a.children as GraphQLV1Collective[])),
+  ];
   const activeAccount =
     dashboardAccount || allAdministratedAccounts.find(a => a.slug === activeSlug) || loggedInUserCollective;
   const handleClose = () => setOpen(false);

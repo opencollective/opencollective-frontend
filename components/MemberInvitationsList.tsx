@@ -1,6 +1,8 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
+import type { MemberInvitationsPageQuery } from '../lib/graphql/types/v2/graphql';
+
 import { Box, Flex } from './Grid';
 import MessageBox from './MessageBox';
 import ReplyToMemberInvitationCard from './ReplyToMemberInvitationCard';
@@ -9,7 +11,12 @@ import ReplyToMemberInvitationCard from './ReplyToMemberInvitationCard';
  * Displays a `ReplyToMemberInvitationCard` list, scrolling to the given selected
  * element on mount.
  */
-const MemberInvitationsList = ({ invitations, selectedInvitationId }) => {
+type MemberInvitationsListProps = {
+  invitations: Array<NonNullable<NonNullable<MemberInvitationsPageQuery['memberInvitations']>[number]>>;
+  selectedInvitationId?: number | string | null;
+};
+
+const MemberInvitationsList = ({ invitations, selectedInvitationId }: MemberInvitationsListProps) => {
   React.useEffect(() => {
     if (selectedInvitationId) {
       const elem = document.getElementById(`invitation-${selectedInvitationId}`);

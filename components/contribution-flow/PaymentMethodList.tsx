@@ -1,7 +1,7 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
 import { Elements } from '@stripe/react-stripe-js';
-import type { StripeElementsOptions } from '@stripe/stripe-js';
+import type { Stripe, StripeElementsOptions } from '@stripe/stripe-js';
 import { themeGet } from '@styled-system/theme-get';
 import { get, isEmpty, pick, set } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -9,10 +9,14 @@ import { css, styled } from 'styled-components';
 
 import { getGQLV2FrequencyFromInterval } from '../../lib/constants/intervals';
 import { gql } from '../../lib/graphql/helpers';
-import type { Account, CaptchaInput, Host, Individual } from '../../lib/graphql/types/v2/graphql';
+import type {
+  ContributionFlowPaymentMethodsQuery,
+  ContributionFlowPaymentMethodsQueryVariables,
+  ContributionFrequency,
+} from '../../lib/graphql/types/v2/graphql';
 import { PaymentMethodLegacyType } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
-import { getStripe } from '../../lib/stripe';
+import { getStripe, isStripeLoadError } from '../../lib/stripe';
 import usePaymentIntent from '../../lib/stripe/usePaymentIntent';
 
 import Captcha from '../Captcha';
@@ -25,6 +29,16 @@ import StyledRadioList from '../StyledRadioList';
 import { P } from '../Text';
 
 import { PayWithStripeForm } from './PayWithStripe';
+import type {
+  ContributionFlowCollective,
+  ContributionFlowHost,
+  ContributionFlowOnChange,
+  ContributionFlowSavedPaymentMethod,
+  ContributionFlowStepDetails,
+  ContributionFlowStepPayment,
+  ContributionFlowStepProfile,
+  ContributionFlowStepSummary,
+} from './types';
 import {
   generatePaymentMethodOptions,
   getGuestInfoFromStepProfile,
@@ -85,7 +99,7 @@ const paymentMethodsQuery = gql`
   }
 `;
 
-const PaymentMethodBox = styled.div<{ index: number; disabled: boolean }>`
+const PaymentMethodBox = styled.div<{ index: number; disabled?: boolean }>`
   display: flex;
   flex-direction: column;
   background: #ffffff;
@@ -99,20 +113,17 @@ const PaymentMethodBox = styled.div<{ index: number; disabled: boolean }>`
 `;
 
 type PaymentMethodListProps = {
-  host: Host;
-  toAccount: Account;
-  stepProfile: Pick<Individual, 'name' | 'legalName' | 'email' | 'location' | 'slug' | 'id' | 'type'> & {
-    isGuest?: boolean;
-    captcha?: CaptchaInput;
-  };
-  disabledPaymentMethodTypes: string[];
-  stepSummary: object;
-  stepDetails: { amount: number; currency: string; interval?: string };
-  stepPayment: { key: string; isKeyOnly?: boolean; chargeAttempt: number };
-  isSubmitting: boolean;
+  host: ContributionFlowHost;
+  toAccount: ContributionFlowCollective;
+  stepProfile: ContributionFlowStepProfile;
+  disabledPaymentMethodTypes?: string[];
+  stepSummary: ContributionFlowStepSummary | null;
+  stepDetails: ContributionFlowStepDetails;
+  stepPayment: ContributionFlowStepPayment | null;
+  isSubmitting?: boolean;
   hideCreditCardPostalCode: boolean;
-  onNewCardFormReady: () => void;
-  onChange: (any) => void;
+  onNewCardFormReady: React.ComponentProps<typeof NewCreditCardForm>['onReady'];
+  onChange: ContributionFlowOnChange;
 };
 
 export default function PaymentMethodList(props: PaymentMethodListProps) {
@@ -123,7 +134,7 @@ export default function PaymentMethodList(props: PaymentMethodListProps) {
     loading: loadingPaymentMethods,
     data: paymentMethodsData,
     error: paymentMethodsError,
-  } = useQuery(paymentMethodsQuery, {
+  } = useQuery<ContributionFlowPaymentMethodsQuery, ContributionFlowPaymentMethodsQueryVariables>(paymentMethodsQuery, {
     variables: { slug: props.stepProfile.slug },
 
     skip: !props.stepProfile.slug,
@@ -140,22 +151,53 @@ export default function PaymentMethodList(props: PaymentMethodListProps) {
       : typeof props.stepProfile.id === 'string'
         ? { id: props.stepProfile.id }
         : { legacyId: props.stepProfile.id },
-    guestInfo: props.stepProfile.isGuest ? getGuestInfoFromStepProfile(props.stepProfile) : undefined,
+    // The guest profile has an email once the profile step is completed
+    guestInfo: props.stepProfile.isGuest
+      ? (getGuestInfoFromStepProfile(props.stepProfile) as Parameters<typeof usePaymentIntent>[0]['guestInfo'])
+      : undefined,
     toAccount: pick(props.toAccount, 'id'),
-    frequency: getGQLV2FrequencyFromInterval(props.stepDetails.interval as any) as any,
+    // `TierFrequency` has the same values, plus `FLEXIBLE` which is not expected from the interval
+    frequency: getGQLV2FrequencyFromInterval(
+      props.stepDetails.interval as Parameters<typeof getGQLV2FrequencyFromInterval>[0],
+    ) as string as ContributionFrequency,
   });
+
+  // Stripe.js for the legacy card form, loaded once when the option is selected
+  const [newCardStripeError, setNewCardStripeError] = React.useState<Error | null>(null);
+  const newCardStripePromise = React.useRef<Promise<Stripe | null> | null>(null);
+  const getNewCardStripe = () => {
+    if (!newCardStripePromise.current) {
+      newCardStripePromise.current = getStripe().catch(e => {
+        setNewCardStripeError(e);
+        return null;
+      });
+    }
+    return newCardStripePromise.current;
+  };
+
+  const stripeLoadError = [paymentIntentCreateError, newCardStripeError].find(isStripeLoadError);
+
+  const stripeLoadErrorMessage = stripeLoadError && (
+    <MessageBox type="warning" withIcon mb={3} data-cy="stripe-load-error">
+      <FormattedMessage
+        id="ContributionFlow.StripeLoadError"
+        defaultMessage="We could not load the payment form of our payment processor (Stripe). It may be blocked by a browser extension (like an ad blocker), a firewall or your network. Please disable it or try another network, then reload the page."
+      />
+    </MessageBox>
+  );
 
   const paymentMethodOptions = React.useMemo(() => {
     return generatePaymentMethodOptions(
       intl,
-      paymentMethodsData?.account?.paymentMethods ?? [],
+      // The list has no null entries
+      (paymentMethodsData?.account?.paymentMethods ?? []) as ContributionFlowSavedPaymentMethod[],
       props.stepProfile,
       props.stepDetails,
       props.stepSummary,
       props.toAccount,
       props.disabledPaymentMethodTypes,
       paymentIntent,
-    ) as any[];
+    );
   }, [
     paymentMethodsData?.account?.paymentMethods,
     props.stepProfile,
@@ -171,7 +213,7 @@ export default function PaymentMethodList(props: PaymentMethodListProps) {
   const error = paymentMethodsError;
 
   const setNewPaymentMethod = React.useCallback(
-    (key, paymentMethod) => {
+    (key: string, paymentMethod: ContributionFlowStepPayment['paymentMethod']) => {
       return props.onChange({
         stepPayment: {
           key,
@@ -211,7 +253,7 @@ export default function PaymentMethodList(props: PaymentMethodListProps) {
   }, [paymentMethodOptions, props.stepPayment, loading, paymentIntent]);
 
   const onCaptchaResult = React.useCallback(
-    result => {
+    (result: ContributionFlowStepProfile['captcha'] | null) => {
       if (result) {
         props.onChange({ stepProfile: set({ ...props.stepProfile }, 'captcha', result) });
       }
@@ -244,6 +286,10 @@ export default function PaymentMethodList(props: PaymentMethodListProps) {
   }
 
   if (isEmpty(paymentMethodOptions)) {
+    if (stripeLoadErrorMessage) {
+      return stripeLoadErrorMessage;
+    }
+
     return (
       <MessageBox type="warning" withIcon>
         <FormattedMessage id="NewContribute.noPaymentMethodsAvailable" defaultMessage="No payment methods available." />
@@ -289,14 +335,19 @@ export default function PaymentMethodList(props: PaymentMethodListProps) {
           </Flex>
           {value.key === NEW_CREDIT_CARD_KEY && checked && (
             <Box my={3}>
-              <Elements stripe={getStripe()}>
+              <Elements stripe={getNewCardStripe()}>
                 <NewCreditCardForm
                   name={NEW_CREDIT_CARD_KEY}
                   profileType={props.stepProfile?.type}
                   hidePostalCode={props.hideCreditCardPostalCode}
                   onReady={props.onNewCardFormReady}
                   useLegacyCallback={false}
-                  onChange={paymentMethod => setNewPaymentMethod(NEW_CREDIT_CARD_KEY, paymentMethod)}
+                  onChange={paymentMethod =>
+                    setNewPaymentMethod(
+                      NEW_CREDIT_CARD_KEY,
+                      paymentMethod as ContributionFlowStepPayment['paymentMethod'],
+                    )
+                  }
                   error={get(props.stepPayment, 'paymentMethod?.stripeData?.error?.message')}
                   defaultIsSaved={!props.stepProfile?.isGuest}
                   hasSaveCheckBox={!props.stepProfile?.isGuest}
@@ -313,11 +364,13 @@ export default function PaymentMethodList(props: PaymentMethodListProps) {
             <Box my={3}>
               <PayWithStripeForm
                 bilingDetails={{
-                  name: props.stepProfile?.name,
-                  email: LoggedInUser?.email ?? props?.stepProfile?.email,
+                  // Only used to prefill the form, which accepts missing values
+                  name: props.stepProfile?.name as string | undefined,
+                  email: (LoggedInUser?.email ?? props?.stepProfile?.email) as string | undefined,
                 }}
-                stripePaymentIntentId={paymentIntent.id}
-                paymentIntentClientSecret={paymentIntent.client_secret}
+                // The Stripe payment element option only exists with a payment intent
+                stripePaymentIntentId={paymentIntent!.id}
+                paymentIntentClientSecret={paymentIntent!.client_secret}
                 onChange={props.onChange}
                 defaultIsSaved={!props.stepProfile?.isGuest}
                 hasSaveCheckBox={!props.stepProfile?.isGuest}
@@ -331,7 +384,7 @@ export default function PaymentMethodList(props: PaymentMethodListProps) {
 
   if (paymentIntent && stripe) {
     const options: StripeElementsOptions = {
-      clientSecret: paymentIntent.client_secret,
+      clientSecret: paymentIntent.client_secret!, // Always returned for an intent being confirmed
       appearance: {
         theme: 'stripe',
         variables: {
@@ -352,5 +405,10 @@ export default function PaymentMethodList(props: PaymentMethodListProps) {
     );
   }
 
-  return list;
+  return (
+    <React.Fragment>
+      {stripeLoadErrorMessage}
+      {list}
+    </React.Fragment>
+  );
 }

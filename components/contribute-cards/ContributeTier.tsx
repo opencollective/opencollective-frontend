@@ -10,6 +10,7 @@ import INTERVALS from '../../lib/constants/intervals';
 import { TierTypes } from '../../lib/constants/tiers-types';
 import { formatCurrency, getPrecisionFromAmount, graphqlAmountValueInCents } from '../../lib/currency-utils';
 import { isPastEvent } from '../../lib/events';
+import type { Currency } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { isTierExpired } from '../../lib/tier-utils';
 import { getCollectivePageRoute } from '../../lib/url-helpers';
@@ -24,6 +25,7 @@ import StyledProgressBar from '../StyledProgressBar';
 import { P, Span } from '../Text';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/Tooltip';
 
+import type { CardContributors, ContributeCardOverrides } from './Contribute';
 import Contribute from './Contribute';
 
 const messages = defineMessages<{
@@ -41,10 +43,49 @@ const messages = defineMessages<{
   },
 });
 
-const getContributionTypeFromTier = (tier, isPassed) => {
+/** Amounts are numbers (in cents) with GraphQL v1 and objects with v2 */
+type TierAmount = Parameters<typeof graphqlAmountValueInCents>[0];
+
+type CardTier = {
+  id: number | string;
+  legacyId?: number;
+  slug: string;
+  name: string;
+  type: string;
+  description?: string;
+  button?: string;
+  currency?: string;
+  interval?: Interval;
+  amount?: TierAmount;
+  amountType?: string;
+  minimumAmount?: TierAmount;
+  goal?: TierAmount;
+  endsAt?: string;
+  maxQuantity?: number;
+  availableQuantity?: number;
+  useStandalonePage?: boolean;
+  contributors?: CardContributors;
+  stats?: {
+    availableQuantity?: number;
+    totalDonated?: number;
+    totalRecurringDonations?: number;
+    contributors?: { all?: number };
+  };
+};
+
+type Interval = (typeof INTERVALS)[keyof typeof INTERVALS];
+
+type CardCollective = NonNullable<Parameters<typeof getCollectivePageRoute>[0]> & {
+  currency?: string;
+  isActive?: boolean | null;
+  endsAt?: string;
+  host?: unknown;
+};
+
+const getContributionTypeFromTier = (tier: CardTier, isPassed: boolean) => {
   if (isPassed) {
     return ContributionTypes.TIER_PASSED;
-  } else if (graphqlAmountValueInCents(tier.goal) > 0) {
+  } else if ((graphqlAmountValueInCents(tier.goal ?? null) ?? 0) > 0) {
     return ContributionTypes.FINANCIAL_GOAL;
   } else if (tier.type === TierTypes.PRODUCT) {
     return ContributionTypes.PRODUCT;
@@ -63,7 +104,15 @@ const getContributionTypeFromTier = (tier, isPassed) => {
   }
 };
 
-const TierTitle = ({ collective, tier, showAdminUnsupportedWarning = false }) => {
+const TierTitle = ({
+  collective,
+  tier,
+  showAdminUnsupportedWarning = false,
+}: {
+  collective: CardCollective;
+  tier: CardTier;
+  showAdminUnsupportedWarning?: boolean;
+}) => {
   const name = capitalize(tier.name);
   return (
     <React.Fragment>
@@ -106,14 +155,29 @@ const TierTitle = ({ collective, tier, showAdminUnsupportedWarning = false }) =>
   );
 };
 
-const canContribute = (collective, LoggedInUser) => {
+const canContribute = (
+  collective: CardCollective,
+  LoggedInUser: ReturnType<typeof useLoggedInUser>['LoggedInUser'],
+) => {
+  // Callers pass accounts from various queries, only the fields used for permissions matter here
+  type PermissionsAccount = Parameters<NonNullable<typeof LoggedInUser>['isAdminOfCollectiveOrHost']>[0];
+
   if (!collective.isActive) {
     return false;
   } else if (collective.type === 'EVENT') {
-    return !isPastEvent(collective) || Boolean(LoggedInUser?.isAdminOfCollectiveOrHost(collective));
+    return (
+      !isPastEvent(collective) || Boolean(LoggedInUser?.isAdminOfCollectiveOrHost(collective as PermissionsAccount))
+    );
   } else {
     return true;
   }
+};
+
+type ContributeTierProps = ContributeCardOverrides & {
+  collective: CardCollective;
+  tier: CardTier;
+  supportedTierTypes?: string[];
+  isAdmin?: boolean;
 };
 
 const ContributeTier = ({
@@ -123,11 +187,11 @@ const ContributeTier = ({
   supportedTierTypes = undefined,
   isAdmin = false,
   ...props
-}) => {
+}: ContributeTierProps) => {
   const intl = useIntl();
   const { LoggedInUser } = useLoggedInUser();
   const { stats } = tier;
-  const currency = tier.currency || collective.currency;
+  const currency = (tier.currency || collective.currency) as Currency;
   const isFlexibleAmount = tier.amountType === 'FLEXIBLE';
   const isFlexibleInterval = tier.interval === INTERVALS.flexible;
   const minAmount = isFlexibleAmount ? tier.minimumAmount : tier.amount;
@@ -138,12 +202,23 @@ const ContributeTier = ({
   const canContributeToCollective = canContribute(collective, LoggedInUser);
   const isDisabled = !canContributeToCollective || tierIsExpired || hasNoneLeft;
   const tierLegacyId = tier.legacyId || tier.id;
-  const taxes = getApplicableTaxes(collective, collective.host, tier.type);
+  // The taxes library has its own account and tier types, which the queried data satisfies at runtime
+  type TaxesParams = Parameters<typeof getApplicableTaxes>;
+  const taxes = getApplicableTaxes(
+    collective as TaxesParams[0],
+    collective.host as TaxesParams[1],
+    tier.type as TaxesParams[2],
+  );
+
+  // Only used where the tier has a goal or a minimum amount
+  const goalInCents = graphqlAmountValueInCents(tier.goal ?? null) ?? 0;
+  const minAmountInCents = graphqlAmountValueInCents(minAmount ?? null) ?? 0;
 
   let description = tier.description;
   if (!tier.description) {
     description = intl.formatMessage(messages.fallbackDescription, {
-      minAmount: minAmount || 0,
+      // An object with GraphQL v2, which the message handles like any non-zero number
+      minAmount: (minAmount as number) || 0,
       tierName: tier.name,
       minAmountWithCurrency: minAmount && formatCurrency(minAmount, currency, { locale: intl.locale }),
       interval: tier.interval ?? '',
@@ -173,7 +248,7 @@ const ContributeTier = ({
     >
       <Flex flexDirection="column" justifyContent="space-between" height="100%">
         <Box>
-          {tier.maxQuantity > 0 && (
+          {(tier.maxQuantity ?? 0) > 0 && (
             <P fontSize="0.7rem" color="#e69900" textTransform="uppercase" fontWeight="500" letterSpacing="1px" mb={2}>
               <FormattedMessage
                 id="tier.limited"
@@ -213,31 +288,31 @@ const ContributeTier = ({
                     amount: (
                       <FormattedMoneyAmount
                         amountClassName="font-bold text-foreground"
-                        amount={graphqlAmountValueInCents(amountRaised)}
+                        amount={amountRaised}
                         currency={currency}
-                        precision={getPrecisionFromAmount(graphqlAmountValueInCents(amountRaised))}
+                        precision={getPrecisionFromAmount(amountRaised)}
                       />
                     ),
                     goalWithInterval: (
                       <FormattedMoneyAmount
                         amountClassName="font-bold text-foreground"
-                        amount={graphqlAmountValueInCents(tier.goal)}
+                        amount={goalInCents}
                         currency={currency}
-                        interval={tier.interval !== INTERVALS.flexible ? tier.interval : null}
-                        precision={getPrecisionFromAmount(graphqlAmountValueInCents(tier.goal))}
+                        interval={tier.interval !== INTERVALS.flexible ? tier.interval : undefined}
+                        precision={getPrecisionFromAmount(goalInCents)}
                       />
                     ),
                   }}
                 />
-                {` (${Math.round((amountRaised / graphqlAmountValueInCents(tier.goal)) * 100)}%)`}
+                {` (${Math.round((amountRaised / goalInCents) * 100)}%)`}
               </P>
               <Box mt={1}>
-                <StyledProgressBar percentage={amountRaised / graphqlAmountValueInCents(tier.goal)} />
+                <StyledProgressBar percentage={amountRaised / goalInCents} />
               </Box>
             </Box>
           )}
         </Box>
-        {!isDisabled && graphqlAmountValueInCents(minAmount) > 0 && (
+        {!isDisabled && minAmountInCents > 0 && (
           <div className="mt-3 text-neutral-700">
             {isFlexibleAmount && (
               <Span display="block" fontSize="10px" textTransform="uppercase">
@@ -248,11 +323,11 @@ const ContributeTier = ({
             <div className="flex min-h-[36px] flex-col">
               <Span data-cy="amount">
                 <FormattedMoneyAmount
-                  amount={graphqlAmountValueInCents(minAmount)}
-                  interval={tier.interval && tier.interval !== INTERVALS.flexible ? tier.interval : null}
+                  amount={minAmountInCents}
+                  interval={tier.interval && tier.interval !== INTERVALS.flexible ? tier.interval : undefined}
                   currency={currency}
                   amountClassName="text-2xl font-bold text-foreground"
-                  precision={getPrecisionFromAmount(graphqlAmountValueInCents(minAmount))}
+                  precision={getPrecisionFromAmount(minAmountInCents)}
                 />
                 {taxes.length > 0 && ' *'}
               </Span>

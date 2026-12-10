@@ -1,5 +1,6 @@
 import React from 'react';
 import dynamic from 'next/dynamic';
+import type { IntlShape } from 'react-intl';
 import { defineMessages, FormattedMessage } from 'react-intl';
 
 import { CollectiveType } from '@/lib/constants/collectives';
@@ -43,7 +44,14 @@ const editCollectiveLongDescriptionMutationOptions = { context: API_V1_CONTEXT }
 /**
  * About section category with editable description
  */
-const SectionAbout = ({ collective, canEdit, intl }) => {
+type SectionAboutProps = {
+  collective: { id: number; type: string; name: string; longDescription?: string | null; isArchived?: boolean };
+  canEdit?: boolean;
+  /** Injected by `injectIntl` */
+  intl: IntlShape;
+};
+
+const SectionAbout = ({ collective, canEdit, intl }: SectionAboutProps) => {
   const isEmptyDescription = isEmptyHTMLValue(collective.longDescription);
   const isCollective = collective.type === CollectiveType.COLLECTIVE;
   const isFund = collective.type === CollectiveType.FUND;
@@ -60,19 +68,31 @@ const SectionAbout = ({ collective, canEdit, intl }) => {
           canEdit={canEdit}
           topEdit={-20}
           showEditIcon={!isEmptyDescription}
-          formatBeforeSubmit={v => (isEmptyHTMLValue(v) ? null : v)}
-          prepareVariables={(collective, longDescription) => ({
+          formatBeforeSubmit={(v: string) => (isEmptyHTMLValue(v) ? null : v)}
+          prepareVariables={(collective: { id: number }, longDescription: string) => ({
             id: collective.id,
             longDescription: isEmptyHTMLValue(longDescription) ? null : longDescription,
           })}
         >
-          {({ isEditing, value, setValue, enableEditor, setUploading }) => {
+          {({
+            isEditing,
+            value,
+            setValue,
+            enableEditor,
+            setUploading,
+          }: {
+            isEditing: boolean;
+            value?: string;
+            setValue: (draft: string) => void;
+            enableEditor: () => void;
+            setUploading?: (uploading: boolean) => void;
+          }) => {
             if (isEditing) {
               return (
                 <RichTextEditor
                   kind="ACCOUNT_LONG_DESCRIPTION"
-                  defaultValue={collective.longDescription}
-                  onChange={e => setValue(e.target.value)}
+                  defaultValue={collective.longDescription ?? undefined}
+                  onChange={(e: React.ChangeEvent<HTMLInputElement>) => setValue(e.target.value)}
                   placeholder={intl.formatMessage(messages.placeholder)}
                   toolbarTop={[56, 64]}
                   toolbarBackgroundColor="#F7F8FA"

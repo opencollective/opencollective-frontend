@@ -45,7 +45,7 @@ type Props = {
  * ```
  */
 class AuthenticatedPage extends React.Component<Props> {
-  renderContent(loadingLoggedInUser: boolean, LoggedInUser?: LoggedInUser) {
+  renderContent(loadingLoggedInUser: boolean | undefined, LoggedInUser?: LoggedInUser) {
     if (!LoggedInUser) {
       return (
         <Container display="flex" justifyContent="center" py={[5, null, 6]} px={2}>

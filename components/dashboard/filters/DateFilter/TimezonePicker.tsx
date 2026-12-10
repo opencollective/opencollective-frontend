@@ -5,7 +5,13 @@ import { FormattedMessage } from 'react-intl';
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/Tooltip';
 
-export function Timezonepicker({ value = 'local', onChange }) {
+export function Timezonepicker({
+  value = 'local',
+  onChange,
+}: {
+  value?: 'local' | 'UTC';
+  onChange: (value: 'local' | 'UTC') => void;
+}) {
   return (
     <div className="text-sm">
       <div className="flex items-center gap-2">

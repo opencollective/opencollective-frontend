@@ -9,11 +9,15 @@ import { i18nGraphqlException } from '../../../../lib/errors';
 import { integer, isMulti } from '../../../../lib/filters/schemas';
 import type {
   Account,
+  FindContributionsMatchForOffPlatformDebitQuery,
   FindContributionsMatchForOffPlatformDebitQueryVariables,
+  FindExpenseMatchForOffPlatformDebitQuery,
   FindExpenseMatchForOffPlatformDebitQueryVariables,
   Host,
   TransactionsImport,
   TransactionsImportRow,
+  UpdateTransactionsImportRowMutation,
+  UpdateTransactionsImportRowMutationVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import { updateTransactionsImportRowsMutation } from './lib/graphql';
@@ -232,12 +236,16 @@ const findContributionsMatchForOffPlatformDebitQuery = gql`
 
 const getDefaultFilterValues = (
   row: TransactionsImportRow,
-  accounts: Pick<Account, 'slug'>[],
+  accounts: Pick<Account, 'slug'>[] | null,
   activeViewId: TabType,
   host: Pick<Host, 'id' | 'slug' | 'currency'>,
 ) => {
-  const filters = {
-    amount: { ...getAmountRangeFilter(row.amount.valueInCents), currency: host.currency },
+  const filters: {
+    amount: ReturnType<typeof getAmountRangeFilter> & Pick<Host, 'currency'>;
+    account: string[] | undefined;
+    status?: ExpenseStatusFilter[] | OrderStatus[];
+  } = {
+    amount: { ...getAmountRangeFilter(row.amount.valueInCents!), currency: host.currency },
     account: accounts?.map(account => account.slug),
   };
 
@@ -256,7 +264,7 @@ const useMatchDebitDialogQueryFilter = (
   activeViewId: TabType,
   row: TransactionsImportRow,
   host: Pick<Host, 'id' | 'slug' | 'currency'>,
-  accounts: Pick<Account, 'slug'>[],
+  accounts: Pick<Account, 'slug'>[] | null,
 ) => {
   const intl = useIntl();
   const views = React.useMemo(
@@ -290,16 +298,17 @@ const useMatchDebitDialogQueryFilter = (
   );
 
   const queryFilterMeta = React.useMemo(() => {
-    const meta = {
-      currency: row.amount.currency,
+    const meta: FiltersMeta = {
+      currency: row.amount.currency!,
       hostSlug: host.slug,
-      hostedAccounts: accounts,
+      // `null` when no account is assigned: the account filter checks it before reading
+      hostedAccounts: accounts!,
       disableHostedAccountsSearch: Boolean(accounts?.length),
       accountingCategoryKinds: ExpenseFilters.ExpenseAccountingCategoryKinds,
     };
 
     if (activeViewId === TabType.EXPENSES_UNPAID || activeViewId === TabType.EXPENSES_PAID) {
-      meta['hideExpensesMetaStatuses'] = true;
+      meta.hideExpensesMetaStatuses = true;
     }
 
     return meta;
@@ -311,13 +320,14 @@ const useMatchDebitDialogQueryFilter = (
       account: isMulti(z.string()).optional(),
     };
 
-    let schema;
+    // Assigned below for every `TabType`
+    let schema!: z.ZodObject<z.ZodRawShape>;
     const toVariables: FiltersToVariables<
       z.infer<typeof schema>,
       FindExpenseMatchForOffPlatformDebitQueryVariables | FindContributionsMatchForOffPlatformDebitQueryVariables,
       FiltersMeta
     > = {
-      account: hostedAccountsFilter.toVariables,
+      account: hostedAccountsFilter.toVariables!,
     };
     const filters: FilterComponentConfigs<z.infer<typeof schema>, FiltersMeta> = {
       account: {
@@ -365,6 +375,11 @@ const useMatchDebitDialogQueryFilter = (
   return queryFilter;
 };
 
+type ExpenseMatch = NonNullable<NonNullable<FindExpenseMatchForOffPlatformDebitQuery['expenses']['nodes']>[number]>;
+type ContributionMatch = NonNullable<
+  NonNullable<NonNullable<FindContributionsMatchForOffPlatformDebitQuery['account']>['orders']['nodes']>[number]
+>;
+
 export const MatchDebitDialog = ({
   accounts,
   host,
@@ -374,21 +389,23 @@ export const MatchDebitDialog = ({
   onCloseFocusRef,
   ...props
 }: {
-  accounts: Pick<Account, 'slug'>[];
+  accounts: Pick<Account, 'slug'>[] | null;
   host: Pick<Host, 'id'> & React.ComponentProps<typeof HostCreateExpenseModal>['host'];
   row: TransactionsImportRow;
   transactionsImport: Pick<TransactionsImport, 'id' | 'source' | 'csvConfig'>;
-  onCloseFocusRef: React.MutableRefObject<HTMLElement>;
+  onCloseFocusRef?: React.MutableRefObject<HTMLElement>;
 } & BaseModalProps) => {
   const { toast } = useToast();
   const { showModal } = useModal();
-  const [selectedExpense, setSelectedExpense] = React.useState(null);
-  const [selectedContribution, setSelectedContribution] = React.useState(null);
+  const [selectedExpense, setSelectedExpense] = React.useState<ExpenseMatch | null>(null);
+  const [selectedContribution, setSelectedContribution] = React.useState<ContributionMatch | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const intl = useIntl();
   const [activeViewId, setActiveViewId] = React.useState(TabType.EXPENSES_UNPAID);
   const matchInfo = getMatchInfo(row, selectedExpense, selectedContribution);
-  const [updateRows] = useMutation(updateTransactionsImportRowsMutation);
+  const [updateRows] = useMutation<UpdateTransactionsImportRowMutation, UpdateTransactionsImportRowMutationVariables>(
+    updateTransactionsImportRowsMutation,
+  );
   const queryFilter = useMatchDebitDialogQueryFilter(activeViewId, row, host, accounts);
 
   // Query for expenses
@@ -396,22 +413,36 @@ export const MatchDebitDialog = ({
     data: expensesData,
     loading: expensesLoading,
     error: expensesError,
-  } = useQuery(findExpenseMatchForOffPlatformDebitQuery, {
-    variables: { ...queryFilter.variables, hostId: host.id },
-    fetchPolicy: 'cache-and-network',
-    skip: queryFilter.activeViewId === TabType.CONTRIBUTIONS,
-  });
+  } = useQuery<FindExpenseMatchForOffPlatformDebitQuery, FindExpenseMatchForOffPlatformDebitQueryVariables>(
+    findExpenseMatchForOffPlatformDebitQuery,
+    {
+      // The filters follow the active tab, and this query is skipped on the other one
+      variables: {
+        ...(queryFilter.variables as Partial<FindExpenseMatchForOffPlatformDebitQueryVariables>),
+        hostId: host.id,
+      },
+      fetchPolicy: 'cache-and-network',
+      skip: queryFilter.activeViewId === TabType.CONTRIBUTIONS,
+    },
+  );
 
   // Query for contributions
   const {
     data: contributionsData,
     loading: contributionsLoading,
     error: contributionsError,
-  } = useQuery(findContributionsMatchForOffPlatformDebitQuery, {
-    variables: { ...queryFilter.variables, hostId: host.slug },
-    fetchPolicy: 'cache-and-network',
-    skip: queryFilter.activeViewId !== TabType.CONTRIBUTIONS,
-  });
+  } = useQuery<FindContributionsMatchForOffPlatformDebitQuery, FindContributionsMatchForOffPlatformDebitQueryVariables>(
+    findContributionsMatchForOffPlatformDebitQuery,
+    {
+      // The filters follow the active tab, and this query is skipped on the other ones
+      variables: {
+        ...(queryFilter.variables as Partial<FindContributionsMatchForOffPlatformDebitQueryVariables>),
+        hostId: host.slug,
+      },
+      fetchPolicy: 'cache-and-network',
+      skip: queryFilter.activeViewId !== TabType.CONTRIBUTIONS,
+    },
+  );
 
   // Determine current data, loading and error states based on active content type
   const loading = queryFilter.activeViewId === TabType.CONTRIBUTIONS ? contributionsLoading : expensesLoading;
@@ -478,11 +509,12 @@ export const MatchDebitDialog = ({
           {error ? (
             <MessageBoxGraphqlError error={error} />
           ) : queryFilter.activeViewId === TabType.CONTRIBUTIONS ? (
-            <SuggestedContributionsTable
+            <SuggestedContributionsTable<ContributionMatch>
               loading={loading}
               selectedContribution={selectedContribution}
               setSelectedContribution={setSelectedContribution}
-              contributions={contributionsData?.account?.orders?.nodes ?? []}
+              // The API has no `null` entries in this collection
+              contributions={(contributionsData?.account?.orders?.nodes ?? []) as ContributionMatch[]}
               totalContributions={contributionsData?.account?.orders?.totalCount ?? 0}
               queryFilter={queryFilter}
               onAddFundsClick={() => {
@@ -491,11 +523,12 @@ export const MatchDebitDialog = ({
               }}
             />
           ) : (
-            <SuggestedExpensesTable
+            <SuggestedExpensesTable<ExpenseMatch>
               loading={loading}
               selectedExpense={selectedExpense}
               setSelectedExpense={setSelectedExpense}
-              expenses={expensesData?.expenses?.nodes ?? []}
+              // The API has no `null` entries in this collection
+              expenses={(expensesData?.expenses?.nodes ?? []) as ExpenseMatch[]}
               totalExpenses={expensesData?.expenses?.totalCount ?? 0}
               queryFilter={queryFilter}
               onCreateExpenseClick={() => {
@@ -581,14 +614,14 @@ export const MatchDebitDialog = ({
                     </Link>
                   ) : (
                     <Link
-                      href={`/${selectedContribution.toAccount.slug}/outgoing-contributions/${selectedContribution.legacyId}`}
+                      href={`/${selectedContribution!.toAccount!.slug}/outgoing-contributions/${selectedContribution!.legacyId}`}
                       className="text-sm underline"
                       openInNewTab
                     >
                       <FormattedMessage
                         defaultMessage="Contribution #{id}"
                         id="Siv4wU"
-                        values={{ id: selectedContribution.legacyId }}
+                        values={{ id: selectedContribution!.legacyId }}
                       />
                       &nbsp;
                       <ExternalLink size={14} className="inline" />
@@ -621,12 +654,12 @@ export const MatchDebitDialog = ({
                       <FormattedMoneyAmount
                         amount={
                           selectedExpense
-                            ? selectedExpense?.amountV2.valueInCents
+                            ? selectedExpense?.amountV2!.valueInCents
                             : selectedContribution?.totalAmount.valueInCents
                         }
                         currency={
                           selectedExpense
-                            ? selectedExpense?.amountV2.currency
+                            ? selectedExpense?.amountV2!.currency
                             : selectedContribution?.totalAmount.currency
                         }
                       />
@@ -681,7 +714,7 @@ export const MatchDebitDialog = ({
                       label={<FormattedMessage defaultMessage="From" id="dM+p3/" />}
                       value={
                         <LinkCollective
-                          collective={selectedContribution.fromAccount}
+                          collective={selectedContribution!.fromAccount}
                           className="flex items-center gap-2"
                           openInNewTab
                         />
@@ -693,7 +726,7 @@ export const MatchDebitDialog = ({
                       label={<FormattedMessage defaultMessage="To" id="To" />}
                       value={
                         <LinkCollective
-                          collective={selectedContribution.toAccount}
+                          collective={selectedContribution!.toAccount}
                           className="flex items-center gap-2"
                           openInNewTab
                         />
@@ -711,7 +744,7 @@ export const MatchDebitDialog = ({
                     selectedExpense ? (
                       <ExpenseStatusTag status={selectedExpense.status} />
                     ) : (
-                      <OrderStatusTag status={selectedContribution.status} />
+                      <OrderStatusTag status={selectedContribution!.status!} />
                     )
                   }
                 />

@@ -13,7 +13,7 @@ type CollectiveImageParams = {
   format?: string;
 };
 
-const getBaseImagesUrl = (): string => getEnvVar('IMAGES_URL');
+const getBaseImagesUrl = (): string | undefined => getEnvVar('IMAGES_URL');
 
 export function generateDownloadUrlForFileUrl(fileUrl: string): string {
   try {
@@ -70,11 +70,15 @@ function resizeImage(imageUrl: string, { width, height, query, baseUrl }: ImageO
   return `${getBaseImagesUrl() || baseUrl || ''}/proxy/images?src=${encodeURIComponent(imageUrl)}${queryurl}`;
 }
 
-function isValidImageUrl(src: string): boolean {
+function isValidImageUrl(src: string | null | undefined): src is string {
   return Boolean(src && (src.substr(0, 1) === '/' || src.substr(0, 4).toLowerCase() === 'http'));
 }
 
-export function imagePreview(src: string, defaultImage: string, options: ImageOptions = { width: 640 }): string | null {
+export function imagePreview(
+  src: string,
+  defaultImage: string | null | undefined,
+  options: ImageOptions = { width: 640 },
+): string | null {
   if (typeof options.width === 'string') {
     options.width = Number(options.width.replace(/rem/, '')) * 10;
   }
@@ -91,26 +95,28 @@ export function imagePreview(src: string, defaultImage: string, options: ImageOp
   return null;
 }
 
-export function getAvatarBorderRadius(collectiveType: string): string {
+export function getAvatarBorderRadius(collectiveType: string | null | undefined): string {
   return collectiveType === 'USER' || collectiveType === 'INDIVIDUAL' ? '50%' : '25%';
 }
 
-function createCollectiveImageUrl(collective, params: CollectiveImageParams = {}): string {
-  const sections: Array<string | number> = [getBaseImagesUrl(), collective.slug];
+type CollectiveWithImage = { slug?: string | null; imageUrl?: string | null; image?: string | null };
+
+function createCollectiveImageUrl(collective: CollectiveWithImage, params: CollectiveImageParams = {}): string {
+  const sections: Array<string | number> = [getBaseImagesUrl()!, collective.slug!];
 
   sections.push(params.name || 'avatar');
 
   const keys: (keyof CollectiveImageParams)[] = ['style', 'height', 'width'];
   for (const key of keys) {
     if (params[key]) {
-      sections.push(params[key]);
+      sections.push(params[key]!);
     }
   }
 
   return `${sections.join('/')}.${params.format || 'png'}`;
 }
 
-export function getCollectiveImage(collective, params: CollectiveImageParams = {}): string {
+export function getCollectiveImage(collective: CollectiveWithImage, params: CollectiveImageParams = {}): string {
   const imageUrl = collective.imageUrl ?? collective.image;
   // If available use the imageUrl provided by the API
   if (imageUrl) {
@@ -127,7 +133,7 @@ export function getCollectiveImage(collective, params: CollectiveImageParams = {
 }
 
 export function isImageServiceUrl(url: string): boolean {
-  return Boolean(url && url.startsWith(getBaseImagesUrl()));
+  return Boolean(url && url.startsWith(getBaseImagesUrl()!));
 }
 
 /**
@@ -152,7 +158,7 @@ export function getImageDimensions(file: File): Promise<{ width: number; height:
       img.onerror = () => {
         resolve(null);
       };
-      img.src = e.target.result as string;
+      img.src = e.target!.result as string;
     };
 
     reader.onerror = () => {

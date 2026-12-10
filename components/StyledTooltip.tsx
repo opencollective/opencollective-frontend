@@ -116,7 +116,7 @@ const REACT_POPPER_MODIFIERS = [
   {
     name: 'offset',
     options: {
-      offset: ({ placement }) => {
+      offset: ({ placement }: { placement: string }) => {
         switch (placement) {
           case 'top':
           case 'bottom':
@@ -227,7 +227,7 @@ class StyledTooltip extends React.Component<StyledTooltipProps, StyledTooltipSta
     }
   }
 
-  closeTimeout: ReturnType<typeof setTimeout> | null;
+  closeTimeout!: ReturnType<typeof setTimeout> | null;
 
   onMouseEnter = () => {
     this.setState({ isHovered: true });
@@ -246,7 +246,7 @@ class StyledTooltip extends React.Component<StyledTooltipProps, StyledTooltipSta
       })
     ) : (
       <ChildrenContainer
-        ref={ref}
+        ref={ref as React.Ref<HTMLDivElement>}
         as={this.props.childrenContainer}
         display={this.props.display}
         onMouseEnter={this.onMouseEnter}

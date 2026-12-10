@@ -11,10 +11,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover
 
 type RuleValueInputSelectProps = {
   className?: string;
-  value: string | number | string[];
+  value: string | number | string[] | null | undefined;
   isMulti?: boolean;
   options?: { label: React.ReactNode; value: string | number | string[]; keywords?: string[] }[];
-  onChange: (value: string | number | string[]) => void;
+  onChange: (value: string | number | string[] | null | undefined) => void;
   shouldFilter?: boolean;
   error?: boolean;
 };
@@ -23,9 +23,10 @@ export function RuleValueInputSelect(props: RuleValueInputSelectProps) {
   const { className, value, isMulti = false, options = [], onChange, shouldFilter = true } = props;
   const [input, setInput] = React.useState('');
 
-  const selected = Array.isArray(value) ? value : isNil(value) ? [] : [value];
+  // The option values are strings (see the casts below)
+  const selected = (Array.isArray(value) ? value : isNil(value) ? [] : [value]) as string[];
 
-  const onSelect = value => {
+  const onSelect = (value: string) => {
     const isSelected = selected.some(v => v === value);
     if (isMulti) {
       onChange(isSelected ? selected.filter(v => v !== value) : [...selected, value]);

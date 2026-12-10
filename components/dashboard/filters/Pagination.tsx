@@ -24,7 +24,7 @@ import {
 import { Select, SelectContent, SelectItem } from '../../ui/Select';
 
 type PaginationProps = (
-  | { total: number; hasMore?: never; queryFilter: any; className?: string }
+  | { total: number | null | undefined; hasMore?: never; queryFilter: any; className?: string }
   | { total?: never; hasMore: boolean; queryFilter: any; className?: string }
 ) & {
   /** Maximum number of items per page that can be selected */
@@ -33,7 +33,17 @@ type PaginationProps = (
   isTotalCapped?: boolean;
 };
 
-function SelectLimit({ limit, setLimit, defaultLimit, maxLimit }) {
+function SelectLimit({
+  limit,
+  setLimit,
+  defaultLimit,
+  maxLimit,
+}: {
+  limit: number;
+  setLimit: (limit: number | string) => void;
+  defaultLimit: number;
+  maxLimit?: number;
+}) {
   const options = uniq([20, 40, 60, 80, 100, limit, defaultLimit].filter(Boolean))
     .filter(option => !maxLimit || option <= maxLimit)
     .sort((a, b) => a - b);
@@ -79,7 +89,7 @@ export function Pagination({
   const hasPrevious = currentPage > 1;
   const hasTotal = !isNil(total);
   const hasNext = hasMore || currentPage < totalPages;
-  const goToPage = page => {
+  const goToPage = (page: number) => {
     if (hasTotal && (page < 1 || page > totalPages)) {
       return;
     }
@@ -117,7 +127,7 @@ export function Pagination({
   }
 
   const renderPageNumbers = () => {
-    const pages = [];
+    const pages: React.ReactElement[] = [];
 
     if (totalPages < 1) {
       return pages;
@@ -196,7 +206,7 @@ export function Pagination({
             limit={limit}
             defaultLimit={defaultLimit}
             maxLimit={maxLimit}
-            setLimit={l => queryFilter.setFilter('limit', l)}
+            setLimit={(l: number | string) => queryFilter.setFilter('limit', l)}
           />
         </div>
 

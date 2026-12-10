@@ -86,7 +86,7 @@ export const W8BenETaxFormValuesSchema = BaseFormSchema.merge(
   )
   .and(
     z.discriminatedUnion('certifyDerivesIncome', [
-      z.object({ certifyDerivesIncome: z.literal<boolean>(null) }),
+      z.object({ certifyDerivesIncome: z.literal<boolean | null>(null) }),
       z.object({ certifyDerivesIncome: z.literal<boolean>(false) }),
       z.object({
         certifyDerivesIncome: z.literal<boolean>(true),
@@ -97,7 +97,7 @@ export const W8BenETaxFormValuesSchema = BaseFormSchema.merge(
   )
   .and(
     z.discriminatedUnion('claimsSpecialRatesAndConditions', [
-      z.object({ claimsSpecialRatesAndConditions: z.literal<boolean>(null) }),
+      z.object({ claimsSpecialRatesAndConditions: z.literal<boolean | null>(null) }),
       z.object({ claimsSpecialRatesAndConditions: z.literal<boolean>(false) }),
       z.object({
         claimsSpecialRatesAndConditions: z.literal<boolean>(true),
@@ -113,7 +113,7 @@ export const W8BenETaxFormValuesSchema = BaseFormSchema.merge(
 type W8BenETaxFormValues = z.infer<typeof W8BenETaxFormValuesSchema>;
 
 export const getInitialValuesForW8BenE = (
-  schema,
+  schema: z.ZodTypeAny,
   user: LoggedInUser,
   account: AccountFromTaxInformationQuery,
 ): W8BenETaxFormValues => {
@@ -296,7 +296,7 @@ export const W8BenETaxFormFields = ({ formik }: { formik: FormikProps<W8BenETaxF
           <InputTypeCountry
             inputId={field.id}
             name={field.name}
-            onChange={value => setFieldValue(field.name, value as CountryIso)}
+            onChange={(value: string) => setFieldValue(field.name, value as CountryIso)}
             value={field.value}
           />
         )}

@@ -1,13 +1,24 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
+import type { Account } from '../../lib/graphql/types/v2/graphql';
+
 import Collapse from '../Collapse';
 import Container from '../Container';
 import { Box } from '../Grid';
 import HTMLContent from '../HTMLContent';
 import { H5 } from '../Text';
 
-const ExpandableExpensePolicies = ({ host, collective, ...props }) => {
+type PolicyAccount = Pick<Account, 'id' | 'expensePolicy'>;
+
+const ExpandableExpensePolicies = ({
+  host,
+  collective,
+  ...props
+}: React.ComponentProps<typeof Box> & {
+  host?: PolicyAccount | null;
+  collective?: (PolicyAccount & { parent?: PolicyAccount | null }) | null;
+}) => {
   const hostPolicy = host?.expensePolicy;
   const parentPolicy = collective?.parent?.expensePolicy;
   const accountPolicy = collective?.expensePolicy;

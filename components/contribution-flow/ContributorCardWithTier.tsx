@@ -3,6 +3,7 @@ import { isNil } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 
 import { ORDER_STATUS } from '../../lib/constants/order-status';
+import type { OrderSuccessFragment } from '../../lib/graphql/types/v2/graphql';
 import { capitalize } from '../../lib/utils';
 
 import Container from '../Container';
@@ -15,8 +16,20 @@ import StyledTooltip from '../StyledTooltip';
 import { P, Span } from '../Text';
 import { withUser } from '../UserProvider';
 
-const ContributorCardWithTier = ({ contribution, ...props }) => {
-  const collective = contribution.toAccount;
+type ContributorCardWithTierProps = {
+  contribution: Pick<
+    OrderSuccessFragment,
+    'toAccount' | 'status' | 'frequency' | 'amount' | 'platformTipAmount' | 'tier'
+  >;
+  width?: number;
+  height?: number;
+  my?: number;
+  useLink?: boolean;
+};
+
+const ContributorCardWithTier = ({ contribution, ...props }: ContributorCardWithTierProps) => {
+  // A contribution always has an account receiving it
+  const collective = contribution.toAccount!;
   const pendingOrder = contribution.status === ORDER_STATUS.PENDING;
 
   const tagMessages = {
@@ -31,9 +44,9 @@ const ContributorCardWithTier = ({ contribution, ...props }) => {
       {...props}
       collective={collective}
       tag={
-        tagMessages[contribution.status] ? (
+        tagMessages[contribution.status!] ? (
           <StyledTag display="inline-block" textTransform="uppercase" my={2} type="warning">
-            {tagMessages[contribution.status]}
+            {tagMessages[contribution.status!]}
           </StyledTag>
         ) : null
       }
@@ -73,11 +86,11 @@ const ContributorCardWithTier = ({ contribution, ...props }) => {
                 <FormattedMoneyAmount
                   amount={
                     !isNil(contribution.platformTipAmount?.valueInCents)
-                      ? contribution.amount.valueInCents + contribution.platformTipAmount.valueInCents
+                      ? contribution.amount.valueInCents! + contribution.platformTipAmount.valueInCents
                       : contribution.amount.valueInCents
                   }
                   currency={contribution.amount.currency}
-                  frequency={contribution.frequency}
+                  frequency={contribution.frequency!}
                 />
               </P>
               {Boolean(contribution.platformTipAmount?.valueInCents) && (
@@ -99,7 +112,7 @@ const ContributorCardWithTier = ({ contribution, ...props }) => {
                     />
                     <Span mx="1px"> + </Span>
                     <FormattedMoneyAmount
-                      amount={contribution.platformTipAmount.valueInCents}
+                      amount={contribution.platformTipAmount!.valueInCents}
                       currency={contribution.amount.currency}
                       showCurrencyCode={false}
                       precision={2}
@@ -120,7 +133,7 @@ const ContributorCardWithTier = ({ contribution, ...props }) => {
                 defaultMessage="{collective} - {tier}"
                 values={{
                   collective: collective.name,
-                  tier: capitalize(contribution.tier?.name) || (
+                  tier: capitalize(contribution.tier?.name as string) || (
                     <FormattedMessage id="Contributor" defaultMessage="Contributor" />
                   ),
                 }}

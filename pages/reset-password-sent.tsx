@@ -15,7 +15,7 @@ class ResetPasswordSent extends Component<{ email?: string }> {
     query = {},
     router,
   }: {
-    res?: { statusCode?: number; setHeader?: (key: string, value: string) => void; end?: () => void };
+    res?: { statusCode?: number; setHeader: (key: string, value: string) => void; end: () => void };
     query?: { email?: string | string[] };
     router?: { push: (url: string) => void };
   }) {
@@ -28,7 +28,7 @@ class ResetPasswordSent extends Component<{ email?: string }> {
       res.setHeader('Location', '/signin');
       res.end();
     } else {
-      router.push('/signin');
+      router!.push('/signin'); // Without a response, this is a client-side navigation: the router is always there
     }
     return {};
   }
@@ -52,7 +52,9 @@ class ResetPasswordSent extends Component<{ email?: string }> {
               />
             </P>
           )}
-          <OpenEmailProviderButton email={email}>{button => <Box mt={3}>{button}</Box>}</OpenEmailProviderButton>
+          <OpenEmailProviderButton email={email}>
+            {(button: React.ReactNode) => <Box mt={3}>{button}</Box>}
+          </OpenEmailProviderButton>
           <P fontSize="16px" lineHeight="24px" color="black.800" fontWeight={500} my={4}>
             <FormattedMessage
               id="signinLinkSent."

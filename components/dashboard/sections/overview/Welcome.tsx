@@ -5,7 +5,7 @@ import { ArrowRight, Check, ChevronDown, ChevronUp, ListCheck, LockKeyhole, X } 
 import { useRouter } from 'next/navigation';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import type { WelcomeOrganizationQuery } from '@/lib/graphql/types/v2/graphql';
+import type { WelcomeOrganizationQuery, WelcomeOrganizationQueryVariables } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import { cn } from '@/lib/utils';
 import type { Category, Step } from '@/lib/welcome';
@@ -21,6 +21,7 @@ import { Collapsible, CollapsibleContent } from '@/components/ui/Collapsible';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/Tooltip';
 
+import type { DashboardSectionProps } from '../../types';
 import { planFeaturesFragment } from '../subscriptions/queries';
 
 const welcomeOrganizationQuery = gql`
@@ -148,7 +149,7 @@ const welcomeOrganizationQuery = gql`
 
 function filterCategories<T extends Record<string, Pick<Category, 'if'>>>(
   categories: T,
-  account: WelcomeOrganizationQuery['account'],
+  account: NonNullable<WelcomeOrganizationQuery['account']>,
 ): Partial<T> {
   return omitBy(categories, category => {
     if (category.if) {
@@ -228,13 +229,20 @@ const ActionStep = (props: Step) => {
   );
 };
 
+type SetupGuideProps = {
+  open: boolean | undefined;
+  setOpen: (open: boolean) => void;
+};
+
+type DashboardAccountRef = { slug: string; parent?: unknown };
+
 const WelcomeDrawer = ({
   category,
   account,
   onClose,
   open,
 }: {
-  category: Category | null;
+  category: Category | null | undefined;
   account: WelcomeOrganizationQuery['account'];
   onClose: () => void;
   open: boolean;
@@ -245,8 +253,10 @@ const WelcomeDrawer = ({
     return null;
   }
 
-  const allSteps = category.steps ? sortSteps(category.steps.map(step => step({ account, router, LoggedInUser }))) : [];
-  const filteredSteps = allSteps.filter(step => (step.if ? step.if(account) : true));
+  const allSteps = category.steps
+    ? sortSteps(category.steps.map(step => step({ account: account!, router, LoggedInUser })))
+    : [];
+  const filteredSteps = allSteps.filter(step => (step.if ? step.if(account!) : true));
   const completedSteps = filteredSteps.filter(step => step.completed && !step.requiresUpgrade).length;
   const isCompleted = completedSteps === filteredSteps.length;
 
@@ -341,9 +351,13 @@ const WelcomeCategoryButton = ({
   );
 };
 
-export const WelcomeOrganization = ({ account: _account, setOpen, open }) => {
+export const WelcomeOrganization = ({
+  account: _account,
+  setOpen,
+  open,
+}: SetupGuideProps & { account: DashboardAccountRef }) => {
   const intl = useIntl();
-  const { data } = useQuery<WelcomeOrganizationQuery>(welcomeOrganizationQuery, {
+  const { data } = useQuery<WelcomeOrganizationQuery, WelcomeOrganizationQueryVariables>(welcomeOrganizationQuery, {
     variables: { accountSlug: _account?.slug },
     skip: !_account,
 
@@ -392,7 +406,8 @@ export const WelcomeOrganization = ({ account: _account, setOpen, open }) => {
             ))}
           </CardContent>
           <WelcomeDrawer
-            category={filteredCategories[expandedCategory]}
+            // No category is found for `null`
+            category={filteredCategories[expandedCategory as string]}
             account={data?.account}
             onClose={() => setExpandedCategory(null)}
             open={expandedCategory !== null}
@@ -403,9 +418,13 @@ export const WelcomeOrganization = ({ account: _account, setOpen, open }) => {
   );
 };
 
-export const WelcomeCollective = ({ account: _account, setOpen, open }) => {
+export const WelcomeCollective = ({
+  account: _account,
+  setOpen,
+  open,
+}: SetupGuideProps & { account: DashboardAccountRef }) => {
   const intl = useIntl();
-  const { data } = useQuery<WelcomeOrganizationQuery>(welcomeOrganizationQuery, {
+  const { data } = useQuery<WelcomeOrganizationQuery, WelcomeOrganizationQueryVariables>(welcomeOrganizationQuery, {
     variables: { accountSlug: _account?.slug },
     skip: !_account,
 
@@ -458,7 +477,8 @@ export const WelcomeCollective = ({ account: _account, setOpen, open }) => {
             ))}
           </CardContent>
           <WelcomeDrawer
-            category={filteredCategories[expandedCategory]}
+            // No category is found for `null`
+            category={filteredCategories[expandedCategory as string]}
             account={data?.account}
             onClose={() => setExpandedCategory(null)}
             open={expandedCategory !== null}
@@ -469,12 +489,24 @@ export const WelcomeCollective = ({ account: _account, setOpen, open }) => {
   );
 };
 
-export const WelcomeIndividual = ({ open, setOpen, account }) => {
+export const WelcomeIndividual = ({
+  open,
+  setOpen,
+  account,
+}: SetupGuideProps & { account: DashboardSectionProps['account'] }) => {
   const router = useRouter();
   const intl = useIntl();
   const [isExpenseFlowOpen, setIsExpenseFlowOpen] = useState(false);
 
-  const filteredCategories = !account ? {} : filterCategories(INDIVIDUAL_CATEGORIES, account);
+  // The individual categories have no condition reading the account
+  const filteredCategories = !account
+    ? {}
+    : filterCategories(
+        INDIVIDUAL_CATEGORIES,
+        account as Pick<NonNullable<WelcomeOrganizationQuery['account']>, 'id'> as NonNullable<
+          WelcomeOrganizationQuery['account']
+        >,
+      );
   return (
     <React.Fragment>
       <Collapsible open={open} onOpenChange={setOpen}>

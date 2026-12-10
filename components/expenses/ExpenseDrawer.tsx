@@ -15,7 +15,7 @@ import Expense from './Expense';
 
 type ExpenseDrawerProps = {
   handleClose: () => void;
-  openExpenseLegacyId?: number;
+  openExpenseLegacyId?: number | null;
   initialExpenseValues?: any;
   /**
    * A set of rules that the expense must pass to be displayed in the drawer, used to address

@@ -3,8 +3,12 @@ import { clamp as lodashClamp, round } from 'lodash-es';
 
 import StyledInputGroup from './StyledInputGroup';
 
-type StyledInputPercentageProps = Omit<React.ComponentProps<typeof StyledInputGroup>, 'value' | 'onChange'> & {
+type StyledInputPercentageProps = Omit<
+  React.ComponentProps<typeof StyledInputGroup>,
+  'value' | 'onChange' | 'onBlur'
+> & {
   value?: number;
+  onBlur?: React.FocusEventHandler<HTMLInputElement> | null;
   onChange: (value: number) => void;
   /** Whether to keep the value between 0 and 100 */
   clamp?: boolean;
@@ -28,7 +32,7 @@ const StyledInputPercentage = ({
       maxWidth={100}
       step="0.01"
       {...props}
-      value={isNaN(value) ? '' : value}
+      value={isNaN(value ?? NaN) ? '' : value}
       onChange={e => onChange(parseFloat(e.target.value))}
       onWheel={e => {
         // Prevent changing the value when scrolling on the input
@@ -38,7 +42,7 @@ const StyledInputPercentage = ({
       onBlur={e => {
         const roundedValue = round(parseFloat(e.target.value), 2);
         const newValue = clamp ? lodashClamp(roundedValue, 0, 100) : roundedValue;
-        onChange(isNaN(newValue) ? value : newValue);
+        onChange(isNaN(newValue) ? (value as number) : newValue);
         if (onBlur) {
           onBlur(e);
         }

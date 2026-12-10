@@ -40,10 +40,10 @@ type NewCreditCardFormProps = {
   hasSaveCheckBox?: boolean;
   hidePostalCode?: boolean;
   /** Called with either the Stripe change event (legacy) or the card value */
-  onChange?: (value: unknown) => void;
+  onChange: (value: unknown) => void;
   onReady?: (result: { stripe: Stripe; stripeElements: StripeElements }) => void;
-  stripe?: Stripe;
-  stripeElements?: StripeElements;
+  stripe?: Stripe | null;
+  stripeElements?: StripeElements | null;
   useLegacyCallback?: boolean;
   defaultIsSaved?: boolean;
   /** Not consumed by this component, accepted for consumers that still pass it (see PLAN.md) */
@@ -55,7 +55,7 @@ type NewCreditCardFormProps = {
 };
 
 type NewCreditCardFormState = {
-  value: CreditCardValue;
+  value: CreditCardValue | null;
   showAllErrors: boolean;
 };
 
@@ -66,17 +66,18 @@ class NewCreditCardFormWithoutStripe extends React.Component<NewCreditCardFormPr
     defaultIsSaved: true,
   };
 
-  state = { value: null, showAllErrors: false };
+  state: NewCreditCardFormState = { value: null, showAllErrors: false };
 
+  // Stripe and its elements are provided together by `ElementsConsumer`, so `stripeElements` is set whenever `stripe` is
   componentDidMount() {
     if (this.props.onReady && this.props.stripe) {
-      this.props.onReady({ stripe: this.props.stripe, stripeElements: this.props.stripeElements });
+      this.props.onReady({ stripe: this.props.stripe, stripeElements: this.props.stripeElements! });
     }
   }
 
   componentDidUpdate(oldProps: NewCreditCardFormProps) {
     if (this.props.onReady && !oldProps.stripe && this.props.stripe) {
-      this.props.onReady({ stripe: this.props.stripe, stripeElements: this.props.stripeElements });
+      this.props.onReady({ stripe: this.props.stripe, stripeElements: this.props.stripeElements! });
     }
   }
 
@@ -103,7 +104,7 @@ class NewCreditCardFormWithoutStripe extends React.Component<NewCreditCardFormPr
             ...value,
             service: PAYMENT_METHOD_SERVICE.STRIPE,
             type: PAYMENT_METHOD_TYPE.CREDITCARD,
-            isSavedForLater: isUndefined(value?.isSavedForLater) || value.isSavedForLater ? defaultIsSaved : false,
+            isSavedForLater: isUndefined(value?.isSavedForLater) || value?.isSavedForLater ? defaultIsSaved : false,
             stripeData: e,
           },
         }),

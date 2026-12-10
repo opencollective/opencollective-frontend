@@ -107,8 +107,8 @@ const buildUpdateProviderMock = (providerId: string) => ({
     query: updateManualPaymentProviderMutation,
     variables: {
       manualPaymentProvider: { id: providerId },
+      // `ManualPaymentProviderUpdateInput` has no `type`: the API rejects updates that send one
       input: {
-        type: 'OTHER',
         name: 'Test',
         instructions: 'Test instructions',
         icon: 'venmo',

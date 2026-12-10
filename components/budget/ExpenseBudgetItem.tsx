@@ -9,6 +9,7 @@ import { space } from 'styled-system';
 
 import expenseTypes from '../../lib/constants/expenseTypes';
 import { getFilesFromExpense } from '../../lib/expenses';
+import type { Account, Amount, CommentCollection, Expense, Host } from '../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { PREVIEW_FEATURE_KEYS } from '../../lib/preview-features';
@@ -100,6 +101,30 @@ const ExpenseContainer = styled.div<{ useDrawer?: boolean; selected?: boolean } 
     `}
 `;
 
+/** The accounts are typed as the full Account, the callers' queries select the AccountHoverCardFields fields */
+type HoverCardAccount = React.ComponentProps<typeof AccountHoverCard>['account'];
+
+type BudgetItemExpense = Expense & {
+  /** Alias of `comments` that only holds the most recent one */
+  lastComment?: CommentCollection;
+  amountInAccountCurrency?: Amount | null;
+};
+
+type ExpenseBudgetItemProps = {
+  isLoading?: boolean;
+  host?: Host & React.ComponentProps<typeof ProcessExpenseButtons>['host'];
+  /** Whether to feature the account that pays rather than the payee */
+  isInverted?: boolean;
+  showAmountSign?: boolean;
+  expense?: BudgetItemExpense;
+  showProcessActions?: boolean;
+  view?: 'public' | 'admin' | 'submitter';
+  onProcess?: React.ComponentProps<typeof ProcessExpenseButtons>['onSuccess'];
+  selected?: boolean;
+  expandExpense?: (e: React.MouseEvent, attachmentUrl?: string) => void;
+  useDrawer?: boolean;
+};
+
 const ExpenseBudgetItem = ({
   isLoading = false,
   host = undefined,
@@ -112,10 +137,12 @@ const ExpenseBudgetItem = ({
   selected = undefined,
   expandExpense = undefined,
   useDrawer = false,
-}) => {
+}: ExpenseBudgetItemProps) => {
   const intl = useIntl();
   const { LoggedInUser } = useLoggedInUser();
-  const [showFilesViewerModal, setShowFilesViewerModal] = React.useState(null);
+  const [showFilesViewerModal, setShowFilesViewerModal] = React.useState<
+    React.ComponentProps<typeof FilesViewerModal>['files'] | null
+  >(null);
   const featuredProfile = isInverted ? expense?.account : expense?.payee;
   const expenseAccountRoute = expense?.account && getCollectivePageRoute(expense.account);
   const isAdminView = view === 'admin';
@@ -129,8 +156,9 @@ const ExpenseBudgetItem = ({
   );
   const files = React.useMemo(() => getFilesFromExpense(expense, intl), [expense, intl]);
   const nbAttachedFiles = !isAdminView ? 0 : attachedFiles.length;
-  const isExpensePaidOrRejected = [ExpenseStatus.REJECTED, ExpenseStatus.PAID].includes(expense?.status);
+  const isExpensePaidOrRejected = includes([ExpenseStatus.REJECTED, ExpenseStatus.PAID], expense?.status);
   const shouldDisplayStatusTagActions =
+    expense &&
     (isExpensePaidOrRejected || expense?.status === ExpenseStatus.APPROVED) &&
     (hasProcessButtons(expense.permissions) || expense.permissions.canMarkAsIncomplete);
   const isMultiCurrency =
@@ -141,7 +169,7 @@ const ExpenseBudgetItem = ({
   const isViewingExpenseInHostContext = isLoggedInUserExpenseHostAdmin && !isLoggedInUserExpenseAdmin;
   const hasKeyboardShortcutsEnabled = LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.KEYBOARD_SHORTCUTS);
   const lastComment = expense?.lastComment?.nodes?.[0];
-  const approvedBy = expense?.approvedBy?.length > 0 ? expense.approvedBy : null;
+  const approvedBy = expense?.approvedBy?.length ? expense.approvedBy : null;
   return (
     <ExpenseContainer
       px={[3, '24px']}
@@ -153,11 +181,11 @@ const ExpenseBudgetItem = ({
       <div className="mb-5 flex flex-wrap items-start justify-end gap-3">
         <div className="flex grow gap-3">
           <Box>
-            {isLoading ? (
+            {isLoading || !expense ? (
               <LoadingPlaceholder width={40} height={40} />
             ) : (
               <AccountHoverCard
-                account={featuredProfile}
+                account={featuredProfile as HoverCardAccount}
                 includeAdminMembership={{
                   accountSlug: expense.account?.slug,
                   hostSlug: host?.slug,
@@ -166,9 +194,9 @@ const ExpenseBudgetItem = ({
                   <span>
                     <AvatarWithLink
                       size={40}
-                      account={featuredProfile}
+                      account={featuredProfile!}
                       secondaryAccount={
-                        featuredProfile.id === expense.createdByAccount.id ? null : expense.createdByAccount
+                        featuredProfile!.id === expense.createdByAccount!.id ? null : expense.createdByAccount
                       }
                     />
                   </span>
@@ -176,7 +204,7 @@ const ExpenseBudgetItem = ({
               />
             )}
           </Box>
-          {isLoading ? (
+          {isLoading || !expense ? (
             <LoadingPlaceholder height={60} />
           ) : (
             <Box>
@@ -235,14 +263,14 @@ const ExpenseBudgetItem = ({
                 </TooltipTrigger>
               </Tooltip>
 
-              {shouldDisplayExpenseCategoryPill(LoggedInUser, expense, expense.account, host) && (
+              {shouldDisplayExpenseCategoryPill(LoggedInUser, expense, expense.account, host!) && (
                 <div className="flex items-center gap-1">
                   <span className="text-sm font-normal text-neutral-700">
                     <FormattedMessage id="expense.accountingCategory" defaultMessage="Category" />
                   </span>
                   <ExpenseAccountingCategoryPill
                     expense={expense}
-                    host={host}
+                    host={host!}
                     account={expense.account}
                     canEdit={
                       isFeatureEnabled(host, 'CHART_OF_ACCOUNTS') &&
@@ -258,7 +286,7 @@ const ExpenseBudgetItem = ({
               <div className="mt-1 text-xs text-slate-700">
                 {isAdminView ? (
                   <AccountHoverCard
-                    account={expense.account}
+                    account={expense.account as HoverCardAccount}
                     trigger={
                       <span>
                         <LinkCollective noTitle className="text-primary hover:underline" collective={expense.account} />
@@ -272,7 +300,7 @@ const ExpenseBudgetItem = ({
                     values={{
                       payee: (
                         <AccountHoverCard
-                          account={expense.payee}
+                          account={expense.payee as HoverCardAccount}
                           includeAdminMembership={{
                             accountSlug: expense.account?.slug,
                             hostSlug: host?.slug,
@@ -290,7 +318,7 @@ const ExpenseBudgetItem = ({
                       ),
                       account: (
                         <AccountHoverCard
-                          account={expense.account}
+                          account={expense.account as HoverCardAccount}
                           trigger={
                             <span>
                               <LinkCollective
@@ -316,11 +344,14 @@ const ExpenseBudgetItem = ({
                       values={{
                         balance: (
                           <FormattedMoneyAmount
-                            amount={get(
-                              expense.account,
-                              'stats.balanceWithBlockedFunds.valueInCents',
-                              get(expense.account, 'stats.balanceWithBlockedFunds', 0),
-                            )}
+                            // Queries select the balance either as an amount or as a number of cents
+                            amount={
+                              get(
+                                expense.account,
+                                'stats.balanceWithBlockedFunds.valueInCents',
+                                get(expense.account, 'stats.balanceWithBlockedFunds', 0),
+                              ) as number
+                            }
                             currency={expense.account.currency}
                           />
                         ),
@@ -342,7 +373,7 @@ const ExpenseBudgetItem = ({
         </div>
         <div className="flex w-full flex-col items-end justify-between sm:w-fit">
           <Flex flexDirection="column" minWidth={100} alignItems="flex-end" data-cy="transaction-amount">
-            {isLoading ? (
+            {isLoading || !expense ? (
               <LoadingPlaceholder height={19} width={120} />
             ) : (
               <React.Fragment>
@@ -357,13 +388,13 @@ const ExpenseBudgetItem = ({
                 </div>
                 {isMultiCurrency && (
                   <div className="my-1 text-sm text-muted-foreground">
-                    <AmountWithExchangeRateInfo amount={expense.amountInAccountCurrency} />
+                    <AmountWithExchangeRateInfo amount={expense.amountInAccountCurrency!} />
                   </div>
                 )}
               </React.Fragment>
             )}
           </Flex>
-          {isLoading ? (
+          {isLoading || !expense ? (
             <LoadingPlaceholder height={20} width={140} />
           ) : (
             <Flex>
@@ -405,7 +436,7 @@ const ExpenseBudgetItem = ({
       </div>
       <div className="mt-2 flex flex-wrap items-end justify-end gap-4">
         <div className="w-full sm:flex sm:w-fit sm:grow">
-          {isAdminView || isSubmitterView ? (
+          {(isAdminView || isSubmitterView) && expense ? (
             <div className="mx-4 grid grid-cols-2 gap-x-6 gap-y-1 sm:mx-0 sm:grid-flow-col sm:gap-y-0">
               <div>
                 <DetailColumnHeader>
@@ -422,7 +453,7 @@ const ExpenseBudgetItem = ({
                   />
                 </div>
               </div>
-              {Boolean(expense.reference) && (
+              {expense.reference && (
                 <div>
                   <DetailColumnHeader>
                     <FormattedMessage id="Expense.Reference" defaultMessage="Reference" />
@@ -436,7 +467,7 @@ const ExpenseBudgetItem = ({
                   )}
                 </div>
               )}
-              {expense.invoiceFile && (
+              {invoiceFile && (
                 <div>
                   <DetailColumnHeader>
                     <FormattedMessage defaultMessage="Invoice" id="Expense.Type.Invoice" />
@@ -451,8 +482,8 @@ const ExpenseBudgetItem = ({
                       buttonSize="tiny"
                       onClick={
                         useDrawer
-                          ? e => expandExpense(e, expense.invoiceFile.url)
-                          : () => setShowFilesViewerModal([expense.invoiceFile])
+                          ? e => expandExpense!(e, invoiceFile.url)
+                          : () => setShowFilesViewerModal([{ ...invoiceFile, name: invoiceFile.name ?? undefined }])
                       }
                       px={2}
                       ml={-2}
@@ -485,7 +516,7 @@ const ExpenseBudgetItem = ({
                       buttonSize="tiny"
                       onClick={
                         useDrawer
-                          ? e => expandExpense(e, attachedFiles[0].url)
+                          ? e => expandExpense!(e, attachedFiles[0].url)
                           : () => setShowFilesViewerModal(attachedFiles)
                       }
                       px={2}
@@ -515,10 +546,10 @@ const ExpenseBudgetItem = ({
                       collective={lastComment.fromAccount}
                       className="flex items-center gap-2 font-medium text-slate-700 hover:text-slate-700 hover:underline"
                       withHoverCard
-                      hoverCardProps={{ includeAdminMembership: { accountSlug: lastComment.fromAccount.slug } }}
+                      hoverCardProps={{ includeAdminMembership: { accountSlug: lastComment.fromAccount!.slug } }}
                     >
                       <Avatar collective={lastComment.fromAccount} radius={24} />{' '}
-                      {truncate(lastComment.fromAccount.name, { length: 40 })}
+                      {truncate(lastComment.fromAccount!.name ?? undefined, { length: 40 })}
                     </LinkCollective>
                   </div>
                 </div>
@@ -530,7 +561,7 @@ const ExpenseBudgetItem = ({
                   </DetailColumnHeader>
                   <div className="text-[11px]">
                     <StackedAvatars
-                      accounts={approvedBy}
+                      accounts={approvedBy as Account[]}
                       imageSize={24}
                       withHoverCard={{ includeAdminMembership: true }}
                     />
@@ -550,7 +581,7 @@ const ExpenseBudgetItem = ({
             className="flex w-full flex-col items-stretch gap-2 self-end sm:float-right sm:w-auto sm:flex-row sm:items-end sm:justify-end"
           >
             <ProcessExpenseButtons
-              host={host}
+              host={host!}
               isViewingExpenseInHostContext={isViewingExpenseInHostContext}
               collective={expense.account}
               expense={expense}
@@ -570,7 +601,7 @@ const ExpenseBudgetItem = ({
               defaultMessage: 'Expense #{expenseId} attachment',
               id: 'At2m8o',
             },
-            { expenseId: expense.legacyId },
+            { expenseId: expense!.legacyId },
           )}
           onClose={() => setShowFilesViewerModal(null)}
         />

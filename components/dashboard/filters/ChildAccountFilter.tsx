@@ -15,21 +15,22 @@ function ChildAccountFilter({
   intl,
   ...props
 }: FilterComponentProps<z.infer<typeof schema>, { accountSlug: string; childrenAccounts?: Account[] }>) {
+  // The filter is hidden without `meta.childrenAccounts`
   const groupedOptions = React.useMemo(
     () => [
       {
         label: intl.formatMessage({ defaultMessage: 'Main account', id: 'AccountType.MainAccount' }),
         options: [
           {
-            value: meta.accountSlug,
-            label: <AccountRenderer account={{ slug: meta.accountSlug }} inOptionsList />,
+            value: meta!.accountSlug,
+            label: <AccountRenderer account={{ slug: meta!.accountSlug }} inOptionsList />,
           },
         ],
       },
       {
         label: intl.formatMessage({ id: 'Projects', defaultMessage: 'Projects' }),
-        options: meta.childrenAccounts
-          .filter(a => a.type === 'PROJECT')
+        options: meta!
+          .childrenAccounts!.filter(a => a.type === 'PROJECT')
           .map(account => ({
             value: account.slug,
             keywords: [account.name],
@@ -38,8 +39,8 @@ function ChildAccountFilter({
       },
       {
         label: intl.formatMessage({ id: 'Events', defaultMessage: 'Events' }),
-        options: meta.childrenAccounts
-          .filter(a => a.type === 'EVENT')
+        options: meta!
+          .childrenAccounts!.filter(a => a.type === 'EVENT')
           .map(account => ({
             value: account.slug,
             keywords: [account.name],
@@ -47,7 +48,7 @@ function ChildAccountFilter({
           })),
       },
     ],
-    [meta.accountSlug, meta.childrenAccounts, intl],
+    [meta!.accountSlug, meta!.childrenAccounts, intl],
   );
 
   return <ComboSelectFilter groupedOptions={groupedOptions} {...props} />;
@@ -69,6 +70,7 @@ export const childAccountFilter: FilterConfig<z.infer<typeof schema>> = {
     hide: ({ meta }) => !meta?.childrenAccounts || meta.childrenAccounts.length === 0,
     labelMsg: defineMessage({ defaultMessage: 'Account', id: 'TwyMau' }),
     Component: ChildAccountFilter,
-    valueRenderer: ({ value }) => <AccountRenderer account={{ slug: value }} />,
+    // Value renderers only get set values
+    valueRenderer: ({ value }) => <AccountRenderer account={{ slug: value! }} />,
   },
 };

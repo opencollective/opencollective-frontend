@@ -7,14 +7,14 @@ import { shouldForwardPropExcept } from '@/lib/styled_components_utils';
 
 import { Box } from './Grid';
 
-const breakpoints = {
+const breakpoints: Record<'xs' | 'sm' | 'md' | 'lg', string> = {
   xs: '@media screen and (max-width: 40em)',
   sm: '@media screen and (min-width: 40em) and (max-width: 52em)',
   md: '@media screen and (min-width: 52em) and (max-width: 64em)',
   lg: '@media screen and (min-width: 64em)',
 };
 
-const hidden = key => props =>
+const hidden = (key: keyof typeof breakpoints) => (props: Partial<Record<keyof typeof breakpoints, boolean>>) =>
   props[key]
     ? {
         [breakpoints[key]]: {

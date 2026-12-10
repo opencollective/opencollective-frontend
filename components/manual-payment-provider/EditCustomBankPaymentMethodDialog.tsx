@@ -6,8 +6,13 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { getAccountReferenceInput } from '@/lib/collective';
 import type {
   Account,
+  CreateManualPaymentProviderMutation,
+  CreateManualPaymentProviderMutationVariables,
   EditCollectiveBankTransferHostQuery,
-  ManualPaymentProvider,
+  EditCollectiveBankTransferHostQueryVariables,
+  ManualPaymentProviderFieldsFragment,
+  UpdateManualPaymentProviderMutation,
+  UpdateManualPaymentProviderMutationVariables,
 } from '@/lib/graphql/types/v2/graphql';
 import { ManualPaymentProviderType } from '@/lib/graphql/types/v2/graphql';
 
@@ -38,7 +43,7 @@ type EditCustomBankPaymentMethodDialogProps = {
   account: Pick<Account, 'slug' | 'currency'>;
   host: EditCollectiveBankTransferHostQuery['host'];
   onSuccess?: () => void;
-  manualPaymentProvider?: ManualPaymentProvider;
+  manualPaymentProvider?: ManualPaymentProviderFieldsFragment;
 };
 
 const BANK_TRANSFER_DEFAULT_INSTRUCTIONS =
@@ -62,13 +67,29 @@ export const EditCustomBankPaymentMethodDialog = ({
   const intl = useIntl();
   const { toast } = useToast();
 
-  const [createProvider] = useMutation(createManualPaymentProviderMutation, {
-    refetchQueries: [{ query: editCollectiveBankTransferHostQuery, variables: { slug: account.slug } }],
+  const [createProvider] = useMutation<
+    CreateManualPaymentProviderMutation,
+    CreateManualPaymentProviderMutationVariables
+  >(createManualPaymentProviderMutation, {
+    refetchQueries: [
+      {
+        query: editCollectiveBankTransferHostQuery,
+        variables: { slug: account.slug } satisfies EditCollectiveBankTransferHostQueryVariables,
+      },
+    ],
     awaitRefetchQueries: true,
   });
 
-  const [updateProvider] = useMutation(updateManualPaymentProviderMutation, {
-    refetchQueries: [{ query: editCollectiveBankTransferHostQuery, variables: { slug: account.slug } }],
+  const [updateProvider] = useMutation<
+    UpdateManualPaymentProviderMutation,
+    UpdateManualPaymentProviderMutationVariables
+  >(updateManualPaymentProviderMutation, {
+    refetchQueries: [
+      {
+        query: editCollectiveBankTransferHostQuery,
+        variables: { slug: account.slug } satisfies EditCollectiveBankTransferHostQueryVariables,
+      },
+    ],
     awaitRefetchQueries: true,
   });
 
@@ -102,7 +123,7 @@ export const EditCustomBankPaymentMethodDialog = ({
         // Create new
         await createProvider({
           variables: {
-            host: getAccountReferenceInput(account),
+            host: getAccountReferenceInput(account)!,
             manualPaymentProvider: {
               type: ManualPaymentProviderType.BANK_TRANSFER,
               name: values.name,

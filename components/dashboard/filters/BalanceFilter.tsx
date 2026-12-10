@@ -26,11 +26,17 @@ const BalanceFilter = React.memo(function BalanceFilter({
   meta?: { currency?: string };
 }) {
   const intl = useIntl();
-  value = value ?? { type: AmountFilterType.IS_GREATER_THAN, currency: meta?.currency };
+  // No amount yet, until the schema validates the value on apply
+  value =
+    value ??
+    ({ type: AmountFilterType.IS_GREATER_THAN, currency: meta?.currency } as NonNullable<AmountFilterValueType>);
 
   return (
     <div className="flex flex-col gap-2 p-3">
-      <Select defaultValue={value.type} onValueChange={(type: AmountFilterType) => onChange({ type })}>
+      <Select
+        defaultValue={value.type}
+        onValueChange={(type: AmountFilterType) => onChange({ type } as AmountFilterValueType)}
+      >
         <SelectTrigger className="w-full">
           <SelectValue />
         </SelectTrigger>
@@ -54,12 +60,16 @@ const BalanceFilter = React.memo(function BalanceFilter({
 
 export const consolidatedBalanceFilter: FilterConfig<z.infer<typeof amountFilterSchema>> = {
   schema: amountFilterSchema,
-  toVariables: (value: z.infer<typeof amountFilterSchema>) => ({
-    consolidatedBalance: {
-      gte: 'gte' in value ? { valueInCents: value.gte, currency: value.currency || undefined } : undefined,
-      lte: 'lte' in value ? { valueInCents: value.lte, currency: value.currency || undefined } : undefined,
-    },
-  }),
+  toVariables: (value: z.infer<typeof amountFilterSchema>) => {
+    // Only called for set values: unset filters are omitted from the variables
+    const amount = value!;
+    return {
+      consolidatedBalance: {
+        gte: 'gte' in amount ? { valueInCents: amount.gte, currency: amount.currency || undefined } : undefined,
+        lte: 'lte' in amount ? { valueInCents: amount.lte, currency: amount.currency || undefined } : undefined,
+      },
+    };
+  },
   filter: {
     Component: BalanceFilter,
     labelMsg: defineMessage({ id: 'Balance', defaultMessage: 'Balance' }),

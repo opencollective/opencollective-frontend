@@ -32,8 +32,9 @@ export const useLazyGraphQLPaginatedResults = <TNode = never>(
 
   // Refetch when the number of items go below the threshold
   React.useEffect(() => {
-    if (results && !query.loading && resultsCount <= nbItemsDisplayed && resultsCount < results.totalCount) {
-      query.refetch();
+    // A missing `totalCount` compares as `false`, queries with results can be refetched
+    if (results && !query.loading && resultsCount <= nbItemsDisplayed && resultsCount < results.totalCount!) {
+      query.refetch!();
     }
   }, [query?.loading, resultsCount, nbItemsDisplayed]);
 
@@ -47,7 +48,7 @@ export const useLazyGraphQLPaginatedResults = <TNode = never>(
   }
 
   return {
-    offset: query.variables.offset,
+    offset: query.variables!.offset,
     limit: nbItemsDisplayed,
     totalCount: results.totalCount,
     nodes,

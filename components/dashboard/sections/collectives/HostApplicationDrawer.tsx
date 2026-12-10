@@ -2,13 +2,15 @@ import React from 'react';
 import { gql, useMutation, useQuery } from '@apollo/client';
 import { get, isEmpty } from 'lodash-es';
 import { AlertTriangle, ChevronDown, ExternalLink } from 'lucide-react';
-import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
+import { defineMessages, FormattedMessage, type IntlShape, type MessageDescriptor, useIntl } from 'react-intl';
 
 import type { EcosystemsRepositorySnapshot } from '../../../../lib/ecosystems';
 import { i18nGraphqlException } from '../../../../lib/errors';
 import type {
   HostApplicationThreadQuery,
   HostApplicationThreadQueryVariables,
+  ProcessHostApplicationMutation,
+  ProcessHostApplicationMutationVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { HostApplicationStatus, ProcessHostApplicationAction } from '../../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
@@ -40,7 +42,8 @@ import { HostApplicationCustomData } from './hostApplicationCustomData';
 import { hostApplicationFieldsFragment, processApplicationMutation } from './queries';
 import RepositoryInformation from './RepositoryInformation';
 
-const msg = defineMessages({
+// Widened to `MessageDescriptor`, the types inferred from the messages don't accept their placeholders
+const msg: Record<'approved' | 'rejected' | 'viewCollective', MessageDescriptor> = defineMessages({
   approved: {
     id: 'HostApplication.Approved',
     defaultMessage: '{name} has been approved',
@@ -57,7 +60,10 @@ const msg = defineMessages({
 
 const ACTIONS = ProcessHostApplicationAction;
 
-const renderStatusBadge = (status?: HostApplicationStatus) => {
+type HostApplication = NonNullable<HostApplicationThreadQuery['hostApplication']>;
+type ThreadItem = NonNullable<NonNullable<NonNullable<HostApplication['threadComments']>['nodes']>[number]>;
+
+const renderStatusBadge = (status?: HostApplicationStatus | null) => {
   switch (status) {
     case HostApplicationStatus.PENDING:
       return (
@@ -88,9 +94,17 @@ const renderStatusBadge = (status?: HostApplicationStatus) => {
   }
 };
 
-const getSuccessToast = (intl, action, collective, result): Toast => {
+const getSuccessToast = (
+  intl: IntlShape,
+  action: ProcessHostApplicationAction,
+  collective: NonNullable<HostApplication['account']>,
+  result: { data?: ProcessHostApplicationMutation | null },
+): Toast => {
   if (action === ACTIONS.SEND_PRIVATE_MESSAGE || action === ACTIONS.SEND_PUBLIC_MESSAGE) {
-    const conversation = get(result, 'data.processHostApplication.conversation');
+    // `get` loses the type of the selected conversation
+    const conversation = get(result, 'data.processHostApplication.conversation') as NonNullable<
+      ProcessHostApplicationMutation['processHostApplication']
+    >['conversation'];
     return {
       variant: 'success',
       duration: 10000,
@@ -113,12 +127,13 @@ const getSuccessToast = (intl, action, collective, result): Toast => {
   } else if (action === ACTIONS.APPROVE) {
     return {
       variant: 'success',
-      message: intl.formatMessage(msg.approved, { name: collective.name }),
+      // `name` is nullable in the schema only, a missing one would be formatted as is
+      message: intl.formatMessage(msg.approved, { name: collective.name as string }),
     };
   } else if (action === ACTIONS.REJECT) {
     return {
       variant: 'success',
-      message: intl.formatMessage(msg.rejected, { name: collective.name }),
+      message: intl.formatMessage(msg.rejected, { name: collective.name as string }),
     };
   } else {
     return {
@@ -130,7 +145,7 @@ const getSuccessToast = (intl, action, collective, result): Toast => {
 type HostApplicationDrawerProps = {
   open: boolean;
   onClose: () => void;
-  applicationId: string;
+  applicationId?: string | null;
   hostSlug?: string;
   editCollectiveMutation?: (collective: { id: number; HostCollectiveId?: number }) => Promise<void>;
 };
@@ -147,11 +162,12 @@ export default function HostApplicationDrawer({
   const intl = useIntl();
   const { toast } = useToast();
 
-  const [callProcessApplication, { loading: loadingMutation }] = useMutation(processApplicationMutation);
+  const [callProcessApplication, { loading: loadingMutation }] = useMutation<
+    ProcessHostApplicationMutation,
+    ProcessHostApplicationMutationVariables
+  >(processApplicationMutation);
 
-  const [threadItems, setThreadItems] = React.useState<
-    HostApplicationThreadQuery['hostApplication']['threadComments']['nodes']
-  >([]);
+  const [threadItems, setThreadItems] = React.useState<ThreadItem[]>([]);
   const [threadOffset, setThreadOffset] = React.useState(0);
   const [isMessageExpanded, setIsMessageExpanded] = React.useState(true);
 
@@ -163,16 +179,15 @@ export default function HostApplicationDrawer({
 
   const onDataComplete = React.useCallback(
     (data: HostApplicationThreadQuery, existingThreadItems = threadItems) => {
-      const existingPrevPageData = existingThreadItems.slice(0, data.hostApplication.threadComments.offset);
-      const replaced = existingThreadItems.slice(
-        data.hostApplication.threadComments.offset,
-        data.hostApplication.threadComments.offset + data.hostApplication.threadComments.nodes.length,
-      );
-      const existingNextPageData = existingThreadItems.slice(
-        data.hostApplication.threadComments.offset + replaced.length,
-      );
+      // A successful response has the application and its comments page, whose nodes are database rows
+      const comments = data.hostApplication!.threadComments!;
+      const offset = comments.offset!;
+      const nodes = comments.nodes as ThreadItem[];
+      const existingPrevPageData = existingThreadItems.slice(0, offset);
+      const replaced = existingThreadItems.slice(offset, offset + nodes.length);
+      const existingNextPageData = existingThreadItems.slice(offset + replaced.length);
 
-      const newData = [...existingPrevPageData, ...data.hostApplication.threadComments.nodes, ...existingNextPageData];
+      const newData = [...existingPrevPageData, ...nodes, ...existingNextPageData];
       setThreadItems(newData);
     },
     [threadItems],
@@ -228,15 +243,17 @@ export default function HostApplicationDrawer({
 
   const isHostAdmin = LoggedInUser?.isAdminOfCollective?.(host);
 
-  const requiresMinimumNumberOfAdmins = host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins > 1;
+  // Comparing an unset value is `false`, which is what we want while loading or without the policy
+  const requiresMinimumNumberOfAdmins = (host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins as number) > 1;
 
   const hasEnoughAdmins =
     requiresMinimumNumberOfAdmins &&
-    account?.admins?.totalCount >= host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins;
+    // These values are only compared once the application with the policy is loaded
+    (account?.admins?.totalCount as number) >= (host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins as number);
   const hasEnoughInvitedAdmins =
     requiresMinimumNumberOfAdmins &&
-    account?.admins?.totalCount + account?.memberInvitations?.length >=
-      host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins;
+    (account?.admins?.totalCount as number) + (account?.memberInvitations?.length as number) >=
+      (host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins as number);
 
   const totalThreadItems = application?.threadComments?.totalCount ?? 0;
 
@@ -248,7 +265,8 @@ export default function HostApplicationDrawer({
     try {
       const variables = { hostApplication: { id: application.id }, action, message };
       const result = await callProcessApplication({ variables });
-      toast(getSuccessToast(intl, action, account, result));
+      // A host application always has an applicant account
+      toast(getSuccessToast(intl, action, account!, result));
 
       if (onSuccess) {
         onSuccess();
@@ -265,7 +283,7 @@ export default function HostApplicationDrawer({
   }, [threadItems]);
 
   const onCommentDeleted = React.useCallback(
-    async comment => {
+    async (comment: Pick<ThreadItem, 'id'>) => {
       const commentIdx = threadItems.findIndex(i => i.id === comment.id);
       setThreadItems([...threadItems].filter(ti => ti.id !== comment.id));
       const { data } = await applicationQuery.refetch({ offset: commentIdx });
@@ -440,23 +458,25 @@ export default function HostApplicationDrawer({
                         </div>
                       }
                       value={
-                        account?.admins?.totalCount > 0 ? (
+                        // The API always returns the count of a loaded collection
+                        (account?.admins?.totalCount as number) > 0 ? (
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <div className="flex items-center -space-x-1">
                               {account?.admins?.nodes?.slice(0, 3).map(admin => (
                                 <AccountHoverCard
-                                  key={admin.id}
-                                  account={admin.account}
-                                  includeAdminMembership={{ accountSlug: account.slug }}
+                                  key={admin!.id}
+                                  // Selected with `AccountHoverCardFields`, members always have an account
+                                  account={admin!.account as React.ComponentProps<typeof AccountHoverCard>['account']}
+                                  includeAdminMembership={{ accountSlug: account!.slug }}
                                   trigger={
                                     <span>
-                                      <Avatar collective={admin.account} radius={24} />
+                                      <Avatar collective={admin!.account} radius={24} />
                                     </span>
                                   }
                                 />
                               ))}
-                              {account?.admins?.totalCount > 3 && (
-                                <div className="pl-2 text-muted-foreground">+{account.admins.totalCount - 3}</div>
+                              {(account?.admins?.totalCount as number) > 3 && (
+                                <div className="pl-2 text-muted-foreground">+{account!.admins.totalCount! - 3}</div>
                               )}
                             </div>
                           </div>
@@ -510,7 +530,7 @@ export default function HostApplicationDrawer({
                   CommentEntity={{
                     HostApplicationId: applicationId,
                   }}
-                  onCommentCreated={async comment => {
+                  onCommentCreated={async (comment: ThreadItem) => {
                     setThreadItems([comment, ...threadItems]);
                     const { data } = await applicationQuery.refetch({ offset: 0 });
                     onDataComplete(data, [comment, ...threadItems]);

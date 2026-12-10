@@ -5,6 +5,10 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  RegenerateRecoveryCodesMutation,
+  RegenerateRecoveryCodesMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
 
 import ConfirmationModal from '../ConfirmationModal';
 import MessageBox from '../MessageBox';
@@ -28,15 +32,16 @@ export function RecoverySettings(props: RecoverySettingsProps) {
   const { toast } = useToast();
   const [isRegeneratingRecoveryCodes, setIsRegeneratingRecoveryCodes] = React.useState(false);
 
-  const [regenerateRecoveryCodes, { loading }] = useMutation<{ regenerateRecoveryCodes: string[] }>(
-    regenerateRecoveryCodesMutation,
-  );
+  const [regenerateRecoveryCodes, { loading }] = useMutation<
+    RegenerateRecoveryCodesMutation,
+    RegenerateRecoveryCodesMutationVariables
+  >(regenerateRecoveryCodesMutation);
 
   const onRegenerateConfirmation = React.useCallback(async () => {
     try {
       const res = await regenerateRecoveryCodes();
       setIsRegeneratingRecoveryCodes(false);
-      props.onRecoveryCodes(res.data.regenerateRecoveryCodes);
+      props.onRecoveryCodes(res.data!.regenerateRecoveryCodes!);
     } catch (err) {
       toast({ variant: 'error', message: i18nGraphqlException(intl, err) });
     }

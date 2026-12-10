@@ -54,13 +54,15 @@ export function getAvailablePayoutMethods<T extends Pick<PayoutMethod, 'id' | 't
   payoutMethods?: readonly T[] | null;
   supportedPayoutMethods: readonly PayoutMethodType[];
 }): Array<T | AccountBalancePayoutMethod> | undefined {
+  // Payout methods from the API may have no type
+  const supportedTypes: readonly (PayoutMethodType | null | undefined)[] = supportedPayoutMethods;
   if (payee?.host && host && payee.host.id !== host.id) {
     // Cross-host expenses use the recipient host's payout methods.
-    return payee.host.payoutMethods?.filter(method => supportedPayoutMethods.includes(method.type));
+    return payee.host.payoutMethods?.filter(method => supportedTypes.includes(method.type));
   }
 
   const availablePayoutMethods = payoutMethods
-    ?.filter(method => supportedPayoutMethods.includes(method.type))
+    ?.filter(method => supportedTypes.includes(method.type))
     .map(method =>
       method.type === PayoutMethodType.ACCOUNT_BALANCE && host
         ? { ...method, data: { currency: host.currency } }

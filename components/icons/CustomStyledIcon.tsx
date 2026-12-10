@@ -1,5 +1,6 @@
 import React from 'react';
 import { styled } from 'styled-components';
+import type { SpaceProps } from 'styled-system';
 import { alignSelf, height, margin, verticalAlign, width } from 'styled-system';
 
 import { cursor } from '../../lib/styled-system-custom-properties';
@@ -24,7 +25,10 @@ const StyledSVG = styled.svg`
  * As soon as it is released, we should transition to styled-icons component
  * to ensure consistency with third-party imported icons.
  */
-const CustomStyledIcon = ({ size, ...props }: Parameters<typeof StyledSVG>[0] & { size?: number | string }) => {
+const CustomStyledIcon = ({
+  size,
+  ...props
+}: Parameters<typeof StyledSVG>[0] & SpaceProps & { size?: number | string }) => {
   return (
     <StyledSVG
       stroke="currentColor"

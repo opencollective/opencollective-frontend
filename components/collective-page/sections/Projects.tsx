@@ -1,5 +1,6 @@
 import React from 'react';
 import { gql, useMutation, useQuery } from '@apollo/client';
+import type { UniqueIdentifier } from '@dnd-kit/core';
 import { get, isEmpty } from 'lodash-es';
 import dynamic from 'next/dynamic';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -7,6 +8,8 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { PROJECTS_ORDER_KEY } from '../../../lib/constants/collectives';
 import { getErrorFromGraphqlException } from '../../../lib/errors';
 import type {
+  EditAccountSettingByLegacyIdMutation,
+  EditAccountSettingByLegacyIdMutationVariables,
   ProjectsSectionSearchQuery,
   ProjectsSectionSearchQueryVariables,
 } from '../../../lib/graphql/types/v2/graphql';
@@ -58,7 +61,7 @@ type ProjectsProps = {
     slug: string;
     name: string;
     currency?: string;
-    isActive?: boolean;
+    isActive?: boolean | null;
     settings?: {
       [PROJECTS_ORDER_KEY]?: number[];
     };
@@ -68,7 +71,7 @@ type ProjectsProps = {
   showTitle?: boolean;
 };
 
-function getContributeCardsScrollDistance(width) {
+function getContributeCardsScrollDistance(width: number) {
   const oneCardScrollDistance = CONTRIBUTE_CARD_WIDTH + CONTRIBUTE_CARD_PADDING_X[0] * 2;
   if (width <= oneCardScrollDistance * 2) {
     return oneCardScrollDistance;
@@ -85,14 +88,17 @@ export default function Projects(props: ProjectsProps) {
   const hasProjectsSection = (props.projects.length >= 0 && collective.isActive) || isAdmin;
 
   const [searchTerm, setSearchTerm] = React.useState('');
-  const [draggingId, setDraggingId] = React.useState<number | null>(null);
+  const [draggingId, setDraggingId] = React.useState<UniqueIdentifier | null>(null);
   const [showProjectsAdmin, setShowProjectsAdmin] = React.useState(false);
   const [error, setError] = React.useState<Error | null>(null);
 
   const deboucedSearchTerm = useDebounced(searchTerm, 1000);
   const isSearching = !isEmpty(deboucedSearchTerm);
 
-  const [editAccountSettings, { loading: isSaving }] = useMutation(editAccountSettingMutation);
+  const [editAccountSettings, { loading: isSaving }] = useMutation<
+    EditAccountSettingByLegacyIdMutation,
+    EditAccountSettingByLegacyIdMutationVariables
+  >(editAccountSettingMutation);
   const query = useQuery<ProjectsSectionSearchQuery, ProjectsSectionSearchQueryVariables>(
     gql`
       query ProjectsSectionSearch($slug: String, $searchTerm: String) {
@@ -118,7 +124,7 @@ export default function Projects(props: ProjectsProps) {
   );
 
   const searchProjects = React.useMemo(
-    () => (query.data?.account?.projects?.nodes || []).filter(p => isAdmin || !p.isArchived),
+    () => (query.data?.account?.projects?.nodes || []).filter(p => isAdmin || !p!.isArchived),
     [isAdmin, query.data?.account?.projects?.nodes],
   );
   const collectiveProjects = React.useMemo(
@@ -146,7 +152,7 @@ export default function Projects(props: ProjectsProps) {
   }, [sortedCollectiveProjects, collective]);
 
   const onProjectsReorder = React.useCallback(
-    async (cards: Array<{ key: number }>) => {
+    async (cards: Array<{ key: UniqueIdentifier }>) => {
       const cardKeys = cards.map(c => c.key);
 
       setError(null);
@@ -160,7 +166,8 @@ export default function Projects(props: ProjectsProps) {
           update: (store, response) => {
             // We need to update the store manually because the response comes from API V2
             updateCollectiveInGraphQLV1Cache(store, collective.id, {
-              settings: response.data.editAccountSetting.settings,
+              // `update` is only called with the result of a successful mutation
+              settings: response.data!.editAccountSetting.settings,
             });
           },
         });
@@ -175,7 +182,8 @@ export default function Projects(props: ProjectsProps) {
     setShowProjectsAdmin(true);
   }, []);
 
-  const hasMore = isSearching && !query.loading && query.data?.account?.projects?.totalCount > searchProjects.length;
+  const hasMore =
+    isSearching && !query.loading && (query.data?.account?.projects?.totalCount ?? 0) > searchProjects.length;
   const isLoadingSearch = isSearching && query.loading;
   const displayedProjects = !isSearching ? sortedCollectiveProjects : searchProjects;
   if (!hasProjectsSection) {

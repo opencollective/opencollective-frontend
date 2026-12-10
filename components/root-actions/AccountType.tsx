@@ -4,6 +4,7 @@ import { useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type { EditAccountTypeMutation, EditAccountTypeMutationVariables } from '../../lib/graphql/types/v2/graphql';
 
 import CollectivePickerAsync from '../CollectivePickerAsync';
 import ConfirmationModal from '../ConfirmationModal';
@@ -35,7 +36,9 @@ const AccountType = () => {
   const { toast } = useToast();
   const intl = useIntl();
   const [selectedAccountOption, setSelectedAccountOption] = React.useState<AccountOption>([]);
-  const [editAccountType, { loading }] = useMutation(editAccountTypeMutation);
+  const [editAccountType, { loading }] = useMutation<EditAccountTypeMutation, EditAccountTypeMutationVariables>(
+    editAccountTypeMutation,
+  );
   const [isConfirmationModelOpen, setIsConfirmationModelOpen] = React.useState(false);
 
   const callToAction = selectedAccountOption?.value
@@ -73,6 +76,8 @@ const AccountType = () => {
             value={selectedAccountOption}
             noCache
             types={['USER']}
+            skipGuests={false}
+            includeArchived
           />
         )}
       </StyledInputField>
@@ -95,7 +100,7 @@ const AccountType = () => {
           continueHandler={changeAccountTypeToOrg}
           onClose={() => setIsConfirmationModelOpen(false)}
         >
-          <P>You&apos;re about to change {selectedAccountOption?.value.slug} to an Organization.</P>
+          <P>You&apos;re about to change {selectedAccountOption?.value!.slug} to an Organization.</P>
         </ConfirmationModal>
       )}
     </React.Fragment>

@@ -1,8 +1,10 @@
 import React from 'react';
+import type { ParsedUrlQueryInput } from 'querystring';
 import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
 import { encodeDateInterval } from '../../../../lib/date-utils';
+import type { AccountActivityLogQuery } from '../../../../lib/graphql/types/v2/graphql';
 
 import Container from '../../../Container';
 import PeriodFilter from '../../../filters/PeriodFilter';
@@ -24,13 +26,20 @@ const FilterLabel = styled.label`
   color: #9d9fa3;
 `;
 
-const ActivityFilters = ({ filters, onChange, account }) => {
-  const getFilterProps = (name: string, valueModifier?: (value: unknown) => unknown) => {
+type ActivityFiltersProps = {
+  filters: Record<string, string>;
+  onChange: (queryParams: ParsedUrlQueryInput) => void;
+  account: AccountActivityLogQuery['account'] | undefined;
+};
+
+const ActivityFilters = ({ filters, onChange, account }: ActivityFiltersProps) => {
+  const getFilterProps = <T,>(name: string, valueModifier?: (value: T) => string) => {
     return {
       inputId: `activity-filter-${name}`,
       value: filters?.[name],
-      onChange: value => {
-        const preparedValue = valueModifier ? valueModifier(value) : value;
+      onChange: (value: T) => {
+        // Filters without a modifier emit strings
+        const preparedValue = valueModifier ? valueModifier(value) : (value as string);
         onChange({ ...filters, [name]: value === 'ALL' ? null : preparedValue });
       },
     };
@@ -43,20 +52,25 @@ const ActivityFilters = ({ filters, onChange, account }) => {
           <FilterLabel htmlFor="activity-filter-period">
             <FormattedMessage id="Period" defaultMessage="Period" />
           </FilterLabel>
-          <PeriodFilter {...getFilterProps('period', encodeDateInterval)} />
+          <PeriodFilter
+            {...getFilterProps('period', encodeDateInterval)}
+            // The filter also accepts the encoded string kept in the URL
+            value={filters?.period as React.ComponentProps<typeof PeriodFilter>['value']}
+          />
         </FilterContainer>
         <FilterContainer width={[1, 1 / 3, 1 / 3]} pl={[0, '19px']}>
           <FilterLabel htmlFor="activity-filter-type">
             <FormattedMessage defaultMessage="Activity" id="ZmlNQ3" />
           </FilterLabel>
-          <ActivityTypeFilter account={account} {...getFilterProps('type')} />
+          <ActivityTypeFilter account={account} {...getFilterProps<string | undefined>('type')} />
         </FilterContainer>
-        {(account?.isHost || account?.childrenAccounts?.totalCount > 0) && (
+        {(account?.isHost ||
+          (account && 'childrenAccounts' in account && Number(account.childrenAccounts?.totalCount) > 0)) && (
           <FilterContainer width={[1, 1 / 3, 1 / 3]} pl={[0, '19px']}>
             <FilterLabel htmlFor="activity-filter-account">
               <FormattedMessage defaultMessage="Account" id="TwyMau" />
             </FilterLabel>
-            <ActivityAccountFilter account={account} {...getFilterProps('account')} />
+            <ActivityAccountFilter account={account} {...getFilterProps<string | undefined>('account')} />
           </FilterContainer>
         )}
       </Flex>

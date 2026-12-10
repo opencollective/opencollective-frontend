@@ -4,6 +4,11 @@ import { useRouter } from 'next/router';
 
 import { generateNotFoundError } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type {
+  CreateProjectPageParentAccountQuery,
+  CreateProjectPageParentAccountQueryVariables,
+} from '../lib/graphql/types/v2/graphql';
+import type { UserContextProps } from '../lib/hooks/useLoggedInUser';
 
 import CreateProject from '../components/create-project';
 import ErrorPage from '../components/ErrorPage';
@@ -34,13 +39,16 @@ const createProjectPageParentAccountQuery = gql`
   }
 `;
 
-const CreateProjectPage = ({ loadingLoggedInUser, LoggedInUser }) => {
+const CreateProjectPage = ({ loadingLoggedInUser, LoggedInUser }: UserContextProps) => {
   const router = useRouter();
   const slug = [router.query.parentCollectiveSlug].flat()[0];
   const skipQuery = !LoggedInUser;
-  const { loading, error, data } = useQuery(createProjectPageParentAccountQuery, {
+  const { loading, error, data } = useQuery<
+    CreateProjectPageParentAccountQuery,
+    CreateProjectPageParentAccountQueryVariables
+  >(createProjectPageParentAccountQuery, {
     skip: skipQuery,
-    variables: { slug },
+    variables: { slug: slug! }, // The route always has a parent slug
   });
 
   if (loading || loadingLoggedInUser) {

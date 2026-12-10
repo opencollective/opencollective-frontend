@@ -1,12 +1,19 @@
 import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
+import { compact } from 'lodash-es';
 import { AlertTriangle } from 'lucide-react';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
 import { getAddressFormFields } from '@/lib/address';
 import { i18nGraphqlException } from '@/lib/errors';
 import { gql } from '@/lib/graphql/helpers';
-import type { ContributorInfoAddressField } from '@/lib/graphql/types/v2/graphql';
+import type {
+  ContributorInfoAddressField,
+  PendingContributorInfoRequestQuery,
+  PendingContributorInfoRequestQueryVariables,
+  RequestContributorInfoMutation,
+  RequestContributorInfoMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { ContributorInfoField } from '@/lib/graphql/types/v2/graphql';
 
 import { isValidLegalName, locationHasAddress } from '@/components/contribution-flow/utils';
@@ -125,25 +132,31 @@ export function RequestContributorInfoModal(props: RequestContributorInfoModalPr
 
   // Preselect what is missing or invalid
   const [fields, setFields] = React.useState<ContributorInfoField[]>(() =>
-    [
+    compact([
       !isValidLegalName(account.legalName) && ContributorInfoField.LEGAL_NAME,
       (!location?.country || !locationHasAddress(location) || isMissingRequiredPart) && ContributorInfoField.ADDRESS,
-    ].filter(Boolean),
+    ]),
   );
   const [addressParts, setAddressParts] = React.useState<ContributorInfoAddressField[]>(() =>
     hasStructuredAddress
       ? addressPartsShown.filter(part => isRequiredPart(part.key) && !getPartValue(part.key)).map(part => part.field)
       : [],
   );
-  const pendingQuery = useQuery(pendingContributorInfoRequestQuery, {
-    variables: { accountId: account.id, host: { slug: props.host.slug } },
-    fetchPolicy: 'network-only',
-    notifyOnNetworkStatusChange: true, // `loading` also covers the retries
-  });
+  const pendingQuery = useQuery<PendingContributorInfoRequestQuery, PendingContributorInfoRequestQueryVariables>(
+    pendingContributorInfoRequestQuery,
+    {
+      variables: { accountId: account.id, host: { slug: props.host.slug } },
+      fetchPolicy: 'network-only',
+      notifyOnNetworkStatusChange: true, // `loading` also covers the retries
+    },
+  );
   const pendingRequest = pendingQuery.data?.account?.communityStats?.pendingContributorInfoRequest;
   const [message, setMessage] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
-  const [requestContributorInfo, { loading }] = useMutation(requestContributorInfoMutation, {
+  const [requestContributorInfo, { loading }] = useMutation<
+    RequestContributorInfoMutation,
+    RequestContributorInfoMutationVariables
+  >(requestContributorInfoMutation, {
     refetchQueries: props.refetchQueries,
   });
 

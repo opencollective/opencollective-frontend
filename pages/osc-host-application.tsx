@@ -8,8 +8,15 @@ import { defineMessages, useIntl } from 'react-intl';
 import { CollectiveType, IGNORED_TAGS } from '../lib/constants/collectives';
 import { i18nGraphqlException } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type {
+  OscCollectiveApplicationPageQuery,
+  OscCollectiveApplicationPageQueryVariables,
+  OscHostApplicationPageQuery,
+  OscHostApplicationPageQueryVariables,
+} from '../lib/graphql/types/v2/graphql';
 
 const ApplicationForm = dynamic(() => import('../components/osc-host-application/ApplicationForm'));
+import type { ApplicationFormValues } from '../components/osc-host-application/ApplicationForm';
 import ConnectGithub from '../components/osc-host-application/ConnectGithub';
 import TermsOfFiscalSponsorship from '../components/osc-host-application/TermsOfFiscalSponsorship';
 import YourInitiativeIsNearlyThere from '../components/osc-host-application/YourInitiativeIsNearlyThere';
@@ -78,26 +85,7 @@ const messages = defineMessages({
   },
 });
 
-type ApplicationData = {
-  typeOfProject?: string;
-  repositoryUrl?: string;
-  licenseSpdxId?: string;
-  extraLicenseInfo?: string;
-  amountOfMembers?: string;
-  linksToPreviousEvents?: string;
-  hasLegalEntity?: boolean;
-  useGithubValidation?: boolean;
-};
-
-type FormValues = {
-  user: { name: string; email: string };
-  collective: { name: string; slug: string; description: string; tags: string[] };
-  applicationData: ApplicationData;
-  termsOfServiceOC: boolean;
-  inviteMembers: unknown[];
-};
-
-const formValues: FormValues = {
+const formValues: ApplicationFormValues = {
   user: {
     name: '',
     email: '',
@@ -121,14 +109,21 @@ const formValues: FormValues = {
   inviteMembers: [],
 };
 
-const formatNameFromSlug = repoName => {
+const formatNameFromSlug = (repoName: string) => {
   // replaces dash and underscore with space, then capitalises the words
-  return repoName.replace(/[-_]/g, ' ').replace(/(?:^|\s)\S/g, words => words.toUpperCase());
+  return repoName.replace(/[-_]/g, ' ').replace(/(?:^|\s)\S/g, (words: string) => words.toUpperCase());
 };
 
-const OSCHostApplication = ({ loadingLoggedInUser, LoggedInUser, refetchLoggedInUser }) => {
+const OSCHostApplication = ({
+  loadingLoggedInUser,
+  LoggedInUser,
+  refetchLoggedInUser,
+}: Pick<
+  React.ComponentProps<typeof ApplicationForm>,
+  'loadingLoggedInUser' | 'LoggedInUser' | 'refetchLoggedInUser'
+>) => {
   const [checkedTermsOfFiscalSponsorship, setCheckedTermsOfFiscalSponsorship] = useState(false);
-  const [initialValues, setInitialValues] = useState<FormValues>(formValues);
+  const [initialValues, setInitialValues] = useState<ApplicationFormValues>(formValues);
 
   const resetApplicationFormValues = () => {
     setInitialValues({
@@ -147,10 +142,15 @@ const OSCHostApplication = ({ loadingLoggedInUser, LoggedInUser, refetchLoggedIn
   const step = router.query.step || 'intro';
   const collectiveSlug = router.query.collectiveSlug;
 
-  const { data: hostData } = useQuery(oscHostApplicationPageQuery);
+  const { data: hostData } = useQuery<OscHostApplicationPageQuery, OscHostApplicationPageQueryVariables>(
+    oscHostApplicationPageQuery,
+  );
 
-  const { data, loading: loadingCollective } = useQuery(oscCollectiveApplicationQuery, {
-    variables: { slug: collectiveSlug },
+  const { data, loading: loadingCollective } = useQuery<
+    OscCollectiveApplicationPageQuery,
+    OscCollectiveApplicationPageQueryVariables
+  >(oscCollectiveApplicationQuery, {
+    variables: { slug: collectiveSlug as string }, // A single query parameter
     skip: !(LoggedInUser && collectiveSlug && step === 'form'),
     onError: error => {
       toast({
@@ -162,8 +162,12 @@ const OSCHostApplication = ({ loadingLoggedInUser, LoggedInUser, refetchLoggedIn
   });
   const collective = data?.account;
   const canApplyWithCollective = collective && collective.isAdmin && collective.type === CollectiveType.COLLECTIVE;
-  const hasHost = collective && collective?.host?.id;
-  const popularTags = hostData?.tagStats?.nodes?.map(({ tag }) => tag).filter(tag => !IGNORED_TAGS.includes(tag)) || [];
+  const host = collective && 'host' in collective ? collective.host : undefined;
+  const hasHost = collective && host?.id;
+  const popularTags =
+    hostData?.tagStats?.nodes
+      ?.map(stat => stat!.tag)
+      .filter(tag => !(IGNORED_TAGS as readonly string[]).includes(tag)) || [];
 
   React.useEffect(() => {
     if (step === 'form' && collectiveSlug && collective && (!canApplyWithCollective || hasHost)) {
@@ -175,7 +179,7 @@ const OSCHostApplication = ({ loadingLoggedInUser, LoggedInUser, refetchLoggedIn
               collective.isActive
                 ? (messages['error.existingHost.description'] as MessageDescriptor)
                 : (messages['error.existingHostApplication.description'] as MessageDescriptor),
-              { hostName: collective.host.name },
+              { hostName: host!.name }, // `hasHost` is set
             )
           : intl.formatMessage(messages['error.unauthorized.description'] as MessageDescriptor, {
               name: collective.name,
@@ -226,7 +230,8 @@ const OSCHostApplication = ({ loadingLoggedInUser, LoggedInUser, refetchLoggedIn
           loadingLoggedInUser={loadingLoggedInUser}
           LoggedInUser={LoggedInUser}
           collective={collective}
-          host={hostData?.account}
+          // `numberOfAdmins` is set on the policy when the policy is
+          host={hostData?.account as React.ComponentProps<typeof ApplicationForm>['host']}
           loadingCollective={loadingCollective}
           canApplyWithCollective={canApplyWithCollective && !hasHost}
           refetchLoggedInUser={refetchLoggedInUser}

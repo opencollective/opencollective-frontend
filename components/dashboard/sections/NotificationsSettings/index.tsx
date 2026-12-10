@@ -6,6 +6,12 @@ import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
 import { gql } from '../../../../lib/graphql/helpers';
+import type {
+  ActivitySubscriptionsSettingsQuery,
+  ActivitySubscriptionsSettingsQueryVariables,
+  SetNewsletterOptInMutation,
+  SetNewsletterOptInMutationVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 
 import Avatar from '../../../Avatar';
 import { Box, Flex } from '../../../Grid';
@@ -17,10 +23,12 @@ import StyledTag from '../../../StyledTag';
 import { P, Span } from '../../../Text';
 import { Button } from '../../../ui/Button';
 import { Switch } from '../../../ui/Switch';
+import type { DashboardSectionProps } from '../../types';
 
 import CollectiveSettings from './CollectiveSettings';
 import { accountActivitySubscriptionsFieldsFragment } from './fragments';
 import GroupView from './GroupView';
+import type { NotificationsAccount } from './types';
 
 const GROUP_VIEWS = {
   COLLECTIVES: 'collectives',
@@ -88,7 +96,17 @@ const setNewsletterOptInMutation = gql`
   }
 `;
 
-const GroupSettings = ({ accounts, group, title, ...boxProps }) => {
+const GroupSettings = ({
+  accounts,
+  group,
+  title,
+  ...boxProps
+}: {
+  accounts: NotificationsAccount[];
+  group: string;
+  title: React.ReactNode;
+  mt?: number;
+}) => {
   const router = useRouter();
   const handleGroupSettings = () => router.push(`${router.asPath}/${group}`);
   const activitySubscriptions = compact(flatten(accounts.map(account => account.activitySubscriptions)));
@@ -157,25 +175,32 @@ const GroupSettings = ({ accounts, group, title, ...boxProps }) => {
   );
 };
 
-const NotificationsSettings = ({ accountSlug, subpath }) => {
-  const { data, loading, error } = useQuery(userActivitySubscriptionsQuery, {
+const NotificationsSettings = ({ accountSlug, subpath }: DashboardSectionProps) => {
+  const { data, loading, error } = useQuery<
+    ActivitySubscriptionsSettingsQuery,
+    ActivitySubscriptionsSettingsQueryVariables
+  >(userActivitySubscriptionsQuery, {
     variables: { slug: accountSlug },
   });
-  const [setNewsletterOptIn, { loading: setNewsletterOptInLoading }] = useMutation(setNewsletterOptInMutation);
+  const [setNewsletterOptIn, { loading: setNewsletterOptInLoading }] = useMutation<
+    SetNewsletterOptInMutation,
+    SetNewsletterOptInMutationVariables
+  >(setNewsletterOptInMutation);
 
-  const accounts = data?.account.memberOf.nodes.map(member => member.account) || [];
-  const hosts = accounts.filter(a => !!a.host);
-  const orgs = accounts.filter(a => a.type === 'ORGANIZATION' && !a.host);
+  // The query throws when the account is missing, and memberships always come with their account
+  const accounts: NotificationsAccount[] = data?.account!.memberOf.nodes!.map(member => member!.account!) || [];
+  const hosts = accounts.filter(a => 'host' in a && !!a.host);
+  const orgs = accounts.filter(a => a.type === 'ORGANIZATION' && !('host' in a && a.host));
   const collectives = accounts.filter(a => a.type === 'COLLECTIVE');
 
-  const backedAccounts =
-    data?.account.backerOf.nodes
-      .map(member => member.account)
+  const backedAccounts: NotificationsAccount[] =
+    data
+      ?.account!.backerOf.nodes!.map(member => member!.account!)
       // Remove accounts already listed in the advanced settings section
       .filter(backedAccount => !accounts.some(account => account.id === backedAccount.id)) || [];
 
   const view = subpath?.[0];
-  if (Object.values(GROUP_VIEWS).includes(view)) {
+  if (view && Object.values(GROUP_VIEWS).includes(view)) {
     const titles = {
       [GROUP_VIEWS.COLLECTIVES]: (
         <FormattedMessage
@@ -394,7 +419,9 @@ const NotificationsSettings = ({ accountSlug, subpath }) => {
                 </P>
                 <Switch
                   name={`newsletter-switch`}
-                  checked={data?.account?.newsletterOptIn}
+                  checked={
+                    data?.account && 'newsletterOptIn' in data.account ? data.account.newsletterOptIn! : undefined
+                  }
                   disabled={setNewsletterOptInLoading}
                   onCheckedChange={checked => setNewsletterOptIn({ variables: { newsletterOptIn: checked } })}
                 />

@@ -6,7 +6,7 @@ import { isValidLegalName, LEGAL_NAME_PATTERN, locationHasAddress } from '../uti
 
 const collective = {
   currency: 'USD',
-  host: { id: 1 },
+  host: { id: 'host' },
   policies: { CONTRIBUTOR_INFO_THRESHOLDS: { legalName: 250e2, address: 5000e2 } },
 };
 

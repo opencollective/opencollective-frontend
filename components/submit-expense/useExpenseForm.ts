@@ -119,7 +119,7 @@ export function useExpenseForm(opts: {
     type: 'new' | 'invite' | 'edit',
   ) => void;
   /** Called when submitting the plan failed (when `onSubmit` is not provided) */
-  onError?: (err) => void;
+  onError?: (err: unknown) => void;
   /** Replaces the hook's submission: receives the submission plan to execute */
   onSubmit?: (plan: ExpenseSubmissionPlan, formikHelpers: FormikHelpers<ExpenseFormValues>) => void | Promise<unknown>;
 }): ExpenseForm {
@@ -130,7 +130,7 @@ export function useExpenseForm(opts: {
   const [formQuery, setFormQuery] = React.useState<{
     variables: ExpenseFormSchemaQueryVariables;
     result: ExpenseFormQueryResult;
-  }>(null);
+  } | null>(null);
   const formQueryResult = formQuery?.result ?? null;
   const isLoadingOptionsRef = React.useRef(true);
   const startOptions = React.useRef(opts.startOptions);
@@ -224,18 +224,18 @@ export function useExpenseForm(opts: {
         track(AnalyticsEvent.EXPENSE_SUBMISSION_SUBMITTED);
         if (plan.kind === 'edit') {
           result = await editExpense({ variables: plan.variables });
-          onSuccess(result, 'edit');
+          onSuccess!(result, 'edit');
         } else if (plan.kind === 'create') {
           result = await createExpense({ variables: plan.variables });
-          onSuccess(result, 'new');
+          onSuccess!(result, 'new');
         } else {
           result = await draftExpenseAndInviteUser({ variables: plan.variables });
-          onSuccess(result, 'invite');
+          onSuccess!(result, 'invite');
         }
         track(AnalyticsEvent.EXPENSE_SUBMISSION_SUBMITTED_SUCCESS);
       } catch (err) {
         track(AnalyticsEvent.EXPENSE_SUBMISSION_SUBMITTED_ERROR);
-        onError(err);
+        onError!(err);
       }
     },
     [opts.customData, onSubmit, editExpense, onSuccess, createExpense, draftExpenseAndInviteUser, onError],
@@ -248,7 +248,7 @@ export function useExpenseForm(opts: {
         values.payoutMethodId === NEW_PAYOUT_METHOD_ID &&
         omit(validatePayoutMethod(values.newPayoutMethod), ['data.currency', 'type']);
       if (result.success === false || !isEmpty(newPayoutMethodErrors)) {
-        const errs = {};
+        const errs: Record<string, object | undefined> = {};
 
         if (result.success === false) {
           for (const issue of result.error.issues) {
@@ -441,7 +441,7 @@ export function useExpenseForm(opts: {
   const isCrossHostPayee = Boolean(payeeHost && formOptions.host && payeeHost.id !== formOptions.host.id);
   const actions = useExpenseFormActions({
     resync: refresh,
-    defaultPayoutMethodAccountSlug: isCrossHostPayee ? payeeHost.slug : expenseForm.values.payeeSlug,
+    defaultPayoutMethodAccountSlug: isCrossHostPayee ? payeeHost!.slug : expenseForm.values.payeeSlug,
     onPayoutMethodSaved: (payoutMethodId, { isNew }) => {
       setFieldValue('payoutMethodId', payoutMethodId);
       if (isNew) {

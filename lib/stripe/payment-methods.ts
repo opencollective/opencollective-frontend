@@ -45,8 +45,10 @@ const RestrictedCurrencyByStripePaymentMethod: Partial<Record<StripePaymentMetho
   [StripePaymentMethod.us_bank_account]: ['usd'],
 };
 
-export function isStripePaymentMethodEnabledForCurrency(paymentMethod, currency: string): boolean {
-  const allowedCurrencyList = RestrictedCurrencyByStripePaymentMethod[paymentMethod.toLowerCase()];
+export function isStripePaymentMethodEnabledForCurrency(paymentMethod: string, currency: string): boolean {
+  // Methods without restrictions aren't in the map
+  const allowedCurrencyList =
+    RestrictedCurrencyByStripePaymentMethod[paymentMethod.toLowerCase() as StripePaymentMethod];
   if (!allowedCurrencyList) {
     return true;
   }

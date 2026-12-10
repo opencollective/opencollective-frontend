@@ -20,7 +20,14 @@ const AcceptRejectButtons = ({
   disabled = false,
   disabledMessage = undefined,
   blockActions = false,
-  customButton = undefined,
+  customButton = undefined as
+    | ((props: {
+        onClick: () => void;
+        disabled?: boolean;
+        loading?: boolean;
+        children: React.ReactNode;
+      }) => React.ReactNode)
+    | undefined,
   editCollectiveMutation = undefined,
 }) => {
   const { LoggedInUser } = useLoggedInUser();
@@ -29,7 +36,7 @@ const AcceptRejectButtons = ({
 
   const [isConfirmingWithdraw, setIsConfirmingWithdraw] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
-  const [action, setAction] = useState(null);
+  const [action, setAction] = useState<'APPROVE' | 'REJECT' | 'WITHDRAW' | null>(null);
 
   const withdrawApplication = React.useCallback(async () => {
     setAction('WITHDRAW');

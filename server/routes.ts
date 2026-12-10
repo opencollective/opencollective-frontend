@@ -1,3 +1,4 @@
+import type { Express, NextFunction, Request, Response } from 'express';
 import express from 'express';
 import proxy from 'express-http-proxy';
 import trim from 'lodash-es/trim.js';
@@ -9,13 +10,13 @@ import downloadFileHandler from './download-file.ts';
 const baseApiUrl = process.env.INTERNAL_API_URL || process.env.API_URL;
 
 const maxAge = (maxAge: number = 60) => {
-  return (req, res, next) => {
+  return (req: Request, res: Response, next: NextFunction) => {
     res.set('Cache-Control', `public, max-age=${maxAge}`);
     next();
   };
 };
 
-export default expressApp => {
+export default (expressApp: Express) => {
   const app = expressApp;
 
   // Support older assets from website
@@ -41,7 +42,7 @@ export default expressApp => {
   if (process.env.API_PROXY === 'true') {
     app.use(
       '/api',
-      proxy(baseApiUrl, {
+      proxy(baseApiUrl!, {
         proxyReqOptDecorator: (proxyReqOpts, srcReq) => {
           for (const key of ['oc-env', 'oc-secret', 'oc-application', 'Content-Type', 'Cookie', 'Authorization']) {
             if (srcReq.headers[key]) {
@@ -56,7 +57,7 @@ export default expressApp => {
         proxyReqPathResolver: req => {
           const [pathname, search] = req.url.split('?');
           const searchParams = new URLSearchParams(search);
-          searchParams.set('api_key', process.env.API_KEY);
+          searchParams.set('api_key', process.env.API_KEY!);
           return `${pathname.replace(/api/, '/')}?${searchParams.toString()}`;
         },
         // Be consistent to the actual API limit

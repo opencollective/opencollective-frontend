@@ -1,11 +1,17 @@
 import React from 'react';
+import type { DataValue } from '@apollo/client/react/hoc';
 import { graphql } from '@apollo/client/react/hoc';
 import { get, omit, pick } from 'lodash-es';
+import type { NextPageContext } from 'next';
 import type { Router } from 'next/router';
 import { withRouter } from 'next/router';
 import type { IntlShape } from 'react-intl';
 
 import { generateNotFoundError, getErrorFromGraphqlException } from '../../lib/errors';
+import type {
+  ContributionFlowAccountQuery,
+  ContributionFlowAccountQueryVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import { PaymentMethodLegacyType } from '../../lib/graphql/types/v2/graphql';
 import { addParentToURLIfMissing } from '../../lib/url-helpers';
 import { isHiddenAccount } from '@/lib/collective';
@@ -37,9 +43,9 @@ class EmbedContributionFlowPage extends React.Component<{
   loadStripe: () => void;
   intl: IntlShape;
   LoggedInUser: LoggedInUser;
-  data: Record<string, any>;
+  data: DataValue<ContributionFlowAccountQuery, ContributionFlowAccountQueryVariables>;
 }> {
-  static getInitialProps({ query, res }) {
+  static getInitialProps({ query, res }: NextPageContext) {
     if (res) {
       res.removeHeader('X-Frame-Options');
     }
@@ -47,7 +53,7 @@ class EmbedContributionFlowPage extends React.Component<{
     return {
       // Route parameters
       collectiveSlug: query.eventSlug || query.collectiveSlug,
-      tierId: parseInt(query.tierId) || null,
+      tierId: parseInt(query.tierId as string) || null,
       // Query parameters
       error: query.error,
       queryParams: EmbedContributionFlowUrlQueryHelper.decode(query),
@@ -59,13 +65,14 @@ class EmbedContributionFlowPage extends React.Component<{
     const { router, data } = this.props;
     const account = data?.account;
     const path = router.asPath;
-    const rawPath = path.replace(new RegExp(`^/embed/${account?.slug}/`), '/');
+    // Path after the account, whether or not the URL is nested under a parent (`/embed/:parent/(events|projects)/:slug`)
+    const rawPath = path.replace(new RegExp(`^/embed/(?:[^/]+/(?:events|projects)/)?${account?.slug}/`, 'i'), '/');
     addParentToURLIfMissing(router, account, rawPath, undefined, { prefix: '/embed' });
     this.postMessage('initialized');
     window.addEventListener('resize', this.onResize);
   }
 
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps: Readonly<EmbedContributionFlowPage['props']>) {
     const hostPath = 'data.account.host';
     if (get(this.props, hostPath) !== get(prevProps, hostPath)) {
       this.loadExternalScripts();
@@ -83,13 +90,13 @@ class EmbedContributionFlowPage extends React.Component<{
     this.postMessage('resized');
   };
 
-  postMessage(event, payload = null) {
+  postMessage(event: string, payload: Record<string, unknown> | null = null) {
     if (window.parent) {
       try {
         const size = { height: document.body.scrollHeight, width: document.body.scrollWidth };
-        const message = { event, size };
+        const message: { event: string; size: typeof size; payload?: Record<string, unknown> } = { event, size };
         if (payload) {
-          message['payload'] = payload;
+          message.payload = payload;
         }
 
         window.parent.postMessage(message, '*');
@@ -101,7 +108,11 @@ class EmbedContributionFlowPage extends React.Component<{
   }
 
   loadExternalScripts() {
-    const supportedPaymentMethods = get(this.props.data, 'account.host.supportedPaymentMethods', []);
+    const supportedPaymentMethods: Array<PaymentMethodLegacyType | null> = get(
+      this.props.data,
+      'account.host.supportedPaymentMethods',
+      [],
+    );
     if (supportedPaymentMethods.includes(PaymentMethodLegacyType.CREDIT_CARD)) {
       this.props.loadStripe();
     }
@@ -136,18 +147,28 @@ class EmbedContributionFlowPage extends React.Component<{
           <ContributionFlowContainer
             isEmbed
             collective={account}
-            host={account.host}
+            host={'host' in account! ? account.host : undefined}
             tier={tier}
             error={this.props.error}
             contributorProfiles={me?.contributorProfiles || []}
-            onStepChange={step =>
+            onStepChange={(step: unknown) =>
               this.postMessage('stepChange', {
                 step,
                 height: document.body.scrollHeight,
                 width: document.body.scrollWidth,
               })
             }
-            onSuccess={order =>
+            onSuccess={(order: {
+              id: string;
+              legacyId: number;
+              status: string;
+              frequency: string;
+              amount: object;
+              platformTipAmount?: object | null;
+              tier?: { id: string } | null;
+              fromAccount: { id: string };
+              toAccount: { id: string };
+            }) =>
               this.postMessage('success', {
                 order: {
                   id: order.id,
@@ -188,8 +209,12 @@ class EmbedContributionFlowPage extends React.Component<{
   }
 }
 
-const addContributionFlowData = graphql(contributionFlowAccountQuery, {
-  options: (props: { collectiveSlug: string; tierId: number }) => ({
+const addContributionFlowData = graphql<
+  Pick<React.ComponentProps<typeof EmbedContributionFlowPage>, 'collectiveSlug' | 'tierId'>,
+  ContributionFlowAccountQuery,
+  ContributionFlowAccountQueryVariables
+>(contributionFlowAccountQuery, {
+  options: props => ({
     variables: { collectiveSlug: props.collectiveSlug, tierId: props.tierId, includeTier: Boolean(props.tierId) },
   }),
 });

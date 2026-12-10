@@ -1,4 +1,5 @@
 import React, { Fragment } from 'react';
+import type { MutationFunction } from '@apollo/client';
 import { graphql } from '@apollo/client/react/hoc';
 import { get } from 'lodash-es';
 import memoizeOne from 'memoize-one';
@@ -8,6 +9,10 @@ import { FormattedMessage } from 'react-intl';
 
 import { CONNECTED_COLLECTIVES_ORDER_KEY } from '../../../lib/constants/collectives';
 import { getErrorFromGraphqlException } from '../../../lib/errors';
+import type {
+  EditAccountSettingByLegacyIdMutation,
+  EditAccountSettingByLegacyIdMutationVariables,
+} from '../../../lib/graphql/types/v2/graphql';
 import { sortConnectedCollectives, updateCollectiveInGraphQLV1Cache } from '@/lib/collective';
 import { EMPTY_ARRAY } from '@/lib/constants/utils';
 import injectIntl from '@/lib/injectIntl';
@@ -16,6 +21,7 @@ import Container from '../../Container';
 import { CONTRIBUTE_CARD_WIDTH } from '../../contribute-cards/constants';
 import { CONTRIBUTE_CARD_PADDING_X } from '../../contribute-cards/ContributeCardContainer';
 import ContributeCollective from '../../contribute-cards/ContributeCollective';
+import type { SortableContributeCard } from '../../contribute-cards/DraggableContributeCardWrapper';
 import { Box } from '../../Grid';
 import HorizontalScroller from '../../HorizontalScroller';
 import Link from '../../Link';
@@ -38,23 +44,29 @@ type ConnectedCollectiveItem = {
 
 type ConnectedCollectivesProps = {
   /** Collective */
-  collective?: { id: number; slug: string; name: string; isActive?: boolean; settings?: Record<string, unknown> };
+  collective: { id: number; slug: string; name: string; isActive?: boolean | null; settings?: Record<string, unknown> };
   connectedCollectives?: ConnectedCollectiveItem[];
   isAdmin?: boolean;
-  editAccountSettings?: (options: unknown) => Promise<unknown>;
   /** @ignore from injectIntl */
   intl?: IntlShape;
 };
 
+type EditAccountSettings = MutationFunction<
+  EditAccountSettingByLegacyIdMutation,
+  EditAccountSettingByLegacyIdMutationVariables
+>;
+
+type ConnectedCollectivesInnerProps = ConnectedCollectivesProps & { editAccountSettings: EditAccountSettings };
+
 type ConnectedCollectivesState = {
   showConnectedCollectivesAdmin: boolean;
   isSaving: boolean;
-  draggingId: number | string;
+  draggingId: number | string | null;
   error?: unknown;
 };
 
-class ConnectedCollectives extends React.PureComponent<ConnectedCollectivesProps, ConnectedCollectivesState> {
-  state = {
+class ConnectedCollectives extends React.PureComponent<ConnectedCollectivesInnerProps, ConnectedCollectivesState> {
+  state: ConnectedCollectivesState = {
     showConnectedCollectivesAdmin: false,
     isSaving: false,
     draggingId: null,
@@ -64,7 +76,7 @@ class ConnectedCollectives extends React.PureComponent<ConnectedCollectivesProps
     this.setState({ showConnectedCollectivesAdmin: true });
   };
 
-  getContributeCardsScrollDistance = width => {
+  getContributeCardsScrollDistance = (width: number) => {
     const oneCardScrollDistance = CONTRIBUTE_CARD_WIDTH + CONTRIBUTE_CARD_PADDING_X[0] * 2;
     if (width <= oneCardScrollDistance * 2) {
       return oneCardScrollDistance;
@@ -75,7 +87,7 @@ class ConnectedCollectives extends React.PureComponent<ConnectedCollectivesProps
     }
   };
 
-  onConnectedCollectivesReorder = async cards => {
+  onConnectedCollectivesReorder = async (cards: SortableContributeCard[]) => {
     const { collective, editAccountSettings } = this.props;
     const cardKeys = cards.map(c => c.key);
 
@@ -88,7 +100,8 @@ class ConnectedCollectives extends React.PureComponent<ConnectedCollectivesProps
         update: (store, response) => {
           // We need to update the store manually because the response comes from API V2
           updateCollectiveInGraphQLV1Cache(store, collective.id, {
-            settings: response.data.editAccountSetting.settings,
+            // `update` is only called with the result of a successful mutation
+            settings: response.data!.editAccountSetting.settings,
           });
         },
       });
@@ -98,7 +111,7 @@ class ConnectedCollectives extends React.PureComponent<ConnectedCollectivesProps
     }
   };
 
-  getConnectedCollectiveCards = memoizeOne(connectedCollectives => {
+  getConnectedCollectiveCards = memoizeOne((connectedCollectives: ConnectedCollectiveItem[]) => {
     return connectedCollectives.map(({ id, collective }) => ({
       key: id,
       Component: ContributeCollective,
@@ -108,7 +121,7 @@ class ConnectedCollectives extends React.PureComponent<ConnectedCollectivesProps
     }));
   });
 
-  sortConnectedCollectives = memoizeOne((connectedCollectives, orderKeys) => {
+  sortConnectedCollectives = memoizeOne((connectedCollectives: ConnectedCollectiveItem[], orderKeys: string[]) => {
     return sortConnectedCollectives(connectedCollectives, orderKeys);
   });
 
@@ -121,7 +134,8 @@ class ConnectedCollectives extends React.PureComponent<ConnectedCollectivesProps
     }
 
     // Get order keys and sort connected collectives
-    const orderKeys = get(collective.settings, CONNECTED_COLLECTIVES_ORDER_KEY, EMPTY_ARRAY);
+    // The setting stores the keys of the cards, in the order they are displayed
+    const orderKeys = get(collective.settings, CONNECTED_COLLECTIVES_ORDER_KEY, EMPTY_ARRAY) as string[];
     const sortedConnectedCollectives = this.sortConnectedCollectives(connectedCollectives, orderKeys);
     const connectedCollectiveCards = this.getConnectedCollectiveCards(sortedConnectedCollectives);
 
@@ -180,9 +194,9 @@ class ConnectedCollectives extends React.PureComponent<ConnectedCollectivesProps
 
 const addEditAccountSettingMutation = graphql<
   ConnectedCollectivesProps,
-  { editAccountSetting: { id: string; settings: Record<string, unknown> } },
-  Record<string, unknown>,
-  { editAccountSettings?: (options: unknown) => Promise<unknown> }
+  EditAccountSettingByLegacyIdMutation,
+  EditAccountSettingByLegacyIdMutationVariables,
+  { editAccountSettings: EditAccountSettings }
 >(editAccountSettingMutation, {
   name: 'editAccountSettings',
 });

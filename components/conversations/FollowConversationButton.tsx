@@ -8,6 +8,13 @@ import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  FollowConversationMutation,
+  FollowConversationMutationVariables,
+  IsUserFollowingConversationQuery,
+  IsUserFollowingConversationQueryVariables,
+} from '../../lib/graphql/types/v2/graphql';
+import type LoggedInUser from '../../lib/LoggedInUser';
 
 import Link from '../Link';
 import StyledButton from '../StyledButton';
@@ -33,13 +40,36 @@ const ButtonLabel = styled(Span).attrs({
  * A button that checks if current user is subscribed to the conversation.
  * Because it fires a request, this button should **not** be used in lists.
  */
-const FollowConversationButton = ({ conversationId, onChange, isCompact, LoggedInUser, loadingLoggedInUser }) => {
-  const [followConversation, { loading: submitting }] = useMutation(followConversationMutation);
+type FollowConversationButtonProps = {
+  conversationId: string;
+  onChange?: (
+    isFollowing: boolean | null | undefined,
+    loggedInAccount: IsUserFollowingConversationQuery['loggedInAccount'],
+  ) => void;
+  isCompact?: boolean;
+  LoggedInUser?: LoggedInUser | null;
+  loadingLoggedInUser?: boolean;
+};
 
-  const { data, loading } = useQuery(isUserFollowingConversationQuery, {
-    variables: { id: conversationId },
-    skip: !LoggedInUser,
-  });
+const FollowConversationButton = ({
+  conversationId,
+  onChange,
+  isCompact,
+  LoggedInUser,
+  loadingLoggedInUser,
+}: FollowConversationButtonProps) => {
+  const [followConversation, { loading: submitting }] = useMutation<
+    FollowConversationMutation,
+    FollowConversationMutationVariables
+  >(followConversationMutation);
+
+  const { data, loading } = useQuery<IsUserFollowingConversationQuery, IsUserFollowingConversationQueryVariables>(
+    isUserFollowingConversationQuery,
+    {
+      variables: { id: conversationId },
+      skip: !LoggedInUser,
+    },
+  );
 
   // When user is logged out
   if (!loadingLoggedInUser && !LoggedInUser) {
@@ -77,19 +107,18 @@ const FollowConversationButton = ({ conversationId, onChange, isCompact, LoggedI
           update: (client, { data }) => {
             const isFollowing = get(data, 'followConversation');
             const queryParams = { query: isUserFollowingConversationQuery, variables: { id: conversationId } };
-            const cacheData = client.readQuery<{ loggedInAccount?: { isFollowingConversation?: boolean } }>(
-              queryParams,
-            );
-            client.writeQuery({
+            const cacheData = client.readQuery<IsUserFollowingConversationQuery>(queryParams);
+            client.writeQuery<IsUserFollowingConversationQuery>({
               query: isUserFollowingConversationQuery,
               variables: { id: conversationId },
               data: {
                 ...cacheData,
-                loggedInAccount: { ...cacheData.loggedInAccount, isFollowingConversation: isFollowing },
+                // The query is read from the cache, as the button is disabled until it is loaded
+                loggedInAccount: { ...cacheData!.loggedInAccount!, isFollowingConversation: isFollowing! },
               },
             });
           },
-        }).then(result => onChange && onChange(result.data.followConversation, loggedInAccount));
+        }).then(result => onChange && onChange(result.data!.followConversation, loggedInAccount));
       }}
     >
       {isFollowing ? (

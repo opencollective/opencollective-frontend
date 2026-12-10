@@ -2,6 +2,7 @@ import React, { Fragment, useEffect, useState } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { themeGet } from '@styled-system/theme-get';
 import { first, get, last, startCase } from 'lodash-es';
+import type { IntlShape } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 
@@ -12,6 +13,13 @@ import { formatCurrency, roundCentsAmount } from '../../lib/currency-utils';
 import { getIntervalFromContributionFrequency } from '../../lib/date-utils';
 import { getErrorFromGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  Currency,
+  UpdateOrderMutation,
+  UpdateOrderMutationVariables,
+  UpdateOrderPopUpTiersQuery,
+  UpdateOrderPopUpTiersQueryVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import { DEFAULT_MINIMUM_AMOUNT, DEFAULT_PRESETS } from '../../lib/tier-utils';
 
 import { NewPlatformTipSelector } from '../contribution-flow/NewPlatformTipContainer';
@@ -31,6 +39,7 @@ import { P } from '../Text';
 import { useToast } from '../ui/useToast';
 
 import { getSubscriptionStartDate } from './AddPaymentMethod';
+import type { RecurringContributionOrder } from './types';
 
 const TierBox = styled(Flex)`
   border-top: 1px solid ${themeGet('colors.black.300')};
@@ -128,17 +137,49 @@ export const tiersQuery = gql`
 // TODO: internationalize me
 const OTHER_LABEL = 'Other';
 
-export const useUpdateOrder = ({ contribution, onSuccess }) => {
+type AmountOption = { label: string; value: number | null };
+
+type ContributeOption = {
+  key: string;
+  title: string;
+  flexible: boolean;
+  amount: number;
+  id: string | null;
+  currency: Currency;
+  interval?: string | null;
+  presets: number[] | null;
+  minimumAmount: number;
+  isCustom?: boolean;
+};
+
+type TiersAccount = Extract<NonNullable<UpdateOrderPopUpTiersQuery['account']>, { __typename?: 'Collective' }>;
+type QueriedTier = NonNullable<NonNullable<TiersAccount['tiers']['nodes']>[number]>;
+/** The schema allows amounts without value or currency, but the API sets them for the tier amount types using them */
+type UpdateOrderTier = QueriedTier & {
+  amount: { valueInCents: number; currency: Currency };
+  minimumAmount: { valueInCents: number };
+};
+
+type OrderToUpdate = Pick<RecurringContributionOrder, 'id' | 'amount' | 'platformTipAmount'>;
+
+type OrderToSelectOptionsFor = Pick<
+  RecurringContributionOrder,
+  'id' | 'amount' | 'frequency' | 'tier' | 'pendingTierChange'
+>;
+
+export const useUpdateOrder = ({ contribution, onSuccess }: { contribution: OrderToUpdate; onSuccess: () => void }) => {
   const { toast } = useToast();
-  const [submitUpdateOrder, { loading }] = useMutation(updateOrderMutation);
+  const [submitUpdateOrder, { loading }] = useMutation<UpdateOrderMutation, UpdateOrderMutationVariables>(
+    updateOrderMutation,
+  );
   return {
     isSubmittingOrder: loading,
     updateOrder: async (
-      selectedTier,
-      selectedAmountOption,
-      inputAmountValue,
-      paypalSubscriptionId = null,
-      platformTipAmount = null,
+      selectedTier: { id?: string | null } | null | undefined,
+      selectedAmountOption: AmountOption,
+      inputAmountValue: number | null,
+      paypalSubscriptionId: string | null | undefined = null,
+      platformTipAmount: number | null = null,
     ) => {
       try {
         const result = await submitUpdateOrder({
@@ -189,12 +230,20 @@ export const useUpdateOrder = ({ contribution, onSuccess }) => {
   };
 };
 
-export const useUpdatePlatformTip = ({ contribution, onSuccess }) => {
+export const useUpdatePlatformTip = ({
+  contribution,
+  onSuccess,
+}: {
+  contribution: OrderToUpdate;
+  onSuccess: () => void;
+}) => {
   const { toast } = useToast();
-  const [submitUpdateOrder, { loading }] = useMutation(updateOrderMutation);
+  const [submitUpdateOrder, { loading }] = useMutation<UpdateOrderMutation, UpdateOrderMutationVariables>(
+    updateOrderMutation,
+  );
   return {
     isSubmittingPlatformTip: loading,
-    updatePlatformTip: async (platformTipAmount, paypalSubscriptionId = null) => {
+    updatePlatformTip: async (platformTipAmount: number, paypalSubscriptionId: string | null | undefined = null) => {
       try {
         await submitUpdateOrder({
           variables: {
@@ -226,7 +275,7 @@ export const useUpdatePlatformTip = ({ contribution, onSuccess }) => {
   };
 };
 
-export const getPlatformTipOptionFromAmount = (value, amount, currency) => {
+export const getPlatformTipOptionFromAmount = (value: number, amount: number, currency: Currency) => {
   if (!value) {
     return PlatformTipOption.OTHER;
   }
@@ -240,9 +289,16 @@ export const getPlatformTipOptionFromAmount = (value, amount, currency) => {
   return matchingPreset?.option || PlatformTipOption.OTHER;
 };
 
-const getTierAmountOptions = (selectedTier, contribution, locale) => {
+const getTierAmountOptions = (
+  selectedTier: ContributeOption | null | undefined,
+  contribution: OrderToSelectOptionsFor,
+  locale: string,
+): AmountOption[] => {
   const currency = contribution.amount.currency;
-  const buildOptionFromAmount = amount => ({ label: formatCurrency(amount, currency, { locale }), value: amount });
+  const buildOptionFromAmount = (amount: number) => ({
+    label: formatCurrency(amount, currency, { locale }),
+    value: amount,
+  });
   if (selectedTier && !selectedTier?.flexible) {
     return [buildOptionFromAmount(selectedTier.amount)];
   } else {
@@ -253,18 +309,23 @@ const getTierAmountOptions = (selectedTier, contribution, locale) => {
   }
 };
 
-const getContributeOptions = (intl, contribution, tiers, disableCustomContributions) => {
-  const tierOptions = (tiers || [])
+const getContributeOptions = (
+  intl: IntlShape,
+  contribution: OrderToSelectOptionsFor,
+  tiers: UpdateOrderTier[] | null | undefined,
+  disableCustomContributions: boolean,
+) => {
+  const tierOptions: ContributeOption[] = (tiers || [])
     .filter(tier => tier.interval !== null)
     .map(tier => ({
       key: `${contribution.id}-tier-${tier.id}`,
-      title: tier.name,
+      title: tier.name!, // Tiers have a name
       flexible: tier.amountType === AmountTypes.FLEXIBLE,
       amount: tier.amountType === AmountTypes.FLEXIBLE ? tier.minimumAmount.valueInCents : tier.amount.valueInCents,
       id: tier.id,
       currency: tier.amount.currency,
       interval: tier.interval,
-      presets: tier.presets,
+      presets: tier.presets as number[] | null, // The list has no null entries
       minimumAmount:
         tier.amountType === AmountTypes.FLEXIBLE ? tier.minimumAmount.valueInCents : DEFAULT_MINIMUM_AMOUNT,
     }));
@@ -285,7 +346,10 @@ const getContributeOptions = (intl, contribution, tiers, disableCustomContributi
   return tierOptions;
 };
 
-const geSelectedContributeOption = (contribution, tiersOptions) => {
+const geSelectedContributeOption = (
+  contribution: Pick<RecurringContributionOrder, 'tier' | 'pendingTierChange'>,
+  tiersOptions: ContributeOption[],
+) => {
   const defaultContribution =
     tiersOptions.find(option => option.isCustom) || tiersOptions.find(option => option.interval);
   // An upgrade waiting for a payment is what the contributor last chose
@@ -300,13 +364,18 @@ const geSelectedContributeOption = (contribution, tiersOptions) => {
   }
 };
 
-export const useContributeOptions = (order, tiers, tiersLoading, disableCustomContributions) => {
+export const useContributeOptions = (
+  order: OrderToSelectOptionsFor,
+  tiers: UpdateOrderTier[] | null | undefined,
+  tiersLoading: boolean,
+  disableCustomContributions: boolean,
+) => {
   const intl = useIntl();
   const [loading, setLoading] = useState(true);
-  const [selectedContributeOption, setSelectedContributeOption] = useState(null);
-  const [amountOptions, setAmountOptions] = useState(null);
-  const [selectedAmountOption, setSelectedAmountOption] = useState(null);
-  const [inputAmountValue, setInputAmountValue] = useState(null);
+  const [selectedContributeOption, setSelectedContributeOption] = useState<ContributeOption | null>(null);
+  const [amountOptions, setAmountOptions] = useState<AmountOption[] | null>(null);
+  const [selectedAmountOption, setSelectedAmountOption] = useState<AmountOption | null>(null);
+  const [inputAmountValue, setInputAmountValue] = useState<number | null>(null);
 
   const contributeOptions = React.useMemo(() => {
     return getContributeOptions(intl, order, tiers, disableCustomContributions);
@@ -330,7 +399,7 @@ export const useContributeOptions = (order, tiers, tiersLoading, disableCustomCo
       const options = getTierAmountOptions(selectedContributeOption, order, intl.locale);
       setAmountOptions(options);
 
-      let option;
+      let option: AmountOption | undefined;
       if ((selectedContributeOption.id || null) !== (getTargetTier(order)?.id || null)) {
         // Just pick first if tier is different than current one
         option = first(options);
@@ -338,8 +407,9 @@ export const useContributeOptions = (order, tiers, tiersLoading, disableCustomCo
         // Find one of the presets, or default to the last one which is supposed to be "Other" by convention
         option = options.find(option => option.value === order.amount.valueInCents) || last(options);
       }
-      setSelectedAmountOption(option);
-      setInputAmountValue(option.value || order.amount.valueInCents);
+      // There is always at least one option
+      setSelectedAmountOption(option!);
+      setInputAmountValue(option!.value || order.amount.valueInCents);
     }
   }, [selectedContributeOption]);
 
@@ -356,9 +426,15 @@ export const useContributeOptions = (order, tiers, tiersLoading, disableCustomCo
   };
 };
 
-export const ContributionInterval = ({ tier, contribution }) => {
+export const ContributionInterval = ({
+  tier,
+  contribution,
+}: {
+  tier: { id: string | null; interval?: string | null };
+  contribution: Pick<RecurringContributionOrder, 'tier' | 'frequency'>;
+}) => {
   const isActiveTier = contribution.tier?.id && contribution.tier.id === tier.id;
-  let interval = null;
+  let interval: string | null = null;
 
   if (isActiveTier) {
     interval = getIntervalFromContributionFrequency(contribution.frequency);
@@ -385,16 +461,24 @@ export const ContributionInterval = ({ tier, contribution }) => {
   }
 };
 
-const UpdateOrderPopUp = ({ contribution, onCloseEdit }) => {
+type PopUpProps = {
+  contribution: RecurringContributionOrder;
+  onCloseEdit: () => void;
+};
+
+const UpdateOrderPopUp = ({ contribution, onCloseEdit }: PopUpProps) => {
   // GraphQL mutations and queries
   const queryVariables = { slug: contribution.toAccount.slug };
-  const { data, loading: tiersLoading } = useQuery(tiersQuery, { variables: queryVariables });
+  const { data, loading: tiersLoading } = useQuery<UpdateOrderPopUpTiersQuery, UpdateOrderPopUpTiersQueryVariables>(
+    tiersQuery,
+    { variables: queryVariables },
+  );
 
   // state management
   const { locale } = useIntl();
   const { toast } = useToast();
   const { isSubmittingOrder, updateOrder } = useUpdateOrder({ contribution, onSuccess: onCloseEdit });
-  const tiers = get(data, 'account.tiers.nodes', null);
+  const tiers = get(data, 'account.tiers.nodes', null) as UpdateOrderTier[] | null; // The list has no null entries
   const disableCustomContributions = get(data, 'account.settings.disableCustomContributions', false);
   const contributeOptionsState = useContributeOptions(contribution, tiers, tiersLoading, disableCustomContributions);
   const {
@@ -407,12 +491,12 @@ const UpdateOrderPopUp = ({ contribution, onCloseEdit }) => {
     setSelectedContributeOption,
   } = contributeOptionsState;
   const selectedTier = selectedContributeOption?.isCustom ? null : selectedContributeOption;
-  const isPaypal = contribution.paymentMethod.service === PAYMENT_METHOD_SERVICE.PAYPAL;
+  const isPaypal = contribution.paymentMethod!.service === PAYMENT_METHOD_SERVICE.PAYPAL;
   const newAmount = selectedAmountOption?.label === OTHER_LABEL ? inputAmountValue : selectedAmountOption?.value;
-  const newTotalAmount = newAmount + (contribution.platformTipAmount?.valueInCents || 0);
+  const newTotalAmount = newAmount! + (contribution.platformTipAmount?.valueInCents || 0);
 
   // When we change the amount option (One of the presets or Other)
-  const setSelectedAmountOption = ({ label, value }) => {
+  const setSelectedAmountOption = ({ label, value }: AmountOption) => {
     // Always set "Other" input value to the last one selected
     // "Other" itself doesn't have a pre-defined value
     if (label !== OTHER_LABEL) {
@@ -468,7 +552,7 @@ const UpdateOrderPopUp = ({ contribution, onCloseEdit }) => {
                         <StyledSelect
                           inputId={`tier-amount-select-${contribution.id}`}
                           data-cy="tier-amount-select"
-                          onChange={setSelectedAmountOption}
+                          onChange={(option: AmountOption | null) => setSelectedAmountOption(option!)}
                           value={selectedAmountOption}
                           options={amountOptions}
                           my={2}
@@ -546,8 +630,8 @@ const UpdateOrderPopUp = ({ contribution, onCloseEdit }) => {
             tier={selectedTier}
             style={{ height: 25, size: 'small' }}
             subscriptionStartDate={getSubscriptionStartDate(contribution)}
-            onError={e => toast({ variant: 'error', title: e.message })}
-            onSuccess={({ subscriptionId }) =>
+            onError={(e: { message: string }) => toast({ variant: 'error', title: e.message })}
+            onSuccess={({ subscriptionId }: { subscriptionId?: string }) =>
               updateOrder(selectedTier, selectedAmountOption, inputAmountValue, subscriptionId)
             }
           />
@@ -559,7 +643,8 @@ const UpdateOrderPopUp = ({ contribution, onCloseEdit }) => {
             buttonStyle="secondary"
             loading={isSubmittingOrder}
             data-cy="recurring-contribution-update-order-button"
-            onClick={() => updateOrder(selectedTier, selectedAmountOption, inputAmountValue)}
+            // The options are selected once the list is loaded
+            onClick={() => updateOrder(selectedTier, selectedAmountOption!, inputAmountValue)}
           >
             <FormattedMessage id="actions.update" defaultMessage="Update" />
           </StyledButton>
@@ -569,7 +654,7 @@ const UpdateOrderPopUp = ({ contribution, onCloseEdit }) => {
   );
 };
 
-export const UpdatePlatformTipPopUp = ({ contribution, onCloseEdit }) => {
+export const UpdatePlatformTipPopUp = ({ contribution, onCloseEdit }: PopUpProps) => {
   const { toast } = useToast();
   const orderAmount = contribution.amount.valueInCents;
   const orderCurrency = contribution.amount.currency;
@@ -590,7 +675,7 @@ export const UpdatePlatformTipPopUp = ({ contribution, onCloseEdit }) => {
     }
   }, [orderAmount, storedTipAmount, orderCurrency]);
   const { isSubmittingPlatformTip, updatePlatformTip } = useUpdatePlatformTip({ contribution, onSuccess: onCloseEdit });
-  const isPaypal = contribution.paymentMethod.service === PAYMENT_METHOD_SERVICE.PAYPAL;
+  const isPaypal = contribution.paymentMethod!.service === PAYMENT_METHOD_SERVICE.PAYPAL;
   const totalAmount = contribution.totalAmount.valueInCents - storedTipAmount + tipAmount;
 
   return (
@@ -615,7 +700,8 @@ export const UpdatePlatformTipPopUp = ({ contribution, onCloseEdit }) => {
           value={tipAmount}
           onChange={(selectedOption, value) => {
             setSelectedTipOption(selectedOption);
-            setTipAmount(Number.isFinite(value) ? value : 0);
+            // `Number.isFinite` is only true for numbers
+            setTipAmount(Number.isFinite(value) ? (value as number) : 0);
           }}
         />
       </Box>
@@ -640,8 +726,10 @@ export const UpdatePlatformTipPopUp = ({ contribution, onCloseEdit }) => {
             tier={contribution.tier}
             style={{ height: 25, size: 'small' }}
             subscriptionStartDate={getSubscriptionStartDate(contribution)}
-            onError={e => toast({ variant: 'error', title: e.message })}
-            onSuccess={({ subscriptionId }) => updatePlatformTip(tipAmount, subscriptionId)}
+            onError={(e: { message: string }) => toast({ variant: 'error', title: e.message })}
+            onSuccess={({ subscriptionId }: { subscriptionId?: string }) =>
+              updatePlatformTip(tipAmount, subscriptionId)
+            }
           />
         ) : (
           <StyledButton

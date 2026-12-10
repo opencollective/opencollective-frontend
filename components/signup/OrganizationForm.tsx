@@ -7,9 +7,10 @@ import { useRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
-import { suggestSlug } from '@/lib/collective';
+import { stripPlatformUrlFromSlug, suggestSlug } from '@/lib/collective';
 import { getCurrencyForCountry } from '@/lib/currency-utils';
 import { formatErrorMessage, getErrorFromGraphqlException } from '@/lib/errors';
+import type { OrganizationSignupMutation } from '@/lib/graphql/types/v2/graphql';
 import { CountryIso, Currency } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import { i18nCountryName } from '@/lib/i18n';
@@ -91,16 +92,17 @@ function SyncLoggedInIndividual({
 
 export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProps) {
   const intl = useIntl();
-  const formikRef = useRef<FormikProps<CreateOrganizationValuesSchema>>(undefined);
+  const formikRef = useRef<FormikProps<CreateOrganizationValuesSchema> | null>(null);
   const countryInputRef = useRef<HTMLInputElement>(null);
   const currencyInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const { LoggedInUser, refetchLoggedInUser } = useLoggedInUser();
-  const [createOrganization] = useMutation(createOrganizationMutation);
+  const [createOrganization] = useMutation<OrganizationSignupMutation>(createOrganizationMutation);
   const [showCountrySelect, setShowCountrySelect] = useState(false);
   const [showCurrencySelect, setShowCurrencySelect] = useState(false);
-  const [captchaResult, setCaptchaResult] = useState(null);
+  const [captchaResult, setCaptchaResult] =
+    useState<Parameters<React.ComponentProps<typeof Captcha>['onVerify']>[0]>(null);
   const getCountryLabel = (countryISO: string) => `${getFlagEmoji(countryISO)} ${i18nCountryName(intl, countryISO)}`;
 
   const countryOptions = useMemo(() => {
@@ -132,7 +134,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
     [LoggedInUser?.id],
   );
   const handleOpenCountrySelect = useCallback(
-    open => {
+    (open: boolean) => {
       setShowCountrySelect(open);
       if (open) {
         setTimeout(() => {
@@ -143,7 +145,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
     [countryInputRef],
   );
   const openCurrencySelect = useCallback(
-    open => {
+    (open: boolean) => {
       setShowCurrencySelect(open);
       if (open) {
         setTimeout(() => {
@@ -159,7 +161,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
       const formik = formikRef.current;
       if (!formik.values.organization?.countryISO) {
         const countryCode = getCountryCodeFromLocalBrowserLanguage();
-        const countryISO = countryCode && CountryIso[countryCode];
+        const countryISO = countryCode && CountryIso[countryCode as keyof typeof CountryIso];
         if (countryISO) {
           formik.setFieldValue('organization.countryISO', countryISO);
           formik.setFieldValue('organization.currency', getCurrencyForCountry(countryISO));
@@ -183,7 +185,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
         },
       });
 
-      setCreatedAccount(result.data.createOrganization);
+      setCreatedAccount!(result.data!.createOrganization);
       toast({
         variant: 'success',
         message: intl.formatMessage({
@@ -198,7 +200,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
       setLoading(false);
       const gqlError = getErrorFromGraphqlException(error);
       if (gqlError?.payload?.code?.includes('SLUG')) {
-        formikRef.current?.setFieldError('organization.slug', formatErrorMessage(intl, gqlError));
+        formikRef.current?.setFieldError('organization.slug', formatErrorMessage(intl, gqlError) as string | undefined);
       }
       toast({
         variant: 'error',
@@ -376,7 +378,14 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
                 name="organization.slug"
                 label={<FormattedMessage id="createCollective.form.slugLabel" defaultMessage="Set your profile URL" />}
               >
-                {({ field }) => <InputGroup className="w-full" prepend="opencollective.com/" {...field} />}
+                {({ field }) => (
+                  <InputGroup
+                    className="w-full"
+                    prepend="opencollective.com/"
+                    {...field}
+                    onChange={e => setFieldValue(field.name, stripPlatformUrlFromSlug(e.target.value))}
+                  />
+                )}
               </FormField>
               <FormField
                 name="organization.description"

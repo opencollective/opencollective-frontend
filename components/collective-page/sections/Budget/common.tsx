@@ -1,10 +1,6 @@
 import React from 'react';
-import type { ApexOptions } from 'apexcharts';
-import dayjs from 'dayjs';
 import { styled } from 'styled-components';
 import { margin } from 'styled-system';
-
-import { formatAmountForLegend } from '../../../../lib/charts';
 
 import { Flex } from '../../../Grid';
 const Table = styled.table<{ mt?: number | string }>`
@@ -35,14 +31,25 @@ const Table = styled.table<{ mt?: number | string }>`
   }
 `;
 
-export const makeBudgetTableRow = (key, values) => {
+type BudgetTableRow = React.ReactNode[] & { key?: string };
+
+export const makeBudgetTableRow = (key: string, values: BudgetTableRow) => {
   values.key = key;
   return values;
 };
 
-export const BudgetTable = ({ headers, rows, truncate = undefined, ...props }) => {
+export const BudgetTable = ({
+  headers,
+  rows,
+  truncate = undefined,
+  ...props
+}: {
+  headers: React.ReactElement[];
+  rows?: BudgetTableRow[];
+  truncate?: number;
+} & React.ComponentProps<typeof Table>) => {
   if (truncate) {
-    rows = rows.slice(0, truncate);
+    rows = rows?.slice(0, truncate);
   }
 
   return (
@@ -58,7 +65,7 @@ export const BudgetTable = ({ headers, rows, truncate = undefined, ...props }) =
         {rows?.map(row => (
           <tr key={row.key}>
             {row.map((cell, i) => (
-              <td key={cell?.key || `${row.key}-${i}`}>{cell}</td>
+              <td key={(React.isValidElement(cell) && cell.key) || `${row.key}-${i}`}>{cell}</td>
             ))}
           </tr>
         ))}
@@ -118,52 +125,3 @@ export const GraphTypeButton = styled.button<{ active?: boolean }>`
     `
       : ''}
 `;
-
-export const makeApexOptions = (currency, timeUnit, intl): ApexOptions => ({
-  legend: {
-    show: true,
-    horizontalAlign: 'left',
-    fontSize: '16px',
-    fontFamily: 'inherit',
-    fontWeight: 500,
-    markers: {
-      height: 24,
-      radius: 8,
-      offsetY: 0,
-      width: 6,
-    } as ApexOptions['legend']['markers'],
-  },
-  colors: COLORS,
-  grid: {
-    xaxis: { lines: { show: true } },
-    yaxis: { lines: { show: false } },
-  },
-  stroke: {
-    curve: 'straight',
-    width: 1.5,
-  },
-  dataLabels: {
-    enabled: false,
-  },
-  xaxis: {
-    labels: {
-      formatter: function (value) {
-        // Show data aggregated yearly
-        if (timeUnit === 'YEAR') {
-          return String(dayjs(value).utc().year());
-          // Show data aggregated monthly
-        } else if (timeUnit === 'MONTH') {
-          return dayjs(value).utc().format('MMM-YYYY');
-          // Show data aggregated by week or day
-        } else if (timeUnit === 'WEEK' || timeUnit === 'DAY') {
-          return dayjs(value).utc().format('DD-MMM-YYYY');
-        }
-      },
-    },
-  },
-  yaxis: {
-    labels: {
-      formatter: value => formatAmountForLegend(value, currency, intl.locale),
-    },
-  },
-});

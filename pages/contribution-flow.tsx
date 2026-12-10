@@ -1,12 +1,18 @@
 import React from 'react';
+import type { DataValue } from '@apollo/client/react/hoc';
 import { graphql } from '@apollo/client/react/hoc';
 import { get, omit } from 'lodash-es';
+import type { NextPageContext } from 'next';
 import type { Router } from 'next/router';
 import { withRouter } from 'next/router';
 import type { IntlShape } from 'react-intl';
 
-import { GQLV2_SUPPORTED_PAYMENT_METHOD_TYPES } from '../lib/constants/payment-methods';
 import { generateNotFoundError, getErrorFromGraphqlException } from '../lib/errors';
+import type {
+  ContributionFlowAccountQuery,
+  ContributionFlowAccountQueryVariables,
+} from '../lib/graphql/types/v2/graphql';
+import { PaymentMethodLegacyType } from '../lib/graphql/types/v2/graphql';
 import { addParentToURLIfMissing, getCollectivePageRoute } from '../lib/url-helpers';
 import { isHiddenAccount } from '@/lib/collective';
 import injectIntl from '@/lib/injectIntl';
@@ -38,13 +44,13 @@ class NewContributionFlowPage extends React.Component<{
   loadStripe: () => void;
   intl: IntlShape;
   LoggedInUser: LoggedInUser;
-  data: Record<string, any>;
+  data: DataValue<ContributionFlowAccountQuery, ContributionFlowAccountQueryVariables>;
 }> {
-  static getInitialProps({ query }) {
+  static getInitialProps({ query }: NextPageContext) {
     return {
       // Route parameters
       collectiveSlug: query.eventSlug || query.collectiveSlug,
-      tierId: parseInt(query.tierId) || null,
+      tierId: parseInt(query.tierId as string) || null,
       // Query parameters
       error: query.error,
     };
@@ -54,13 +60,23 @@ class NewContributionFlowPage extends React.Component<{
     this.loadExternalScripts();
     const { router, data } = this.props;
     const account = data?.account;
-    const queryParameters = {
-      ...omit(router.query, ['verb', 'step', 'collectiveSlug']),
-    };
-    addParentToURLIfMissing(router, account, `/${router.query.verb}/${router.query.step ?? ''}`, queryParameters);
+    const { verb, step, tierSlug, tierId } = router.query;
+    const stepPath = step ? `/${String(step).replace(/^\//, '')}` : '';
+    const subPath = tierId ? `/contribute/${tierSlug || 'tier'}-${tierId}/checkout${stepPath}` : `/${verb}${stepPath}`;
+    const queryParameters = omit(router.query, [
+      'verb',
+      'step',
+      'tierSlug',
+      'tierId',
+      'collectiveSlug',
+      'eventSlug',
+      'parentCollectiveSlug',
+      'collectiveType',
+    ]);
+    addParentToURLIfMissing(router, account, subPath, queryParameters);
   }
 
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps: Readonly<NewContributionFlowPage['props']>) {
     const hostPath = 'data.account.host';
     if (get(this.props, hostPath) !== get(prevProps, hostPath)) {
       this.loadExternalScripts();
@@ -71,8 +87,12 @@ class NewContributionFlowPage extends React.Component<{
   }
 
   loadExternalScripts() {
-    const supportedPaymentMethods = get(this.props.data, 'account.host.supportedPaymentMethods', []);
-    if (supportedPaymentMethods.includes(GQLV2_SUPPORTED_PAYMENT_METHOD_TYPES.CREDIT_CARD)) {
+    const supportedPaymentMethods: Array<PaymentMethodLegacyType | null> = get(
+      this.props.data,
+      'account.host.supportedPaymentMethods',
+      [],
+    );
+    if (supportedPaymentMethods.includes(PaymentMethodLegacyType.CREDIT_CARD)) {
       this.props.loadStripe();
     }
   }
@@ -83,7 +103,7 @@ class NewContributionFlowPage extends React.Component<{
   }
 
   renderPageContent() {
-    const { data = {}, LoggedInUser, error } = this.props;
+    const { data = {} as NewContributionFlowPage['props']['data'], LoggedInUser, error } = this.props;
     const { account, tier, me } = data;
 
     if (data.loading) {
@@ -106,7 +126,7 @@ class NewContributionFlowPage extends React.Component<{
       return (
         <ContributionFlowContainer
           collective={account}
-          host={account.host}
+          host={'host' in account! ? account.host : undefined}
           tier={tier}
           contributorProfiles={me?.contributorProfiles || []}
           error={error}
@@ -149,7 +169,9 @@ class NewContributionFlowPage extends React.Component<{
 }
 
 const addContributionFlowData = graphql<
-  Pick<React.ComponentProps<typeof NewContributionFlowPage>, 'collectiveSlug' | 'tierId'>
+  Pick<React.ComponentProps<typeof NewContributionFlowPage>, 'collectiveSlug' | 'tierId'>,
+  ContributionFlowAccountQuery,
+  ContributionFlowAccountQueryVariables
 >(contributionFlowAccountQuery, {
   options: props => ({
     variables: { collectiveSlug: props.collectiveSlug, tierId: props.tierId, includeTier: Boolean(props.tierId) },

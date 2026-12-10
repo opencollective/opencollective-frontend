@@ -8,17 +8,18 @@ import { getFromLocalStorage, LOCAL_STORAGE_KEYS, setLocalStorage } from './loca
 const getAllGuestTokens = (): Record<string, unknown> => {
   try {
     const localStorageValue = getFromLocalStorage(LOCAL_STORAGE_KEYS.GUEST_TOKENS);
-    return JSON.parse(localStorageValue) || {};
+    return JSON.parse(localStorageValue!) || {}; // `JSON.parse(null)` returns `null`
   } catch {
     return {};
   }
 };
 
-const normalizeGuestToken = (key: string, value): { email: string; token: string; orderId?: string } => {
+const normalizeGuestToken = (key: string, value: unknown): { email: string; token: string; orderId?: string } => {
   if (typeof value === 'string') {
     return { email: key, token: value };
   } else {
-    return { email: value.email, token: value.email, orderId: key };
+    const entry = value as { email: string }; // Entries written by `setGuestToken`
+    return { email: entry.email, token: entry.email, orderId: key };
   }
 };
 

@@ -33,7 +33,7 @@ export const BREAKPOINTS = zipObject(BREAKPOINTS_NAMES, BREAKPOINTS_WIDTHS) as R
  * @param {VIEWPORTS} breakpointName
  */
 // ts-unused-exports:disable-next-line
-export const viewportIsAbove = (viewport, breakpointName) => {
+export const viewportIsAbove = (viewport: VIEWPORTS, breakpointName: VIEWPORTS) => {
   return BREAKPOINTS_NAMES.indexOf(viewport) >= BREAKPOINTS_NAMES.indexOf(breakpointName);
 };
 
@@ -43,24 +43,27 @@ export const viewportIsAbove = (viewport, breakpointName) => {
  * @param {VIEWPORTS} viewport
  */
 // ts-unused-exports:disable-next-line
-export const isDesktopOrAbove = viewport => {
+export const isDesktopOrAbove = (viewport: VIEWPORTS) => {
   return BREAKPOINTS_NAMES.indexOf(viewport) >= BREAKPOINTS_NAMES.indexOf(VIEWPORTS.MEDIUM);
 };
 
 /** Returns the name of the viewport based on max-width media selector (see `BREAKPOINTS_NAMES`) */
-export const getViewportFromMaxWidth = width => {
+export const getViewportFromMaxWidth = (width: number) => {
   const breakpointIdx = findIndex(BREAKPOINTS_WIDTHS, b => width <= b);
   return breakpointIdx === -1 ? VIEWPORTS.LARGE : BREAKPOINTS_NAMES[breakpointIdx];
 };
 
 /** Returns the name of the viewport based on min-width media selector (see `BREAKPOINTS_NAMES`) */
-export const getViewportFromMinWidth = width => {
+export const getViewportFromMinWidth = (width: number) => {
   const breakpointIdx = findLastIndex(BREAKPOINTS_WIDTHS, b => width >= b);
   return breakpointIdx === -1 ? VIEWPORTS.XSMALL : BREAKPOINTS_NAMES[breakpointIdx];
 };
 
+type ViewportState = { width?: number; height?: number; viewport: VIEWPORTS };
+type StateBuilder = (width: number, height: number, viewport: VIEWPORTS) => ViewportState;
+
 /** Function to build component's state */
-const getStateBuilder = (withWidth, withHeight) => {
+const getStateBuilder = (withWidth: boolean, withHeight: boolean): StateBuilder => {
   if (withWidth && withHeight) {
     return (width, height, viewport) => ({ width, height, viewport });
   } else if (withWidth) {
@@ -91,7 +94,7 @@ function withViewport<T>(
 
   return class Viewport extends React.Component<T> {
     // Default height usually doesn't matters much, so we use the width as default
-    constructor(props) {
+    constructor(props: T) {
       super(props);
 
       // Always initialize without `window`, to make sure SSR and client render are the same
@@ -113,7 +116,7 @@ function withViewport<T>(
       window.removeEventListener('resize', this.onResize);
     }
 
-    onResize: () => void;
+    onResize!: () => void;
 
     doResize = () => {
       const viewport = getViewportFromMaxWidth(window.innerWidth);

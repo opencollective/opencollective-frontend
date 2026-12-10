@@ -2,11 +2,18 @@ import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { Form } from 'formik';
 import { compact, flatten, get, isNil, isPlainObject, omitBy, set, startCase } from 'lodash-es';
+import type { MessageDescriptor } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { i18nGraphqlException } from '@/lib/errors';
-import type { SubscriberFieldsFragment } from '@/lib/graphql/types/v2/graphql';
+import type {
+  PlansQuery,
+  PlansQueryVariables,
+  SubscriberFieldsFragment,
+  UpdateAccountPlatformSubscriptionMutation,
+  UpdateAccountPlatformSubscriptionMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { omitDeep } from '@/lib/utils';
 
 import Avatar from '@/components/Avatar';
@@ -25,6 +32,10 @@ import { useToast } from '@/components/ui/useToast';
 
 import { AVAILABLE_FEATURES } from './common';
 import { availablePlansQuery, updateAccountPlatformSubscriptionMutation } from './queries';
+
+// Some features have no title
+const featureTitles: Partial<Record<(typeof AVAILABLE_FEATURES)[number], MessageDescriptor>> =
+  PlatformSubscriptionFeatureTitles;
 
 type SubscriberFormProps = {
   account: SubscriberFieldsFragment;
@@ -53,7 +64,7 @@ const schema = z.object({
 
 type FormValuesSchema = z.infer<typeof schema>;
 
-const keysDeep = (obj: object, prefix?: string, omit?: string[]) =>
+const keysDeep = (obj: object, prefix?: string, omit?: string[]): string[] =>
   compact(
     flatten(
       Object.keys(obj).map(key => {
@@ -61,7 +72,7 @@ const keysDeep = (obj: object, prefix?: string, omit?: string[]) =>
         if (omit?.includes(key)) {
           return null;
         } else if (isPlainObject(get(obj, key))) {
-          return flatten(keysDeep(obj[key], path, omit));
+          return flatten(keysDeep((obj as Record<string, object>)[key], path, omit)); // Checked to be an object above
         } else {
           return path;
         }
@@ -72,12 +83,16 @@ const keysDeep = (obj: object, prefix?: string, omit?: string[]) =>
 const SubscriberForm = (props: SubscriberFormProps) => {
   const intl = useIntl();
   const { toast } = useToast();
-  const { data, loading } = useQuery(availablePlansQuery);
-  const [updateSubscription, { loading: updating }] = useMutation(updateAccountPlatformSubscriptionMutation);
+  const { data, loading } = useQuery<PlansQuery, PlansQueryVariables>(availablePlansQuery);
+  const [updateSubscription, { loading: updating }] = useMutation<
+    UpdateAccountPlatformSubscriptionMutation,
+    UpdateAccountPlatformSubscriptionMutationVariables
+  >(updateAccountPlatformSubscriptionMutation);
   const [disclaimerChecked, setDisclaimerChecked] = React.useState(false);
-  const planOptions = data?.platformSubscriptionTiers.map(plan => ({
-    value: plan.id,
-    label: plan.title,
+  // The tiers are a fixed list, each with an ID and a title
+  const planOptions = data?.platformSubscriptionTiers!.map(plan => ({
+    value: plan!.id!,
+    label: plan!.title!,
     data: plan,
   }));
   const initialValues = React.useMemo(
@@ -108,11 +123,12 @@ const SubscriberForm = (props: SubscriberFormProps) => {
         variables: {
           account: values.account,
           subscription: { plan: values.plan },
-        },
+          // The form schema validates the fields of the input
+        } as UpdateAccountPlatformSubscriptionMutationVariables,
       });
       toast({
         variant: 'success',
-        message: `${result.data.updateAccountPlatformSubscription.name} plan updated successfully`,
+        message: `${result.data!.updateAccountPlatformSubscription.name} plan updated successfully`,
       });
       props.onUpdate?.();
     } catch (e) {
@@ -124,7 +140,11 @@ const SubscriberForm = (props: SubscriberFormProps) => {
   };
 
   return (
-    <FormikZod<FormValuesSchema> schema={schema} onSubmit={handleSubmit} initialValues={initialValues}>
+    <FormikZod<FormValuesSchema>
+      schema={schema}
+      onSubmit={handleSubmit} // The form starts without a plan for accounts that have none
+      initialValues={initialValues as FormValuesSchema}
+    >
       {({ setFieldValue, submitForm, dirty }) => (
         <Form className="flex flex-col gap-2" onSubmit={submitForm}>
           <div className="flex flex-col gap-1">
@@ -144,9 +164,10 @@ const SubscriberForm = (props: SubscriberFormProps) => {
                 options={planOptions || []}
                 value={field.value}
                 setValue={value => {
-                  const plan = planOptions.find(option => option.value === value);
+                  // The value is picked from these options
+                  const plan = planOptions!.find(option => option.value === value)!;
                   setFieldValue(field.name, plan.value);
-                  const fields = keysDeep(plan.data, undefined, ['__typename', 'id']);
+                  const fields = keysDeep(plan.data!, undefined, ['__typename', 'id']);
                   fields.forEach(f => {
                     const value = get(plan.data, f);
                     setFieldValue(`plan.${f}`, value);
@@ -215,8 +236,8 @@ const SubscriberForm = (props: SubscriberFormProps) => {
                       <div className="flex items-center gap-2">
                         <Checkbox checked={field.value} onCheckedChange={value => setFieldValue(field.name, value)} />
                         <Label className="text-sm font-normal">
-                          {PlatformSubscriptionFeatureTitles[feature] ? (
-                            <FormattedMessage {...PlatformSubscriptionFeatureTitles[feature]} />
+                          {featureTitles[feature] ? (
+                            <FormattedMessage {...featureTitles[feature]} />
                           ) : (
                             startCase(feature.toLowerCase())
                           )}

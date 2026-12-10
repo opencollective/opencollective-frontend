@@ -73,9 +73,9 @@ const caseStudies = [
     bgImage: 'allforclimate-collective',
     logo: '/static/images/become-a-host/climate-logo.png',
   },
-];
+] as const;
 
-const CaseStudy = ({ bgImage, name, id, logo, learnMorePath }) => {
+const CaseStudy = ({ bgImage, name, id, logo, learnMorePath }: (typeof caseStudies)[number]) => {
   const intl = useIntl();
 
   return (

@@ -171,7 +171,7 @@ const REWRITES: Rewrite[] = [
     destination: '/transactions',
   },
   {
-    source: '/:parentCollectiveSlug/:type(events|projects)/:collectiveSlug/expenses/new',
+    source: '/:parentCollectiveSlug/:collectiveType(events|projects)/:collectiveSlug/expenses/new',
     destination: '/create-expense',
   },
   {
@@ -179,7 +179,7 @@ const REWRITES: Rewrite[] = [
     destination: '/create-expense',
   },
   {
-    source: '/:parentCollectiveSlug/:type(events|projects)/:collectiveSlug/grants/new',
+    source: '/:parentCollectiveSlug/:collectiveType(events|projects)/:collectiveSlug/grants/new',
     destination: '/create-grant',
   },
   {
@@ -238,11 +238,11 @@ const REWRITES: Rewrite[] = [
   },
   // Events and Projects using collective page
   {
-    source: '/:parentCollectiveSlug/events/:slug',
+    source: '/:parentCollectiveSlug/:collectiveType(events)/:slug',
     destination: '/collective-page',
   },
   {
-    source: '/:parentCollectiveSlug/projects/:slug',
+    source: '/:parentCollectiveSlug/:collectiveType(projects)/:slug',
     destination: '/collective-page',
   },
   // "Ways to contribute" pages

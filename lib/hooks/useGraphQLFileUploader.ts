@@ -9,7 +9,13 @@ import { useToast } from '../../components/ui/useToast';
 import { canUseMockImageUpload, mockImageUpload } from '../api';
 import { i18nGraphqlException } from '../errors';
 import { gql } from '../graphql/helpers';
-import type { UploadedFileKind, UploadFileResult } from '../graphql/types/v2/graphql';
+import type {
+  UploadedFileKind,
+  UploadFileInput as GraphQLUploadFileInput,
+  UploadFileMutation,
+  UploadFileMutationVariables,
+  UploadFileResult,
+} from '../graphql/types/v2/graphql';
 
 import { getMessageForRejectedDropzoneFiles } from './useImageUploader';
 
@@ -77,7 +83,7 @@ export const useGraphQLFileUploader = ({
   maxSize = undefined,
 }: useGraphQLFileUploaderProps) => {
   const [isUploading, setIsUploading] = React.useState(false);
-  const [callUploadFile] = useMutation(uploadFileMutation);
+  const [callUploadFile] = useMutation<UploadFileMutation, UploadFileMutationVariables>(uploadFileMutation);
   const { toast } = useToast();
   const intl = useIntl();
 
@@ -98,7 +104,8 @@ export const useGraphQLFileUploader = ({
     uploadFile: React.useCallback(
       async (input: UploadFileInput | UploadFileInput[], rejections: FileRejection[] = []) => {
         if (rejections?.length > 0) {
-          reportErrorMessage(getMessageForRejectedDropzoneFiles(intl, rejections, accept, { minSize, maxSize }));
+          // Callers that pass rejections also set `accept`
+          reportErrorMessage(getMessageForRejectedDropzoneFiles(intl, rejections, accept!, { minSize, maxSize }));
           return;
         }
 
@@ -109,7 +116,7 @@ export const useGraphQLFileUploader = ({
 
         setIsUploading(true);
         try {
-          let result;
+          let result: Awaited<ReturnType<typeof callUploadFile>>;
           if (mockImageGenerator && canUseMockImageUpload()) {
             result = {
               data: {
@@ -122,16 +129,18 @@ export const useGraphQLFileUploader = ({
               },
             };
           } else {
-            result = await callUploadFile({ variables: { files: allInputs } });
+            // The string `kind` values are the ones of the `UploadedFileKind` enum
+            result = await callUploadFile({ variables: { files: allInputs as UploadFileMutationVariables['files'] } });
           }
 
           if (result.errors) {
             throw result.errors;
           }
 
-          onSuccess?.(result.data.uploadFile);
+          // The mutation selects the fields read by the callbacks, not all those of `UploadFileResult` (e.g. no `publicId`)
+          onSuccess?.(result.data!.uploadFile as UploadFileResult[]);
         } catch (e) {
-          reportErrorMessage(i18nGraphqlException(intl, e));
+          reportErrorMessage(i18nGraphqlException(intl, e)!); // Only `null` without an error
         } finally {
           setIsUploading(false);
         }
@@ -141,8 +150,7 @@ export const useGraphQLFileUploader = ({
   };
 };
 
-type UploadFileInput = {
-  file: File;
+type UploadFileInput = Pick<GraphQLUploadFileInput, 'parseDocument'> & {
+  file: File; // The `Upload` scalar is not typed
   kind: UploadedFileKind | `${UploadedFileKind}`;
-  parseDocument?: boolean;
 };

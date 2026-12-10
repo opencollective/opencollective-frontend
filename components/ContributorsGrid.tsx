@@ -1,11 +1,13 @@
 import React from 'react';
 import get from 'lodash-es/get';
+import type { GridImperativeAPI } from 'react-window';
 import { Grid } from 'react-window';
 import { styled } from 'styled-components';
 
 import { CustomScrollbarCSS } from '../lib/styled-components-shared-styles';
 import withViewport, { VIEWPORTS } from '../lib/withViewport';
 
+import type { CardContributor } from './ContributorCard';
 import ContributorCard from './ContributorCard';
 import { fadeIn } from './StyledKeyframes';
 import { withUser } from './UserProvider';
@@ -40,12 +42,12 @@ const ContributorCardContainer = styled.div`
 `;
 
 /** Get an index in a single dimension array from a matrix coordinate */
-const getContributorIdx = (colIndex, rowIndex, nbRows, nbCols, hasScroll) => {
+const getContributorIdx = (colIndex: number, rowIndex: number, nbRows: number, nbCols: number, hasScroll: boolean) => {
   return hasScroll ? rowIndex + nbRows * colIndex : rowIndex * nbCols + colIndex;
 };
 
 /** Get the items repartition, aka the number of columns and rows. */
-const getItemsRepartition = (nbItems, width, maxNbRows) => {
+const getItemsRepartition = (nbItems: number, width: number, maxNbRows: number) => {
   const maxVisibleNbCols = Math.trunc(width / COLLECTIVE_CARD_FULL_WIDTH);
   const maxVisibleItems = maxVisibleNbCols * maxNbRows;
 
@@ -66,7 +68,7 @@ const getItemsRepartition = (nbItems, width, maxNbRows) => {
 /**
  * Compute the proper padding left to center the content according to max width
  */
-const computePaddingLeft = (width, rowWidth, nbRows, maxWidthWhenNotFull) => {
+const computePaddingLeft = (width: number, rowWidth: number, nbRows: number, maxWidthWhenNotFull: number) => {
   if (width < maxWidthWhenNotFull) {
     // No need for padding on screens small enough so they don't have padding
     return 0;
@@ -86,20 +88,22 @@ const computePaddingLeft = (width, rowWidth, nbRows, maxWidthWhenNotFull) => {
   }
 };
 
+type GridContributor = CardContributor & { id: number | string };
+
 type ContributorCellProps = {
   columnIndex: number;
   rowIndex: number;
   style: React.CSSProperties;
   // Injected through `cellProps`; react-window does not know about them
-  contributors?: Array<{ id: number | string; collectiveId?: number | string }>;
+  contributors?: GridContributor[];
   nbRows?: number;
   nbCols?: number;
   hasScroll?: boolean;
   paddingLeft?: number;
   currency?: string;
-  collectiveId?: number | string;
+  collectiveId?: number;
   collectiveSlug?: string;
-  loggedUserCollectiveId?: number | string;
+  loggedUserCollectiveId?: number;
 };
 
 const ContributorCell = ({
@@ -116,15 +120,15 @@ const ContributorCell = ({
   collectiveSlug,
   loggedUserCollectiveId,
 }: ContributorCellProps) => {
-  const idx = getContributorIdx(columnIndex, rowIndex, nbRows, nbCols, hasScroll);
-  const contributor = contributors[idx];
+  const idx = getContributorIdx(columnIndex, rowIndex, nbRows!, nbCols!, hasScroll!);
+  const contributor = contributors![idx];
   return !contributor ? null : (
     <ContributorCardContainer
       style={{
         ...style,
         width: 'auto',
         height: 'auto',
-        marginLeft: paddingLeft + COLLECTIVE_CARD_MARGIN_X,
+        marginLeft: paddingLeft! + COLLECTIVE_CARD_MARGIN_X,
         marginTop: COLLECTIVE_CARD_MARGIN_Y,
       }}
     >
@@ -134,7 +138,7 @@ const ContributorCell = ({
         height={COLLECTIVE_CARD_HEIGHT}
         contributor={contributor}
         currency={currency}
-        collectiveId={collectiveId}
+        collectiveId={collectiveId!}
         collectiveSlug={collectiveSlug}
         isLoggedUser={contributor.collectiveId && loggedUserCollectiveId === contributor.collectiveId}
       />
@@ -148,6 +152,23 @@ const DEFAULT_MAX_NB_ROWS_FOR_VIEWPORTS = {
   [VIEWPORTS.SMALL]: 2,
   [VIEWPORTS.MEDIUM]: 3,
   [VIEWPORTS.LARGE]: 3,
+};
+
+type ContributorsGridProps = {
+  contributors: GridContributor[];
+  maxNbRowsForViewports?: Record<VIEWPORTS, number>;
+  /** Maximum width of the content, used to center the cards */
+  maxWidthWhenNotFull: number;
+  currency?: string;
+  collectiveId: number;
+  collectiveSlug?: string;
+  gridRef?: React.Ref<GridImperativeAPI>;
+  /** Injected by `withViewport` */
+  width: number;
+  /** Injected by `withViewport` */
+  viewport: VIEWPORTS;
+  /** Injected by `withUser` */
+  LoggedInUser?: { CollectiveId?: number };
 };
 
 /**
@@ -164,7 +185,7 @@ const ContributorsGrid = ({
   collectiveId,
   collectiveSlug = undefined,
   gridRef,
-}) => {
+}: ContributorsGridProps) => {
   const maxNbRows = maxNbRowsForViewports[viewport];
   const [nbCols, nbRows] = getItemsRepartition(contributors.length, width, maxNbRows);
 
@@ -176,7 +197,7 @@ const ContributorsGrid = ({
   const loggedUserCollectiveId = get(LoggedInUser, 'CollectiveId');
   const gridHeight = (COLLECTIVE_CARD_HEIGHT + COLLECTIVE_CARD_MARGIN_Y) * nbRows + COLLECTIVE_CARD_MARGIN_Y;
   const getColumnKey = React.useCallback(
-    ({ columnIndex, rowIndex }) => {
+    ({ columnIndex, rowIndex }: { columnIndex: number; rowIndex: number }) => {
       const idx = getContributorIdx(columnIndex, rowIndex, nbRows, nbCols, hasScroll);
       return idx < contributors.length ? contributors[idx].id : `empty-${idx}`;
     },

@@ -7,6 +7,12 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { i18nGraphqlException } from '../../../../lib/errors';
+import type {
+  CreateTransactionsImportMutation,
+  CreateTransactionsImportMutationVariables,
+  HostTransactionsImportsSourcesQuery,
+  HostTransactionsImportsSourcesQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { transactionImportListFieldsFragment } from './lib/graphql';
 import { getCSVTransactionsImportRoute } from '@/lib/url-helpers';
 
@@ -23,11 +29,19 @@ const newImportFormSchema = z.object({
   type: z.enum(['CSV', 'MANUAL']),
 });
 
-export const NewCSVTransactionsImportDialog = ({ accountSlug, onSuccess, ...props }) => {
+export const NewCSVTransactionsImportDialog = ({
+  accountSlug,
+  onSuccess,
+  ...props
+}: {
+  accountSlug: string;
+  onSuccess?: () => void;
+  onOpenChange: (open: boolean) => void;
+} & React.ComponentProps<typeof Dialog>) => {
   const router = useRouter();
   const { toast } = useToast();
   const intl = useIntl();
-  const { data, loading } = useQuery(
+  const { data, loading } = useQuery<HostTransactionsImportsSourcesQuery, HostTransactionsImportsSourcesQueryVariables>(
     gql`
       query HostTransactionsImportsSources($accountSlug: String!) {
         host(slug: $accountSlug) {
@@ -41,7 +55,7 @@ export const NewCSVTransactionsImportDialog = ({ accountSlug, onSuccess, ...prop
     },
   );
 
-  const [createImport] = useMutation(
+  const [createImport] = useMutation<CreateTransactionsImportMutation, CreateTransactionsImportMutationVariables>(
     gql`
       mutation CreateTransactionsImport(
         $account: AccountReferenceInput!
@@ -87,11 +101,17 @@ export const NewCSVTransactionsImportDialog = ({ accountSlug, onSuccess, ...prop
           initialValues={{ source: '', name: '', type: 'CSV' }}
           onSubmit={async values => {
             try {
-              const { data } = await createImport({ variables: { account: { slug: accountSlug }, ...values } });
+              const { data } = await createImport({
+                variables: {
+                  account: { slug: accountSlug },
+                  // Validated by the schema; Zod infers these as optional while `strictNullChecks` is off
+                  ...(values as Pick<CreateTransactionsImportMutationVariables, 'source' | 'name' | 'type'>),
+                },
+              });
               onSuccess?.();
               props.onOpenChange(false);
               router.push(
-                `${getCSVTransactionsImportRoute(accountSlug, data.createTransactionsImport.publicId)}?step=last`,
+                `${getCSVTransactionsImportRoute(accountSlug, data!.createTransactionsImport.publicId)}?step=last`,
               );
             } catch (e) {
               toast({

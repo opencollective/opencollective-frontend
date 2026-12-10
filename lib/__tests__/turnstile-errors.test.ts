@@ -18,6 +18,11 @@ describe('lib/turnstile-errors', () => {
   });
 
   describe('isVisitorSideTurnstileError', () => {
+    it('is true when the Turnstile script was blocked or failed to load', () => {
+      expect(isVisitorSideTurnstileError('Failed to load Turnstile.')).toBe(true);
+      expect(isVisitorSideTurnstileError(new Error('Failed to load Turnstile.'))).toBe(true);
+    });
+
     it('is true for generic challenge failures (300*, 600*)', () => {
       expect(isVisitorSideTurnstileError('300010')).toBe(true);
       expect(isVisitorSideTurnstileError('300030')).toBe(true);
@@ -37,6 +42,7 @@ describe('lib/turnstile-errors', () => {
       expect(isVisitorSideTurnstileError('400020')).toBe(false); // Invalid sitekey
       expect(isVisitorSideTurnstileError('999999')).toBe(false);
       expect(isVisitorSideTurnstileError(new Error('Could not load Turnstile script'))).toBe(false);
+      expect(isVisitorSideTurnstileError(new Error('Something else'))).toBe(false);
       expect(isVisitorSideTurnstileError(undefined)).toBe(false);
     });
   });

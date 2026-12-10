@@ -34,7 +34,8 @@ function ExpenseKYCStatusFilter({
   return (
     <ComboSelectFilter
       options={Object.values(ExpenseKycStatusFilter)
-        .map(value => ({ label: valueRenderer({ value, intl }), value }))
+        // The filter config always sets `valueRenderer`
+        .map(value => ({ label: valueRenderer!({ value, intl }), value }))
         .sort(sortSelectOptions)}
       {...props}
     />
@@ -48,7 +49,8 @@ export const expenseKYCStatusFilter: FilterConfig<ExpenseKYCStatusFilterValue> &
   filter: {
     labelMsg: defineMessage({ defaultMessage: 'Expense KYC Status', id: 'h/nFkL' }),
     Component: ExpenseKYCStatusFilter,
-    valueRenderer: ({ value, intl }) => (value ? intl.formatMessage(expenseKYCStatusMessages[value]) : undefined),
+    // Value renderers always receive `intl`
+    valueRenderer: ({ value, intl }) => (value ? intl!.formatMessage(expenseKYCStatusMessages[value]) : undefined),
   },
   toVariables: value => {
     return isEmpty(value) ? undefined : { kycStatus: value };

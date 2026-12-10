@@ -22,7 +22,7 @@ interface ApplicationMeta extends TableMeta<HostApplicationFieldsFragment> {
   openApplication: (agreement: HostApplicationFieldsFragment) => void;
 }
 
-const StatusTag = ({ status }: { status: HostApplicationStatus }) => {
+const StatusTag = ({ status }: { status?: HostApplicationStatus | null }) => {
   const tagProps = { textTransform: 'uppercase', fontWeight: 700, fontSize: '12px' } as const;
 
   switch (status) {
@@ -88,22 +88,24 @@ const columns: ColumnDef<HostApplicationFieldsFragment>[] = [
     meta: { className: 'w-24 px-3' },
     header: () => <FormattedMessage id="Admins" defaultMessage="Admins" />,
     cell: ({ cell }) => {
-      const admins = cell.getValue() as HostApplication['account']['members'];
+      const admins = cell.getValue() as HostApplicationFieldsFragment['account']['admins'];
 
       return (
         <div className="flex items-center -space-x-1">
-          {admins.nodes.slice(0, 3).map(admin => (
+          {/* The API always returns the nodes and count, members are database rows with an account */}
+          {admins.nodes!.slice(0, 3).map(admin => (
             <AccountHoverCard
-              key={admin.id}
-              account={admin.account}
+              key={admin!.id}
+              // Selected with `AccountHoverCardFields`
+              account={admin!.account as React.ComponentProps<typeof AccountHoverCard>['account']}
               trigger={
                 <span>
-                  <Avatar collective={admin.account} radius={24} />
+                  <Avatar collective={admin!.account} radius={24} />
                 </span>
               }
             />
           ))}
-          {admins.totalCount > 3 && <div className="pl-2 text-slate-600">+{admins.totalCount - 3}</div>}
+          {admins.totalCount! > 3 && <div className="pl-2 text-slate-600">+{admins.totalCount! - 3}</div>}
         </div>
       );
     },
@@ -137,7 +139,7 @@ const columns: ColumnDef<HostApplicationFieldsFragment>[] = [
   },
   {
     accessorKey: 'actions',
-    header: null,
+    header: '',
     meta: { className: 'w-14' },
     cell: ({ table, row }) => {
       const { openApplication } = table.options.meta as ApplicationMeta;

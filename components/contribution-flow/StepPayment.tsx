@@ -10,6 +10,28 @@ import Container from '../Container';
 import { TwoFactorAuthRequiredMessage } from '../TwoFactorAuthRequiredMessage';
 
 import PaymentMethodList from './PaymentMethodList';
+import type {
+  ContributionFlowCollective,
+  ContributionFlowOnChange,
+  ContributionFlowStepDetails,
+  ContributionFlowStepPayment,
+  ContributionFlowStepProfile,
+  ContributionFlowStepSummary,
+} from './types';
+
+type StepPaymentProps = {
+  stepDetails: ContributionFlowStepDetails;
+  stepProfile: ContributionFlowStepProfile | null;
+  stepPayment: ContributionFlowStepPayment | null;
+  stepSummary: ContributionFlowStepSummary | null;
+  collective: ContributionFlowCollective;
+  onChange: ContributionFlowOnChange;
+  isSubmitting?: boolean;
+  hideCreditCardPostalCode?: boolean;
+  onNewCardFormReady: React.ComponentProps<typeof PaymentMethodList>['onNewCardFormReady'];
+  disabledPaymentMethodTypes?: string[];
+  showPlatformTip?: boolean;
+};
 
 const StepPayment = ({
   stepDetails,
@@ -23,7 +45,7 @@ const StepPayment = ({
   onNewCardFormReady,
   disabledPaymentMethodTypes,
   showPlatformTip,
-}) => {
+}: StepPaymentProps) => {
   const { LoggedInUser } = useLoggedInUser();
 
   React.useEffect(() => {
@@ -37,7 +59,10 @@ const StepPayment = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  if (require2FAForAdmins(stepProfile) && !LoggedInUser?.hasTwoFactorAuth) {
+  if (
+    require2FAForAdmins(stepProfile as Parameters<typeof require2FAForAdmins>[0]) &&
+    !LoggedInUser?.hasTwoFactorAuth
+  ) {
     return <TwoFactorAuthRequiredMessage borderWidth={0} noTitle />;
   }
 
@@ -50,7 +75,8 @@ const StepPayment = ({
         stepSummary={stepSummary}
         stepDetails={stepDetails}
         stepPayment={stepPayment}
-        stepProfile={stepProfile}
+        // The payment step is only reached with a completed profile step
+        stepProfile={stepProfile!}
         isSubmitting={isSubmitting}
         hideCreditCardPostalCode={hideCreditCardPostalCode}
         onNewCardFormReady={onNewCardFormReady}

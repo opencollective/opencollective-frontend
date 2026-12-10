@@ -6,6 +6,10 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import { gql } from '../../../lib/graphql/helpers';
 import { ALL_VIRTUAL_CARD_LIMIT_INTERVALS, VirtualCardLimitIntervalI18n } from '../../../lib/virtual-cards/constants';
+import type {
+  UpdateAccountSettingsMutation,
+  UpdateAccountSettingsMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { Box, Flex } from '../../Grid';
 import InputField from '../../InputField';
@@ -42,11 +46,23 @@ const messages = defineMessages({
   },
 });
 
-const HostVirtualCards = props => {
+type HostVirtualCardsProps = {
+  collective: { id: number; settings?: Record<string, unknown> };
+};
+
+type VirtualCardsSettings = {
+  policy?: string;
+  allowedSpendingLimitIntervals?: Record<string, boolean>;
+};
+
+const HostVirtualCards = (props: HostVirtualCardsProps) => {
   const { formatMessage } = useIntl();
   const { toast } = useToast();
 
-  const [updateAccountSetting, { loading: updateLoading }] = useMutation(updateAccountSettingsMutation, {
+  const [updateAccountSetting, { loading: updateLoading }] = useMutation<
+    UpdateAccountSettingsMutation,
+    UpdateAccountSettingsMutationVariables
+  >(updateAccountSettingsMutation, {
     onError: e => {
       toast({
         variant: 'error',
@@ -71,29 +87,29 @@ const HostVirtualCards = props => {
         id: `Organization:${result.data.editAccountSetting.legacyId}`,
         fields: {
           settings() {
-            return result.data.editAccountSetting.settings;
+            return result.data!.editAccountSetting!.settings;
           },
         },
       });
     },
   });
-  const [virtualCardPolicy, setVirtualCardPolicy] = React.useState(
-    props.collective.settings?.virtualcards?.policy || '',
-  );
+  // `settings` is an untyped JSON column, this is the shape of what this section saves
+  const virtualCardsSettings = props.collective.settings?.virtualcards as VirtualCardsSettings | undefined;
+  const [virtualCardPolicy, setVirtualCardPolicy] = React.useState(virtualCardsSettings?.policy || '');
   const [allowedSpendingLimitIntervals, setAllowedSpendingLimitIntervals] = React.useState(() =>
     ALL_VIRTUAL_CARD_LIMIT_INTERVALS.reduce(
       (acc, interval) => ({
         ...acc,
-        [interval]: props.collective.settings?.virtualcards?.allowedSpendingLimitIntervals?.[interval] !== false,
+        [interval]: virtualCardsSettings?.allowedSpendingLimitIntervals?.[interval] !== false,
       }),
-      {},
+      {} as Record<string, boolean>,
     ),
   );
   const enabledSpendingLimitIntervalsCount = ALL_VIRTUAL_CARD_LIMIT_INTERVALS.filter(
     interval => allowedSpendingLimitIntervals[interval],
   ).length;
 
-  const handleSettingsUpdate = key => async value => {
+  const handleSettingsUpdate = (key: string) => async (value: unknown) => {
     const { data } = await updateAccountSetting({
       variables: {
         account: { legacyId: props.collective.id },
@@ -112,7 +128,7 @@ const HostVirtualCards = props => {
     return didUpdate;
   };
 
-  const handleSpendingLimitIntervalChange = async (interval, checked) => {
+  const handleSpendingLimitIntervalChange = async (interval: string, checked: boolean) => {
     const previousValue = allowedSpendingLimitIntervals;
     const value = { ...previousValue, [interval]: checked };
     setAllowedSpendingLimitIntervals(value);
@@ -147,8 +163,8 @@ const HostVirtualCards = props => {
                 name="application"
                 className="horizontal"
                 type="switch"
-                onChange={handleSettingsUpdate(inputProps.name)}
-                defaultValue={get(props.collective, `settings.${inputProps.name}`)}
+                onChange={handleSettingsUpdate(inputProps.name!)}
+                defaultValue={get(props.collective, `settings.${inputProps.name}`) as boolean}
               />
             )}
           </StyledInputField>
@@ -172,8 +188,8 @@ const HostVirtualCards = props => {
                 name="application"
                 className="horizontal"
                 type="switch"
-                onChange={handleSettingsUpdate(inputProps.name)}
-                defaultValue={get(props.collective, `settings.${inputProps.name}`)}
+                onChange={handleSettingsUpdate(inputProps.name!)}
+                defaultValue={get(props.collective, `settings.${inputProps.name}`) as boolean}
               />
             )}
           </StyledInputField>
@@ -194,8 +210,8 @@ const HostVirtualCards = props => {
                 name="application"
                 className="horizontal"
                 type="switch"
-                onChange={handleSettingsUpdate(inputProps.name)}
-                defaultValue={get(props.collective, `settings.${inputProps.name}`)}
+                onChange={handleSettingsUpdate(inputProps.name!)}
+                defaultValue={get(props.collective, `settings.${inputProps.name}`) as boolean}
               />
             )}
           </StyledInputField>
@@ -222,8 +238,8 @@ const HostVirtualCards = props => {
                 name="application"
                 className="horizontal"
                 type="switch"
-                onChange={handleSettingsUpdate(inputProps.name)}
-                defaultValue={get(props.collective, `settings.${inputProps.name}`)}
+                onChange={handleSettingsUpdate(inputProps.name!)}
+                defaultValue={get(props.collective, `settings.${inputProps.name}`) as boolean}
               />
             )}
           </StyledInputField>
@@ -250,8 +266,8 @@ const HostVirtualCards = props => {
                   <StyledInput
                     name={inputProps.name}
                     type="number"
-                    defaultValue={get(props.collective, `settings.${inputProps.name}`)}
-                    onBlur={e => handleSettingsUpdate(inputProps.name)(Number(e.target.value))}
+                    defaultValue={get(props.collective, `settings.${inputProps.name}`) as number}
+                    onBlur={e => handleSettingsUpdate(inputProps.name!)(Number(e.target.value))}
                   />
                 )}
               </StyledInputField>

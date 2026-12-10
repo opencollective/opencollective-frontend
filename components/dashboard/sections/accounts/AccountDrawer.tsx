@@ -5,7 +5,12 @@ import { AlertTriangle, ArrowLeft, ArrowRight, Undo } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import type { DashboardAccountsQueryFieldsFragment } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  DashboardAccountsQueryFieldsFragment,
+  Expense,
+  HostedAccountDetailQuery,
+  HostedAccountDetailQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { i18nExpenseType } from '../../../../lib/i18n/expense';
 import { i18nTransactionKind } from '../../../../lib/i18n/transaction';
 import { getDashboardRoute } from '../../../../lib/url-helpers';
@@ -24,6 +29,7 @@ import DateTime from '../../../DateTime';
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import LinkCollective from '../../../LinkCollective';
 import { DataTable } from '../../../table/DataTable';
+import type { ColumnDef } from '../../../table/tableFeatures';
 import { Badge } from '../../../ui/Badge';
 import { Button } from '../../../ui/Button';
 import { InfoList, InfoListItem } from '../../../ui/InfoList';
@@ -37,12 +43,17 @@ type AccountDetailsProps = {
   getActions: GetActions<DashboardAccountsQueryFieldsFragment>;
 };
 
-const transactionsTableColumns = [
+type DetailsTransaction = NonNullable<
+  NonNullable<NonNullable<HostedAccountDetailQuery['account']>['transactions']['nodes']>[number]
+>;
+type DetailsActivity = NonNullable<NonNullable<HostedAccountDetailQuery['activities']['nodes']>[number]>;
+
+const transactionsTableColumns: ColumnDef<DetailsTransaction>[] = [
   {
     accessorKey: 'clearedAt',
     header: () => <FormattedMessage defaultMessage="Effective Date" id="Gh3Obs" />,
     cell: ({ cell, row }) => {
-      const clearedAt = cell.getValue();
+      const clearedAt = cell.getValue() as DetailsTransaction['clearedAt'];
       if (!clearedAt) {
         return (
           <div className="whitespace-nowrap text-green-500">
@@ -61,11 +72,12 @@ const transactionsTableColumns = [
     accessorKey: 'oppositeAccount',
     header: () => <FormattedMessage defaultMessage="Recipient/Sender" id="YT2bNN" />,
     cell: ({ cell, row }) => {
-      const account = cell.getValue();
+      const account = cell.getValue() as DetailsTransaction['oppositeAccount'];
       const transaction = row.original;
       return (
         <AccountHoverCard
-          account={account}
+          // The hover card only gets the fields selected by this query
+          account={account as React.ComponentProps<typeof AccountHoverCard>['account']}
           trigger={
             <div className="flex items-center gap-1 truncate">
               {transaction.type === 'CREDIT' ? (
@@ -85,11 +97,15 @@ const transactionsTableColumns = [
     accessorKey: 'kind',
     header: () => <FormattedMessage defaultMessage="Kind" id="Transaction.Kind" />,
     cell: ({ cell, table, row }) => {
-      const { intl } = table.options.meta;
-      const kind = cell.getValue();
-      const kindLabel = i18nTransactionKind(intl, kind);
+      // The table below always passes `intl` in its meta
+      const intl = table.options.meta!.intl!;
+      const kind = cell.getValue() as DetailsTransaction['kind'];
+      // Transactions always have a kind
+      const kindLabel = i18nTransactionKind(intl, kind!);
       const isExpense = kind === 'EXPENSE';
-      const { isRefund, isRefunded, isInReview, isDisputed, expense, isOrderRejected } = row.original;
+      // `expense` is not selected by the query, so it is always `undefined`
+      const { isRefund, isRefunded, isInReview, isDisputed, expense, isOrderRejected } =
+        row.original as DetailsTransaction & { expense?: Pick<Expense, 'type'> };
 
       return (
         <div className="flex justify-between">
@@ -136,7 +152,7 @@ const transactionsTableColumns = [
     accessorKey: 'netAmount',
     header: () => <FormattedMessage defaultMessage="Amount" id="Fields.amount" />,
     cell: ({ cell, row }) => {
-      const netAmount = cell.getValue();
+      const netAmount = cell.getValue() as DetailsTransaction['netAmount'];
       const transaction = row.original;
 
       return (
@@ -158,12 +174,12 @@ const transactionsTableColumns = [
   },
 ];
 
-const activitiesTableColumns = [
+const activitiesTableColumns: ColumnDef<DetailsActivity>[] = [
   {
     accessorKey: 'createdAt',
     header: () => <FormattedMessage id="expense.incurredAt" defaultMessage="Date" />,
     cell: ({ cell }) => {
-      return <DateTime value={cell.getValue()} dateStyle="medium" timeStyle="short" />;
+      return <DateTime value={cell.getValue() as DetailsActivity['createdAt']} dateStyle="medium" timeStyle="short" />;
     },
   },
   {
@@ -171,7 +187,8 @@ const activitiesTableColumns = [
     header: () => <FormattedMessage id="Tags.USER" defaultMessage="User" />,
     cell: ({ row }) => {
       const activity = row.original;
-      return <ActivityUser activity={activity} />;
+      // `ActivityUser` only reads fields selected by this query
+      return <ActivityUser activity={activity as React.ComponentProps<typeof ActivityUser>['activity']} />;
     },
   },
   {
@@ -189,18 +206,23 @@ const AccountDetails = ({ accountId, getActions }: AccountDetailsProps) => {
   const router = useRouter();
   const prevAccountId = usePrevious(accountId);
   const id = accountId || prevAccountId; // To keep data while closing the drawer
-  const { data, loading, refetch } = useQuery(accountDetailQuery, {
-    variables: { id },
-  });
+  const { data, loading, refetch } = useQuery<HostedAccountDetailQuery, HostedAccountDetailQueryVariables>(
+    accountDetailQuery,
+    {
+      // Only mounted while the drawer is open or closing, so there is a current or previous id
+      variables: { id: id! },
+    },
+  );
 
   const dropdownTriggerRef = React.useRef(undefined);
   const account = data?.account;
 
-  const actions = getActions(account, dropdownTriggerRef, refetch);
+  // `getActions` returns no action while there is no account
+  const actions = getActions(account as DashboardAccountsQueryFieldsFragment, dropdownTriggerRef, refetch);
 
   const activities = data?.activities?.nodes;
   const isLoading = loading;
-  const isChild = !!account?.parent?.id;
+  const isChild = !!(account && 'parent' in account && account.parent?.id);
 
   const balance = account?.stats?.balance;
   const consolidatedBalance = account?.stats?.consolidatedBalance;
@@ -237,18 +259,19 @@ const AccountDetails = ({ accountId, getActions }: AccountDetailsProps) => {
               <div className="flex w-full items-center gap-4">
                 <div className="flex items-center gap-3 overflow-hidden">
                   <Avatar collective={account} className="" radius={32} />
-                  <p className="truncate text-xl font-semibold text-foreground">{account.name}</p>
+                  {/* Unguarded already: a failed query crashes here */}
+                  <p className="truncate text-xl font-semibold text-foreground">{account!.name}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <Badge size="sm" type="outline">
-                    {formatAccountType(intl, account.type)}
+                    {formatAccountType(intl, account!.type)}
                   </Badge>
-                  {account.isFrozen && (
+                  {account!.isFrozen && (
                     <Badge size="sm" type="info">
                       <FormattedMessage id="CollectiveStatus.Frozen" defaultMessage="Frozen" />
                     </Badge>
                   )}
-                  {!account.isActive && (
+                  {!account!.isActive && (
                     <Badge size="sm">
                       <FormattedMessage id="Archived" defaultMessage="Archived" />
                     </Badge>
@@ -288,15 +311,16 @@ const AccountDetails = ({ accountId, getActions }: AccountDetailsProps) => {
                 title={<FormattedMessage id="Team" defaultMessage="Team" />}
                 value={
                   <div className="flex flex-wrap gap-4">
-                    {account.members?.nodes?.map(admin => (
-                      <div className="flex items-center whitespace-nowrap" key={admin.id}>
+                    {/* Members are database rows with an account */}
+                    {account!.members?.nodes?.map(admin => (
+                      <div className="flex items-center whitespace-nowrap" key={admin!.id}>
                         <LinkCollective
-                          collective={admin.account}
+                          collective={admin!.account}
                           className="flex items-center gap-2 font-medium text-slate-700 hover:text-slate-700 hover:underline"
                           withHoverCard
-                          hoverCardProps={{ includeAdminMembership: { accountSlug: account.slug } }}
+                          hoverCardProps={{ includeAdminMembership: { accountSlug: account!.slug } }}
                         >
-                          <Avatar collective={admin.account} radius={24} /> {admin.account.name}
+                          <Avatar collective={admin!.account} radius={24} /> {admin!.account!.name}
                         </LinkCollective>
                       </div>
                     ))}
@@ -312,7 +336,8 @@ const AccountDetails = ({ accountId, getActions }: AccountDetailsProps) => {
                     <DataTable
                       innerClassName="text-xs text-muted-foreground"
                       columns={transactionsTableColumns}
-                      data={account.transactions?.nodes || []}
+                      // Collection nodes are database rows, never `null`
+                      data={(account!.transactions?.nodes || []) as DetailsTransaction[]}
                       mobileTableView
                       compact
                       meta={{ intl }}
@@ -325,8 +350,8 @@ const AccountDetails = ({ accountId, getActions }: AccountDetailsProps) => {
                       onClick={() =>
                         router.push(
                           getDashboardRoute(
-                            'parent' in account ? account.parent : account,
-                            `transactions?account=${account.slug}`,
+                            'parent' in account! ? account!.parent : account!,
+                            `transactions?account=${account!.slug}`,
                           ),
                         )
                       }
@@ -344,7 +369,8 @@ const AccountDetails = ({ accountId, getActions }: AccountDetailsProps) => {
                     <DataTable
                       innerClassName="text-xs text-muted-foreground"
                       columns={activitiesTableColumns}
-                      data={activities}
+                      // Loaded with the account, and nodes are never `null`
+                      data={activities as DetailsActivity[]}
                       mobileTableView
                       compact
                       meta={{ intl }}
@@ -356,8 +382,8 @@ const AccountDetails = ({ accountId, getActions }: AccountDetailsProps) => {
                       onClick={() =>
                         router.push(
                           getDashboardRoute(
-                            'parent' in account ? account.parent : account,
-                            `activity-log?account=${account.slug}`,
+                            'parent' in account! ? account!.parent : account!,
+                            `activity-log?account=${account!.slug}`,
                           ),
                         )
                       }
@@ -375,7 +401,20 @@ const AccountDetails = ({ accountId, getActions }: AccountDetailsProps) => {
   );
 };
 
-export default function AccountDrawer({ open, onOpenChange, onCloseAutoFocus, accountId, getActions }) {
+type AccountDrawerProps = AccountDetailsProps & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  // Method syntax: `useDrawer` types the event as a React one, its handler only calls `preventDefault`
+  onCloseAutoFocus(e: Event | React.FocusEvent): void;
+};
+
+export default function AccountDrawer({
+  open,
+  onOpenChange,
+  onCloseAutoFocus,
+  accountId,
+  getActions,
+}: AccountDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="max-w-2xl" onCloseAutoFocus={onCloseAutoFocus}>

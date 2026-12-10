@@ -34,7 +34,7 @@ const connectStripeAccountMutation = gql`
 const StripeOAuthCallbackPage = () => {
   const intl = useIntl();
   const router = useRouter();
-  const [apiError, setApiError] = React.useState<string>(null);
+  const [apiError, setApiError] = React.useState<string | null>(null);
   const [isLoading, setIsLoading] = React.useState(false);
   const [hasSuccess, setHasSuccess] = React.useState(false);
 

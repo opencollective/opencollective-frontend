@@ -4,6 +4,7 @@ import type { NextRouter } from 'next/router';
 import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
+import type { AuthorizedAppsQuery, AuthorizedAppsQueryVariables } from '../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../lib/hooks/useLoggedInUser';
 import { getDashboardRoute } from '../../../lib/url-helpers';
 
@@ -29,13 +30,18 @@ const AuthorizedAppsSection = () => {
   const router = useRouter() || fallbackRouter;
   const query = router.query;
   const variables = { limit: 10, offset: query.offset ? parseInt(query.offset as string) : 0 };
-  const { data, loading, error, refetch } = useQuery(authorizedAppsQuery, { variables });
+  const { data, loading, error, refetch } = useQuery<AuthorizedAppsQuery, AuthorizedAppsQueryVariables>(
+    authorizedAppsQuery,
+    {
+      variables,
+    },
+  );
   const { LoggedInUser } = useLoggedInUser();
   const authorizations = data?.loggedInAccount?.oAuthAuthorizations;
 
   // Redirect to previous page when removing the last item of a page
   React.useEffect(() => {
-    if (variables.offset && variables.offset >= authorizations?.totalCount) {
+    if (variables.offset && variables.offset >= (authorizations?.totalCount as number) /* false while unset */) {
       const pathname = router.asPath.split('?')[0];
       const offset = Math.max(0, variables.offset - variables.limit);
       router.push({ pathname, query: { offset, limit: variables.limit } });
@@ -49,7 +55,7 @@ const AuthorizedAppsSection = () => {
     <MessageBoxGraphqlError error={error} />
   ) : !data?.loggedInAccount?.oAuthAuthorizations?.totalCount ? (
     <div>
-      {LoggedInUser.collective.settings.oauthBeta ? (
+      {LoggedInUser!.collective.settings!.oauthBeta ? (
         <P>
           <FormattedMessage defaultMessage="You haven't configured any application yet" id="7q8x3B" />
         </P>
@@ -61,7 +67,7 @@ const AuthorizedAppsSection = () => {
             values={{
               ForDevelopersLink: getI18nLink({
                 as: Link,
-                href: getDashboardRoute(LoggedInUser.collective, ALL_SECTIONS.FOR_DEVELOPERS),
+                href: getDashboardRoute(LoggedInUser!.collective, ALL_SECTIONS.FOR_DEVELOPERS),
               }),
             }}
           />
@@ -70,16 +76,16 @@ const AuthorizedAppsSection = () => {
     </div>
   ) : (
     <Box mt={3}>
-      {authorizations.nodes.map((authorization, index) => (
-        <React.Fragment key={authorization.id}>
+      {authorizations!.nodes!.map((authorization, index) => (
+        <React.Fragment key={authorization!.id}>
           <AuthorizedApp authorization={authorization} onRevoke={refetch} />
-          {index !== authorizations.nodes.length - 1 && <StyledHr my={4} borderColor="black.300" />}
+          {index !== authorizations!.nodes!.length - 1 && <StyledHr my={4} borderColor="black.300" />}
         </React.Fragment>
       ))}
-      {authorizations.totalCount > variables.limit && (
+      {authorizations!.totalCount! > variables.limit && (
         <Flex mt={5} justifyContent="center">
           <Pagination
-            total={authorizations.totalCount}
+            total={authorizations!.totalCount!}
             limit={variables.limit}
             offset={variables.offset}
             ignoredQueryParams={['slug', 'section']}

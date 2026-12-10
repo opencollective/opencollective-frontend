@@ -1,18 +1,19 @@
 import fs from 'fs';
 import path from 'path';
 
+import type { Response } from 'express';
 import { template } from 'lodash-es';
-import type { NextApiRequest } from 'next';
+import type { NextApiRequest, NextApiResponse } from 'next';
 
-// `res` is the Express response object provided by the custom server (`server/index.ts`); express has
-// no types in this project, so it stays untyped until the server layer is migrated.
+// The custom server (`server/index.ts`) provides an Express response object, which has more methods
 
 const COLLECTIVE_SLUG_REGEX = /^[a-z0-9-]{1,128}$/i;
 const VERB_ALLOWLIST = /^(contribute|donate)$/;
 
 // next.js export
 // ts-unused-exports:disable-next-line
-export default function handler(req: NextApiRequest, res) {
+export default function handler(req: NextApiRequest, apiResponse: NextApiResponse) {
+  const res = apiResponse as NextApiResponse & Pick<Response, 'set'>;
   const content = fs.readFileSync(path.join(process.cwd(), 'server/templates/button.js'), 'utf8');
   const compiled = template(content, { interpolate: /{{([\s\S]+?)}}/g });
 

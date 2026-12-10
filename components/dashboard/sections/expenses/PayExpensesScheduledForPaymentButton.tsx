@@ -3,7 +3,11 @@ import { useQuery } from '@apollo/client';
 import { FormattedMessage } from 'react-intl';
 
 import { gql } from '../../../../lib/graphql/helpers';
-import type { Host } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  ExpensesScheduledForPaymentQuery,
+  ExpensesScheduledForPaymentQueryVariables,
+  Host,
+} from '../../../../lib/graphql/types/v2/graphql';
 
 import ConfirmationModal from '../../../ConfirmationModal';
 import Loading from '../../../Loading';
@@ -32,15 +36,19 @@ export default function PayExpensesScheduledForPaymentButton(props: PayExpensesS
   const payWiseBatch = usePayWiseBatch();
   const [showConfirmationModal, setConfirmationModalDisplay] = React.useState(false);
 
-  const scheduledExpenses = useQuery(scheduledExpensesQuery, {
-    variables: {
-      hostSlug: props.host.slug,
+  const scheduledExpenses = useQuery<ExpensesScheduledForPaymentQuery, ExpensesScheduledForPaymentQueryVariables>(
+    scheduledExpensesQuery,
+    {
+      variables: {
+        hostSlug: props.host.slug,
+      },
+      skip: !showConfirmationModal,
     },
-    skip: !showConfirmationModal,
-  });
+  );
 
   const handlePayBatch = async () => {
-    const expenseIds = scheduledExpenses.data.expenses.nodes.map(e => e.id);
+    // Submitting is disabled until the expenses are loaded
+    const expenseIds = scheduledExpenses.data!.expenses.nodes!.map(e => e!.id);
     if (await payWiseBatch({ expenseIds, hostId: props.host.id })) {
       setConfirmationModalDisplay(false);
       props.onSubmit?.();

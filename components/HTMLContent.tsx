@@ -16,7 +16,7 @@ import { Button } from './ui/Button';
  * editor. This function tries to detect this and returns true if there's no real
  * text, image or iframe contents.
  */
-export const isEmptyHTMLValue = value => {
+export const isEmptyHTMLValue = (value: string | null | undefined) => {
   if (!value) {
     return true;
   } else if (value.length > 50) {
@@ -34,7 +34,8 @@ export const isEmptyHTMLValue = value => {
 };
 
 /** Returns '' for empty rich-text scaffold HTML (e.g. Trix/React-Quill), otherwise the original value. */
-export const normalizeRichTextContent = value => (isEmptyHTMLValue(value) ? '' : value);
+export const normalizeRichTextContent = <T extends string | null | undefined>(value: T) =>
+  isEmptyHTMLValue(value) ? '' : value;
 
 type DisplayBoxProps = {
   maxHeight?: number;
@@ -83,12 +84,12 @@ const HTMLContent = styled(
   }) => {
     const [isOpen, setOpen] = React.useState(false);
     const [isCollapsed, setIsCollapsed] = React.useState(false);
-    const contentRef = useRef(undefined);
+    const contentRef = useRef<HTMLDivElement>(null);
 
     const DisplayBox = !isCollapsed || isOpen ? InlineDisplayBox : CollapsedDisplayBox;
 
     useIsomorphicLayoutEffect(() => {
-      if (collapsable && contentRef?.current?.scrollHeight > maxCollapsedHeight + collapsePadding) {
+      if (collapsable && contentRef.current && contentRef.current.scrollHeight > maxCollapsedHeight + collapsePadding) {
         setIsCollapsed(true);
       }
     }, [content]);
@@ -109,18 +110,22 @@ const HTMLContent = styled(
               // Allow some iframes
               if (node.tagName.toLowerCase() === 'iframe') {
                 const src = node.getAttribute('src');
-                const parsedUrl = new URL(src);
-                const hostname = parsedUrl.hostname;
+                let hostname: string;
+                try {
+                  hostname = new URL(src ?? '').hostname;
+                } catch {
+                  return null; // Invalid or missing URL (e.g. relative path), drop the iframe
+                }
                 if (['youtube-nocookie.com', 'www.youtube-nocookie.com', 'anchor.fm'].includes(hostname)) {
                   const isYouTube = hostname.includes('youtube');
                   return (
                     <iframe
                       allowFullScreen
                       referrerPolicy={isYouTube ? 'strict-origin-when-cross-origin' : undefined}
-                      width={node.getAttribute('width')}
-                      height={node.getAttribute('height')}
+                      width={node.getAttribute('width') ?? undefined}
+                      height={node.getAttribute('height') ?? undefined}
                       title={node.getAttribute('title') || 'Embed content'}
-                      src={src}
+                      src={src ?? undefined}
                     />
                   );
                 }

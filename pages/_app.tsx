@@ -1,6 +1,8 @@
 import React, { Fragment } from 'react';
 import { ApolloProvider } from '@apollo/client';
+import type { Request } from 'express';
 import { polyfill as PolyfillInterweaveSSR } from 'interweave-ssr';
+import type { AppContext } from 'next/app';
 import App from 'next/app';
 import Router from 'next/router';
 import NProgress from 'nprogress';
@@ -48,11 +50,12 @@ import memoizeOne from 'memoize-one';
 
 import { APOLLO_STATE_PROP_NAME, initClient } from '../lib/apollo-client';
 import { getTokenFromCookie } from '../lib/auth';
-import { forceFullPageLoad } from '../lib/full-page-load';
+import { forceFullPageLoad, reloadOnFailedSameUrlNavigation } from '../lib/full-page-load';
 import { getGoogleMapsScriptUrl, loadGoogleMaps } from '../lib/google-maps';
 import { loggedInUserQuery } from '../lib/graphql/v1/queries';
 import { WhitelabelProviderContext } from '../lib/hooks/useWhitelabel';
 import LoggedInUser from '../lib/LoggedInUser';
+import type { TwoFactorAuthContextValue } from '../lib/two-factor-authentication/TwoFactorAuthenticationContext';
 import { withTwoFactorAuthentication } from '../lib/two-factor-authentication/TwoFactorAuthenticationContext';
 import type { WhitelabelProps } from '../lib/whitelabel';
 import { getWhitelabelProps } from '../lib/whitelabel';
@@ -85,7 +88,7 @@ type AppProps = {
   LoggedInUserData?: Record<string, unknown>;
   hasError?: boolean;
   errorEventId?: string;
-  twoFactorAuthContext?: unknown;
+  twoFactorAuthContext?: TwoFactorAuthContextValue;
   apolloClient?: ReturnType<typeof initClient>;
 };
 
@@ -100,19 +103,25 @@ type AppInitialProps = {
 };
 
 class OpenCollectiveFrontendApp extends App<AppProps> {
-  state = { hasError: false, errorEventId: undefined };
+  state = { hasError: false, errorEventId: undefined as string | undefined };
 
-  static async getInitialProps({ AppTree, Component, ctx }) {
+  static async getInitialProps({ AppTree, Component, ctx }: AppContext) {
+    // On the server, this is the Express request of the custom server (`server/index.ts`)
+    const req = ctx.req as (Request & { apolloClient?: ReturnType<typeof initClient> }) | undefined;
     const apolloClient = initClient({
-      accessToken: getTokenFromCookie(ctx.req),
+      accessToken: getTokenFromCookie(req),
     });
 
-    if (ctx.req) {
-      ctx.req.apolloClient = apolloClient;
+    if (req) {
+      req.apolloClient = apolloClient;
     }
 
     const props: AppInitialProps = {
-      pageProps: { skipDataFromTree: true, whitelabel: getWhitelabelProps(ctx) },
+      // `getWhitelabelProps` only reads `req`, which both kinds of context have
+      pageProps: {
+        skipDataFromTree: true,
+        whitelabel: getWhitelabelProps(ctx as typeof ctx & Parameters<typeof getWhitelabelProps>[0]),
+      },
       scripts: {},
       ...getIntlProps(ctx),
     };
@@ -140,8 +149,9 @@ class OpenCollectiveFrontendApp extends App<AppProps> {
       return { ...props, hasError: true, errorEventId: sentryLib.captureException(error as Error, ctx) };
     }
 
-    if (typeof window === 'undefined' && ctx.req.cookies.enableAuthSsr) {
-      if (getTokenFromCookie(ctx.req)) {
+    // `req` is always set on the server
+    if (typeof window === 'undefined' && req!.cookies.enableAuthSsr) {
+      if (getTokenFromCookie(req)) {
         try {
           const result = await apolloClient.query({
             query: loggedInUserQuery,
@@ -164,7 +174,10 @@ class OpenCollectiveFrontendApp extends App<AppProps> {
     return props;
   }
 
-  static getDerivedStateFromProps(props, state) {
+  static getDerivedStateFromProps(
+    props: { hasError?: boolean; errorEventId?: string },
+    state: { hasError: boolean; errorEventId?: string },
+  ) {
     // If there was an error generated within getInitialProps, and we haven't
     // yet seen an error, we add it to this.state here
     return {
@@ -173,13 +186,14 @@ class OpenCollectiveFrontendApp extends App<AppProps> {
     };
   }
 
-  componentDidCatch(error, errorInfo) {
+  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     const errorEventId = sentryLib.captureException(error, { errorInfo: { ...errorInfo } });
     this.setState({ hasError: true, errorEventId });
   }
 
   componentDidMount() {
     Router.events.on('routeChangeStart', forceFullPageLoad);
+    Router.events.on('routeChangeError', reloadOnFailedSameUrlNavigation);
     Router.events.on('routeChangeComplete', url => {
       const paq = (window as Window & { _paq?: Array<unknown[]> })._paq;
       if (paq) {

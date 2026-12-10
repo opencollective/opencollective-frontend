@@ -42,7 +42,24 @@ function formatDate(d: Date): string {
   return [d.getFullYear(), mm < 10 ? `0${mm}` : mm, dd < 10 ? `0${dd}` : dd].join('-');
 }
 
-export async function exportRSVPs(event): Promise<void> {
+type RSVPOrder = {
+  createdAt: string;
+  tier?: { name?: string } | null;
+  status?: string;
+  quantity?: number;
+  description?: string | null;
+  fromCollective: {
+    name?: string | null;
+    company?: string | null;
+    email?: string | null;
+    twitterHandle?: string | null;
+    description?: string | null;
+  };
+};
+
+type RSVPEvent = { slug: string; parentCollective: { slug: string }; orders: RSVPOrder[] };
+
+export async function exportRSVPs(event: RSVPEvent): Promise<void> {
   const date = formatDate(new Date());
   const rows = event.orders.map(r => {
     return {

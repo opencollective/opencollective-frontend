@@ -1,4 +1,5 @@
 import React, { Fragment } from 'react';
+import type { MutationFunction } from '@apollo/client';
 import { graphql } from '@apollo/client/react/hoc';
 import memoizeOne from 'memoize-one';
 import dynamic from 'next/dynamic';
@@ -8,6 +9,10 @@ import { CollectiveType } from '../../../lib/constants/collectives';
 import { TierTypes } from '../../../lib/constants/tiers-types';
 import { getErrorFromGraphqlException } from '../../../lib/errors';
 import { isPastEvent } from '../../../lib/events';
+import type {
+  EditAccountSettingByLegacyIdMutation,
+  EditAccountSettingByLegacyIdMutationVariables,
+} from '../../../lib/graphql/types/v2/graphql';
 import {
   getCollectiveTicketsOrder,
   sortTickets,
@@ -16,7 +21,7 @@ import {
   TIERS_ORDER_KEY,
 } from '../../../lib/tier-utils';
 import { getCollectivePageRoute } from '../../../lib/url-helpers';
-import { updateCollectiveInGraphQLV1Cache } from '@/lib/collective';
+import { canApplyToFiscalHost, updateCollectiveInGraphQLV1Cache } from '@/lib/collective';
 
 import { ContributionCategoryPicker } from '@/components/accept-financial-contributions/ContributionCategoryPicker';
 
@@ -25,6 +30,7 @@ import { CONTRIBUTE_CARD_WIDTH } from '../../contribute-cards/constants';
 import ContributeCardContainer, { CONTRIBUTE_CARD_PADDING_X } from '../../contribute-cards/ContributeCardContainer';
 import ContributeCustom from '../../contribute-cards/ContributeCustom';
 import ContributeTier from '../../contribute-cards/ContributeTier';
+import type { SortableContributeCard } from '../../contribute-cards/DraggableContributeCardWrapper';
 import { Box, Flex } from '../../Grid';
 import HorizontalScroller from '../../HorizontalScroller';
 import Link from '../../Link';
@@ -40,15 +46,17 @@ const AdminContributeCardsContainer = dynamic(() => import('../../contribute-car
   ssr: false,
 });
 
+type ContributeContributor = { type?: string; isBacker?: boolean; tiersIds: Array<number | null> };
+
 type ContributeProps = {
-  tiers?: Array<Record<string, unknown>>;
-  events?: Array<{ id: number; contributors?: unknown[] }>;
-  connectedCollectives?: Array<{ id: number; collective: { id: number } }>;
-  collective?: {
+  tiers: Array<Record<string, unknown> & { id: number | string }>;
+  events: Array<{ id: number; contributors: unknown[] }>;
+  connectedCollectives: Array<{ id: number; collective: { id: number } }>;
+  collective: {
     id: number;
     slug: string;
     type: string;
-    isActive?: boolean;
+    isActive?: boolean | null;
     isHost?: boolean;
     host?: unknown;
     currency?: string;
@@ -57,18 +65,24 @@ type ContributeProps = {
     name?: string;
   };
   contributorsStats?: Record<string, unknown>;
-  contributors?: Array<{ type?: string; isBacker?: boolean; tiersIds?: number[] }>;
+  contributors: ContributeContributor[];
   isAdmin?: boolean;
-  editAccountSettings?: (options: unknown) => Promise<unknown>;
 };
+
+type EditAccountSettings = MutationFunction<
+  EditAccountSettingByLegacyIdMutation,
+  EditAccountSettingByLegacyIdMutationVariables
+>;
+
+type ContributeInnerProps = ContributeProps & { editAccountSettings: EditAccountSettings };
 
 type ContributeState = {
   showTiersAdmin: boolean;
   showTicketsAdmin: boolean;
   isSaving: boolean;
   isSavingTickets: boolean;
-  draggingId: number | string;
-  draggingTicketId: number | string;
+  draggingId: number | string | null;
+  draggingTicketId: number | string | null;
   error?: unknown;
 };
 
@@ -76,8 +90,8 @@ type ContributeState = {
  * The contribute section, implemented as a pure component to avoid unnecessary
  * re-renders when scrolling.
  */
-class SectionContribute extends React.PureComponent<ContributeProps, ContributeState> {
-  state = {
+class SectionContribute extends React.PureComponent<ContributeInnerProps, ContributeState> {
+  state: ContributeState = {
     showTiersAdmin: false,
     showTicketsAdmin: false,
     isSaving: false,
@@ -94,15 +108,15 @@ class SectionContribute extends React.PureComponent<ContributeProps, ContributeS
     this.setState({ showTicketsAdmin: true });
   };
 
-  getFinancialContributorsWithoutTier = memoizeOne(contributors => {
+  getFinancialContributorsWithoutTier = memoizeOne((contributors: ContributeContributor[]) => {
     return contributors.filter(c => c.isBacker && (c.tiersIds.length === 0 || c.tiersIds[0] === null));
   });
 
-  hasContributors = memoizeOne(contributors => {
+  hasContributors = memoizeOne((contributors: ContributeContributor[]) => {
     return contributors.find(c => c.isBacker);
   });
 
-  onContributeCardsReorder = async cards => {
+  onContributeCardsReorder = async (cards: SortableContributeCard[]) => {
     const { collective, editAccountSettings } = this.props;
     const cardKeys = cards.map(c => c.key);
 
@@ -115,7 +129,8 @@ class SectionContribute extends React.PureComponent<ContributeProps, ContributeS
         update: (store, response) => {
           // We need to update the store manually because the response comes from API V2
           updateCollectiveInGraphQLV1Cache(store, collective.id, {
-            settings: response.data.editAccountSetting.settings,
+            // `update` is only called with the result of a successful mutation
+            settings: response.data!.editAccountSetting.settings,
           });
         },
       });
@@ -125,7 +140,7 @@ class SectionContribute extends React.PureComponent<ContributeProps, ContributeS
     }
   };
 
-  onTicketsReorder = async cards => {
+  onTicketsReorder = async (cards: SortableContributeCard[]) => {
     const { collective, editAccountSettings } = this.props;
     const cardKeys = cards.map(c => c.key);
 
@@ -138,7 +153,8 @@ class SectionContribute extends React.PureComponent<ContributeProps, ContributeS
         update: (store, response) => {
           // We need to update the store manually because the response comes from API V2
           updateCollectiveInGraphQLV1Cache(store, collective.id, {
-            settings: response.data.editAccountSetting.settings,
+            // `update` is only called with the result of a successful mutation
+            settings: response.data!.editAccountSetting.settings,
           });
         },
       });
@@ -148,7 +164,7 @@ class SectionContribute extends React.PureComponent<ContributeProps, ContributeS
     }
   };
 
-  getContributeCardsScrollDistance(width) {
+  getContributeCardsScrollDistance(width: number) {
     const oneCardScrollDistance = CONTRIBUTE_CARD_WIDTH + CONTRIBUTE_CARD_PADDING_X[0] * 2;
     if (width <= oneCardScrollDistance * 2) {
       return oneCardScrollDistance;
@@ -159,7 +175,7 @@ class SectionContribute extends React.PureComponent<ContributeProps, ContributeS
     }
   }
 
-  getContributeCards = memoizeOne((collective, tiers) => {
+  getContributeCards = memoizeOne((collective: ContributeProps['collective'], tiers: ContributeProps['tiers']) => {
     const { contributors, contributorsStats, isAdmin } = this.props;
     const hasNoContributor = !this.hasContributors(contributors);
     const canContribute = collective.isActive && (!isPastEvent(collective) || isAdmin);
@@ -187,15 +203,15 @@ class SectionContribute extends React.PureComponent<ContributeProps, ContributeS
     });
   });
 
-  sortTicketTiers = memoizeOne((tiers, orderKeys) => {
+  sortTicketTiers = memoizeOne((tiers: ContributeProps['tiers'], orderKeys: string[]) => {
     return sortTickets(tiers, orderKeys);
   });
 
-  filterTickets = memoizeOne(tiers => {
+  filterTickets = memoizeOne((tiers: ContributeProps['tiers']) => {
     return tiers.filter(tier => tier.type === TierTypes.TICKET);
   });
 
-  getTicketCards = memoizeOne(tickets => {
+  getTicketCards = memoizeOne((tickets: ContributeProps['tiers']) => {
     const { collective, contributors } = this.props;
     const hasNoContributor = !this.hasContributors(contributors);
 
@@ -248,7 +264,7 @@ class SectionContribute extends React.PureComponent<ContributeProps, ContributeS
     return (
       <Fragment>
         {/* "Start accepting financial contributions" for admins */}
-        {isAdmin && !hasHost && !isHost && (
+        {isAdmin && !hasHost && !isHost && canApplyToFiscalHost(collective) && (
           <ContainerSectionContent pb={6}>
             <ContributionCategoryPicker collective={collective} />
           </ContainerSectionContent>
@@ -366,9 +382,9 @@ class SectionContribute extends React.PureComponent<ContributeProps, ContributeS
 
 const addEditAccountSettingMutation = graphql<
   ContributeProps,
-  { editAccountSetting: { id: string; settings: Record<string, unknown> } },
-  Record<string, unknown>,
-  { editAccountSettings?: (options: unknown) => Promise<unknown> }
+  EditAccountSettingByLegacyIdMutation,
+  EditAccountSettingByLegacyIdMutationVariables,
+  { editAccountSettings: EditAccountSettings }
 >(editAccountSettingMutation, {
   name: 'editAccountSettings',
 });

@@ -39,13 +39,36 @@ export const DEFAULT_SUPPORTED_EXPENSE_TYPES = { GRANT: false, INVOICE: true, RE
 /**
  * Helper to format and combine expense items (with URLs) and attached files into a unified format
  */
-export const getFilesFromExpense = (expense, intl: IntlShape) => {
+type FileInfo = { id?: string; name?: string; url?: string; type?: string; width?: number };
+
+type ExpenseFile = {
+  id?: string;
+  url?: string;
+  name?: string;
+  description?: string;
+  info?: FileInfo;
+  file?: FileInfo;
+};
+
+type ExpenseWithFiles = {
+  status?: string;
+  items?: ExpenseFile[];
+  attachedFiles?: ExpenseFile[];
+  invoiceFile?: FileInfo & { url: string };
+  draft?: {
+    items?: ExpenseFile[];
+    attachedFiles?: ExpenseFile[];
+    invoiceFile?: FileInfo & { url: string };
+  };
+};
+
+export const getFilesFromExpense = (expense: ExpenseWithFiles | null | undefined, intl: IntlShape) => {
   if (!expense) {
     return [];
   }
 
   const items = expense.items?.filter(({ url }) => Boolean(url)) || [];
-  let files = [...items, ...(expense.attachedFiles || [])];
+  let files: ExpenseFile[] = [...items, ...(expense.attachedFiles || [])];
 
   if (expense.invoiceFile) {
     files.unshift({
@@ -81,16 +104,17 @@ export const getFilesFromExpense = (expense, intl: IntlShape) => {
     name: file.description || file.name || file.info?.name || getDefaultFileName(intl, idx, files.length, file.url),
   }));
 
-  return files;
+  // Items are filtered on their URL, attached and invoice files always have one
+  return files as Array<Omit<ExpenseFile, 'info'> & { url: string; info?: FileInfo & { type: string; width: number } }>;
 };
 
 const getFileNameFromUrl = (url: string): string => {
   const fileName = new URL(url).pathname.split('/').pop();
   try {
-    return decodeURIComponent(fileName);
+    return decodeURIComponent(fileName!); // `split` always returns at least one part
   } catch {
     // Malformed percent-encoding (e.g. `100%.csv`)
-    return fileName;
+    return fileName!;
   }
 };
 
@@ -98,11 +122,11 @@ export const getDefaultFileName = (
   intl: IntlShape,
   idx: number,
   totalNbFiles: number,
-  url: string = undefined,
+  url: string | null | undefined = undefined,
 ): string => {
   // Files attached by the platform (e.g. settlement CSV exports) are links without a name
   if (getFileExtensionFromUrl(url) === 'csv') {
-    return getFileNameFromUrl(url);
+    return getFileNameFromUrl(url!); // There's no extension without a URL
   } else if (totalNbFiles === 1) {
     return intl.formatMessage({ id: 'File.AttachedFile', defaultMessage: 'Attached file' });
   } else {
@@ -110,7 +134,9 @@ export const getDefaultFileName = (
   }
 };
 
-export const standardizeExpenseItemIncurredAt = (incurredAt): string => {
+export const standardizeExpenseItemIncurredAt = (
+  incurredAt: string | Date | null | undefined,
+): string | null | undefined => {
   if (!incurredAt) {
     return null;
   } else if (typeof incurredAt === 'string') {

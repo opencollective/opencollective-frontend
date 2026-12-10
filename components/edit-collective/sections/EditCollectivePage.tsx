@@ -1,5 +1,6 @@
 import React, { memo } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
+import type { DragEndEvent, DragStartEvent, UniqueIdentifier } from '@dnd-kit/core';
 import { closestCenter, DndContext, DragOverlay } from '@dnd-kit/core';
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
@@ -17,6 +18,12 @@ import { collectiveSettingsQuery } from '../../../lib/graphql/v1/queries';
 import i18nNavbarCategory from '../../../lib/i18n/navbar-categories';
 import i18nCollectivePageSection from '../../../lib/i18n-collective-page-section';
 import { FEATURES } from '@/lib/allowed-features';
+import type {
+  CollectiveSettingsEditQuery,
+  CollectiveSettingsEditQueryVariables,
+  EditAccountSettingMutation,
+  EditAccountSettingMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { CollectiveFeatureStatus } from '@/lib/graphql/types/v2/graphql';
 
 import FeatureNotSupported from '@/components/FeatureNotSupported';
@@ -126,6 +133,29 @@ const ItemContainer = styled.div<{ isDragging?: boolean; isDragOverlay?: boolean
     `}
 `;
 
+type SectionToggleHandler = (
+  section: string,
+  options: { isEnabled: boolean; restrictedTo: string[]; version: number },
+) => void;
+
+type SectionEntryNode = {
+  name: string;
+  type: 'SECTION';
+  isEnabled: boolean;
+  version?: number;
+  restrictedTo?: string[];
+};
+
+type CategoryNode = {
+  name: string;
+  type: 'CATEGORY';
+  isEnabled?: undefined;
+  restrictedTo?: string[];
+  sections: SectionEntryNode[];
+};
+
+type SectionNode = SectionEntryNode | CategoryNode;
+
 const CollectiveSectionEntry = ({
   isEnabled,
   version,
@@ -143,7 +173,8 @@ const CollectiveSectionEntry = ({
   version?: number;
   restrictedTo?: string[];
   section: string;
-  onSectionToggle: (section: string, options: { isEnabled: boolean; restrictedTo: string[]; version: number }) => void;
+  /** Not provided to the entries rendered in the drag overlay, which can't be interacted with */
+  onSectionToggle?: SectionToggleHandler;
   collectiveType?: string;
   isSubSection?: boolean;
   hasData?: boolean;
@@ -224,11 +255,13 @@ const CollectiveSectionEntry = ({
         options={options}
         minWidth={150}
         isSearchable={false}
-        onChange={({ value }) => {
-          const isEnabled = value !== 'DISABLED' || value === 'ALWAYS_V2';
+        onChange={option => {
+          // The select is not clearable, an option is always provided
+          const { value } = option!;
+          const isEnabled = value !== 'DISABLED';
           const restrictedTo = value === 'ADMIN' ? ['ADMIN'] : [];
           const version = value === 'ALWAYS_V2' ? 2 : 1;
-          onSectionToggle(section, { isEnabled, restrictedTo, version });
+          onSectionToggle!(section, { isEnabled, restrictedTo, version });
         }}
         formatOptionLabel={option => <Span fontSize="11px">{option.label}</Span>}
       />
@@ -257,23 +290,33 @@ const CollectiveSectionEntry = ({
   );
 };
 
-const MenuCategory = ({ item, collective, onSectionToggle, setSubSections, dragHandleProps }) => {
+type MenuCategoryProps = {
+  item: CategoryNode;
+  collective: ItemProps['collective'];
+  onSectionToggle?: SectionToggleHandler;
+  setSubSections?: ItemProps['setSubSections'];
+  dragHandleProps?: Record<string, unknown>;
+};
+
+const MenuCategory = ({ item, collective, onSectionToggle, setSubSections, dragHandleProps }: MenuCategoryProps) => {
   const intl = useIntl();
 
-  const [draggingId, setDraggingId] = React.useState(null);
-  function handleDragStart(event) {
+  const [draggingId, setDraggingId] = React.useState<UniqueIdentifier | null>(null);
+  function handleDragStart(event: DragStartEvent) {
     setDraggingId(event.active.id);
   }
-  function handleDragEnd(event) {
+  function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
     setDraggingId(null);
-    if (active.id !== over.id) {
+    // With `closestCenter`, there's always an item to drop on
+    if (active.id !== over!.id) {
       const oldSubsections = item.sections;
       const oldIndex = oldSubsections.findIndex(item => item.name === active.id);
-      const newIndex = oldSubsections.findIndex(item => item.name === over.id);
+      const newIndex = oldSubsections.findIndex(item => item.name === over!.id);
 
       const newSections = arrayMove(oldSubsections, oldIndex, newIndex);
-      setSubSections(newSections);
+      // Not provided to the category rendered in the drag overlay
+      setSubSections!(newSections);
     }
   }
 
@@ -322,24 +365,15 @@ const MenuCategory = ({ item, collective, onSectionToggle, setSubSections, dragH
   );
 };
 
-type SectionNode = {
-  name: string;
-  type?: string;
-  isEnabled?: boolean;
-  version?: number;
-  restrictedTo?: string[];
-  sections?: SectionNode[];
-};
-
 type ItemProps = {
   dragHandleProps?: Record<string, unknown>;
   isDragging?: boolean;
   isDragOverlay?: boolean;
   style?: React.CSSProperties;
-  setSubSections?: (sections: SectionNode[]) => void;
-  onSectionToggle?: (section: string, options: { isEnabled: boolean; restrictedTo: string[]; version: number }) => void;
-  collective?: { type: string; slug: string; [key: string]: unknown };
-  item?: SectionNode;
+  setSubSections?: (sections: SectionEntryNode[]) => void;
+  onSectionToggle?: SectionToggleHandler;
+  collective: { type: string; slug: string; [key: string]: unknown };
+  item: SectionNode;
   isSubSection?: boolean;
   showDragIcon?: boolean;
 };
@@ -417,17 +451,27 @@ const DraggableItem = (props: { id: string } & ItemProps) => {
   );
 };
 
-const EditCollectivePage = ({ collective }: { collective: { slug: string; type: string; [key: string]: unknown } }) => {
+const EditCollectivePage = ({
+  collective,
+}: {
+  collective: { slug: string; type: string; features: Record<string, string>; [key: string]: unknown };
+}) => {
   const intl = useIntl();
   const [isDirty, setDirty] = React.useState(false);
-  const [sections, setSections] = React.useState([]);
-  const [draggingId, setDraggingId] = React.useState(null);
+  const [sections, setSections] = React.useState<SectionNode[]>([]);
+  const [draggingId, setDraggingId] = React.useState<UniqueIdentifier | null>(null);
 
-  const { loading, data } = useQuery(collectiveSettingsEditQuery, {
-    variables: { slug: collective.slug },
-  });
+  const { loading, data } = useQuery<CollectiveSettingsEditQuery, CollectiveSettingsEditQueryVariables>(
+    collectiveSettingsEditQuery,
+    {
+      variables: { slug: collective.slug },
+    },
+  );
 
-  const [submitSetting, { loading: isSubmitting, error }] = useMutation(editAccountSettingsMutation, {
+  const [submitSetting, { loading: isSubmitting, error }] = useMutation<
+    EditAccountSettingMutation,
+    EditAccountSettingMutationVariables
+  >(editAccountSettingsMutation, {
     // Refresh the settings for GQLV1 cache, to refresh the navbar
     refetchQueries: [{ query: collectiveSettingsQuery, variables: { slug: collective.slug }, context: API_V1_CONTEXT }],
   });
@@ -440,24 +484,26 @@ const EditCollectivePage = ({ collective }: { collective: { slug: string; type: 
     }
   }, [data?.account]);
 
-  const onSectionToggle = (selectedSection, { isEnabled, restrictedTo, version }) => {
+  const onSectionToggle: SectionToggleHandler = (selectedSection, { isEnabled, restrictedTo, version }) => {
     const newSections = cloneDeep(sections);
-    const sectionPath = getSectionPath(sections, selectedSection);
+    // The toggled section is one of `sections`, so it has a path
+    const sectionPath = getSectionPath(sections, selectedSection)!;
     set(newSections, `${sectionPath}`, { ...get(newSections, sectionPath), isEnabled, restrictedTo, version });
     setSections(newSections);
     setDirty(true);
   };
 
-  function handleDragStart(event) {
+  function handleDragStart(event: DragStartEvent) {
     setDraggingId(event.active.id);
   }
 
-  function handleDragEnd(event) {
+  function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
     setDraggingId(null);
-    if (active.id !== over.id) {
+    // With `closestCenter`, there's always an item to drop on
+    if (active.id !== over!.id) {
       const oldIndex = sections.findIndex(item => item.name === active.id);
-      const newIndex = sections.findIndex(item => item.name === over.id);
+      const newIndex = sections.findIndex(item => item.name === over!.id);
       const newSections = arrayMove(sections, oldIndex, newIndex);
       setSections(newSections);
       setDirty(true);
@@ -502,7 +548,9 @@ const EditCollectivePage = ({ collective }: { collective: { slug: string; type: 
                             const subSectionsIdx = newSections.findIndex(
                               e => e.type === 'CATEGORY' && e.name === item.name,
                             );
-                            newSections[subSectionsIdx] = { ...newSections[subSectionsIdx], sections: subSections };
+                            // The index was found by looking for a category
+                            const category = newSections[subSectionsIdx] as CategoryNode;
+                            newSections[subSectionsIdx] = { ...category, sections: subSections };
                             setSections(newSections);
                             setDirty(true);
                           }}

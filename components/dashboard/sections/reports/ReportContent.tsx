@@ -1,6 +1,7 @@
 import React from 'react';
 import { MoreVertical } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
+import type { z } from 'zod';
 
 import dayjs from '../../../../lib/dayjs';
 import { i18nReportSection } from '../../../../lib/i18n/reports';
@@ -9,9 +10,12 @@ import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import { Button } from '../../../ui/Button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../../ui/DropdownMenu';
 
+import type { buildReport } from './report-builder/build-report';
 import { DefinitionTooltip } from './DefinitionTooltip';
 import { LegacyColumnRows } from './LegacyColumnRows';
+import type { variablesSchema } from './ReportPeriodSelector';
 import { TransactionReportRowLabel } from './TransactionRowLabel';
+import type { GroupFilter } from './types';
 
 export function ReportContent({
   report,
@@ -20,6 +24,13 @@ export function ReportContent({
   currency,
   viewTransactions,
   openExportTransactionsModal,
+}: {
+  report: ReturnType<typeof buildReport>;
+  variables: Pick<z.infer<typeof variablesSchema>, 'dateFrom' | 'dateTo'>;
+  showCreditDebit: boolean;
+  currency?: string;
+  viewTransactions: (rowFilter: GroupFilter) => void;
+  openExportTransactionsModal: (rowFilter: GroupFilter) => void;
 }) {
   const intl = useIntl();
 
@@ -66,11 +77,11 @@ export function ReportContent({
             <tbody>
               {section.rows.map(row => {
                 const creditAmount = row.groups.reduce(
-                  (acc, t) => (t.type === 'CREDIT' ? acc + t.amount.valueInCents : acc),
+                  (acc, t) => (t.type === 'CREDIT' ? acc + t.amount!.valueInCents! : acc),
                   0,
                 );
                 const debitAmount = row.groups.reduce(
-                  (acc, t) => (t.type === 'DEBIT' ? acc + t.amount.valueInCents : acc),
+                  (acc, t) => (t.type === 'DEBIT' ? acc + t.amount!.valueInCents! : acc),
                   0,
                 );
 

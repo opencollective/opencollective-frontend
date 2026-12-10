@@ -46,10 +46,12 @@ export const updateStatusFilter: FilterConfig<UpdateStatusFilterValue> = {
       );
       return <ComboSelectFilter options={options} {...props} />;
     },
-    valueRenderer: ({ value, intl }) => intl.formatMessage(UpdateStatusMessages[value]),
+    // Value renderers always receive `intl`, and only set values
+    valueRenderer: ({ value, intl }) => intl!.formatMessage(UpdateStatusMessages[value!]),
   },
   toVariables: value => {
-    switch (value) {
+    // Unset filters are omitted from the variables
+    switch (value!) {
       case UPDATE_STATUS.PUBLISHED:
         return { onlyPublishedUpdates: true };
       case UPDATE_STATUS.DRAFTED:

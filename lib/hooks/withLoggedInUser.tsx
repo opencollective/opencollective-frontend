@@ -32,7 +32,8 @@ const maybeRefreshSessionTokenAndStore = async (currentToken: string, isTwoFacto
   }
 
   // Update token if it expires in less than a month
-  const shouldUpdate = dayjs(decodeResult.exp * 1000)
+  // Without `exp`, the date is invalid and the token isn't refreshed
+  const shouldUpdate = dayjs(decodeResult.exp! * 1000)
     .subtract(15, 'day')
     .isBefore(new Date());
 
@@ -58,7 +59,7 @@ const withLoggedInUser = <P extends WithLoggedInUserProps = WithLoggedInUserProp
   WrappedComponent: WrappableComponent<P>,
 ) => {
   return class withLoggedInUser extends React.Component<P> {
-    static async getInitialProps(context) {
+    static async getInitialProps(context: unknown) {
       return typeof WrappedComponent.getInitialProps === 'function'
         ? await WrappedComponent.getInitialProps(context)
         : {};
@@ -67,8 +68,8 @@ const withLoggedInUser = <P extends WithLoggedInUserProps = WithLoggedInUserProp
     static displayName = `withLoggedInUser(${WrappedComponent.displayName})`;
 
     getLoggedInUserFromServer = () => {
-      return this.props.client
-        .query({ query: loggedInUserQuery, context: API_V1_CONTEXT, fetchPolicy: 'network-only' })
+      return this.props
+        .client!.query({ query: loggedInUserQuery, context: API_V1_CONTEXT, fetchPolicy: 'network-only' })
         .then(result => {
           const scope = Sentry.getCurrentScope();
           if (result.data?.LoggedInUser) {
@@ -169,7 +170,8 @@ const withLoggedInUser = <P extends WithLoggedInUserProps = WithLoggedInUserProp
     };
 
     getLoggedInUserFromCache = () => {
-      const result = this.props.client.readQuery({ query: loggedInUserQuery });
+      // `client` is always provided by `withApollo`
+      const result = this.props.client!.readQuery({ query: loggedInUserQuery });
       return !result.LoggedInUser ? null : new LoggedInUser(result.LoggedInUser);
     };
 

@@ -3,6 +3,7 @@ import { Clock } from '@styled-icons/feather/Clock';
 import { MapPin } from '@styled-icons/feather/MapPin';
 import { FormattedDate, FormattedMessage, FormattedTime } from 'react-intl';
 
+import { getValidTimeZone } from '../../../lib/date-utils';
 import dayjs from '../../../lib/dayjs';
 
 import Container from '../../Container';
@@ -18,8 +19,15 @@ import HeroNote from './HeroNote';
 
 const FormattedDateProps = (
   value: string,
-  timeZone: string,
-): { value: string; weekday: 'long'; day: 'numeric'; month: 'long'; year: 'numeric'; timeZone: string } => ({
+  timeZone: string | undefined,
+): {
+  value: string;
+  weekday: 'long';
+  day: 'numeric';
+  month: 'long';
+  year: 'numeric';
+  timeZone: string | undefined;
+} => ({
   value,
   weekday: 'long',
   day: 'numeric',
@@ -28,15 +36,18 @@ const FormattedDateProps = (
   timeZone,
 });
 
-const FormattedTimeProps = (value: string, timeZone: string): { value: string; timeZone: string } => ({
+const FormattedTimeProps = (
+  value: string,
+  timeZone: string | undefined,
+): { value: string; timeZone: string | undefined } => ({
   value,
   timeZone,
 });
 
 type TimerangeProps = {
-  startsAt?: string;
+  startsAt: string;
   endsAt?: string;
-  timezone: string;
+  timezone?: string;
   isSameDay?: boolean;
 };
 
@@ -63,12 +74,12 @@ const Timerange = ({ startsAt, endsAt, timezone, isSameDay }: TimerangeProps) =>
 
 type HeroEventDetailsProps = {
   host?: { id: number; name: string };
-  displayedConnectedAccount?: { collective: { id: number; name: string; slug: string } };
+  displayedConnectedAccount?: { collective: { id: number; name: string; slug: string } } | null;
   collective: {
     id: number;
     startsAt?: string;
     endsAt?: string;
-    timezone?: string;
+    timezone?: string | null;
     location?: { name?: string };
     parentCollective?: { id: number; name: string; slug: string };
     isApproved?: boolean;
@@ -77,15 +88,15 @@ type HeroEventDetailsProps = {
 };
 
 class HeroEventDetails extends React.Component<HeroEventDetailsProps> {
-  isNotLocalTimeZone() {
-    if (this.props.collective.timezone) {
-      const eventTimezone = dayjs().tz(this.props.collective.timezone).format('Z');
+  isNotLocalTimeZone(timezone: string | undefined) {
+    if (timezone) {
+      const eventTimezone = dayjs().tz(timezone).format('Z');
       const browserTimezone = dayjs().tz(dayjs.tz.guess()).format('Z');
       return eventTimezone !== browserTimezone;
     }
   }
 
-  isSameDay(startsAt, endsAt, timezone) {
+  isSameDay(startsAt: string, endsAt: string | undefined, timezone: string | undefined) {
     if (!endsAt) {
       return true;
     }
@@ -96,14 +107,16 @@ class HeroEventDetails extends React.Component<HeroEventDetailsProps> {
 
   render() {
     const { collective, host, displayedConnectedAccount } = this.props;
-    const { startsAt, endsAt, timezone, location, parentCollective } = collective;
+    const { startsAt, endsAt, location, parentCollective } = collective;
+    // Some events have an invalid or missing timezone, which would make `Intl`/`dayjs` throw. Fallback on the viewer's timezone.
+    const timezone = getValidTimeZone(collective.timezone);
     const parentIsHost = host && collective.parentCollective?.id === host.id;
     return (
       <Fragment>
         {startsAt && (
           <HeroNote>
             <Clock size={16} />
-            {this.isNotLocalTimeZone() ? (
+            {this.isNotLocalTimeZone(timezone) ? (
               <Fragment>
                 <StyledTooltip
                   place="bottom"
@@ -159,8 +172,8 @@ class HeroEventDetails extends React.Component<HeroEventDetailsProps> {
                 defaultMessage="Created by: {CollectiveLink}"
                 values={{
                   CollectiveLink: (
-                    <Link key="collective-link" href={`/${parentCollective.slug}`}>
-                      {parentCollective.name}
+                    <Link key="collective-link" href={`/${parentCollective!.slug}`}>
+                      {parentCollective!.name}
                     </Link>
                   ),
                 }}

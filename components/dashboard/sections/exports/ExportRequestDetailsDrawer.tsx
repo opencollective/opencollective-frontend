@@ -14,6 +14,8 @@ import { i18nGraphqlException } from '@/lib/errors';
 import { formatFileSize } from '@/lib/file-utils';
 import type {
   AccountReferenceInput,
+  EditExportRequestMutation,
+  EditExportRequestMutationVariables,
   ExportRequestDetailsQuery,
   ExportRequestDetailsQueryVariables,
   PaymentMethodType,
@@ -93,7 +95,7 @@ type TransactionExportParameters = {
   fields?: string[];
 };
 
-const safeFormatArray = <T,>(value: T | T[], formatter?: (T) => string | ReactNode): string | ReactNode => {
+const safeFormatArray = <T,>(value: T | T[], formatter?: (value: T) => string | ReactNode): string | ReactNode => {
   if (Array.isArray(value)) {
     return value.map(v => (formatter ? formatter(v) : v)).join(', ');
   }
@@ -225,14 +227,15 @@ const formatExportParameters = (
 
         if (vars.amount) {
           const parts: string[] = [];
+          // The amount filter always sets `valueInCents`
           if (vars.amount.gte && vars.amount.lte && vars.amount.gte.valueInCents === vars.amount.lte.valueInCents) {
-            parts.push(`= ${(vars.amount.gte.valueInCents / 100).toFixed(2)}`);
+            parts.push(`= ${(vars.amount.gte.valueInCents! / 100).toFixed(2)}`);
           } else {
             if (vars.amount.gte) {
-              parts.push(`≥ ${(vars.amount.gte.valueInCents / 100).toFixed(2)}`);
+              parts.push(`≥ ${(vars.amount.gte.valueInCents! / 100).toFixed(2)}`);
             }
             if (vars.amount.lte) {
-              parts.push(`≤ ${(vars.amount.lte.valueInCents / 100).toFixed(2)}`);
+              parts.push(`≤ ${(vars.amount.lte.valueInCents! / 100).toFixed(2)}`);
             }
           }
           if (parts.length > 0) {
@@ -246,14 +249,14 @@ const formatExportParameters = (
         if (vars.isRefund !== undefined) {
           items.push({
             label: intl.formatMessage({ defaultMessage: 'Is Refund', id: 'o+jEZR' }),
-            value: <Checkbox checked={vars.isRefund} disabled />,
+            value: <Checkbox checked={vars.isRefund!} disabled />, // The filter never sends `null`
           });
         }
 
         if (vars.hasDebt !== undefined) {
           items.push({
             label: intl.formatMessage({ defaultMessage: 'Has Debt', id: 'ihvDCr' }),
-            value: <Checkbox checked={vars.hasDebt} disabled />,
+            value: <Checkbox checked={vars.hasDebt!} disabled />, // The filter never sends `null`
           });
         }
 
@@ -337,7 +340,9 @@ export const ExportRequestDetailsDrawer = ({
 }: ExportRequestDetailsDrawerProps) => {
   const intl = useIntl();
   const { copy, isCopied } = useClipboard();
-  const [editExportRequest] = useMutation(editExportRequestMutation);
+  const [editExportRequest] = useMutation<EditExportRequestMutation, EditExportRequestMutationVariables>(
+    editExportRequestMutation,
+  );
 
   const { data, loading, error } = useQuery<ExportRequestDetailsQuery, ExportRequestDetailsQueryVariables>(
     exportRequestQuery,
@@ -388,7 +393,7 @@ export const ExportRequestDetailsDrawer = ({
         label: intl.formatMessage({ defaultMessage: 'Download', id: 'Download' }),
         Icon: Download,
         onClick: () => {
-          window.open(exportRequest.file.url, '_blank');
+          window.open(exportRequest.file!.url, '_blank');
         },
       });
 
@@ -399,7 +404,7 @@ export const ExportRequestDetailsDrawer = ({
           : intl.formatMessage({ defaultMessage: 'Copy download URL', id: 'CopyDownloadURL' }),
         Icon: Copy,
         onClick: () => {
-          copy(exportRequest.file.url);
+          copy(exportRequest.file!.url);
         },
       });
     }
@@ -420,7 +425,8 @@ export const ExportRequestDetailsDrawer = ({
     return null;
   }
 
-  const StatusIcon = exportRequest ? getStatusIcon(exportRequest.status) : null;
+  // Only rendered with an export request
+  const StatusIcon = (exportRequest ? getStatusIcon(exportRequest.status) : null)!;
   const statusClassName = exportRequest ? getStatusClassName(exportRequest.status) : '';
 
   return (

@@ -6,11 +6,15 @@ import { PieChart } from '@styled-icons/material/PieChart';
 import { Timeline } from '@styled-icons/material/Timeline';
 import { capitalize, sumBy } from 'lodash-es';
 import dynamic from 'next/dynamic';
-import { FormattedMessage, useIntl } from 'react-intl';
+import { FormattedMessage } from 'react-intl';
 
 import { alignSeries, extractSeriesFromTimeSeries } from '../../../../lib/charts';
 import { formatCurrency, formatValueAsCurrency } from '../../../../lib/currency-utils';
 import { gql } from '../../../../lib/graphql/helpers';
+import type {
+  BudgetSectionContributionsQuery,
+  BudgetSectionContributionsQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { getCollectivePageRoute } from '../../../../lib/url-helpers';
 
 import { Box, Flex } from '../../../Grid';
@@ -20,14 +24,14 @@ import PeriodFilterPresetsSelect from '../../../PeriodFilterPresetsSelect';
 import StyledCard from '../../../StyledCard';
 import { P } from '../../../Text';
 
-const Chart = dynamic(() => import('react-apexcharts'), { ssr: false });
+const BudgetTimeChart = dynamic(() => import('./BudgetCharts').then(m => m.BudgetTimeChart), { ssr: false });
+const BudgetPieChart = dynamic(() => import('./BudgetCharts').then(m => m.BudgetPieChart), { ssr: false });
 
 import {
   BudgetTable,
   COLORS,
   GRAPH_TYPES,
   GraphTypeButton,
-  makeApexOptions,
   makeBudgetTableRow,
   StatsCardContent,
   TagMarker,
@@ -73,23 +77,31 @@ export const budgetSectionContributionsQuery = gql`
     }
   }
 `;
-const ContributionsBudget = ({ collective, defaultTimeInterval, ...props }) => {
-  const [tmpDateInterval, setTmpDateInterval] = React.useState(defaultTimeInterval);
-  const [graphType, setGraphType] = React.useState(GRAPH_TYPES.LIST);
-  const { data, loading } = useQuery(budgetSectionContributionsQuery, {
-    variables: { slug: collective.slug, ...tmpDateInterval },
-  });
-  const intl = useIntl();
+const ContributionsBudget = ({
+  collective,
+  defaultTimeInterval,
+  ...props
+}: {
+  collective: { slug: string; currency: string };
+  defaultTimeInterval: Pick<BudgetSectionContributionsQueryVariables, 'from' | 'to'>;
+} & React.ComponentProps<typeof Flex>) => {
+  const [tmpDateInterval, setTmpDateInterval] =
+    React.useState<Pick<BudgetSectionContributionsQueryVariables, 'from' | 'to'>>(defaultTimeInterval);
+  const [graphType, setGraphType] = React.useState<(typeof GRAPH_TYPES)[keyof typeof GRAPH_TYPES]>(GRAPH_TYPES.LIST);
+  const { data, loading } = useQuery<BudgetSectionContributionsQuery, BudgetSectionContributionsQueryVariables>(
+    budgetSectionContributionsQuery,
+    {
+      variables: { slug: collective.slug, ...tmpDateInterval },
+    },
+  );
 
-  const timeUnit = data?.account?.stats.contributionsAmountTimeSeries.timeUnit;
-  const { series } = extractSeriesFromTimeSeries(data?.account?.stats.contributionsAmountTimeSeries.nodes, {
+  const timeUnit = data?.account?.stats!.contributionsAmountTimeSeries.timeUnit;
+  const { series } = extractSeriesFromTimeSeries(data?.account?.stats!.contributionsAmountTimeSeries.nodes, {
     x: 'date',
     y: 'amount.value',
     group: 'label',
     groupNameTransformer: value => capitalize(value as string),
   });
-
-  const defaultApexOptions = makeApexOptions(collective.currency, timeUnit, intl);
 
   return (
     <Flex {...props}>
@@ -128,7 +140,7 @@ const ContributionsBudget = ({ collective, defaultTimeInterval, ...props }) => {
                 <FormattedMessage id="ContributionsReceived" defaultMessage="Contributions received" />
               </P>
               <P fontSize="16px" lineHeight="24px" fontWeight="500" mt="4px">
-                {sumBy(data?.account?.stats.contributionsAmount, 'count')}
+                {sumBy(data?.account?.stats!.contributionsAmount, 'count')}
               </P>
             </Box>
             <Box width="50%">
@@ -136,7 +148,7 @@ const ContributionsBudget = ({ collective, defaultTimeInterval, ...props }) => {
                 <FormattedMessage id="Label.AmountCollected" defaultMessage="Amount collected" />
               </P>
               <P fontSize="16px" lineHeight="24px" fontWeight="500" mt="4px">
-                {formatValueAsCurrency(data?.account?.stats.totalAmountReceived)}
+                {formatValueAsCurrency(data?.account?.stats!.totalAmountReceived)}
               </P>
             </Box>
           </StatsCardContent>
@@ -156,68 +168,46 @@ const ContributionsBudget = ({ collective, defaultTimeInterval, ...props }) => {
                 <FormattedMessage key={2} id="Label.NumberOfContributions" defaultMessage="# of Contributions" />,
                 <FormattedMessage key={3} id="Fields.amount" defaultMessage="Amount" />,
               ]}
-              rows={data?.account?.stats.contributionsAmount.map((contribution, i) =>
-                makeBudgetTableRow(contribution.label + contribution.count, [
-                  <React.Fragment key={contribution.label}>
+              rows={data?.account?.stats!.contributionsAmount!.map((contribution, i) =>
+                makeBudgetTableRow(contribution!.label + contribution!.count, [
+                  <React.Fragment key={contribution!.label}>
                     <TagMarker color={COLORS[i % COLORS.length]} />
-                    {contribution.label}
+                    {contribution!.label}
                   </React.Fragment>,
-                  contribution.count,
-                  formatCurrency(contribution.amount.valueInCents, contribution.amount.currency),
+                  contribution!.count,
+                  formatCurrency(contribution!.amount.valueInCents, contribution!.amount.currency!),
                 ]),
               )}
             />
           )}
           {graphType === GRAPH_TYPES.TIME && (
             <Box mt={4}>
-              <Chart
+              <BudgetTimeChart
                 type="area"
-                width="100%"
-                height="250px"
-                options={{
-                  ...defaultApexOptions,
-                  chart: {
-                    id: 'chart-budget-contributions-overview',
-                  },
-                }}
                 series={alignSeries(series)}
+                currency={collective.currency}
+                timeUnit={timeUnit}
               />
             </Box>
           )}
           {graphType === GRAPH_TYPES.BAR && (
             <Box mt={4}>
-              <Chart
+              <BudgetTimeChart
                 type="bar"
-                width="100%"
-                height="250px"
-                options={{
-                  ...defaultApexOptions,
-                  chart: {
-                    id: 'chart-budget-expenses-stacked-bars',
-                    stacked: true,
-                  },
-                }}
                 series={alignSeries(series)}
+                currency={collective.currency}
+                timeUnit={timeUnit}
               />
             </Box>
           )}
           {graphType === GRAPH_TYPES.PIE && (
             <Box mt={4}>
-              <Chart
-                type="pie"
-                width="100%"
-                height="300px"
-                options={{
-                  labels: data?.account?.stats.contributionsAmount.map(contribution => capitalize(contribution.label)),
-                  colors: COLORS,
-                  chart: {
-                    id: 'chart-budget-expenses-pie',
-                  },
-                  legend: { ...defaultApexOptions.legend, position: 'left' },
-                  xaxis: defaultApexOptions.xaxis,
-                  yaxis: defaultApexOptions.yaxis,
-                }}
-                series={data?.account?.stats.contributionsAmount.map(contribution => contribution.amount.value)}
+              <BudgetPieChart
+                currency={collective.currency}
+                items={data?.account?.stats!.contributionsAmount!.map(contribution => ({
+                  label: capitalize(contribution!.label),
+                  value: contribution!.amount.value,
+                }))}
               />
             </Box>
           )}

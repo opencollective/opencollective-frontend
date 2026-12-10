@@ -28,7 +28,8 @@ export default function DashboardHeader({
         <div className="flex items-center gap-1.5 text-2xl leading-9 font-bold tracking-tight text-muted-foreground">
           {subpathTitle && (
             <React.Fragment>
-              <Link href={titleRoute}>
+              {/* Every caller passing `subpathTitle` also passes `titleRoute` */}
+              <Link href={titleRoute as string}>
                 <span className="transition-colors hover:text-foreground">{title}</span>
               </Link>
               <Slash size={24} />

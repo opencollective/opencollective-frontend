@@ -319,7 +319,9 @@ const VerticalContent = ({ children }: { children: React.ReactNode }) => {
   return (
     <React.Fragment>
       {React.Children.map(children, (child, i) => {
-        const isCompletedStep = (React.isValidElement(child) && child.props['isCompletedStep']) ?? i < activeStep;
+        const isCompletedStep =
+          (React.isValidElement<{ isCompletedStep?: boolean }>(child) && child.props['isCompletedStep']) ??
+          i < activeStep;
         const isLastStep = i === stepCount - 1;
         const isCurrentStep = i === activeStep;
 

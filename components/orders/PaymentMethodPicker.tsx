@@ -18,6 +18,7 @@ import type {
   Order,
   PaymentMethod,
   PaymentMethodPickerQuery,
+  PaymentMethodPickerQueryVariables,
   PaymentMethodType,
 } from '../../lib/graphql/types/v2/graphql';
 import { PaymentMethodLegacyType, PaymentMethodService } from '../../lib/graphql/types/v2/graphql';
@@ -89,9 +90,9 @@ type PaymentMethodPickerProps = {
 export type PaymentMethodOption =
   | {
       id: 'stripe-payment-element';
-      stripe?: Stripe;
-      elements?: StripeElements;
-      paymentElement?: StripePaymentElement;
+      stripe?: Stripe | null;
+      elements?: StripeElements | null;
+      paymentElement?: StripePaymentElement | null;
       setupIntent?: StripeSetupIntent;
     }
   | {
@@ -99,13 +100,17 @@ export type PaymentMethodOption =
     }
   | {
       id: string;
-      name?: string;
-      type?: PaymentMethodType;
+      name?: string | null;
+      type?: PaymentMethodType | null;
     };
 
+type SavedPaymentMethod = NonNullable<
+  NonNullable<NonNullable<PaymentMethodPickerQuery['account']>['paymentMethods']>[number]
+>;
+
 export default function PaymentMethodPicker(props: PaymentMethodPickerProps) {
-  const [error, setError] = React.useState();
-  const query = useQuery<PaymentMethodPickerQuery>(paymentMethodPickerQuery, {
+  const [error, setError] = React.useState<Error | null>();
+  const query = useQuery<PaymentMethodPickerQuery, PaymentMethodPickerQueryVariables>(paymentMethodPickerQuery, {
     variables: {
       hostSlug: props.host?.slug,
       accountSlug: props.account?.slug,
@@ -116,12 +121,13 @@ export default function PaymentMethodPicker(props: PaymentMethodPickerProps) {
 
   const hostHasStripe = query.data?.host?.supportedPaymentMethods?.includes(PaymentMethodLegacyType.CREDIT_CARD);
 
-  const savedMethods = React.useMemo(() => {
+  const savedMethods = React.useMemo<SavedPaymentMethod[]>(() => {
     if (!query.data?.account?.paymentMethods) {
       return [];
     }
 
-    return query.data.account.paymentMethods.filter(
+    // The list has no null entries
+    return (query.data.account.paymentMethods as SavedPaymentMethod[]).filter(
       paymentMethodFilter({
         host: query.data.host,
         currency: props.order?.totalAmount?.currency,
@@ -156,7 +162,7 @@ export default function PaymentMethodPicker(props: PaymentMethodPickerProps) {
               checked={props.value.id === 'stripe-payment-element'}
               host={props.host}
               account={props.account}
-              onError={err => setError(err)}
+              onError={(err: Error | null) => setError(err)}
             />
           )}
           {savedMethods.map(pm => {
@@ -170,7 +176,7 @@ export default function PaymentMethodPicker(props: PaymentMethodPickerProps) {
                   <input
                     onChange={() =>
                       onChange({
-                        id: pm.id,
+                        id: pm.id!,
                         type: pm.type,
                         name: pm.name,
                       })
@@ -179,7 +185,7 @@ export default function PaymentMethodPicker(props: PaymentMethodPickerProps) {
                     disabled={isPaymentMethodDisabled(pm, props.order?.totalAmount?.valueInCents ?? 0)}
                     type="radio"
                     name="paymentMethod"
-                    value={pm.id}
+                    value={pm.id!}
                     checked={props.value.id === pm.id}
                   />
                   <div className="mr-3 w-7 text-center">{getPaymentMethodIcon(pm, pm.account, 24)}</div>
@@ -210,13 +216,13 @@ type StripeSetupPaymentMethodOptionProps = {
   host: Pick<Host, 'slug'>;
   account: Pick<Account, 'slug' | 'name'>;
   currency: string;
-  amount: number;
-  onError?: (err) => void;
+  amount?: number | null;
+  onError?: (err: Error | null) => void;
 };
 
 function StripeSetupPaymentMethodOption(props: StripeSetupPaymentMethodOptionProps) {
-  const elementContainer = React.useRef<HTMLDivElement>(undefined);
-  const inputRef = React.useRef<HTMLInputElement>(undefined);
+  const elementContainer = React.useRef<HTMLDivElement>(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
   const intl = useIntl();
   const [paymentMethodType, setPaymentMethodType] = React.useState<string>();
   const { LoggedInUser } = useLoggedInUser();
@@ -267,7 +273,8 @@ function StripeSetupPaymentMethodOption(props: StripeSetupPaymentMethodOptionPro
     paymentElement?.update({
       defaultValues: {
         billingDetails: {
-          name: props.account?.name,
+          // Accounts always have a name
+          name: props.account?.name as string | undefined,
           email: LoggedInUser?.email,
         },
       },
@@ -276,7 +283,7 @@ function StripeSetupPaymentMethodOption(props: StripeSetupPaymentMethodOptionPro
 
   React.useEffect(() => {
     if (props.checked) {
-      paymentElement?.mount(elementContainer.current);
+      paymentElement?.mount(elementContainer.current!); // The container is always rendered
     }
     return () => paymentElement?.unmount();
   }, [paymentElement, props.checked]);
@@ -295,7 +302,8 @@ function StripeSetupPaymentMethodOption(props: StripeSetupPaymentMethodOptionPro
         elements,
         paymentElement,
         stripe,
-        setupIntent,
+        // The payment element only exists once the setup intent is loaded
+        setupIntent: setupIntent!,
       });
     }
 
@@ -399,15 +407,15 @@ function PayPalSetupOption(props: PayPalSetupOptionProps) {
 }
 
 type PaymentMethodFilterOptions = {
-  host?: Pick<Host, 'id' | 'supportedPaymentMethods'>;
+  host?: Pick<Host, 'id' | 'supportedPaymentMethods'> | null;
   paymentIntent?: Pick<PaymentIntent, 'payment_method_types'>;
   disabledMethodTypes?: PaymentMethodType[];
-  currency?: string;
+  currency?: string | null;
 };
 
 type FilterablePaymentMethod = Pick<PaymentMethod, 'service' | 'type'> & {
-  limitedToHosts?: { id: string }[];
-  sourcePaymentMethod?: { limitedToHosts?: { id: string }[] };
+  limitedToHosts?: ({ id: string } | null)[] | null;
+  sourcePaymentMethod?: { limitedToHosts?: ({ id: string } | null)[] | null } | null;
 };
 
 function paymentMethodFilter(options: PaymentMethodFilterOptions): (pm: FilterablePaymentMethod) => boolean {
@@ -419,7 +427,7 @@ function paymentMethodFilter(options: PaymentMethodFilterOptions): (pm: Filterab
     if (
       options.host &&
       limitedToHosts.length > 0 &&
-      !limitedToHosts.some(host => host && host.id === options.host.id)
+      !limitedToHosts.some(host => host && host.id === options.host!.id)
     ) {
       return false;
     }
@@ -427,7 +435,7 @@ function paymentMethodFilter(options: PaymentMethodFilterOptions): (pm: Filterab
     if (
       options.host &&
       pm.service === PaymentMethodService.STRIPE &&
-      !options.host.supportedPaymentMethods.includes(PaymentMethodLegacyType.CREDIT_CARD)
+      !options.host.supportedPaymentMethods!.includes(PaymentMethodLegacyType.CREDIT_CARD)
     ) {
       return false;
     }
@@ -439,7 +447,7 @@ function paymentMethodFilter(options: PaymentMethodFilterOptions): (pm: Filterab
         stripeAllowedTypes.push('credit_card');
       }
 
-      if (!stripeAllowedTypes.includes(pm.type.toLowerCase())) {
+      if (!stripeAllowedTypes.includes(pm.type!.toLowerCase())) {
         return false;
       }
     }
@@ -447,13 +455,13 @@ function paymentMethodFilter(options: PaymentMethodFilterOptions): (pm: Filterab
     if (
       options.currency &&
       pm.service === PaymentMethodService.STRIPE &&
-      !isStripePaymentMethodEnabledForCurrency(pm.type, options.currency)
+      !isStripePaymentMethodEnabledForCurrency(pm.type!, options.currency)
     ) {
       return false;
     }
 
     if (disabledMethodTypes.length > 0) {
-      if (!disabledMethodTypes.some(t => t.toLowerCase() === pm.type.toLowerCase())) {
+      if (!disabledMethodTypes.some(t => t.toLowerCase() === pm.type!.toLowerCase())) {
         return false;
       }
     }

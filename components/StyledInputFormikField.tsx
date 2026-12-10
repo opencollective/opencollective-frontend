@@ -24,7 +24,8 @@ type StyledInputFormikFieldAttributes = Omit<InputAttributesFromZodSchema, 'type
   Partial<FieldInputProps<FieldProps['field']['value']>> & {
     /** The schema's default, typed like the field's value */
     defaultValue?: FieldProps['field']['value'];
-    id?: string;
+    id: string;
+    name: string;
     type?: string;
     disabled?: boolean;
     min?: number | string;
@@ -42,16 +43,18 @@ type StyledInputFormikFieldProps = Omit<
 > &
   Pick<ContainerProps, 'flex' | 'width' | 'display' | 'flexGrow'> & {
     name: string;
-    children?: (props: {
-      form: FieldProps['form'];
-      meta: FieldProps['meta'];
-      field: StyledInputFormikFieldAttributes;
-    }) => React.ReactNode;
+    children?:
+      | ((props: {
+          form: FieldProps['form'];
+          meta: FieldProps['meta'];
+          field: StyledInputFormikFieldAttributes;
+        }) => React.ReactNode)
+      | null;
     validate?: FieldValidator;
     /** Use Formik's `FastField` instead of `Field` */
     isFastField?: boolean;
     showError?: boolean;
-    formatValue?: (value: FieldProps['field']['value']) => unknown;
+    formatValue?: ((value: FieldProps['field']['value']) => unknown) | null;
     min?: number | string;
     max?: number | string;
   };
@@ -89,8 +92,6 @@ const StyledInputFormikField = ({
           ...pickBy(
             {
               ...field,
-              name: name || htmlFor,
-              id: htmlFor,
               type: props.inputType,
               disabled: props.disabled,
               min: props.min,
@@ -102,6 +103,8 @@ const StyledInputFormikField = ({
             },
             value => value !== undefined,
           ),
+          name: name || htmlFor,
+          id: htmlFor,
         };
 
         if (

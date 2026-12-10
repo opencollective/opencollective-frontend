@@ -20,8 +20,9 @@ jest.mock('next/router', () => {
 
 import React from 'react';
 import { MockedProvider } from '@apollo/client/testing';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { GraphQLError } from 'graphql';
 import { IntlProvider } from 'react-intl';
 import { ThemeProvider } from 'styled-components';
 
@@ -30,9 +31,9 @@ import theme from '../lib/theme';
 import { editCommentMutation } from './conversations/graphql';
 import InlineEditField from './InlineEditField';
 
-const renderField = () =>
+const renderField = (mocks = []) =>
   render(
-    <MockedProvider>
+    <MockedProvider mocks={mocks}>
       <IntlProvider locale="en" messages={{}}>
         <ThemeProvider theme={theme}>
           <InlineEditField
@@ -62,5 +63,35 @@ describe('InlineEditField', () => {
     expect(confirmSpy).toHaveBeenCalled();
 
     confirmSpy.mockRestore();
+  });
+
+  it('shows the mutation error without leaving an unhandled promise rejection', async () => {
+    const unhandledRejections = [];
+    const onUnhandledRejection = reason => unhandledRejections.push(reason);
+    process.on('unhandledRejection', onUnhandledRejection);
+
+    const mocks = [
+      {
+        request: { query: editCommentMutation },
+        variableMatcher: () => true,
+        result: { errors: [new GraphQLError('Item not found')] },
+      },
+    ];
+
+    try {
+      const { container } = renderField(mocks);
+      await userEvent.click(container.querySelector('[data-cy="InlineEditField-Trigger-html"]'));
+      await userEvent.type(screen.getByRole('textbox'), ' edited');
+      await userEvent.click(container.querySelector('[data-cy="InlineEditField-Btn-Save"]'));
+
+      expect(await screen.findByText('Item not found')).toBeInTheDocument();
+      // Editor stays open so the user can fix their input
+      expect(container.querySelector('[data-cy="InlineEditField-Btn-Save"]')).toBeInTheDocument();
+      // Give Node a chance to report unhandled rejections
+      await new Promise(resolve => setTimeout(resolve, 10));
+      await waitFor(() => expect(unhandledRejections).toEqual([]));
+    } finally {
+      process.off('unhandledRejection', onUnhandledRejection);
+    }
   });
 });

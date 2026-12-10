@@ -40,7 +40,11 @@ export const defaultImage = {
 } as const;
 
 /** The ID of the open source collective */
-export const OPENSOURCE_COLLECTIVE_ID = ['staging', 'production'].includes(process.env.OC_ENV) ? 11004 : 9805;
+export const OPENSOURCE_COLLECTIVE_ID = (['staging', 'production'] as Array<string | undefined>).includes(
+  process.env.OC_ENV,
+)
+  ? 11004
+  : 9805;
 
 /**
  * Map categories to their main tag.

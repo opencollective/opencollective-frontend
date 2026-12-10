@@ -7,8 +7,13 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { getCurrentLocalDateStr } from '../../lib/date-utils';
 import { i18nGraphqlException } from '../../lib/errors';
-import type { ConfirmContributionFieldsFragment, TaxInput } from '../../lib/graphql/types/v2/graphql';
-import { AccountType } from '../../lib/graphql/types/v2/graphql';
+import type {
+  ConfirmContributionFieldsFragment,
+  ConfirmContributionMutation,
+  ConfirmContributionMutationVariables,
+  TaxInput,
+} from '../../lib/graphql/types/v2/graphql';
+import { AccountType, ProcessOrderAction } from '../../lib/graphql/types/v2/graphql';
 import { i18nTaxType } from '../../lib/i18n/taxes';
 import { FEATURES, isFeatureEnabled } from '@/lib/allowed-features';
 
@@ -123,7 +128,18 @@ const confirmContributionMutation = gql`
   ${confirmContributionFieldsFragment}
 `;
 
-const getApplicableTaxType = (collective, host) => {
+/** The host fields only exist on accounts with a host */
+type ConfirmContributionToAccount = Partial<
+  Pick<
+    Extract<NonNullable<ConfirmContributionFieldsFragment['toAccount']>, { __typename?: 'Collective' }>,
+    'bankTransfersHostFeePercent' | 'host'
+  >
+>;
+
+const getApplicableTaxType = (
+  collective: Parameters<typeof accountHasVAT>[0],
+  host: ConfirmContributionToAccount['host'],
+) => {
   if (accountHasVAT(collective, host)) {
     return TaxType.VAT;
   } else if (accountHasGST(host || collective)) {
@@ -148,11 +164,13 @@ export const ConfirmContributionForm = ({
   initialValues?: { amountReceived?: number; processedAt?: string; transactionsImportRow?: { id: string } };
   order: ConfirmContributionFieldsFragment;
 }) => {
-  const defaultHostFeePercent = order.hostFeePercent ?? order.toAccount['bankTransfersHostFeePercent'] ?? 0;
-  const defaultTaxPercent = order.tax?.rate * 100 || 0;
+  const defaultHostFeePercent =
+    order.hostFeePercent ?? (order.toAccount as ConfirmContributionToAccount)['bankTransfersHostFeePercent'] ?? 0;
+  // Without a rate this is `NaN`, which falls back to 0
+  const defaultTaxPercent = (order.tax?.rate as number) * 100 || 0;
   const defaultPlatformTip = order.platformTipAmount?.valueInCents || 0;
-  const amountInitiated = order.amount.valueInCents + defaultPlatformTip;
-  const currency = order.amount.currency;
+  const amountInitiated = order.amount.valueInCents! + defaultPlatformTip; // The API always sets it
+  const currency = order.amount.currency!; // The API always sets it
   const [amountReceived, setAmountReceived] = useState(initialValues['amountReceived'] ?? amountInitiated);
   const [platformTip, setPlatformTip] = useState(defaultPlatformTip);
   const [paymentProcessorFee, setPaymentProcessorFee] = useState(0);
@@ -161,7 +179,10 @@ export const ConfirmContributionForm = ({
   const [processedAt, setProcessedAt] = useState(initialValues['processedAt'] ?? getCurrentLocalDateStr());
   const intl = useIntl();
   const { toast } = useToast();
-  const [confirmOrder, { loading: submitting }] = useMutation(confirmContributionMutation);
+  const [confirmOrder, { loading: submitting }] = useMutation<
+    ConfirmContributionMutation,
+    ConfirmContributionMutationVariables
+  >(confirmContributionMutation);
   const isOriginalAmount = amountReceived === amountInitiated;
 
   // When amount received equals the original initiated amount, force the original platform tip
@@ -174,13 +195,17 @@ export const ConfirmContributionForm = ({
   const contributionAmount = amountReceived - platformTip;
   const grossContributionAmount = Math.round(contributionAmount / (1 + taxPercent / 100));
   const taxAmount = taxPercent ? Math.round(contributionAmount - grossContributionAmount) : null;
-  const hostFee = Math.round((contributionAmount - taxAmount) * hostFeePercent) / 100;
-  const netAmount = contributionAmount - paymentProcessorFee - hostFee - taxAmount;
-  const applicableTax = getApplicableTaxType(order.toAccount, order.toAccount['host']);
+  // A `null` tax amount counts as 0 in these subtractions
+  const hostFee = Math.round((contributionAmount - taxAmount!) * hostFeePercent) / 100;
+  const netAmount = contributionAmount - paymentProcessorFee - hostFee - taxAmount!;
+  const applicableTax = getApplicableTaxType(
+    order.toAccount as Parameters<typeof accountHasVAT>[0],
+    (order.toAccount as ConfirmContributionToAccount)['host'],
+  );
   const canAddHostFee = Boolean(
     order.hostFeePercent || // If a host fee was defined on the expected funds, we exceptionally allow it
-    (isFeatureEnabled(order.toAccount?.['host'], FEATURES.CHARGE_HOSTING_FEES) &&
-      order.toAccount.type !== AccountType.ORGANIZATION),
+    (isFeatureEnabled((order.toAccount as ConfirmContributionToAccount)?.['host'], FEATURES.CHARGE_HOSTING_FEES) &&
+      order.toAccount!.type !== AccountType.ORGANIZATION),
   );
 
   return (
@@ -197,7 +222,7 @@ export const ConfirmContributionForm = ({
         try {
           await confirmOrder({
             variables: {
-              action: 'MARK_AS_PAID',
+              action: ProcessOrderAction.MARK_AS_PAID,
               order: {
                 id: order.id,
                 amount: { valueInCents: grossContributionAmount, currency },
@@ -212,7 +237,7 @@ export const ConfirmContributionForm = ({
                   ? null
                   : ({
                       type: applicableTax,
-                      ...omit(order.tax, ['id', '__typename']),
+                      ...(omit(order.tax, ['id', '__typename']) as Partial<TaxInput>), // Empty without a tax on the order
                       rate: taxPercent / 100,
                       amount: { valueInCents: taxAmount, currency },
                     } as TaxInput),
@@ -243,7 +268,7 @@ export const ConfirmContributionForm = ({
               <FormattedMessage
                 defaultMessage="Amount initiated by {contributor}"
                 id="aQgOGz"
-                values={{ contributor: order.fromAccount.name }}
+                values={{ contributor: order.fromAccount!.name }}
               />
             </Span>
             <Box fontSize="16px" lineHeight="24px" fontWeight="700" mt={['8px', 0]}>
@@ -263,7 +288,7 @@ export const ConfirmContributionForm = ({
               data-cy="amount-received"
               className="w-[142px]"
               currency={currency}
-              onChange={value => setAmountReceived(value)}
+              onChange={value => setAmountReceived(value!)} // `null` for an empty input, counted as 0 in the arithmetic below
               value={amountReceived}
               required
             />
@@ -281,7 +306,7 @@ export const ConfirmContributionForm = ({
               data-cy="payment-processor-fee"
               className="w-[142px]"
               currency={currency}
-              onChange={value => setPaymentProcessorFee(value)}
+              onChange={value => setPaymentProcessorFee(value!)} // `null` for an empty input, counted as 0 in the arithmetic below
               value={paymentProcessorFee}
             />
           </Flex>
@@ -298,7 +323,7 @@ export const ConfirmContributionForm = ({
               data-cy="platform-tip"
               className="w-[142px]"
               currency={currency}
-              onChange={value => setPlatformTip(value)}
+              onChange={value => setPlatformTip(value!)} // `null` for an empty input, counted as 0 in the arithmetic below
               value={platformTip}
               min={platformTip ? 0 : undefined}
               max={amountReceived ? amountReceived : undefined}
@@ -315,7 +340,7 @@ export const ConfirmContributionForm = ({
                   <FormattedMessage
                     defaultMessage="{taxName} rate"
                     id="Gsyrfa"
-                    values={{ taxName: i18nTaxType(intl, order.tax?.type || applicableTax, 'full') }}
+                    values={{ taxName: i18nTaxType(intl, (order.tax?.type || applicableTax)!, 'full') }}
                   />
                 </Label>
                 <StyledInputPercentage
@@ -389,7 +414,7 @@ export const ConfirmContributionForm = ({
                     <FormattedMessage
                       defaultMessage="Amount for {collective}"
                       id="z2toxf"
-                      values={{ collective: order.toAccount.name }}
+                      values={{ collective: order.toAccount!.name }}
                     />
                   ),
                 }}
@@ -443,7 +468,7 @@ export const ConfirmContributionForm = ({
           {Boolean(taxAmount) && (
             <Flex justifyContent={['center', 'right']} alignItems="center" flexWrap={['wrap', 'nowrap']}>
               <Span fontSize="12px" lineHeight="20px" fontWeight="500">
-                {i18nTaxType(intl, order.tax?.type || applicableTax, 'full')}
+                {i18nTaxType(intl, (order.tax?.type || applicableTax)!, 'full')}
               </Span>
               <Box fontSize="14px" lineHeight="24px" fontWeight="700" ml="16px">
                 <FormattedMoneyAmount amount={taxAmount} currency={currency} precision={2} />
@@ -474,7 +499,7 @@ export const ConfirmContributionForm = ({
                     <FormattedMessage
                       defaultMessage="Net Amount for {collective}"
                       id="DinF1w"
-                      values={{ collective: order.toAccount.name }}
+                      values={{ collective: order.toAccount!.name }}
                     />
                   ),
                 }}

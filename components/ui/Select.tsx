@@ -131,7 +131,7 @@ const DefaultCommandSelect = ({
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [isOpen, setOpen] = React.useState(false);
   const handleSelectOpen = React.useCallback(
-    open => {
+    (open: boolean) => {
       setOpen(open);
       if (open) {
         setTimeout(() => {

@@ -15,12 +15,27 @@ import Link from '../Link';
 import StyledLink from '../StyledLink';
 import { Span } from '../Text';
 
+import type { CardContributors, ContributeCardOverrides } from './Contribute';
 import Contribute from './Contribute';
 
-const ContributeEvent = ({ collective, event, ...props }) => {
+type ContributeEventProps = ContributeCardOverrides & {
+  collective: NonNullable<Parameters<typeof getCollectivePageRoute>[0]>;
+  event: {
+    slug: string;
+    name: string;
+    description?: string;
+    startsAt?: string;
+    endsAt?: string;
+    backgroundImageUrl?: string;
+    contributors?: CardContributors;
+    stats: { backers?: { all?: number } };
+  };
+};
+
+const ContributeEvent = ({ collective, event, ...props }: ContributeEventProps) => {
   const { startsAt, endsAt } = event;
   const description = truncate(event.description, { length: 100 });
-  const isTruncated = description && description.length < event.description.length;
+  const isTruncated = description && description.length < (event.description?.length ?? 0);
   const isPassed = isPastEvent(event);
   const takesMultipleDays = startsAt && endsAt && !DayJs(startsAt).isSame(endsAt, 'day');
   const showYearOnStartDate = !endsAt || !takesMultipleDays ? 'numeric' : undefined; // only if there's no end date

@@ -16,7 +16,7 @@ const messages = defineMessages({
   },
 });
 
-const GuestUserProfile = ({ account }) => {
+const GuestUserProfile = ({ account }: { account: object }) => {
   const intl = useIntl();
   const title = intl.formatMessage(messages.title);
   const description = intl.formatMessage(messages.description);

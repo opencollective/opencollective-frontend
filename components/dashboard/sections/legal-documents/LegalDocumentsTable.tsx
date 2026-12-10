@@ -3,7 +3,7 @@ import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { GetActions } from '../../../../lib/actions/types';
-import type { Account, Host, LegalDocument } from '../../../../lib/graphql/types/v2/graphql';
+import type { Account, LegalDocumentFieldsFragment } from '../../../../lib/graphql/types/v2/graphql';
 import formatCollectiveType from '../../../../lib/i18n/collective-type';
 
 import { AccountHoverCard } from '../../../AccountHoverCard';
@@ -18,22 +18,23 @@ import { P } from '../../../Text';
 import { LegalDocumentServiceBadge } from './LegalDocumentServiceBadge';
 import { LegalDocumentStatusBadge } from './LegalDocumentStatusBadge';
 
-interface LegalDocumentTableMeta extends TableMeta<LegalDocument> {
-  onOpen: (document: LegalDocument) => void;
+interface LegalDocumentTableMeta extends TableMeta<LegalDocumentFieldsFragment> {
+  onOpen: (document: LegalDocumentFieldsFragment) => void;
   intl: IntlShape;
-  host: Host | Account;
+  host: Account;
 }
 
-const columns: ColumnDef<LegalDocument>[] = [
+const columns: ColumnDef<LegalDocumentFieldsFragment>[] = [
   {
     accessorKey: 'account',
     header: () => <FormattedMessage defaultMessage="Account" id="TwyMau" />,
     meta: { className: 'w-40 sm:w-56' },
     cell: ({ cell }) => {
-      const account = cell.getValue() as LegalDocument['account'];
+      const account = cell.getValue() as LegalDocumentFieldsFragment['account'];
       return (
         <AccountHoverCard
-          account={account}
+          // The card renders without the hover card fields this query does not select
+          account={account as React.ComponentProps<typeof AccountHoverCard>['account']}
           trigger={
             <div className="flex items-center gap-2 truncate">
               <Avatar collective={account} radius={24} />
@@ -50,7 +51,7 @@ const columns: ColumnDef<LegalDocument>[] = [
     meta: { className: 'w-32' },
     cell: ({ table, cell }) => {
       const { intl } = table.options.meta as LegalDocumentTableMeta;
-      const accountType = cell.getValue() as LegalDocument['account']['type'];
+      const accountType = cell.getValue() as LegalDocumentFieldsFragment['account']['type'];
       return formatCollectiveType(intl, accountType);
     },
   },
@@ -59,7 +60,7 @@ const columns: ColumnDef<LegalDocument>[] = [
     header: () => <FormattedMessage defaultMessage="Requested at" id="LegalDocument.RequestedAt" />,
     meta: { className: 'w-32' },
     cell: ({ cell }) => {
-      const requestedAt = cell.getValue() as LegalDocument['requestedAt'];
+      const requestedAt = cell.getValue() as LegalDocumentFieldsFragment['requestedAt'];
       return requestedAt ? (
         <span className="truncate">
           <DateTime value={requestedAt} dateStyle="medium" />
@@ -76,7 +77,7 @@ const columns: ColumnDef<LegalDocument>[] = [
     header: () => <FormattedMessage defaultMessage="Service" id="n7yYXG" />,
     meta: { className: 'w-40' },
     cell: ({ cell }) => {
-      const service = cell.getValue() as LegalDocument['service'];
+      const service = cell.getValue() as LegalDocumentFieldsFragment['service'];
       return <LegalDocumentServiceBadge service={service} />;
     },
   },
@@ -93,14 +94,14 @@ const columns: ColumnDef<LegalDocument>[] = [
 ];
 
 type LegalDocumentsTableProps = {
-  host: Host | Account;
-  documents: { nodes: LegalDocument[] };
-  onOpen: (document: LegalDocument) => void;
+  host?: Pick<Account, 'id' | 'slug'> | null;
+  documents?: { nodes?: (LegalDocumentFieldsFragment | null)[] | null } | null;
+  onOpen: (document: LegalDocumentFieldsFragment) => void;
   resetFilters?: () => void;
   loading?: boolean;
   nbPlaceholders?: number;
   refetch?: () => void;
-  getActions: GetActions<LegalDocument>;
+  getActions: GetActions<LegalDocumentFieldsFragment>;
 };
 
 export default function LegalDocumentsTable({
@@ -119,7 +120,8 @@ export default function LegalDocumentsTable({
       innerClassName="table-fixed"
       mobileTableView
       columns={columns}
-      data={documents?.nodes || []}
+      // Collection nodes are database rows, never `null`
+      data={(documents?.nodes || []) as LegalDocumentFieldsFragment[]}
       meta={{ onOpen, intl, host } as LegalDocumentTableMeta}
       loading={loading}
       nbPlaceholders={nbPlaceholders}

@@ -29,7 +29,8 @@ function getCurrencySymbolFallback(currency: Currency): string {
 export function getCurrencyForCountry(countryISO: string): Currency {
   const country = CurrencyToCountry.find(c => c.countryISO === countryISO);
   // Some countries use a currency the platform does not support (e.g. JOD); fall back to USD for those
-  return country && country.currencyISO in Currency ? (country.currencyISO as Currency) : Currency.USD;
+  // A `null` ISO code is simply not in `Currency`
+  return country && country.currencyISO! in Currency ? (country.currencyISO as Currency) : Currency.USD;
 }
 
 export function getCurrencySymbol(currency: Currency): string {
@@ -40,7 +41,7 @@ export const getPrecisionFromAmount = (amount: number): number => {
   return amount.toString().slice(-2) === '00' ? 0 : CurrencyPrecision.DEFAULT;
 };
 
-export function graphqlAmountValueInCents(amount: Amount | number | null): number | null {
+export function graphqlAmountValueInCents(amount: Amount | number | null | undefined): number | null | undefined {
   if (isNil(amount)) {
     return amount;
   }
@@ -70,7 +71,7 @@ export const roundCentsAmount = (amountInCents: number, currency: Currency | str
 };
 
 export function formatCurrency(
-  amount: Amount | number | null,
+  amount: Amount | number | null | undefined,
   currency: Currency = Currency.USD,
   options: Options = {},
 ): string {
@@ -99,10 +100,11 @@ export function formatCurrency(
   let minimumFractionDigits = defaultPrecision;
   let maximumFractionDigits = defaultPrecision;
   if (Object.prototype.hasOwnProperty.call(options, 'minimumFractionDigits')) {
-    minimumFractionDigits = options.minimumFractionDigits;
+    // An option explicitly set to `undefined` lets `toLocaleString` use its default
+    minimumFractionDigits = options.minimumFractionDigits!;
   } else if (Object.prototype.hasOwnProperty.call(options, 'precision')) {
-    minimumFractionDigits = options.precision;
-    maximumFractionDigits = options.precision;
+    minimumFractionDigits = options.precision!;
+    maximumFractionDigits = options.precision!;
   } else if ((ZERO_DECIMAL_CURRENCIES as readonly string[]).includes(currency)) {
     minimumFractionDigits = 0;
     maximumFractionDigits = 0;
@@ -128,16 +130,17 @@ export function formatCurrency(
   }
 }
 
-export const formatValueAsCurrency = (value: Amount, options: Options = {}): string => {
+export const formatValueAsCurrency = (value: Amount | null | undefined, options: Options = {}): string => {
   if (!value) {
     return '--.--';
   }
 
-  return formatCurrency(value.valueInCents || value.value * 100, value.currency, options);
+  // GQLV2 amounts have `value` when they don't have `valueInCents`, and a currency
+  return formatCurrency(value.valueInCents || value.value! * 100, value.currency as Currency, options);
 };
 
 export const floatAmountToCents = (floatAmount: number | null): number | null => {
-  if (isNaN(floatAmount) || floatAmount === null) {
+  if (isNaN(floatAmount as number) || floatAmount === null) {
     return floatAmount;
   } else {
     return Math.round(floatAmount * 100);
@@ -145,7 +148,7 @@ export const floatAmountToCents = (floatAmount: number | null): number | null =>
 };
 
 export const centsAmountToFloat = (amount: number | null): number | null => {
-  if (isNaN(amount) || isNil(amount)) {
+  if (isNaN(amount as number) || isNil(amount)) {
     return null;
   } else {
     return round(amount / 100, 2);

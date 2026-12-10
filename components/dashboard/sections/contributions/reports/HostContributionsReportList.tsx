@@ -2,11 +2,13 @@ import React from 'react';
 import { gql, useQuery } from '@apollo/client';
 import dayjs from 'dayjs';
 import { groupBy, orderBy, sumBy } from 'lodash-es';
+import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { integer } from '../../../../../lib/filters/schemas';
 import type {
+  Currency,
   HostContributionsReportListQuery,
   HostContributionsReportListQueryVariables,
 } from '../../../../../lib/graphql/types/v2/graphql';
@@ -16,6 +18,7 @@ import FormattedMoneyAmount from '../../../../FormattedMoneyAmount';
 import Loading from '../../../../Loading';
 import MessageBoxGraphqlError from '../../../../MessageBoxGraphqlError';
 import { DataTable } from '../../../../table/DataTable';
+import type { ColumnDef } from '../../../../table/tableFeatures';
 import Tabs from '../../../../Tabs';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../ui/Tooltip';
 import DashboardHeader from '../../../DashboardHeader';
@@ -30,12 +33,21 @@ const schema = z.object({
   offset: integer.default(0),
 });
 
-const getColumns = intl => [
+// One row per period, computed from the report nodes
+type ReportListRow = {
+  period: Parameters<typeof serializeReportSlug>[0];
+  managedContributionsCount: number;
+  operationalContributionsCount: number;
+  managedContributionsTotal: { currency: Currency; valueInCents: number };
+  operationalContributionsTotal: { currency: Currency; valueInCents: number };
+};
+
+const getColumns = (intl: IntlShape): ColumnDef<ReportListRow>[] => [
   {
     accessorKey: 'period',
     header: intl.formatMessage({ id: 'Period', defaultMessage: 'Period' }),
     cell: ({ cell }) => {
-      const period = cell.getValue();
+      const period = cell.getValue() as ReportListRow['period'];
       return (
         <span className="flex items-center gap-2 font-medium">
           {renderReportPeriodLabel(period)}
@@ -49,7 +61,7 @@ const getColumns = intl => [
     meta: { className: 'w-44 text-right' },
     header: intl.formatMessage({ defaultMessage: 'Managed contributions', id: 'QpkT+/' }),
     cell: ({ cell, row }) => {
-      const amount = cell.getValue();
+      const amount = cell.getValue() as ReportListRow['managedContributionsTotal'];
       const count = row.original.managedContributionsCount;
       return (
         <div className="inline-flex items-center gap-1 font-normal text-muted-foreground">
@@ -75,7 +87,7 @@ const getColumns = intl => [
     meta: { className: 'w-44 text-right' },
     header: intl.formatMessage({ defaultMessage: 'Operational contributions', id: 'lDrehw' }),
     cell: ({ cell, row }) => {
-      const amount = cell.getValue();
+      const amount = cell.getValue() as ReportListRow['operationalContributionsTotal'];
       const count = row.original.operationalContributionsCount;
       return (
         <div className="inline-flex items-center gap-1 font-normal text-muted-foreground">
@@ -151,8 +163,9 @@ export function HostContributionsReportList(props: DashboardSectionProps) {
   );
 
   const onChangeTab = React.useCallback(
-    id => {
-      queryFilter.setFilters({ timeUnit: id, offset: 0 });
+    (id: string) => {
+      // The tab IDs are the time units
+      queryFilter.setFilters({ timeUnit: id as z.infer<typeof schema>['timeUnit'], offset: 0 });
     },
     [queryFilter],
   );
@@ -164,7 +177,7 @@ export function HostContributionsReportList(props: DashboardSectionProps) {
 
     const timeUnit = query.data?.host?.hostContributionsReport?.timeUnit;
 
-    const result = [];
+    const result: ReportListRow[] = [];
     const byDate = groupBy(query.data?.host?.hostContributionsReport?.nodes, 'date');
     Object.entries(byDate).forEach(([date, values]) => {
       const managedValueInCents = sumBy(
@@ -193,16 +206,16 @@ export function HostContributionsReportList(props: DashboardSectionProps) {
             .utc(date)
             .endOf(timeUnit as any)
             .toISOString(),
-          timeUnit,
+          timeUnit: timeUnit as ReportListRow['period']['timeUnit'], // The report uses the requested time unit
         },
         managedContributionsCount,
         operationalContributionsCount,
         managedContributionsTotal: {
-          currency: values[0].amount.currency,
+          currency: values[0]!.amount.currency!,
           valueInCents: managedValueInCents,
         },
         operationalContributionsTotal: {
-          currency: values[0].amount.currency,
+          currency: values[0]!.amount.currency!,
           valueInCents: operationalValueInCents,
         },
       });
@@ -231,7 +244,7 @@ export function HostContributionsReportList(props: DashboardSectionProps) {
           ) : (
             <React.Fragment>
               <div className="space-y-10 overflow-hidden pb-4">
-                <DataTable
+                <DataTable<ReportListRow>
                   innerClassName="table-fixed"
                   columns={columns}
                   loading={loading}

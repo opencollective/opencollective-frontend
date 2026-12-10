@@ -7,7 +7,12 @@ import { styled } from 'styled-components';
 import { CollectiveType } from '../../../lib/constants/collectives';
 import CollectiveRoles from '../../../lib/constants/roles';
 import { gql } from '../../../lib/graphql/helpers';
-import type { ContributionsSectionQueryVariables } from '../../../lib/graphql/types/v2/graphql';
+import type {
+  ContributionsSectionQuery,
+  ContributionsSectionQueryVariables,
+  ContributionsSectionStaticQuery,
+  ContributionsSectionStaticQueryVariables,
+} from '../../../lib/graphql/types/v2/graphql';
 
 import Container from '../../Container';
 import { Box, Flex, Grid } from '../../Grid';
@@ -39,10 +44,12 @@ type ContributionsFilterArgs = {
   orderBy: { field: string; direction: string };
 };
 
+type ContributionRoles = Array<{ role: string; type?: string }>;
+
 type ContributionsFilterConfig = {
   id: string;
   args: ContributionsFilterArgs;
-  isActive: (roles: Array<{ role: string; type?: string }>, account?: { type?: string }) => boolean;
+  isActive: (roles: ContributionRoles, account?: { type?: string }) => boolean;
 };
 
 const FILTER_PROPS: ContributionsFilterConfig[] = [
@@ -119,7 +126,7 @@ const FILTER_PROPS: ContributionsFilterConfig[] = [
   },
 ];
 
-const getAvailableFilters = roles => {
+const getAvailableFilters = (roles: ContributionRoles) => {
   let filters = FILTER_PROPS.filter(f => f.isActive(roles));
   // Drop the "All" filter if it's the only one available with another filter
   if (roles.length === 1 && filters.length === 2 && filters.some(f => f.id === FILTERS.ALL)) {
@@ -288,7 +295,19 @@ const contributionsSectionQuery = gql`
   }
 `;
 
-const SectionContributions = ({ collective }) => {
+/** The values of the filters' arguments are the ones of the generated enums */
+const getFilterArgs = (id: string) =>
+  // The filter ids come from the `FILTERS` constants
+  FILTER_PROPS.find(f => f.id === id)!.args as Pick<
+    ContributionsSectionQueryVariables,
+    'role' | 'accountType' | 'orderBy'
+  >;
+
+const SectionContributions = ({
+  collective,
+}: {
+  collective: { slug: string; isHost?: boolean | null; type: string };
+}) => {
   const intl = useIntl();
   const [isLoadingMore, setLoadingMore] = React.useState(false);
   const [filter, setFilter] = React.useState(
@@ -298,44 +317,51 @@ const SectionContributions = ({ collective }) => {
         ? FILTERS.FINANCIAL
         : FILTERS.ALL,
   );
-  const selectedFilter = FILTER_PROPS.find(f => f.id === filter);
-  const { data, loading, fetchMore, previousData } = useQuery(contributionsSectionQuery, {
+  const { data, loading, fetchMore, previousData } = useQuery<
+    ContributionsSectionQuery,
+    ContributionsSectionQueryVariables
+  >(contributionsSectionQuery, {
     variables: {
       slug: collective.slug,
       limit: PAGE_SIZE,
       offset: 0,
       skipTotalDonations: [FILTERS.HOSTED_COLLECTIVES, FILTERS.HOSTED_EVENTS, FILTERS.HOSTED_FUNDS].includes(filter),
-      ...selectedFilter.args,
+      ...getFilterArgs(filter),
     },
 
     notifyOnNetworkStatusChange: true,
   });
-  const { data: staticData } = useQuery(contributionsSectionStaticQuery, {
-    variables: { slug: collective.slug },
-  });
+  const { data: staticData } = useQuery<ContributionsSectionStaticQuery, ContributionsSectionStaticQueryVariables>(
+    contributionsSectionStaticQuery,
+    {
+      variables: { slug: collective.slug },
+    },
+  );
   const availableFilters = React.useMemo(() => {
     if (!data && !previousData) {
       return [];
     }
-    return getAvailableFilters((data || previousData)?.account?.memberOf?.roles || []);
+    // The API never returns null roles
+    return getAvailableFilters(((data || previousData)?.account?.memberOf?.roles || []) as ContributionRoles);
   }, [data, previousData]);
 
   const handleLoadMore = async () => {
     setLoadingMore(true);
-    const offset = memberOf.nodes.length;
-    const selectedFilter = FILTER_PROPS.find(f => f.id === filter);
+    // The "load more" button is only displayed when the first page is loaded
+    const offset = memberOf!.nodes!.length;
     await fetchMore({
-      variables: { offset, ...selectedFilter.args } as ContributionsSectionQueryVariables,
+      variables: { offset, ...getFilterArgs(filter) },
       updateQuery: (prev, { fetchMoreResult }) => {
         if (!fetchMoreResult) {
           return prev;
         }
+        // The accounts exist as the first page was loaded
         return Object.assign({}, prev, {
           account: {
             ...prev.account,
             memberOf: {
-              ...fetchMoreResult.account.memberOf,
-              nodes: [...prev.account.memberOf.nodes, ...fetchMoreResult.account.memberOf.nodes],
+              ...fetchMoreResult.account!.memberOf,
+              nodes: [...prev.account!.memberOf.nodes!, ...fetchMoreResult.account!.memberOf.nodes!],
             },
           },
         });
@@ -344,26 +370,26 @@ const SectionContributions = ({ collective }) => {
     setLoadingMore(false);
   };
 
-  const handleFilterSelect = id => {
+  const handleFilterSelect = (id: string) => {
     setFilter(id);
-    const selectedFilter = FILTER_PROPS.find(f => f.id === id);
     fetchMore({
-      variables: { offset: 0, ...selectedFilter.args } as ContributionsSectionQueryVariables,
+      variables: { offset: 0, ...getFilterArgs(id) },
       updateQuery: (prev, { fetchMoreResult }) => {
         return fetchMoreResult ? fetchMoreResult : prev;
       },
     });
   };
 
-  const { account, memberOf } = data?.account || {};
+  const { memberOf } = data?.account || {};
   const { hostedAccounts, connectedAccounts } = staticData?.account || {};
-  const isOrganization = account?.type === CollectiveType.ORGANIZATION;
-  const membersLeft = memberOf && memberOf.totalCount - memberOf.nodes.length;
+  // The title is part of the connected accounts block, so it reads the type from the same (static) query
+  const isOrganization = staticData?.account?.type === CollectiveType.ORGANIZATION;
+  const membersLeft = memberOf && memberOf.totalCount! - memberOf.nodes!.length;
   return (
     <Box pb={4}>
       <React.Fragment>
         <ContainerSectionContent>
-          {hostedAccounts?.totalCount > 0 && (
+          {hostedAccounts && (hostedAccounts.totalCount ?? 0) > 0 && (
             <H3 fontSize={['20px', '24px', '32px']} fontWeight="normal" color="black.700">
               <FormattedMessage
                 id="organization.collective.memberOf.collective.host.title"
@@ -394,21 +420,22 @@ const SectionContributions = ({ collective }) => {
         >
           <Grid gridGap={24} gridTemplateColumns={GRID_TEMPLATE_COLUMNS}>
             {(!loading || (isLoadingMore && loading)) &&
-              uniqWith<{ id?: string; role?: string; account?: { id?: string } }>(
+              uniqWith(
                 memberOf?.nodes,
                 (member1, member2) => member1?.role === member2?.role && member1?.account?.id === member2?.account?.id,
               ).map(membership => (
-                <MembershipCardContainer data-cy="collective-contribution" key={membership.id}>
+                // Nodes of the collection are never null
+                <MembershipCardContainer data-cy="collective-contribution" key={membership!.id}>
                   <StyledMembershipCard membership={membership} />
                 </MembershipCardContainer>
               ))}
             {loading &&
-              [...Array(membersLeft < PAGE_SIZE ? membersLeft : PAGE_SIZE).keys()].map(id => (
-                <LoadingPlaceholder key={id} height={334} />
-              ))}
+              [...Array(membersLeft !== undefined && membersLeft < PAGE_SIZE ? membersLeft : PAGE_SIZE).keys()].map(
+                id => <LoadingPlaceholder key={id} height={334} />,
+              )}
           </Grid>
         </Container>
-        {memberOf?.nodes.length < memberOf?.totalCount && (
+        {(memberOf?.nodes?.length ?? 0) < (memberOf?.totalCount ?? 0) && (
           <Flex mt={3} justifyContent="center">
             <StyledButton
               data-cy="load-more"
@@ -423,7 +450,7 @@ const SectionContributions = ({ collective }) => {
         )}
       </React.Fragment>
 
-      {connectedAccounts?.totalCount > 0 && (
+      {connectedAccounts && (connectedAccounts.totalCount ?? 0) > 0 && (
         <Box mt={5}>
           <ContainerSectionContent>
             <SectionTitle textAlign="left" mb={4} fontSize={['20px', '24px', '32px']} color="black.700">
@@ -444,8 +471,8 @@ const SectionContributions = ({ collective }) => {
           </ContainerSectionContent>
           <Container maxWidth={Dimensions.MAX_SECTION_WIDTH} pl={Dimensions.PADDING_X} m="0 auto">
             <Grid gridGap={24} gridTemplateColumns={GRID_TEMPLATE_COLUMNS}>
-              {connectedAccounts.nodes.map(membership => (
-                <MembershipCardContainer key={membership.id}>
+              {connectedAccounts.nodes!.map(membership => (
+                <MembershipCardContainer key={membership!.id}>
                   <StyledMembershipCard membership={membership} />
                 </MembershipCardContainer>
               ))}
