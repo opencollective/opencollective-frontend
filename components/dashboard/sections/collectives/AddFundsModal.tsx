@@ -3,12 +3,13 @@ import { useMutation, useQuery } from '@apollo/client';
 import { accountHasGST, accountHasVAT, TaxType } from '@opencollective/taxes';
 import { Form, Formik } from 'formik';
 import { clamp, get, isEmpty, round } from 'lodash-es';
-import { AlertTriangle, ArrowLeft, Lock, Plus, Unlock } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CircleAlert, Lock, Plus, Unlock } from 'lucide-react';
 import type { IntlShape } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import { getLegacyIdForCollective } from '../../../../lib/collective';
 import { getCurrentLocalDateStr } from '../../../../lib/date-utils';
+import { i18nGraphqlException } from '../../../../lib/errors';
 import { requireFields } from '../../../../lib/form-utils';
 import { API_V1_CONTEXT, gql } from '../../../../lib/graphql/helpers';
 import type {
@@ -33,7 +34,7 @@ import { cn } from '@/lib/utils';
 
 import { FormField } from '@/components/FormField';
 import { InfoTooltipIcon } from '@/components/InfoTooltipIcon';
-import { Badge } from '@/components/ui/Badge';
+import { Alert, AlertDescription } from '@/components/ui/Alert';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { Input, InputGroup } from '@/components/ui/Input';
@@ -424,6 +425,12 @@ const validate = (intl: IntlShape, values: AddFundsFormValues) => {
       errors[field] = intl.formatMessage(requiredFieldMessages[field]);
     }
   }
+  if (values.amount && values.paymentProcessorFee && values.paymentProcessorFee > values.amount) {
+    errors['paymentProcessorFee'] = intl.formatMessage({
+      defaultMessage: 'The fee cannot be higher than the amount received.',
+      id: 'AddFundsModal.error.paymentProcessorFee',
+    });
+  }
   const taxErrors = validateTaxInput(intl, values.tax, { requireTaxIdNumber: false });
   if (!isEmpty(taxErrors)) {
     errors['tax'] = taxErrors;
@@ -539,7 +546,7 @@ const AddFundsModalContentWithCollective = ({
     canBeUsedWithAccounts: collective?.slug ? [{ slug: collective.slug }] : [],
   });
 
-  const [submitAddFunds, { error: fundError, loading: isLoading }] = useMutation<
+  const [submitAddFunds, { error: fundError, loading: isLoading, reset: resetSubmitError }] = useMutation<
     // One of the two mutations is used, depending on `isEdit`
     Partial<AddFundsMutation & EditAddedFundsMutation>,
     AddFundsMutationVariables | EditAddedFundsMutationVariables
@@ -704,6 +711,7 @@ const AddFundsModalContentWithCollective = ({
         const hostFee = Math.round((values.amount - taxAmount) * (hostFeePercent! / 100));
         const loading = isLoading || isSubmitting;
         const recipientName = values.account?.name || toCollective!.name;
+        const netAmount = (values.amount || 0) - hostFee - taxAmount - paymentProcessorFee;
         // The tiers listed are those of the opened account, the API refuses them for another one
         const canPickTier = tiersOptions.length > 1 && (!values.account || values.account.slug === account?.slug);
         // What the summary under the net amount deducts from the gross amount
@@ -732,6 +740,12 @@ const AddFundsModalContentWithCollective = ({
             <Form
               data-cy="add-funds-form"
               className="flex flex-col"
+              onChange={() => {
+                // What the server refused is out of date once the form is edited
+                if (fundError) {
+                  resetSubmitError();
+                }
+              }}
               onSubmitCapture={() => {
                 setHasTriedToSubmit(true);
                 // Bring the first field to fix into view
@@ -740,6 +754,8 @@ const AddFundsModalContentWithCollective = ({
                 const taxErrors = errors.tax as { rate?: string; idNumber?: string } | undefined;
                 if (firstMissing) {
                   document.getElementById(firstMissing[1])?.focus();
+                } else if (errors.paymentProcessorFee) {
+                  document.getElementById('addFunds-paymentProcessorFee')?.focus();
                 } else if (taxErrors && values.tax?.type) {
                   document.getElementById(`input-${values.tax.type}-${taxErrors.rate ? 'rate' : 'id-number'}`)?.focus();
                 }
@@ -1031,7 +1047,7 @@ const AddFundsModalContentWithCollective = ({
                         }}
                       />
                       <label htmlFor="hasHostFee" className="min-w-40 flex-1">
-                        <div className="flex items-center gap-2 text-sm font-semibold">
+                        <div className="flex items-center gap-2 text-sm font-medium">
                           <FormattedMessage defaultMessage="Host fee" id="HostFee" />
                           <InfoTooltipIcon size={14}>
                             <FormattedMessage
@@ -1091,7 +1107,7 @@ const AddFundsModalContentWithCollective = ({
                       }}
                     />
                     <label htmlFor="hasPaymentProcessorFee" className="min-w-40 flex-1">
-                      <div className="text-sm font-semibold">
+                      <div className="text-sm font-medium">
                         <FormattedMessage defaultMessage="Payment processor fee" id="contribution.paymentFee" />
                       </div>
                       <div className="text-sm text-muted-foreground">
@@ -1102,7 +1118,12 @@ const AddFundsModalContentWithCollective = ({
                       </div>
                     </label>
                     {formik.values.hasPaymentProcessorFee && (
-                      <FormField name="paymentProcessorFee" htmlFor="addFunds-paymentProcessorFee" className="w-40">
+                      <FormField
+                        name="paymentProcessorFee"
+                        htmlFor="addFunds-paymentProcessorFee"
+                        className="w-40"
+                        showError={false}
+                      >
                         {({ form, field }) => (
                           <InputAmount
                             id={field.id}
@@ -1120,6 +1141,11 @@ const AddFundsModalContentWithCollective = ({
                           />
                         )}
                       </FormField>
+                    )}
+                    {formik.values.hasPaymentProcessorFee && formik.errors.paymentProcessorFee && hasTriedToSubmit && (
+                      <p role="alert" className="basis-full text-right text-sm text-red-600">
+                        {formik.errors.paymentProcessorFee as string}
+                      </p>
                     )}
                   </div>
                 </div>
@@ -1243,14 +1269,7 @@ const AddFundsModalContentWithCollective = ({
                 <FormField
                   name="description"
                   htmlFor="addFunds-description"
-                  label={
-                    <span className="inline-flex items-center gap-2">
-                      <FormattedMessage id="Fields.description" defaultMessage="Description" />
-                      <Badge type="outline" size="xs" round className="px-2">
-                        <FormattedMessage defaultMessage="Public" id="Public" />
-                      </Badge>
-                    </span>
-                  }
+                  label={<FormattedMessage id="Fields.description" defaultMessage="Description" />}
                   placeholder={intl.formatMessage({
                     defaultMessage: 'Shown on the public transaction',
                     id: 'AddFundsModal.description.placeholder',
@@ -1297,8 +1316,6 @@ const AddFundsModalContentWithCollective = ({
                     <FormattedMessage defaultMessage="Add a private memo" id="AddFundsModal.addMemo" />
                   </Button>
                 )}
-
-                {fundError && <MessageBoxGraphqlError error={fundError} mt={3} fontSize="13px" />}
               </div>
               <div className="space-y-4 rounded-b-lg border-t bg-slate-50 px-10 py-5">
                 <div className="min-w-0">
@@ -1309,11 +1326,11 @@ const AddFundsModalContentWithCollective = ({
                       values={{ account: recipientName }}
                     />
                   </div>
-                  <div className="text-3xl font-bold tracking-tight tabular-nums" data-cy="add-funds-net-amount">
-                    <FormattedMoneyAmount
-                      amount={(values.amount || 0) - hostFee - taxAmount - paymentProcessorFee}
-                      currency={currency}
-                    />
+                  <div
+                    className={cn('text-3xl font-bold tracking-tight tabular-nums', netAmount < 0 && 'text-red-600')}
+                    data-cy="add-funds-net-amount"
+                  >
+                    <FormattedMoneyAmount amount={netAmount} currency={currency} />
                   </div>
                   {deductions.length > 0 && (
                     <div className="mt-1 grid w-fit grid-cols-[auto_auto] gap-x-4 text-sm text-muted-foreground tabular-nums">
@@ -1334,6 +1351,12 @@ const AddFundsModalContentWithCollective = ({
                     </div>
                   )}
                 </div>
+                {fundError && (
+                  <Alert variant="destructive" className="bg-white" data-cy="add-funds-error">
+                    <CircleAlert size={16} />
+                    <AlertDescription>{i18nGraphqlException(intl, fundError)}</AlertDescription>
+                  </Alert>
+                )}
                 <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-3">
                   <div className="min-w-0 flex-auto text-sm">
                     <FormField name="add-funds-confirm-checkbox" htmlFor="add-funds-confirm-checkbox" required>
