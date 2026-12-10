@@ -968,7 +968,8 @@ const AddFundsModalContentWithCollective = ({
                 >
                   {({ form, field }) => (
                     <div>
-                      <div className="flex justify-between gap-2 [&>div]:w-full">
+                      {/* One column of the accounting grid below: an amount does not need the full width */}
+                      <div className="flex justify-between gap-2 sm:w-[calc(50%-0.5rem)] [&>div]:w-full">
                         <InputAmount
                           id={field.id}
                           data-cy="add-funds-amount"
