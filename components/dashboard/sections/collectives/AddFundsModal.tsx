@@ -666,9 +666,7 @@ const AddFundsModalContentWithCollective = ({
                 // Transactions of an order are database rows, never `null`
                 t => t!.kind === 'PAYMENT_PROCESSOR_FEE' && t!.type === 'DEBIT',
               )?.amount,
-              taxes: values.tax
-                ? [{ type: values.tax.type, percentage: Math.round(values.tax.rate * 100) }]
-                : undefined,
+              taxes: values.tax ? [{ type: values.tax.type, percentage: round(values.tax.rate * 100, 2) }] : undefined,
               description: resultOrder.description,
               memo: resultOrder.memo,
               processedAt: resultOrder.processedAt,
@@ -706,13 +704,15 @@ const AddFundsModalContentWithCollective = ({
         const hostFee = Math.round((values.amount - taxAmount) * (hostFeePercent! / 100));
         const loading = isLoading || isSubmitting;
         const recipientName = values.account?.name || toCollective!.name;
+        // The tiers listed are those of the opened account, the API refuses them for another one
+        const canPickTier = tiersOptions.length > 1 && (!values.account || values.account.slug === account?.slug);
         // What the summary under the net amount deducts from the gross amount
         const deductions = [
           {
             key: 'tax',
             amount: taxAmount,
             label: values.tax?.rate
-              ? `${i18nTaxType(intl, values.tax.type, 'long')} (${Math.round(values.tax.rate * 100)}%)`
+              ? `${i18nTaxType(intl, values.tax.type, 'long')} (${round(values.tax.rate * 100, 2)}%)`
               : null,
           },
           {
@@ -734,11 +734,14 @@ const AddFundsModalContentWithCollective = ({
               className="flex flex-col"
               onSubmitCapture={() => {
                 setHasTriedToSubmit(true);
-                // Bring the first missing field into view
+                // Bring the first field to fix into view
                 const errors = validate(intl, values);
                 const firstMissing = REQUIRED_FIELDS.find(([field]) => errors[field]);
+                const taxErrors = errors.tax as { rate?: string; idNumber?: string } | undefined;
                 if (firstMissing) {
                   document.getElementById(firstMissing[1])?.focus();
+                } else if (taxErrors && values.tax?.type) {
+                  document.getElementById(`input-${values.tax.type}-${taxErrors.rate ? 'rate' : 'id-number'}`)?.focus();
                 }
               }}
             >
@@ -777,11 +780,11 @@ const AddFundsModalContentWithCollective = ({
               </div>
 
               <div className="w-full space-y-6 px-10 py-6">
-                {(accountOptions.length > 0 || tiersOptions.length > 1) && (
+                {(accountOptions.length > 0 || canPickTier) && (
                   <div
                     className={cn(
                       'grid grid-cols-1 gap-4',
-                      accountOptions.length > 0 && tiersOptions.length > 1 && 'sm:grid-cols-2',
+                      accountOptions.length > 0 && canPickTier && 'sm:grid-cols-2',
                     )}
                   >
                     {accountOptions.length > 0 && (
@@ -796,7 +799,12 @@ const AddFundsModalContentWithCollective = ({
                             data-cy="add-funds-recipient"
                             error={field.error}
                             onBlur={() => form.setFieldTouched(field.name, true)}
-                            onChange={({ value }: { value: PickedAccount }) => form.setFieldValue(field.name, value)}
+                            onChange={({ value }: { value: PickedAccount }) => {
+                              form.setFieldValue(field.name, value);
+                              if (value?.slug !== account?.slug) {
+                                form.setFieldValue('tier', null);
+                              }
+                            }}
                             collective={values.account}
                             collectives={[toCollective, ...accountOptions]}
                             menuPortalTarget={null}
@@ -825,7 +833,7 @@ const AddFundsModalContentWithCollective = ({
                         )}
                       </FormField>
                     )}
-                    {tiersOptions.length > 1 && (
+                    {canPickTier && (
                       <FormField
                         name="tier"
                         htmlFor="addFunds-tier"
