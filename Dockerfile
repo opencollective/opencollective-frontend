@@ -1,4 +1,4 @@
-FROM node:24.23
+FROM node:24.24
 
 WORKDIR /usr/src/frontend
 
