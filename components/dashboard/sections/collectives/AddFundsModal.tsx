@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@apollo/client';
 import { accountHasGST, accountHasVAT, TaxType } from '@opencollective/taxes';
 import { Form, Formik } from 'formik';
 import { clamp, get, isEmpty, round } from 'lodash-es';
-import { ArrowLeft, Lock, Plus, Unlock } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Lock, Plus, Unlock } from 'lucide-react';
 import type { IntlShape } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
@@ -512,6 +512,8 @@ const AddFundsModalContentWithCollective = ({
   const intl = useIntl();
   const [isAmountLocked, setIsAmountLocked] = React.useState(Boolean(initialValues?.amount));
   const [showMemo, setShowMemo] = React.useState(Boolean(initialValues?.memo));
+  // Focus the memo only when it is opened from the link, not when it comes prefilled
+  const [hasRevealedMemo, setHasRevealedMemo] = React.useState(false);
   // Nothing is flagged while the form is filled for the first time: validation starts with the first submit attempt
   const [hasTriedToSubmit, setHasTriedToSubmit] = React.useState(false);
   const {
@@ -626,6 +628,8 @@ const AddFundsModalContentWithCollective = ({
           const result = await submitAddFunds({
             variables: {
               ...values,
+              // An emptied field falls back to the default, as the summary shows
+              hostFeePercent: isNaN(values.hostFeePercent as number) ? defaultHostFeePercent : values.hostFeePercent,
               amount: { valueInCents: values.amount, currency },
               paymentProcessorFee: values.paymentProcessorFee
                 ? { valueInCents: values.paymentProcessorFee, currency }
@@ -662,7 +666,9 @@ const AddFundsModalContentWithCollective = ({
                 // Transactions of an order are database rows, never `null`
                 t => t!.kind === 'PAYMENT_PROCESSOR_FEE' && t!.type === 'DEBIT',
               )?.amount,
-              taxes: resultOrder.taxes,
+              taxes: values.tax
+                ? [{ type: values.tax.type, percentage: Math.round(values.tax.rate * 100) }]
+                : undefined,
               description: resultOrder.description,
               memo: resultOrder.memo,
               processedAt: resultOrder.processedAt,
@@ -725,7 +731,7 @@ const AddFundsModalContentWithCollective = ({
           return (
             <Form
               data-cy="add-funds-form"
-              className="flex h-full flex-col overflow-y-hidden"
+              className="flex flex-col"
               onSubmitCapture={() => {
                 setHasTriedToSubmit(true);
                 // Bring the first missing field into view
@@ -751,7 +757,7 @@ const AddFundsModalContentWithCollective = ({
                 </div>
               )}
 
-              {/* Under the title and out of the scrolling area. Account names have no length limit: the row truncates. */}
+              {/* Account names have no length limit: the row truncates. */}
               <div className="flex min-w-0 items-center gap-2 border-b px-10 pt-2 pb-5 text-sm">
                 <span className="shrink-0 text-slate-600">
                   <FormattedMessage defaultMessage="To" id="To" />
@@ -770,7 +776,7 @@ const AddFundsModalContentWithCollective = ({
                 />
               </div>
 
-              <div className="w-full grow space-y-6 overflow-y-auto px-10 py-6">
+              <div className="w-full space-y-6 px-10 py-6">
                 {(accountOptions.length > 0 || tiersOptions.length > 1) && (
                   <div
                     className={cn(
@@ -850,11 +856,19 @@ const AddFundsModalContentWithCollective = ({
                   htmlFor="addFunds-fromAccount"
                   label={<FormattedMessage defaultMessage="Received from" id="AddFundsModal.receivedFrom" />}
                   hint={
-                    host?.allowAddFundsFromAllAccounts ? (
-                      <FormattedMessage
-                        defaultMessage="Never pick your own organization."
-                        id="AddFundsModal.fromAccount.hint"
-                      />
+                    // Hosts that picked themselves as the source ended up with a negative balance
+                    values.fromAccount && values.fromAccount.slug === host?.slug ? (
+                      <span
+                        role="status"
+                        data-cy="add-funds-own-organization-warning"
+                        className="flex items-center gap-1.5 text-yellow-800"
+                      >
+                        <AlertTriangle size={14} className="shrink-0" />
+                        <FormattedMessage
+                          defaultMessage="This is your own organization: these funds will be taken out of its balance."
+                          id="AddFundsModal.fromAccount.ownOrganization"
+                        />
+                      </span>
                     ) : undefined
                   }
                 >
@@ -1020,7 +1034,7 @@ const AddFundsModalContentWithCollective = ({
                         </div>
                         <div className="text-sm text-muted-foreground">
                           <FormattedMessage
-                            defaultMessage="Charged to the collective"
+                            defaultMessage="Charged to the account"
                             id="AddFundsModal.hostFee.description"
                           />
                         </div>
@@ -1125,7 +1139,7 @@ const AddFundsModalContentWithCollective = ({
                     inputType="date"
                     label={
                       <span className="inline-flex items-center gap-1.5">
-                        <FormattedMessage defaultMessage="Effective date" id="AddFundsModal.effectiveDate" />
+                        <FormattedMessage defaultMessage="Effective Date" id="Gh3Obs" />
                         <InfoTooltipIcon size={14}>
                           <FormattedMessage
                             defaultMessage="The date funds were cleared on your bank, Wise, PayPal, Stripe or any other external account holding these funds."
@@ -1247,7 +1261,7 @@ const AddFundsModalContentWithCollective = ({
                     {({ field }) => (
                       <Textarea
                         data-cy="add-funds-memo"
-                        autoFocus={showMemo}
+                        autoFocus={hasRevealedMemo}
                         className="h-auto"
                         rows={2}
                         {...field}
@@ -1266,7 +1280,10 @@ const AddFundsModalContentWithCollective = ({
                     size="sm"
                     className="p-0"
                     data-cy="add-funds-add-memo"
-                    onClick={() => setShowMemo(true)}
+                    onClick={() => {
+                      setShowMemo(true);
+                      setHasRevealedMemo(true);
+                    }}
                   >
                     <Plus size={16} />
                     <FormattedMessage defaultMessage="Add a private memo" id="AddFundsModal.addMemo" />
@@ -1310,7 +1327,7 @@ const AddFundsModalContentWithCollective = ({
                   )}
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-3">
-                  <div className="flex-1 text-sm max-sm:min-w-64 sm:whitespace-nowrap">
+                  <div className="min-w-0 flex-auto text-sm">
                     <FormField name="add-funds-confirm-checkbox" htmlFor="add-funds-confirm-checkbox" required>
                       {({ field }) => (
                         <div className="flex items-start gap-2">
