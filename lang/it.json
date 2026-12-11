@@ -2375,6 +2375,8 @@
   "Host.VirtualCards.Settings.Success": "Impostazioni aggiornate",
   "Host.VirtualCards.Settings.Title": "Settings and Policy",
   "HostApplication.Approved": "{name} has been approved",
+  "HostApplication.blockedAdmins": "{count, plural, one {An admin of this account is blocked} other {# admins of this account are blocked}}",
+  "HostApplication.blockedAdmins.approving": "Approving this application would let them manage an account under your fiscal host.",
   "HostApplication.customData.copyrightConfirmation": "Copyright / binding agreement",
   "HostApplication.customData.ecosystems.applicantContributor": "Applicant contributor",
   "HostApplication.customData.ecosystems.commits": "Commits",

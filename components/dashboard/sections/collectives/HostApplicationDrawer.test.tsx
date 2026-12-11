@@ -3,6 +3,7 @@ import '@testing-library/jest-dom';
 import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { visit } from 'graphql';
 import { IntlProvider } from 'react-intl';
 
 import type { EcosystemsRepositorySnapshot } from '../../../../lib/ecosystems';
@@ -337,5 +338,91 @@ describe('HostApplicationDrawer', () => {
     renderDrawer();
 
     expect(document.querySelector('[data-cy="close-drawer"]')).toBeInTheDocument();
+  });
+});
+
+describe('HostApplicationDrawer blocked admins warning', () => {
+  const block = { reason: 'Fraud', createdAt: '2026-01-01T00:00:00.000Z', createdBy: null, isSource: true };
+  const admin = (id: string, name: string, hostBlocks = []) => ({
+    id,
+    type: 'USER',
+    slug: id,
+    name,
+    imageUrl: null,
+    hostBlocks,
+  });
+
+  const application = ({ admins = [], invited = [], status = HostApplicationStatus.PENDING }) => ({
+    ...baseApplication,
+    status,
+    account: {
+      ...baseApplication.account,
+      admins: { totalCount: admins.length, nodes: admins.map(account => ({ id: `member_${account.id}`, account })) },
+      memberInvitations: invited.map(memberAccount => ({
+        id: `invitation_${memberAccount.id}`,
+        role: 'ADMIN',
+        memberAccount,
+      })),
+    },
+  });
+
+  const getWarning = () => document.querySelector<HTMLElement>('[data-cy="host-application-blocked-admins"]');
+
+  it('names the blocked admins and why they are blocked', () => {
+    renderDrawer(application({ admins: [admin('alice', 'Alice'), admin('bob', 'Bob', [block])] }));
+    expect(getWarning()).toHaveTextContent('Bob: Fraud');
+    expect(getWarning()).not.toHaveTextContent('Alice');
+  });
+
+  it('colours the icon, which the alert otherwise renders in the text colour', () => {
+    renderDrawer(application({ admins: [admin('bob', 'Bob', [block])] }));
+    expect(getWarning()).toHaveClass('[&>svg]:text-red-600');
+    expect(getWarning()).not.toHaveClass('[&>svg]:text-foreground');
+  });
+
+  it('includes the admins whose invitation is pending', () => {
+    renderDrawer(application({ admins: [admin('alice', 'Alice')], invited: [admin('bob', 'Bob', [block])] }));
+    expect(getWarning()).toHaveTextContent('Bob: Fraud');
+  });
+
+  it('finds blocked admins beyond the avatars that are displayed', () => {
+    const others = ['Alice', 'Carol', 'Dan'].map(name => admin(name.toLowerCase(), name));
+    renderDrawer(application({ admins: [...others, admin('bob', 'Bob', [block])] }));
+    expect(getWarning()).toHaveTextContent('Bob: Fraud');
+  });
+
+  it('is not shown when no admin is blocked', () => {
+    renderDrawer(application({ admins: [admin('alice', 'Alice')], invited: [admin('carol', 'Carol')] }));
+    expect(getWarning()).not.toBeInTheDocument();
+  });
+
+  it('only talks about approving while the application is pending', () => {
+    const admins = [admin('bob', 'Bob', [block])];
+    const { unmount } = renderDrawer(application({ admins }));
+    expect(getWarning()).toHaveTextContent('Approving this application');
+    unmount();
+
+    renderDrawer(application({ admins, status: HostApplicationStatus.APPROVED }));
+    expect(getWarning()).toHaveTextContent('Bob: Fraud');
+    expect(getWarning()).not.toHaveTextContent('Approving this application');
+  });
+
+  it('fetches the blocks of the invited admins', () => {
+    renderDrawer();
+    const [query] = (useQuery as jest.Mock).mock.lastCall;
+
+    const selected: string[] = [];
+    visit(query, {
+      Field(invitations) {
+        if (invitations.name.value === 'memberInvitations') {
+          visit(invitations, {
+            Field(field) {
+              selected.push(field.name.value);
+            },
+          });
+        }
+      },
+    });
+    expect(selected).toEqual(expect.arrayContaining(['memberAccount', 'hostBlocks']));
   });
 });
