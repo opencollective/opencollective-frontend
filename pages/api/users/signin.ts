@@ -1,14 +1,16 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { addInternalApiKeyToBody } from '../../../lib/internal-api-key';
+
 // next.js export
 // ts-unused-exports:disable-next-line
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
-  const apiUrl = `${process.env.API_URL}/users/signin?api_key=${process.env.API_KEY}`;
+  const apiUrl = `${process.env.API_URL}/users/signin`;
 
   const result = await fetch(apiUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(req.body),
+    body: addInternalApiKeyToBody(req.body),
   });
 
   const json = await result.json();
