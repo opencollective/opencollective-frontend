@@ -235,6 +235,33 @@ describe('CustomPaymentMethodInstructions', () => {
       expect(screen.getByText('Reference: <b>A&B</b> 789')).toBeInTheDocument();
     });
 
+    it('uses the collective name in the instructions and its slug in the payment reference', () => {
+      render(
+        withRequiredProviders(
+          <CustomPaymentMethodInstructions
+            instructions="<p>Pay {collective}</p><p>Reference: {reference}</p>"
+            referenceTemplate="{collective}-{contributionId}"
+            values={{ ...defaultValues, collectiveName: 'Test Collective' }}
+          />,
+        ),
+      );
+      expect(screen.getByText('Pay Test Collective')).toBeInTheDocument();
+      expect(screen.getByText('Reference: test-collective-789')).toBeInTheDocument();
+    });
+
+    it('escapes the collective name in the instructions HTML', () => {
+      const { container } = render(
+        withRequiredProviders(
+          <CustomPaymentMethodInstructions
+            instructions="<p>Pay {collective}</p>"
+            values={{ ...defaultValues, collectiveName: '<i>Bits & Bytes</i>' }}
+          />,
+        ),
+      );
+      expect(container.querySelector('i')).toBeNull();
+      expect(screen.getByText('Pay <i>Bits & Bytes</i>')).toBeInTheDocument();
+    });
+
     it('handles list formatting with variables', () => {
       const instructions = '<ul><li>Send {amount}</li><li>For {collective}</li></ul>';
       render(
@@ -377,5 +404,11 @@ describe('resolvePaymentReferenceFromTemplate', () => {
     expect(resolvePaymentReferenceFromTemplate('{collective} donation {OrderId}', values, intl)).toBe(
       'slug donation 42',
     );
+  });
+
+  it('uses the collective slug, not its name', () => {
+    expect(
+      resolvePaymentReferenceFromTemplate('{collective}', { ...values, collectiveName: 'My Collective' }, intl),
+    ).toBe('slug');
   });
 });

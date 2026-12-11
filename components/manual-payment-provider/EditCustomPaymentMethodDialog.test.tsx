@@ -496,6 +496,28 @@ describe('EditCustomPaymentMethodDialog', () => {
       expect(screen.getByRole('button', { name: /save/i })).toBeEnabled();
     });
 
+    it('does not warn about currency symbols, including those produced by {amount}', async () => {
+      const user = userEvent.setup();
+      const getWarning = () => document.querySelector('[data-cy="payment-reference-template-charset-warning"]');
+      render(
+        withRequiredProviders(
+          <EditCustomPaymentMethodDialog
+            provider={mockProvider}
+            onSave={jest.fn()}
+            onClose={jest.fn()}
+            defaultCurrency="EUR"
+          />,
+        ),
+      );
+
+      const referenceInput = screen.getByLabelText(/^Payment reference$/i);
+      await user.clear(referenceInput);
+      await user.type(referenceInput, '{{amount} € £ $ {{contributionId}');
+
+      expect(document.querySelector('[data-cy="payment-reference-template-preview"]')).toHaveTextContent('€');
+      expect(getWarning()).toBeNull();
+    });
+
     it('requires a template', async () => {
       const user = userEvent.setup();
       render(

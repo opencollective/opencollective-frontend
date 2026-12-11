@@ -428,6 +428,7 @@ class ContributionFlowSuccess extends React.Component<
                     values={{
                       amount: { valueInCents: totalAmount, currency },
                       collectiveSlug: get(data, 'order.toAccount.slug', ''),
+                      collectiveName: get(data, 'order.toAccount.name', ''),
                       OrderId: get(data, 'order.legacyId', 0),
                       accountDetails: manualPaymentProvider.accountDetails,
                     }}

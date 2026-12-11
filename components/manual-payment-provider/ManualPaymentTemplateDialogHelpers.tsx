@@ -65,6 +65,7 @@ export function ManualPaymentDialogTemplateVariablesCollapsible({
 type PreviewValues = {
   amount: Amount;
   collectiveSlug: string;
+  collectiveName?: string;
   OrderId: number;
   accountDetails?: Record<string, unknown>;
 };
@@ -76,8 +77,10 @@ type PaymentReferenceTemplatePreviewHintProps = {
 
 /**
  * Characters allowed in SEPA credit transfers (EPC basic Latin character set). Some banks reject or replace others.
+ * Currency symbols (\p{Sc}) and space separators (\p{Zs}) are also accepted so that what `{amount}` produces
+ * (e.g. `€10.00` or `10,00 €` with a non-breaking space) never triggers the warning.
  */
-const EPC_ALLOWED_CHARACTER = /[A-Za-z0-9/\-?:().,'+ ]/;
+const EPC_ALLOWED_CHARACTER = /[\p{Sc}\p{Zs}A-Za-z0-9/\-?:().,'+]/u;
 
 const getCharactersOutsideEpcSet = (value: string): string[] =>
   Array.from(new Set(Array.from(value).filter(char => !EPC_ALLOWED_CHARACTER.test(char))));
