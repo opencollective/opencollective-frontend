@@ -1258,6 +1258,16 @@ interface Account {
   ): Int
 
   """
+  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
+  """
+  activeVirtualCardsCount(
+    """
+    The fiscal host that issued the cards
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
   """
   hostBlocks(
@@ -4232,6 +4242,16 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   activePaypalSubscriptionsCount(
     """
     The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
+  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
+  """
+  activeVirtualCardsCount(
+    """
+    The fiscal host that issued the cards
     """
     host: AccountReferenceInput!
   ): Int
@@ -12048,6 +12068,16 @@ type Bot implements Account {
   ): Int
 
   """
+  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
+  """
+  activeVirtualCardsCount(
+    """
+    The fiscal host that issued the cards
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
   """
   hostBlocks(
@@ -13177,6 +13207,16 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
   activePaypalSubscriptionsCount(
     """
     The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
+  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
+  """
+  activeVirtualCardsCount(
+    """
+    The fiscal host that issued the cards
     """
     host: AccountReferenceInput!
   ): Int
@@ -14911,6 +14951,16 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   ): Int
 
   """
+  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
+  """
+  activeVirtualCardsCount(
+    """
+    The fiscal host that issued the cards
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
   """
   hostBlocks(
@@ -16342,6 +16392,16 @@ type Individual implements Account {
   activePaypalSubscriptionsCount(
     """
     The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
+  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
+  """
+  activeVirtualCardsCount(
+    """
+    The fiscal host that issued the cards
     """
     host: AccountReferenceInput!
   ): Int
@@ -17815,6 +17875,16 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   activePaypalSubscriptionsCount(
     """
     The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
+  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
+  """
+  activeVirtualCardsCount(
+    """
+    The fiscal host that issued the cards
     """
     host: AccountReferenceInput!
   ): Int
@@ -19363,6 +19433,16 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   ): Int
 
   """
+  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
+  """
+  activeVirtualCardsCount(
+    """
+    The fiscal host that issued the cards
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
   """
   hostBlocks(
@@ -20601,6 +20681,16 @@ type Vendor implements Account & AccountWithContributions {
   activePaypalSubscriptionsCount(
     """
     The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
+  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
+  """
+  activeVirtualCardsCount(
+    """
+    The fiscal host that issued the cards
     """
     host: AccountReferenceInput!
   ): Int
@@ -25056,6 +25146,16 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   ): Int
 
   """
+  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
+  """
+  activeVirtualCardsCount(
+    """
+    The fiscal host that issued the cards
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
   """
   hostBlocks(
@@ -26347,6 +26447,16 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   activePaypalSubscriptionsCount(
     """
     The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
+  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
+  """
+  activeVirtualCardsCount(
+    """
+    The fiscal host that issued the cards
     """
     host: AccountReferenceInput!
   ): Int
@@ -29644,6 +29754,11 @@ type Mutation {
     Pause the active PayPal subscriptions of the blocked accounts to this host. They are resumed on unblock.
     """
     pausePaypalSubscriptions: Boolean = false
+
+    """
+    Pause the virtual cards of the blocked accounts issued by this host. They stay paused after an unblock.
+    """
+    freezeVirtualCards: Boolean = false
 
     """
     Set to email `account` that it is blocked, with this message, and again when it is unblocked. The `reason` is not shared. Blocks are silent by default.

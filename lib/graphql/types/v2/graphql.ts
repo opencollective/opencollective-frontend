@@ -44,6 +44,8 @@ export type Scalars = {
 export type Account = {
   /** Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins. */
   activePaypalSubscriptionsCount?: Maybe<Scalars['Int']['output']>;
+  /** Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins. */
+  activeVirtualCardsCount?: Maybe<Scalars['Int']['output']>;
   /** List of activities that the logged-in user is subscribed for this collective */
   activitySubscriptions?: Maybe<Array<Maybe<ActivitySubscription>>>;
   backgroundImageUrl?: Maybe<Scalars['String']['output']>;
@@ -198,6 +200,12 @@ export type Account = {
 
 /** Account interface shared by all kind of accounts (Bot, Collective, Event, User, Organization) */
 export type AccountActivePaypalSubscriptionsCountArgs = {
+  host: AccountReferenceInput;
+};
+
+
+/** Account interface shared by all kind of accounts (Bot, Collective, Event, User, Organization) */
+export type AccountActiveVirtualCardsCountArgs = {
   host: AccountReferenceInput;
 };
 
@@ -1736,6 +1744,8 @@ export type Bot = Account & {
   __typename?: 'Bot';
   /** Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins. */
   activePaypalSubscriptionsCount?: Maybe<Scalars['Int']['output']>;
+  /** Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins. */
+  activeVirtualCardsCount?: Maybe<Scalars['Int']['output']>;
   /** List of activities that the logged-in user is subscribed for this collective */
   activitySubscriptions?: Maybe<Array<Maybe<ActivitySubscription>>>;
   backgroundImageUrl?: Maybe<Scalars['String']['output']>;
@@ -1882,6 +1892,12 @@ export type Bot = Account & {
 
 /** This represents a Bot account */
 export type BotActivePaypalSubscriptionsCountArgs = {
+  host: AccountReferenceInput;
+};
+
+
+/** This represents a Bot account */
+export type BotActiveVirtualCardsCountArgs = {
   host: AccountReferenceInput;
 };
 
@@ -2306,6 +2322,8 @@ export type Collective = Account & AccountWithContributions & AccountWithHost & 
   activeContributors: AccountCollection;
   /** Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins. */
   activePaypalSubscriptionsCount?: Maybe<Scalars['Int']['output']>;
+  /** Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins. */
+  activeVirtualCardsCount?: Maybe<Scalars['Int']['output']>;
   /** List of activities that the logged-in user is subscribed for this collective */
   activitySubscriptions?: Maybe<Array<Maybe<ActivitySubscription>>>;
   /** Date of approval by the Fiscal Host. */
@@ -2499,6 +2517,12 @@ export type CollectiveActiveContributorsArgs = {
 
 /** This represents a Collective account */
 export type CollectiveActivePaypalSubscriptionsCountArgs = {
+  host: AccountReferenceInput;
+};
+
+
+/** This represents a Collective account */
+export type CollectiveActiveVirtualCardsCountArgs = {
   host: AccountReferenceInput;
 };
 
@@ -4583,6 +4607,8 @@ export type Event = Account & AccountWithContributions & AccountWithHost & Accou
   activeContributors: AccountCollection;
   /** Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins. */
   activePaypalSubscriptionsCount?: Maybe<Scalars['Int']['output']>;
+  /** Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins. */
+  activeVirtualCardsCount?: Maybe<Scalars['Int']['output']>;
   /** List of activities that the logged-in user is subscribed for this collective */
   activitySubscriptions?: Maybe<Array<Maybe<ActivitySubscription>>>;
   /** Date of approval by the Fiscal Host. */
@@ -4782,6 +4808,12 @@ export type EventActiveContributorsArgs = {
 
 /** This represents an Event account */
 export type EventActivePaypalSubscriptionsCountArgs = {
+  host: AccountReferenceInput;
+};
+
+
+/** This represents an Event account */
+export type EventActiveVirtualCardsCountArgs = {
   host: AccountReferenceInput;
 };
 
@@ -6109,6 +6141,8 @@ export type Fund = Account & AccountWithContributions & AccountWithHost & {
   activeContributors: AccountCollection;
   /** Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins. */
   activePaypalSubscriptionsCount?: Maybe<Scalars['Int']['output']>;
+  /** Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins. */
+  activeVirtualCardsCount?: Maybe<Scalars['Int']['output']>;
   /** List of activities that the logged-in user is subscribed for this collective */
   activitySubscriptions?: Maybe<Array<Maybe<ActivitySubscription>>>;
   /** Date of approval by the Fiscal Host. */
@@ -6298,6 +6332,12 @@ export type FundActiveContributorsArgs = {
 
 /** This represents an Project account */
 export type FundActivePaypalSubscriptionsCountArgs = {
+  host: AccountReferenceInput;
+};
+
+
+/** This represents an Project account */
+export type FundActiveVirtualCardsCountArgs = {
   host: AccountReferenceInput;
 };
 
@@ -6803,6 +6843,8 @@ export type Host = Account & AccountWithContributions & AccountWithPlatformSubsc
   activeContributors: AccountCollection;
   /** Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins. */
   activePaypalSubscriptionsCount?: Maybe<Scalars['Int']['output']>;
+  /** Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins. */
+  activeVirtualCardsCount?: Maybe<Scalars['Int']['output']>;
   /** List of activities that the logged-in user is subscribed for this collective */
   activitySubscriptions?: Maybe<Array<Maybe<ActivitySubscription>>>;
   /**
@@ -7120,6 +7162,12 @@ export type HostActiveContributorsArgs = {
 
 /** This represents an Host account */
 export type HostActivePaypalSubscriptionsCountArgs = {
+  host: AccountReferenceInput;
+};
+
+
+/** This represents an Host account */
+export type HostActiveVirtualCardsCountArgs = {
   host: AccountReferenceInput;
 };
 
@@ -8650,6 +8698,8 @@ export type Individual = Account & {
   __typename?: 'Individual';
   /** Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins. */
   activePaypalSubscriptionsCount?: Maybe<Scalars['Int']['output']>;
+  /** Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins. */
+  activeVirtualCardsCount?: Maybe<Scalars['Int']['output']>;
   /** List of activities that the logged-in user is subscribed for this collective */
   activitySubscriptions?: Maybe<Array<Maybe<ActivitySubscription>>>;
   backgroundImageUrl?: Maybe<Scalars['String']['output']>;
@@ -8833,6 +8883,12 @@ export type Individual = Account & {
 
 /** This represents an Individual account */
 export type IndividualActivePaypalSubscriptionsCountArgs = {
+  host: AccountReferenceInput;
+};
+
+
+/** This represents an Individual account */
+export type IndividualActiveVirtualCardsCountArgs = {
   host: AccountReferenceInput;
 };
 
@@ -10169,6 +10225,7 @@ export type MutationBanAccountArgs = {
 export type MutationBlockAccountForHostArgs = {
   account: AccountReferenceInput;
   dryRun?: InputMaybe<Scalars['Boolean']['input']>;
+  freezeVirtualCards?: InputMaybe<Scalars['Boolean']['input']>;
   host: AccountReferenceInput;
   notificationMessage?: InputMaybe<Scalars['String']['input']>;
   pausePaypalSubscriptions?: InputMaybe<Scalars['Boolean']['input']>;
@@ -11851,6 +11908,8 @@ export type Organization = Account & AccountWithContributions & AccountWithPlatf
   activeContributors: AccountCollection;
   /** Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins. */
   activePaypalSubscriptionsCount?: Maybe<Scalars['Int']['output']>;
+  /** Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins. */
+  activeVirtualCardsCount?: Maybe<Scalars['Int']['output']>;
   /** List of activities that the logged-in user is subscribed for this collective */
   activitySubscriptions?: Maybe<Array<Maybe<ActivitySubscription>>>;
   /** Returns whether the host allows adding funds from all accounts */
@@ -12084,6 +12143,12 @@ export type OrganizationActiveContributorsArgs = {
 
 /** This represents an Organization account */
 export type OrganizationActivePaypalSubscriptionsCountArgs = {
+  host: AccountReferenceInput;
+};
+
+
+/** This represents an Organization account */
+export type OrganizationActiveVirtualCardsCountArgs = {
   host: AccountReferenceInput;
 };
 
@@ -13128,6 +13193,8 @@ export type Platform = Account & AccountWithHost & AccountWithParent & {
   __typename?: 'Platform';
   /** Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins. */
   activePaypalSubscriptionsCount?: Maybe<Scalars['Int']['output']>;
+  /** Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins. */
+  activeVirtualCardsCount?: Maybe<Scalars['Int']['output']>;
   /** List of activities that the logged-in user is subscribed for this collective */
   activitySubscriptions?: Maybe<Array<Maybe<ActivitySubscription>>>;
   /** Date of approval by the Fiscal Host. */
@@ -13295,6 +13362,12 @@ export type Platform = Account & AccountWithHost & AccountWithParent & {
 
 /** This represents a Platform account: a per-host account (a hosted child of the fiscal host) that holds platform tips collected on behalf of the Open Collective platform. */
 export type PlatformActivePaypalSubscriptionsCountArgs = {
+  host: AccountReferenceInput;
+};
+
+
+/** This represents a Platform account: a per-host account (a hosted child of the fiscal host) that holds platform tips collected on behalf of the Open Collective platform. */
+export type PlatformActiveVirtualCardsCountArgs = {
   host: AccountReferenceInput;
 };
 
@@ -14026,6 +14099,8 @@ export type Project = Account & AccountWithContributions & AccountWithHost & Acc
   activeContributors: AccountCollection;
   /** Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins. */
   activePaypalSubscriptionsCount?: Maybe<Scalars['Int']['output']>;
+  /** Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins. */
+  activeVirtualCardsCount?: Maybe<Scalars['Int']['output']>;
   /** List of activities that the logged-in user is subscribed for this collective */
   activitySubscriptions?: Maybe<Array<Maybe<ActivitySubscription>>>;
   /** Date of approval by the Fiscal Host. */
@@ -14217,6 +14292,12 @@ export type ProjectActiveContributorsArgs = {
 
 /** This represents an Project account */
 export type ProjectActivePaypalSubscriptionsCountArgs = {
+  host: AccountReferenceInput;
+};
+
+
+/** This represents an Project account */
+export type ProjectActiveVirtualCardsCountArgs = {
   host: AccountReferenceInput;
 };
 
@@ -16716,6 +16797,8 @@ export type Vendor = Account & AccountWithContributions & {
   activeContributors: AccountCollection;
   /** Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins. */
   activePaypalSubscriptionsCount?: Maybe<Scalars['Int']['output']>;
+  /** Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins. */
+  activeVirtualCardsCount?: Maybe<Scalars['Int']['output']>;
   /** List of activities that the logged-in user is subscribed for this collective */
   activitySubscriptions?: Maybe<Array<Maybe<ActivitySubscription>>>;
   backgroundImageUrl?: Maybe<Scalars['String']['output']>;
@@ -16899,6 +16982,12 @@ export type VendorActiveContributorsArgs = {
 
 /** This represents a Vendor account */
 export type VendorActivePaypalSubscriptionsCountArgs = {
+  host: AccountReferenceInput;
+};
+
+
+/** This represents a Vendor account */
+export type VendorActiveVirtualCardsCountArgs = {
   host: AccountReferenceInput;
 };
 
@@ -18954,6 +19043,7 @@ export type BlockAccountForHostMutationVariables = Exact<{
   relatedAccounts?: InputMaybe<Array<AccountReferenceInput> | AccountReferenceInput>;
   notificationMessage?: InputMaybe<Scalars['String']['input']>;
   pausePaypalSubscriptions?: InputMaybe<Scalars['Boolean']['input']>;
+  freezeVirtualCards?: InputMaybe<Scalars['Boolean']['input']>;
 }>;
 
 
@@ -18985,16 +19075,16 @@ export type PreviewHostBlockMutationVariables = Exact<{
 
 
 export type PreviewHostBlockMutation = { __typename?: 'Mutation', blockAccountForHost: Array<
-    | { __typename?: 'Bot', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null }
-    | { __typename?: 'Collective', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null }
-    | { __typename?: 'Event', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null }
-    | { __typename?: 'Fund', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null }
-    | { __typename?: 'Host', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null }
-    | { __typename?: 'Individual', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null }
-    | { __typename?: 'Organization', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null }
-    | { __typename?: 'Platform', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null }
-    | { __typename?: 'Project', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null }
-    | { __typename?: 'Vendor', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null }
+    | { __typename?: 'Bot', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null, activeVirtualCardsCount?: number | null }
+    | { __typename?: 'Collective', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null, activeVirtualCardsCount?: number | null }
+    | { __typename?: 'Event', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null, activeVirtualCardsCount?: number | null }
+    | { __typename?: 'Fund', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null, activeVirtualCardsCount?: number | null }
+    | { __typename?: 'Host', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null, activeVirtualCardsCount?: number | null }
+    | { __typename?: 'Individual', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null, activeVirtualCardsCount?: number | null }
+    | { __typename?: 'Organization', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null, activeVirtualCardsCount?: number | null }
+    | { __typename?: 'Platform', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null, activeVirtualCardsCount?: number | null }
+    | { __typename?: 'Project', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null, activeVirtualCardsCount?: number | null }
+    | { __typename?: 'Vendor', id: string, name?: string | null, slug: string, activePaypalSubscriptionsCount?: number | null, activeVirtualCardsCount?: number | null }
   > };
 
 export type HostExpenseModalCurrencyExchangeRateQueryVariables = Exact<{
@@ -181035,9 +181125,9 @@ export const TagStatsDocument = {"kind":"Document","definitions":[{"kind":"Opera
 export const ExpensesPickerSearchDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"ExpensesPickerSearch"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"account"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"searchTerm"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"status"}},"type":{"kind":"ListType","type":{"kind":"NamedType","name":{"kind":"Name","value":"ExpenseStatusFilter"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"expenses"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"account"},"value":{"kind":"Variable","name":{"kind":"Name","value":"account"}}},{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"IntValue","value":"100"}},{"kind":"Argument","name":{"kind":"Name","value":"searchTerm"},"value":{"kind":"Variable","name":{"kind":"Name","value":"searchTerm"}}},{"kind":"Argument","name":{"kind":"Name","value":"status"},"value":{"kind":"Variable","name":{"kind":"Name","value":"status"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"nodes"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"legacyId"}},{"kind":"Field","name":{"kind":"Name","value":"description"}},{"kind":"Field","name":{"kind":"Name","value":"createdAt"}},{"kind":"Field","name":{"kind":"Name","value":"account"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}},{"kind":"Field","name":{"kind":"Name","value":"isIncognito"}},{"kind":"Field","name":{"kind":"Name","value":"imageUrl"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"height"},"value":{"kind":"IntValue","value":"48"}}]}]}}]}}]}}]}}]} as unknown as DocumentNode<ExpensesPickerSearchQuery, ExpensesPickerSearchQueryVariables>;
 export const SetFiscalHostNoteDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"SetFiscalHostNote"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"SetFiscalHostNoteInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"setFiscalHostNote"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"note"}},{"kind":"Field","name":{"kind":"Name","value":"updatedAt"}},{"kind":"Field","name":{"kind":"Name","value":"updatedBy"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}}]}}]}}]}}]} as unknown as DocumentNode<SetFiscalHostNoteMutation, SetFiscalHostNoteMutationVariables>;
 export const RemoveFiscalHostNoteDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"RemoveFiscalHostNote"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"input"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"RemoveFiscalHostNoteInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"removeFiscalHostNote"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"input"},"value":{"kind":"Variable","name":{"kind":"Name","value":"input"}}}]}]}}]} as unknown as DocumentNode<RemoveFiscalHostNoteMutation, RemoveFiscalHostNoteMutationVariables>;
-export const BlockAccountForHostDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"BlockAccountForHost"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"host"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"account"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"reason"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"dryRun"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"Boolean"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"relatedAccounts"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"notificationMessage"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"pausePaypalSubscriptions"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"Boolean"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"blockAccountForHost"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"host"},"value":{"kind":"Variable","name":{"kind":"Name","value":"host"}}},{"kind":"Argument","name":{"kind":"Name","value":"account"},"value":{"kind":"Variable","name":{"kind":"Name","value":"account"}}},{"kind":"Argument","name":{"kind":"Name","value":"reason"},"value":{"kind":"Variable","name":{"kind":"Name","value":"reason"}}},{"kind":"Argument","name":{"kind":"Name","value":"dryRun"},"value":{"kind":"Variable","name":{"kind":"Name","value":"dryRun"}}},{"kind":"Argument","name":{"kind":"Name","value":"relatedAccounts"},"value":{"kind":"Variable","name":{"kind":"Name","value":"relatedAccounts"}}},{"kind":"Argument","name":{"kind":"Name","value":"notificationMessage"},"value":{"kind":"Variable","name":{"kind":"Name","value":"notificationMessage"}}},{"kind":"Argument","name":{"kind":"Name","value":"pausePaypalSubscriptions"},"value":{"kind":"Variable","name":{"kind":"Name","value":"pausePaypalSubscriptions"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}}]}}]}}]} as unknown as DocumentNode<BlockAccountForHostMutation, BlockAccountForHostMutationVariables>;
+export const BlockAccountForHostDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"BlockAccountForHost"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"host"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"account"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"reason"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"dryRun"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"Boolean"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"relatedAccounts"}},"type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"notificationMessage"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"pausePaypalSubscriptions"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"Boolean"}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"freezeVirtualCards"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"Boolean"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"blockAccountForHost"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"host"},"value":{"kind":"Variable","name":{"kind":"Name","value":"host"}}},{"kind":"Argument","name":{"kind":"Name","value":"account"},"value":{"kind":"Variable","name":{"kind":"Name","value":"account"}}},{"kind":"Argument","name":{"kind":"Name","value":"reason"},"value":{"kind":"Variable","name":{"kind":"Name","value":"reason"}}},{"kind":"Argument","name":{"kind":"Name","value":"dryRun"},"value":{"kind":"Variable","name":{"kind":"Name","value":"dryRun"}}},{"kind":"Argument","name":{"kind":"Name","value":"relatedAccounts"},"value":{"kind":"Variable","name":{"kind":"Name","value":"relatedAccounts"}}},{"kind":"Argument","name":{"kind":"Name","value":"notificationMessage"},"value":{"kind":"Variable","name":{"kind":"Name","value":"notificationMessage"}}},{"kind":"Argument","name":{"kind":"Name","value":"pausePaypalSubscriptions"},"value":{"kind":"Variable","name":{"kind":"Name","value":"pausePaypalSubscriptions"}}},{"kind":"Argument","name":{"kind":"Name","value":"freezeVirtualCards"},"value":{"kind":"Variable","name":{"kind":"Name","value":"freezeVirtualCards"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}}]}}]}}]} as unknown as DocumentNode<BlockAccountForHostMutation, BlockAccountForHostMutationVariables>;
 export const UnblockAccountForHostDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"UnblockAccountForHost"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"host"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"account"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"unblockAccountForHost"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"host"},"value":{"kind":"Variable","name":{"kind":"Name","value":"host"}}},{"kind":"Argument","name":{"kind":"Name","value":"account"},"value":{"kind":"Variable","name":{"kind":"Name","value":"account"}}}]}]}}]} as unknown as DocumentNode<UnblockAccountForHostMutation, UnblockAccountForHostMutationVariables>;
-export const PreviewHostBlockDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"PreviewHostBlock"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"host"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"account"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"blockAccountForHost"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"host"},"value":{"kind":"Variable","name":{"kind":"Name","value":"host"}}},{"kind":"Argument","name":{"kind":"Name","value":"account"},"value":{"kind":"Variable","name":{"kind":"Name","value":"account"}}},{"kind":"Argument","name":{"kind":"Name","value":"reason"},"value":{"kind":"StringValue","value":"","block":false}},{"kind":"Argument","name":{"kind":"Name","value":"dryRun"},"value":{"kind":"BooleanValue","value":true}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}},{"kind":"Field","name":{"kind":"Name","value":"activePaypalSubscriptionsCount"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"host"},"value":{"kind":"Variable","name":{"kind":"Name","value":"host"}}}]}]}}]}}]} as unknown as DocumentNode<PreviewHostBlockMutation, PreviewHostBlockMutationVariables>;
+export const PreviewHostBlockDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"PreviewHostBlock"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"host"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"account"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"blockAccountForHost"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"host"},"value":{"kind":"Variable","name":{"kind":"Name","value":"host"}}},{"kind":"Argument","name":{"kind":"Name","value":"account"},"value":{"kind":"Variable","name":{"kind":"Name","value":"account"}}},{"kind":"Argument","name":{"kind":"Name","value":"reason"},"value":{"kind":"StringValue","value":"","block":false}},{"kind":"Argument","name":{"kind":"Name","value":"dryRun"},"value":{"kind":"BooleanValue","value":true}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}},{"kind":"Field","name":{"kind":"Name","value":"activePaypalSubscriptionsCount"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"host"},"value":{"kind":"Variable","name":{"kind":"Name","value":"host"}}}]},{"kind":"Field","name":{"kind":"Name","value":"activeVirtualCardsCount"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"host"},"value":{"kind":"Variable","name":{"kind":"Name","value":"host"}}}]}]}}]}}]} as unknown as DocumentNode<PreviewHostBlockMutation, PreviewHostBlockMutationVariables>;
 export const HostExpenseModalCurrencyExchangeRateDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"HostExpenseModalCurrencyExchangeRate"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"requests"}},"type":{"kind":"NonNullType","type":{"kind":"ListType","type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"CurrencyExchangeRateRequest"}}}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"currencyExchangeRate"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"requests"},"value":{"kind":"Variable","name":{"kind":"Name","value":"requests"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"value"}},{"kind":"Field","name":{"kind":"Name","value":"source"}},{"kind":"Field","name":{"kind":"Name","value":"fromCurrency"}},{"kind":"Field","name":{"kind":"Name","value":"toCurrency"}},{"kind":"Field","name":{"kind":"Name","value":"date"}},{"kind":"Field","name":{"kind":"Name","value":"isApproximate"}}]}}]}}]} as unknown as DocumentNode<HostExpenseModalCurrencyExchangeRateQuery, HostExpenseModalCurrencyExchangeRateQueryVariables>;
 export const BannerMembersDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"BannerMembers"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"collectiveSlug"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"role"}},"type":{"kind":"ListType","type":{"kind":"NamedType","name":{"kind":"Name","value":"MemberRole"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"accountType"}},"type":{"kind":"ListType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountType"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"limit"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"offset"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"Int"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"orderByTotalContributed"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"OrderDirection"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"account"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"slug"},"value":{"kind":"Variable","name":{"kind":"Name","value":"collectiveSlug"}}},{"kind":"Argument","name":{"kind":"Name","value":"throwIfMissing"},"value":{"kind":"BooleanValue","value":false}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"members"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"role"},"value":{"kind":"Variable","name":{"kind":"Name","value":"role"}}},{"kind":"Argument","name":{"kind":"Name","value":"accountType"},"value":{"kind":"Variable","name":{"kind":"Name","value":"accountType"}}},{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"Variable","name":{"kind":"Name","value":"limit"}}},{"kind":"Argument","name":{"kind":"Name","value":"offset"},"value":{"kind":"Variable","name":{"kind":"Name","value":"offset"}}},{"kind":"Argument","name":{"kind":"Name","value":"orderByTotalContributed"},"value":{"kind":"Variable","name":{"kind":"Name","value":"orderByTotalContributed"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"totalCount"}},{"kind":"Field","name":{"kind":"Name","value":"nodes"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"role"}},{"kind":"Field","name":{"kind":"Name","value":"createdAt"}},{"kind":"Field","name":{"kind":"Name","value":"tier"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"name"}}]}},{"kind":"Field","name":{"kind":"Name","value":"totalDonations"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"valueInCents"}}]}},{"kind":"Field","name":{"kind":"Name","value":"account"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}},{"kind":"Field","name":{"kind":"Name","value":"description"}},{"kind":"Field","name":{"kind":"Name","value":"imageUrl"}},{"kind":"Field","name":{"kind":"Name","value":"backgroundImageUrl"}},{"kind":"Field","name":{"kind":"Name","value":"isIncognito"}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Individual"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"company"}}]}}]}}]}}]}}]}}]}}]} as unknown as DocumentNode<BannerMembersQuery, BannerMembersQueryVariables>;
 export const ChangelogUpdatesDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"ChangelogUpdates"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"updates"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"orderBy"},"value":{"kind":"ObjectValue","fields":[{"kind":"ObjectField","name":{"kind":"Name","value":"field"},"value":{"kind":"EnumValue","value":"PUBLISHED_AT"}},{"kind":"ObjectField","name":{"kind":"Name","value":"direction"},"value":{"kind":"EnumValue","value":"DESC"}}]}},{"kind":"Argument","name":{"kind":"Name","value":"onlyChangelogUpdates"},"value":{"kind":"BooleanValue","value":true}},{"kind":"Argument","name":{"kind":"Name","value":"limit"},"value":{"kind":"IntValue","value":"5"}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"nodes"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}},{"kind":"Field","name":{"kind":"Name","value":"publishedAt"}},{"kind":"Field","name":{"kind":"Name","value":"title"}},{"kind":"Field","name":{"kind":"Name","value":"html"}},{"kind":"Field","name":{"kind":"Name","value":"summary"}},{"kind":"Field","name":{"kind":"Name","value":"account"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}}]}}]}}]}}]}}]} as unknown as DocumentNode<ChangelogUpdatesQuery, ChangelogUpdatesQueryVariables>;

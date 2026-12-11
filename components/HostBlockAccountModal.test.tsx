@@ -14,8 +14,22 @@ import {
 
 const variables = { host: { slug: 'host' }, account: { id: 'acc_1' } };
 const affected = [
-  { __typename: 'Individual', id: 'acc_1', name: 'Ana', slug: 'ana', activePaypalSubscriptionsCount: 0 },
-  { __typename: 'Organization', id: 'acc_2', name: 'Org X', slug: 'org-x', activePaypalSubscriptionsCount: 0 },
+  {
+    __typename: 'Individual',
+    id: 'acc_1',
+    name: 'Ana',
+    slug: 'ana',
+    activePaypalSubscriptionsCount: 0,
+    activeVirtualCardsCount: 0,
+  },
+  {
+    __typename: 'Organization',
+    id: 'acc_2',
+    name: 'Org X',
+    slug: 'org-x',
+    activePaypalSubscriptionsCount: 0,
+    activeVirtualCardsCount: 0,
+  },
 ];
 
 const renderModal = (isBlocked, mocks, type: 'INDIVIDUAL' | 'ORGANIZATION' = 'INDIVIDUAL') => {
@@ -145,6 +159,48 @@ describe('HostBlockAccountModal', () => {
     expect(await screen.findByRole('checkbox', { name: 'Notify the admins of Ana by email' })).not.toBeChecked();
   });
 
+  describe('virtual cards', () => {
+    const previewWithCards = (ofAna: number) => ({
+      request: { query: previewHostBlockQuery, variables },
+      result: {
+        data: { blockAccountForHost: [{ ...affected[0], activeVirtualCardsCount: ofAna }, affected[1]] },
+      },
+    });
+    const queryFreezeCheckbox = () => screen.queryByRole('checkbox', { name: 'Freeze their virtual cards' });
+
+    const confirmBlock = async () => {
+      await userEvent.type(getReasonBox(), 'Fraud');
+      await userEvent.click(screen.getByRole('button', { name: 'Block' }));
+    };
+
+    it('offers to freeze them, ticked by default', async () => {
+      const result = jest.fn(() => ({ data: { blockAccountForHost: affected } }));
+      renderModal(false, [previewWithCards(1), blockMock({ freezeVirtualCards: true }, result)]);
+      await screen.findByRole('checkbox', { name: /Org X/ });
+
+      expect(queryFreezeCheckbox()).toBeChecked();
+      expect(screen.getByText(/Cards stay frozen if you unblock/)).toBeInTheDocument();
+      await confirmBlock();
+      await waitFor(() => expect(result).toHaveBeenCalled());
+    });
+
+    it('leaves them active when unticked', async () => {
+      const result = jest.fn(() => ({ data: { blockAccountForHost: affected } }));
+      renderModal(false, [previewWithCards(1), blockMock({}, result)]);
+      await screen.findByRole('checkbox', { name: /Org X/ });
+
+      await userEvent.click(queryFreezeCheckbox());
+      await confirmBlock();
+      await waitFor(() => expect(result).toHaveBeenCalled());
+    });
+
+    it('is not offered when there are none', async () => {
+      renderModal(false, [previewWithCards(0)]);
+      await screen.findByRole('checkbox', { name: /Org X/ });
+      expect(queryFreezeCheckbox()).not.toBeInTheDocument();
+    });
+  });
+
   describe('PayPal subscriptions', () => {
     // How many subscriptions each of the two accounts has
     const previewWith = (ofAna: number, ofOrg: number) => ({
@@ -259,6 +315,11 @@ describe('HostBlockAccountModal', () => {
   it('says that paused PayPal subscriptions are resumed on unblock', () => {
     renderModal(true, []);
     expect(screen.getByText(/PayPal subscriptions paused by the block are resumed/)).toBeInTheDocument();
+  });
+
+  it('says that frozen cards are not resumed on unblock', () => {
+    renderModal(true, []);
+    expect(screen.getByText(/Frozen virtual cards stay frozen/)).toBeInTheDocument();
   });
 
   it('unblocks a blocked account', async () => {

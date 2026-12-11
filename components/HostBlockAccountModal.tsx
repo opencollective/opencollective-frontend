@@ -23,6 +23,7 @@ export const blockAccountForHostMutation = gql`
     $relatedAccounts: [AccountReferenceInput!]
     $notificationMessage: String
     $pausePaypalSubscriptions: Boolean
+    $freezeVirtualCards: Boolean
   ) {
     blockAccountForHost(
       host: $host
@@ -32,6 +33,7 @@ export const blockAccountForHostMutation = gql`
       relatedAccounts: $relatedAccounts
       notificationMessage: $notificationMessage
       pausePaypalSubscriptions: $pausePaypalSubscriptions
+      freezeVirtualCards: $freezeVirtualCards
     ) {
       id
       name
@@ -54,6 +56,7 @@ export const previewHostBlockQuery = gql`
       name
       slug
       activePaypalSubscriptionsCount(host: $host)
+      activeVirtualCardsCount(host: $host)
     }
   }
 `;
@@ -79,6 +82,7 @@ export function HostBlockAccountModal({
   const [shouldNotify, setShouldNotify] = React.useState(false);
   const [notificationMessage, setNotificationMessage] = React.useState('');
   const [shouldPausePaypal, setShouldPausePaypal] = React.useState(true);
+  const [shouldFreezeCards, setShouldFreezeCards] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [uncheckedIds, setUncheckedIds] = React.useState<string[]>([]);
   const variables = { host, account: { id: account.id } };
@@ -93,8 +97,13 @@ export function HostBlockAccountModal({
     }
   }, []);
 
-  const affected: { id: string; name?: string; slug: string; activePaypalSubscriptionsCount?: number | null }[] =
-    previewData?.blockAccountForHost ?? [];
+  const affected: {
+    id: string;
+    name?: string;
+    slug: string;
+    activePaypalSubscriptionsCount?: number | null;
+    activeVirtualCardsCount?: number | null;
+  }[] = previewData?.blockAccountForHost ?? [];
 
   // For an incognito profile, the API blocks the person behind it and returns them first
   const person = account.isIncognito ? affected[0] : undefined;
@@ -102,9 +111,9 @@ export function HostBlockAccountModal({
 
   // The picked account is always blocked: only the related ones are listed
   const related = affected.filter(a => a.id !== (person?.id ?? account.id));
-  const hasPaypalSubscriptions = affected.some(
-    a => !uncheckedIds.includes(a.id) && a.activePaypalSubscriptionsCount! > 0,
-  );
+  const targets = affected.filter(a => !uncheckedIds.includes(a.id));
+  const hasPaypalSubscriptions = targets.some(a => a.activePaypalSubscriptionsCount! > 0);
+  const hasVirtualCards = targets.some(a => a.activeVirtualCardsCount! > 0);
 
   const handleConfirm = async () => {
     setError(null);
@@ -120,6 +129,7 @@ export function HostBlockAccountModal({
             relatedAccounts,
             ...(shouldNotify && { notificationMessage: notificationMessage.trim() }),
             ...(hasPaypalSubscriptions && shouldPausePaypal && { pausePaypalSubscriptions: true }),
+            ...(hasVirtualCards && shouldFreezeCards && { freezeVirtualCards: true }),
           },
         });
       }
@@ -161,7 +171,7 @@ export function HostBlockAccountModal({
           <DialogDescription>
             {isBlocked ? (
               <FormattedMessage
-                defaultMessage="This lifts the block on this account and on the accounts blocked with it. PayPal subscriptions paused by the block are resumed."
+                defaultMessage="This lifts the block on this account and on the accounts blocked with it. PayPal subscriptions paused by the block are resumed. Frozen virtual cards stay frozen until you resume them."
                 id="HostBlock.UnblockDescription"
               />
             ) : (
@@ -241,6 +251,24 @@ export function HostBlockAccountModal({
                   <FormattedMessage
                     defaultMessage="Otherwise PayPal keeps charging them. If paused, PayPal will email them and their contributions show as paused, until you unblock them."
                     id="HostBlock.PausePaypalHint"
+                  />
+                </p>
+              </div>
+            )}
+            {hasVirtualCards && (
+              <div className="flex flex-col gap-1">
+                <label className="flex items-center gap-2 font-medium">
+                  <Checkbox
+                    aria-describedby="host-block-cards-hint"
+                    checked={shouldFreezeCards}
+                    onCheckedChange={checked => setShouldFreezeCards(checked === true)}
+                  />
+                  <FormattedMessage defaultMessage="Freeze their virtual cards" id="HostBlock.FreezeCards" />
+                </label>
+                <p id="host-block-cards-hint" className="text-xs text-muted-foreground">
+                  <FormattedMessage
+                    defaultMessage="Otherwise they can keep spending with them. The collective admins are emailed about frozen cards. Cards stay frozen if you unblock, until you resume them."
+                    id="HostBlock.FreezeCardsHint"
                   />
                 </p>
               </div>
