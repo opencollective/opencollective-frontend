@@ -109,6 +109,7 @@ function getExpenseItemFormProps(form: ExpenseForm) {
 export const ExpenseItemsForm = memoWithGetFormProps(function ExpenseItemsForm(
   props: ReturnType<typeof getExpenseItemFormProps>,
 ) {
+  'use memo';
   const intl = useIntl();
   const expenseItems = props.expenseItems;
   const { setFieldValue } = props;
@@ -340,6 +341,7 @@ export function ExpenseItemWrapper(props: {
 }
 
 const ExpenseItem = memoWithGetFormProps(function ExpenseItem(props: ExpenseItemProps) {
+  'use memo';
   const { toast } = useToast();
   const intl = useIntl();
   const item = props.item;

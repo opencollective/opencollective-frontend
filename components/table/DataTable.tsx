@@ -94,6 +94,7 @@ export function DataTable<TData extends RowData>({
   meta, // TODO: Possibly remove this prop once the getActions pattern is implemented fully
   ...tableProps
 }: DataTableProps<TData>) {
+  'use memo';
   const intl = useIntl();
   const [sorting, setSorting] = React.useState<SortingState>(initialSort ?? []);
   const [rowSelection, setRowSelection] = React.useState({});
