@@ -1,5 +1,6 @@
 import React from 'react';
 import { get, has } from 'lodash-es';
+import type { StaticImageData } from 'next/image';
 import styled, { css } from 'styled-components';
 
 import HeroBackgroundMask from '../../../public/static/images/collective-page/HeroBackgroundMask.svg';
@@ -65,7 +66,7 @@ export const StyledHeroBackground = styled.div<{
     background-repeat: no-repeat;
     background-size: 100%;
 
-    mask: url(${HeroBackgroundMask as string}) no-repeat;
+    mask: url(${(HeroBackgroundMask as StaticImageData).src}) no-repeat;
     mask-size: cover;
 
     -webkit-mask-position-x: 0;
