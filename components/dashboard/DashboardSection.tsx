@@ -1,79 +1,15 @@
 import React, { useContext } from 'react';
 import { values } from 'lodash-es';
+import dynamic from 'next/dynamic';
 import { useIntl } from 'react-intl';
 
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import type { DashboardQuery } from '@/lib/graphql/types/v2/graphql';
 
 import Container from '../Container';
-import { KYCRequests } from '../kyc/dashboard/KYCRequests';
 import LoadingPlaceholder from '../LoadingPlaceholder';
 import NotFound from '../NotFound';
-import AccountSettingsForm from '../root-actions/AccountSettings';
-import AccountType from '../root-actions/AccountType';
-import { AnonymizeAccount } from '../root-actions/AnonymizeAccount';
-import BanAccount from '../root-actions/BanAccounts';
-import BanAccountsWithSearch from '../root-actions/BanAccountsWithSearch';
-import ClearCacheForAccountForm from '../root-actions/ClearCacheForAccountForm';
-import ConnectAccountsForm from '../root-actions/ConnectAccountsForm';
-import MergeAccountsForm from '../root-actions/MergeAccountsForm';
-import MoveAuthoredContributions from '../root-actions/MoveAuthoredContributions';
-import MoveExpenses from '../root-actions/MoveExpenses';
-import MoveReceivedContributions from '../root-actions/MoveReceivedContributions';
-import RecurringContributions from '../root-actions/RecurringContributions';
-import RootActivityLog from '../root-actions/RootActivityLog';
-import UnhostAccountForm from '../root-actions/UnhostAccountForm';
 
-import { HostAdminAccountingSection } from './sections/accounting';
-import Accounts from './sections/accounts';
-import AccountSettings from './sections/AccountSettings';
-import AllCollectives from './sections/collectives/AllCollectives';
-import HostApplications from './sections/collectives/HostApplications';
-import HostedCollectives from './sections/collectives/HostedCollectives';
-import HostExpectedFunds from './sections/contributions/HostExpectedFunds';
-import IncomingContributions from './sections/contributions/IncomingContributions';
-import IncompleteContributions from './sections/contributions/IncompleteContributions';
-import InternalTransfers from './sections/contributions/InternalTransfers';
-import OutgoingContributions from './sections/contributions/OutgoingContributions';
-import Contributors from './sections/Contributors';
-import ApprovePaymentRequests from './sections/expenses/ApprovePaymentRequests';
-import HostPaymentRequests from './sections/expenses/HostPaymentRequests';
-import IssuedPaymentRequests from './sections/expenses/IssuedPaymentRequests';
-import { PaidDisbursements } from './sections/expenses/PaidDisbursements';
-import PayDisbursements from './sections/expenses/PayDisbursements';
-import PaymentRequests from './sections/expenses/PaymentRequests';
-import ReceivedExpenses from './sections/expenses/ReceivedExpenses';
-import SubmittedExpenses from './sections/expenses/SubmittedExpenses';
-import Exports from './sections/exports';
-import { ApproveGrantRequests } from './sections/funds-and-grants/ApproveGrantRequests';
-import { Grants } from './sections/funds-and-grants/Grants';
-import { HostedFunds } from './sections/funds-and-grants/HostedFunds';
-import { HostedGrants } from './sections/funds-and-grants/HostedGrants';
-import { SubmittedGrants } from './sections/funds-and-grants/SubmittedGrants';
-import HostDashboardAgreements from './sections/HostDashboardAgreements';
-import HostVirtualCardRequests from './sections/HostVirtualCardRequests';
-import HostVirtualCards from './sections/HostVirtualCards';
-import InvoicesReceipts from './sections/invoices-receipts/InvoicesReceipts';
-import HostDashboardTaxForms from './sections/legal-documents/HostDashboardTaxForms';
-import NotificationsSettings from './sections/NotificationsSettings';
-import Overview from './sections/overview/Overview';
-import PeopleRouter from './sections/People';
-import { DashboardPlatformSubscription } from './sections/platform-subscription/DashboardPlatformSubscription';
-import Reports from './sections/reports/Reports';
-import Search from './sections/search/Search';
-import LegacyPlatformSubscribers from './sections/subscriptions/LegacyPlatformSubscribers';
-import PlatformSubscribers from './sections/subscriptions/PlatformSubscribers';
-import { TaxInformationSettingsSection } from './sections/tax-information';
-import Team from './sections/Team';
-import AccountTransactions from './sections/transactions/AccountTransactions';
-import AllTransactions from './sections/transactions/AllTransactions';
-import HostTransactions from './sections/transactions/HostTransactions';
-import { CSVTransactionsImports } from './sections/transactions-imports/CSVTransactionsImports';
-import { OffPlatformConnections } from './sections/transactions-imports/OffPlatformConnections';
-import { OffPlatformTransactions } from './sections/transactions-imports/OffPlatformTransactions';
-import Updates from './sections/updates';
-import Vendors from './sections/Vendors';
-import VirtualCards from './sections/virtual-cards/VirtualCards';
 import {
   ALL_SECTIONS,
   LEGACY_SECTIONS,
@@ -89,13 +25,181 @@ import DashboardErrorBoundary from './DashboardErrorBoundary';
 import DashboardHeader from './DashboardHeader';
 
 /**
+ * Placeholder shown while a section's code loads. Same as the `isLoading` state below.
+ * next/dynamic also renders it when the chunk fails to load: rethrow so `DashboardErrorBoundary` shows the error.
+ */
+const SectionLoading = ({ error }: { error?: Error | null }) => {
+  if (error) {
+    throw error;
+  }
+
+  return (
+    <div className="w-full pb-6">
+      <LoadingPlaceholder height={26} mb={4} maxWidth={500} />
+      <LoadingPlaceholder height={300} />
+    </div>
+  );
+};
+
+// Sections are loaded on demand so that each dashboard visit only downloads the code of the open section.
+// `import()` must stay inline in each `dynamic()` call for Next.js to preload the chunks of server-rendered sections.
+const KYCRequests = dynamic(() => import('../kyc/dashboard/KYCRequests').then(m => m.KYCRequests), {
+  loading: SectionLoading,
+});
+const AccountSettingsForm = dynamic(() => import('../root-actions/AccountSettings'), { loading: SectionLoading });
+const AccountType = dynamic(() => import('../root-actions/AccountType'), { loading: SectionLoading });
+const AnonymizeAccount = dynamic(() => import('../root-actions/AnonymizeAccount').then(m => m.AnonymizeAccount), {
+  loading: SectionLoading,
+});
+const BanAccount = dynamic(() => import('../root-actions/BanAccounts'), { loading: SectionLoading });
+const BanAccountsWithSearch = dynamic(() => import('../root-actions/BanAccountsWithSearch'), {
+  loading: SectionLoading,
+});
+const ClearCacheForAccountForm = dynamic(() => import('../root-actions/ClearCacheForAccountForm'), {
+  loading: SectionLoading,
+});
+const ConnectAccountsForm = dynamic(() => import('../root-actions/ConnectAccountsForm'), { loading: SectionLoading });
+const MergeAccountsForm = dynamic(() => import('../root-actions/MergeAccountsForm'), { loading: SectionLoading });
+const MoveAuthoredContributions = dynamic(() => import('../root-actions/MoveAuthoredContributions'), {
+  loading: SectionLoading,
+});
+const MoveExpenses = dynamic(() => import('../root-actions/MoveExpenses'), { loading: SectionLoading });
+const MoveReceivedContributions = dynamic(() => import('../root-actions/MoveReceivedContributions'), {
+  loading: SectionLoading,
+});
+const RecurringContributions = dynamic(() => import('../root-actions/RecurringContributions'), {
+  loading: SectionLoading,
+});
+const RootActivityLog = dynamic(() => import('../root-actions/RootActivityLog'), { loading: SectionLoading });
+const UnhostAccountForm = dynamic(() => import('../root-actions/UnhostAccountForm'), { loading: SectionLoading });
+const HostAdminAccountingSection = dynamic(
+  () => import('./sections/accounting').then(m => m.HostAdminAccountingSection),
+  { loading: SectionLoading },
+);
+const Accounts = dynamic(() => import('./sections/accounts'), { loading: SectionLoading });
+const AccountSettings = dynamic(() => import('./sections/AccountSettings'), { loading: SectionLoading });
+const AllCollectives = dynamic(() => import('./sections/collectives/AllCollectives'), { loading: SectionLoading });
+const HostApplications = dynamic(() => import('./sections/collectives/HostApplications'), { loading: SectionLoading });
+const HostedCollectives = dynamic(() => import('./sections/collectives/HostedCollectives'), {
+  loading: SectionLoading,
+});
+const HostExpectedFunds = dynamic(() => import('./sections/contributions/HostExpectedFunds'), {
+  loading: SectionLoading,
+});
+const IncomingContributions = dynamic(() => import('./sections/contributions/IncomingContributions'), {
+  loading: SectionLoading,
+});
+const IncompleteContributions = dynamic(() => import('./sections/contributions/IncompleteContributions'), {
+  loading: SectionLoading,
+});
+const InternalTransfers = dynamic(() => import('./sections/contributions/InternalTransfers'), {
+  loading: SectionLoading,
+});
+const OutgoingContributions = dynamic(() => import('./sections/contributions/OutgoingContributions'), {
+  loading: SectionLoading,
+});
+const Contributors = dynamic(() => import('./sections/Contributors'), { loading: SectionLoading });
+const ApprovePaymentRequests = dynamic(() => import('./sections/expenses/ApprovePaymentRequests'), {
+  loading: SectionLoading,
+});
+const HostPaymentRequests = dynamic(() => import('./sections/expenses/HostPaymentRequests'), {
+  loading: SectionLoading,
+});
+const IssuedPaymentRequests = dynamic(() => import('./sections/expenses/IssuedPaymentRequests'), {
+  loading: SectionLoading,
+});
+const PaidDisbursements = dynamic(
+  () => import('./sections/expenses/PaidDisbursements').then(m => m.PaidDisbursements),
+  { loading: SectionLoading },
+);
+const PayDisbursements = dynamic(() => import('./sections/expenses/PayDisbursements'), { loading: SectionLoading });
+const PaymentRequests = dynamic(() => import('./sections/expenses/PaymentRequests'), { loading: SectionLoading });
+const ReceivedExpenses = dynamic(() => import('./sections/expenses/ReceivedExpenses'), { loading: SectionLoading });
+const SubmittedExpenses = dynamic(() => import('./sections/expenses/SubmittedExpenses'), { loading: SectionLoading });
+const Exports = dynamic(() => import('./sections/exports'), { loading: SectionLoading });
+const ApproveGrantRequests = dynamic(
+  () => import('./sections/funds-and-grants/ApproveGrantRequests').then(m => m.ApproveGrantRequests),
+  { loading: SectionLoading },
+);
+const Grants = dynamic(() => import('./sections/funds-and-grants/Grants').then(m => m.Grants), {
+  loading: SectionLoading,
+});
+const HostedFunds = dynamic(() => import('./sections/funds-and-grants/HostedFunds').then(m => m.HostedFunds), {
+  loading: SectionLoading,
+});
+const HostedGrants = dynamic(() => import('./sections/funds-and-grants/HostedGrants').then(m => m.HostedGrants), {
+  loading: SectionLoading,
+});
+const SubmittedGrants = dynamic(
+  () => import('./sections/funds-and-grants/SubmittedGrants').then(m => m.SubmittedGrants),
+  { loading: SectionLoading },
+);
+const HostDashboardAgreements = dynamic(() => import('./sections/HostDashboardAgreements'), {
+  loading: SectionLoading,
+});
+const HostVirtualCardRequests = dynamic(() => import('./sections/HostVirtualCardRequests'), {
+  loading: SectionLoading,
+});
+const HostVirtualCards = dynamic(() => import('./sections/HostVirtualCards'), { loading: SectionLoading });
+const InvoicesReceipts = dynamic(() => import('./sections/invoices-receipts/InvoicesReceipts'), {
+  loading: SectionLoading,
+});
+const HostDashboardTaxForms = dynamic(() => import('./sections/legal-documents/HostDashboardTaxForms'), {
+  loading: SectionLoading,
+});
+const NotificationsSettings = dynamic(() => import('./sections/NotificationsSettings'), { loading: SectionLoading });
+const Overview = dynamic(() => import('./sections/overview/Overview'), { loading: SectionLoading });
+const PeopleRouter = dynamic(() => import('./sections/People'), { loading: SectionLoading });
+const DashboardPlatformSubscription = dynamic(
+  () =>
+    import('./sections/platform-subscription/DashboardPlatformSubscription').then(m => m.DashboardPlatformSubscription),
+  { loading: SectionLoading },
+);
+const Reports = dynamic(() => import('./sections/reports/Reports'), { loading: SectionLoading });
+// Takes no props, so `dynamic` can't infer them
+const Search = dynamic<DashboardComponentProps>(() => import('./sections/search/Search'), { loading: SectionLoading });
+const LegacyPlatformSubscribers = dynamic(() => import('./sections/subscriptions/LegacyPlatformSubscribers'), {
+  loading: SectionLoading,
+});
+const PlatformSubscribers = dynamic(() => import('./sections/subscriptions/PlatformSubscribers'), {
+  loading: SectionLoading,
+});
+const TaxInformationSettingsSection = dynamic(
+  () => import('./sections/tax-information').then(m => m.TaxInformationSettingsSection),
+  { loading: SectionLoading },
+);
+const Team = dynamic(() => import('./sections/Team'), { loading: SectionLoading });
+const AccountTransactions = dynamic(() => import('./sections/transactions/AccountTransactions'), {
+  loading: SectionLoading,
+});
+const AllTransactions = dynamic(() => import('./sections/transactions/AllTransactions'), { loading: SectionLoading });
+const HostTransactions = dynamic(() => import('./sections/transactions/HostTransactions'), { loading: SectionLoading });
+const CSVTransactionsImports = dynamic(
+  () => import('./sections/transactions-imports/CSVTransactionsImports').then(m => m.CSVTransactionsImports),
+  { loading: SectionLoading },
+);
+const OffPlatformConnections = dynamic(
+  () => import('./sections/transactions-imports/OffPlatformConnections').then(m => m.OffPlatformConnections),
+  { loading: SectionLoading },
+);
+const OffPlatformTransactions = dynamic(
+  () => import('./sections/transactions-imports/OffPlatformTransactions').then(m => m.OffPlatformTransactions),
+  { loading: SectionLoading },
+);
+const Updates = dynamic(() => import('./sections/updates'), { loading: SectionLoading });
+const Vendors = dynamic(() => import('./sections/Vendors'), { loading: SectionLoading });
+const VirtualCards = dynamic(() => import('./sections/virtual-cards/VirtualCards'), { loading: SectionLoading });
+
+/**
  * Props passed to dashboard section components. Kept explicit so JSX checking
  * does not depend on inferring a union of dozens of component types (where an
  * extra prop like `subpath` fails against the inferred intersection).
+ * `account` is optional like in `DashboardSectionProps`: `dynamic()` types its result as
+ * `ComponentType`, which includes class components whose props must match.
  */
 type DashboardComponentProps = {
   accountSlug: string;
-  account: any;
+  account?: any;
   subpath?: string[];
   isDashboard?: boolean;
 };
@@ -192,22 +296,19 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
   const { formatMessage } = useIntl();
 
   if (isLoading) {
-    return (
-      <div className="w-full pb-6">
-        <LoadingPlaceholder height={26} mb={4} maxWidth={500} />
-        <LoadingPlaceholder height={300} />
-      </div>
-    );
+    return <SectionLoading />;
   }
 
-  // An undefined section matches none of the maps below and ends on NotFound
+  // An undefined section matches none of the maps below and ends on NotFound.
+  // Error boundaries are keyed by section so that an error (e.g. a section chunk that failed to load)
+  // doesn't stick when navigating to another section.
   const sectionKey = section as string;
 
   const RootComponent = ROOT_COMPONENTS[sectionKey];
   if (RootComponent && LoggedInUser!.isRoot && activeSlug === ROOT_PROFILE_KEY) {
     return (
       <div className="w-full">
-        <DashboardErrorBoundary>
+        <DashboardErrorBoundary key={sectionKey}>
           <RootComponent subpath={subpath} isDashboard />
         </DashboardErrorBoundary>
       </div>
@@ -218,7 +319,7 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
   if (DashboardComponent) {
     return (
       <div className="h-full w-full">
-        <DashboardErrorBoundary>
+        <DashboardErrorBoundary key={sectionKey}>
           <DashboardComponent accountSlug={account!.slug} account={account} subpath={subpath} isDashboard />
         </DashboardErrorBoundary>
       </div>
@@ -230,7 +331,7 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
   if (LegacySettingsComponent) {
     return (
       <div className="w-full">
-        <DashboardErrorBoundary>
+        <DashboardErrorBoundary key={sectionKey}>
           <LegacySettingsComponent accountSlug={account!.slug} account={account} subpath={subpath} />
         </DashboardErrorBoundary>
       </div>
@@ -242,7 +343,7 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
   if (SettingsComponent) {
     return (
       <div className="mx-auto w-full max-w-(--breakpoint-md)">
-        <DashboardErrorBoundary>
+        <DashboardErrorBoundary key={sectionKey}>
           <SettingsComponent account={account!} accountSlug={account!.slug} subpath={subpath} />
         </DashboardErrorBoundary>
       </div>
@@ -259,7 +360,7 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
           />
         )}
 
-        <DashboardErrorBoundary>
+        <DashboardErrorBoundary key={sectionKey}>
           <AccountSettings account={account} section={section} />
         </DashboardErrorBoundary>
       </div>
@@ -275,7 +376,7 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
             title={formatMessage(SECTION_LABELS[sectionKey as keyof typeof SECTION_LABELS])}
           />
         )}
-        <DashboardErrorBoundary>
+        <DashboardErrorBoundary key={sectionKey}>
           <AccountSettings account={account} section={section} />
         </DashboardErrorBoundary>
       </div>
