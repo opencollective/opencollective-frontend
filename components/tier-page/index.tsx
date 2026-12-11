@@ -2,6 +2,7 @@ import React, { Component } from 'react';
 import type { ApolloCache, FetchResult } from '@apollo/client';
 import { gql } from '@apollo/client';
 import { themeGet } from '@styled-system/theme-get';
+import type { StaticImageData } from 'next/image';
 import type { Router } from 'next/router';
 import { withRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
@@ -58,9 +59,8 @@ const TierCover = styled.div<{ backgroundImage?: string }>`
 `;
 
 /** The little bubbles displayed above the tier's description */
-// `*.svg` is declared as `unknown` (see `lib/custom_typings/images.d.ts`)
 const Bubbles = styled.div`
-  background: url(${BubblesSVG as string}) no-repeat;
+  background: url(${(BubblesSVG as StaticImageData).src}) no-repeat;
   height: 112px;
   background-size: 75% auto;
   background-position-x: right;

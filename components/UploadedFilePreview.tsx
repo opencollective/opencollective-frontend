@@ -11,6 +11,7 @@ import { formatFileSize } from '@/lib/file-utils';
 
 import PrivateInfoIcon from './icons/PrivateInfoIcon';
 import Container from './Container';
+import Image from './Image';
 import Link from './Link';
 import LoadingPlaceholder from './LoadingPlaceholder';
 import Spinner from './Spinner';
@@ -135,7 +136,7 @@ const UploadedFilePreview = ({
   } else if (isText) {
     content = <FileTextIcon color="#dcdee0" size="60%" />;
   } else if (isPdf) {
-    content = <img src="/static/images/mime-pdf.png" alt={alt || fileName || 'PDF file'} />;
+    content = <Image src="/static/images/mime-pdf.png" width={244} height={289} alt={alt || fileName || 'PDF file'} />;
   } else {
     const resizeWidth = Array.isArray(size) ? max(size) : size;
     content = (
