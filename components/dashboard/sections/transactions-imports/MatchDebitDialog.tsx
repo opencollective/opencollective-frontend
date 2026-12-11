@@ -321,7 +321,7 @@ const useMatchDebitDialogQueryFilter = (
     };
 
     // Assigned below for every `TabType`
-    let schema!: z.ZodObject<z.ZodRawShape>;
+    let schema!: z.ZodObject<Record<string, z.ZodType<any>>>; // Loosely typed, as it is the union of two filter schemas
     const toVariables: FiltersToVariables<
       z.infer<typeof schema>,
       FindExpenseMatchForOffPlatformDebitQueryVariables | FindContributionsMatchForOffPlatformDebitQueryVariables,

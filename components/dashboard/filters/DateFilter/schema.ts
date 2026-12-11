@@ -28,7 +28,7 @@ const InBetweenDate = BaseDate.extend({
 const LegacyPeriod = z
   .string()
   .regex(/^(?<from>[^→]+)(→(?<to>.+?(?=~UTC|$)))?(~(?<timezoneType>UTC))?$/)
-  .transform(str => {
+  .transform((str): { gte?: string; lte?: string; tz?: 'UTC' | 'local'; type?: DateFilterType.BETWEEN } => {
     const parsedValue = str?.match(/^(?<from>[^→]+)(→(?<to>.+?(?=~UTC|$)))?(~(?<timezoneType>UTC))?$/);
     if (parsedValue) {
       const getDateIsoString = (dateStr?: string) => (!dateStr || dateStr === 'all' ? undefined : dateStr);

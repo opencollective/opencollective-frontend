@@ -243,7 +243,7 @@ export function useExpenseForm(opts: {
 
   const validate = React.useCallback(
     (values: ExpenseFormValues) => {
-      const result = formOptionsRef.current.schema.safeParse(values, { errorMap: getCustomZodErrorMap(intl) });
+      const result = formOptionsRef.current.schema.safeParse(values, { error: getCustomZodErrorMap(intl) });
       const newPayoutMethodErrors =
         values.payoutMethodId === NEW_PAYOUT_METHOD_ID &&
         omit(validatePayoutMethod(values.newPayoutMethod), ['data.currency', 'type']);

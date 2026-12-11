@@ -4,7 +4,6 @@ import { Formik, useFormik } from 'formik';
 import { defaultsDeep, get, isNil, mapValues, max, merge, set, xor } from 'lodash-es';
 import type { IntlShape } from 'react-intl';
 import { useIntl } from 'react-intl';
-import type { ZodEffects, ZodIssueOptionalMessage, ZodNullable, ZodOptional, ZodTypeAny } from 'zod';
 import { z } from 'zod';
 
 import { RICH_ERROR_MESSAGES } from '../lib/form-utils';
@@ -24,10 +23,9 @@ export type InputAttributesFromZodSchema = {
 };
 
 /**
- * A Zod schema that can be used in a Formik form. It can be a plain Zod object or a Zod effect that wraps a Zod object.
+ * A Zod schema that can be used in a Formik form. It can be a plain Zod object or a Zod object with refinements/transforms.
  */
-type SupportedZodSchema<Values = any> =
-  z.ZodType<Values, z.ZodTypeDef, any> | ZodEffects<z.ZodType<Values, z.ZodTypeDef, any>>;
+type SupportedZodSchema<Values = any> = z.ZodType<Values, any>;
 
 /**
  * Some global configuration for the FormikZod component.
@@ -40,67 +38,80 @@ type FormikZodConfig = {
   hintPosition?: 'above' | 'below';
 };
 
+const NUMERIC_ORIGINS = ['number', 'int'];
+
 /**
  * @returns a Zod error map that uses the provided `intl` object to internationalize the error messages.
+ * Messages set explicitly on a schema take precedence over this error map.
  */
 export const getCustomZodErrorMap =
   (intl: IntlShape) =>
-  (error: ZodIssueOptionalMessage, ctx: { defaultError: string; data: any }): { message: string } => {
-    if (error.message && error.message !== ctx.defaultError) {
-      return { message: error.message }; // If a custom message was provided, use it
-    }
-
-    let message = error.message;
-    if (error.code === 'too_big') {
-      message =
-        error.type === 'number'
-          ? intl.formatMessage(RICH_ERROR_MESSAGES.max, { max: error.maximum as number })
-          : intl.formatMessage(RICH_ERROR_MESSAGES.maxLength, { count: error.maximum as number });
-    } else if (error.code === 'too_small') {
-      if (error.exact) {
-        message =
-          error.type === 'number'
-            ? intl.formatMessage(RICH_ERROR_MESSAGES.minExact, { min: error.minimum as number })
-            : intl.formatMessage(RICH_ERROR_MESSAGES.minLengthExact, { count: error.minimum as number });
+  (issue: z.core.$ZodRawIssue): string => {
+    let message: string | undefined;
+    if (issue.code === 'too_big') {
+      message = NUMERIC_ORIGINS.includes(issue.origin)
+        ? intl.formatMessage(RICH_ERROR_MESSAGES.max, { max: issue.maximum as number })
+        : intl.formatMessage(RICH_ERROR_MESSAGES.maxLength, { count: issue.maximum as number });
+    } else if (issue.code === 'too_small') {
+      const isNumber = NUMERIC_ORIGINS.includes(issue.origin);
+      if (issue.exact) {
+        message = isNumber
+          ? intl.formatMessage(RICH_ERROR_MESSAGES.minExact, { min: issue.minimum as number })
+          : intl.formatMessage(RICH_ERROR_MESSAGES.minLengthExact, { count: issue.minimum as number });
       } else {
-        message =
-          error.type === 'number'
-            ? intl.formatMessage(RICH_ERROR_MESSAGES.min, { min: error.minimum as number })
-            : intl.formatMessage(RICH_ERROR_MESSAGES.minLength, { count: error.minimum as number });
+        message = isNumber
+          ? intl.formatMessage(RICH_ERROR_MESSAGES.min, { min: issue.minimum as number })
+          : intl.formatMessage(RICH_ERROR_MESSAGES.minLength, { count: issue.minimum as number });
       }
-    } else if (error.code === 'invalid_string') {
-      if (error.validation === 'email') {
+    } else if (issue.code === 'invalid_format') {
+      if (issue.format === 'email') {
         message = intl.formatMessage(RICH_ERROR_MESSAGES.invalidEmail);
-      } else if (error.validation === 'url') {
+      } else if (issue.format === 'url') {
         message = intl.formatMessage(RICH_ERROR_MESSAGES.invalidUrl);
       } else {
         message = intl.formatMessage(RICH_ERROR_MESSAGES.format);
       }
-    } else if (error.code === 'invalid_enum_value') {
-      message = intl.formatMessage(RICH_ERROR_MESSAGES.enum, { options: error.options.join(', ') });
-    } else if (error.code === 'invalid_type') {
-      const value = get(ctx.data, error.path);
-      if (value === undefined || value === null) {
+    } else if (issue.code === 'invalid_value') {
+      if (issue.input === undefined || issue.input === null) {
+        // Zod 4 reports a missing enum or literal as `invalid_value`, Zod 3 as `invalid_type`
+        message = intl.formatMessage(RICH_ERROR_MESSAGES.requiredValue);
+      } else if (issue.inst instanceof z.ZodEnum) {
+        message = intl.formatMessage(RICH_ERROR_MESSAGES.enum, { options: issue.values.join(', ') });
+      } else if (issue.values.length === 1 && issue.values[0] === true) {
         message = intl.formatMessage(RICH_ERROR_MESSAGES.requiredValue);
       }
-    } else if (error.code === 'invalid_literal') {
-      if (error.expected === true) {
+    } else if (issue.code === 'invalid_type') {
+      if (issue.input === undefined || issue.input === null) {
         message = intl.formatMessage(RICH_ERROR_MESSAGES.requiredValue);
       }
-    } else if (error.code === 'invalid_union_discriminator' && xor(error.options, [true, false]).length === 0) {
+    } else if (
+      issue.code === 'invalid_union' &&
+      issue.discriminator &&
+      issue.options &&
+      xor(issue.options as boolean[], [true, false]).length === 0
+    ) {
       message = intl.formatMessage(RICH_ERROR_MESSAGES.requiredValue);
     }
 
-    return { message: message || intl.formatMessage(RICH_ERROR_MESSAGES.invalidValue) };
+    return message || intl.formatMessage(RICH_ERROR_MESSAGES.invalidValue);
   };
 
-function isZodType<T extends ZodTypeAny>(v: any, typeKind: z.ZodFirstPartyTypeKind): v is T {
-  if ('typeName' in v._def) {
-    return v._def.typeName === typeKind;
-  }
+/** Plain unions only: discriminated unions are deliberately not introspected. */
+const isPlainUnion = (schema: z.ZodType): schema is z.ZodUnion => {
+  return schema instanceof z.ZodUnion && !('discriminator' in schema.def);
+};
 
-  return false;
-}
+/** Pipes created by `.transform()` / `z.preprocess()`: returns the non-transform side, as a Zod 3 `ZodEffects` would. */
+const unwrapTransformPipe = (schema: z.ZodType): z.ZodType | null => {
+  if (schema instanceof z.ZodPipe) {
+    if (schema.def.in instanceof z.ZodTransform) {
+      return schema.def.out as z.ZodType;
+    } else if (schema.def.out instanceof z.ZodTransform) {
+      return schema.def.in as z.ZodType;
+    }
+  }
+  return null;
+};
 
 /**
  * @returns A function that can be used as a Formik `validate` function for a Zod schema. The function will
@@ -108,59 +119,63 @@ function isZodType<T extends ZodTypeAny>(v: any, typeKind: z.ZodFirstPartyTypeKi
  */
 function getErrorsObjectFromZodSchema<Values>(
   intl: IntlShape,
-  zodSchema: z.ZodSchema<Values>,
+  zodSchema: z.ZodType<Values, any>,
   values: Values,
 ): FormikErrors<Values> {
   const errors = {};
-  const result = zodSchema.safeParse(values, { errorMap: getCustomZodErrorMap(intl) });
+  const result = zodSchema.safeParse(values, { error: getCustomZodErrorMap(intl) });
   if (!result.success) {
-    const errorResult = result as z.SafeParseError<typeof values>;
-    const checkIssues = (issues: typeof errorResult.error.issues) => {
-      for (const error of issues) {
-        if ('unionErrors' in error) {
-          error.unionErrors.forEach(unionError => checkIssues(unionError.issues));
+    // Paths of the issues nested in a union are relative to the union, `basePath` makes them absolute
+    const checkIssues = (issues: z.core.$ZodIssue[], basePath: PropertyKey[] = []) => {
+      for (const issue of issues) {
+        const path = [...basePath, ...issue.path];
+        if (issue.code === 'invalid_union') {
+          issue.errors.forEach(unionIssues => checkIssues(unionIssues, path));
         }
-        if (!get(errors, error.path)) {
-          set(errors, error.path.join('.'), error.message);
+        if (!get(errors, path)) {
+          set(errors, path.map(String).join('.'), issue.message);
         }
       }
     };
 
-    checkIssues(errorResult.error.issues);
+    checkIssues(result.error.issues);
   }
 
   return errors;
 }
 
-export const getAllFieldsFromZodSchema = (schema: z.ZodTypeAny): string[] => {
-  if (isZodType<z.ZodObject<any>>(schema, z.ZodFirstPartyTypeKind.ZodObject)) {
+export const getAllFieldsFromZodSchema = (schema: z.ZodType): string[] => {
+  if (schema instanceof z.ZodObject) {
     return Object.keys(schema.shape);
-  } else if (isZodType<z.ZodIntersection<any, any>>(schema, z.ZodFirstPartyTypeKind.ZodIntersection)) {
-    return [...getAllFieldsFromZodSchema(schema._def.left), ...getAllFieldsFromZodSchema(schema._def.right)];
-  } else if (isZodType<z.ZodUnion<any>>(schema, z.ZodFirstPartyTypeKind.ZodUnion)) {
-    return schema.options.flatMap((option: z.ZodTypeAny) => getAllFieldsFromZodSchema(option));
+  } else if (schema instanceof z.ZodIntersection) {
+    return [
+      ...getAllFieldsFromZodSchema(schema.def.left as z.ZodType),
+      ...getAllFieldsFromZodSchema(schema.def.right as z.ZodType),
+    ];
+  } else if (isPlainUnion(schema)) {
+    return (schema.options as z.ZodType[]).flatMap(option => getAllFieldsFromZodSchema(option));
   } else {
     return [];
   }
 };
 
-const isOptionalFieldType = (field: z.ZodTypeAny): field is ZodOptional<any> | ZodNullable<any> => {
-  return ['ZodOptional', 'ZodNullable'].includes(field._def.typeName);
+const isOptionalFieldType = (field: z.ZodType): field is z.ZodOptional | z.ZodNullable => {
+  return field instanceof z.ZodOptional || field instanceof z.ZodNullable;
 };
 
-const getTypeFromOptionalField = (field: z.ZodTypeAny): z.ZodTypeAny => {
+const getTypeFromOptionalField = (field: z.ZodType): z.ZodType => {
   if (isOptionalFieldType(field)) {
-    return getTypeFromOptionalField(field.unwrap());
+    return getTypeFromOptionalField(field.unwrap() as z.ZodType);
   } else {
     return field;
   }
 };
 
-const getStringOptionFromUnion = (field: z.ZodTypeAny): z.ZodString | undefined => {
-  for (const option of field._def.options) {
-    const type = getTypeFromOptionalField(option);
-    if (isZodType<z.ZodString>(type, z.ZodFirstPartyTypeKind.ZodString)) {
-      return type as z.ZodString;
+const getStringOptionFromUnion = (field: z.ZodUnion): z.ZodString | undefined => {
+  for (const option of field.options) {
+    const type = getTypeFromOptionalField(option as z.ZodType);
+    if (type instanceof z.ZodString) {
+      return type;
     }
   }
 };
@@ -168,11 +183,13 @@ const getStringOptionFromUnion = (field: z.ZodTypeAny): z.ZodString | undefined 
 /**
  * Retrieves the given nested field from a Zod schema.
  */
-const getNestedFieldFromSchema = (schema: z.ZodTypeAny, fullPath: string[]): z.ZodTypeAny | null => {
-  if (isZodType<z.ZodObject<any>>(schema, z.ZodFirstPartyTypeKind.ZodObject)) {
+const getNestedFieldFromSchema = (schema: z.ZodType, fullPath: string[]): z.ZodType | null => {
+  if (schema instanceof z.ZodObject) {
     const [path, ...subPath] = fullPath;
-    const field = (schema as z.AnyZodObject).shape[path];
-    if (!field || subPath.length === 0) {
+    const field = schema.shape[path] as z.ZodType | undefined;
+    if (!field) {
+      return null;
+    } else if (subPath.length === 0) {
       return field;
     } else if (isOptionalFieldType(field)) {
       const mainField = getTypeFromOptionalField(field);
@@ -180,48 +197,50 @@ const getNestedFieldFromSchema = (schema: z.ZodTypeAny, fullPath: string[]): z.Z
     } else {
       return getNestedFieldFromSchema(field, subPath);
     }
-  } else if (isZodType<z.ZodEffects<any>>(schema, z.ZodFirstPartyTypeKind.ZodEffects)) {
-    return getNestedFieldFromSchema(schema._def.schema, fullPath);
-  } else if (isZodType<z.ZodIntersection<any, any>>(schema, z.ZodFirstPartyTypeKind.ZodIntersection)) {
-    const { left, right } = schema._def;
-    const field = getNestedFieldFromSchema(left, fullPath);
+  } else if (unwrapTransformPipe(schema)) {
+    return getNestedFieldFromSchema(unwrapTransformPipe(schema)!, fullPath);
+  } else if (schema instanceof z.ZodIntersection) {
+    const field = getNestedFieldFromSchema(schema.def.left as z.ZodType, fullPath);
     if (field) {
       return field;
     } else {
-      return getNestedFieldFromSchema(right, fullPath);
+      return getNestedFieldFromSchema(schema.def.right as z.ZodType, fullPath);
     }
   }
 
   return null;
 };
 
-export const generateInitialValuesFromSchema = (schema: z.ZodTypeAny): any => {
+export const generateInitialValuesFromSchema = (schema: z.ZodType): any => {
   if (!schema) {
     return null;
   } else if (isOptionalFieldType(schema)) {
     const field = getTypeFromOptionalField(schema);
     return generateInitialValuesFromSchema(field);
-  } else if (isZodType<z.ZodObject<any>>(schema, z.ZodFirstPartyTypeKind.ZodObject)) {
+  } else if (schema instanceof z.ZodObject) {
     return mapValues(schema.shape, generateInitialValuesFromSchema);
-  } else if (isZodType<z.ZodUnion<any>>(schema, z.ZodFirstPartyTypeKind.ZodUnion)) {
+  } else if (isPlainUnion(schema)) {
     for (const option of schema.options) {
-      const value = generateInitialValuesFromSchema(option);
+      const value = generateInitialValuesFromSchema(option as z.ZodType);
       if (value !== null) {
         return value;
       }
     }
 
     return null;
-  } else if (isZodType<z.ZodEffects<any>>(schema, z.ZodFirstPartyTypeKind.ZodEffects)) {
-    return generateInitialValuesFromSchema(schema._def.schema);
-  } else if (isZodType<z.ZodIntersection<any, any>>(schema, z.ZodFirstPartyTypeKind.ZodIntersection)) {
-    return merge(generateInitialValuesFromSchema(schema._def.left), generateInitialValuesFromSchema(schema._def.right));
-  } else if (isZodType<z.ZodArray<any>>(schema, z.ZodFirstPartyTypeKind.ZodArray)) {
+  } else if (unwrapTransformPipe(schema)) {
+    return generateInitialValuesFromSchema(unwrapTransformPipe(schema)!);
+  } else if (schema instanceof z.ZodIntersection) {
+    return merge(
+      generateInitialValuesFromSchema(schema.def.left as z.ZodType),
+      generateInitialValuesFromSchema(schema.def.right as z.ZodType),
+    );
+  } else if (schema instanceof z.ZodArray) {
     return [];
-  } else if (isZodType<z.ZodString>(schema, z.ZodFirstPartyTypeKind.ZodString)) {
+  } else if (schema instanceof z.ZodString) {
     return '';
-  } else if (isZodType(schema, z.ZodFirstPartyTypeKind.ZodDefault)) {
-    return schema._def.defaultValue();
+  } else if (schema instanceof z.ZodDefault) {
+    return schema.def.defaultValue;
   } else {
     return null;
   }
@@ -244,11 +263,11 @@ export const getInputAttributesFromZodSchema = (
     return {};
   }
 
-  let field: z.ZodTypeAny = nestedField;
+  let field: z.ZodType = nestedField;
 
-  // Unwrap ZodEffects (e.g. from z.preprocess or z.transform) to get the inner schema
-  while (isZodType<z.ZodEffects<any>>(field, z.ZodFirstPartyTypeKind.ZodEffects)) {
-    field = field._def.schema;
+  // Unwrap transforms (e.g. from z.preprocess or z.transform) to get the inner schema
+  for (let inner = unwrapTransformPipe(field); inner; inner = unwrapTransformPipe(field)) {
+    field = inner;
   }
 
   const attributes: InputAttributesFromZodSchema = { name, required: true, defaultValue: undefined };
@@ -257,11 +276,9 @@ export const getInputAttributesFromZodSchema = (
   if (field.isOptional() || field.isNullable()) {
     attributes.required = false;
     field = getTypeFromOptionalField(field);
-  } else if (field._def.typeName === 'ZodUnion') {
+  } else if (isPlainUnion(field)) {
     // If any of the options is optional, the field is optional
-    attributes.required = !field._def.options.some(
-      (option: z.ZodTypeAny) => option.isOptional() || option.isNullable(),
-    );
+    attributes.required = !(field.options as z.ZodType[]).some(option => option.isOptional() || option.isNullable());
 
     // It's common to have an union between a string and a literal(''), to allow empty strings while enforcing a minimum length.
     // In this case, we should use the string's attributes.
@@ -272,13 +289,13 @@ export const getInputAttributesFromZodSchema = (
   }
 
   // Handle defaultValue
-  if (isZodType(field, z.ZodFirstPartyTypeKind.ZodDefault)) {
-    attributes.defaultValue = field._def.defaultValue();
-    field = field._def.innerType; // Unwrap the default type to get the actual field type
+  if (field instanceof z.ZodDefault) {
+    attributes.defaultValue = field.def.defaultValue as InputAttributesFromZodSchema['defaultValue'];
+    field = field.def.innerType as z.ZodType; // Unwrap the default type to get the actual field type
   }
 
   // Handle type-specific attributes
-  if (isZodType<z.ZodString>(field, z.ZodFirstPartyTypeKind.ZodString)) {
+  if (field instanceof z.ZodString) {
     attributes['type'] = 'text';
     if (!isNil(field.minLength)) {
       attributes['minLength'] = field.minLength;
@@ -286,20 +303,18 @@ export const getInputAttributesFromZodSchema = (
     if (!isNil(field.maxLength)) {
       attributes['maxLength'] = field.maxLength;
     }
-  } else if (isZodType<z.ZodNumber>(field, z.ZodFirstPartyTypeKind.ZodNumber)) {
+  } else if (field instanceof z.ZodNumber) {
     attributes['type'] = 'number';
-    const minChecks = field._def.checks
-      .filter((check): check is z.ZodNumberCheck & { kind: 'min' } => check.kind === 'min')
-      .map(check => check.value);
-    const minValue = max(minChecks); // Get the least restrictive minimum
+    // Read the explicit min/max checks (not `bag`, which also contains the implicit safe integer range of `.int()`)
+    const checks = (field.def.checks || []).map(check => check._zod.def as { check: string; value?: unknown });
+    const minChecks = checks.filter(check => check.check === 'greater_than').map(check => check.value as number);
+    const minValue = max(minChecks); // Get the most restrictive minimum
     if (!isNil(minValue)) {
       attributes['min'] = minValue;
     }
 
-    const maxChecks = field._def.checks
-      .filter((check): check is z.ZodNumberCheck & { kind: 'max' } => check.kind === 'max')
-      .map(check => check.value);
-    const maxValue = max(maxChecks); // Get the most restrictive maximum
+    const maxChecks = checks.filter(check => check.check === 'less_than').map(check => check.value as number);
+    const maxValue = max(maxChecks); // Same as before Zod 4: largest `max` check
     if (!isNil(maxValue)) {
       attributes['max'] = maxValue;
     }
@@ -350,8 +365,10 @@ export function FormikZod<Values extends FormikValues = FormikValues>({
   config,
   validate: _validate,
   ...props
-}: Omit<React.ComponentProps<typeof Formik<Values>>, 'initialStatus' | 'render'> & {
+}: Omit<React.ComponentProps<typeof Formik<Values>>, 'initialStatus' | 'render' | 'initialValues'> & {
   schema: SupportedZodSchema<Values>;
+  /** Forms start with unset fields: initial values are not required to satisfy the schema yet. */
+  initialValues: Partial<Values>;
   config?: FormikZodConfig;
 }) {
   const intl = useIntl();
@@ -373,7 +390,7 @@ export function FormikZod<Values extends FormikValues = FormikValues>({
   );
   return (
     <FormikZodContext.Provider value={context}>
-      <Formik<Values> {...props} validate={validate} />
+      <Formik<Values> {...props} initialValues={props.initialValues as Values} validate={validate} />
     </FormikZodContext.Provider>
   );
 }

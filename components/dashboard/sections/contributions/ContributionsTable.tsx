@@ -24,11 +24,11 @@ import { useContributionActions } from './actions';
 import { columns as defaultColumns } from './columns';
 import type { FilterMeta } from './filters';
 
-type ContributionsTableProps<FilterValues extends Record<string, unknown>, S extends z.ZodObject<z.ZodRawShape>> = {
+type ContributionsTableProps<S extends z.ZodObject<z.ZodRawShape>> = {
   accountSlug: string;
   /** The sections extend the contributions filters schema */
   queryFilter: useQueryFilterReturnType<S, DashboardOrdersQueryVariables, FilterMeta>;
-  views?: readonly { id: string; label: string; filter: Partial<FilterValues>; count?: number }[];
+  views?: readonly { id: string; label: string; filter: Partial<z.infer<S>>; count?: number }[];
   orders: {
     nodes?: Array<ManagedOrderFieldsFragment | null> | null;
     totalCount?: number | null;
@@ -52,10 +52,7 @@ export const defaultVisibility: ColumnVisibilityState = {
   accountingCategory: false,
 };
 
-export default function ContributionsTable<
-  FilterValues extends Record<string, unknown>,
-  S extends z.ZodObject<z.ZodRawShape>,
->({
+export default function ContributionsTable<S extends z.ZodObject<z.ZodRawShape>>({
   accountSlug,
   queryFilter,
   views,
@@ -67,7 +64,7 @@ export default function ContributionsTable<
   hostSlug,
   columns = defaultColumns,
   columnVisibility = defaultVisibility,
-}: ContributionsTableProps<FilterValues, S>) {
+}: ContributionsTableProps<S>) {
   const router = useRouter();
   // The queries select the nodes, and the API returns no `null` entries in this collection
   const nodes = orders.nodes as ManagedOrderFieldsFragment[];

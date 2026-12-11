@@ -57,7 +57,7 @@ const sortByFilter = buildSortFilter({
 const filterSchema = commonSchema.extend({
   account: z.string().optional(),
   sort: sortByFilter.schema,
-  type: expenseTypeFilter.schema.default(ExpenseType.GRANT),
+  type: expenseTypeFilter.schema.default([ExpenseType.GRANT]),
 });
 
 type FilterValues = z.infer<typeof filterSchema>;
