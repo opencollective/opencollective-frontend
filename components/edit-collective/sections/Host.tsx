@@ -61,8 +61,10 @@ type HostCollective = {
 type HostProps = {
   collective: HostCollective;
   LoggedInUser: object;
-  /** A `null` host removes the current one */
-  editCollectiveMutation: (collective: { id: number; HostCollectiveId?: number | null }) => Promise<void>;
+  /** Used to pick one of the user's own fiscal hosts */
+  editCollectiveMutation: (collective: { id: number; HostCollectiveId: number }) => Promise<void>;
+  /** Removes the current host, or withdraws the pending application (GraphQL v2 `removeHost`) */
+  removeHost: (accountLegacyId: number) => Promise<void>;
   router: { push: (options: unknown) => void };
   intl: IntlShape;
 };
@@ -76,6 +78,7 @@ class Host extends React.Component<HostProps, HostState> {
   constructor(props: HostProps) {
     super(props);
     this.changeHost = this.changeHost.bind(this);
+    this.withdrawApplication = this.withdrawApplication.bind(this);
     this.updateSelectedOption = this.updateSelectedOption.bind(this);
     this.state = {
       collective: props.collective,
@@ -101,16 +104,23 @@ class Host extends React.Component<HostProps, HostState> {
 
     this.setState({ isSubmitting: true });
     try {
-      await this.props.editCollectiveMutation({
-        id: collective.id,
-        HostCollectiveId: newHost.id,
-      });
-      if (!newHost.id) {
+      if (newHost.id) {
+        await this.props.editCollectiveMutation({ id: collective.id, HostCollectiveId: newHost.id });
+      } else {
+        await this.props.removeHost(collective.id);
         this.updateSelectedOption('noHost');
       }
+    } catch {
+      // The error is shown by `removeHost`
     } finally {
       this.setState({ isSubmitting: false });
     }
+  }
+
+  /** Rejects if it fails, so the confirmation modal stays open */
+  async withdrawApplication() {
+    await this.props.removeHost(this.props.collective.id);
+    this.updateSelectedOption('noHost'); // Also closes the application drawer
   }
 
   renderLegalNameSetInfoMessage(collective: HostCollective) {
@@ -142,7 +152,7 @@ class Host extends React.Component<HostProps, HostState> {
   );
 
   render() {
-    const { LoggedInUser: rawLoggedInUser, collective, router, intl, editCollectiveMutation } = this.props;
+    const { LoggedInUser: rawLoggedInUser, collective, router, intl } = this.props;
     const LoggedInUser = rawLoggedInUser as {
       isHostAdmin: (collective: unknown) => boolean;
       memberOf?: Array<{ role: string; collective: { hasHosting?: boolean; [key: string]: unknown } }>;
@@ -209,7 +219,7 @@ class Host extends React.Component<HostProps, HostState> {
       return (
         <Fragment>
           {!collective.isActive ? (
-            <AppliedToFiscalHost collectiveSlug={collective.slug} editCollectiveMutation={editCollectiveMutation} />
+            <AppliedToFiscalHost collectiveSlug={collective.slug} onWithdraw={this.withdrawApplication} />
           ) : (
             <ActiveFiscalHost collectiveSlug={collective.slug} showLegalNameInfoBox={showLegalNameInfoBox} />
           )}

@@ -28,7 +28,7 @@ const AcceptRejectButtons = ({
         children: React.ReactNode;
       }) => React.ReactNode)
     | undefined,
-  editCollectiveMutation = undefined,
+  onWithdraw = undefined as (() => Promise<void>) | undefined,
 }) => {
   const { LoggedInUser } = useLoggedInUser();
   const isHostAdmin = LoggedInUser?.isHostAdmin(collective);
@@ -36,19 +36,21 @@ const AcceptRejectButtons = ({
 
   const [isConfirmingWithdraw, setIsConfirmingWithdraw] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
-  const [action, setAction] = useState<'APPROVE' | 'REJECT' | 'WITHDRAW' | null>(null);
+  const [action, setAction] = useState<'APPROVE' | 'REJECT' | null>(null);
+
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
 
   const withdrawApplication = React.useCallback(async () => {
-    setAction('WITHDRAW');
+    setIsWithdrawing(true);
     try {
-      await editCollectiveMutation({
-        id: collective?.legacyId,
-        HostCollectiveId: null,
-      });
-    } finally {
+      await onWithdraw();
       setIsConfirmingWithdraw(false);
+    } catch {
+      // The error is shown by `onWithdraw`. The modal stays open to retry.
+    } finally {
+      setIsWithdrawing(false);
     }
-  }, [editCollectiveMutation, collective?.legacyId]);
+  }, [onWithdraw]);
 
   return (
     <Flex alignItems="baseline" gap="10px">
@@ -111,13 +113,13 @@ const AcceptRejectButtons = ({
           )}
         </React.Fragment>
       )}
-      {isCollectiveAdmin && editCollectiveMutation && (
+      {isCollectiveAdmin && onWithdraw && (
         <Button
           {...({ minWidth: 100 } as Record<string, unknown>)}
           variant="outlineDestructive"
           onClick={() => setIsConfirmingWithdraw(true)}
-          disabled={isLoading}
-          loading={isLoading && action === 'WITHDRAW'}
+          disabled={isLoading || isWithdrawing}
+          loading={isWithdrawing}
           data-cy={`${collective.slug}-withdraw`}
         >
           <Ban size={14} className="inline-block" />
@@ -160,12 +162,7 @@ const AcceptRejectButtons = ({
                   <FormattedMessage id="actions.cancel" defaultMessage="Cancel" />
                 </Button>
               </div>
-              <Button
-                variant="destructive"
-                loading={isLoading && action === 'WITHDRAW'}
-                onClick={withdrawApplication}
-                data-cy="continue"
-              >
+              <Button variant="destructive" loading={isWithdrawing} onClick={withdrawApplication} data-cy="continue">
                 <FormattedMessage
                   id="collective.editHost.header"
                   values={{ name: collective.name }}

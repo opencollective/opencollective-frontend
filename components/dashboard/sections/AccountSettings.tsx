@@ -1,5 +1,5 @@
 import React from 'react';
-import { useMutation, useQuery } from '@apollo/client';
+import { gql, useMutation, useQuery } from '@apollo/client';
 import { isArray, omit, pick } from 'lodash-es';
 import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
@@ -7,6 +7,10 @@ import { FormattedMessage } from 'react-intl';
 import { defaultBackgroundImage } from '../../../lib/constants/collectives';
 import { getErrorFromGraphqlException } from '../../../lib/errors';
 import { API_V1_CONTEXT } from '../../../lib/graphql/helpers';
+import type {
+  RemoveHostFromSettingsMutation,
+  RemoveHostFromSettingsMutationVariables,
+} from '../../../lib/graphql/types/v2/graphql';
 import { editCollectivePageMutation } from '../../../lib/graphql/v1/mutations';
 import { editCollectivePageQuery } from '../../../lib/graphql/v1/queries';
 import useLoggedInUser from '../../../lib/hooks/useLoggedInUser';
@@ -17,6 +21,22 @@ import { useToast } from '../../ui/useToast';
 import { ALL_SECTIONS } from '../constants';
 import { adminPanelQuery } from '../queries';
 import type { DashboardSectionProps } from '../types';
+
+const removeHostMutation = gql`
+  mutation RemoveHostFromSettings($account: AccountReferenceInput!) {
+    removeHost(account: $account) {
+      id
+      isActive
+      ... on AccountWithHost {
+        approvedAt
+        isApproved
+        host {
+          id
+        }
+      }
+    }
+  }
+`;
 
 type SaveState = {
   status: 'loading' | 'saved' | null | undefined;
@@ -48,6 +68,49 @@ const AccountSettings = ({
   });
   const collective = data?.Collective;
   const [editCollective] = useMutation(editCollectivePageMutation, { context: API_V1_CONTEXT });
+  const [removeHost] = useMutation<RemoveHostFromSettingsMutation, RemoveHostFromSettingsMutationVariables>(
+    removeHostMutation,
+  );
+
+  /**
+   * Removes the account's host, or withdraws its pending application, with the `removeHost` mutation of GraphQL v2.
+   * Resolves once the queries that hold the host are refetched; rejects (after showing a toast) if it fails.
+   */
+  const handleRemoveHost = async (accountLegacyId: number) => {
+    setState({ ...state, status: 'loading' });
+    try {
+      await removeHost({
+        variables: { account: { legacyId: accountLegacyId } },
+        // The settings use GraphQL v1, whose `Collective` is cached apart from the v2 account: refetch both
+        refetchQueries: [
+          { query: editCollectivePageQuery, variables: { slug: account!.slug }, context: API_V1_CONTEXT },
+          { query: adminPanelQuery, variables: { slug: account!.slug } },
+        ],
+        awaitRefetchQueries: true,
+        // The HOST membership and the application are gone: make the (now unmounted) queries that list them refetch
+        update: (cache, { data }) => {
+          const accountCacheId = data?.removeHost && cache.identify(data.removeHost);
+          if (accountCacheId) {
+            cache.evict({ id: accountCacheId, fieldName: 'members' });
+            cache.evict({ id: accountCacheId, fieldName: 'hostApplicationRequests' });
+            cache.gc();
+          }
+        },
+      });
+      setState({ ...state, status: null, result: { error: null } });
+      toast({
+        variant: 'success',
+        message: <FormattedMessage id="Settings.Updated" defaultMessage="Settings updated." />,
+      });
+    } catch (err) {
+      const errorMsg = getErrorFromGraphqlException(err).message || (
+        <FormattedMessage id="Settings.Updated.Fail" defaultMessage="Update failed." />
+      );
+      toast({ variant: 'error', message: errorMsg });
+      setState({ ...state, status: null, result: { error: errorMsg } });
+      throw err;
+    }
+  };
 
   const handleEditCollective = async (updatedCollective: Record<string, unknown>) => {
     const collective: Record<string, unknown> = { ...updatedCollective };
@@ -59,10 +122,10 @@ const AccountSettings = ({
       delete collective.backgroundImage;
     }
 
-    collective.settings = {
-      ...(collective.settings as object | undefined),
-      tos: collective.tos,
-    };
+    // Only send the settings when they are edited: `{}` would overwrite all of them (opencollective/opencollective#9259)
+    if (collective.tos !== undefined) {
+      collective.settings = { ...(collective.settings as object | undefined), tos: collective.tos };
+    }
 
     delete collective.tos;
 
@@ -96,7 +159,7 @@ const AccountSettings = ({
       'isActive',
     ];
 
-    if (![ALL_SECTIONS.TIERS, ALL_SECTIONS.TICKETS].includes(section!)) {
+    if (collective.settings && ![ALL_SECTIONS.TIERS, ALL_SECTIONS.TICKETS].includes(section!)) {
       collectiveFields.push('settings');
     }
 
@@ -171,6 +234,7 @@ const AccountSettings = ({
       account={account!}
       LoggedInUser={LoggedInUser!} // the collective is only loaded for a logged in user
       onSubmit={handleEditCollective}
+      onRemoveHost={handleRemoveHost}
       status={state.status}
       section={section}
     />
