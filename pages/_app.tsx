@@ -51,7 +51,6 @@ import memoizeOne from 'memoize-one';
 import { APOLLO_STATE_PROP_NAME, initClient } from '../lib/apollo-client';
 import { getTokenFromCookie } from '../lib/auth';
 import { forceFullPageLoad, reloadOnFailedSameUrlNavigation } from '../lib/full-page-load';
-import { getGoogleMapsScriptUrl, loadGoogleMaps } from '../lib/google-maps';
 import { loggedInUserQuery } from '../lib/graphql/v1/queries';
 import { WhitelabelProviderContext } from '../lib/hooks/useWhitelabel';
 import LoggedInUser from '../lib/LoggedInUser';
@@ -75,14 +74,12 @@ if (typeof window === 'undefined') {
 type AppPageProps = {
   skipDataFromTree?: boolean;
   whitelabel?: { provider?: WhitelabelProps['provider'] };
-  scripts?: { googleMaps?: boolean };
   [key: string]: unknown;
 };
 
 type AppProps = {
   Component: React.ComponentType<Record<string, unknown>>;
   pageProps: AppPageProps;
-  scripts: Record<string, string>;
   locale?: string;
   messages?: Record<string, string>;
   LoggedInUserData?: Record<string, unknown>;
@@ -94,7 +91,6 @@ type AppProps = {
 
 type AppInitialProps = {
   pageProps: AppPageProps;
-  scripts: Record<string, string>;
   locale?: string;
   messages?: Record<string, string>;
   LoggedInUserData?: Record<string, unknown>;
@@ -122,28 +118,12 @@ class OpenCollectiveFrontendApp extends App<AppProps> {
         skipDataFromTree: true,
         whitelabel: getWhitelabelProps(ctx as typeof ctx & Parameters<typeof getWhitelabelProps>[0]),
       },
-      scripts: {},
       ...getIntlProps(ctx),
     };
 
     try {
       if (Component.getInitialProps) {
         props.pageProps = { ...(await Component.getInitialProps({ ...ctx })), whitelabel: props.pageProps.whitelabel };
-      }
-
-      if (props.pageProps.scripts) {
-        if (props.pageProps.scripts.googleMaps) {
-          if (ctx.req) {
-            props.scripts['google-maps'] = getGoogleMapsScriptUrl();
-          } else {
-            try {
-              await loadGoogleMaps();
-            } catch (e) {
-              // eslint-disable-next-line no-console
-              console.error(e);
-            }
-          }
-        }
       }
     } catch (error) {
       return { ...props, hasError: true, errorEventId: sentryLib.captureException(error as Error, ctx) };
@@ -220,7 +200,7 @@ class OpenCollectiveFrontendApp extends App<AppProps> {
   });
 
   render() {
-    const { Component, pageProps, scripts, locale, LoggedInUserData } = this.props;
+    const { Component, pageProps, locale, LoggedInUserData } = this.props;
 
     if (
       typeof window !== 'undefined' &&
@@ -274,9 +254,6 @@ class OpenCollectiveFrontendApp extends App<AppProps> {
           </div>
         </ApplyDocumentFont>
         <DefaultPaletteStyle palette={defaultColors.primary} />
-        {Object.keys(scripts).map(key => (
-          <script key={key} type="text/javascript" src={scripts[key]} />
-        ))}
       </Fragment>
     );
   }

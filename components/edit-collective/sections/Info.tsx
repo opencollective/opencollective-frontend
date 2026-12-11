@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { getApplicableTaxesForCountry, TaxType } from '@opencollective/taxes';
 import type { FormikProps } from 'formik';
@@ -12,7 +12,6 @@ import { API_V1_CONTEXT, gql } from '../../../lib/graphql/helpers';
 import { Currency as CurrencyOptions } from '@/lib/constants/currency';
 import { VAT_OPTIONS } from '@/lib/constants/vat';
 import dayjs from '@/lib/dayjs';
-import { loadGoogleMaps } from '@/lib/google-maps';
 import type {
   Account,
   Currency,
@@ -209,7 +208,6 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
   const { showConfirmationModal } = useModal();
   const { refetchLoggedInUser } = useLoggedInUser();
   const formikRef = useRef<FormikProps<FormValuesSchema>>(null);
-  const [isLoadingGoogleMaps, setIsLoadingGoogleMaps] = useState(true);
   const { toast } = useToast();
   const { data, loading } = useQuery<InfoSettingsDashboardQuery, InfoSettingsDashboardQueryVariables>(
     infoSettingsDashboardQuery,
@@ -233,13 +231,6 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
   // Undefined while loading and when the query fails. The form is only rendered once loaded, and throws without it.
   const account = data?.account as NonNullable<InfoSettingsDashboardQuery['account']>;
   const exampleBaseUrl = account?.isPrivate ? `${process.env.WEBSITE_URL}/dashboard` : process.env.WEBSITE_URL;
-
-  // Load Google Maps for address autocomplete. Individuals use a simplified location input.
-  useEffect(() => {
-    if (account && account.type !== INDIVIDUAL) {
-      loadGoogleMaps().finally(() => setIsLoadingGoogleMaps(false));
-    }
-  }, [account]);
 
   const initialValues = useMemo(
     () =>
@@ -457,16 +448,13 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
               }
             >
               {({ field }) =>
+                // Individuals use a simplified location input, without the Google Maps address autocomplete
                 account.type !== INDIVIDUAL ? (
-                  isLoadingGoogleMaps ? (
-                    <Skeleton className="h-10 w-full" />
-                  ) : (
-                    <LocationInput
-                      className="w-full"
-                      {...field}
-                      onChange={(location: object | null) => setFieldValue(field.name, location)}
-                    />
-                  )
+                  <LocationInput
+                    className="w-full"
+                    {...field}
+                    onChange={(location: object | null) => setFieldValue(field.name, location)}
+                  />
                 ) : (
                   <UserLocationInput
                     {...field}
