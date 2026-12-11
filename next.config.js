@@ -26,6 +26,13 @@ const nextConfig = {
   useFileSystemPublicRoutes: true,
   productionBrowserSourceMaps: true,
   reactStrictMode: true,
+  // React Compiler, opt-in per component or hook with the 'use memo' directive for now.
+  // See https://github.com/opencollective/opencollective/issues/9201
+  reactCompiler: {
+    compilationMode: 'annotation',
+    // Keep the guarantees of existing useMemo/useCallback (the compiler's default, set explicitly as Next.js advises)
+    environment: { enablePreserveExistingMemoizationGuarantees: true },
+  },
   // Pages Router leaves node_modules external; sanitize-html is CJS and
   // require()s htmlparser2@12 (ESM-only), which Vercel's runtime cannot load.
   // Bundle Pages deps like the App Router, and allow webpack CJS↔ESM interop.
