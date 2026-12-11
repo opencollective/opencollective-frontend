@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { gql, useMutation } from '@apollo/client';
 import type { FormikProps } from 'formik';
 import { Form } from 'formik';
@@ -8,7 +8,6 @@ import { z } from 'zod';
 
 import { stripPlatformUrlFromSlug, suggestSlug } from '@/lib/collective';
 import { formatErrorMessage, getErrorFromGraphqlException } from '@/lib/errors';
-import { loadGoogleMaps } from '@/lib/google-maps';
 import type { CollectiveSignupMutation } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 
@@ -68,7 +67,6 @@ export function CollectiveForm({ nextStep, setCreatedAccount }: SignupStepProps)
   const formikRef = useRef<FormikProps<CreateCollectiveValuesSchema> | null>(null);
   const { refetchLoggedInUser } = useLoggedInUser();
   const [createCollective] = useMutation<CollectiveSignupMutation>(collectiveSignupMutation);
-  const [isLoadingGoogleMaps, setIsLoadingGoogleMaps] = useState(true);
   const [loading, setLoading] = useState(false);
   const suggestedTags = useMemo(
     () => shuffle(['open source', 'association', 'climate', 'mutual aid', 'art', 'meetup', 'community', 'design']),
@@ -119,10 +117,6 @@ export function CollectiveForm({ nextStep, setCreatedAccount }: SignupStepProps)
     },
     [formikRef],
   );
-
-  useEffect(() => {
-    loadGoogleMaps().finally(() => setIsLoadingGoogleMaps(false));
-  }, []);
 
   return (
     <FormikZod<CreateCollectiveValuesSchema>
@@ -185,15 +179,13 @@ export function CollectiveForm({ nextStep, setCreatedAccount }: SignupStepProps)
                 name="collective.location"
                 label={<FormattedMessage defaultMessage="Location" id="SectionLocation.Title" />}
               >
-                {({ field }) =>
-                  !isLoadingGoogleMaps && (
-                    <LocationInput
-                      className="w-full"
-                      {...field}
-                      onChange={location => setFieldValue(field.name, location)}
-                    />
-                  )
-                }
+                {({ field }) => (
+                  <LocationInput
+                    className="w-full"
+                    {...field}
+                    onChange={location => setFieldValue(field.name, location)}
+                  />
+                )}
               </FormField>
               <FormField name="collective.tags" label={<FormattedMessage defaultMessage="Tags" id="Tags" />}>
                 {({ field }) => (

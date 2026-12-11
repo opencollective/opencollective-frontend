@@ -9,6 +9,7 @@ import type { Request } from 'express';
 import { pick } from 'lodash-es';
 import type { DocumentContext, DocumentProps } from 'next/document';
 import Document, { Head, Html, Main, NextScript } from 'next/document';
+import Script from 'next/script';
 import { createIntl, createIntlCache } from 'react-intl';
 import { ServerStyleSheet } from 'styled-components';
 import { v4 as uuid } from 'uuid';
@@ -202,7 +203,14 @@ export default class IntlDocument extends Document<IntlDocumentProps> {
               <link rel="dns-prefetch" href={origin} />
             </React.Fragment>
           ))}
-          <script nonce={this.props.cspNonce} defer src={languageManifest[this.props.locale]} />
+          {languageManifest[this.props.locale] && (
+            // Rendered with `defer` before the Next.js scripts, so the messages are available before hydration
+            <Script
+              strategy="beforeInteractive"
+              nonce={this.props.cspNonce}
+              src={languageManifest[this.props.locale]}
+            />
+          )}
           <link rel="icon" href="/static/images/favicon.ico.png" />
           <script nonce={this.props.cspNonce} dangerouslySetInnerHTML={{ __html: DASHBOARD_THEME_INIT_SCRIPT }} />
         </Head>
@@ -210,13 +218,15 @@ export default class IntlDocument extends Document<IntlDocumentProps> {
           <Main {...({ nonce: this.props.cspNonce } as Record<string, unknown>)} />
           <NextScript nonce={this.props.cspNonce} />
           {this.props.clientAnalytics.enabled && (
-            <script
+            // Page views are queued by `lib/analytics/plausible` until the script loads. No `id`: an element with
+            // `id="plausible"` would be exposed as `window.plausible`, which the analytics stub would mistake for the tracker.
+            <Script
+              strategy="afterInteractive"
               nonce={this.props.cspNonce}
-              defer
               data-domain={this.props.clientAnalytics.domain}
               data-exclude={this.props.clientAnalytics.exclusions}
               src={this.props.clientAnalytics.scriptSrc}
-            ></script>
+            />
           )}
         </body>
       </Html>
