@@ -409,8 +409,13 @@ describe('EditCustomBankPaymentMethodDialog', () => {
         ),
       );
 
-      // Check that all variables are mentioned in the help section
-      // Using getAllByText since variables appear in multiple places (help text, editor content, etc.)
+      // The variables list is expanded by default
+      expect(screen.getByRole('button', { name: /Available template variables/i })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+
+      // Check that all variables are mentioned in the collapsible help section
       expect(screen.getAllByText(/{account}/).length).toBeGreaterThan(0);
       expect(screen.getAllByText(/{amount}/).length).toBeGreaterThan(0);
       expect(screen.getAllByText(/{collective}/).length).toBeGreaterThan(0);
@@ -490,6 +495,7 @@ describe('EditCustomBankPaymentMethodDialog', () => {
                 instructions: expect.any(String),
                 icon: 'Landmark',
                 accountDetails: {},
+                referenceTemplate: '{contributionId}',
               }),
             ]}
             addTypename={false}
@@ -527,6 +533,7 @@ describe('EditCustomBankPaymentMethodDialog', () => {
                 instructions: expect.any(String),
                 icon: 'Landmark',
                 accountDetails: {},
+                referenceTemplate: '{contributionId}',
               }),
             ]}
             addTypename={false}

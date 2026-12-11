@@ -72,6 +72,7 @@ const CustomPaymentMethods = ({ account, manualPaymentProviders, canEdit, onRefe
         name: string;
         instructions: string;
         icon?: string;
+        referenceTemplate: string;
         balanceAccountingCategory?: { value: string; label: string } | null;
       },
       editingProvider?: ManualPaymentProviderFieldsFragment,
@@ -86,6 +87,7 @@ const CustomPaymentMethods = ({ account, manualPaymentProviders, canEdit, onRefe
                 name: values.name,
                 instructions: values.instructions,
                 icon: values.icon,
+                referenceTemplate: values.referenceTemplate,
                 balanceAccountingCategory: values.balanceAccountingCategory
                   ? { id: values.balanceAccountingCategory.value }
                   : null,
@@ -102,6 +104,7 @@ const CustomPaymentMethods = ({ account, manualPaymentProviders, canEdit, onRefe
                 name: values.name,
                 instructions: values.instructions,
                 icon: values.icon,
+                referenceTemplate: values.referenceTemplate,
                 balanceAccountingCategory: values.balanceAccountingCategory
                   ? { id: values.balanceAccountingCategory.value }
                   : null,

@@ -57,12 +57,29 @@ export type TEMPLATE_VARIABLES =
   | 'collective'
   | 'reference'
   | 'account'
+  | 'contributionId'
   // @deprecated
   | 'OrderId';
 
+/** Default payment reference template when none is configured. */
+export const DEFAULT_REFERENCE_TEMPLATE = '{contributionId}';
+
+/** Must match the API limit (EPC QR code remittance field) */
+export const REFERENCE_TEMPLATE_MAX_LENGTH = 140;
+
 type TemplateVariableInfo = { variable: TEMPLATE_VARIABLES; description: React.ReactNode };
 
-export const COMMON_TEMPLATE_VARIABLES: TemplateVariableInfo[] = [
+/** Variables usable in both the payment reference template and the instructions */
+const REFERENCE_TEMPLATE_VARIABLES: TemplateVariableInfo[] = [
+  {
+    variable: 'contributionId',
+    description: (
+      <FormattedMessage
+        id="CustomPaymentMethod.referenceTemplate.contributionId"
+        defaultMessage="Unique numeric ID of the contribution."
+      />
+    ),
+  },
   {
     variable: 'amount',
     description: (
@@ -73,25 +90,37 @@ export const COMMON_TEMPLATE_VARIABLES: TemplateVariableInfo[] = [
     variable: 'collective',
     description: (
       <FormattedMessage
-        id="bankaccount.instructions.collective"
-        defaultMessage="Collective to receive the funds. If you only have one Collective, you might not need to include this."
+        id="CustomPaymentMethod.Variables.collective"
+        defaultMessage="Collective receiving the funds: its name in the instructions, its slug in the payment reference. If you only have one Collective, you might not need to include this."
       />
     ),
   },
+];
+
+/** Variables for the edit dialogs of non-bank-transfer methods (payment reference template and instructions) */
+export const EDIT_DIALOG_UNIFIED_VARIABLES_OTHER: TemplateVariableInfo[] = [
   {
     variable: 'reference',
     description: (
       <FormattedMessage
-        id="bankaccount.instructions.reference"
-        defaultMessage="Unique ID code, to confirm receipt of funds."
+        id="CustomPaymentMethod.Variables.referenceUnified"
+        defaultMessage="For instructions only: the resolved payment reference (from your payment reference template below). Do not use in the payment reference field."
       />
     ),
   },
-] as const;
+  ...REFERENCE_TEMPLATE_VARIABLES,
+];
 
-export const BANK_ACCOUNT_TEMPLATE_VARIABLE: TemplateVariableInfo = {
-  variable: 'account',
-  description: (
-    <FormattedMessage defaultMessage="Formatted bank account details based on the above account." id="AbOvK4" />
-  ),
-};
+/** Same as above, including {account} for bank transfer dialogs. */
+export const EDIT_DIALOG_UNIFIED_VARIABLES_BANK: TemplateVariableInfo[] = [
+  ...EDIT_DIALOG_UNIFIED_VARIABLES_OTHER,
+  {
+    variable: 'account',
+    description: (
+      <FormattedMessage
+        defaultMessage="For instructions only: formatted bank account details based on the above account."
+        id="CustomPaymentMethod.Variables.accountInstructionsOnly"
+      />
+    ),
+  },
+];

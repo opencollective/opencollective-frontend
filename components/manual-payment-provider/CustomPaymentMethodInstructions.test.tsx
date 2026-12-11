@@ -7,11 +7,15 @@ import '@testing-library/jest-dom';
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import jsQR from 'jsqr';
+import { createIntl, createIntlCache } from 'react-intl';
 
 import { Currency } from '@/lib/graphql/types/v2/graphql';
 import { withRequiredProviders } from '../../test/providers';
 
-import { CustomPaymentMethodInstructions } from './CustomPaymentMethodInstructions';
+import {
+  CustomPaymentMethodInstructions,
+  resolvePaymentReferenceFromTemplate,
+} from './CustomPaymentMethodInstructions';
 
 /** Rasterizes the rendered QR SVG and decodes its payload with jsQR (validates pixels match the encoded string). */
 async function decodeQrPayloadFromSvg(svg: SVGSVGElement): Promise<string> {
@@ -189,6 +193,75 @@ describe('CustomPaymentMethodInstructions', () => {
       expect(screen.getByText(/Reference: 789/)).toBeInTheDocument();
     });
 
+    it('resolves {reference} from referenceTemplate', () => {
+      const instructions = 'Reference: {reference}';
+      render(
+        withRequiredProviders(
+          <CustomPaymentMethodInstructions
+            instructions={instructions}
+            referenceTemplate="OC-{contributionId}"
+            values={defaultValues}
+          />,
+        ),
+      );
+      expect(screen.getByText(/Reference: OC-789/)).toBeInTheDocument();
+    });
+
+    it('uses the payment reference stored on the contribution over the template', () => {
+      render(
+        withRequiredProviders(
+          <CustomPaymentMethodInstructions
+            instructions="Reference: {reference}"
+            referenceTemplate="OC-{contributionId}"
+            paymentReference="STORED-REF"
+            values={defaultValues}
+          />,
+        ),
+      );
+      expect(screen.getByText(/Reference: STORED-REF/)).toBeInTheDocument();
+    });
+
+    it('escapes the resolved reference in the instructions HTML', () => {
+      const { container } = render(
+        withRequiredProviders(
+          <CustomPaymentMethodInstructions
+            instructions="<p>Reference: {reference}</p>"
+            referenceTemplate="<b>A&B</b> {contributionId}"
+            values={defaultValues}
+          />,
+        ),
+      );
+      expect(container.querySelector('b')).toBeNull();
+      expect(screen.getByText('Reference: <b>A&B</b> 789')).toBeInTheDocument();
+    });
+
+    it('uses the collective name in the instructions and its slug in the payment reference', () => {
+      render(
+        withRequiredProviders(
+          <CustomPaymentMethodInstructions
+            instructions="<p>Pay {collective}</p><p>Reference: {reference}</p>"
+            referenceTemplate="{collective}-{contributionId}"
+            values={{ ...defaultValues, collectiveName: 'Test Collective' }}
+          />,
+        ),
+      );
+      expect(screen.getByText('Pay Test Collective')).toBeInTheDocument();
+      expect(screen.getByText('Reference: test-collective-789')).toBeInTheDocument();
+    });
+
+    it('escapes the collective name in the instructions HTML', () => {
+      const { container } = render(
+        withRequiredProviders(
+          <CustomPaymentMethodInstructions
+            instructions="<p>Pay {collective}</p>"
+            values={{ ...defaultValues, collectiveName: '<i>Bits & Bytes</i>' }}
+          />,
+        ),
+      );
+      expect(container.querySelector('i')).toBeNull();
+      expect(screen.getByText('Pay <i>Bits & Bytes</i>')).toBeInTheDocument();
+    });
+
     it('handles list formatting with variables', () => {
       const instructions = '<ul><li>Send {amount}</li><li>For {collective}</li></ul>';
       render(
@@ -271,5 +344,71 @@ describe('CustomPaymentMethodInstructions', () => {
       ].join('\n');
       expect(decoded).toBe(expectedEpcQrPayload);
     });
+
+    it('uses resolved reference from referenceTemplate in EPC QR payload', async () => {
+      const eurValues = {
+        amount: { valueInCents: 2420, currency: Currency.EUR },
+        collectiveSlug: 'test-collective',
+        OrderId: 51431,
+        accountDetails: {
+          accountHolderName: 'A Valid Collective',
+          details: {
+            IBAN: 'BE69967102423878',
+            BIC: 'TRWIBEB1XXX',
+          },
+        },
+      };
+      const { container } = render(
+        withRequiredProviders(
+          <CustomPaymentMethodInstructions
+            instructions="Please pay {amount}."
+            referenceTemplate="REF-{contributionId}"
+            values={eurValues}
+          />,
+        ),
+      );
+      const qrSvg = container.querySelector('[data-cy="qr-code"]');
+      expect(qrSvg).toBeInTheDocument();
+      const decoded = await decodeQrPayloadFromSvg(qrSvg as SVGSVGElement);
+      const lines = decoded.split('\n');
+      // Remittance field is the 11th line (index 10) in the EPC payload.
+      expect(lines[10]).toBe('REF-51431');
+    });
+  });
+});
+
+describe('resolvePaymentReferenceFromTemplate', () => {
+  const intl = createIntl({ locale: 'en', messages: {} }, createIntlCache());
+  const values = {
+    amount: { valueInCents: 10000, currency: Currency.USD },
+    collectiveSlug: 'slug',
+    OrderId: 42,
+  };
+
+  it('defaults to {contributionId}', () => {
+    expect(resolvePaymentReferenceFromTemplate(undefined, values, intl)).toBe('42');
+  });
+
+  it('leaves unknown placeholders in place', () => {
+    expect(resolvePaymentReferenceFromTemplate('{unknown}', values, intl)).toBe('{unknown}');
+  });
+
+  it('does not resolve {account} or {reference} in the reference', () => {
+    const withAccount = { ...values, accountDetails: { accountHolderName: 'Holder', details: { IBAN: 'BE69' } } };
+    expect(resolvePaymentReferenceFromTemplate('{reference} {account} {contributionId}', withAccount, intl)).toBe(
+      '{reference} {account} 42',
+    );
+  });
+
+  it('resolves {collective} and {OrderId}', () => {
+    expect(resolvePaymentReferenceFromTemplate('{collective} donation {OrderId}', values, intl)).toBe(
+      'slug donation 42',
+    );
+  });
+
+  it('uses the collective slug, not its name', () => {
+    expect(
+      resolvePaymentReferenceFromTemplate('{collective}', { ...values, collectiveName: 'My Collective' }, intl),
+    ).toBe('slug');
   });
 });

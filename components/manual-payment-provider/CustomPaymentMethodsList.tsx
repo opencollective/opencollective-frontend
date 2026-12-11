@@ -15,7 +15,7 @@ import { CustomPaymentMethodInstructions } from './CustomPaymentMethodInstructio
 import { getManualPaymentProviderIconComponent } from './ManualPaymentProviderIcon';
 
 type CustomPaymentMethodsListProps = {
-  account: Pick<Account, 'slug' | 'currency'>;
+  account: Pick<Account, 'slug' | 'currency'> & { name?: string };
   customPaymentProviders: ManualPaymentProviderFieldsFragment[];
   onClickEdit: (providerId: string) => void;
   onClickRemove: (providerId: string) => void;
@@ -141,9 +141,11 @@ export const CustomPaymentMethodsList = ({
                         <div className="mt-3 mb-2 rounded border bg-gray-50 p-4 text-sm sm:p-5">
                           <CustomPaymentMethodInstructions
                             instructions={provider.instructions}
+                            referenceTemplate={provider.referenceTemplate ?? undefined}
                             values={{
                               amount: { valueInCents: 3000, currency: account.currency },
                               collectiveSlug: account.slug,
+                              collectiveName: account.name,
                               OrderId: 1234,
                               accountDetails: provider.accountDetails,
                             }}
