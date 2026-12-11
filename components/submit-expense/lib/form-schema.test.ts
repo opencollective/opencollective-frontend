@@ -118,6 +118,36 @@ describe('buildFormSchema', () => {
     expect(errorsFor(options(), validInvoice({ invoiceFile: null, hasInvoiceOption: YesNoOption.NO }))).toEqual({});
   });
 
+  describe('item dates', () => {
+    const withoutDate = () =>
+      validInvoice({
+        expenseItems: [{ ...validInvoice().expenseItems[0], incurredAt: null }],
+      });
+    const notPayeeAdmin = {
+      isAdminOfPayee: false,
+      payee: { slug: 'bob', type: CollectiveType.USER, payoutMethods: [{ id: 'pm-1' }] },
+    } as any;
+
+    it('requires a date', () => {
+      expect(errorsFor(options(), withoutDate())).toEqual({ expenseItems: [{ incurredAt: 'Required' }] });
+    });
+
+    it('does not require a date when inviting a payee', () => {
+      expect(errorsFor(options({ ...notPayeeAdmin, allowInvite: true }), withoutDate())).toEqual({});
+    });
+
+    it('requires a date when editing an expense of another payee', () => {
+      const editOptions = options({ ...notPayeeAdmin, allowInvite: false, expense: { status: 'PENDING' } as any });
+      expect(errorsFor(editOptions, withoutDate())).toEqual({ expenseItems: [{ incurredAt: 'Required' }] });
+    });
+
+    it('does not require a date for Grants', () => {
+      const grantOptions = options({ supportedExpenseTypes: [ExpenseType.GRANT, ExpenseType.INVOICE] });
+      const values = { ...withoutDate(), expenseTypeOption: ExpenseType.GRANT };
+      expect(errorsFor(grantOptions, values)).not.toHaveProperty('expenseItems');
+    });
+  });
+
   it('requires receipts on reimbursement items', () => {
     const values = validInvoice({ expenseTypeOption: ExpenseType.RECEIPT });
     expect(errorsFor(options(), values)).toEqual({ expenseItems: [{ attachment: 'Required' }] });
