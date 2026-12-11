@@ -4,9 +4,8 @@ import {
   addPayoutMethod,
   chooseExpenseType,
   continueInvitation,
-  openInvitation,
   sendExpense,
-  signInFromInvitation,
+  signInFromInvitationBanner,
   submitExpense,
 } from '../../helpers/expense-form';
 import { emailedSignInLink, expenseInvitationLink } from '../../helpers/mail';
@@ -32,13 +31,18 @@ for (const kind of ['invoice', 'reimbursement'] as const) {
     });
 
     const invitation = await expenseInvitationLink(mail, { to: inviteeAdmin.email, account: collective });
-    // The invitation is readable without a session; completing it for an Organization requires one.
+    // The invitation is readable without a session; completing it for an Organization requires one, so the
+    // page asks to sign in as one of its admins instead of opening a form that could not be submitted.
     const visitor = await openBrowserAs(null);
-    await openInvitation(visitor, invitation);
+    await visitor.goto(invitation);
+    await expect(visitor.getByText('You have been invited to submit an expense')).toBeVisible();
+    await expect(visitor.getByTestId('expense-invite-welcome').getByRole('alert')).toContainText(
+      `Please sign in as an admin of ${inviteeOrganization.name} to continue.`,
+    );
+    await expect(visitor.getByRole('button', { name: 'Continue submission' })).toHaveCount(0);
     const signIn = `/signin?next=${encodeURIComponent(invitation)}`;
-    // The link only learns where to come back to once the form has settled.
-    await expect(signInFromInvitation(visitor)).toHaveAttribute('href', signIn);
-    await signInFromInvitation(visitor).click();
+    await expect(signInFromInvitationBanner(visitor)).toHaveAttribute('href', signIn);
+    await signInFromInvitationBanner(visitor).click();
     await expect(visitor).toHaveURL(signIn);
 
     // The admin asks to sign in with their address. The product emails them a link back to the invitation;
