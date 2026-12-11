@@ -4,10 +4,10 @@
 import { unstable_doesMiddlewareMatch as doesMiddlewareMatch } from 'next/experimental/testing/server';
 import { NextRequest } from 'next/server';
 
-import type * as ProxyModuleExports from '../proxy';
+import type * as ProxyModuleExports from '../../proxy';
 
 // `test/setup.ts` already loaded the environment
-jest.mock('../env', () => ({}));
+jest.mock('../../env', () => ({}));
 
 type ProxyModule = typeof ProxyModuleExports;
 
@@ -20,7 +20,7 @@ const loadProxy = (ocEnv: string): ProxyModule => {
   try {
     let proxyModule: ProxyModule;
     jest.isolateModules(() => {
-      proxyModule = jest.requireActual('../proxy');
+      proxyModule = jest.requireActual('../../proxy');
     });
     return proxyModule;
   } finally {
