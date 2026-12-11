@@ -66,7 +66,7 @@ const start = (id: number) =>
 
     app.use(
       helmet({
-        // Content security policy is generated from `_document` for compatibility with Vercel
+        // Content security policy is generated from `proxy.ts`, which also runs on Vercel
         contentSecurityPolicy: false,
         crossOriginEmbedderPolicy: false, // This one turned off for loading Stripe js (at least)
         crossOriginOpenerPolicy: false,

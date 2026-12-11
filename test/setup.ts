@@ -77,7 +77,7 @@ global.ResizeObserver = jest.fn().mockImplementation(() => ({
 global.TextDecoder = TextDecoder;
 global.TextEncoder = TextEncoder;
 
-// JSDOM doesn't implement scrollIntoView
-if (!HTMLElement.prototype.scrollIntoView) {
+// JSDOM doesn't implement scrollIntoView (`HTMLElement` is missing in tests that use the node environment)
+if (typeof HTMLElement !== 'undefined' && !HTMLElement.prototype.scrollIntoView) {
   HTMLElement.prototype.scrollIntoView = jest.fn();
 }
