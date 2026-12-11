@@ -118,6 +118,7 @@ export const orderSuccessFragment = gql`
     frequency
     data
     platformTipEligible
+    paymentReference
     manualPaymentProvider {
       id
       type

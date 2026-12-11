@@ -1327,6 +1327,7 @@
   "CustomPaymentMethod.Name": "Nome do processador de pagamento",
   "CustomPaymentMethod.Name.Required": "O nome é obrigatório",
   "CustomPaymentMethod.QRCodeDescription": "Este código QR contém os dados de uma transferência de crédito SEPA. Muitos aplicativos bancários na Europa permitem escaneá-lo para preencher o beneficiário, valor e referência.",
+  "CustomPaymentMethod.ReferenceTemplate.CharsetWarning": "Some banks may reject or change these characters in a SEPA transfer reference: {characters}. Prefer letters, digits, spaces and {allowed}",
   "CustomPaymentMethod.referenceTemplate.contributionId": "Unique numeric ID of the contribution.",
   "CustomPaymentMethod.ReferenceTemplate.Description": "What payers enter as the transfer reference. Shown as {reference} in instructions - use characters their bank or payment app supports.",
   "CustomPaymentMethod.ReferenceTemplate.Required": "Payment reference template is required",

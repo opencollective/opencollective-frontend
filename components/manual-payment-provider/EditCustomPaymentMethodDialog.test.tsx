@@ -473,6 +473,29 @@ describe('EditCustomPaymentMethodDialog', () => {
       expect(getReferencePreview()).toHaveTextContent('OC-76400');
     });
 
+    it('warns about characters outside the SEPA character set without blocking save', async () => {
+      const user = userEvent.setup();
+      const getWarning = () => document.querySelector('[data-cy="payment-reference-template-charset-warning"]');
+      render(
+        withRequiredProviders(
+          <EditCustomPaymentMethodDialog
+            provider={mockProvider}
+            onSave={jest.fn()}
+            onClose={jest.fn()}
+            defaultCurrency="USD"
+          />,
+        ),
+      );
+
+      expect(getWarning()).toBeNull();
+      const referenceInput = screen.getByLabelText(/^Payment reference$/i);
+      await user.clear(referenceInput);
+      await user.type(referenceInput, 'Don #{{contributionId} & co');
+
+      expect(getWarning()).toHaveTextContent('# &');
+      expect(screen.getByRole('button', { name: /save/i })).toBeEnabled();
+    });
+
     it('requires a template', async () => {
       const user = userEvent.setup();
       render(

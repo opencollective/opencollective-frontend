@@ -207,6 +207,20 @@ describe('CustomPaymentMethodInstructions', () => {
       expect(screen.getByText(/Reference: OC-789/)).toBeInTheDocument();
     });
 
+    it('uses the payment reference stored on the contribution over the template', () => {
+      render(
+        withRequiredProviders(
+          <CustomPaymentMethodInstructions
+            instructions="Reference: {reference}"
+            referenceTemplate="OC-{contributionId}"
+            paymentReference="STORED-REF"
+            values={defaultValues}
+          />,
+        ),
+      );
+      expect(screen.getByText(/Reference: STORED-REF/)).toBeInTheDocument();
+    });
+
     it('escapes the resolved reference in the instructions HTML', () => {
       const { container } = render(
         withRequiredProviders(

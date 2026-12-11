@@ -34,6 +34,11 @@ type CustomPaymentMethodInstructionsProps = {
    * Defaults to `{contributionId}`. Do not use `{reference}` inside this template.
    */
   referenceTemplate?: string;
+  /**
+   * The payment reference stored on the contribution by the API when it was created. Takes precedence over
+   * `referenceTemplate`, so that the reference matches the one sent by email and shown to the host.
+   */
+  paymentReference?: string | null;
   /** Additional className for styling */
   className?: string;
 };
@@ -161,11 +166,12 @@ export const CustomPaymentMethodInstructions = ({
   className,
   values,
   referenceTemplate,
+  paymentReference,
 }: CustomPaymentMethodInstructionsProps) => {
   const intl = useIntl();
   const resolvedReference = React.useMemo(
-    () => resolvePaymentReferenceFromTemplate(referenceTemplate, values, intl),
-    [referenceTemplate, values, intl],
+    () => paymentReference || resolvePaymentReferenceFromTemplate(referenceTemplate, values, intl),
+    [paymentReference, referenceTemplate, values, intl],
   );
 
   const rendered = React.useMemo(

@@ -2329,6 +2329,11 @@ type Order {
   totalContributed: Amount!
   paymentMethod: PaymentMethod
   manualPaymentProvider: ManualPaymentProvider
+
+  """
+  The payment reference the contributor was asked to use for a manual payment (e.g. in the bank transfer communication). Only visible to the host admins and accountants, and to the contributor.
+  """
+  paymentReference: String
   paymentProcessorUrl: String
 
   """

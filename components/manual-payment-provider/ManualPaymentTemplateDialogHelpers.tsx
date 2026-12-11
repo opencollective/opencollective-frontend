@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronDown, CircleHelp } from 'lucide-react';
+import { ChevronDown, CircleHelp, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -75,7 +75,16 @@ type PaymentReferenceTemplatePreviewHintProps = {
 };
 
 /**
- * Example resolved text for the payment reference template (same sample values as the instructions preview).
+ * Characters allowed in SEPA credit transfers (EPC basic Latin character set). Some banks reject or replace others.
+ */
+const EPC_ALLOWED_CHARACTER = /[A-Za-z0-9/\-?:().,'+ ]/;
+
+const getCharactersOutsideEpcSet = (value: string): string[] =>
+  Array.from(new Set(Array.from(value).filter(char => !EPC_ALLOWED_CHARACTER.test(char))));
+
+/**
+ * Example resolved text for the payment reference template (same sample values as the instructions preview),
+ * with a soft warning when it contains characters that SEPA transfers may not support.
  */
 export function PaymentReferenceTemplatePreviewHint({
   referenceTemplate,
@@ -83,14 +92,35 @@ export function PaymentReferenceTemplatePreviewHint({
 }: PaymentReferenceTemplatePreviewHintProps) {
   const intl = useIntl();
   const preview = resolvePaymentReferenceFromTemplate(referenceTemplate, previewValues, intl);
+  const unsupportedCharacters = getCharactersOutsideEpcSet(preview);
 
   return (
-    <div className="mt-2 text-xs text-gray-700" data-cy="payment-reference-template-preview">
-      <span className="font-medium text-gray-600">
-        <FormattedMessage defaultMessage="Preview" id="TJo5E6" />
-        {': '}
-      </span>
-      <span className="font-mono break-all text-gray-900 italic">{preview}</span>
-    </div>
+    <React.Fragment>
+      <div className="mt-2 text-xs text-gray-700" data-cy="payment-reference-template-preview">
+        <span className="font-medium text-gray-600">
+          <FormattedMessage defaultMessage="Preview" id="TJo5E6" />
+          {': '}
+        </span>
+        <span className="font-mono break-all text-gray-900 italic">{preview}</span>
+      </div>
+      {unsupportedCharacters.length > 0 && (
+        <div
+          className="mt-2 flex items-start gap-1.5 text-xs text-amber-700"
+          data-cy="payment-reference-template-charset-warning"
+        >
+          <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
+          <span>
+            <FormattedMessage
+              id="CustomPaymentMethod.ReferenceTemplate.CharsetWarning"
+              defaultMessage="Some banks may reject or change these characters in a SEPA transfer reference: {characters}. Prefer letters, digits, spaces and {allowed}"
+              values={{
+                characters: <span className="font-mono">{unsupportedCharacters.join(' ')}</span>,
+                allowed: <span className="font-mono">{"/ - ? : ( ) . , ' +"}</span>,
+              }}
+            />
+          </span>
+        </div>
+      )}
+    </React.Fragment>
   );
 }

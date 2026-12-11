@@ -424,6 +424,7 @@ class ContributionFlowSuccess extends React.Component<
                   <CustomPaymentMethodInstructions
                     instructions={manualPaymentProvider.instructions!}
                     referenceTemplate={manualPaymentProvider.referenceTemplate ?? undefined}
+                    paymentReference={order.paymentReference}
                     values={{
                       amount: { valueInCents: totalAmount, currency },
                       collectiveSlug: get(data, 'order.toAccount.slug', ''),
