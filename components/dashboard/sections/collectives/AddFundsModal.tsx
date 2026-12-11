@@ -729,7 +729,19 @@ const AddFundsModalContentWithCollective = ({
           {
             key: 'hostFee',
             amount: canAddHostFee ? hostFee : 0,
-            label: `${intl.formatMessage({ id: 'HostFee', defaultMessage: 'Host fee' })} (${hostFeePercent || 0}%)`,
+            // With a tax, the percentage applies to the amount without it
+            label: taxAmount ? (
+              <FormattedMessage
+                id="AddFundsModal.hostFeeOfAmount"
+                defaultMessage="Host fee ({percent}% of {amount})"
+                values={{
+                  percent: hostFeePercent || 0,
+                  amount: <FormattedMoneyAmount amount={(values.amount || 0) - taxAmount} currency={currency} />,
+                }}
+              />
+            ) : (
+              `${intl.formatMessage({ id: 'HostFee', defaultMessage: 'Host fee' })} (${hostFeePercent || 0}%)`
+            ),
           },
           {
             key: 'paymentProcessorFee',
@@ -1061,8 +1073,9 @@ const AddFundsModalContentWithCollective = ({
                         </div>
                         <div className="text-sm text-muted-foreground">
                           <FormattedMessage
-                            defaultMessage="Charged to the account"
-                            id="AddFundsModal.hostFee.description"
+                            defaultMessage="Kept by {hostName}"
+                            id="AddFundsModal.hostFee.keptBy"
+                            values={{ hostName: host?.name }}
                           />
                         </div>
                       </label>
@@ -1115,8 +1128,8 @@ const AddFundsModalContentWithCollective = ({
                       </div>
                       <div className="text-sm text-muted-foreground">
                         <FormattedMessage
-                          defaultMessage="Deduct a fee the processor already took"
-                          id="AddFundsModal.paymentProcessorFee.description"
+                          defaultMessage="Already kept by the processor"
+                          id="AddFundsModal.paymentProcessorFee.keptBy"
                         />
                       </div>
                     </label>
