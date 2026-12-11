@@ -2476,6 +2476,7 @@
   "HostBlock.Blocked": "Account blocked",
   "HostBlock.BlockedBy": "Blocked by {name}",
   "HostBlock.BlockTitle": "Block {account}",
+  "HostBlock.IncognitoPerson": "{name} (@{slug}), the person behind this incognito profile, will be blocked.",
   "HostBlock.NotificationHint": "The email says that your fiscal host blocked them and what that means. The reason above is not shared. They will be emailed again if you unblock them.",
   "HostBlock.NotificationMessage": "Message to include in the email",
   "HostBlock.Notify": "Notify {account} by email",

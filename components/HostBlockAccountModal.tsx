@@ -60,7 +60,7 @@ export const previewHostBlockQuery = gql`
 
 type HostBlockAccountModalProps = BaseModalProps & {
   host: AccountReferenceInput;
-  account: { id: string; name?: string | null; type: AccountType | `${AccountType}` };
+  account: { id: string; name?: string | null; type: AccountType | `${AccountType}`; isIncognito?: boolean | null };
   isBlocked: boolean;
   refetchQueries?: string[];
 };
@@ -96,8 +96,12 @@ export function HostBlockAccountModal({
   const affected: { id: string; name?: string; slug: string; activePaypalSubscriptionsCount?: number | null }[] =
     previewData?.blockAccountForHost ?? [];
 
+  // For an incognito profile, the API blocks the person behind it and returns them first
+  const person = account.isIncognito ? affected[0] : undefined;
+  const accountName = person?.name ?? account.name;
+
   // The picked account is always blocked: only the related ones are listed
-  const related = affected.filter(a => a.id !== account.id);
+  const related = affected.filter(a => a.id !== (person?.id ?? account.id));
   const hasPaypalSubscriptions = affected.some(
     a => !uncheckedIds.includes(a.id) && a.activePaypalSubscriptionsCount! > 0,
   );
@@ -144,13 +148,13 @@ export function HostBlockAccountModal({
               <FormattedMessage
                 defaultMessage="Unblock {account}"
                 id="HostBlock.UnblockTitle"
-                values={{ account: account.name }}
+                values={{ account: accountName }}
               />
             ) : (
               <FormattedMessage
                 defaultMessage="Block {account}"
                 id="HostBlock.BlockTitle"
-                values={{ account: account.name }}
+                values={{ account: accountName }}
               />
             )}
           </DialogTitle>
@@ -168,6 +172,15 @@ export function HostBlockAccountModal({
 
         {!isBlocked && (
           <div className="flex flex-col gap-4 text-sm">
+            {person && (
+              <p>
+                <FormattedMessage
+                  defaultMessage="{name} (@{slug}), the person behind this incognito profile, will be blocked."
+                  id="HostBlock.IncognitoPerson"
+                  values={{ name: person.name, slug: person.slug }}
+                />
+              </p>
+            )}
             {related.length > 0 && (
               <div data-cy="host-block-related">
                 <p className="font-medium">
@@ -191,13 +204,13 @@ export function HostBlockAccountModal({
                               <FormattedMessage
                                 defaultMessage="Admin of {account}"
                                 id="HostBlock.RelatedAdmin"
-                                values={{ account: account.name }}
+                                values={{ account: accountName }}
                               />
                             ) : (
                               <FormattedMessage
                                 defaultMessage="Organization administered by {account}"
                                 id="HostBlock.RelatedOrganization"
-                                values={{ account: account.name }}
+                                values={{ account: accountName }}
                               />
                             )}
                           </span>
@@ -253,13 +266,13 @@ export function HostBlockAccountModal({
                   <FormattedMessage
                     defaultMessage="Notify the admins of {account} by email"
                     id="HostBlock.NotifyAdmins"
-                    values={{ account: account.name }}
+                    values={{ account: accountName }}
                   />
                 ) : (
                   <FormattedMessage
                     defaultMessage="Notify {account} by email"
                     id="HostBlock.Notify"
-                    values={{ account: account.name }}
+                    values={{ account: accountName }}
                   />
                 )}
               </label>

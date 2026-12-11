@@ -205,6 +205,48 @@ describe('HostBlockAccountModal', () => {
     });
   });
 
+  it('names the person who gets blocked when picking an incognito profile', async () => {
+    const incognitoVariables = { ...variables, account: { id: 'acc_incognito' } };
+    const result = jest.fn(() => ({ data: { blockAccountForHost: [affected[0]] } }));
+    render(
+      withRequiredProviders(
+        <MockedProvider
+          mocks={[
+            {
+              request: { query: previewHostBlockQuery, variables: incognitoVariables },
+              result: { data: { blockAccountForHost: affected } },
+            },
+            {
+              request: {
+                query: blockAccountForHostMutation,
+                variables: { ...incognitoVariables, reason: 'Fraud', relatedAccounts: [{ id: 'acc_2' }] },
+              },
+              result,
+            },
+          ]}
+        >
+          <HostBlockAccountModal
+            open
+            setOpen={jest.fn()}
+            host={variables.host}
+            account={{ id: 'acc_incognito', name: 'Incognito', type: 'INDIVIDUAL', isIncognito: true }}
+            isBlocked={false}
+          />
+        </MockedProvider>,
+      ),
+    );
+
+    expect(await screen.findByText(/Ana \(@ana\), the person behind this incognito profile/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Block Ana' })).toBeInTheDocument();
+    // The person is not listed as a related account of their own incognito profile
+    expect(screen.getAllByRole('checkbox', { name: /@/ })).toHaveLength(1);
+    expect(screen.getByRole('checkbox', { name: /Org X.*Organization administered by Ana/ })).toBeChecked();
+
+    await userEvent.type(getReasonBox(), 'Fraud');
+    await userEvent.click(screen.getByRole('button', { name: 'Block' }));
+    await waitFor(() => expect(result).toHaveBeenCalled());
+  });
+
   it('explains that the related accounts of an organization are its admins', async () => {
     renderModal(
       false,

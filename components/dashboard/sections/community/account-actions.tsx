@@ -69,7 +69,7 @@ export function useAccountActions({ hostSlug }: { hostSlug: string }) {
         },
       ];
 
-      if (isPersonOrOrganization && !account.isIncognito && (!isBlocked || isBlockSource)) {
+      if (isPersonOrOrganization && (!isBlocked || isBlockSource)) {
         actions.push({
           key: 'host-block',
           'data-cy': 'block-account-btn',
@@ -84,6 +84,7 @@ export function useAccountActions({ hostSlug }: { hostSlug: string }) {
                 id: account.id,
                 name: account.name,
                 type: account.type === CollectiveType.ORGANIZATION ? 'ORGANIZATION' : 'INDIVIDUAL',
+                isIncognito: account.isIncognito,
               },
               isBlocked: isBlockSource,
               refetchQueries,

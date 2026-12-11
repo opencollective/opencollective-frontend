@@ -32,10 +32,13 @@ describe('useAccountActions', () => {
     expect(getKeys({ ...individual, hostBlocks: [{ isSource: true }] })).toContain('host-block:Unblock');
   });
 
-  it('offers no block action on accounts blocked through another, incognito profiles or vendors', () => {
+  it('offers to block the person behind an incognito profile', () => {
+    expect(getKeys({ ...individual, isIncognito: true })).toContain('host-block:Block');
+  });
+
+  it('offers no block action on accounts blocked through another, or vendors', () => {
     for (const account of [
       { ...individual, hostBlocks: [{ isSource: false }] },
-      { ...individual, isIncognito: true },
       { ...individual, type: 'VENDOR' },
     ]) {
       expect(getKeys(account).join()).not.toContain('host-block');
