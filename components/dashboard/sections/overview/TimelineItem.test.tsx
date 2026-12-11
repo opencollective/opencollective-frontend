@@ -29,6 +29,7 @@ describe('TimelineItem', () => {
   it.each<[string, { reason?: string }, string]>([
     ['FISCAL_HOST_ACCOUNT_BLOCKED', { reason: 'Fraudulent invoices' }, 'blocked'],
     ['FISCAL_HOST_ACCOUNT_UNBLOCKED', {}, 'lifted a block on'],
+    ['FISCAL_HOST_BLOCKED_CONTRIBUTION_RECORDED', {}, 'recorded a contribution from the blocked account'],
   ])('renders %s', (type, data, message) => {
     const activity = {
       id: 'activity-3',

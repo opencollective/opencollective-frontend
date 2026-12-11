@@ -38,6 +38,7 @@ import CollectivePickerAsync from '../../../CollectivePickerAsync';
 import { confirmContributionFieldsFragment } from '../../../contributions/ConfirmContributionForm';
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import { Box, Flex } from '../../../Grid';
+import { HostBlockedAccountWarning } from '../../../HostBlockedAccountWarning';
 import InputAmount from '../../../InputAmount';
 import LoadingPlaceholder from '../../../LoadingPlaceholder';
 import MessageBox from '../../../MessageBox';
@@ -592,6 +593,10 @@ const CreatePendingContributionForm = ({ organization, onClose, error, edit }: C
             />
           )}
         </Field>
+        <HostBlockedAccountWarning
+          hostSlug={organization.slug}
+          accountSlug={(values.fromAccount as { slug?: string } | undefined)?.slug}
+        />
         <Field
           name="fromAccountInfo.name"
           htmlFor="CreatePendingContribution-fromAccountInfo-name"

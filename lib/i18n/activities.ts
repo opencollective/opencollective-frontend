@@ -224,6 +224,11 @@ export const ActivityTimelineMessageI18n = defineMessages<string, TimelineMessag
     defaultMessage: '<Individual></Individual> lifted a block on <FromAccount></FromAccount>',
     id: 'HostBlock.Activity.UnblockedMessage',
   },
+  FISCAL_HOST_BLOCKED_CONTRIBUTION_RECORDED: {
+    defaultMessage:
+      '<Individual></Individual> recorded a contribution from the blocked account <FromAccount></FromAccount>',
+    id: 'HostBlock.Activity.ContributionMessage',
+  },
   FISCAL_HOST_NOTE_SET: {
     defaultMessage: '<Individual></Individual> added a fiscal host note on <FromAccount></FromAccount>',
     id: 'FiscalHostNote.Activity.Message',
@@ -262,6 +267,10 @@ export const ActivityDescriptionI18n = defineMessages({
   FISCAL_HOST_ACCOUNT_UNBLOCKED: {
     defaultMessage: 'Block lifted on <FromAccount></FromAccount>',
     id: 'HostBlock.Activity.UnblockedDescription',
+  },
+  FISCAL_HOST_BLOCKED_CONTRIBUTION_RECORDED: {
+    defaultMessage: 'Contribution recorded from the blocked account <FromAccount></FromAccount>',
+    id: 'HostBlock.Activity.ContributionDescription',
   },
   FISCAL_HOST_NOTE_SET: {
     defaultMessage: 'Fiscal host note added on <FromAccount></FromAccount>',
@@ -710,6 +719,10 @@ export const ActivityTypeI18n: ActivityTranslations = defineMessages({
   FISCAL_HOST_ACCOUNT_UNBLOCKED: {
     defaultMessage: 'Account block lifted',
     id: 'HostBlock.Activity.UnblockedType',
+  },
+  FISCAL_HOST_BLOCKED_CONTRIBUTION_RECORDED: {
+    defaultMessage: 'Contribution recorded from a blocked account',
+    id: 'HostBlock.Activity.ContributionType',
   },
   FISCAL_HOST_NOTE_SET: {
     id: 'FiscalHostNote.Activity.TypeSet',
