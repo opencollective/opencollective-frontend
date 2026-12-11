@@ -138,6 +138,13 @@ describe('/api/download-file', () => {
     expect(output).toBe('png');
   });
 
+  it('only requests our own hostname, without credentials or port from the parameter', async () => {
+    mockUpstream('a,b', { 'Content-Type': 'text/csv' });
+    const url = 'https://user:pass@rest-staging.opencollective.com:8443/v2/babel/transactions.csv?limit=1#hash';
+    await call(makeReq({ url }));
+    expect(fetchMock).toHaveBeenCalledWith('https://rest-staging.opencollective.com/v2/babel/transactions.csv?limit=1');
+  });
+
   it('forwards upstream errors', async () => {
     mockUpstream('', {}, 404);
     const url = 'https://opencollective-staging.s3.us-west-1.amazonaws.com/abc/missing.pdf';

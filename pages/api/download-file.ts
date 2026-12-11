@@ -10,18 +10,31 @@ const streamPipeline = promisify(pipeline);
 // ts-unused-exports:disable-next-line
 export const config = { api: { responseLimit: false } };
 
-const isValidS3ImageUrl = (parsedURL: URL, isProd: boolean): boolean => {
-  const expectedS3Hostnames = [
-    `opencollective-${isProd ? 'production' : 'staging'}.s3-us-west-1.amazonaws.com`,
-    `opencollective-${isProd ? 'production' : 'staging'}.s3.us-west-1.amazonaws.com`,
+/**
+ * Returns our own hostname that the file URL points to, or `undefined` if the URL is not allowed:
+ * only files from the environment's S3 bucket and transactions exports from its REST API.
+ */
+const getAllowedHostname = (parsedURL: URL, isProd: boolean): string | undefined => {
+  if (parsedURL.protocol !== 'https:') {
+    return undefined;
+  }
+
+  const env = isProd ? 'production' : 'staging';
+  const s3Hostnames = [
+    `opencollective-${env}.s3-us-west-1.amazonaws.com`,
+    `opencollective-${env}.s3.us-west-1.amazonaws.com`,
   ];
+  const s3Hostname = s3Hostnames.find(hostname => hostname === parsedURL.hostname);
+  if (s3Hostname && /\/\w+/.test(parsedURL.pathname)) {
+    return s3Hostname;
+  }
 
-  return expectedS3Hostnames.includes(parsedURL.hostname) && /\/\w+/.test(parsedURL.pathname);
-};
+  const restApiHostname = `rest${isProd ? '' : '-staging'}.opencollective.com`;
+  if (parsedURL.hostname === restApiHostname && /\/v2\/[^/]+\/transactions\.csv/.test(parsedURL.pathname)) {
+    return restApiHostname;
+  }
 
-const isValidRESTApiUrl = (parsedURL: URL, isProd: boolean): boolean => {
-  const expectedRestApiHostname = `rest${isProd ? '' : '-staging'}.opencollective.com`;
-  return parsedURL.hostname === expectedRestApiHostname && /\/v2\/[^/]+\/transactions\.csv/.test(parsedURL.pathname);
+  return undefined;
 };
 
 /**
@@ -56,23 +69,23 @@ export default async function downloadFileHandler(req: NextApiRequest, res: Next
     return res.status(400).json({ error: 'Invalid url parameter' });
   }
 
-  if (
-    parsedURL.protocol !== 'https:' ||
-    !(isValidS3ImageUrl(parsedURL, isProd) || isValidRESTApiUrl(parsedURL, isProd))
-  ) {
+  const allowedHostname = getAllowedHostname(parsedURL, isProd);
+  if (!allowedHostname) {
     return res.status(400).json({
       error:
         'Only files from Open Collective S3 buckets and specific REST API are allowed - to the correct environment',
     });
   }
 
-  const response = await fetch(url);
+  // Built from our own hostname rather than the raw parameter, so the request can only go to our services
+  const fileUrl = `https://${allowedHostname}${parsedURL.pathname}${parsedURL.search}`;
+  const response = await fetch(fileUrl);
   if (!response.ok) {
     return res.status(response.status).json({ error: response.statusText });
   }
 
   const contentDisposition = response.headers.get('Content-Disposition');
-  let fileName = url.split('/').pop();
+  let fileName = fileUrl.split('/').pop();
 
   if (contentDisposition) {
     const match = contentDisposition.match(/filename="([^"]*)"/i);
