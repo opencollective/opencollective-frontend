@@ -17,6 +17,15 @@ type OperationHandler = (variables: Record<string, any>) => Record<string, any> 
 
 type RecordedOperation = { operationName: string; variables: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
+/** Throw this from an operation handler to answer with GraphQL errors, as the API does when a mutation fails */
+export class GraphQLErrorsResponse extends Error {
+  errors: { message: string; extensions?: Record<string, unknown> }[];
+  constructor(errors: { message: string; extensions?: Record<string, unknown> }[]) {
+    super(errors[0]?.message);
+    this.errors = errors;
+  }
+}
+
 /**
  * Creates an Apollo client that answers operations by name. Every operation is recorded so tests
  * can assert on the exact variables sent to mutations.
@@ -39,7 +48,14 @@ export function createMockApolloClient(handlers: Record<string, OperationHandler
             observer.next({ data });
             observer.complete();
           })
-          .catch(err => observer.error(err));
+          .catch(err => {
+            if (err instanceof GraphQLErrorsResponse) {
+              observer.next({ errors: err.errors });
+              observer.complete();
+            } else {
+              observer.error(err);
+            }
+          });
       }),
   );
 

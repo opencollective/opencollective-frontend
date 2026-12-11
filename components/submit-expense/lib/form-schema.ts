@@ -283,12 +283,10 @@ function buildFieldsSchema(values: ExpenseFormValues, options: Omit<ExpenseFormO
             .string()
             .nullish()
             .refine(incurredAt => {
-              if (
-                options.expense?.status !== ExpenseStatus.DRAFT &&
-                !options.isAdminOfPayee &&
-                options.payee?.type !== CollectiveType.VENDOR
-              ) {
-                return true; // For invites
+              // Invitees fill in the date themselves. This only applies to new invites, not to edits of
+              // an existing expense, where the API requires every item to have a date.
+              if (options.allowInvite && !options.isAdminOfPayee && options.payee?.type !== CollectiveType.VENDOR) {
+                return true;
               } else if (values.expenseTypeOption === ExpenseType.GRANT) {
                 return true;
               }

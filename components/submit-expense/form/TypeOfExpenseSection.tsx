@@ -5,7 +5,7 @@ import { pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { CollectiveType } from '../../../lib/constants/collectives';
-import { ExpenseLockableFields, ExpenseType } from '../../../lib/graphql/types/v2/graphql';
+import { ExpenseLockableFields, ExpenseStatus, ExpenseType } from '../../../lib/graphql/types/v2/graphql';
 import { attachmentDropzoneParams } from '../../expenses/lib/attachments';
 import { getPayeeChoice } from '../lib/payee-choice';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
@@ -13,6 +13,7 @@ import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import { FormField } from '@/components/FormField';
 
 import { MemoizedDropzone } from '../../Dropzone';
+import MessageBox from '../../MessageBox';
 import { Label } from '../../ui/Label';
 import { RadioGroup, RadioGroupCard } from '../../ui/RadioGroup';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/Tabs';
@@ -188,6 +189,17 @@ function InvoiceFormOptionWrapper() {
   return <InvoiceFormOption {...InvoiceFormOption.getFormProps(form)} />;
 }
 
+function isCompletingDraftWithInvoice(form: ExpenseForm): boolean {
+  const { expense, loggedInAccount } = form.options;
+  if (expense?.status !== ExpenseStatus.DRAFT || !expense.draft?.invoiceFile) {
+    return false;
+  }
+
+  // The inviter editing their own draft is not "discarding the invoice provided with the invitation"
+  const isDraftAuthor = Boolean(loggedInAccount && loggedInAccount.id === expense.createdByAccount?.id);
+  return !isDraftAuthor;
+}
+
 function getInvoiceFormProps(form: ExpenseForm) {
   return {
     setFieldValue: form.setFieldValue,
@@ -195,6 +207,8 @@ function getInvoiceFormProps(form: ExpenseForm) {
     isSubmitting: form.isSubmitting,
     ...pick(form.options, ['isAdminOfPayee', 'payee']),
     ...pick(form.values, ['invoiceFile', 'hasInvoiceOption', 'expenseTypeOption', 'invoiceInfo', 'payeeSlug']),
+    /** The invitee completes a draft that came with an invoice, which choosing "No" discards */
+    hasDraftInvoiceFile: isCompletingDraftWithInvoice(form),
   };
 }
 
@@ -314,7 +328,15 @@ export const InvoiceFormOption = memoWithGetFormProps(function InvoiceFormOption
             />
           </div>
         </TabsContent>
-        <TabsContent value={YesNoOption.NO}>
+        <TabsContent value={YesNoOption.NO} className="space-y-4">
+          {props.hasDraftInvoiceFile && (
+            <MessageBox type="warning">
+              <FormattedMessage
+                defaultMessage='The invoice provided with this invitation will not be included in the expense. Select "Yes, I have an invoice" to keep it.'
+                id="expense.draftInvoiceDiscardedWarning"
+              />
+            </MessageBox>
+          )}
           <FormField
             disabled={props.isSubmitting}
             name="invoiceInfo"

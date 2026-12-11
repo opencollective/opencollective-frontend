@@ -128,6 +128,13 @@ export async function openInvitation(page: Page, link: string) {
 export const signInFromInvitation = (page: Page) =>
   section(page, 'WHO_IS_GETTING_PAID').getByRole('link', { name: 'Sign In' });
 
+/**
+ * What the invitation page offers a visitor without a session when the invitation is addressed to an existing
+ * account: a link to sign in as one of its admins and come back to the same invitation.
+ */
+export const signInFromInvitationBanner = (page: Page) =>
+  page.getByTestId('expense-invite-welcome').getByRole('link', { name: 'Sign In' });
+
 async function choosePayee(page: Page, payee: Payee) {
   const gettingPaid = section(page, 'WHO_IS_GETTING_PAID');
   if ('legalEntity' in payee) {
