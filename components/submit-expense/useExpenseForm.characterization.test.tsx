@@ -35,6 +35,7 @@ import {
   host,
   individual,
   loggedInAccount,
+  organization,
   payoutMethod,
   vendor,
 } from './testing/expense-form-fixtures';
@@ -1239,6 +1240,9 @@ describe('useExpenseForm (characterization)', () => {
         startOptions: { expenseId: 555, draftKey: 'draft-key' },
       });
 
+      // No payee slug to query: the form is not waiting for payee data
+      expect(lastVariables(mock, 'ExpenseFormSchema').hasPayeeSlug).toBe(false);
+      expect(form.current.isLoadingOptions).toBe(false);
       expect(form.current.values.payoutMethodId).toBe(NEW_PAYOUT_METHOD_ID);
       expect(form.current.values.inviteeAccountType).toBe(InviteeAccountType.INDIVIDUAL);
       expect(form.current.values.inviteNote).toBe('Please submit');
@@ -1400,6 +1404,184 @@ describe('useExpenseForm (characterization)', () => {
       expect(result.current.isLoadingOptions).toBe(true);
       await submit(result);
       expect(mock.operationsNamed('CreateExpenseFromDashboard')).toHaveLength(0);
+    });
+
+    describe('switching between administered payee profiles', () => {
+      const ACME_PM = payoutMethod({ id: 'pm-acme', name: 'Acme bank', data: { currency: 'USD' } });
+
+      /** Jane administers "acme", and the form query for "acme" only answers once released */
+      const setupDelayedPayee = (
+        opts: { onSubmit?: jest.Mock; expense?: Record<string, unknown>; values?: ExpenseFormValues } = {},
+      ) => {
+        const world = defaultWorld({ expense: opts.expense });
+        const acme = organization({ slug: 'acme', name: 'Acme', id: 'acme-id', payoutMethods: [ACME_PM] });
+        world.accounts.acme = acme;
+        world.loggedInAccount = loggedInAccount({ slug: 'jane', payoutMethods: [BANK_USD, BANK_EUR] }, [acme]);
+        const answer = answerFormQuery(world);
+        let release: () => void;
+        const pending = new Promise<void>(resolve => (release = resolve));
+        const mock = createMockApolloClient({
+          ExpenseFormSchema: async vars => {
+            if (vars.payeeSlug === 'acme') {
+              await pending;
+            }
+            return answer(vars);
+          },
+          CreateExpenseFromDashboard: () => mutationResult(1),
+          EditExpenseFromDashboard: () => mutationResult(3),
+        });
+        const rendered = renderExpenseFormHook(mock.client, {
+          initialValues: opts.values ?? newExpenseValues({ payoutMethodId: 'pm-bank-usd' }),
+          startOptions: opts.expense ? { expenseId: 555 } : {},
+          ...(opts.onSubmit ? { onSubmit: opts.onSubmit } : { onSuccess: jest.fn(), onError: jest.fn() }),
+        });
+        return { form: rendered.result, mock, release: async () => (release(), settle()) };
+      };
+
+      it('does not submit with the previous payee while the selected payee loads', async () => {
+        const { form, mock, release } = setupDelayedPayee();
+        await waitForFormReady(form);
+        await setValues(form, validInvoiceItem);
+        expect(form.current.errors).toEqual({});
+
+        await setValues(form, { payeeSlug: 'acme' });
+        // The options still describe Jane, whose payout method is selected: the form must not submit them
+        expect(form.current.isLoadingOptions).toBe(true);
+        expect(form.current.options.payee.slug).toBe('jane');
+        await submit(form);
+        expect(mock.operationsNamed('CreateExpenseFromDashboard')).toHaveLength(0);
+
+        await release();
+        expect(form.current.isLoadingOptions).toBe(false);
+        expect(form.current.options.payee.slug).toBe('acme');
+        expect(form.current.options.payoutMethods.map(pm => pm.id)).toEqual(['pm-acme']);
+      });
+
+      it('submits the values from before a payee change made while submitting, never a mix', async () => {
+        const { form, mock } = setupDelayedPayee();
+        await waitForFormReady(form);
+        await setValues(form, validInvoiceItem);
+        await act(async () => {
+          // Same tick: Formik submits the values of its last render, which predate the change
+          form.current.setFieldValue('payeeSlug', 'acme');
+          await form.current.submitForm();
+        });
+        await settle();
+        const submitted = mock.operationsNamed('CreateExpenseFromDashboard').map(o => o.variables.expenseCreateInput);
+        expect(submitted).toHaveLength(1);
+        expect(submitted[0].payee).toEqual({ slug: 'jane' });
+        expect(submitted[0].payoutMethod).toEqual({ id: 'pm-bank-usd' });
+      });
+
+      it('validates and submits with the selected payee once it loaded', async () => {
+        const { form, mock, release } = setupDelayedPayee();
+        await waitForFormReady(form);
+        await setValues(form, { ...validInvoiceItem, payeeSlug: 'acme' });
+        await release();
+
+        // Jane's payout method is replaced with Acme's only payout method
+        expect(form.current.values.payoutMethodId).toBe('pm-acme');
+        await submit(form);
+        expect(form.current.errors).toEqual({});
+        const vars = lastVariables(mock, 'CreateExpenseFromDashboard');
+        expect(vars.expenseCreateInput.payee).toEqual({ slug: 'acme' });
+        expect(vars.expenseCreateInput.payoutMethod).toEqual({ id: 'pm-acme' });
+      });
+
+      it("does not submit the previous payee's payout method for the selected payee", async () => {
+        const { form, mock, release } = setupDelayedPayee();
+        await waitForFormReady(form);
+        await setValues(form, { ...validInvoiceItem, payeeSlug: 'acme' });
+        await release();
+        // Jane's payout method is not available for Acme: it is replaced, never submitted
+        await setValues(form, { payoutMethodId: 'pm-bank-usd' });
+        expect(form.current.values.payoutMethodId).toBe('pm-acme');
+        await submit(form);
+        expect(
+          mock.operationsNamed('CreateExpenseFromDashboard').map(o => o.variables.expenseCreateInput.payoutMethod),
+        ).toEqual([{ id: 'pm-acme' }]);
+      });
+
+      it('ignores the late answer for a payee the submitter switched away from', async () => {
+        const { form, mock, release } = setupDelayedPayee();
+        await waitForFormReady(form);
+        await setValues(form, { ...validInvoiceItem, payeeSlug: 'acme' });
+        await setValues(form, { payeeSlug: 'jane', payoutMethodId: 'pm-bank-usd' });
+        expect(form.current.isLoadingOptions).toBe(false);
+
+        await release();
+        expect(form.current.options.payee.slug).toBe('jane');
+        await submit(form);
+        const vars = lastVariables(mock, 'CreateExpenseFromDashboard');
+        expect(vars.expenseCreateInput.payee).toEqual({ slug: 'jane' });
+        expect(vars.expenseCreateInput.payoutMethod).toEqual({ id: 'pm-bank-usd' });
+      });
+
+      it('does not hand a plan with the previous payee to the submit callback', async () => {
+        const onSubmit = jest.fn();
+        const { form, release } = setupDelayedPayee({ onSubmit });
+        await waitForFormReady(form);
+        await setValues(form, { ...validInvoiceItem, payeeSlug: 'acme' });
+        await submit(form);
+        expect(onSubmit).not.toHaveBeenCalled();
+
+        await release();
+        await submit(form);
+        expect(onSubmit).toHaveBeenCalledTimes(1);
+        expect(onSubmit.mock.calls[0][0].variables.expenseCreateInput.payee).toEqual({ slug: 'acme' });
+      });
+
+      it('does not edit an expense with the previous payee while the selected payee loads', async () => {
+        const { form, mock, release } = setupDelayedPayee({
+          expense: existingExpense(),
+          values: newExpenseValues({ accountSlug: undefined, payeeSlug: undefined }),
+        });
+        await waitForFormReady(form);
+        expect(form.current.values.payeeSlug).toBe('jane');
+
+        await setValues(form, { payeeSlug: 'acme' });
+        expect(form.current.isLoadingOptions).toBe(true);
+        await submit(form);
+        expect(mock.operationsNamed('EditExpenseFromDashboard')).toHaveLength(0);
+
+        await release();
+        await submit(form);
+        const vars = lastVariables(mock, 'EditExpenseFromDashboard');
+        expect(vars.expenseEditInput.payee).toEqual({ slug: 'acme' });
+        expect(vars.expenseEditInput.payoutMethod).toEqual({ id: 'pm-acme' });
+      });
+
+      it('submits an invitation without a payee slug after leaving a loading payee', async () => {
+        const world = defaultWorld();
+        const answer = answerFormQuery(world);
+        const mock = createMockApolloClient({
+          // The query for "bob" never answers: the invitation must not wait for it
+          ExpenseFormSchema: vars => (vars.payeeSlug === 'bob' ? new Promise(() => {}) : answer(vars)),
+          InviteExpenseFromDashboard: () => mutationResult(2),
+        });
+        const { result: form } = renderExpenseFormHook(mock.client, {
+          initialValues: newExpenseValues(),
+          startOptions: {},
+          onSuccess: jest.fn(),
+          onError: jest.fn(),
+        });
+        await waitForFormReady(form);
+        await setValues(form, { payeeSlug: 'bob' });
+        expect(form.current.isLoadingOptions).toBe(true);
+        await setValues(form, {
+          payeeSlug: PAYEE_SLUG_INVITE,
+          inviteeNewIndividual: { name: 'Newbie', email: 'newbie@example.com' },
+          'expenseItems.0.description': 'Consulting',
+          'expenseItems.0.amount.valueInCents': 5000,
+        });
+        expect(form.current.isLoadingOptions).toBe(false);
+        await submit(form);
+        expect(lastVariables(mock, 'InviteExpenseFromDashboard').expenseInviteInput.payee).toEqual({
+          name: 'Newbie',
+          email: 'newbie@example.com',
+          isInvite: true,
+        });
+      });
     });
   });
 
