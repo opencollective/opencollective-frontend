@@ -10,10 +10,17 @@ import { Span } from './Text';
  * Displays a location object
  */
 type LocationAddressProps = {
-  location?: { address?: string | null; country?: string | null } | null;
+  location?: { address?: string | null; country?: string | null; structured?: Record<string, unknown> | null } | null;
   isLoading?: boolean;
   showMessageIfEmpty?: boolean;
   singleLine?: boolean;
+};
+
+/** For locations saved with structured fields only, without a formatted address */
+const formatStructuredAddress = (structured: Record<string, unknown> | null | undefined, divider: string): string => {
+  const { address1, address2, postalCode, city, zone } = structured || {};
+  const cityLine = [postalCode, city, zone].filter(Boolean).join(' ');
+  return [address1, address2, cityLine].filter(Boolean).join(divider);
 };
 
 const LocationAddress = ({
@@ -31,7 +38,11 @@ const LocationAddress = ({
         <LoadingPlaceholder height="1em" />
       </div>
     );
-  } else if (!location || (!location.address && !location.country)) {
+  }
+
+  const address = location?.address || formatStructuredAddress(location?.structured, singleLine ? ', ' : '\n');
+  const country = location?.country;
+  if (!address && !country) {
     return !showMessageIfEmpty ? null : (
       <Span fontStyle="italic">
         <FormattedMessage id="LocationAddress.empty" defaultMessage="No address configured yet" />
@@ -41,9 +52,9 @@ const LocationAddress = ({
 
   return (
     <React.Fragment>
-      {location.address}
-      {!singleLine ? location.address ? <br /> : null : ', '}
-      {location.country ? getCountryDisplayName(intl, location.country) : null}
+      {address && <span className={singleLine ? undefined : 'whitespace-pre-line'}>{address}</span>}
+      {address && country ? singleLine ? ', ' : <br /> : null}
+      {country ? getCountryDisplayName(intl, country) : null}
     </React.Fragment>
   );
 };
