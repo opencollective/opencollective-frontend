@@ -32,9 +32,10 @@ const filters: FilterComponentConfigs<z.infer<typeof schema>> = {};
 
 export default function HostApplicationRequests({
   accountSlug,
-  editCollectiveMutation,
+  onWithdraw,
 }: DashboardSectionProps & {
-  editCollectiveMutation?: (collective: { id: number; HostCollectiveId?: number }) => Promise<void>;
+  /** Lets the applicant withdraw a pending application */
+  onWithdraw?: () => Promise<void>;
 }) {
   const queryFilter = useQueryFilter<typeof schema, HostApplicationRequestsQueryVariables>({
     schema,
@@ -108,7 +109,7 @@ export default function HostApplicationRequests({
         onClose={() => queryFilter.setFilter('hostApplicationId', null, false)}
         applicationId={queryFilter.values.hostApplicationId}
         hostSlug={drawerApplication?.host?.slug}
-        editCollectiveMutation={editCollectiveMutation}
+        onWithdraw={onWithdraw}
       />
     </div>
   );
