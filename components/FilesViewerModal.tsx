@@ -314,13 +314,7 @@ export default function FilesViewerModal({
         {/* This is used when FilesViewerModal is opened from a Drawer, to enable interacting with the Drawer while it is open */}
         {allowOutsideInteraction ? (
           // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-          <div
-            className={clsx(
-              'absolute inset-0 z-1500 backdrop-blur-xs',
-              open ? 'animate-in fade-in-0' : 'animate-out fade-out-0',
-            )}
-            onClick={onClose}
-          />
+          <div className="absolute inset-0 z-1500 backdrop-blur-xs animate-in fade-in-0" onClick={onClose} />
         ) : (
           <DialogOverlay onClick={onClose} className="absolute z-1500 backdrop-blur-xs" />
         )}
