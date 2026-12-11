@@ -3421,6 +3421,7 @@
   "PayoutMethod.Type.VirtualCard": "Cartão Virtual",
   "payoutMethodPolicyUpdated": "Política de método de pagamento atualizada",
   "PayoutMethodsTable.archivedDescription": "Métodos de pagamento usados anteriormente. Os detalhes não estão mais visíveis para sua conta e não podem ser restaurados.",
+  "PayoutMethodSubmissionError.title": "The expense could not be submitted because of the payout method details. Please review them and submit again.",
   "Payouts": "Pagamentos",
   "PayPal.ConnectSuccess": "Sua conta PayPal foi conectada.",
   "Paypal.Email": "E-mail do Paypal",

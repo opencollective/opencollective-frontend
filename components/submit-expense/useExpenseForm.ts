@@ -27,6 +27,7 @@ import { type ExpenseSubmissionPlan, planExpenseSubmission } from './lib/expense
 import { deriveFormOptions, type ExpenseFormQueryResult } from './lib/form-options';
 import { expenseFormSchemaQuery, getFormQueryVariables } from './lib/form-query';
 import { buildFormSchema } from './lib/form-schema';
+import { getPayoutMethodSubmissionError } from './lib/payout-method-submission-error';
 import { getExchangeRateUpdates, reconcileExpenseForm, type ReconcileState, type ValueUpdate } from './lib/reconcile';
 import type { ExpenseFormOptions, ExpenseFormStartOptions, ExpenseFormValues } from './lib/types';
 import { AnalyticsEvent } from '@/lib/analytics/events';
@@ -220,6 +221,7 @@ export function useExpenseForm(opts: {
       }
 
       let result: FetchResult<CreateExpenseFromDashboardMutation> | FetchResult<EditExpenseFromDashboardMutation>;
+      formikHelpers.setStatus(undefined);
       try {
         track(AnalyticsEvent.EXPENSE_SUBMISSION_SUBMITTED);
         if (plan.kind === 'edit') {
@@ -235,6 +237,11 @@ export function useExpenseForm(opts: {
         track(AnalyticsEvent.EXPENSE_SUBMISSION_SUBMITTED_SUCCESS);
       } catch (err) {
         track(AnalyticsEvent.EXPENSE_SUBMISSION_SUBMITTED_ERROR);
+        // Point the payout method section at the details the API rejected
+        const payoutMethodError = getPayoutMethodSubmissionError(err, values.payoutMethodId);
+        if (payoutMethodError) {
+          formikHelpers.setStatus({ payoutMethodError });
+        }
         onError!(err);
       }
     },

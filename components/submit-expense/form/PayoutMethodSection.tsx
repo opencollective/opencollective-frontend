@@ -1,6 +1,6 @@
 import React from 'react';
 import { Formik, useFormikContext } from 'formik';
-import { get, isEmpty, omit, pick, truncate } from 'lodash-es';
+import { get, isEmpty, isEqual, omit, pick, truncate } from 'lodash-es';
 import { BadgeCheck, Pencil, ShieldAlert, Trash2 } from 'lucide-react';
 import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -10,6 +10,7 @@ import { i18nGraphqlException } from '../../../lib/errors';
 import { ExpenseStatus } from '../../../lib/graphql/types/v2/graphql';
 import { ExpenseType, PayoutMethodType } from '../../../lib/graphql/types/v2/graphql';
 import { getPayeeChoice, getPayeeKind, PayeeKind } from '../lib/payee-choice';
+import { getPayoutMethodFieldName, type PayoutMethodSubmissionError } from '../lib/payout-method-submission-error';
 import { getLastUsedPayoutMethod } from '../lib/reconcile';
 import { NEW_PAYOUT_METHOD_ID } from '@/components/expenses/lib/constants';
 import type { PayPalSupportedCurrencies } from '@/lib/constants/currency';
@@ -55,6 +56,78 @@ const scrollToPayoutMethod = (payoutMethodId: string) => {
   }, 100);
 };
 
+/**
+ * Shown in the payout method that made the expense submission fail (e.g. Wise rejected its details).
+ * Scrolls to itself and, when given the form fields prefix, flags and focuses the fields the API rejected.
+ */
+const PayoutMethodSubmissionErrorNotice = ({
+  error,
+  fieldsPrefix,
+}: {
+  error: PayoutMethodSubmissionError;
+  fieldsPrefix?: string;
+}) => {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const { setFieldError, setFieldTouched, values, errors } = useFormikContext();
+  // The rejected fields, with the value the API rejected. Set once the fields are rendered.
+  const [rejectedFields, setRejectedFields] = React.useState<{ name: string; message: string; value: unknown }[]>([]);
+  const valuesRef = React.useRef(values);
+  valuesRef.current = values;
+
+  React.useEffect(() => {
+    ref.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    const fieldNames = !fieldsPrefix
+      ? []
+      : error.fields.map(f => `${fieldsPrefix}.${getPayoutMethodFieldName(f.path)}`);
+    if (!fieldNames.length) {
+      return;
+    }
+
+    // Bank account fields load asynchronously: wait for the first one to be rendered
+    let attempts = 0;
+    const interval = setInterval(() => {
+      const firstInput = document.getElementById(`input-${fieldNames[0]}`) || document.getElementById(fieldNames[0]);
+      if (firstInput || ++attempts > 50) {
+        clearInterval(interval);
+        error.fields.forEach((field, idx) => setFieldTouched(fieldNames[idx], true, false));
+        setRejectedFields(
+          error.fields.map((field, idx) => ({
+            name: fieldNames[idx],
+            message: field.message,
+            value: get(valuesRef.current, fieldNames[idx]),
+          })),
+        );
+        firstInput?.focus();
+      }
+    }, 100);
+
+    return () => clearInterval(interval);
+  }, [error, fieldsPrefix, setFieldTouched]);
+
+  // Validation replaces all the form errors: keep showing each server error until its own field changes
+  React.useEffect(() => {
+    for (const field of rejectedFields) {
+      if (isEqual(get(values, field.name), field.value) && get(errors, field.name) !== field.message) {
+        setFieldError(field.name, field.message);
+      }
+    }
+  }, [rejectedFields, values, errors, setFieldError]);
+
+  return (
+    <div ref={ref} className="scroll-m-8">
+      <MessageBox type="error" data-cy="payout-method-submission-error">
+        <div className="mb-1 font-bold">
+          <FormattedMessage
+            defaultMessage="The expense could not be submitted because of the payout method details. Please review them and submit again."
+            id="PayoutMethodSubmissionError.title"
+          />
+        </div>
+        <div>{error.message}</div>
+      </MessageBox>
+    </div>
+  );
+};
+
 type PayoutMethodSectionProps = {
   inViewChange: (inView: boolean, entry: IntersectionObserverEntry) => void;
 } & ReturnType<typeof getFormProps>;
@@ -63,7 +136,8 @@ type PayoutMethodFormContext = ExpenseForm | ReturnType<typeof usePayoutMethodFo
 
 function getFormProps(form: PayoutMethodFormContext) {
   return {
-    ...pick(form, ['setFieldTouched', 'setFieldValue', 'initialLoading', 'actions', 'isSubmitting']),
+    ...pick(form, ['setFieldTouched', 'setFieldValue', 'setStatus', 'initialLoading', 'actions', 'isSubmitting']),
+    payoutMethodSubmissionError: get(form.status, 'payoutMethodError') as PayoutMethodSubmissionError | undefined,
     ...pick(form.values, ['payeeSlug', 'payoutMethodId', 'expenseTypeOption']),
     ...pick(form.startOptions, ['isInlineEdit']),
     ...pick(form.options, [
@@ -127,7 +201,16 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
   }, [props.payoutMethods, lastUsedPayoutMethod]);
 
   // The selection defaults to the last used payout method, or the first one (see the form reconcile rules)
-  const { setFieldValue, setFieldTouched } = props;
+  const { setFieldValue, setFieldTouched, setStatus } = props;
+
+  // Once the payout method is fixed, the error from the previous submission no longer applies
+  const onPayoutMethodSaved = React.useCallback(
+    (payoutMethodId: string) => {
+      setStatus?.(undefined);
+      scrollToPayoutMethod(payoutMethodId);
+    },
+    [setStatus],
+  );
 
   const isNewPayoutMethodSelected = !isLoadingPayee && props.payoutMethodId === NEW_PAYOUT_METHOD_ID;
   const isVendor = payeeChoice.kind === PayeeKind.VENDOR_PICKER || props.payee?.type === CollectiveType.VENDOR;
@@ -266,8 +349,11 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
                 host={props.host}
                 isChecked={p.id === props.payoutMethodId}
                 isEditable
+                submissionError={
+                  props.payoutMethodSubmissionError?.payoutMethodId === p.id ? props.payoutMethodSubmissionError : null
+                }
                 actions={props.actions}
-                onPayoutMethodSaved={scrollToPayoutMethod}
+                onPayoutMethodSaved={onPayoutMethodSaved}
                 setNameMismatchReason={reason => setFieldValue('payoutMethodNameDiscrepancyReason', reason)}
                 account={props.account}
                 disableWarningMessages={
@@ -357,12 +443,15 @@ function NewPayoutMethodOptionWrapper() {
   return <NewPayoutMethodOption {...NewPayoutMethodOption.getFormProps(form)} />;
 }
 
-type NewPayoutMethodOptionProps = ReturnType<typeof getNewPayoutMethodOptionFormProps>;
+type NewPayoutMethodOptionProps = Omit<ReturnType<typeof getNewPayoutMethodOptionFormProps>, 'submissionError'> & {
+  submissionError?: PayoutMethodSubmissionError;
+};
 
 function getNewPayoutMethodOptionFormProps(form: PayoutMethodFormContext) {
   return {
     ...pick(form, ['setFieldValue', 'setFieldTouched', 'validateForm', 'actions', 'isSubmitting']),
     ...pick(form.values, ['newPayoutMethod', 'payeeSlug']),
+    submissionError: get(form.status, 'payoutMethodError') as PayoutMethodSubmissionError | undefined,
     ...pick(form.options, [
       'account',
       'newPayoutMethodTypes',
@@ -491,6 +580,9 @@ export const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMeth
 
   return (
     <div className="space-y-3 p-2">
+      {props.submissionError?.payoutMethodId === NEW_PAYOUT_METHOD_ID && !creatingPayoutMethod && (
+        <PayoutMethodSubmissionErrorNotice error={props.submissionError} fieldsPrefix="newPayoutMethod" />
+      )}
       {creatingPayoutMethod ? (
         <Skeleton className="h-6 w-full" />
       ) : (
@@ -637,6 +729,8 @@ type PayoutMethodRadioGroupItemProps = {
     subContent: React.ReactNode;
   }>;
   moreActions?: React.ReactNode;
+  /** The error that made the expense submission fail because of this payout method's details */
+  submissionError?: PayoutMethodSubmissionError | null;
   account?: ReturnType<typeof getFormProps>['account'];
   isPaypalConnectEnabled?: boolean;
 };
@@ -676,6 +770,13 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
   const [isLoadingEditPayoutMethod, setIsLoadingEditPayoutMethod] = React.useState(false);
   const [keepNameDifferent, setKeepNameDifferent] = React.useState(false);
   const [legalNameUpdated, setLegalNameUpdated] = React.useState(false);
+
+  // The details were rejected on submission: open the editor so they can be fixed
+  React.useEffect(() => {
+    if (props.submissionError && isEditable) {
+      setIsEditingPayoutMethod(true);
+    }
+  }, [props.submissionError, isEditable]);
 
   const [loading, setLoading] = React.useState(false);
   const { actions, onPayoutMethodSaved } = props;
@@ -806,6 +907,12 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
                   <Skeleton className="h-6 w-full" />
                 ) : (
                   <div className="space-y-2">
+                    {props.submissionError && (
+                      <PayoutMethodSubmissionErrorNotice
+                        error={props.submissionError}
+                        fieldsPrefix="editingPayoutMethod"
+                      />
+                    )}
                     <PayoutMethodForm
                       required
                       alwaysSave
@@ -926,6 +1033,7 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
               </div>
             ) : (
               <div className="flex flex-col gap-4">
+                {props.submissionError && <PayoutMethodSubmissionErrorNotice error={props.submissionError} />}
                 <PayoutMethodDetailsContainer
                   payoutMethod={props.payoutMethod}
                   maxItems={3}
