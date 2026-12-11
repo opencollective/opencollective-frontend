@@ -1,8 +1,28 @@
+import { createIntl } from 'react-intl';
 import { z } from 'zod';
 
-import { generateInitialValuesFromSchema, getInputAttributesFromZodSchema } from '../FormikZod';
+import { generateInitialValuesFromSchema, getCustomZodErrorMap, getInputAttributesFromZodSchema } from '../FormikZod';
 
 describe('FormikZod', () => {
+  describe('getCustomZodErrorMap', () => {
+    const intl = createIntl({ locale: 'en' });
+    const getMessages = (schema: z.ZodType, values: unknown) =>
+      schema.safeParse(values, { error: getCustomZodErrorMap(intl) }).error.issues.map(issue => issue.message);
+
+    it('says an unset enum is required', () => {
+      const schema = z.object({ classification: z.enum(['C_CORPORATION', 'S_CORPORATION']) });
+      expect(getMessages(schema, { classification: null })).toEqual(['This field is required']);
+      expect(getMessages(schema, {})).toEqual(['This field is required']);
+    });
+
+    it('lists the options for an unsupported enum value', () => {
+      const schema = z.object({ classification: z.enum(['C_CORPORATION', 'S_CORPORATION']) });
+      expect(getMessages(schema, { classification: 'OTHER' })).toEqual([
+        'Must be one of: C_CORPORATION, S_CORPORATION',
+      ]);
+    });
+  });
+
   describe('getInputAttributesFromZodSchema', () => {
     const schema = z.object({
       name: z.string().min(100).max(100),
