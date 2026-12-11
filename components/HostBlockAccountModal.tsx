@@ -22,6 +22,7 @@ export const blockAccountForHostMutation = gql`
     $dryRun: Boolean
     $relatedAccounts: [AccountReferenceInput!]
     $notificationMessage: String
+    $pausePaypalSubscriptions: Boolean
   ) {
     blockAccountForHost(
       host: $host
@@ -30,6 +31,7 @@ export const blockAccountForHostMutation = gql`
       dryRun: $dryRun
       relatedAccounts: $relatedAccounts
       notificationMessage: $notificationMessage
+      pausePaypalSubscriptions: $pausePaypalSubscriptions
     ) {
       id
       name
@@ -51,6 +53,7 @@ export const previewHostBlockQuery = gql`
       id
       name
       slug
+      activePaypalSubscriptionsCount(host: $host)
     }
   }
 `;
@@ -75,6 +78,7 @@ export function HostBlockAccountModal({
   const [reason, setReason] = React.useState('');
   const [shouldNotify, setShouldNotify] = React.useState(false);
   const [notificationMessage, setNotificationMessage] = React.useState('');
+  const [shouldPausePaypal, setShouldPausePaypal] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [uncheckedIds, setUncheckedIds] = React.useState<string[]>([]);
   const variables = { host, account: { id: account.id } };
@@ -89,10 +93,14 @@ export function HostBlockAccountModal({
     }
   }, []);
 
-  const affected: { id: string; name?: string; slug: string }[] = previewData?.blockAccountForHost ?? [];
+  const affected: { id: string; name?: string; slug: string; activePaypalSubscriptionsCount?: number | null }[] =
+    previewData?.blockAccountForHost ?? [];
 
   // The picked account is always blocked: only the related ones are listed
   const related = affected.filter(a => a.id !== account.id);
+  const hasPaypalSubscriptions = affected.some(
+    a => !uncheckedIds.includes(a.id) && a.activePaypalSubscriptionsCount! > 0,
+  );
 
   const handleConfirm = async () => {
     setError(null);
@@ -107,6 +115,7 @@ export function HostBlockAccountModal({
             reason: reason.trim(),
             relatedAccounts,
             ...(shouldNotify && { notificationMessage: notificationMessage.trim() }),
+            ...(hasPaypalSubscriptions && shouldPausePaypal && { pausePaypalSubscriptions: true }),
           },
         });
       }
@@ -148,7 +157,7 @@ export function HostBlockAccountModal({
           <DialogDescription>
             {isBlocked ? (
               <FormattedMessage
-                defaultMessage="This lifts the block on this account and on the accounts blocked with it."
+                defaultMessage="This lifts the block on this account and on the accounts blocked with it. PayPal subscriptions paused by the block are resumed."
                 id="HostBlock.UnblockDescription"
               />
             ) : (
@@ -201,6 +210,24 @@ export function HostBlockAccountModal({
                   <FormattedMessage
                     defaultMessage="Unticked accounts are not blocked, but blocked users still can't act on their behalf."
                     id="HostBlock.UntickedNotice"
+                  />
+                </p>
+              </div>
+            )}
+            {hasPaypalSubscriptions && (
+              <div className="flex flex-col gap-1">
+                <label className="flex items-center gap-2 font-medium">
+                  <Checkbox
+                    aria-describedby="host-block-paypal-hint"
+                    checked={shouldPausePaypal}
+                    onCheckedChange={checked => setShouldPausePaypal(checked === true)}
+                  />
+                  <FormattedMessage defaultMessage="Pause their PayPal subscriptions" id="HostBlock.PausePaypal" />
+                </label>
+                <p id="host-block-paypal-hint" className="text-xs text-muted-foreground">
+                  <FormattedMessage
+                    defaultMessage="Otherwise PayPal keeps charging them. If paused, PayPal will email them and their contributions show as paused, until you unblock them."
+                    id="HostBlock.PausePaypalHint"
                   />
                 </p>
               </div>

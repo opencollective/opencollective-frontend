@@ -14,8 +14,8 @@ import {
 
 const variables = { host: { slug: 'host' }, account: { id: 'acc_1' } };
 const affected = [
-  { __typename: 'Individual', id: 'acc_1', name: 'Ana', slug: 'ana' },
-  { __typename: 'Organization', id: 'acc_2', name: 'Org X', slug: 'org-x' },
+  { __typename: 'Individual', id: 'acc_1', name: 'Ana', slug: 'ana', activePaypalSubscriptionsCount: 0 },
+  { __typename: 'Organization', id: 'acc_2', name: 'Org X', slug: 'org-x', activePaypalSubscriptionsCount: 0 },
 ];
 
 const renderModal = (isBlocked, mocks, type: 'INDIVIDUAL' | 'ORGANIZATION' = 'INDIVIDUAL') => {
@@ -145,6 +145,66 @@ describe('HostBlockAccountModal', () => {
     expect(await screen.findByRole('checkbox', { name: 'Notify the admins of Ana by email' })).not.toBeChecked();
   });
 
+  describe('PayPal subscriptions', () => {
+    // How many subscriptions each of the two accounts has
+    const previewWith = (ofAna: number, ofOrg: number) => ({
+      request: { query: previewHostBlockQuery, variables },
+      result: {
+        data: {
+          blockAccountForHost: [
+            { ...affected[0], activePaypalSubscriptionsCount: ofAna },
+            { ...affected[1], activePaypalSubscriptionsCount: ofOrg },
+          ],
+        },
+      },
+    });
+    const queryPauseCheckbox = () => screen.queryByRole('checkbox', { name: 'Pause their PayPal subscriptions' });
+
+    const confirmBlock = async () => {
+      await userEvent.type(getReasonBox(), 'Fraud');
+      await userEvent.click(screen.getByRole('button', { name: 'Block' }));
+    };
+
+    it('offers to pause them, ticked by default', async () => {
+      const result = jest.fn(() => ({ data: { blockAccountForHost: affected } }));
+      renderModal(false, [previewWith(2, 0), blockMock({ pausePaypalSubscriptions: true }, result)]);
+      await screen.findByRole('checkbox', { name: /Org X/ });
+
+      expect(queryPauseCheckbox()).toBeChecked();
+      expect(screen.getByText(/PayPal will email them/)).toBeInTheDocument();
+      await confirmBlock();
+      await waitFor(() => expect(result).toHaveBeenCalled());
+    });
+
+    it('leaves them running when unticked', async () => {
+      const result = jest.fn(() => ({ data: { blockAccountForHost: affected } }));
+      renderModal(false, [previewWith(2, 0), blockMock({}, result)]);
+      await screen.findByRole('checkbox', { name: /Org X/ });
+
+      await userEvent.click(queryPauseCheckbox());
+      await confirmBlock();
+      await waitFor(() => expect(result).toHaveBeenCalled());
+    });
+
+    it('is not offered when there are none', async () => {
+      renderModal(false, [previewWith(0, 0)]);
+      await screen.findByRole('checkbox', { name: /Org X/ });
+      expect(queryPauseCheckbox()).not.toBeInTheDocument();
+    });
+
+    it('only counts the related accounts that are being blocked', async () => {
+      const result = jest.fn(() => ({ data: { blockAccountForHost: [affected[0]] } }));
+      renderModal(false, [previewWith(0, 1), blockMock({ relatedAccounts: [] }, result)]);
+      const related = await screen.findByRole('checkbox', { name: /Org X/ });
+      expect(queryPauseCheckbox()).toBeInTheDocument();
+
+      await userEvent.click(related);
+      expect(queryPauseCheckbox()).not.toBeInTheDocument();
+      await confirmBlock();
+      await waitFor(() => expect(result).toHaveBeenCalled());
+    });
+  });
+
   it('explains that the related accounts of an organization are its admins', async () => {
     renderModal(
       false,
@@ -152,6 +212,11 @@ describe('HostBlockAccountModal', () => {
       'ORGANIZATION',
     );
     expect(await screen.findByText('Admin of Ana')).toBeInTheDocument();
+  });
+
+  it('says that paused PayPal subscriptions are resumed on unblock', () => {
+    renderModal(true, []);
+    expect(screen.getByText(/PayPal subscriptions paused by the block are resumed/)).toBeInTheDocument();
   });
 
   it('unblocks a blocked account', async () => {

@@ -1248,6 +1248,16 @@ interface Account {
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
+  """
+  activePaypalSubscriptionsCount(
+    """
+    The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
   """
   hostBlocks(
@@ -4215,6 +4225,16 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
+  """
+  activePaypalSubscriptionsCount(
+    """
+    The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -12018,6 +12038,16 @@ type Bot implements Account {
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
+  """
+  activePaypalSubscriptionsCount(
+    """
+    The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
   """
   hostBlocks(
@@ -13140,6 +13170,16 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
+  """
+  activePaypalSubscriptionsCount(
+    """
+    The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -14861,6 +14901,16 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
+  """
+  activePaypalSubscriptionsCount(
+    """
+    The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
   """
   hostBlocks(
@@ -16285,6 +16335,16 @@ type Individual implements Account {
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
+  """
+  activePaypalSubscriptionsCount(
+    """
+    The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -17748,6 +17808,16 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
+  """
+  activePaypalSubscriptionsCount(
+    """
+    The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -19283,6 +19353,16 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
+  """
+  activePaypalSubscriptionsCount(
+    """
+    The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
   """
   hostBlocks(
@@ -20514,6 +20594,16 @@ type Vendor implements Account & AccountWithContributions {
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
+  """
+  activePaypalSubscriptionsCount(
+    """
+    The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -24956,6 +25046,16 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
+  """
+  activePaypalSubscriptionsCount(
+    """
+    The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
+
+  """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
   """
   hostBlocks(
@@ -26240,6 +26340,16 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
+  """
+  activePaypalSubscriptionsCount(
+    """
+    The fiscal host receiving the subscriptions
+    """
+    host: AccountReferenceInput!
+  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -29529,6 +29639,11 @@ type Mutation {
     Related accounts to block as well, among those returned by a dry run. Only `account` is blocked by default.
     """
     relatedAccounts: [AccountReferenceInput!]
+
+    """
+    Pause the active PayPal subscriptions of the blocked accounts to this host. They are resumed on unblock.
+    """
+    pausePaypalSubscriptions: Boolean = false
 
     """
     Set to email `account` that it is blocked, with this message, and again when it is unblocked. The `reason` is not shared. Blocks are silent by default.
