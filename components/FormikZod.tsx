@@ -72,7 +72,10 @@ export const getCustomZodErrorMap =
         message = intl.formatMessage(RICH_ERROR_MESSAGES.format);
       }
     } else if (issue.code === 'invalid_value') {
-      if (issue.inst instanceof z.ZodEnum) {
+      if (issue.input === undefined || issue.input === null) {
+        // Zod 4 reports a missing enum or literal as `invalid_value`, Zod 3 as `invalid_type`
+        message = intl.formatMessage(RICH_ERROR_MESSAGES.requiredValue);
+      } else if (issue.inst instanceof z.ZodEnum) {
         message = intl.formatMessage(RICH_ERROR_MESSAGES.enum, { options: issue.values.join(', ') });
       } else if (issue.values.length === 1 && issue.values[0] === true) {
         message = intl.formatMessage(RICH_ERROR_MESSAGES.requiredValue);
