@@ -29529,10 +29529,15 @@ type Mutation {
     Related accounts to block as well, among those returned by a dry run. Only `account` is blocked by default.
     """
     relatedAccounts: [AccountReferenceInput!]
+
+    """
+    Set to email `account` that it is blocked, with this message, and again when it is unblocked. The `reason` is not shared. Blocks are silent by default.
+    """
+    notificationMessage: String
   ): [Account!]!
 
   """
-  Lift a block set with `blockAccountForHost`. Scope: "host".
+  Lift a block set with `blockAccountForHost`. The account is emailed if it was told about the block. Scope: "host".
   """
   unblockAccountForHost(host: AccountReferenceInput!, account: AccountReferenceInput!): Boolean!
 

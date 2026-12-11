@@ -1,6 +1,6 @@
 import React from 'react';
 import { MockedProvider } from '@apollo/client/testing';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { withRequiredProviders } from '../test/providers';
@@ -54,7 +54,7 @@ describe('HostBlockAccountModal', () => {
     expect(screen.getByText('Also block related accounts:')).toBeInTheDocument();
     expect(screen.getByText('Organization administered by Ana')).toBeInTheDocument();
     // The picked account is not one of the options
-    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(within(screen.getByRole('list')).getAllByRole('checkbox')).toHaveLength(1);
     const confirm = screen.getByRole('button', { name: 'Block' });
     expect(confirm).toBeDisabled();
 
@@ -81,6 +81,68 @@ describe('HostBlockAccountModal', () => {
     await userEvent.type(screen.getByRole('textbox'), 'Fraud');
     await userEvent.click(screen.getByRole('button', { name: 'Block' }));
     await waitFor(() => expect(result).toHaveBeenCalled());
+  });
+
+  const previewMock = {
+    request: { query: previewHostBlockQuery, variables },
+    result: { data: { blockAccountForHost: affected } },
+  };
+  const blockMock = (extraVariables, result) => ({
+    request: {
+      query: blockAccountForHostMutation,
+      variables: { ...variables, reason: 'Fraud', relatedAccounts: [{ id: 'acc_2' }], ...extraVariables },
+    },
+    result,
+  });
+  const getNotifyCheckbox = () => screen.getByRole('checkbox', { name: 'Notify Ana by email' });
+  const getMessageBox = () => screen.queryByRole('textbox', { name: 'Message to include in the email' });
+  const getReasonBox = () => screen.getByRole('textbox', { name: /Reason/ });
+
+  it('only asks for a message when the account is to be notified', async () => {
+    renderModal(false, [previewMock]);
+    await screen.findByRole('checkbox', { name: /Org X/ });
+
+    expect(getNotifyCheckbox()).not.toBeChecked();
+    expect(getMessageBox()).not.toBeInTheDocument();
+    await userEvent.click(getNotifyCheckbox());
+    expect(getMessageBox()).toBeInTheDocument();
+    expect(screen.getByText(/The reason above is not shared/)).toBeInTheDocument();
+    expect(screen.getByText(/emailed again if you unblock them/)).toBeInTheDocument();
+    await userEvent.click(getNotifyCheckbox());
+    expect(getMessageBox()).not.toBeInTheDocument();
+  });
+
+  it('sends the message when the account is to be notified, and requires one', async () => {
+    const result = jest.fn(() => ({ data: { blockAccountForHost: affected } }));
+    renderModal(false, [previewMock, blockMock({ notificationMessage: 'You broke our terms' }, result)]);
+    await screen.findByRole('checkbox', { name: /Org X/ });
+
+    await userEvent.type(getReasonBox(), 'Fraud');
+    await userEvent.click(getNotifyCheckbox());
+    const confirm = screen.getByRole('button', { name: 'Block' });
+    expect(confirm).toBeDisabled();
+
+    await userEvent.type(getMessageBox(), ' You broke our terms ');
+    await userEvent.click(confirm);
+    await waitFor(() => expect(result).toHaveBeenCalled());
+  });
+
+  it('does not send a message that was typed before unticking the notification', async () => {
+    const result = jest.fn(() => ({ data: { blockAccountForHost: affected } }));
+    renderModal(false, [previewMock, blockMock({}, result)]);
+    await screen.findByRole('checkbox', { name: /Org X/ });
+
+    await userEvent.type(getReasonBox(), 'Fraud');
+    await userEvent.click(getNotifyCheckbox());
+    await userEvent.type(getMessageBox(), 'Never mind');
+    await userEvent.click(getNotifyCheckbox());
+    await userEvent.click(screen.getByRole('button', { name: 'Block' }));
+    await waitFor(() => expect(result).toHaveBeenCalled());
+  });
+
+  it('says that the admins are notified when blocking an organization', async () => {
+    renderModal(false, [previewMock], 'ORGANIZATION');
+    expect(await screen.findByRole('checkbox', { name: 'Notify the admins of Ana by email' })).not.toBeChecked();
   });
 
   it('explains that the related accounts of an organization are its admins', async () => {

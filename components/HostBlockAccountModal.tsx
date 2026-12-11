@@ -21,6 +21,7 @@ export const blockAccountForHostMutation = gql`
     $reason: String!
     $dryRun: Boolean
     $relatedAccounts: [AccountReferenceInput!]
+    $notificationMessage: String
   ) {
     blockAccountForHost(
       host: $host
@@ -28,6 +29,7 @@ export const blockAccountForHostMutation = gql`
       reason: $reason
       dryRun: $dryRun
       relatedAccounts: $relatedAccounts
+      notificationMessage: $notificationMessage
     ) {
       id
       name
@@ -71,6 +73,8 @@ export function HostBlockAccountModal({
   const intl = useIntl();
   const { toast } = useToast();
   const [reason, setReason] = React.useState('');
+  const [shouldNotify, setShouldNotify] = React.useState(false);
+  const [notificationMessage, setNotificationMessage] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [uncheckedIds, setUncheckedIds] = React.useState<string[]>([]);
   const variables = { host, account: { id: account.id } };
@@ -98,7 +102,12 @@ export function HostBlockAccountModal({
       } else {
         const relatedAccounts = related.filter(a => !uncheckedIds.includes(a.id)).map(a => ({ id: a.id }));
         await block({
-          variables: { ...variables, reason: reason.trim(), relatedAccounts },
+          variables: {
+            ...variables,
+            reason: reason.trim(),
+            relatedAccounts,
+            ...(shouldNotify && { notificationMessage: notificationMessage.trim() }),
+          },
         });
       }
       toast({
@@ -210,6 +219,47 @@ export function HostBlockAccountModal({
                 onChange={e => setReason(e.target.value)}
               />
             </div>
+            <div className="flex flex-col gap-2">
+              <label className="flex items-center gap-2 font-medium">
+                <Checkbox checked={shouldNotify} onCheckedChange={checked => setShouldNotify(checked === true)} />
+                {account.type === 'ORGANIZATION' ? (
+                  <FormattedMessage
+                    defaultMessage="Notify the admins of {account} by email"
+                    id="HostBlock.NotifyAdmins"
+                    values={{ account: account.name }}
+                  />
+                ) : (
+                  <FormattedMessage
+                    defaultMessage="Notify {account} by email"
+                    id="HostBlock.Notify"
+                    values={{ account: account.name }}
+                  />
+                )}
+              </label>
+              {shouldNotify && (
+                <React.Fragment>
+                  <label htmlFor="host-block-message">
+                    <FormattedMessage
+                      defaultMessage="Message to include in the email"
+                      id="HostBlock.NotificationMessage"
+                    />
+                  </label>
+                  <Textarea
+                    id="host-block-message"
+                    aria-describedby="host-block-message-hint"
+                    maxLength={1000}
+                    value={notificationMessage}
+                    onChange={e => setNotificationMessage(e.target.value)}
+                  />
+                  <p id="host-block-message-hint" className="text-xs text-muted-foreground">
+                    <FormattedMessage
+                      defaultMessage="The email says that your fiscal host blocked them and what that means. The reason above is not shared. They will be emailed again if you unblock them."
+                      id="HostBlock.NotificationHint"
+                    />
+                  </p>
+                </React.Fragment>
+              )}
+            </div>
           </div>
         )}
 
@@ -223,7 +273,9 @@ export function HostBlockAccountModal({
             type="button"
             variant={isBlocked ? 'default' : 'destructive'}
             loading={isBlocking || isUnblocking}
-            disabled={!isBlocked && (!reason.trim() || !affected.length)}
+            disabled={
+              !isBlocked && (!reason.trim() || !affected.length || (shouldNotify && !notificationMessage.trim()))
+            }
             onClick={handleConfirm}
             data-cy="confirm-host-block"
           >
