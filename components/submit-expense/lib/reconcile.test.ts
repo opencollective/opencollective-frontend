@@ -135,6 +135,23 @@ describe('reconcileExpenseForm', () => {
         }),
       );
     });
+
+    it("pre-fills the inviter's invoice file and reference when completing a draft", () => {
+      // A logged-in invitee can't read `Expense.reference`, only the draft's private fields
+      const expense = existingExpense({
+        status: 'DRAFT',
+        payee: null,
+        reference: null,
+        draft: { invoiceFile: { url: 'https://files/invoice.pdf' }, reference: 'INV 042', items: [] },
+      });
+      const { patch } = firstRun({ payeeSlug: undefined }, { expense }, { phase: 'loading' });
+      expect(patch).toEqual(
+        expect.objectContaining({
+          invoiceFile: 'https://files/invoice.pdf',
+          invoiceNumber: 'INV 042',
+        }),
+      );
+    });
   });
 
   describe('defaults', () => {

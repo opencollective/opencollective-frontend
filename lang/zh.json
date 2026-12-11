@@ -1713,6 +1713,7 @@
   "Expense.Direction.Received": "已接受",
   "Expense.Direction.Submitted": "已提交",
   "expense.draft": "草稿",
+  "expense.draftInvoiceDiscardedWarning": "The invoice provided with this invitation will not be included in the expense. Select \"Yes, I have an invoice\" to keep it.",
   "expense.editDetails": "Edit expense details",
   "expense.editNotes": "Edit notes",
   "expense.editPaidBy": "Edit paid by",
