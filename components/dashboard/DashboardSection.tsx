@@ -299,14 +299,16 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
     return <SectionLoading />;
   }
 
-  // An undefined section matches none of the maps below and ends on NotFound
+  // An undefined section matches none of the maps below and ends on NotFound.
+  // Error boundaries are keyed by section so that an error (e.g. a section chunk that failed to load)
+  // doesn't stick when navigating to another section.
   const sectionKey = section as string;
 
   const RootComponent = ROOT_COMPONENTS[sectionKey];
   if (RootComponent && LoggedInUser!.isRoot && activeSlug === ROOT_PROFILE_KEY) {
     return (
       <div className="w-full">
-        <DashboardErrorBoundary>
+        <DashboardErrorBoundary key={sectionKey}>
           <RootComponent subpath={subpath} isDashboard />
         </DashboardErrorBoundary>
       </div>
@@ -317,7 +319,7 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
   if (DashboardComponent) {
     return (
       <div className="h-full w-full">
-        <DashboardErrorBoundary>
+        <DashboardErrorBoundary key={sectionKey}>
           <DashboardComponent accountSlug={account!.slug} account={account} subpath={subpath} isDashboard />
         </DashboardErrorBoundary>
       </div>
@@ -329,7 +331,7 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
   if (LegacySettingsComponent) {
     return (
       <div className="w-full">
-        <DashboardErrorBoundary>
+        <DashboardErrorBoundary key={sectionKey}>
           <LegacySettingsComponent accountSlug={account!.slug} account={account} subpath={subpath} />
         </DashboardErrorBoundary>
       </div>
@@ -341,7 +343,7 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
   if (SettingsComponent) {
     return (
       <div className="mx-auto w-full max-w-(--breakpoint-md)">
-        <DashboardErrorBoundary>
+        <DashboardErrorBoundary key={sectionKey}>
           <SettingsComponent account={account!} accountSlug={account!.slug} subpath={subpath} />
         </DashboardErrorBoundary>
       </div>
@@ -358,7 +360,7 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
           />
         )}
 
-        <DashboardErrorBoundary>
+        <DashboardErrorBoundary key={sectionKey}>
           <AccountSettings account={account} section={section} />
         </DashboardErrorBoundary>
       </div>
@@ -374,7 +376,7 @@ const DashboardSection = ({ account, isLoading, section, subpath }: DashboardSec
             title={formatMessage(SECTION_LABELS[sectionKey as keyof typeof SECTION_LABELS])}
           />
         )}
-        <DashboardErrorBoundary>
+        <DashboardErrorBoundary key={sectionKey}>
           <AccountSettings account={account} section={section} />
         </DashboardErrorBoundary>
       </div>

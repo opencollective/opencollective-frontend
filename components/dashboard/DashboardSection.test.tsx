@@ -24,14 +24,13 @@ jest.mock('./sections/Vendors', () => {
   throw new Error('Chunk failed to load');
 });
 
+const account = { slug: 'jane' } as React.ComponentProps<typeof DashboardSection>['account'];
+
 const renderSection = (section: string, activeSlug = 'jane') =>
   render(
     withRequiredProviders(
       <DashboardContext.Provider value={{ activeSlug } as DashboardContextType}>
-        <DashboardSection
-          section={section}
-          account={{ slug: 'jane' } as React.ComponentProps<typeof DashboardSection>['account']}
-        />
+        <DashboardSection section={section} account={account} />
       </DashboardContext.Provider>,
     ),
   );
@@ -65,5 +64,21 @@ describe('DashboardSection', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     renderSection(SECTIONS.VENDORS);
     expect(await screen.findByText('Something went wrong')).toBeInTheDocument();
+  });
+
+  it('recovers from a section error when navigating to another section', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { rerender } = renderSection(SECTIONS.VENDORS);
+    expect(await screen.findByText('Something went wrong')).toBeInTheDocument();
+
+    rerender(
+      withRequiredProviders(
+        <DashboardContext.Provider value={{ activeSlug: 'jane' } as DashboardContextType}>
+          <DashboardSection section={SECTIONS.TEAM} account={account} />
+        </DashboardContext.Provider>,
+      ),
+    );
+    expect(await screen.findByText('Team section for jane')).toBeInTheDocument();
+    expect(screen.queryByText('Something went wrong')).not.toBeInTheDocument();
   });
 });
