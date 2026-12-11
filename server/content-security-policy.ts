@@ -3,6 +3,12 @@ import { kebabCase, mergeWith, omit } from 'lodash-es';
 import { WHITELABEL_DOMAINS } from '../lib/constants/whitelabel-providers';
 const env = process.env.OC_ENV;
 
+/** Request header on which `proxy.ts` passes the nonce on to `_document` */
+export const CSP_NONCE_HEADER = 'x-nonce';
+
+// Replaced by each request's nonce in `getCSPHeader`
+const NONCE_PLACEHOLDER = '__OC_REQUEST_NONCE__';
+
 const SELF = "'self'";
 const UNSAFE_INLINE = "'unsafe-inline'";
 const UNSAFE_EVAL = "'unsafe-eval'";
@@ -61,7 +67,7 @@ const COMMON_DIRECTIVES = {
   ].filter(Boolean),
   scriptSrc: [
     SELF,
-    "'nonce-__OC_REQUEST_NONCE__'",
+    `'nonce-${NONCE_PLACEHOLDER}'`,
     'maps.googleapis.com',
     'js.stripe.com',
     '*.paypal.com',
@@ -207,12 +213,18 @@ const getContentSecurityPolicyConfig = () => {
   }
 };
 
-export const getCSPHeader = () => {
-  const config = getContentSecurityPolicyConfig();
-  if (config) {
-    return {
-      key: config.reportOnly ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy',
-      value: getHeaderValueFromDirectives(config.directives),
-    };
+const cspConfig = getContentSecurityPolicyConfig();
+const cspHeaderTemplate = cspConfig && {
+  key: cspConfig.reportOnly ? 'Content-Security-Policy-Report-Only' : 'Content-Security-Policy',
+  value: getHeaderValueFromDirectives(cspConfig.directives),
+};
+
+/**
+ * Returns the Content Security Policy header for a request, allowing the scripts that carry `nonce`.
+ * Returns `undefined` when the policy is disabled (`test` and `ci` environments).
+ */
+export const getCSPHeader = (nonce: string) => {
+  if (cspHeaderTemplate) {
+    return { key: cspHeaderTemplate.key, value: cspHeaderTemplate.value.replaceAll(NONCE_PLACEHOLDER, nonce) };
   }
 };
