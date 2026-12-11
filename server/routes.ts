@@ -5,8 +5,6 @@ import trim from 'lodash-es/trim.js';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import downloadFileHandler from './download-file.ts';
-
 const baseApiUrl = process.env.INTERNAL_API_URL || process.env.API_URL;
 
 const maxAge = (maxAge: number = 60) => {
@@ -32,17 +30,14 @@ export default (expressApp: Express) => {
     return res.send(favicon);
   });
 
-  /* Helper to enable downloading files that are on S3 since Chrome and Firefox does
-   not allow cross-origin downloads when using the download attribute on an anchor tag,
-   see https://developer.mozilla.org/en-US/docs/Web/HTML/Element/a#attr-download. */
-  app.get('/api/download-file', downloadFileHandler);
-
   // NOTE: in production and staging environment, this is currently not used
   // we use Cloudflare workers to route the request directly to the API
   if (process.env.API_PROXY === 'true') {
     app.use(
       '/api',
       proxy(baseApiUrl!, {
+        // Served by Next.js (`pages/api/download-file.ts`), like the Cloudflare worker does in production
+        filter: req => req.path !== '/download-file',
         proxyReqOptDecorator: (proxyReqOpts, srcReq) => {
           for (const key of ['oc-env', 'oc-secret', 'oc-application', 'Content-Type', 'Cookie', 'Authorization']) {
             if (srcReq.headers[key]) {

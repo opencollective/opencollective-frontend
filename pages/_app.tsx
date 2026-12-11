@@ -194,17 +194,6 @@ class OpenCollectiveFrontendApp extends App<AppProps> {
   componentDidMount() {
     Router.events.on('routeChangeStart', forceFullPageLoad);
     Router.events.on('routeChangeError', reloadOnFailedSameUrlNavigation);
-    Router.events.on('routeChangeComplete', url => {
-      const paq = (window as Window & { _paq?: Array<unknown[]> })._paq;
-      if (paq) {
-        if (url.match(/\/signin\/sent/)) {
-          paq.push(['setCustomUrl', '/signin/sent']);
-        } else {
-          paq.push(['setCustomUrl', url]);
-        }
-        paq.push(['trackPageView']);
-      }
-    });
 
     if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       // eslint-disable-next-line no-console
