@@ -105,6 +105,18 @@ function parseFormatString(formatString: string): (keyof StructuredAddress)[] {
   return orderedFields;
 }
 
+/** Fields of the country's format in display order, or all fields when there is no format */
+function getOrderedFields(countryData: CountryData | undefined): readonly (keyof StructuredAddress)[] {
+  if (countryData?.lfmt) {
+    const parsedOrder = parseFormatString(countryData.lfmt);
+    if (parsedOrder.length > 0) {
+      return parsedOrder;
+    }
+  }
+
+  return OC_ADDRESS_FIELDS;
+}
+
 const i18nFieldLabel = (intl: IntlShape, name: string) => {
   const label = i18nLabels[name as keyof typeof i18nLabels];
   return label ? intl.formatMessage(label) : startCase(name);
@@ -139,15 +151,7 @@ export function getAddressFormFields(
 
   // Get country data for format string and subdivisions
   const countryData = getCountryData(countryCode) as CountryData;
-
-  // Determine field order from format string or use default order
-  let orderedFields: readonly (keyof StructuredAddress)[] = OC_ADDRESS_FIELDS;
-  if (countryData?.lfmt) {
-    const parsedOrder = parseFormatString(countryData.lfmt);
-    if (parsedOrder.length > 0) {
-      orderedFields = parsedOrder;
-    }
-  }
+  const orderedFields = getOrderedFields(countryData);
 
   // Get zones (sub_regions) for countries with states/provinces
   const zones: Zone[] = (countryData?.sub_regions || []).map(region => ({
@@ -188,4 +192,85 @@ export function getAddressFormFields(
   }
 
   return { fields, optionalFields };
+}
+
+type StructuredAddressErrorCode = 'required' | 'format';
+
+/**
+ * Checks a structured address against the country's address format, like the API does when it formats the address
+ * (`server/lib/address` in opencollective-api): required fields, state codes and the format of the zip when there is
+ * one. Returns the errors by field, empty when the address is valid or the country is unknown.
+ */
+export function getStructuredAddressErrors(
+  countryCode: string,
+  structured: StructuredAddress,
+): Partial<Record<keyof StructuredAddress, StructuredAddressErrorCode>> {
+  const fieldRequirements = getCountryFields(countryCode) as ReturnType<typeof _typeGetCountryFields>;
+  const countryData = getCountryData(countryCode) as CountryData;
+  if (!fieldRequirements || !countryData) {
+    return {};
+  }
+
+  const errors: Partial<Record<keyof StructuredAddress, StructuredAddressErrorCode>> = {};
+  for (const ocFieldName of OC_ADDRESS_FIELDS) {
+    const libFieldName = FIELD_NAME_MAP[ocFieldName];
+    const requirement = fieldRequirements[libFieldName as keyof typeof fieldRequirements];
+    if (requirement === 'required' && !structured[ocFieldName]?.trim()) {
+      errors[ocFieldName] = 'required';
+    }
+  }
+
+  const subRegions = countryData.sub_regions || [];
+  const zone = structured.zone?.trim();
+  if (!errors.zone && zone && subRegions.length > 0 && !subRegions.some(region => region.key === zone)) {
+    errors.zone = 'format';
+  }
+
+  const zip = structured.postalCode?.trim();
+  if (zip && countryData.zip) {
+    const subRegionZip = subRegions.find(region => region.key === zone)?.zip;
+    if (
+      !new RegExp(`^(?:${countryData.zip})$`).test(zip) ||
+      (subRegionZip && !new RegExp(`^(?:${subRegionZip})`).test(zip))
+    ) {
+      errors.postalCode = 'format';
+    }
+  }
+
+  return errors;
+}
+
+/**
+ * Returns the non-empty fields of a structured address that the country uses, with the state as a subdivision code
+ * (dropped when it does not match one), like the address fields do when they load an address.
+ */
+export function normalizeStructuredAddress(countryCode: string, structured: StructuredAddress): StructuredAddress {
+  const fieldRequirements = getCountryFields(countryCode) as ReturnType<typeof _typeGetCountryFields>;
+  const countryData = getCountryData(countryCode) as CountryData;
+  const subRegions = countryData?.sub_regions || [];
+  // Same selection as the displayed fields, see `getAddressFormFields`
+  const displayedFields = fieldRequirements ? getOrderedFields(countryData) : OC_ADDRESS_FIELDS;
+  const normalized: StructuredAddress = {};
+  for (const ocFieldName of displayedFields) {
+    const value = structured[ocFieldName];
+    const isUsed =
+      !fieldRequirements || ocFieldName === 'address2' || fieldRequirements[FIELD_NAME_MAP[ocFieldName]] !== undefined;
+    if (value && isUsed) {
+      normalized[ocFieldName] = value;
+    }
+  }
+
+  if (normalized.zone && subRegions.length > 0) {
+    const zone = normalized.zone.toLowerCase();
+    const region =
+      subRegions.find(region => region.key === normalized.zone) ||
+      subRegions.find(region => (region.name as unknown as string).toLowerCase() === zone);
+    if (region) {
+      normalized.zone = region.key;
+    } else {
+      delete normalized.zone;
+    }
+  }
+
+  return normalized;
 }

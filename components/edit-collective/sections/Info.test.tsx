@@ -15,6 +15,8 @@ jest.mock('../../../lib/hooks/useLoggedInUser', () => () => ({}));
 // Mock the address lib - now returns synchronously (lib-address/lite has all data bundled)
 jest.mock('../../../lib/address', () => ({
   getAddressFormFields: () => jest.fn<{ fields: AddressFieldConfig[]; optionalFields: string[] }, [string, string?]>,
+  getStructuredAddressErrors: () => ({}),
+  normalizeStructuredAddress: (_country: string, structured: object) => structured,
 }));
 
 type AccountFromQuery = QueryResult<AccountTaxInformationQuery>['data']['account'];
