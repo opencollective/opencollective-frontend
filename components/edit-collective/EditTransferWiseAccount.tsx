@@ -10,12 +10,14 @@ import type {
   ConnectedAccount,
   DeleteTransferWiseAccountMutation,
   DeleteTransferWiseAccountMutationVariables,
+  EditAccountSettingMutation,
+  EditAccountSettingMutationVariables,
   EditTransferWiseAccountQuery,
   EditTransferWiseAccountQueryVariables,
   TransferwiseOAuthUrlMutation,
   TransferwiseOAuthUrlMutationVariables,
 } from '@/lib/graphql/types/v2/graphql';
-import { editCollectiveSettingsMutation } from '@/lib/graphql/v1/mutations';
+import { editCollectivePageQuery } from '@/lib/graphql/v1/queries';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 
 import { ConnectedAccountBalanceCategoryPicker } from '../accounting/BalanceAccountingCategoryPicker';
@@ -26,6 +28,8 @@ import StyledCheckbox from '../StyledCheckbox';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
 import { useToast } from '../ui/useToast';
+
+import { editAccountSettingsMutation } from './mutations';
 
 const editTransferWiseAccountQuery = gql`
   query EditTransferWiseAccount($slug: String!) {
@@ -94,7 +98,14 @@ const EditTransferWiseAccount = ({ collective }: { collective: Account }) => {
     DeleteTransferWiseAccountMutation,
     DeleteTransferWiseAccountMutationVariables
   >(deleteTransferWiseAccountMutation);
-  const [setSettings, { loading: mutating }] = useMutation(editCollectiveSettingsMutation, { context: API_V1_CONTEXT });
+  const [setSettings, { loading: mutating }] = useMutation<
+    EditAccountSettingMutation,
+    EditAccountSettingMutationVariables
+  >(editAccountSettingsMutation, {
+    // The collective prop comes from the v1 `EditCollectivePage` query
+    refetchQueries: [{ query: editCollectivePageQuery, variables: { slug: collective.slug }, context: API_V1_CONTEXT }],
+    awaitRefetchQueries: true,
+  });
   const connectedAccounts = data?.account?.connectedAccounts;
   const userIsConnected = connectedAccounts?.some(
     account => account!.createdByAccount?.legacyId === LoggedInUser?.CollectiveId,
@@ -204,14 +215,9 @@ const EditTransferWiseAccount = ({ collective }: { collective: Account }) => {
   const handleUpdateSetting = async (generateReference: boolean) => {
     await setSettings({
       variables: {
-        id: collective.id,
-        settings: {
-          ...collective.settings,
-          transferwise: {
-            ...collective.settings.transferwise,
-            generateReference,
-          },
-        },
+        account: { slug: collective.slug },
+        key: 'transferwise.generateReference',
+        value: generateReference,
       },
     });
   };
