@@ -259,6 +259,16 @@ interface Account {
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -787,6 +797,11 @@ interface Account {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  """
+  paymentReceipts: [PaymentReceipt!]!
 
   """
   Webhooks registered on this account. Only available to admins. Scope: "webhooks".
@@ -3180,6 +3195,16 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -3736,6 +3761,11 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -5942,6 +5972,17 @@ enum OppositeAccountScope {
 }
 
 """
+A monthly payment receipt, consolidating the contributions of an account to a host
+"""
+type PaymentReceipt {
+  year: Int!
+  month: Int!
+  totalTransactions: Int!
+  fromAccount: Account!
+  host: Host!
+}
+
+"""
 A collection of webhooks
 """
 type WebhookCollection implements Collection {
@@ -6122,6 +6163,7 @@ enum ActivityType {
   PLATFORM_SUBSCRIPTION_UPDATED
   PLATFORM_BILLING_OVERDUE_REMINDER
   PLATFORM_BILLING_ADDITIONAL_CHARGES_NOTIFICATION
+  PLATFORM_SUBSCRIPTION_MISSING_ADDRESS_REMINDER
   ADDED_FUND_TO_ORG
   COLLECTIVE_TRANSACTION_PAID
   COLLECTIVE_USER_ADDED
@@ -10902,6 +10944,16 @@ type Bot implements Account {
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -11458,6 +11510,11 @@ type Bot implements Account {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -11999,6 +12056,16 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
   mainProfile: Account
   imageUrl(height: Int, format: ImageFormat): String
   backgroundImageUrl(height: Int, format: ImageFormat): String
+
+  """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
 
   """
   The time of creation
@@ -12557,6 +12624,11 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -13690,6 +13762,16 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -14246,6 +14328,11 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -15088,6 +15175,16 @@ type Individual implements Account {
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -15644,6 +15741,11 @@ type Individual implements Account {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -16136,6 +16238,10 @@ type Individual implements Account {
   isRoot: Boolean!
   requiresProfileCompletion: Boolean
   isFollowingConversation(id: String!): Boolean!
+
+  """
+  Whether the user has two-factor authentication enabled. Only for the user and for root, null otherwise
+  """
   hasTwoFactorAuth: Boolean
   newsletterOptIn: Boolean
 
@@ -16520,6 +16626,16 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   mainProfile: Account
   imageUrl(height: Int, format: ImageFormat): String
   backgroundImageUrl(height: Int, format: ImageFormat): String
+
+  """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
 
   """
   The time of creation
@@ -17078,6 +17194,11 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -18023,6 +18144,16 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -18579,6 +18710,11 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -19231,6 +19367,16 @@ type Vendor implements Account & AccountWithContributions {
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -19787,6 +19933,11 @@ type Vendor implements Account & AccountWithContributions {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -23322,6 +23473,7 @@ enum ActivityAndClassesType {
   PLATFORM_SUBSCRIPTION_UPDATED
   PLATFORM_BILLING_OVERDUE_REMINDER
   PLATFORM_BILLING_ADDITIONAL_CHARGES_NOTIFICATION
+  PLATFORM_SUBSCRIPTION_MISSING_ADDRESS_REMINDER
   ADDED_FUND_TO_ORG
   COLLECTIVE_TRANSACTION_PAID
   COLLECTIVE_USER_ADDED
@@ -23631,6 +23783,16 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   mainProfile: Account
   imageUrl(height: Int, format: ImageFormat): String
   backgroundImageUrl(height: Int, format: ImageFormat): String
+
+  """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
 
   """
   The time of creation
@@ -24189,6 +24351,11 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -24889,6 +25056,16 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -25445,6 +25622,11 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -31281,6 +31463,11 @@ input OrganizationCreateInput {
   """
   countryISO: String
   currency: Currency
+
+  """
+  The address of the organization. If no country is set, `countryISO` will be used.
+  """
+  location: LocationInput
 
   """
   The profile avatar image

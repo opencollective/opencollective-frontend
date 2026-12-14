@@ -141,6 +141,8 @@ export type Account = {
   paymentMethods?: Maybe<Array<Maybe<PaymentMethod>>>;
   /** The list of payment methods for this account that are pending a client confirmation (3D Secure / SCA) */
   paymentMethodsWithPendingConfirmation?: Maybe<Array<Maybe<PaymentMethod>>>;
+  /** Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. */
+  paymentReceipts: Array<PaymentReceipt>;
   /** The list of payout methods that this account can use to get paid */
   payoutMethods?: Maybe<Array<PayoutMethod>>;
   /** Logged-in user permissions on an account */
@@ -149,6 +151,10 @@ export type Account = {
   policies: Policies;
   /** The resource public id (ie: acc_xxxxxxxx) */
   publicId: Scalars['String']['output'];
+  /** The stored background image URL. Only for the Open Collective images service. */
+  rawBackgroundImageUrl?: Maybe<Scalars['String']['output']>;
+  /** The stored image URL. Only for the Open Collective images service. */
+  rawImageUrl?: Maybe<Scalars['String']['output']>;
   /** @deprecated 2023-01-16: Please use socialLinks */
   repositoryUrl?: Maybe<Scalars['String']['output']>;
   settings: Scalars['JSON']['output'];
@@ -1263,6 +1269,7 @@ export enum ActivityAndClassesType {
   PAYMENT_FAILED = 'PAYMENT_FAILED',
   PLATFORM_BILLING_ADDITIONAL_CHARGES_NOTIFICATION = 'PLATFORM_BILLING_ADDITIONAL_CHARGES_NOTIFICATION',
   PLATFORM_BILLING_OVERDUE_REMINDER = 'PLATFORM_BILLING_OVERDUE_REMINDER',
+  PLATFORM_SUBSCRIPTION_MISSING_ADDRESS_REMINDER = 'PLATFORM_SUBSCRIPTION_MISSING_ADDRESS_REMINDER',
   PLATFORM_SUBSCRIPTION_UPDATED = 'PLATFORM_SUBSCRIPTION_UPDATED',
   SUBSCRIPTION_ACTIVATED = 'SUBSCRIPTION_ACTIVATED',
   SUBSCRIPTION_CANCELED = 'SUBSCRIPTION_CANCELED',
@@ -1480,6 +1487,7 @@ export enum ActivityType {
   PAYMENT_FAILED = 'PAYMENT_FAILED',
   PLATFORM_BILLING_ADDITIONAL_CHARGES_NOTIFICATION = 'PLATFORM_BILLING_ADDITIONAL_CHARGES_NOTIFICATION',
   PLATFORM_BILLING_OVERDUE_REMINDER = 'PLATFORM_BILLING_OVERDUE_REMINDER',
+  PLATFORM_SUBSCRIPTION_MISSING_ADDRESS_REMINDER = 'PLATFORM_SUBSCRIPTION_MISSING_ADDRESS_REMINDER',
   PLATFORM_SUBSCRIPTION_UPDATED = 'PLATFORM_SUBSCRIPTION_UPDATED',
   SUBSCRIPTION_ACTIVATED = 'SUBSCRIPTION_ACTIVATED',
   SUBSCRIPTION_CANCELED = 'SUBSCRIPTION_CANCELED',
@@ -1795,6 +1803,8 @@ export type Bot = Account & {
   paymentMethods?: Maybe<Array<Maybe<PaymentMethod>>>;
   /** The list of payment methods for this account that are pending a client confirmation (3D Secure / SCA) */
   paymentMethodsWithPendingConfirmation?: Maybe<Array<Maybe<PaymentMethod>>>;
+  /** Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. */
+  paymentReceipts: Array<PaymentReceipt>;
   /** The list of payout methods that this collective can use to get paid. In most cases, admin only and scope: "expenses". */
   payoutMethods?: Maybe<Array<PayoutMethod>>;
   /** Logged-in user permissions on an account */
@@ -1803,6 +1813,10 @@ export type Bot = Account & {
   policies: Policies;
   /** The resource public id (ie: acc_xxxxxxxx) */
   publicId: Scalars['String']['output'];
+  /** The stored background image URL. Only for the Open Collective images service. */
+  rawBackgroundImageUrl?: Maybe<Scalars['String']['output']>;
+  /** The stored image URL. Only for the Open Collective images service. */
+  rawImageUrl?: Maybe<Scalars['String']['output']>;
   /** @deprecated 2023-01-16: Please use socialLinks */
   repositoryUrl?: Maybe<Scalars['String']['output']>;
   settings: Scalars['JSON']['output'];
@@ -2365,6 +2379,8 @@ export type Collective = Account & AccountWithContributions & AccountWithHost & 
   paymentMethods?: Maybe<Array<Maybe<PaymentMethod>>>;
   /** The list of payment methods for this account that are pending a client confirmation (3D Secure / SCA) */
   paymentMethodsWithPendingConfirmation?: Maybe<Array<Maybe<PaymentMethod>>>;
+  /** Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. */
+  paymentReceipts: Array<PaymentReceipt>;
   /** The list of payout methods that this collective can use to get paid. In most cases, admin only and scope: "expenses". */
   payoutMethods?: Maybe<Array<PayoutMethod>>;
   /** Logged-in user permissions on an account */
@@ -2380,6 +2396,10 @@ export type Collective = Account & AccountWithContributions & AccountWithHost & 
   policies: Policies;
   /** The resource public id (ie: acc_xxxxxxxx) */
   publicId: Scalars['String']['output'];
+  /** The stored background image URL. Only for the Open Collective images service. */
+  rawBackgroundImageUrl?: Maybe<Scalars['String']['output']>;
+  /** The stored image URL. Only for the Open Collective images service. */
+  rawImageUrl?: Maybe<Scalars['String']['output']>;
   /** @deprecated 2023-01-16: Please use socialLinks */
   repositoryUrl?: Maybe<Scalars['String']['output']>;
   settings: Scalars['JSON']['output'];
@@ -4622,6 +4642,8 @@ export type Event = Account & AccountWithContributions & AccountWithHost & Accou
   paymentMethods?: Maybe<Array<Maybe<PaymentMethod>>>;
   /** The list of payment methods for this account that are pending a client confirmation (3D Secure / SCA) */
   paymentMethodsWithPendingConfirmation?: Maybe<Array<Maybe<PaymentMethod>>>;
+  /** Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. */
+  paymentReceipts: Array<PaymentReceipt>;
   /** The list of payout methods that this collective can use to get paid. In most cases, admin only and scope: "expenses". */
   payoutMethods?: Maybe<Array<PayoutMethod>>;
   /** Logged-in user permissions on an account */
@@ -4636,6 +4658,10 @@ export type Event = Account & AccountWithContributions & AccountWithHost & Accou
   privateInstructions?: Maybe<Scalars['String']['output']>;
   /** The resource public id (ie: acc_xxxxxxxx) */
   publicId: Scalars['String']['output'];
+  /** The stored background image URL. Only for the Open Collective images service. */
+  rawBackgroundImageUrl?: Maybe<Scalars['String']['output']>;
+  /** The stored image URL. Only for the Open Collective images service. */
+  rawImageUrl?: Maybe<Scalars['String']['output']>;
   /** @deprecated 2023-01-16: Please use socialLinks */
   repositoryUrl?: Maybe<Scalars['String']['output']>;
   settings: Scalars['JSON']['output'];
@@ -6121,6 +6147,8 @@ export type Fund = Account & AccountWithContributions & AccountWithHost & {
   paymentMethods?: Maybe<Array<Maybe<PaymentMethod>>>;
   /** The list of payment methods for this account that are pending a client confirmation (3D Secure / SCA) */
   paymentMethodsWithPendingConfirmation?: Maybe<Array<Maybe<PaymentMethod>>>;
+  /** Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. */
+  paymentReceipts: Array<PaymentReceipt>;
   /** The list of payout methods that this collective can use to get paid. In most cases, admin only and scope: "expenses". */
   payoutMethods?: Maybe<Array<PayoutMethod>>;
   /** Logged-in user permissions on an account */
@@ -6133,6 +6161,10 @@ export type Fund = Account & AccountWithContributions & AccountWithHost & {
   policies: Policies;
   /** The resource public id (ie: acc_xxxxxxxx) */
   publicId: Scalars['String']['output'];
+  /** The stored background image URL. Only for the Open Collective images service. */
+  rawBackgroundImageUrl?: Maybe<Scalars['String']['output']>;
+  /** The stored image URL. Only for the Open Collective images service. */
+  rawImageUrl?: Maybe<Scalars['String']['output']>;
   /** @deprecated 2023-01-16: Please use socialLinks */
   repositoryUrl?: Maybe<Scalars['String']['output']>;
   settings: Scalars['JSON']['output'];
@@ -6852,6 +6884,8 @@ export type Host = Account & AccountWithContributions & AccountWithPlatformSubsc
   paymentMethods?: Maybe<Array<Maybe<PaymentMethod>>>;
   /** The list of payment methods for this account that are pending a client confirmation (3D Secure / SCA) */
   paymentMethodsWithPendingConfirmation?: Maybe<Array<Maybe<PaymentMethod>>>;
+  /** Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. */
+  paymentReceipts: Array<PaymentReceipt>;
   /** The list of payout methods that this collective can use to get paid. In most cases, admin only and scope: "expenses". */
   payoutMethods?: Maybe<Array<PayoutMethod>>;
   /**
@@ -6884,6 +6918,10 @@ export type Host = Account & AccountWithContributions & AccountWithPlatformSubsc
   potentialVendors: AccountCollection;
   /** The resource public id (ie: acc_xxxxxxxx) */
   publicId: Scalars['String']['output'];
+  /** The stored background image URL. Only for the Open Collective images service. */
+  rawBackgroundImageUrl?: Maybe<Scalars['String']['output']>;
+  /** The stored image URL. Only for the Open Collective images service. */
+  rawImageUrl?: Maybe<Scalars['String']['output']>;
   /** @deprecated 2023-01-16: Please use socialLinks */
   repositoryUrl?: Maybe<Scalars['String']['output']>;
   /**
@@ -8537,6 +8575,7 @@ export type Individual = Account & {
   /** Whether this account has a public profile that can be linked to */
   hasPublicProfile: Scalars['Boolean']['output'];
   hasSeenLatestChangelogEntry?: Maybe<Scalars['Boolean']['output']>;
+  /** Whether the user has two-factor authentication enabled. Only for the user and for root, null otherwise */
   hasTwoFactorAuth?: Maybe<Scalars['Boolean']['output']>;
   /** If the individual is a host account, this will return the matching Host object */
   host?: Maybe<Host>;
@@ -8613,6 +8652,8 @@ export type Individual = Account & {
   paymentMethods?: Maybe<Array<Maybe<PaymentMethod>>>;
   /** The list of payment methods for this account that are pending a client confirmation (3D Secure / SCA) */
   paymentMethodsWithPendingConfirmation?: Maybe<Array<Maybe<PaymentMethod>>>;
+  /** Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. */
+  paymentReceipts: Array<PaymentReceipt>;
   /** The list of payout methods that this collective can use to get paid. In most cases, admin only and scope: "expenses". */
   payoutMethods?: Maybe<Array<PayoutMethod>>;
   /** Logged-in user permissions on an account */
@@ -8623,6 +8664,10 @@ export type Individual = Account & {
   policies: Policies;
   /** The resource public id (ie: acc_xxxxxxxx) */
   publicId: Scalars['String']['output'];
+  /** The stored background image URL. Only for the Open Collective images service. */
+  rawBackgroundImageUrl?: Maybe<Scalars['String']['output']>;
+  /** The stored image URL. Only for the Open Collective images service. */
+  rawImageUrl?: Maybe<Scalars['String']['output']>;
   /** @deprecated 2023-01-16: Please use socialLinks */
   repositoryUrl?: Maybe<Scalars['String']['output']>;
   requiresProfileCompletion?: Maybe<Scalars['Boolean']['output']>;
@@ -11767,6 +11812,8 @@ export type Organization = Account & AccountWithContributions & AccountWithPlatf
   paymentMethods?: Maybe<Array<Maybe<PaymentMethod>>>;
   /** The list of payment methods for this account that are pending a client confirmation (3D Secure / SCA) */
   paymentMethodsWithPendingConfirmation?: Maybe<Array<Maybe<PaymentMethod>>>;
+  /** Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. */
+  paymentReceipts: Array<PaymentReceipt>;
   /** The list of payout methods that this collective can use to get paid. In most cases, admin only and scope: "expenses". */
   payoutMethods?: Maybe<Array<PayoutMethod>>;
   /** If the host supports PayPal, this will contain the client ID to use in the frontend */
@@ -11786,6 +11833,10 @@ export type Organization = Account & AccountWithContributions & AccountWithPlatf
   potentialVendors: AccountCollection;
   /** The resource public id (ie: acc_xxxxxxxx) */
   publicId: Scalars['String']['output'];
+  /** The stored background image URL. Only for the Open Collective images service. */
+  rawBackgroundImageUrl?: Maybe<Scalars['String']['output']>;
+  /** The stored image URL. Only for the Open Collective images service. */
+  rawImageUrl?: Maybe<Scalars['String']['output']>;
   /** @deprecated 2023-01-16: Please use socialLinks */
   repositoryUrl?: Maybe<Scalars['String']['output']>;
   /** Returns the legal documents required by this host */
@@ -12342,6 +12393,8 @@ export type OrganizationCreateInput = {
   /** The profile avatar image */
   image?: InputMaybe<Scalars['Upload']['input']>;
   legalName?: InputMaybe<Scalars['String']['input']>;
+  /** The address of the organization. If no country is set, `countryISO` will be used. */
+  location?: InputMaybe<LocationInput>;
   name: Scalars['String']['input'];
   settings?: InputMaybe<Scalars['JSON']['input']>;
   slug: Scalars['String']['input'];
@@ -12562,6 +12615,16 @@ export enum PaymentMethodType {
   /** @deprecated Please use uppercase values */
   virtual_card = 'virtual_card'
 }
+
+/** A monthly payment receipt, consolidating the contributions of an account to a host */
+export type PaymentReceipt = {
+  __typename?: 'PaymentReceipt';
+  fromAccount: Account;
+  host: Host;
+  month: Scalars['Int']['output'];
+  totalTransactions: Scalars['Int']['output'];
+  year: Scalars['Int']['output'];
+};
 
 /** A payout method */
 export type PayoutMethod = {
@@ -12987,6 +13050,8 @@ export type Platform = Account & AccountWithHost & AccountWithParent & {
   paymentMethods?: Maybe<Array<Maybe<PaymentMethod>>>;
   /** The list of payment methods for this account that are pending a client confirmation (3D Secure / SCA) */
   paymentMethodsWithPendingConfirmation?: Maybe<Array<Maybe<PaymentMethod>>>;
+  /** Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. */
+  paymentReceipts: Array<PaymentReceipt>;
   /** The list of payout methods that this collective can use to get paid. In most cases, admin only and scope: "expenses". */
   payoutMethods?: Maybe<Array<PayoutMethod>>;
   /** Logged-in user permissions on an account */
@@ -12997,6 +13062,10 @@ export type Platform = Account & AccountWithHost & AccountWithParent & {
   policies: Policies;
   /** The resource public id (ie: acc_xxxxxxxx) */
   publicId: Scalars['String']['output'];
+  /** The stored background image URL. Only for the Open Collective images service. */
+  rawBackgroundImageUrl?: Maybe<Scalars['String']['output']>;
+  /** The stored image URL. Only for the Open Collective images service. */
+  rawImageUrl?: Maybe<Scalars['String']['output']>;
   /** @deprecated 2023-01-16: Please use socialLinks */
   repositoryUrl?: Maybe<Scalars['String']['output']>;
   settings: Scalars['JSON']['output'];
@@ -13870,6 +13939,8 @@ export type Project = Account & AccountWithContributions & AccountWithHost & Acc
   paymentMethods?: Maybe<Array<Maybe<PaymentMethod>>>;
   /** The list of payment methods for this account that are pending a client confirmation (3D Secure / SCA) */
   paymentMethodsWithPendingConfirmation?: Maybe<Array<Maybe<PaymentMethod>>>;
+  /** Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. */
+  paymentReceipts: Array<PaymentReceipt>;
   /** The list of payout methods that this collective can use to get paid. In most cases, admin only and scope: "expenses". */
   payoutMethods?: Maybe<Array<PayoutMethod>>;
   /** Logged-in user permissions on an account */
@@ -13882,6 +13953,10 @@ export type Project = Account & AccountWithContributions & AccountWithHost & Acc
   policies: Policies;
   /** The resource public id (ie: acc_xxxxxxxx) */
   publicId: Scalars['String']['output'];
+  /** The stored background image URL. Only for the Open Collective images service. */
+  rawBackgroundImageUrl?: Maybe<Scalars['String']['output']>;
+  /** The stored image URL. Only for the Open Collective images service. */
+  rawImageUrl?: Maybe<Scalars['String']['output']>;
   /** @deprecated 2023-01-16: Please use socialLinks */
   repositoryUrl?: Maybe<Scalars['String']['output']>;
   settings: Scalars['JSON']['output'];
@@ -16523,6 +16598,8 @@ export type Vendor = Account & AccountWithContributions & {
   paymentMethods?: Maybe<Array<Maybe<PaymentMethod>>>;
   /** The list of payment methods for this account that are pending a client confirmation (3D Secure / SCA) */
   paymentMethodsWithPendingConfirmation?: Maybe<Array<Maybe<PaymentMethod>>>;
+  /** Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. */
+  paymentReceipts: Array<PaymentReceipt>;
   /** The list of payout methods that this collective can use to get paid. In most cases, admin only and scope: "expenses". */
   payoutMethods?: Maybe<Array<PayoutMethod>>;
   /** Logged-in user permissions on an account */
@@ -16535,6 +16612,10 @@ export type Vendor = Account & AccountWithContributions & {
   policies: Policies;
   /** The resource public id (ie: acc_xxxxxxxx) */
   publicId: Scalars['String']['output'];
+  /** The stored background image URL. Only for the Open Collective images service. */
+  rawBackgroundImageUrl?: Maybe<Scalars['String']['output']>;
+  /** The stored image URL. Only for the Open Collective images service. */
+  rawImageUrl?: Maybe<Scalars['String']['output']>;
   /** @deprecated 2023-01-16: Please use socialLinks */
   repositoryUrl?: Maybe<Scalars['String']['output']>;
   settings: Scalars['JSON']['output'];
@@ -146173,6 +146254,134 @@ export type InfoSettingsDashboardQuery = { __typename?: 'Query', account?:
     | { __typename?: 'Vendor', id: string, legacyId: number, name?: string | null, slug: string, legalName?: string | null, description?: string | null, longDescription?: string | null, isActive?: boolean | null, isPrivate: boolean, isHost: boolean, tags?: Array<string | null> | null, hasPublicProfile: boolean, currency: Currency, type: AccountType, settings: any, image?: string | null, features: { __typename?: 'CollectiveFeatures', id: string, PUBLIC_PROFILE?: CollectiveFeatureStatus | null }, location?: { __typename?: 'Location', name?: string | null, address?: string | null, country?: string | null, lat?: number | null, long?: number | null, structured?: any | null } | null, socialLinks: Array<{ __typename?: 'SocialLink', type: SocialLinkType, url: any }> }
    | null };
 
+export type TransactionsDownloadInvoicesQueryVariables = Exact<{
+  slug: Scalars['String']['input'];
+}>;
+
+
+export type TransactionsDownloadInvoicesQuery = { __typename?: 'Query', account?:
+    | { __typename?: 'Bot', id: string, paymentReceipts: Array<{ __typename?: 'PaymentReceipt', year: number, month: number, totalTransactions: number, fromAccount:
+          | { __typename?: 'Bot', id: string, slug: string }
+          | { __typename?: 'Collective', id: string, slug: string }
+          | { __typename?: 'Event', id: string, slug: string }
+          | { __typename?: 'Fund', id: string, slug: string }
+          | { __typename?: 'Host', id: string, slug: string }
+          | { __typename?: 'Individual', id: string, slug: string }
+          | { __typename?: 'Organization', id: string, slug: string }
+          | { __typename?: 'Platform', id: string, slug: string }
+          | { __typename?: 'Project', id: string, slug: string }
+          | { __typename?: 'Vendor', id: string, slug: string }
+        , host: { __typename?: 'Host', id: string, slug: string, name?: string | null, imageUrl?: string | null } }> }
+    | { __typename?: 'Collective', id: string, paymentReceipts: Array<{ __typename?: 'PaymentReceipt', year: number, month: number, totalTransactions: number, fromAccount:
+          | { __typename?: 'Bot', id: string, slug: string }
+          | { __typename?: 'Collective', id: string, slug: string }
+          | { __typename?: 'Event', id: string, slug: string }
+          | { __typename?: 'Fund', id: string, slug: string }
+          | { __typename?: 'Host', id: string, slug: string }
+          | { __typename?: 'Individual', id: string, slug: string }
+          | { __typename?: 'Organization', id: string, slug: string }
+          | { __typename?: 'Platform', id: string, slug: string }
+          | { __typename?: 'Project', id: string, slug: string }
+          | { __typename?: 'Vendor', id: string, slug: string }
+        , host: { __typename?: 'Host', id: string, slug: string, name?: string | null, imageUrl?: string | null } }> }
+    | { __typename?: 'Event', id: string, paymentReceipts: Array<{ __typename?: 'PaymentReceipt', year: number, month: number, totalTransactions: number, fromAccount:
+          | { __typename?: 'Bot', id: string, slug: string }
+          | { __typename?: 'Collective', id: string, slug: string }
+          | { __typename?: 'Event', id: string, slug: string }
+          | { __typename?: 'Fund', id: string, slug: string }
+          | { __typename?: 'Host', id: string, slug: string }
+          | { __typename?: 'Individual', id: string, slug: string }
+          | { __typename?: 'Organization', id: string, slug: string }
+          | { __typename?: 'Platform', id: string, slug: string }
+          | { __typename?: 'Project', id: string, slug: string }
+          | { __typename?: 'Vendor', id: string, slug: string }
+        , host: { __typename?: 'Host', id: string, slug: string, name?: string | null, imageUrl?: string | null } }> }
+    | { __typename?: 'Fund', id: string, paymentReceipts: Array<{ __typename?: 'PaymentReceipt', year: number, month: number, totalTransactions: number, fromAccount:
+          | { __typename?: 'Bot', id: string, slug: string }
+          | { __typename?: 'Collective', id: string, slug: string }
+          | { __typename?: 'Event', id: string, slug: string }
+          | { __typename?: 'Fund', id: string, slug: string }
+          | { __typename?: 'Host', id: string, slug: string }
+          | { __typename?: 'Individual', id: string, slug: string }
+          | { __typename?: 'Organization', id: string, slug: string }
+          | { __typename?: 'Platform', id: string, slug: string }
+          | { __typename?: 'Project', id: string, slug: string }
+          | { __typename?: 'Vendor', id: string, slug: string }
+        , host: { __typename?: 'Host', id: string, slug: string, name?: string | null, imageUrl?: string | null } }> }
+    | { __typename?: 'Host', id: string, paymentReceipts: Array<{ __typename?: 'PaymentReceipt', year: number, month: number, totalTransactions: number, fromAccount:
+          | { __typename?: 'Bot', id: string, slug: string }
+          | { __typename?: 'Collective', id: string, slug: string }
+          | { __typename?: 'Event', id: string, slug: string }
+          | { __typename?: 'Fund', id: string, slug: string }
+          | { __typename?: 'Host', id: string, slug: string }
+          | { __typename?: 'Individual', id: string, slug: string }
+          | { __typename?: 'Organization', id: string, slug: string }
+          | { __typename?: 'Platform', id: string, slug: string }
+          | { __typename?: 'Project', id: string, slug: string }
+          | { __typename?: 'Vendor', id: string, slug: string }
+        , host: { __typename?: 'Host', id: string, slug: string, name?: string | null, imageUrl?: string | null } }> }
+    | { __typename?: 'Individual', id: string, paymentReceipts: Array<{ __typename?: 'PaymentReceipt', year: number, month: number, totalTransactions: number, fromAccount:
+          | { __typename?: 'Bot', id: string, slug: string }
+          | { __typename?: 'Collective', id: string, slug: string }
+          | { __typename?: 'Event', id: string, slug: string }
+          | { __typename?: 'Fund', id: string, slug: string }
+          | { __typename?: 'Host', id: string, slug: string }
+          | { __typename?: 'Individual', id: string, slug: string }
+          | { __typename?: 'Organization', id: string, slug: string }
+          | { __typename?: 'Platform', id: string, slug: string }
+          | { __typename?: 'Project', id: string, slug: string }
+          | { __typename?: 'Vendor', id: string, slug: string }
+        , host: { __typename?: 'Host', id: string, slug: string, name?: string | null, imageUrl?: string | null } }> }
+    | { __typename?: 'Organization', id: string, paymentReceipts: Array<{ __typename?: 'PaymentReceipt', year: number, month: number, totalTransactions: number, fromAccount:
+          | { __typename?: 'Bot', id: string, slug: string }
+          | { __typename?: 'Collective', id: string, slug: string }
+          | { __typename?: 'Event', id: string, slug: string }
+          | { __typename?: 'Fund', id: string, slug: string }
+          | { __typename?: 'Host', id: string, slug: string }
+          | { __typename?: 'Individual', id: string, slug: string }
+          | { __typename?: 'Organization', id: string, slug: string }
+          | { __typename?: 'Platform', id: string, slug: string }
+          | { __typename?: 'Project', id: string, slug: string }
+          | { __typename?: 'Vendor', id: string, slug: string }
+        , host: { __typename?: 'Host', id: string, slug: string, name?: string | null, imageUrl?: string | null } }> }
+    | { __typename?: 'Platform', id: string, paymentReceipts: Array<{ __typename?: 'PaymentReceipt', year: number, month: number, totalTransactions: number, fromAccount:
+          | { __typename?: 'Bot', id: string, slug: string }
+          | { __typename?: 'Collective', id: string, slug: string }
+          | { __typename?: 'Event', id: string, slug: string }
+          | { __typename?: 'Fund', id: string, slug: string }
+          | { __typename?: 'Host', id: string, slug: string }
+          | { __typename?: 'Individual', id: string, slug: string }
+          | { __typename?: 'Organization', id: string, slug: string }
+          | { __typename?: 'Platform', id: string, slug: string }
+          | { __typename?: 'Project', id: string, slug: string }
+          | { __typename?: 'Vendor', id: string, slug: string }
+        , host: { __typename?: 'Host', id: string, slug: string, name?: string | null, imageUrl?: string | null } }> }
+    | { __typename?: 'Project', id: string, paymentReceipts: Array<{ __typename?: 'PaymentReceipt', year: number, month: number, totalTransactions: number, fromAccount:
+          | { __typename?: 'Bot', id: string, slug: string }
+          | { __typename?: 'Collective', id: string, slug: string }
+          | { __typename?: 'Event', id: string, slug: string }
+          | { __typename?: 'Fund', id: string, slug: string }
+          | { __typename?: 'Host', id: string, slug: string }
+          | { __typename?: 'Individual', id: string, slug: string }
+          | { __typename?: 'Organization', id: string, slug: string }
+          | { __typename?: 'Platform', id: string, slug: string }
+          | { __typename?: 'Project', id: string, slug: string }
+          | { __typename?: 'Vendor', id: string, slug: string }
+        , host: { __typename?: 'Host', id: string, slug: string, name?: string | null, imageUrl?: string | null } }> }
+    | { __typename?: 'Vendor', id: string, paymentReceipts: Array<{ __typename?: 'PaymentReceipt', year: number, month: number, totalTransactions: number, fromAccount:
+          | { __typename?: 'Bot', id: string, slug: string }
+          | { __typename?: 'Collective', id: string, slug: string }
+          | { __typename?: 'Event', id: string, slug: string }
+          | { __typename?: 'Fund', id: string, slug: string }
+          | { __typename?: 'Host', id: string, slug: string }
+          | { __typename?: 'Individual', id: string, slug: string }
+          | { __typename?: 'Organization', id: string, slug: string }
+          | { __typename?: 'Platform', id: string, slug: string }
+          | { __typename?: 'Project', id: string, slug: string }
+          | { __typename?: 'Vendor', id: string, slug: string }
+        , host: { __typename?: 'Host', id: string, slug: string, name?: string | null, imageUrl?: string | null } }> }
+   | null };
+
 export type UpdateFilterCategoriesMutationVariables = Exact<{
   account: AccountReferenceInput;
   key: Scalars['AccountSettingsKey']['input'];
@@ -172754,6 +172963,7 @@ export const FiscalHostingDocument = {"kind":"Document","definitions":[{"kind":"
 export const UpdateAccountSettingsDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"UpdateAccountSettings"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"account"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"key"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountSettingsKey"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"value"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"JSON"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"editAccountSetting"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"account"},"value":{"kind":"Variable","name":{"kind":"Name","value":"account"}}},{"kind":"Argument","name":{"kind":"Name","value":"key"},"value":{"kind":"Variable","name":{"kind":"Name","value":"key"}}},{"kind":"Argument","name":{"kind":"Name","value":"value"},"value":{"kind":"Variable","name":{"kind":"Name","value":"value"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"legacyId"}},{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"isActive"}},{"kind":"Field","name":{"kind":"Name","value":"settings"}}]}}]}}]} as unknown as DocumentNode<UpdateAccountSettingsMutation, UpdateAccountSettingsMutationVariables>;
 export const EditAccountDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"EditAccount"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"account"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountUpdateInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"editAccount"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"account"},"value":{"kind":"Variable","name":{"kind":"Name","value":"account"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"FragmentSpread","name":{"kind":"Name","value":"EditAccount"}}]}}]}},{"kind":"FragmentDefinition","name":{"kind":"Name","value":"EditAccount"},"typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Account"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"legacyId"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}},{"kind":"Field","name":{"kind":"Name","value":"legalName"}},{"kind":"Field","alias":{"kind":"Name","value":"image"},"name":{"kind":"Name","value":"imageUrl"}},{"kind":"Field","name":{"kind":"Name","value":"description"}},{"kind":"Field","name":{"kind":"Name","value":"longDescription"}},{"kind":"Field","name":{"kind":"Name","value":"isActive"}},{"kind":"Field","name":{"kind":"Name","value":"isPrivate"}},{"kind":"Field","name":{"kind":"Name","value":"isHost"}},{"kind":"Field","name":{"kind":"Name","value":"tags"}},{"kind":"Field","name":{"kind":"Name","value":"hasPublicProfile"}},{"kind":"Field","name":{"kind":"Name","value":"features"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"PUBLIC_PROFILE"}}]}},{"kind":"Field","name":{"kind":"Name","value":"location"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"address"}},{"kind":"Field","name":{"kind":"Name","value":"country"}},{"kind":"Field","name":{"kind":"Name","value":"lat"}},{"kind":"Field","name":{"kind":"Name","value":"long"}},{"kind":"Field","name":{"kind":"Name","value":"structured"}}]}},{"kind":"Field","name":{"kind":"Name","value":"currency"}},{"kind":"Field","name":{"kind":"Name","value":"socialLinks"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"url"}}]}},{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"settings"}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Individual"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"company"}}]}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Event"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"startsAt"}},{"kind":"Field","name":{"kind":"Name","value":"endsAt"}},{"kind":"Field","name":{"kind":"Name","value":"timezone"}},{"kind":"Field","name":{"kind":"Name","value":"privateInstructions"}}]}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"AccountWithHost"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"host"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}},{"kind":"Field","name":{"kind":"Name","value":"location"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"country"}}]}}]}}]}}]}}]} as unknown as DocumentNode<EditAccountMutation, EditAccountMutationVariables>;
 export const InfoSettingsDashboardDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"InfoSettingsDashboard"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"id"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"account"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"id"},"value":{"kind":"Variable","name":{"kind":"Name","value":"id"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"FragmentSpread","name":{"kind":"Name","value":"EditAccount"}}]}}]}},{"kind":"FragmentDefinition","name":{"kind":"Name","value":"EditAccount"},"typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Account"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"legacyId"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}},{"kind":"Field","name":{"kind":"Name","value":"legalName"}},{"kind":"Field","alias":{"kind":"Name","value":"image"},"name":{"kind":"Name","value":"imageUrl"}},{"kind":"Field","name":{"kind":"Name","value":"description"}},{"kind":"Field","name":{"kind":"Name","value":"longDescription"}},{"kind":"Field","name":{"kind":"Name","value":"isActive"}},{"kind":"Field","name":{"kind":"Name","value":"isPrivate"}},{"kind":"Field","name":{"kind":"Name","value":"isHost"}},{"kind":"Field","name":{"kind":"Name","value":"tags"}},{"kind":"Field","name":{"kind":"Name","value":"hasPublicProfile"}},{"kind":"Field","name":{"kind":"Name","value":"features"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"PUBLIC_PROFILE"}}]}},{"kind":"Field","name":{"kind":"Name","value":"location"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"address"}},{"kind":"Field","name":{"kind":"Name","value":"country"}},{"kind":"Field","name":{"kind":"Name","value":"lat"}},{"kind":"Field","name":{"kind":"Name","value":"long"}},{"kind":"Field","name":{"kind":"Name","value":"structured"}}]}},{"kind":"Field","name":{"kind":"Name","value":"currency"}},{"kind":"Field","name":{"kind":"Name","value":"socialLinks"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"url"}}]}},{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"settings"}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Individual"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"company"}}]}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"Event"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"startsAt"}},{"kind":"Field","name":{"kind":"Name","value":"endsAt"}},{"kind":"Field","name":{"kind":"Name","value":"timezone"}},{"kind":"Field","name":{"kind":"Name","value":"privateInstructions"}}]}},{"kind":"InlineFragment","typeCondition":{"kind":"NamedType","name":{"kind":"Name","value":"AccountWithHost"}},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"host"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}},{"kind":"Field","name":{"kind":"Name","value":"location"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"country"}}]}}]}}]}}]}}]} as unknown as DocumentNode<InfoSettingsDashboardQuery, InfoSettingsDashboardQueryVariables>;
+export const TransactionsDownloadInvoicesDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"TransactionsDownloadInvoices"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"slug"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"account"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"slug"},"value":{"kind":"Variable","name":{"kind":"Name","value":"slug"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"paymentReceipts"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"year"}},{"kind":"Field","name":{"kind":"Name","value":"month"}},{"kind":"Field","name":{"kind":"Name","value":"totalTransactions"}},{"kind":"Field","name":{"kind":"Name","value":"fromAccount"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}}]}},{"kind":"Field","name":{"kind":"Name","value":"host"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"imageUrl"}}]}}]}}]}}]}}]} as unknown as DocumentNode<TransactionsDownloadInvoicesQuery, TransactionsDownloadInvoicesQueryVariables>;
 export const UpdateFilterCategoriesDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"UpdateFilterCategories"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"account"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"key"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountSettingsKey"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"value"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"JSON"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"editAccountSetting"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"account"},"value":{"kind":"Variable","name":{"kind":"Name","value":"account"}}},{"kind":"Argument","name":{"kind":"Name","value":"key"},"value":{"kind":"Variable","name":{"kind":"Name","value":"key"}}},{"kind":"Argument","name":{"kind":"Name","value":"value"},"value":{"kind":"Variable","name":{"kind":"Name","value":"value"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"type"}},{"kind":"Field","name":{"kind":"Name","value":"isActive"}},{"kind":"Field","name":{"kind":"Name","value":"settings"}}]}}]}}]} as unknown as DocumentNode<UpdateFilterCategoriesMutation, UpdateFilterCategoriesMutationVariables>;
 export const SetPoliciesDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"mutation","name":{"kind":"Name","value":"SetPolicies"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"account"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"AccountReferenceInput"}}}},{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"policies"}},"type":{"kind":"NonNullType","type":{"kind":"NamedType","name":{"kind":"Name","value":"PoliciesInput"}}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"setPolicies"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"account"},"value":{"kind":"Variable","name":{"kind":"Name","value":"account"}}},{"kind":"Argument","name":{"kind":"Name","value":"policies"},"value":{"kind":"Variable","name":{"kind":"Name","value":"policies"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"policies"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"EXPENSE_AUTHOR_CANNOT_APPROVE"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"enabled"}},{"kind":"Field","name":{"kind":"Name","value":"amountInCents"}},{"kind":"Field","name":{"kind":"Name","value":"appliesToHostedCollectives"}},{"kind":"Field","name":{"kind":"Name","value":"appliesToSingleAdminCollectives"}}]}},{"kind":"Field","name":{"kind":"Name","value":"REQUIRE_2FA_FOR_ADMINS"}},{"kind":"Field","name":{"kind":"Name","value":"COLLECTIVE_ADMINS_CAN_REFUND"}},{"kind":"Field","name":{"kind":"Name","value":"COLLECTIVE_MINIMUM_ADMINS"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"numberOfAdmins"}},{"kind":"Field","name":{"kind":"Name","value":"applies"}},{"kind":"Field","name":{"kind":"Name","value":"freeze"}}]}},{"kind":"Field","name":{"kind":"Name","value":"EXPENSE_CATEGORIZATION"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"requiredForExpenseSubmitters"}},{"kind":"Field","name":{"kind":"Name","value":"requiredForCollectiveAdmins"}}]}},{"kind":"Field","name":{"kind":"Name","value":"USE_VENDOR_POLICY"}},{"kind":"Field","name":{"kind":"Name","value":"TAX_FORM_THRESHOLDS"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"US"}},{"kind":"Field","name":{"kind":"Name","value":"NON_US"}},{"kind":"Field","name":{"kind":"Name","value":"includePayPalExpenses"}}]}}]}}]}}]}}]} as unknown as DocumentNode<SetPoliciesMutation, SetPoliciesMutationVariables>;
 export const SecurityAccountDocument = {"kind":"Document","definitions":[{"kind":"OperationDefinition","operation":"query","name":{"kind":"Name","value":"SecurityAccount"},"variableDefinitions":[{"kind":"VariableDefinition","variable":{"kind":"Variable","name":{"kind":"Name","value":"slug"}},"type":{"kind":"NamedType","name":{"kind":"Name","value":"String"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"account"},"arguments":[{"kind":"Argument","name":{"kind":"Name","value":"slug"},"value":{"kind":"Variable","name":{"kind":"Name","value":"slug"}}}],"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"slug"}},{"kind":"Field","name":{"kind":"Name","value":"name"}},{"kind":"Field","name":{"kind":"Name","value":"isHost"}},{"kind":"Field","name":{"kind":"Name","value":"settings"}},{"kind":"Field","name":{"kind":"Name","value":"currency"}},{"kind":"Field","name":{"kind":"Name","value":"policies"},"selectionSet":{"kind":"SelectionSet","selections":[{"kind":"Field","name":{"kind":"Name","value":"id"}},{"kind":"Field","name":{"kind":"Name","value":"REQUIRE_2FA_FOR_ADMINS"}}]}}]}}]}}]} as unknown as DocumentNode<SecurityAccountQuery, SecurityAccountQueryVariables>;
