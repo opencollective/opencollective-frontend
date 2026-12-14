@@ -444,10 +444,6 @@ const addMemberInvitationQuery = graphql(
   },
 );
 
-const addGraphql = compose(
-  addInviteMembersMutation,
-  addEditCollectiveContactMutation,
-  addMemberInvitationQuery,
-);
+const addGraphql = compose(addInviteMembersMutation, addEditCollectiveContactMutation, addMemberInvitationQuery);
 
 export default addGraphql(withRouter(OnboardingModal));
