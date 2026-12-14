@@ -7,6 +7,7 @@ import { i18nGraphqlException } from '../../lib/errors';
 import type { Account, AccountingCategory, Expense, Host } from '../../lib/graphql/types/v2/graphql';
 import { cn } from '../../lib/utils';
 
+import type { AccountingCategorySelectProps } from '../AccountingCategorySelect';
 import AccountingCategorySelect from '../AccountingCategorySelect';
 import Spinner from '../Spinner';
 import { Button } from '../ui/Button';
@@ -19,7 +20,7 @@ type ExpenseAccountingCategoryPillProps = {
   expense: Expense;
   canEdit: boolean;
   account: Account;
-  host: Host;
+  host?: Host | null;
   /** Extended permission with reason, for showing tooltips when edit is disabled */
   editPermission?: { allowed: boolean; reason?: string | null };
   /** Whether to allow the user to select "I don't know" */
@@ -30,7 +31,7 @@ type ExpenseAccountingCategoryPillProps = {
 
 const BADGE_CLASS = cn('red rounded-lg bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-800');
 
-const getCategoryLabel = (category: AccountingCategory) => {
+const getCategoryLabel = (category: AccountingCategory | null | undefined) => {
   if (!category) {
     return <FormattedMessage id="accountingCategory.doNotKnow" defaultMessage="Unknown category" />;
   } else if (category) {
@@ -44,7 +45,10 @@ const ExpenseAdminAccountingCategoryPill = ({
   host,
   allowNone,
   showCodeInSelect,
-}: Omit<ExpenseAccountingCategoryPillProps, 'canEdit'>) => {
+}: Omit<ExpenseAccountingCategoryPillProps, 'canEdit' | 'showCodeInSelect' | 'host'> & {
+  showCodeInSelect: boolean;
+  host: Host;
+}) => {
   const intl = useIntl();
   const [editExpense, { loading }] = useMutation(editExpenseCategoryMutation);
   const { toast } = useToast();
@@ -55,7 +59,8 @@ const ExpenseAdminAccountingCategoryPill = ({
       host={host}
       account={account}
       expenseType={expense.type}
-      expenseValues={expense}
+      // `getCleanInputData` handles the null descriptions that the hand-written prop type does not allow
+      expenseValues={expense as AccountingCategorySelectProps['expenseValues']}
       allowNone={allowNone}
       selectedCategory={expense.accountingCategory}
       valuesByRole={expense.valuesByRole}

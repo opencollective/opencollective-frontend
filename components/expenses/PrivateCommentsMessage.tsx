@@ -9,7 +9,13 @@ import LoadingPlaceholder from '../LoadingPlaceholder';
 import MessageBox from '../MessageBox';
 import { P } from '../Text';
 
-const PrivateCommentsMessage = ({ isAllowed, isLoading, ...props }) => {
+type PrivateCommentsMessageProps = Omit<React.ComponentProps<typeof MessageBox>, 'type' | 'children'> & {
+  isAllowed?: boolean | null;
+  isLoading?: boolean;
+  expenseType?: ExpenseType;
+};
+
+const PrivateCommentsMessage = ({ isAllowed, isLoading, ...props }: PrivateCommentsMessageProps) => {
   if (isLoading) {
     return <LoadingPlaceholder height={76} borderRadius={8} />;
   }

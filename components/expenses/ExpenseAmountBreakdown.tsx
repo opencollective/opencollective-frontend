@@ -43,14 +43,15 @@ const ExpenseAmountBreakdown = ({
               <FormattedMoneyAmount amount={totalInvoiced} precision={2} currency={currency} showCurrencyCode={false} />
             </div>
           </div>
-          {taxes.map(tax => (
+          {/* `hasTaxes` is only true when `taxes` is set */}
+          {taxes!.map(tax => (
             <div
               key={tax.type}
               className="text-black-900 mb-1 pl-3 text-sm leading-5 sm:whitespace-nowrap"
               data-cy={`tax-${tax.type}-expense-amount-line`}
             >
               <span className="block capitalize sm:mr-3 sm:inline">
-                {i18nTaxType(intl, tax.type, 'short')}
+                {i18nTaxType(intl, tax.type!, 'short')}
                 {isTaxRateValid(tax.rate) && ` (${round(tax.rate * 100, 2)}%)`}
               </span>
               <span className="block sm:inline">

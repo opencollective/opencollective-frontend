@@ -210,7 +210,7 @@ const Expenses = ({ account, expenses: _expenses, direction }: ExpensesProps) =>
   const { LoggedInUser } = useLoggedInUser();
   const meta: FilterMeta = {
     currency: account?.currency,
-    accountSlug: account?.slug,
+    accountSlug: account?.slug as string,
     isPublicExpensesView: true,
   };
 
@@ -233,8 +233,9 @@ const Expenses = ({ account, expenses: _expenses, direction }: ExpensesProps) =>
     ...queryFilter.variables,
   };
 
-  const { data, loading, refetch } = useQuery(expensesPageQuery, {
-    variables,
+  const { data, loading, refetch } = useQuery<ExpensesPageQuery, ExpensesPageQueryVariables>(expensesPageQuery, {
+    // The filters always set `limit` and `offset` (they have default values), but the hook types them as partial
+    variables: variables as ExpensesPageQueryVariables,
     // Revalidate on mount so newly submitted expenses appear without a manual refresh
     fetchPolicy: 'cache-and-network',
   });
@@ -247,6 +248,10 @@ const Expenses = ({ account, expenses: _expenses, direction }: ExpensesProps) =>
 
   const isSelfHosted = account && 'host' in account && account.id === account.host?.id;
   const expenses = data?.expenses || _expenses;
+  const dataAccount = data?.account;
+  // `host` is only selected on the accounts that can have one, and `isHost` on the others
+  const dataAccountHost = dataAccount && 'host' in dataAccount ? dataAccount.host : undefined;
+  const dataAccountIsHost = dataAccount && 'isHost' in dataAccount ? dataAccount.isHost : undefined;
 
   return (
     <React.Fragment>
@@ -259,13 +264,13 @@ const Expenses = ({ account, expenses: _expenses, direction }: ExpensesProps) =>
           )}
         </h1>
       </React.Fragment>
-      {isSelfHosted && LoggedInUser?.isHostAdmin(account) && data?.scheduledExpenses?.totalCount > 0 && (
+      {isSelfHosted && LoggedInUser?.isHostAdmin(account) && (data?.scheduledExpenses?.totalCount ?? 0) > 0 && (
         <ScheduledExpensesBanner hostSlug={account.slug} />
       )}
       <div className="mx-5 flex flex-col justify-between gap-16 lg:mx-0 lg:flex-row">
         <div className="w-full">
           <Filterbar hideSeparator className="mb-4" {...queryFilter} />
-          {!loading && !data?.expenses?.nodes.length ? (
+          {!loading && !data?.expenses?.nodes!.length ? (
             <MessageBox type="info" withIcon data-cy="zero-expense-message">
               {queryFilter.hasFilters ? (
                 <FormattedMessage
@@ -273,7 +278,7 @@ const Expenses = ({ account, expenses: _expenses, direction }: ExpensesProps) =>
                   defaultMessage="No expense matches the given filters, <ResetLink>reset them</ResetLink> to see all expenses."
                   values={{
                     ResetLink: text => (
-                      <Link data-cy="reset-expenses-filters" href={`/${account.slug}/expenses`}>
+                      <Link data-cy="reset-expenses-filters" href={`/${account!.slug}/expenses`}>
                         <span>{text}</span>
                       </Link>
                     ),
@@ -288,8 +293,9 @@ const Expenses = ({ account, expenses: _expenses, direction }: ExpensesProps) =>
               <ExpensesList
                 isLoading={loading}
                 collective={data?.account}
-                host={data?.account?.host ?? (data?.account?.isHost ? data?.account : null)}
-                expenses={expenses?.nodes}
+                host={dataAccountHost ?? (dataAccountIsHost ? dataAccount : null)}
+                // The API types the items of the list as nullable, but it does not return null items
+                expenses={expenses?.nodes as React.ComponentProps<typeof ExpensesList>['expenses']}
                 nbPlaceholders={queryFilter.values.limit}
                 isInverted={direction === 'SUBMITTED'}
                 view={direction === 'SUBMITTED' ? 'submitter' : undefined}
@@ -303,8 +309,8 @@ const Expenses = ({ account, expenses: _expenses, direction }: ExpensesProps) =>
         </div>
         {!isSubmitted && (
           <div className="min-w-64 lg:max-w-72">
-            <ExpenseInfoSidebar isLoading={loading} collective={data?.account} host={data?.account?.host}>
-              {data?.account?.expensesTags.length > 0 && (
+            <ExpenseInfoSidebar isLoading={loading} collective={dataAccount} host={dataAccountHost}>
+              {(dataAccount?.expensesTags!.length ?? 0) > 0 && (
                 <React.Fragment>
                   <H5 mb={3}>
                     <FormattedMessage id="Tags" defaultMessage="Tags" />
@@ -312,7 +318,7 @@ const Expenses = ({ account, expenses: _expenses, direction }: ExpensesProps) =>
                   <div className="!text-sm">
                     <Tags
                       expense={{
-                        tags: data?.account?.expensesTags.map(({ tag }) => tag),
+                        tags: dataAccount!.expensesTags!.map(stat => stat!.tag),
                       }}
                       limit={30}
                       data-cy="expense-tags-title"

@@ -22,13 +22,15 @@ type ApproveExpenseModalProps = {
   >;
   host: AccountingCategorySelectProps['host'];
   account: AccountingCategorySelectProps['account'];
-  onConfirm?: () => Promise<void>;
+  onConfirm: () => Promise<void>;
 };
 
 export default function ApproveExpenseModal({ onClose, onConfirm, host, account, expense }: ApproveExpenseModalProps) {
   const intl = useIntl();
   const [editExpense] = useMutation(editExpenseCategoryMutation);
-  const [selectedCategory, setSelectedCategory] = React.useState(expense.accountingCategory || undefined);
+  const [selectedCategory, setSelectedCategory] = React.useState<AccountingCategorySelectProps['selectedCategory']>(
+    expense.accountingCategory || undefined,
+  );
   const { toast } = useToast();
   const { LoggedInUser } = useLoggedInUser();
   const isHostAdmin = Boolean(LoggedInUser?.isAdminOfCollective(host));
@@ -69,7 +71,8 @@ export default function ApproveExpenseModal({ onClose, onConfirm, host, account,
           host={host}
           account={account}
           expenseType={expense.type}
-          expenseValues={expense}
+          // The prediction service handles null descriptions (see `getCleanInputData`), which the hand-written prop type does not allow
+          expenseValues={expense as AccountingCategorySelectProps['expenseValues']}
           selectedCategory={selectedCategory}
           valuesByRole={expense.valuesByRole as AccountingCategorySelectProps['valuesByRole']}
           allowNone={false}

@@ -139,7 +139,7 @@ const EditPaidBy = ({ expense, handleClose }: { expense: Expense; handleClose: (
 
   const activeAccounts = React.useMemo(
     () =>
-      data?.account ? [data?.account, ...(data?.account?.childrenAccounts?.nodes.filter(a => a.isActive) || [])] : [],
+      data?.account ? [data?.account, ...(data?.account?.childrenAccounts?.nodes!.filter(a => a!.isActive) || [])] : [],
     [data?.account],
   );
 
@@ -154,7 +154,7 @@ const EditPaidBy = ({ expense, handleClose }: { expense: Expense; handleClose: (
         const { data } = await moveExpense({
           variables: {
             expense: { id: expense.id },
-            destinationAccount: getAccountReferenceInput(values.destinationAccount),
+            destinationAccount: getAccountReferenceInput(values.destinationAccount)!,
           },
         });
         handleClose();
@@ -179,7 +179,7 @@ const EditPaidBy = ({ expense, handleClose }: { expense: Expense; handleClose: (
   const initialValues = {
     destinationAccount: {
       id: expense.account.id,
-      name: expense.account.name,
+      name: expense.account.name as string | undefined,
       slug: expense.account.slug,
     },
   };
@@ -202,7 +202,7 @@ const EditPaidBy = ({ expense, handleClose }: { expense: Expense; handleClose: (
                   inputId={field.id}
                   collective={field.value}
                   collectives={activeAccounts}
-                  onChange={({ value }) => {
+                  onChange={({ value }: { value?: unknown }) => {
                     setFieldValue('destinationAccount', value);
                   }}
                 />
@@ -407,6 +407,7 @@ const EditExpenseDetails = ({ expense, onSubmit }: EditExpenseFormProps) => {
   );
 };
 
+// `expenseItems` is optional in the form values type: the form of this dialog is initialized with the items of the expense
 const AttachReceipts = ({ expense, onSubmit }: EditExpenseFormProps) => {
   const startOptions = React.useRef({
     expenseId: expense.legacyId,
@@ -450,7 +451,7 @@ const AttachReceipts = ({ expense, onSubmit }: EditExpenseFormProps) => {
           <Skeleton className="h-42 w-full" />
         ) : (
           <div className="space-y-4">
-            {expenseForm.values.expenseItems.map((item, i) => (
+            {expenseForm.values.expenseItems!.map((item, i) => (
               <ExpenseItemWrapper
                 key={item.id}
                 index={i}
@@ -642,6 +643,7 @@ const ExpenseTypeStep = ({ expenseForm }: { expenseForm: ExpenseForm }) => {
   );
 };
 
+// `expenseItems` is optional in the form values type: the form of this dialog is initialized with the items of the expense
 const EditTypeDetailsStep = ({ expenseForm }: { expenseForm: ExpenseForm }) => {
   const { prevStep } = useStepper();
   // Still called with the click event, which Formik uses to prevent the default submission
@@ -651,12 +653,12 @@ const EditTypeDetailsStep = ({ expenseForm }: { expenseForm: ExpenseForm }) => {
     <React.Fragment>
       {expenseForm.values.expenseTypeOption === ExpenseType.RECEIPT && (
         <div className="space-y-4">
-          {expenseForm.values.expenseItems[0].attachment ? (
+          {expenseForm.values.expenseItems![0].attachment ? (
             <MessageBox type="info">
               <FormattedMessage
                 defaultMessage="The invoice file was moved to be the expense {count, plural, one {item} other {items}} attachment."
                 id="EditExpense.InvoiceFileMovedToAttachment"
-                values={{ count: expenseForm.values.expenseItems.length }}
+                values={{ count: expenseForm.values.expenseItems!.length }}
               />
             </MessageBox>
           ) : (
@@ -664,12 +666,12 @@ const EditTypeDetailsStep = ({ expenseForm }: { expenseForm: ExpenseForm }) => {
               <FormattedMessage
                 defaultMessage="You need to attach {count, plural, one {a receipt to the expense item} other {receipts to the expense items}}."
                 id="EditExpense.AttachReceiptRequired"
-                values={{ count: expenseForm.values.expenseItems.length }}
+                values={{ count: expenseForm.values.expenseItems!.length }}
               />
             </MessageBox>
           )}
 
-          {expenseForm.values.expenseItems.map((item, i) => (
+          {expenseForm.values.expenseItems!.map((item, i) => (
             <ExpenseItemWrapper
               key={item.id}
               index={i}
@@ -687,7 +689,7 @@ const EditTypeDetailsStep = ({ expenseForm }: { expenseForm: ExpenseForm }) => {
             <FormattedMessage
               defaultMessage="The expense {count, plural, one {item attachment was moved to become the invoice file} other {item attachments were moved to additional attachments, you need to pick a single invoice file or generate one automatically}}."
               id="EditExpense.ExpenseItemAttachmentMoved"
-              values={{ count: expenseForm.values.expenseItems.length }}
+              values={{ count: expenseForm.values.expenseItems!.length }}
             />
           </MessageBox>
           <InvoiceFormOption {...InvoiceFormOption.getFormProps(expenseForm)} />
@@ -821,7 +823,7 @@ const getIsDraftEdit = (
     return true;
   }
 
-  return Boolean(loggedInUser) && expense.createdByAccount?.legacyId === loggedInUser.CollectiveId;
+  return Boolean(loggedInUser) && expense.createdByAccount?.legacyId === loggedInUser!.CollectiveId;
 };
 
 export default function EditExpenseDialog({

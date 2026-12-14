@@ -2,6 +2,7 @@ import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
 import { CurrencyPrecision } from '../../lib/constants/currency-precision';
+import type { Amount } from '../../lib/graphql/types/v2/graphql';
 
 import Container from '../Container';
 import FormattedMoneyAmount from '../FormattedMoneyAmount';
@@ -14,7 +15,17 @@ import { P, Span } from '../Text';
  * Displays info about the collective (balance and host on mobile) for the create
  * expense page.
  */
-const MobileCollectiveInfoStickyBar = ({ isLoading, collective, host }) => {
+type MobileCollectiveInfoStickyBarProps = {
+  isLoading?: boolean;
+  collective?: {
+    type?: string | null;
+    isActive?: boolean | null;
+    stats?: { balanceWithBlockedFunds?: Pick<Amount, 'valueInCents' | 'currency'> | null } | null;
+  } | null;
+  host?: (NonNullable<React.ComponentProps<typeof LinkCollective>['collective']> & { name?: string | null }) | null;
+};
+
+const MobileCollectiveInfoStickyBar = ({ isLoading, collective, host }: MobileCollectiveInfoStickyBarProps) => {
   return (
     <Container
       borderLeft="8px solid"

@@ -11,7 +11,8 @@ import type { ExpenseItemFormValues } from '../types/FormValues';
 export const FX_RATE_WARNING_THRESHOLD = 0.02;
 export const FX_RATE_ERROR_THRESHOLD = 0.1;
 
-export const isTaxRateValid = (rate: number | null | undefined) => !isNil(rate) && rate >= 0 && rate <= 1;
+export const isTaxRateValid = (rate: number | null | undefined): rate is number =>
+  !isNil(rate) && rate >= 0 && rate <= 1;
 
 type TaxInput = { rate?: number; isDisabled?: boolean | null; type?: string; idNumber?: string | null };
 
@@ -44,6 +45,7 @@ export const getExpenseExchangeRateWarningOrError = (
     referenceExchangeRate as CurrencyExchangeRateInput,
   );
 
+  // Below, the reference rate value is set: the diff is NaN (and never above a threshold) otherwise
   if (exchangeRatesDiff !== null && exchangeRatesDiff > FX_RATE_ERROR_THRESHOLD) {
     return {
       error: intl.formatMessage(
@@ -52,7 +54,7 @@ export const getExpenseExchangeRateWarningOrError = (
             "This exchange rate is too different from the one in our records ({value}) for that date and won't be accepted.",
           id: 'cEI/zq',
         },
-        { value: round(referenceExchangeRate!.value, 7) },
+        { value: round(referenceExchangeRate!.value!, 7) },
       ),
     };
   } else if (exchangeRatesDiff !== null && exchangeRatesDiff > FX_RATE_WARNING_THRESHOLD) {
@@ -63,7 +65,7 @@ export const getExpenseExchangeRateWarningOrError = (
             'This exchange rate is notably different from the one in our records ({value}) for this date.',
           id: 'mLRswr',
         },
-        { value: round(referenceExchangeRate!.value, 7) },
+        { value: round(referenceExchangeRate!.value!, 7) },
       ),
     };
   }
@@ -71,7 +73,7 @@ export const getExpenseExchangeRateWarningOrError = (
   return null;
 };
 
-const itemHasValidAmount = (expenseCurrency: string, item: ExpenseItemFormValues): boolean => {
+const itemHasValidAmount = (expenseCurrency: string | undefined, item: ExpenseItemFormValues): boolean => {
   return Boolean(
     // Either the item has an amount set with the same currency as the expense
     item.amountV2?.valueInCents &&
@@ -84,7 +86,7 @@ const itemHasValidAmount = (expenseCurrency: string, item: ExpenseItemFormValues
   );
 };
 
-const sumItemsAmounts = (expenseCurrency: string, items: ExpenseItemFormValues[]): number => {
+const sumItemsAmounts = (expenseCurrency: string | undefined, items: ExpenseItemFormValues[]): number => {
   return sumBy(items, item => {
     // Only called once every item passed `itemHasValidAmount`: the amount is set, and so is the rate when currencies differ
     const amountInCents = item.amountV2.valueInCents!;
@@ -95,7 +97,7 @@ const sumItemsAmounts = (expenseCurrency: string, items: ExpenseItemFormValues[]
 };
 
 export const computeExpenseAmounts = (
-  expenseCurrency: string,
+  expenseCurrency: string | undefined,
   items: ExpenseItemFormValues[],
   taxes: TaxInput[] | null | undefined,
 ) => {

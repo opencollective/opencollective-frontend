@@ -185,11 +185,12 @@ const TransferDetailFields = ({ expense, setDisabled, host }: TransferDetailsFie
     });
     const referenceField = found.referenceField;
     if (referenceField) {
+      // The transfer requirements of the payment service specify the maximum length of the reference
+      const maxLength = referenceField.maxLength!;
       const reference =
-        expense.reference ||
-        (generateReference ? generateDefaultReference(expense, referenceField.maxLength) : undefined);
+        expense.reference || (generateReference ? generateDefaultReference(expense, maxLength) : undefined);
       if (reference) {
-        formik.setFieldValue('transfer.details.reference', truncateMiddle(reference, referenceField.maxLength, ' '));
+        formik.setFieldValue('transfer.details.reference', truncateMiddle(reference, maxLength, ' '));
       }
     }
   }, [data]);

@@ -42,7 +42,8 @@ const ExpandableExpensePolicies = ({
             <HTMLContent fontSize="12px" color="black.800" lineHeight="20px" content={hostPolicy} />
           </Container>
         )}
-        {parentPolicy && collective.parent.id !== host?.id && parentPolicy !== accountPolicy && (
+        {/* `parentPolicy` is only set when the collective and its parent are */}
+        {parentPolicy && collective!.parent!.id !== host?.id && parentPolicy !== accountPolicy && (
           <Container mb={2}>
             <HTMLContent
               data-cy="expense-policy-html"
@@ -53,7 +54,7 @@ const ExpandableExpensePolicies = ({
             />
           </Container>
         )}
-        {accountPolicy && collective.id !== host?.id && (
+        {accountPolicy && collective!.id !== host?.id && (
           <Container mb={2}>
             <HTMLContent
               data-cy="expense-policy-html"

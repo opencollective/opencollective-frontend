@@ -174,7 +174,8 @@ const SecurityChecksModal = ({
           filters={['ALL', ...uniq(expense.securityChecks?.map(check => check!.scope))] as string[]}
           getLabel={key => intl.formatMessage(I18nScopes[key])}
           onChange={filter => (filter === 'ALL' ? setScope(undefined) : setScope(filter))}
-          selected={scope}
+          // `scope` is undefined while no scope is picked: no filter is then marked as selected, not even 'ALL'
+          selected={scope as string}
         />
         <StyledCard mt={3}>
           {expense.securityChecks

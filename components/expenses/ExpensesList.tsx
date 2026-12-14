@@ -51,7 +51,7 @@ type ListedExpense = {
   id: string;
   legacyId: number;
   status?: string;
-  amount?: number;
+  amount: number;
   host?: object | null;
   amountInAccountCurrency?: TotalAmount | null;
   amountInCreatedByAccountCurrency?: TotalAmount | null;

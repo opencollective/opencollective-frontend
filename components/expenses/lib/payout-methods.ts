@@ -7,7 +7,7 @@ import { NEW_ACCOUNT_BALANCE_PAYOUT_METHOD_ID } from './constants';
 type PayoutHost = {
   id: string;
   currency: Currency;
-  supportedPayoutMethods?: readonly PayoutMethodType[] | null;
+  supportedPayoutMethods?: readonly (PayoutMethodType | null)[] | null;
 };
 
 type PayoutPayee<T = Pick<PayoutMethod, 'id' | 'type' | 'data'>> = {
@@ -28,12 +28,13 @@ export function getSupportedPayoutMethods(host?: PayoutHost | null, payee?: Payo
     : [PayoutMethodType.OTHER, PayoutMethodType.BANK_ACCOUNT];
   const payeeHasHost = payee && (AccountTypesWithHost as readonly string[]).includes(payee.type);
 
+  // The API types the items of the list as nullable, but it does not return null items
   return supportedPayoutMethods.filter(
     type =>
       type !== PayoutMethodType.CREDIT_CARD &&
       type !== PayoutMethodType.ACCOUNT_BALANCE &&
       !(payeeHasHost && type === PayoutMethodType.OTHER),
-  );
+  ) as PayoutMethodType[];
 }
 
 type AccountBalancePayoutMethod = {

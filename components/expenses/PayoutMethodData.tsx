@@ -4,6 +4,7 @@ import { BadgeCheck, ShieldAlert } from 'lucide-react';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
 import { PayoutMethodType } from '../../lib/constants/payout-method';
+import type { PayoutMethod } from '../../lib/graphql/types/v2/graphql';
 import { getCountryDisplayName, getFlagEmoji, normalizePayPalCountryCode } from '@/lib/i18n/countries';
 
 import Container from '../Container';
@@ -12,8 +13,8 @@ import LoadingPlaceholder from '../LoadingPlaceholder';
 import { Badge } from '../ui/Badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/Tooltip';
 
-const renderObject = (object: Record<string, unknown>) =>
-  Object.entries(object).reduce<React.ReactNode[]>((acc, [key, value]) => {
+const renderObject = (object: Record<string, unknown>): React.ReactNode[] =>
+  Object.entries(object).reduce<React.ReactNode[]>((acc, [key, value]): React.ReactNode[] => {
     if (typeof value === 'object') {
       return [...acc, ...renderObject(value as Record<string, unknown>)];
     }
@@ -28,7 +29,9 @@ const renderObject = (object: Record<string, unknown>) =>
 
 const PRIVATE_DATA_PLACEHOLDER = '********';
 
-const getPmData = (payoutMethod, field, isLoading = undefined) => {
+type PayoutMethodDataFields = Pick<PayoutMethod, 'data' | 'isVerified'> & { type?: string | null };
+
+const getPmData = (payoutMethod: PayoutMethodDataFields, field: string, isLoading?: boolean) => {
   if (isLoading) {
     return <LoadingPlaceholder height={15} />;
   } else {
@@ -39,7 +42,15 @@ const getPmData = (payoutMethod, field, isLoading = undefined) => {
 /**
  * Shows the data of the given payout method
  */
-const PayoutMethodData = ({ payoutMethod, showLabel = true, isLoading = false }) => {
+const PayoutMethodData = ({
+  payoutMethod,
+  showLabel = true,
+  isLoading = false,
+}: {
+  payoutMethod?: PayoutMethodDataFields | null;
+  showLabel?: boolean;
+  isLoading?: boolean;
+}) => {
   const intl = useIntl();
   if (isLoading && !payoutMethod) {
     return <LoadingPlaceholder height={24} mb={2} />;

@@ -1,4 +1,5 @@
 import React from 'react';
+import type { IntlShape } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
@@ -24,7 +25,7 @@ import { Label } from '../ui/Label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/Select';
 import { toast } from '../ui/useToast';
 
-const generateNewExpenseStatusOptions = (intl, expense) => {
+const generateNewExpenseStatusOptions = (intl: IntlShape, expense: Pick<Expense, 'type'>) => {
   if (expense.type === ExpenseType.CHARGE) {
     return [
       {

@@ -201,7 +201,7 @@ class PayoutMethodSelect extends React.Component<PayoutMethodSelectProps> {
     }
   }
 
-  formatOptionLabel = ({ value }: { value?: SelectedPayoutMethod }, { context }: { context: string }) => {
+  formatOptionLabel = ({ value }: { value?: SelectedPayoutMethod | null }, { context }: { context: string }) => {
     const isMenu = context === 'menu';
 
     const isDeletable =
@@ -351,7 +351,7 @@ class PayoutMethodSelect extends React.Component<PayoutMethodSelectProps> {
               id="eKwDAi"
               values={{
                 payoutMethodTypes: Object.values(styledSelectOptions)
-                  .map(option => option['label'])
+                  .map(option => ('label' in option ? option.label : undefined))
                   .join(', '),
               }}
             />
@@ -376,13 +376,16 @@ class PayoutMethodSelect extends React.Component<PayoutMethodSelectProps> {
           </MessageBox>
         )}
 
-        <StyledSelect
+        <StyledSelect<PayoutMethodOption>
           inputId="payout-method-select"
           data-cy="payout-method-select"
           {...props}
           options={styledSelectOptions}
           defaultValue={defaultPayoutMethod ? this.getOptionFromPayoutMethod(defaultPayoutMethod) : undefined}
-          value={typeof value === 'undefined' ? undefined : value}
+          // `false` (no payout method) is read by react-select as an empty value
+          value={(typeof value === 'undefined' ? undefined : value) as PayoutMethodOption | undefined}
+          // The select is not clearable, so it never reports a null option
+          onChange={props.onChange as (option: PayoutMethodOption | null) => void}
           formatOptionLabel={this.formatOptionLabel}
           isSearchable={false}
         />

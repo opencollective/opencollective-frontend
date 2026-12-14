@@ -43,6 +43,7 @@ import ExpenseAttachedFiles from './ExpenseAttachedFiles';
 import ExpenseInvoiceDownloadHelper from './ExpenseInvoiceDownloadHelper';
 import ExpenseMoreActionsButton from './ExpenseMoreActionsButton';
 import ExpenseStatusTag from './ExpenseStatusTag';
+import type { AdditionalInformationExpense } from './ExpenseSummaryAdditionalInformation';
 import ExpenseSummaryAdditionalInformation from './ExpenseSummaryAdditionalInformation';
 import ExpenseTypeTag from './ExpenseTypeTag';
 import ProcessExpenseButtons, { hasProcessButtons } from './ProcessExpenseButtons';
@@ -60,7 +61,7 @@ const CreatedByUserLink = ({ account }: { account: SummaryAccount }) => {
 type SummaryAccount = React.ComponentProps<typeof AccountHoverCard>['account'];
 
 /** Most children take the generated `Expense`. The expense queries also select some fields under aliases. */
-type SummaryExpense = Expense & {
+type SummaryExpense = AdditionalInformationExpense & {
   amountInAccountCurrency?: Amount;
   amountInHostCurrency?: Amount;
 };
@@ -92,7 +93,7 @@ type ExpenseSummaryProps = Omit<React.ComponentProps<typeof StyledCard>, 'onClos
   drawerActionsContainer?: Element | null;
   openFileViewer?: (url: string) => void;
   enableKeyboardShortcuts?: boolean;
-  openedItemId?: string;
+  openedItemId?: string | false | null;
   onCloneModalOpenChange?: (isOpen: boolean) => void;
 };
 
@@ -184,7 +185,8 @@ const ExpenseSummary = ({
               isViewingExpenseInHostContext={isViewingExpenseInHostContext}
               permissions={expense?.permissions}
               collective={collective}
-              host={host}
+              // The host is read when processing the expense (see the guard list)
+              host={host!}
               disabled={isLoading}
               onDelete={() => {
                 if (expense) {
@@ -268,19 +270,22 @@ const ExpenseSummary = ({
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-baseline gap-2">
-          {expense && shouldDisplayExpenseCategoryPill(LoggedInUser, expense, collective, collective?.host || host) && (
-            <ExpenseAccountingCategoryPill
-              host={host}
-              account={expense?.account}
-              expense={expense}
-              canEdit={
-                isFeatureEnabled(host, 'CHART_OF_ACCOUNTS') && Boolean(expense?.permissions?.canEditAccountingCategory)
-              }
-              editPermission={expense?.permissions?.editAccountingCategory}
-              allowNone={!isLoggedInUserExpenseHostAdmin}
-              showCodeInSelect={isLoggedInUserExpenseHostAdmin}
-            />
-          )}
+          {/* The collective and the host are loaded with the expense */}
+          {expense &&
+            shouldDisplayExpenseCategoryPill(LoggedInUser, expense, collective!, (collective?.host || host)!) && (
+              <ExpenseAccountingCategoryPill
+                host={host}
+                account={expense?.account}
+                expense={expense}
+                canEdit={
+                  isFeatureEnabled(host, 'CHART_OF_ACCOUNTS') &&
+                  Boolean(expense?.permissions?.canEditAccountingCategory)
+                }
+                editPermission={expense?.permissions?.editAccountingCategory}
+                allowNone={!isLoggedInUserExpenseHostAdmin}
+                showCodeInSelect={isLoggedInUserExpenseHostAdmin}
+              />
+            )}
           <Tags expense={expense} canEdit={canEditTags} />
         </div>
         {expense && host && (
@@ -543,8 +548,9 @@ const ExpenseSummary = ({
                       {attachment.amountV2?.exchangeRate ? (
                         <div>
                           <FormattedMoneyAmount
+                            // Number() mirrors the coercion the * operator applies to a missing amount
                             amount={Math.round(
-                              attachment.amountV2.valueInCents * attachment.amountV2.exchangeRate.value,
+                              Number(attachment.amountV2.valueInCents) * attachment.amountV2.exchangeRate.value,
                             )}
                             currency={expense?.currency}
                             amountClassName="font-medium text-foreground"
@@ -591,6 +597,7 @@ const ExpenseSummary = ({
               />
             )}
           </Flex>
+          {/* `isMultiCurrency` is only true when `amountInAccountCurrency` is set */}
           {isMultiCurrency && (
             <div className="mt-2 flex flex-wrap items-center justify-end gap-2 text-sm text-muted-foreground">
               <span>
@@ -601,7 +608,7 @@ const ExpenseSummary = ({
                     currency:
                       isPaid && expense?.amountInHostCurrency
                         ? expense?.amountInHostCurrency.currency
-                        : expense?.amountInAccountCurrency.currency,
+                        : expense!.amountInAccountCurrency!.currency,
                   }}
                 />
               </span>
@@ -610,7 +617,7 @@ const ExpenseSummary = ({
                   amount={
                     isPaid && expense?.amountInHostCurrency
                       ? expense?.amountInHostCurrency
-                      : expense?.amountInAccountCurrency
+                      : expense!.amountInAccountCurrency!
                   }
                 />
               </span>

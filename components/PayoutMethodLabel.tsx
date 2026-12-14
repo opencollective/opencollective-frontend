@@ -17,7 +17,7 @@ type PayoutMethodLabelProps = {
   className?: string;
   showIcon?: boolean;
   iconSize?: number;
-  payoutMethod?: Pick<PayoutMethod, 'type' | 'name' | 'data'>;
+  payoutMethod?: Pick<PayoutMethod, 'type' | 'name' | 'data'> | null;
 };
 
 export function PayoutMethodLabel(props: PayoutMethodLabelProps) {
