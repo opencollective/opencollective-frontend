@@ -48,6 +48,10 @@ import {
 } from './constants';
 import { PlatformSubscriptionFeatureList } from './PlatformSubscriptionFeatureList';
 
+type PlatformSubscriptionTier = NonNullable<
+  NonNullable<PlatformSubscriptionFormQuery['platformSubscriptionTiers']>[number]
+>;
+
 type ManageSubscriptionModalProps = {
   currentPlan?: PlatformSubscriptionFieldsFragment['plan'];
   accountSlug: string;
@@ -143,7 +147,9 @@ export function ManageSubscriptionModal(props: ManageSubscriptionModalProps) {
     },
   });
 
-  const selectedPlan = query.data?.platformSubscriptionTiers?.find(plan => plan.id === form.values.planId);
+  // The API never returns null tiers
+  const availablePlans = (query.data?.platformSubscriptionTiers ?? []) as PlatformSubscriptionTier[];
+  const selectedPlan = availablePlans.find(plan => plan.id === form.values.planId);
 
   return (
     <Dialog open={props.open} onOpenChange={isOpen => props.setOpen(isOpen)}>
@@ -156,7 +162,7 @@ export function ManageSubscriptionModal(props: ManageSubscriptionModalProps) {
           <MessageBoxGraphqlError error={query.error} />
         ) : (
           <PlatformSubscriptionForm
-            availablePlans={query.data?.platformSubscriptionTiers ?? []}
+            availablePlans={availablePlans}
             loading={query.loading}
             form={form}
             step={step}
@@ -173,7 +179,7 @@ export function ManageSubscriptionModal(props: ManageSubscriptionModalProps) {
 }
 
 type PlatformSubscriptionFormProps = {
-  availablePlans: PlatformSubscriptionFormQuery['platformSubscriptionTiers'];
+  availablePlans: PlatformSubscriptionTier[];
   loading?: boolean;
   form: ReturnType<typeof useFormik<{ planId: string; tier: PlatformSubscriptionTierType }>>;
   currentPlan?: PlatformSubscriptionFieldsFragment['plan'];
@@ -193,16 +199,17 @@ function PlatformSubscriptionForm(props: PlatformSubscriptionFormProps) {
     return [];
   }, [props.availablePlans, props.form.values.tier]);
 
+  const { currentPlan } = props;
   const currentPlanMatch = React.useMemo(() => {
-    if (props.currentPlan && props.availablePlans.length > 0) {
+    if (currentPlan && props.availablePlans.length > 0) {
       return props.availablePlans.find(
         plan =>
-          plan.type === props.currentPlan.type &&
-          plan.pricing.pricePerMonth.valueInCents === props.currentPlan.pricing.pricePerMonth.valueInCents,
+          plan.type === currentPlan.type &&
+          plan.pricing.pricePerMonth.valueInCents === currentPlan.pricing.pricePerMonth.valueInCents,
       );
     }
     return null;
-  }, [props.availablePlans, props.currentPlan]);
+  }, [props.availablePlans, currentPlan]);
 
   const { setFieldValue } = props.form;
   React.useEffect(() => {
@@ -250,7 +257,8 @@ function PlatformSubscriptionForm(props: PlatformSubscriptionFormProps) {
       )}
 
       {props.step === Step.SUMMARY && (
-        <SummaryStep selectedPlan={selectedPlan} currentPlan={props.currentPlan} billing={props.billing} />
+        // The plan is selected as soon as the tier has plans; the summary crashes without one (as before)
+        <SummaryStep selectedPlan={selectedPlan!} currentPlan={props.currentPlan} billing={props.billing} />
       )}
 
       <DialogFooter className="mt-9 flex flex-col border-t pt-4 sm:justify-between">
@@ -285,7 +293,7 @@ function PlatformSubscriptionForm(props: PlatformSubscriptionFormProps) {
 }
 
 type PlatformSubscriptionPlanCardProps = {
-  plan: PlatformSubscriptionFormQuery['platformSubscriptionTiers'][number];
+  plan: PlatformSubscriptionTier;
 };
 
 function PlatformSubscriptionPlanCard(props: PlatformSubscriptionPlanCardProps) {
@@ -474,20 +482,20 @@ function TierStep(props: TierStepProps) {
 }
 
 type PlanStepProps = {
-  plans: PlatformSubscriptionFormQuery['platformSubscriptionTiers'];
+  plans: PlatformSubscriptionTier[];
   planId: string;
   onChange: (planId: string) => void;
   loading?: boolean;
   disabled?: boolean;
-  currentPlanId?: string;
+  currentPlanId?: string | null;
   currentPlan?: PlatformSubscriptionFieldsFragment['plan'];
   billing?: PlatformBillingFieldsFragment;
 };
 
 function PlanStep(props: PlanStepProps) {
   const hasAdditionalChargesInCurrentBillingPeriod =
-    props.billing?.additional?.utilization?.activeCollectives > 0 ||
-    props.billing?.additional?.utilization?.expensesPaid > 0;
+    (props.billing?.additional?.utilization?.activeCollectives ?? 0) > 0 ||
+    (props.billing?.additional?.utilization?.expensesPaid ?? 0) > 0;
 
   const selectedPlan = props.plans?.find(plan => plan.id === props.planId);
 
@@ -543,7 +551,7 @@ function PlanStep(props: PlanStepProps) {
               </SelectTrigger>
               <SelectContent>
                 {props.plans.map(plan => (
-                  <SelectItem key={plan.id} value={plan.id}>
+                  <SelectItem key={plan.id} value={plan.id!}>
                     <FormattedMessage
                       defaultMessage="{includedCollectives} Active {includedCollectives, plural, one {collective} other {collectives}} / {includedExpensesPerMonth} paid {includedExpensesPerMonth, plural, one {expense} other {expenses}}"
                       id="aQEXoc"
@@ -590,7 +598,7 @@ function PlanStep(props: PlanStepProps) {
 
 type SummaryStepProps = {
   currentPlan?: PlatformSubscriptionFieldsFragment['plan'];
-  selectedPlan: PlatformSubscriptionFormQuery['platformSubscriptionTiers'][number];
+  selectedPlan: PlatformSubscriptionTier;
   billing?: PlatformBillingFieldsFragment;
 };
 
@@ -699,7 +707,7 @@ enum Step {
 type ManagePlatformSubscriptionStepsProps = {
   step: Step;
   selectedTier: PlatformSubscriptionTierType;
-  selectedPlan?: PlatformSubscriptionFormQuery['platformSubscriptionTiers'][number];
+  selectedPlan?: PlatformSubscriptionTier;
 };
 
 const StepTitles = defineMessages({
@@ -777,11 +785,16 @@ function ManagePlatformSubscriptionSteps(props: ManagePlatformSubscriptionStepsP
   );
 }
 
+type PlatformFeature = (typeof PlatformSubscriptionFeatures)[number];
+
 function changedFeatures(
-  newPlan: PlatformSubscriptionFormQuery['platformSubscriptionTiers'][number],
+  newPlan: PlatformSubscriptionTier,
   oldPlan?: PlatformSubscriptionFieldsFragment['plan'],
 ): { added: typeof PlatformSubscriptionFeatures; removed: typeof PlatformSubscriptionFeatures } {
-  const added = Object.entries(omit(newPlan.features, '__typename')).reduce((acc, [feature, included]) => {
+  // The entries of a tier's features are its feature names and whether they are included
+  const added = (Object.entries(omit(newPlan.features, '__typename')) as [PlatformFeature, boolean][]).reduce<
+    PlatformFeature[]
+  >((acc, [feature, included]) => {
     if (included && !oldPlan?.features?.[feature]) {
       return [...acc, feature];
     }
@@ -789,7 +802,9 @@ function changedFeatures(
     return acc;
   }, []);
 
-  const removed = Object.entries(omit(oldPlan?.features, '__typename')).reduce((acc, [feature, included]) => {
+  const removed = (Object.entries(omit(oldPlan?.features, '__typename')) as [PlatformFeature, boolean][]).reduce<
+    PlatformFeature[]
+  >((acc, [feature, included]) => {
     if (included && !newPlan.features[feature]) {
       return [...acc, feature];
     }

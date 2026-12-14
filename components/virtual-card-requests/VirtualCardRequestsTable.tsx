@@ -4,7 +4,12 @@ import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
-import type { Account, VirtualCardRequest } from '../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  RejectVirtualCardRequestMutation,
+  RejectVirtualCardRequestMutationVariables,
+  VirtualCardRequest,
+} from '../../lib/graphql/types/v2/graphql';
 import { VirtualCardRequestStatus } from '../../lib/graphql/types/v2/graphql';
 import { useWindowResize } from '../../lib/hooks/useWindowResize';
 import { i18nVirtualCardRequestStatus } from '../../lib/i18n/virtual-card-request';
@@ -45,7 +50,10 @@ function VirtualCardRequestTableActions({
 
   const [isVirtualCardModalOpen, setIsVirtualCardModalOpen] = React.useState(false);
 
-  const [rejectRequestMutation, rejectRequestMutationResult] = useMutation(rejectVirtualCardRequestMutation, {
+  const [rejectRequestMutation, rejectRequestMutationResult] = useMutation<
+    RejectVirtualCardRequestMutation,
+    RejectVirtualCardRequestMutationVariables
+  >(rejectVirtualCardRequestMutation, {
     variables: {
       virtualCardRequest: {
         id: virtualCardRequest.id,
@@ -98,13 +106,13 @@ function VirtualCardRequestTableActions({
 
       {isVirtualCardModalOpen && (
         <EditVirtualCardModal
-          host={virtualCardRequest.host}
-          collective={virtualCardRequest.account}
+          host={virtualCardRequest.host!}
+          collective={virtualCardRequest.account!}
           onClose={() => setIsVirtualCardModalOpen(false)}
           onSuccess={() => setIsVirtualCardModalOpen(false)}
           virtualCardRequest={virtualCardRequest}
           virtualCard={{
-            spendingLimitAmount: virtualCardRequest.spendingLimitAmount.valueInCents,
+            spendingLimitAmount: virtualCardRequest.spendingLimitAmount!.valueInCents,
             spendingLimitInterval: virtualCardRequest.spendingLimitInterval,
             name: virtualCardRequest.purpose,
             assignee: virtualCardRequest.assignee,
@@ -120,6 +128,8 @@ type VirtualCardRequestsTableMeta = {
   intl: IntlShape;
 };
 
+type HoverCardAccount = React.ComponentProps<typeof AccountHoverCard>['account'];
+
 const columnHelper = createColumnHelper<VirtualCardRequest>();
 
 const tableColumns: ColumnDef<VirtualCardRequest>[] = columnHelper.columns([
@@ -132,7 +142,8 @@ const tableColumns: ColumnDef<VirtualCardRequest>[] = columnHelper.columns([
       const account = cell.getValue();
       return (
         <AccountHoverCard
-          account={account}
+          // The query selects the AccountHoverCardFields fragment on the request account
+          account={account as HoverCardAccount}
           trigger={
             <div className="flex items-center gap-2 truncate">
               <Avatar collective={account} radius={24} />
@@ -153,8 +164,9 @@ const tableColumns: ColumnDef<VirtualCardRequest>[] = columnHelper.columns([
       const virtualCardRequest = row.original;
       return (
         <AccountHoverCard
-          account={assignee}
-          includeAdminMembership={{ accountSlug: virtualCardRequest.account.slug }}
+          // The query selects the AccountHoverCardFields fragment on the request assignee
+          account={assignee as HoverCardAccount}
+          includeAdminMembership={{ accountSlug: virtualCardRequest.account!.slug }}
           trigger={
             <div className="flex items-center gap-2 truncate">
               <Avatar collective={assignee} radius={24} />
@@ -192,10 +204,16 @@ const tableColumns: ColumnDef<VirtualCardRequest>[] = columnHelper.columns([
     cell: ({ row, table }: CellContext<VirtualCardRequest>) => {
       const vcr = row.original;
       const meta = table.options.meta as VirtualCardRequestsTableMeta;
-      return getSpendingLimitShortString(meta.intl, vcr.currency, vcr.spendingLimitAmount, vcr.spendingLimitInterval, {
-        LimitAmount: v => <span className="text-slate-600 italic">{v}</span>,
-        LimitInterval: v => <span className="text-slate-600 italic">{v}</span>,
-      });
+      return getSpendingLimitShortString(
+        meta.intl,
+        vcr.currency!,
+        vcr.spendingLimitAmount!,
+        vcr.spendingLimitInterval!,
+        {
+          LimitAmount: v => <span className="text-slate-600 italic">{v}</span>,
+          LimitInterval: v => <span className="text-slate-600 italic">{v}</span>,
+        },
+      );
     },
   },
   {

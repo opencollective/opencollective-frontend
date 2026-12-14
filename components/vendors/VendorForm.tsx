@@ -1,5 +1,6 @@
 import React from 'react';
 import { useMutation } from '@apollo/client';
+import type { FieldProps, FormikValues } from 'formik';
 import { Field, Form, Formik } from 'formik';
 import { cloneDeep, pick } from 'lodash-es';
 import { Download, Pencil, Trash, Upload, X } from 'lucide-react';
@@ -11,7 +12,14 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { i18nGraphqlException } from '../../lib/errors';
 import { requireFields, verifyEmailPattern, verifyURLPattern } from '../../lib/form-utils';
 import { gql } from '../../lib/graphql/helpers';
-import type { AccountHoverCardFieldsFragment, UseVendorPolicy } from '../../lib/graphql/types/v2/graphql';
+import type {
+  AccountHoverCardFieldsFragment,
+  CreateVendorMutation,
+  CreateVendorMutationVariables,
+  EditVendorMutation,
+  EditVendorMutationVariables,
+  UseVendorPolicy,
+} from '../../lib/graphql/types/v2/graphql';
 import { UploadedFileKind } from '../../lib/graphql/types/v2/graphql';
 import { useImageUploader } from '../../lib/hooks/useImageUploader';
 import { elementFromClass } from '../../lib/react-utils';
@@ -102,7 +110,19 @@ const EditAvatarButton = elementFromClass(
   'flex items-center justify-center rounded-full bg-slate-200 hover:bg-slate-100 hover:text-slate-500 text-slate-600 w-6 h-6 p-1',
 );
 
-const VendorAvatar = ({ value, name, radius, minSize, maxSize, onSuccess, onReject }) => {
+type VendorAvatarProps = {
+  value?: string;
+  name: string;
+  radius: number;
+  minSize: number;
+  maxSize: number;
+  onSuccess: (file: { url: string | null }) => void;
+  onReject: () => void;
+};
+
+type VendorAccount = NonNullable<VendorFieldsFragment['canBeUsedWithAccounts']>[number];
+
+const VendorAvatar = ({ value, name, radius, minSize, maxSize, onSuccess, onReject }: VendorAvatarProps) => {
   const intl = useIntl();
   const { uploadFiles, isUploading } = useImageUploader({
     isMulti: false,
@@ -181,7 +201,7 @@ const VendorAvatar = ({ value, name, radius, minSize, maxSize, onSuccess, onReje
   );
 };
 
-const validateVendorForm = values => {
+const validateVendorForm = (values: FormikValues) => {
   const requiredFields = ['name'];
   if (values.vendorInfo?.taxType === 'OTHER') {
     requiredFields.push('vendorInfo.otherTaxType');
@@ -204,11 +224,15 @@ const validateVendorForm = values => {
 const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxForm, ...props }: VendorFormProps) => {
   const intl = useIntl();
   const { toast } = useToast();
-  const [createVendor, { loading: isCreating }] = useMutation(createVendorMutation);
-  const [editVendor, { loading: isEditing }] = useMutation(editVendorMutation);
+  const [createVendor, { loading: isCreating }] = useMutation<CreateVendorMutation, CreateVendorMutationVariables>(
+    createVendorMutation,
+  );
+  const [editVendor, { loading: isEditing }] = useMutation<EditVendorMutation, EditVendorMutationVariables>(
+    editVendorMutation,
+  );
   const drawerActionsContainer = useDrawerActionsContainer();
 
-  const handleSubmit = async values => {
+  const handleSubmit = async (values: FormikValues) => {
     const data = omitDeep(
       {
         ...pick(values, EDITABLE_FIELDS),
@@ -230,16 +254,19 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
       ];
     } else if (!props.limitVisibilityOptionToAccount) {
       if (values.whereScope === 'host-only') {
-        data.canBeUsedWithAccounts = [{ slug: host.slug }];
+        // The "host-only" scope is only offered for a vendor of a host
+        data.canBeUsedWithAccounts = [{ slug: host!.slug }];
       } else if (values.whereScope === 'specific') {
-        data.canBeUsedWithAccounts = (values.canBeUsedWithAccounts ?? []).map(acc => ({ slug: acc.slug }));
+        data.canBeUsedWithAccounts = (values.canBeUsedWithAccounts ?? []).map((acc: VendorAccount) => ({
+          slug: acc!.slug,
+        }));
       } else {
         data.canBeUsedWithAccounts = [];
       }
       data.useVendorPolicy = values.useVendorPolicy ?? null;
     } else {
-      data.canBeUsedWithAccounts = (values.canBeUsedWithAccounts ?? []).map(acc => ({
-        slug: acc.slug,
+      data.canBeUsedWithAccounts = (values.canBeUsedWithAccounts ?? []).map((acc: VendorAccount) => ({
+        slug: acc!.slug,
       }));
     }
 
@@ -247,7 +274,7 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
       let vendorResult;
       if (vendor) {
         const result = await editVendor({ variables: { vendor: { ...data, id: vendor.id } } });
-        vendorResult = result.data.editVendor;
+        vendorResult = result.data!.editVendor;
         toast({
           variant: 'success',
           message: props.isBeneficiary ? (
@@ -258,7 +285,7 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
         });
       } else {
         const result = await createVendor({ variables: { vendor: data, host: pick(host, ['id', 'slug']) } });
-        vendorResult = result.data.createVendor;
+        vendorResult = result.data!.createVendor;
         toast({
           variant: 'success',
           message: props.isBeneficiary ? (
@@ -286,10 +313,10 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
     initialValues.vendorInfo['otherTaxType'] = initialValues.vendorInfo?.taxType;
     initialValues.vendorInfo.taxType = 'OTHER';
   }
-  if (vendor?.payoutMethods?.length > 0) {
+  if (vendor?.payoutMethods && vendor.payoutMethods.length > 0) {
     initialValues['payoutMethod'] = vendor.payoutMethods[0];
   }
-  if (vendor?.canBeUsedWithAccounts?.length > 0) {
+  if (vendor?.canBeUsedWithAccounts && vendor.canBeUsedWithAccounts.length > 0) {
     initialValues['canBeUsedWithAccounts'] = vendor.canBeUsedWithAccounts;
   }
   if (vendor?.settings?.features?.publicProfile === true) {
@@ -302,7 +329,7 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
 
   if (!props.limitVisibilityOptionToAccount) {
     const visible = vendor?.canBeUsedWithAccounts ?? [];
-    if (visible.length === 1 && host?.slug && visible[0].slug === host.slug) {
+    if (visible.length === 1 && host?.slug && visible[0]!.slug === host.slug) {
       initialValues['whereScope'] = 'host-only';
       initialValues['canBeUsedWithAccounts'] = [];
     } else if (visible.length > 0) {
@@ -365,12 +392,12 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
             <Form data-cy="vendor-form">
               <div className="flex justify-stretch gap-4">
                 <Field name="imageUrl">
-                  {({ field, form }) => (
+                  {({ field, form }: FieldProps) => (
                     <VendorAvatar
                       radius={80}
                       name={field.name}
                       value={field.value}
-                      onSuccess={({ url }) => form.setFieldValue(field.name, url)}
+                      onSuccess={({ url }: { url: string | null }) => form.setFieldValue(field.name, url)}
                       onReject={() => form.setFieldValue(field.name, vendor?.imageUrl)}
                       minSize={1024}
                       maxSize={2e3 * 1024}
@@ -491,10 +518,13 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
                           hostCollectiveIds={host?.legacyId}
                           filterResults={results =>
                             results.filter(
-                              r => !(formik.values.canBeUsedWithAccounts ?? []).some(v => v.slug === r.slug),
+                              (r: { slug?: string | null }) =>
+                                !(formik.values.canBeUsedWithAccounts ?? []).some(
+                                  (v: VendorAccount) => v!.slug === r.slug,
+                                ),
                             )
                           }
-                          onChange={selection => {
+                          onChange={(selection: { value: VendorAccount }[] | null) => {
                             formik.setFieldValue('canBeUsedWithAccounts', [...(selection ?? []).map(sel => sel.value)]);
                           }}
                         />
@@ -712,13 +742,13 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
                       collective={{ host } as any}
                       payoutMethods={vendor?.payoutMethods || []}
                       payoutMethod={formik.values.payoutMethod}
-                      onChange={({ value }) => formik.setFieldValue('payoutMethod', value)}
+                      onChange={({ value }: { value: unknown }) => formik.setFieldValue('payoutMethod', value)}
                       allowNull
                     />
                   </div>
                   {formik.values.payoutMethod && (
                     <Field name="payoutMethod">
-                      {({ field }) => (
+                      {({ field }: FieldProps) => (
                         <div className="mt-3 grow">
                           <PayoutMethodForm
                             fieldsPrefix="payoutMethod"
@@ -759,11 +789,11 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
                               values={{
                                 account: (
                                   <AccountHoverCard
-                                    account={props.limitVisibilityOptionToAccount}
+                                    account={props.limitVisibilityOptionToAccount!}
                                     trigger={
                                       <span>
                                         <span className="rounded border">
-                                          {props.limitVisibilityOptionToAccount.name}
+                                          {props.limitVisibilityOptionToAccount!.name}
                                         </span>
                                       </span>
                                     }

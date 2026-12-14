@@ -4,6 +4,7 @@ import { Copy } from '@styled-icons/feather/Copy';
 import { EllipsisVertical } from 'lucide-react';
 import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
+import type { DefaultTheme } from 'styled-components';
 import { styled } from 'styled-components';
 import type { SpaceProps } from 'styled-system';
 import { margin } from 'styled-system';
@@ -77,6 +78,10 @@ export const CardContainer = styled(Flex)`
   }
 `;
 
+// `color` is a theme color name (e.g. "black") or any CSS color: names missing from the theme yield `undefined`
+const getThemeColorShade = (theme: DefaultTheme, color: string | undefined, shade: number): string | undefined =>
+  (theme.colors as Record<string, Record<number, string> | undefined>)[color!]?.[shade];
+
 const Action = styled.button<{ color?: string } & SpaceProps>`
   ${margin}
   cursor: pointer;
@@ -88,14 +93,14 @@ const Action = styled.button<{ color?: string } & SpaceProps>`
   outline: none;
   text-align: inherit;
 
-  color: ${props => props.theme.colors[props.color!]?.[500] || props.color || props.theme.colors.black[900]};
+  color: ${props => getThemeColorShade(props.theme, props.color, 500) || props.color || props.theme.colors.black[900]};
 
   &:hover {
-    color: ${props => props.theme.colors[props.color!]?.[300] || props.color || props.theme.colors.black[700]};
+    color: ${props => getThemeColorShade(props.theme, props.color, 300) || props.color || props.theme.colors.black[700]};
   }
 
   &[disabled] {
-    color: ${props => props.theme.colors[props.color!]?.[200] || props.color || props.theme.colors.black[600]};
+    color: ${props => getThemeColorShade(props.theme, props.color, 200) || props.color || props.theme.colors.black[600]};
   }
 `;
 
