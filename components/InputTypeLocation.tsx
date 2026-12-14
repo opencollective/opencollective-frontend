@@ -9,7 +9,7 @@ import { defineMessages, FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 import { isURL } from 'validator';
 
-import { isGoogleMapsLoaded, useGoogleMaps } from '@/lib/google-maps';
+import { useGoogleMaps } from '@/lib/google-maps';
 import injectIntl from '@/lib/injectIntl';
 
 import { Skeleton } from './ui/Skeleton';
@@ -147,6 +147,8 @@ type InputTypeLocationProps = {
   onChange: (location: InputTypeLocationValue | null) => void;
   options?: Record<string, unknown>;
   placeholder?: string;
+  /** Set by the default export once Google Maps has loaded */
+  isGoogleMapsAvailable: boolean;
 };
 
 type InputTypeLocationState = {
@@ -225,7 +227,7 @@ class InputTypeLocation extends React.Component<InputTypeLocationProps, InputTyp
 
   render() {
     const options = this.props.options || {};
-    const autoCompleteNotAvailable = !isGoogleMapsLoaded();
+    const autoCompleteNotAvailable = !this.props.isGoogleMapsAvailable;
     return (
       <div>
         {autoCompleteNotAvailable ? (
@@ -315,9 +317,15 @@ class InputTypeLocation extends React.Component<InputTypeLocationProps, InputTyp
 const InputTypeLocationWithIntl = injectIntl(InputTypeLocation);
 
 /** The address autocomplete needs Google Maps: load it before rendering the input */
-const InputTypeLocationWithGoogleMaps = (props: React.ComponentProps<typeof InputTypeLocationWithIntl>) => {
-  const { loading } = useGoogleMaps();
-  return loading ? <Skeleton className="h-9 w-full" /> : <InputTypeLocationWithIntl {...props} />;
+const InputTypeLocationWithGoogleMaps = (
+  props: Omit<React.ComponentProps<typeof InputTypeLocationWithIntl>, 'isGoogleMapsAvailable'>,
+) => {
+  const { loading, isAvailable } = useGoogleMaps();
+  return loading ? (
+    <Skeleton className="h-9 w-full" />
+  ) : (
+    <InputTypeLocationWithIntl {...props} isGoogleMapsAvailable={isAvailable} />
+  );
 };
 
 export default InputTypeLocationWithGoogleMaps;

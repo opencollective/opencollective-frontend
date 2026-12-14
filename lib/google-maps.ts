@@ -53,28 +53,40 @@ const loadGoogleMaps = async (): Promise<void> => {
   return googleMapsPromise;
 };
 
+type GoogleMapsStatus = {
+  /** True until the script has loaded or failed */
+  loading: boolean;
+  /** Whether `window.google.maps` (with the Places library) can be used */
+  isAvailable: boolean;
+};
+
+const getStatus = (): GoogleMapsStatus => {
+  const isAvailable = isGoogleMapsLoaded();
+  return { loading: !isAvailable, isAvailable };
+};
+
 /**
- * Loads Google Maps (with the Places library) on the client. `loading` stays true until the script has loaded
- * or failed: render the components that read `window.google.maps` once it is false.
+ * Loads Google Maps (with the Places library) on the client. Render the components that read `window.google.maps`
+ * once `loading` is false, if `isAvailable` (it is not when the key is missing or the domain is blocked).
  */
-const useGoogleMaps = (): { loading: boolean } => {
+const useGoogleMaps = (): GoogleMapsStatus => {
   // Never loaded on the server nor before hydration, so both render the loading state
-  const [loading, setLoading] = React.useState(() => !isGoogleMapsLoaded());
+  const [status, setStatus] = React.useState(getStatus);
 
   React.useEffect(() => {
     if (isGoogleMapsLoaded()) {
-      setLoading(false);
+      setStatus(getStatus());
       return;
     }
 
     let isMounted = true;
     loadGoogleMaps()
       .catch(() => {
-        // The components using Google Maps show a warning when it is not available (missing key, blocked domain)
+        // `isAvailable` stays false: the components using Google Maps show a warning
       })
       .finally(() => {
         if (isMounted) {
-          setLoading(false);
+          setStatus({ loading: false, isAvailable: isGoogleMapsLoaded() });
         }
       });
 
@@ -83,7 +95,7 @@ const useGoogleMaps = (): { loading: boolean } => {
     };
   }, []);
 
-  return { loading };
+  return status;
 };
 
-export { isGoogleMapsLoaded, useGoogleMaps };
+export { useGoogleMaps };

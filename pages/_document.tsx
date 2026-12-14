@@ -117,7 +117,12 @@ export default class IntlDocument extends Document<IntlDocumentProps> {
 
       const initialProps = await Document.getInitialProps(ctx);
 
-      const preconnectOrigins = [process.env.API_URL, process.env.IMAGES_URL]
+      const preconnectOrigins = [
+        process.env.API_URL,
+        process.env.IMAGES_URL,
+        // Plausible loads after hydration: connecting early makes up for most of the delay
+        clientAnalytics.enabled ? clientAnalytics.scriptSrc : null,
+      ]
         .filter((url): url is string => Boolean(url))
         .map(url => {
           try {

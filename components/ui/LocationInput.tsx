@@ -5,7 +5,7 @@ import { isNil, omitBy, pick } from 'lodash-es';
 import { X } from 'lucide-react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
-import { isGoogleMapsLoaded, useGoogleMaps } from '@/lib/google-maps';
+import { useGoogleMaps } from '@/lib/google-maps';
 import { cn } from '@/lib/utils';
 
 import I18nAddressFields, { NewSimpleLocationFieldRenderer } from '@/components/I18nAddressFields';
@@ -59,7 +59,7 @@ type LocationInputProps = {
 const LocationInput = ({ value, onChange, placeholder }: LocationInputProps) => {
   const intl = useIntl();
   const geoSuggestRef = useRef<Geosuggest>(null);
-  const { loading: isLoadingGoogleMaps } = useGoogleMaps();
+  const { loading: isLoadingGoogleMaps, isAvailable: isGoogleMapsAvailable } = useGoogleMaps();
 
   const handleChange = (value: GeosuggestSelection | null | undefined) => {
     if (!value) {
@@ -102,7 +102,7 @@ const LocationInput = ({ value, onChange, placeholder }: LocationInputProps) => 
 
   return (
     <div className="flex flex-col gap-2">
-      {!isGoogleMapsLoaded() ? (
+      {!isGoogleMapsAvailable ? (
         <MessageBox withIcon type="warning">
           <FormattedMessage
             id="location.googleAutocompleteService.unavailable"
