@@ -66,6 +66,8 @@ type EditCollectiveFormProps = {
   host?: unknown;
   status?: string | null;
   onSubmit: (collective: { id: number; HostCollectiveId?: number | null }) => Promise<void>;
+  /** Removes the host of the account (or withdraws its application) with GraphQL v2 */
+  onRemoveHost: (accountLegacyId: number) => Promise<void>;
   LoggedInUser: LoggedInUserType;
   router: NextRouter;
 };
@@ -93,7 +95,12 @@ class EditCollectiveForm extends React.Component<EditCollectiveFormProps> {
 
       case ALL_SECTIONS.HOST:
         return (
-          <Host collective={collective} LoggedInUser={LoggedInUser} editCollectiveMutation={this.props.onSubmit} />
+          <Host
+            collective={collective}
+            LoggedInUser={LoggedInUser}
+            editCollectiveMutation={this.props.onSubmit}
+            removeHost={this.props.onRemoveHost}
+          />
         );
 
       case ALL_SECTIONS.PAYMENT_METHODS:

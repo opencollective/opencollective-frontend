@@ -89,7 +89,7 @@ const FILTERED_PROPS = new Set([
     typography,
     whiteSpace,
     wordBreak,
-  ).propNames,
+  ).propNames!, // styled-system's compose always sets propNames
   'clearfix',
 ]);
 
