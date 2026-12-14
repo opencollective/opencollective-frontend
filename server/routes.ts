@@ -37,7 +37,7 @@ export default (expressApp: Express) => {
       '/api',
       proxy(baseApiUrl!, {
         // Served by Next.js (`pages/api/download-file.ts`), like the Cloudflare worker does in production
-        filter: req => req.path !== '/download-file',
+        filter: req => !/^\/download-file\/?$/.test(req.path),
         proxyReqOptDecorator: (proxyReqOpts, srcReq) => {
           for (const key of ['oc-env', 'oc-secret', 'oc-application', 'Content-Type', 'Cookie', 'Authorization']) {
             if (srcReq.headers[key]) {
