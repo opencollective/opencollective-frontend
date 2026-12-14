@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import type { API, FileInfo, Options } from 'jscodeshift';
+import type { API, ASTPath, CallExpression, FileInfo, JSXElement, Options } from 'jscodeshift';
 import { run as jscodeshiftRun } from 'jscodeshift/src/Runner';
 import { omit } from 'lodash-es';
 
@@ -104,8 +104,9 @@ function loadTranslations(forceReload = false): Record<string, string> {
   }
   try {
     const content = fs.readFileSync(LANG_FILE, 'utf8');
-    translationsCache = JSON.parse(content);
-    return translationsCache;
+    const translations: Record<string, string> = JSON.parse(content);
+    translationsCache = translations;
+    return translations;
   } catch (error) {
     logger.error(`Error loading ${LANG_FILE}:`, error);
     process.exit(1);
@@ -136,7 +137,7 @@ function getStringValue(node: any): string | null {
           return JSON.parse(raw);
         } catch {
           // If JSON.parse fails, try manual unescaping
-          return raw.slice(1, -1).replace(/\\(.)/g, (_, char) => {
+          return raw.slice(1, -1).replace(/\\(.)/g, (_: string, char: string) => {
             const escapes: Record<string, string> = { n: '\n', r: '\r', t: '\t', '\\': '\\', '"': '"', "'": "'" };
             return escapes[char] ?? char;
           });
@@ -153,7 +154,7 @@ function getStringValue(node: any): string | null {
         try {
           return JSON.parse(raw);
         } catch {
-          return raw.slice(1, -1).replace(/\\(.)/g, (_, char) => {
+          return raw.slice(1, -1).replace(/\\(.)/g, (_: string, char: string) => {
             const escapes: Record<string, string> = { n: '\n', r: '\r', t: '\t', '\\': '\\', '"': '"', "'": "'" };
             return escapes[char] ?? char;
           });
@@ -286,7 +287,7 @@ function transformFormattedMessage(
 ): number {
   let changes = 0;
 
-  root.find(j.JSXElement).forEach(path => {
+  root.find(j.JSXElement).forEach((path: ASTPath<JSXElement>) => {
     const element = path.value;
     if (
       element.openingElement.name.type !== 'JSXIdentifier' ||
@@ -321,7 +322,10 @@ function transformFormattedMessage(
       }
     } else {
       // Add defaultMessage if missing
-      const quoteStyle = attributes.length > 0 && attributes[0].value ? getQuoteStyle(attributes[0].value) : '"';
+      const quoteStyle =
+        attributes.length > 0 && 'value' in attributes[0] && attributes[0].value
+          ? getQuoteStyle(attributes[0].value)
+          : '"';
       const newValue = j.stringLiteral(expectedMessage);
       if (quoteStyle === "'") {
         (newValue as any).raw = `'${expectedMessage.replace(/'/g, "\\'")}'`;
@@ -346,7 +350,7 @@ function transformFormatMessage(
 ): number {
   let changes = 0;
 
-  root.find(j.CallExpression).forEach(path => {
+  root.find(j.CallExpression).forEach((path: ASTPath<CallExpression>) => {
     const callExpr = path.value;
     if (
       callExpr.callee.type !== 'MemberExpression' ||
@@ -387,7 +391,10 @@ function transformFormatMessage(
       }
     } else {
       // Add defaultMessage if missing
-      const quoteStyle = properties.length > 0 && properties[0].value ? getQuoteStyle(properties[0].value) : '"';
+      const quoteStyle =
+        properties.length > 0 && 'value' in properties[0] && properties[0].value
+          ? getQuoteStyle(properties[0].value)
+          : '"';
       const newProp = j.objectProperty(j.identifier('defaultMessage'), j.stringLiteral(expectedMessage));
       if (quoteStyle === "'") {
         (newProp.value as any).raw = `'${expectedMessage.replace(/'/g, "\\'")}'`;
@@ -411,7 +418,7 @@ function transformDefineMessage(
 ): number {
   let changes = 0;
 
-  root.find(j.CallExpression).forEach(path => {
+  root.find(j.CallExpression).forEach((path: ASTPath<CallExpression>) => {
     const callExpr = path.value;
     if (callExpr.callee.type !== 'Identifier' || callExpr.callee.name !== 'defineMessage') {
       return;
@@ -448,7 +455,10 @@ function transformDefineMessage(
       }
     } else {
       // Add defaultMessage if missing
-      const quoteStyle = properties.length > 0 && properties[0].value ? getQuoteStyle(properties[0].value) : '"';
+      const quoteStyle =
+        properties.length > 0 && 'value' in properties[0] && properties[0].value
+          ? getQuoteStyle(properties[0].value)
+          : '"';
       const newProp = j.objectProperty(j.identifier('defaultMessage'), j.stringLiteral(expectedMessage));
       if (quoteStyle === "'") {
         (newProp.value as any).raw = `'${expectedMessage.replace(/'/g, "\\'")}'`;
@@ -472,7 +482,7 @@ function transformDefineMessages(
 ): number {
   let changes = 0;
 
-  root.find(j.CallExpression).forEach(path => {
+  root.find(j.CallExpression).forEach((path: ASTPath<CallExpression>) => {
     const callExpr = path.value;
     if (callExpr.callee.type !== 'Identifier' || callExpr.callee.name !== 'defineMessages') {
       return;

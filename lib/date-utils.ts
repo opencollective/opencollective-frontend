@@ -58,8 +58,8 @@ export const getCurrentLocalDateStr = () => {
  * as we use it in the DB (ie. MONTHLY => month)
  */
 export const getIntervalFromContributionFrequency = (
-  input: TierFrequency | `${TierFrequency}`,
-): (typeof INTERVALS)[keyof typeof INTERVALS] => {
+  input: TierFrequency | `${TierFrequency}` | null | undefined,
+): (typeof INTERVALS)[keyof typeof INTERVALS] | null => {
   switch (input) {
     case 'MONTHLY':
       return INTERVALS.month;

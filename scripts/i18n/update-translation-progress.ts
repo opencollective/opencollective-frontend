@@ -11,12 +11,12 @@ import { getLocaleTranslationStats } from './translation-stats.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-const generateLocalesForJsFile = locales => {
+const generateLocalesForJsFile = (locales: Record<string, unknown>) => {
   return `export default ${JSON.stringify(locales)};`;
 };
 
 function main() {
-  const newLocales = cloneDeep(locales);
+  const newLocales: Record<string, (typeof locales)[keyof typeof locales]> = cloneDeep(locales);
 
   for (const localeCode of Object.keys(newLocales)) {
     const stats = getLocaleTranslationStats(localeCode);

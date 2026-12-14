@@ -10,8 +10,8 @@ import { partition, repeat } from 'lodash-es';
 type DocumentationRow = {
   name: string;
   type: string;
-  description: string;
-  default: string;
+  description: string | undefined;
+  default: string | undefined;
   example: string;
 };
 
@@ -22,7 +22,7 @@ const main = async (): Promise<void> => {
 
   const CONFIGS = ['ContributionFlowUrlParametersConfig', 'EmbedContributionFlowUrlParametersConfig'];
 
-  const TYPE_LABELS = {
+  const TYPE_LABELS: Record<string, string> = {
     stringArray: 'comma-separated list',
     interval: '"month" or "year"',
   };
@@ -31,11 +31,17 @@ const main = async (): Promise<void> => {
   let rows: DocumentationRow[] = [];
   for (const doc of data) {
     /* remove undocumented and non-members */
-    if (doc.undocumented || doc.kind !== 'member' || !CONFIGS.includes(doc.memberof) || doc.access === 'private') {
+    if (
+      doc.undocumented ||
+      doc.kind !== 'member' ||
+      !doc.memberof ||
+      !CONFIGS.includes(doc.memberof) ||
+      doc.access === 'private'
+    ) {
       continue;
     }
 
-    const type = JSON.parse(doc.meta.code.value).type;
+    const type = JSON.parse(doc.meta.code.value!).type;
     rows.push({
       name: `\`${doc.name}\``,
       type: TYPE_LABELS[type] || type,
@@ -50,7 +56,7 @@ const main = async (): Promise<void> => {
   }
 
   // Move deprecated rows to the end
-  const [normalRows, deprecatedRows] = partition(rows, row => !row.description.startsWith('Deprecated:'));
+  const [normalRows, deprecatedRows] = partition(rows, row => !row.description?.startsWith('Deprecated:'));
   rows = [...normalRows, ...deprecatedRows];
 
   console.log(

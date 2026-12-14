@@ -7,16 +7,19 @@ import { formatErrorMessage, getErrorFromGraphqlException } from '../errors';
 
 export const useAsyncCall = <T extends (...args: any[]) => Promise<any>>(
   fn: T,
-  { useErrorToast = false, defaultData = null } = {},
+  {
+    useErrorToast = false,
+    defaultData = null,
+  }: { useErrorToast?: boolean; defaultData?: Awaited<ReturnType<T>> | null } = {},
 ): {
   loading: boolean;
   call: (...args: Parameters<T>) => Promise<void>;
   callWith: (...args: Parameters<T>) => () => Promise<void>;
-  data: Awaited<ReturnType<T>>;
+  data: Awaited<ReturnType<T>> | null | undefined;
   error?: Error;
 } => {
   const [loading, setLoading] = React.useState(false);
-  const [data, setData] = React.useState(defaultData);
+  const [data, setData] = React.useState<Awaited<ReturnType<T>> | null | undefined>(defaultData);
   const [error, setError] = React.useState<Error>();
   const { toast } = useToast();
   const intl = useIntl();

@@ -330,7 +330,8 @@ export default function OrderPage(props: InferGetServerSidePropsType<typeof getS
     return <Custom404 />;
   }
 
-  const displayedTransactions = getTransactionsToDisplay(account, order?.transactions);
+  // The transactions are loaded with the account
+  const displayedTransactions = getTransactionsToDisplay(account!, order?.transactions);
   return (
     <Page
       collective={account}
@@ -563,7 +564,7 @@ export default function OrderPage(props: InferGetServerSidePropsType<typeof getS
                       </React.Fragment>
                     ) : (
                       orderBy(displayedTransactions, ['legacyId'], ['desc']).map(transaction => {
-                        const displayedAmount = getDisplayedAmount(transaction, account);
+                        const displayedAmount = getDisplayedAmount(transaction, account!);
                         const displayPaymentFees =
                           transaction.type === 'CREDIT' &&
                           transaction.netAmount?.valueInCents !== displayedAmount.valueInCents &&

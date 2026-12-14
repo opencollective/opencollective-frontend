@@ -347,7 +347,11 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
     const { data, intl } = this.props;
     const { error, loading, accounts, tagStats } = data || {};
     const tags = this.props.tag || [];
-    const hiddenSelectedTags = differenceWith(tags, tagStats?.nodes, (selectedTag, stat) => selectedTag === stat!.tag);
+    const hiddenSelectedTags = differenceWith(
+      tags,
+      tagStats?.nodes ?? [],
+      (selectedTag, stat) => selectedTag === stat!.tag,
+    );
 
     if (error) {
       return <ErrorPage data={this.props.data} />;
@@ -616,7 +620,7 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
           </Flex>
           {accounts?.nodes?.length !== 0 && totalCount! > limit! && (
             <Container display="flex" justifyContent="center" fontSize="14px" my={3}>
-              <Pagination offset={offset} total={totalCount!} limit={limit!} />
+              <Pagination offset={offset!} total={totalCount!} limit={limit!} />
             </Container>
           )}
 
