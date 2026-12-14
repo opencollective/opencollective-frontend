@@ -6,7 +6,6 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { FEATURES, isFeatureEnabled } from '@/lib/allowed-features';
 import { generateNotFoundError } from '@/lib/errors';
-import { loadGoogleMaps } from '@/lib/google-maps';
 import type { CreateEventPageQuery, CreateEventPageQueryVariables } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import { getCollectivePageRoute, getDashboardRoute } from '@/lib/url-helpers';
@@ -53,7 +52,6 @@ function CreateEventPage({ parentCollectiveSlug }: { parentCollectiveSlug: strin
   const { loadingLoggedInUser, LoggedInUser, refetchLoggedInUser } = useLoggedInUser();
   const router = useRouter();
   const { toast } = useToast();
-  const [isLoadingGoogleMaps, setIsLoadingGoogleMaps] = React.useState(true);
   const {
     data,
     error,
@@ -65,12 +63,6 @@ function CreateEventPage({ parentCollectiveSlug }: { parentCollectiveSlug: strin
   const parent = data?.account;
   const parentHost = parent && 'host' in parent ? parent.host : undefined;
   const isAdmin = LoggedInUser && parent && LoggedInUser.isAdminOfCollective(parent);
-
-  React.useEffect(() => {
-    loadGoogleMaps().finally(() => {
-      setIsLoadingGoogleMaps(false);
-    });
-  }, []);
 
   const handleCreateEvent = React.useCallback(
     async (createdEvent: Parameters<React.ComponentProps<typeof CreateEventForm>['onSuccess']>[0]) => {
@@ -96,7 +88,7 @@ function CreateEventPage({ parentCollectiveSlug }: { parentCollectiveSlug: strin
     return <PageFeatureNotSupported />;
   }
 
-  const loading = loadingParent || loadingLoggedInUser || isLoadingGoogleMaps;
+  const loading = loadingParent || loadingLoggedInUser;
   return (
     <div className="min-h-screen">
       <Header title={title} LoggedInUser={LoggedInUser} showMenuItems={false} />

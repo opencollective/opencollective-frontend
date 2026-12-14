@@ -3,14 +3,16 @@ import { Clear } from '@styled-icons/material/Clear';
 import { themeGet } from '@styled-system/theme-get';
 import type { Fixture as GeosuggestFixture } from '@ubilabs/react-geosuggest';
 import Geosuggest from '@ubilabs/react-geosuggest';
-import { get, isNil, omitBy } from 'lodash-es';
+import { isNil, omitBy } from 'lodash-es';
 import type { IntlShape } from 'react-intl';
 import { defineMessages, FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 import { isURL } from 'validator';
 
+import { useGoogleMaps } from '@/lib/google-maps';
 import injectIntl from '@/lib/injectIntl';
 
+import { Skeleton } from './ui/Skeleton';
 import Container from './Container';
 import Location from './Location';
 import MessageBox from './MessageBox';
@@ -145,6 +147,8 @@ type InputTypeLocationProps = {
   onChange: (location: InputTypeLocationValue | null) => void;
   options?: Record<string, unknown>;
   placeholder?: string;
+  /** Set by the default export once Google Maps has loaded */
+  isGoogleMapsAvailable: boolean;
 };
 
 type InputTypeLocationState = {
@@ -221,13 +225,9 @@ class InputTypeLocation extends React.Component<InputTypeLocationProps, InputTyp
     return this.props.onChange(location);
   }
 
-  isAutocompleteServiceAvailable() {
-    return typeof window !== 'undefined' && Boolean(get(window, 'google.maps.places.AutocompleteService'));
-  }
-
   render() {
     const options = this.props.options || {};
-    const autoCompleteNotAvailable = !this.isAutocompleteServiceAvailable();
+    const autoCompleteNotAvailable = !this.props.isGoogleMapsAvailable;
     return (
       <div>
         {autoCompleteNotAvailable ? (
@@ -314,4 +314,18 @@ class InputTypeLocation extends React.Component<InputTypeLocationProps, InputTyp
   }
 }
 
-export default injectIntl(InputTypeLocation);
+const InputTypeLocationWithIntl = injectIntl(InputTypeLocation);
+
+/** The address autocomplete needs Google Maps: load it before rendering the input */
+const InputTypeLocationWithGoogleMaps = (
+  props: Omit<React.ComponentProps<typeof InputTypeLocationWithIntl>, 'isGoogleMapsAvailable'>,
+) => {
+  const { loading, isAvailable } = useGoogleMaps();
+  return loading ? (
+    <Skeleton className="h-9 w-full" />
+  ) : (
+    <InputTypeLocationWithIntl {...props} isGoogleMapsAvailable={isAvailable} />
+  );
+};
+
+export default InputTypeLocationWithGoogleMaps;
