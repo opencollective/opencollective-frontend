@@ -249,6 +249,7 @@ const CreateCollectiveMiniForm = ({
           vendor: {
             name: formValues.name,
             legalName: formValues.legalName || undefined,
+            vendorInfo: formValues.vendorInfo?.contact ? { contact: formValues.vendorInfo.contact } : undefined,
             canBeUsedWithAccounts: vendorVisibleToAccountIds?.map(legacyId => ({ legacyId })),
           },
         },
