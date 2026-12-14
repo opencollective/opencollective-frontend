@@ -68,7 +68,7 @@ type PayeeChoice = {
   /** Whether the submitter is picking (or creating) an Account they administer */
   isAdministeredAccountPicker: boolean;
   /** Who is invited, for invites */
-  invitee: PayeeValues['inviteeNewIndividual'] | PayeeValues['inviteeNewOrganization'] | { slug: string } | null;
+  invitee: PayeeValues['inviteeNewIndividual'] | PayeeValues['inviteeNewOrganization'] | { slug?: string } | null;
 };
 
 export function getPayeeChoice(values: PayeeValues): PayeeChoice {

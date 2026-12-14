@@ -7,8 +7,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { AccountTypesWithHost, CollectiveType } from '../../../lib/constants/collectives';
 import { i18nGraphqlException } from '../../../lib/errors';
-import { ExpenseStatus } from '../../../lib/graphql/types/v2/graphql';
-import { ExpenseType, PayoutMethodType } from '../../../lib/graphql/types/v2/graphql';
+import { ExpenseStatus, ExpenseType, PayoutMethodType } from '../../../lib/graphql/types/v2/graphql';
 import { getPayeeChoice, getPayeeKind, PayeeKind } from '../lib/payee-choice';
 import { getPayoutMethodFieldName, type PayoutMethodSubmissionError } from '../lib/payout-method-submission-error';
 import { getLastUsedPayoutMethod } from '../lib/reconcile';
@@ -179,7 +178,11 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
 ) {
   const isLoading = props.initialLoading;
   const lastUsedPayoutMethod = React.useMemo(
-    () => getLastUsedPayoutMethod(pick(props, ['payoutMethods', 'recentlySubmittedExpenses']), props.payeeSlug),
+    () =>
+      getLastUsedPayoutMethod(
+        { payoutMethods: props.payoutMethods, recentlySubmittedExpenses: props.recentlySubmittedExpenses },
+        props.payeeSlug,
+      ),
     [props.payoutMethods, props.recentlySubmittedExpenses, props.payeeSlug],
   );
   const { LoggedInUser } = useLoggedInUser();
@@ -218,7 +221,8 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
     props.invitee &&
     (('email' in props.invitee && props.invitee.email) ||
       ('slug' in props.invitee && props.invitee.slug) ||
-      ('organization' in props.invitee && props.invitee.organization?.slug));
+      // Only the organization invitee has an `organization`
+      ('organization' in props.invitee && (props.invitee.organization as { slug?: string } | undefined)?.slug));
   const hasPayeeOrInviteeInfo = props.payee || hasInviteeInfo;
   const payeeIsCollectiveFamilyType =
     props.payee && (AccountTypesWithHost as readonly string[]).includes(props.payee.type);
@@ -357,7 +361,12 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
                 setNameMismatchReason={reason => setFieldValue('payoutMethodNameDiscrepancyReason', reason)}
                 account={props.account}
                 disableWarningMessages={
-                  payeeIsCollectiveFamilyType && !LoggedInUser.isAdminOfCollective(props.payee['host'])
+                  // See the guard list: the logged in user and the payee are set when the payee has a Host
+                  payeeIsCollectiveFamilyType &&
+                  !LoggedInUser!.isAdminOfCollective(
+                    (props.payee as { host?: Parameters<NonNullable<typeof LoggedInUser>['isAdminOfCollective']>[0] })
+                      .host,
+                  )
                 }
                 disableNameMismatchWarning={payeeIsCollectiveFamilyType && !payeeIsSameHost}
                 isPaypalConnectEnabled={props['isPaypalConnectEnabled']}
@@ -414,7 +423,11 @@ type PayoutMethodNameData = {
   details?: Record<string, string | undefined>;
 };
 
-function generatePayoutMethodName(intl: IntlShape, type: PayoutMethodType, data: PayoutMethodNameData) {
+function generatePayoutMethodName(
+  intl: IntlShape,
+  type: PayoutMethodType | null | undefined,
+  data: PayoutMethodNameData,
+) {
   switch (type) {
     case PayoutMethodType.PAYPAL:
       return data.email;
@@ -493,7 +506,8 @@ export const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMeth
           setFieldTouched('payoutMethodNameDiscrepancyReason');
         }
 
-        for (const k of objectKeys(formErrors.newPayoutMethod)) {
+        // See the guard list: `newPayoutMethod` errors are undefined when only the discrepancy reason has an error
+        for (const k of objectKeys(formErrors.newPayoutMethod!)) {
           setFieldTouched(`newPayoutMethod.${k}`);
         }
 
@@ -711,9 +725,9 @@ type PayoutMethodRadioGroupItemProps = {
   isSubmitting?: boolean;
   archived?: boolean;
   /** Hide quick actions to correct missing currency or mismatch name */
-  disableWarningMessages?: boolean;
+  disableWarningMessages?: boolean | null;
   /** Hide the legal name mismatch warning (e.g. cross-host payments where the payout method belongs to the recipient Host, not the payee) */
-  disableNameMismatchWarning?: boolean;
+  disableNameMismatchWarning?: boolean | null;
   /** The payout method mutations, which resync and select their result */
   actions: Pick<
     ExpenseFormActions,
@@ -783,7 +797,7 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
   const onUpdateLegalNameToMatch = React.useCallback(async () => {
     try {
       setLoading(true);
-      await actions.updateLegalName(props.payee?.id, props.payoutMethod.data?.accountHolderName);
+      await actions.updateLegalName(props.payee?.id as string, props.payoutMethod.data?.accountHolderName);
       setLegalNameUpdated(true);
       toast({
         variant: 'success',
@@ -1011,7 +1025,7 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
                           'data.currency',
                         ) as unknown as (typeof PayPalSupportedCurrencies)[number]
                       }
-                      alias={get(values.editingPayoutMethod, 'name')}
+                      alias={get(values.editingPayoutMethod, 'name') as string | undefined}
                     />
                   ) : (
                     <Button loading={isLoadingEditPayoutMethod} onClick={submitForm}>

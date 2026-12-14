@@ -267,7 +267,7 @@ function buildFieldsSchema(values: ExpenseFormValues, options: Omit<ExpenseFormO
             ])
             .nullish()
             .refine(attachment => {
-              const typesWithoutItemAttachment: Array<ExpenseType | undefined> = [
+              const typesWithoutItemAttachment: Array<ExpenseType | null | undefined> = [
                 ExpenseType.GRANT,
                 ExpenseType.INVOICE,
                 ExpenseType.SETTLEMENT,
@@ -385,7 +385,8 @@ function buildFieldsSchema(values: ExpenseFormValues, options: Omit<ExpenseFormO
                 return true;
               }
 
-              return checkVATNumberFormat(v).isValid;
+              // See the guard list: `v` can be null when the VAT identifier is empty
+              return checkVATNumberFormat(v!).isValid;
             },
             () => ({
               message: intl.formatMessage({ defaultMessage: 'Invalid VAT Number', id: 'zL/Rl8' }),

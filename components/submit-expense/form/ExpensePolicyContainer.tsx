@@ -10,7 +10,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/Co
 type ExpensePolicyContainerProps = {
   title: React.ReactNode;
   policy: string;
-  checked: boolean;
+  checked?: boolean;
   'data-cy'?: string;
   onAcknowledgedChanged: (acknowledged: boolean) => void;
 };

@@ -5,9 +5,11 @@ import { pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { CollectiveType } from '../../../lib/constants/collectives';
+import type { UploadFileResult } from '../../../lib/graphql/types/v2/graphql';
 import { ExpenseLockableFields, ExpenseStatus, ExpenseType } from '../../../lib/graphql/types/v2/graphql';
 import { attachmentDropzoneParams } from '../../expenses/lib/attachments';
 import { getPayeeChoice } from '../lib/payee-choice';
+import type { Attachment } from '../lib/types';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 
 import { FormField } from '@/components/FormField';
@@ -223,21 +225,22 @@ export const InvoiceFormOption = memoWithGetFormProps(function InvoiceFormOption
   const { setFieldValue } = props;
 
   const onGraphQLSuccess = React.useCallback(
-    uploadResults => {
+    (uploadResults: UploadFileResult[]) => {
       setFieldValue('invoiceFile', uploadResults[0].file);
     },
     [setFieldValue],
   );
 
   const onSuccess = React.useCallback(
-    files => {
+    // The Dropzone passes a single uploaded file here (`isMulti={false}`), which is indexed like a list below
+    (files: Record<number, Attachment> | null) => {
       setFieldValue('invoiceFile', files ? files[0] : null);
     },
     [setFieldValue],
   );
 
   const onReject = React.useCallback(
-    msg => {
+    (msg: string | string[]) => {
       toast({ variant: 'error', message: msg });
     },
     [toast],

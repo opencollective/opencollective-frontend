@@ -17,8 +17,8 @@ import { Skeleton } from '../ui/Skeleton';
 
 import type { ExpenseForm } from './useExpenseForm';
 
-function flattenDetailsObject(details: any, parentKey?: string) {
-  return Object.entries(details).reduce((acc, [key, value]) => {
+function flattenDetailsObject(details: any, parentKey?: string): (DataListItemProps & { id: string })[] {
+  return Object.entries(details).reduce<(DataListItemProps & { id: string })[]>((acc, [key, value]) => {
     const id = parentKey ? `${parentKey}.${key}` : key;
     if (value === null || value === undefined) {
       return acc;
@@ -30,7 +30,8 @@ function flattenDetailsObject(details: any, parentKey?: string) {
       {
         id,
         label: startCase(key),
-        value: value,
+        // Nested objects are flattened above: what is left is a scalar
+        value: value as React.ReactNode,
       },
     ];
   }, []);

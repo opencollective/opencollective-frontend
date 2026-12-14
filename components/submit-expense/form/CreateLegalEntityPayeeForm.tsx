@@ -79,7 +79,8 @@ export function CreateLegalEntityPayeeForm(props: CreateLegalEntityPayeeFormProp
       } catch (error) {
         const gqlError = getErrorFromGraphqlException(error);
         if (gqlError?.payload?.code?.includes('SLUG')) {
-          helpers.setFieldError('slug', formatErrorMessage(intl, gqlError));
+          // `gqlError` is set here (it has a `payload.code`), so the message is never null
+          helpers.setFieldError('slug', formatErrorMessage(intl, gqlError)!);
         }
         toast({ variant: 'error', message: formatErrorMessage(intl, gqlError) });
       } finally {
@@ -105,7 +106,8 @@ function CreateLegalEntityFormFields(props: { isDisabled: boolean; mutationLoadi
   React.useEffect(() => {
     if (!form.values.countryISO) {
       const countryCode = getCountryCodeFromLocalBrowserLanguage();
-      const countryISO = countryCode && CountryIso[countryCode];
+      // An unknown code gives `undefined` at runtime, which the `if (countryISO)` check below handles
+      const countryISO = countryCode && CountryIso[countryCode as keyof typeof CountryIso];
       if (countryISO) {
         setFieldValue('countryISO', countryISO);
         setFieldValue('currency', getCurrencyForCountry(countryISO));

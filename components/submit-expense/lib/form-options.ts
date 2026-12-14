@@ -10,11 +10,11 @@ import { CollectiveType } from '../../../lib/constants/collectives';
 import { getPayoutProfiles } from '../../../lib/expenses';
 import type {
   Amount,
+  Currency,
   ExpenseFormSchemaQuery,
   ExpenseVendorFieldsFragment,
 } from '../../../lib/graphql/types/v2/graphql';
 import {
-  Currency,
   ExpenseLockableFields,
   ExpenseStatus,
   ExpenseType,
@@ -27,6 +27,7 @@ import { NEW_PAYOUT_METHOD_ID } from '../../expenses/lib/constants';
 import { getAvailablePayoutMethods, getSupportedPayoutMethods } from '../../expenses/lib/payout-methods';
 import { computeExpenseAmounts } from '../../expenses/lib/utils';
 
+import type { ExpenseItemFormValues } from '../../expenses/types/FormValues';
 import { supportsBaseExpenseTypes } from '../form/helper';
 
 import { getPayeeChoice, PayeeKind } from './payee-choice';
@@ -123,7 +124,12 @@ export function deriveFormOptions(
         ('vendors' in host && ((host.vendors as { totalCount?: number } | null | undefined)?.totalCount ?? 0) > 0);
       options.showVendorsOption = isInviteePayeeFlow ? false : userCanUseVendors;
       options.expenseTags = host.expensesTags;
-      options.isAccountingCategoryRequired = userMustSetAccountingCategory(loggedInUser, account, host);
+      options.isAccountingCategoryRequired = userMustSetAccountingCategory(
+        loggedInUser,
+        // A null `host` is handled like a missing one: the Host policy is only read when `host` is set
+        account as Parameters<typeof userMustSetAccountingCategory>[1],
+        host,
+      );
       options.accountingCategories = host.accountingCategories.nodes;
 
       if (startOptions.duplicateExpense && expense?.payee?.type === CollectiveType.VENDOR) {
@@ -131,7 +137,9 @@ export function deriveFormOptions(
       }
     }
 
-    options.supportedPayoutMethods = getSupportedPayoutMethods(host, payee);
+    // The generated type lists nullable payout method types, but the API doesn't return null entries
+    const payoutHost = host as Parameters<typeof getSupportedPayoutMethods>[0];
+    options.supportedPayoutMethods = getSupportedPayoutMethods(payoutHost, payee);
 
     if (account?.supportedExpenseTypes) {
       options.supportedExpenseTypes = account.supportedExpenseTypes;
@@ -152,14 +160,14 @@ export function deriveFormOptions(
       options.isAdminOfPayeeHost = isAdminOfPayeeHost;
       if (payee && payee.type !== CollectiveType.VENDOR && (options.isAdminOfPayee || isAdminOfPayeeHost)) {
         options.payoutMethods = getAvailablePayoutMethods({
-          host,
+          host: payoutHost,
           payee,
           payoutMethods: options.payoutProfiles?.find(profile => profile.slug === payee.slug)?.payoutMethods,
           supportedPayoutMethods: options.supportedPayoutMethods,
         });
       } else if (payee && payee.type === CollectiveType.VENDOR) {
         options.payoutMethods = getAvailablePayoutMethods({
-          host,
+          host: payoutHost,
           payee,
           payoutMethods: payee.payoutMethods,
           supportedPayoutMethods: options.supportedPayoutMethods,
@@ -196,7 +204,8 @@ export function deriveFormOptions(
       availableCurrencies.add(options.expense.currency);
     } else if (expenseType === ExpenseType.GRANT && options.isHostAdmin !== true) {
       // Grants are always in the account currency
-      availableCurrencies.add(options.account?.currency);
+      // See the guard list: `options.account` may be missing
+      availableCurrencies.add(options.account?.currency as Currency);
     } else {
       // For all other expenses one of the items currencies
       values.expenseItems?.forEach(item => {
@@ -248,7 +257,7 @@ export function deriveFormOptions(
         options.taxType = options.expense!.taxes![0].type;
       } else if (accountHasVAT(account as Account, host as Account)) {
         options.taxType = TaxType.VAT;
-      } else if (accountHasGST(host || account)) {
+      } else if (accountHasGST((host || account) as Account)) {
         options.taxType = TaxType.GST;
       }
     }
@@ -256,11 +265,15 @@ export function deriveFormOptions(
     if (options.expenseCurrency && (values.expenseItems?.length ?? 0) > 0) {
       const { totalInvoiced } = computeExpenseAmounts(
         options.expenseCurrency,
-        (values.expenseItems || []).map(ei => ({
-          description: ei.description,
-          amountV2: ei.amount as Amount,
-          incurredAt: typeof ei.incurredAt === 'string' ? new Date(ei.incurredAt) : ei.incurredAt,
-        })),
+        (values.expenseItems || []).map(
+          ei =>
+            // Only the amounts are read to compute the totals, an undefined description or date is never used
+            ({
+              description: ei.description,
+              amountV2: ei.amount as Amount,
+              incurredAt: typeof ei.incurredAt === 'string' ? new Date(ei.incurredAt) : ei.incurredAt,
+            }) as ExpenseItemFormValues,
+        ),
         values.tax ? [{ ...values.tax, type: options.taxType }] : [],
       );
 

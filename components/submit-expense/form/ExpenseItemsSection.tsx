@@ -241,7 +241,7 @@ export const ExpenseItemsForm = memoWithGetFormProps(function ExpenseItemsForm(
             {props.hasTax && props.tax && (
               <React.Fragment>
                 <span className="captilize">
-                  {i18nTaxType(intl, props.taxType, 'short')}
+                  {i18nTaxType(intl, props.taxType!, 'short')}
                   {isTaxRateValid(props.tax.rate) && ` (${round(props.tax.rate * 100, 2)}%)`}:
                 </span>
                 <div>
@@ -329,7 +329,8 @@ export function ExpenseItemWrapper(props: {
   return (
     <ExpenseItem
       index={props.index}
-      item={get(form.values, `expenseItems.${props.index}`)}
+      // The item exists for each index rendered by the list
+      item={get(form.values, `expenseItems.${props.index}`)!}
       isAmountLocked={props.isAmountLocked}
       isDateLocked={props.isDateLocked}
       isDescriptionLocked={props.isDescriptionLocked}
@@ -617,7 +618,7 @@ export const AdditionalAttachments = memoWithGetFormProps(function AdditionalAtt
             <Dropzone
               {...attachmentDropzoneParams}
               disabled={props.isSubmitting}
-              name={typeof at === 'string' ? at : at.name}
+              name={typeof at === 'string' ? at : (at.name as string)}
               className="size-28"
               value={typeof at === 'string' ? at : at?.url}
               collectFilesOnly
@@ -758,7 +759,8 @@ const Taxes = React.memo(function Taxes(props: {
       if (props.taxType === TaxType.GST) {
         setFieldValue('tax', { rate: GST_RATE_PERCENT / 100, idNumber: '', ...props.tax });
       } else if (props.taxType === TaxType.VAT) {
-        setFieldValue('tax', { rate: null, idNumber: '', ...props.tax });
+        // The rate is left empty until the user picks one: the form validation rejects `null`
+        setFieldValue('tax', { rate: null!, idNumber: '', ...props.tax });
       }
     },
     [setFieldValue, props.taxType, props.tax],
@@ -781,7 +783,7 @@ const Taxes = React.memo(function Taxes(props: {
                 defaultMessage="Apply {taxName}"
                 id="0JzeTD"
                 values={{
-                  taxName: i18nTaxType(intl, props.taxType),
+                  taxName: i18nTaxType(intl, props.taxType!),
                 }}
               />
             </Label>
@@ -810,12 +812,12 @@ const Taxes = React.memo(function Taxes(props: {
                   minWidth={115}
                   value={{
                     value: field.value,
-                    label: i18nTaxRate(intl, props.taxType, field.value),
+                    label: i18nTaxRate(intl, props.taxType!, field.value),
                   }}
                   onChange={option => props.setFieldValue('tax.rate', option!.value)}
                   options={[0, GST_RATE_PERCENT / 100].map(rate => ({
                     value: rate,
-                    label: i18nTaxRate(intl, props.taxType, rate),
+                    label: i18nTaxRate(intl, props.taxType!, rate),
                   }))}
                 />
               )}
@@ -856,7 +858,7 @@ const Taxes = React.memo(function Taxes(props: {
               htmlFor={`input-${props.taxType}-idNumber`}
               label={intl.formatMessage(
                 { defaultMessage: '{taxName} identifier', id: 'Byg+S/' },
-                { taxName: i18nTaxType(intl, props.taxType, 'short') },
+                { taxName: i18nTaxType(intl, props.taxType!, 'short') },
               )}
               placeholder={intl.formatMessage(
                 { id: 'examples', defaultMessage: 'e.g., {examples}' },

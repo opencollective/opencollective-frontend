@@ -48,7 +48,7 @@ export function SubmitExpenseFlowForm(props: SubmitExpenseFlowFormProps) {
    * Used by SubmitExpenseFlowSteps to highlight the active step in the sidebar.
    */
   const onInViewChange = React.useCallback(
-    (visible, entry) => {
+    (visible: boolean, entry: IntersectionObserverEntry) => {
       if (visible) {
         onVisibleSectionChange(entry.target.id);
       }
@@ -71,7 +71,7 @@ export function SubmitExpenseFlowForm(props: SubmitExpenseFlowFormProps) {
           <WhoIsGettingPaidSection inViewChange={onInViewChange} {...WhoIsGettingPaidSection.getFormProps(form)} />
           <PayoutMethodSection inViewChange={onInViewChange} {...PayoutMethodSection.getFormProps(form)} />
           <TypeOfExpenseSection inViewChange={onInViewChange} {...TypeOfExpenseSection.getFormProps(form)} />
-          {form.options.isAccountingCategoryRequired && form.options.accountingCategories?.length > 0 && (
+          {form.options.isAccountingCategoryRequired && (form.options.accountingCategories?.length ?? 0) > 0 && (
             <ExpenseCategorySection inViewChange={onInViewChange} {...ExpenseCategorySection.getFormProps(form)} />
           )}
           <ExpenseItemsSection inViewChange={onInViewChange} form={form} />
@@ -103,7 +103,8 @@ function ExpenseInviteWelcomeSection(props: ExpenseInviteWelcomeSectionProps) {
   return (
     <FormSectionContainer id={Step.INVITE_WELCOME} inViewChange={props.inViewChange} hideTitle>
       <ExpenseInviteWelcome
-        expense={props.form.options.expense}
+        // Only displayed for a draft expense. The component types `createdByAccount` as never null, the generated type allows it
+        expense={props.form.options.expense! as React.ComponentProps<typeof ExpenseInviteWelcome>['expense']}
         draftKey={props.form.startOptions.draftKey}
         onExpenseInviteDeclined={props.onExpenseInviteDeclined}
       />

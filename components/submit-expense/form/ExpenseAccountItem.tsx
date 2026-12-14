@@ -2,7 +2,7 @@ import React from 'react';
 import { gql, useQuery } from '@apollo/client';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import { type AccountItemQuery } from '../../../lib/graphql/types/v2/graphql';
+import { type AccountItemQuery, type AccountItemQueryVariables } from '../../../lib/graphql/types/v2/graphql';
 import { AccountType } from '../../../lib/graphql/types/v2/graphql';
 import formatCollectiveType from '../../../lib/i18n/collective-type';
 import { cn } from '../../../lib/utils';
@@ -28,7 +28,7 @@ type ExpenseAccountItemProps = {
 
 export function ExpenseAccountItem(props: ExpenseAccountItemProps) {
   const intl = useIntl();
-  const query = useQuery(
+  const query = useQuery<AccountItemQuery, AccountItemQueryVariables>(
     gql`
       query AccountItem($slug: String!, $showAdmins: Boolean!) {
         account(slug: $slug) {
@@ -68,7 +68,8 @@ export function ExpenseAccountItem(props: ExpenseAccountItemProps) {
     `,
     {
       variables: {
-        slug: 'slug' in props ? props.slug : null,
+        // The query is skipped when there is no slug
+        slug: 'slug' in props ? props.slug : null!,
         showAdmins: !!props.showAdmins,
       },
       skip: 'account' in props,
@@ -114,17 +115,17 @@ export function ExpenseAccountItem(props: ExpenseAccountItemProps) {
           {account?.admins?.nodes &&
             account.admins.nodes.slice(0, 3).map(admin => (
               <AccountHoverCard
-                key={admin.id}
-                account={admin.account}
+                key={admin!.id}
+                account={admin!.account}
                 trigger={
                   <span>
-                    <Avatar collective={admin.account} radius={24} />
+                    <Avatar collective={admin!.account} radius={24} />
                   </span>
                 }
               />
             ))}
-          {account?.admins?.totalCount > 3 && (
-            <div className="pl-2 text-slate-600">+{account?.admins.totalCount - 3}</div>
+          {(account?.admins?.totalCount ?? 0) > 3 && (
+            <div className="pl-2 text-slate-600">+{account!.admins!.totalCount! - 3}</div>
           )}
         </div>
       )}

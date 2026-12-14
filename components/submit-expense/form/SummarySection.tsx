@@ -7,12 +7,17 @@ import { AtSign, Building, Contact, Globe, Lock, Mail } from 'lucide-react';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
 import { CollectiveType } from '../../../lib/constants/collectives';
+import type {
+  AccountHoverCardFieldsFragment,
+  Currency,
+  PayoutMethodExchangeRateWarningQuery,
+  PayoutMethodExchangeRateWarningQueryVariables,
+} from '../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus, ExpenseType } from '../../../lib/graphql/types/v2/graphql';
 import { RecurringExpenseIntervals } from '../../../lib/i18n/expense';
 import { i18nTaxType } from '../../../lib/i18n/taxes';
 import { getExpenseExchangeRateWarningOrError, getTaxAmount, isTaxRateValid } from '../../expenses/lib/utils';
 import { generateGrantTitle } from '../lib/expense-input';
-import type { AccountHoverCardFieldsFragment } from '@/lib/graphql/types/v2/graphql';
 
 import { I18nBold } from '@/components/I18nFormatters';
 import { Separator } from '@/components/ui/Separator';
@@ -83,9 +88,10 @@ export function SummarySectionContent(props: { form: ExpenseForm }) {
               payoutMethodCurrency={props.form.options.payoutMethod?.data?.currency}
               totalInvoicedInExpenseCurrency={
                 props.form.values.hasTax && props.form.values.tax && isTaxRateValid(props.form.values.tax.rate)
-                  ? props.form.options.totalInvoicedInExpenseCurrency +
+                  ? // See the guard list: the total is not set while the items are incomplete
+                    props.form.options.totalInvoicedInExpenseCurrency! +
                     getTaxAmount(props.form.options.totalInvoicedInExpenseCurrency, props.form.values.tax)
-                  : props.form.options.totalInvoicedInExpenseCurrency
+                  : props.form.options.totalInvoicedInExpenseCurrency!
               }
             />
           )}
@@ -384,7 +390,8 @@ const SummaryItemsTotal = React.memo(function SummaryItemsTotal(
       {props.hasTax && props.tax && (
         <React.Fragment>
           <span className="captilize">
-            {i18nTaxType(intl, props.taxType, 'short')}
+            {/* See the guard list: the tax type is set once the tax is enabled */}
+            {i18nTaxType(intl, props.taxType!, 'short')}
             {isTaxRateValid(props.tax.rate) && ` (${round(props.tax.rate * 100, 2)}%)`}:
           </span>
           <div>
@@ -734,8 +741,8 @@ export function RecurrenceOptionBox(props: { form: ExpenseForm }) {
 }
 
 type PayoutMethodExchangeRateWarningProps = {
-  expenseCurrency: string;
-  payoutMethodCurrency: string;
+  expenseCurrency: string | undefined;
+  payoutMethodCurrency: string | undefined;
   totalInvoicedInExpenseCurrency: number;
 };
 
@@ -743,15 +750,19 @@ function PayoutMethodExchangeRateWarning(props: PayoutMethodExchangeRateWarningP
   const exchangeRateRequests = React.useMemo(
     () => [
       {
-        fromCurrency: props.expenseCurrency,
-        toCurrency: props.payoutMethodCurrency,
+        // The query below is skipped unless both currencies are set
+        fromCurrency: props.expenseCurrency as Currency,
+        toCurrency: props.payoutMethodCurrency as Currency,
         date: dayjs.utc().toDate(),
       },
     ],
     [props.expenseCurrency, props.payoutMethodCurrency],
   );
 
-  const exchangeRateQuery = useQuery(
+  const exchangeRateQuery = useQuery<
+    PayoutMethodExchangeRateWarningQuery,
+    PayoutMethodExchangeRateWarningQueryVariables
+  >(
     gql`
       query PayoutMethodExchangeRateWarning($exchangeRateRequests: [CurrencyExchangeRateRequest!]!) {
         currencyExchangeRate(requests: $exchangeRateRequests) {

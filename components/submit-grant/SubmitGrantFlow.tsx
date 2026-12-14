@@ -123,9 +123,8 @@ function SubmitGrantDialog(props: SubmitGrantDialogProps) {
         className={'overflow-hidden rounded-none p-0 sm:max-w-screen sm:min-w-screen sm:rounded-none sm:p-0'}
         onEscapeKeyDown={e => {
           e.preventDefault();
-          if (open) {
-            props.handleOnClose?.();
-          }
+          // `open` here is the global `window.open`, so this check was always true: close unconditionally
+          props.handleOnClose?.();
         }}
       >
         <div className="flex h-dvh max-w-screen min-w-screen flex-col overflow-hidden sm:bg-[#F8FAFC]">
@@ -367,7 +366,7 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
 
   const onNextStepClick = React.useCallback(async () => {
     const errors = await validateForm();
-    const stepErrors = pick(errors, activeHeader.formValues);
+    const stepErrors = pick(errors, activeHeader.formValues ?? []);
     if (!isEmpty(stepErrors)) {
       // `objectKeys` (lib/utils) returns nested leaf paths such as `expenseItems.0.description`, so this marks each
       // nested field with an error as touched, not only the top-level keys.
