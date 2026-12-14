@@ -19,7 +19,8 @@ import StyledLink from '../../../StyledLink';
 
 type AppliedToFiscalHostProps = {
   collectiveSlug: string;
-  editCollectiveMutation: (collective: { id: number; HostCollectiveId?: number | null }) => Promise<void>;
+  /** Withdraws the pending application */
+  onWithdraw: () => Promise<void>;
 };
 
 export default function AppliedToFiscalHost(props: AppliedToFiscalHostProps) {
@@ -98,7 +99,7 @@ export default function AppliedToFiscalHost(props: AppliedToFiscalHostProps) {
         <HostApplicationRequests
           // The query succeeded, so the account is loaded
           accountSlug={collective?.slug as string}
-          editCollectiveMutation={props.editCollectiveMutation}
+          onWithdraw={props.onWithdraw}
         />
       </div>
     </React.Fragment>

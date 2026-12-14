@@ -147,7 +147,8 @@ type HostApplicationDrawerProps = {
   onClose: () => void;
   applicationId?: string | null;
   hostSlug?: string;
-  editCollectiveMutation?: (collective: { id: number; HostCollectiveId?: number }) => Promise<void>;
+  /** Lets the applicant withdraw a pending application */
+  onWithdraw?: () => Promise<void>;
 };
 
 export default function HostApplicationDrawer({
@@ -155,7 +156,7 @@ export default function HostApplicationDrawer({
   onClose,
   applicationId,
   hostSlug,
-  editCollectiveMutation,
+  onWithdraw,
 }: HostApplicationDrawerProps) {
   const { LoggedInUser } = useLoggedInUser();
 
@@ -561,7 +562,7 @@ export default function HostApplicationDrawer({
               }
               onApprove={() => processApplication(ACTIONS.APPROVE)}
               onReject={message => processApplication(ACTIONS.REJECT, message)}
-              editCollectiveMutation={editCollectiveMutation}
+              onWithdraw={onWithdraw}
             />
           </div>
         )}
