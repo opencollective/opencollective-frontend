@@ -53,19 +53,6 @@ export const editCollectivePolicyMutation = gqlV1 /* GraphQL */ `
   }
 `;
 
-// GraphQL for editing Collective contact info
-export const editCollectiveContactMutation = gqlV1 /* GraphQL */ `
-  mutation EditCollectiveContact($collective: CollectiveInputType!) {
-    editCollective(collective: $collective) {
-      id
-      socialLinks {
-        type
-        url
-      }
-    }
-  }
-`;
-
 export const editCollectivePageMutation = gqlV1 /* GraphQL */ `
   mutation EditCollective($collective: CollectiveInputType!) {
     editCollective(collective: $collective) {
