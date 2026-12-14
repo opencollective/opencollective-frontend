@@ -22,6 +22,8 @@ import {
   type MoveExpenseMutation,
   type MoveExpenseMutationVariables,
 } from '../../lib/graphql/types/v2/graphql';
+import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
+import type LoggedInUser from '../../lib/LoggedInUser';
 import { cn } from '../../lib/utils';
 import { type ExpenseSubmissionPlan, getExpenseEditInputSlice } from '../submit-expense/lib/expense-input';
 import { EDIT_EXPENSE_STEPS } from '../submit-expense/lib/form-steps';
@@ -804,6 +806,24 @@ function EditExpenseActionButtons({
   );
 }
 
+/**
+ * Whether to ask the API to keep a draft as a draft (`isDraftEdit`). Someone other than the author (usually the
+ * invitee) setting the payout method of a draft completes it, so they send `false`. Every other edit asks to keep the
+ * draft, including its author setting the payout method. The API ignores the flag for other statuses.
+ * The author is the user who created the expense: `createdByAccount` is their personal profile.
+ */
+const getIsDraftEdit = (
+  expense: Pick<Expense, 'status'> & { createdByAccount?: { legacyId?: number } | null },
+  field: EditExpenseField,
+  loggedInUser: LoggedInUser | null,
+): boolean => {
+  if (field !== 'payoutMethod' || expense.status !== ExpenseStatus.DRAFT) {
+    return true;
+  }
+
+  return Boolean(loggedInUser) && expense.createdByAccount?.legacyId === loggedInUser.CollectiveId;
+};
+
 export default function EditExpenseDialog({
   expense,
   field,
@@ -826,7 +846,9 @@ export default function EditExpenseDialog({
 }) {
   const [open, setOpen] = React.useState(false);
   const intl = useIntl();
+  const { LoggedInUser } = useLoggedInUser();
   const [editExpense] = useMutation<EditExpenseMutation, EditExpenseMutationVariables>(editExpenseMutation);
+  const isDraftEdit = getIsDraftEdit(expense, field, LoggedInUser);
 
   const handleClose = () => setOpen(false);
 
@@ -840,7 +862,7 @@ export default function EditExpenseDialog({
         await editExpense({
           variables: {
             expense: editInput,
-            isDraftEdit: true,
+            isDraftEdit,
           },
         });
         setOpen(false);
@@ -853,7 +875,7 @@ export default function EditExpenseDialog({
         toast({ variant: 'error', message: i18nGraphqlException(intl, err) });
       }
     },
-    [editExpense, intl, expense.id],
+    [editExpense, intl, expense.id, isDraftEdit],
   );
 
   const dialogTrigger = (
