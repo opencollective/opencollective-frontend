@@ -374,6 +374,70 @@ describe('CustomPaymentMethodInstructions', () => {
       // Remittance field is the 11th line (index 10) in the EPC payload.
       expect(lines[10]).toBe('REF-51431');
     });
+
+    describe('when the resolved reference exceeds the EPC limit', () => {
+      const eurValues = {
+        amount: { valueInCents: 2420, currency: Currency.EUR },
+        collectiveSlug: 'a-collective-with-a-rather-long-slug',
+        OrderId: 51431,
+        accountDetails: {
+          accountHolderName: 'A Valid Collective',
+          details: { IBAN: 'BE69967102423878', BIC: 'TRWIBEB1XXX' },
+        },
+      };
+      // A 128-character template (under the 140 limit) that resolves to more than 140 characters
+      const referenceTemplate = `${'x'.repeat(116)}{collective}`;
+      const expectedReference = `${'x'.repeat(116)}a-collective-with-a-rather-long-slug`;
+
+      it('omits the QR code, explains why and keeps the full reference in the instructions', () => {
+        expect(referenceTemplate).toHaveLength(128);
+        const { container } = render(
+          withRequiredProviders(
+            <CustomPaymentMethodInstructions
+              instructions="Reference: {reference}"
+              referenceTemplate={referenceTemplate}
+              values={eurValues}
+            />,
+          ),
+        );
+        expect(container.querySelector('[data-cy="qr-code"]')).toBeNull();
+        expect(screen.queryByText(/Scan to pay/)).toBeNull();
+        expect(container.querySelector('[data-cy="qr-code-reference-too-long"]')).toHaveTextContent(
+          'longer than the 140 characters',
+        );
+        expect(screen.getByText(`Reference: ${expectedReference}`)).toBeInTheDocument();
+      });
+
+      it('does the same for a long reference stored on the contribution', () => {
+        const storedReference = 'R'.repeat(141);
+        const { container } = render(
+          withRequiredProviders(
+            <CustomPaymentMethodInstructions
+              instructions="Reference: {reference}"
+              paymentReference={storedReference}
+              values={eurValues}
+            />,
+          ),
+        );
+        expect(container.querySelector('[data-cy="qr-code"]')).toBeNull();
+        expect(container.querySelector('[data-cy="qr-code-reference-too-long"]')).toBeInTheDocument();
+        expect(screen.getByText(`Reference: ${storedReference}`)).toBeInTheDocument();
+      });
+
+      it('still renders the QR code for a reference of exactly 140 characters', () => {
+        const { container } = render(
+          withRequiredProviders(
+            <CustomPaymentMethodInstructions
+              instructions="Reference: {reference}"
+              paymentReference={'R'.repeat(140)}
+              values={eurValues}
+            />,
+          ),
+        );
+        expect(container.querySelector('[data-cy="qr-code"]')).toBeInTheDocument();
+        expect(container.querySelector('[data-cy="qr-code-reference-too-long"]')).toBeNull();
+      });
+    });
   });
 });
 
