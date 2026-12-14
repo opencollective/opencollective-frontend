@@ -2,7 +2,6 @@
  * Characterization tests recording the exact `editExpense` payload of each edit dialog sub-form that
  * relies on the Expense form (https://github.com/opencollective/opencollective/issues/9073).
  */
-
 import type LoggedInUser from '../../lib/LoggedInUser';
 
 let mockedLoggedInUser: LoggedInUser | null = null;
@@ -265,7 +264,7 @@ describe('EditExpenseDialog sub-forms (characterization)', () => {
     });
   });
 
-  it('draft title: keeps the draft when the invitee edits another field', async () => {
+  it('draft title: sends isDraftEdit: true when the invitee edits another field', async () => {
     const draft = expenseFixture({
       status: 'DRAFT',
       createdByAccount: individual({ slug: 'inviter', name: 'Inviter', legacyId: 2 }),
