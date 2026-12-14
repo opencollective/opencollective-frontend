@@ -2,7 +2,6 @@ import React from 'react';
 import { useMutation } from '@apollo/client';
 import { Image as ImageIcon } from '@styled-icons/boxicons-regular/Image';
 import { AngleDoubleDown } from '@styled-icons/fa-solid/AngleDoubleDown';
-import { cloneDeep, get, set } from 'lodash-es';
 import { RotateCcw, Save, Upload } from 'lucide-react';
 import ReactDropzone from 'react-dropzone';
 import Cropper from 'react-easy-crop';
@@ -11,20 +10,20 @@ import { styled } from 'styled-components';
 
 import { upload } from '../../../lib/api';
 import { formatErrorMessage, getErrorFromXhrUpload, i18nGraphqlException } from '../../../lib/errors';
-import { API_V1_CONTEXT } from '../../../lib/graphql/helpers';
-import { editCollectiveBackgroundMutation } from '../../../lib/graphql/v1/mutations';
 import { useElementSize } from '../../../lib/hooks/useElementSize';
 import { mergeRefs } from '../../../lib/react-utils';
 
 import Container from '../../Container';
 import ContainerOverlay from '../../ContainerOverlay';
 import { DROPZONE_ACCEPT_IMAGES } from '../../Dropzone';
+import { editAccountSettingsMutation } from '../../edit-collective/mutations';
 import { Box, Flex } from '../../Grid';
 import StyledInputSlider from '../../StyledInputSlider';
 import StyledModal, { ModalBody, ModalFooter, ModalHeader } from '../../StyledModal';
 import { Span } from '../../Text';
 import { Button } from '../../ui/Button';
 import { useToast } from '../../ui/useToast';
+import { editAccountBackgroundMutation } from '../graphql/mutations';
 
 import type HeroBackground from './HeroBackground';
 import {
@@ -76,7 +75,12 @@ const HeroBackgroundCropperModal = ({ onClose, collective }: HeroBackgroundCropp
   const [isSubmitting, setSubmitting] = React.useState(false); // Not using Apollo to have a common flag with file upload
   const intl = useIntl();
   const { toast } = useToast();
-  const [editBackground] = useMutation(editCollectiveBackgroundMutation, { context: API_V1_CONTEXT });
+  const [editBackgroundSettings] = useMutation(editAccountSettingsMutation);
+  // The collective page reads from the v1 cache, so refetch it after the v2 mutation
+  const [editBackground] = useMutation(editAccountBackgroundMutation, {
+    refetchQueries: ['CollectivePage'],
+    awaitRefetchQueries: true,
+  });
   const containerSize = useElementSize({ defaultWidth: 600 });
   const [mediaSize, setMediaSize] = React.useState<{ width: number; height: number }>();
   const [crop, onCropChange] = React.useState(getCrop(collective));
@@ -241,24 +245,20 @@ const HeroBackgroundCropperModal = ({ onClose, collective }: HeroBackgroundCropp
 
                         // Update settings
                         try {
-                          const result = await editBackground({
+                          await editBackgroundSettings({
                             variables: {
-                              id: collective.id,
-                              backgroundImage: imgURL,
-                              // Settings are always defined on the accounts returned by the API
-                              settings: set(cloneDeep(collective.settings!), 'collectivePage.background', {
-                                crop,
-                                zoom,
-                                mediaSize,
-                                isAlignedRight,
-                              }),
+                              account: { legacyId: collective.id },
+                              key: 'collectivePage.background',
+                              value: { crop, zoom, mediaSize, isAlignedRight },
                             },
+                          });
+                          await editBackground({
+                            variables: { account: { legacyId: collective.id, backgroundImage: imgURL } },
                           });
 
                           // Reset
-                          const base = get(result, 'data.editCollective.settings.collectivePage.background');
-                          onCropChange((base && base.crop) || DEFAULT_BACKGROUND_CROP);
-                          onZoomChange((base && base.zoom) || 1);
+                          onCropChange(crop || DEFAULT_BACKGROUND_CROP);
+                          onZoomChange(zoom || 1);
                           setUploadedImage(null);
 
                           // Show a toast and close the modal

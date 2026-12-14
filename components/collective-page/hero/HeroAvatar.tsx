@@ -12,8 +12,6 @@ import { upload } from '../../../lib/api';
 import { isIndividualAccount } from '../../../lib/collective';
 import { AVATAR_HEIGHT_RANGE, AVATAR_WIDTH_RANGE } from '../../../lib/constants/collectives';
 import { formatErrorMessage, getErrorFromXhrUpload } from '../../../lib/errors';
-import { API_V1_CONTEXT } from '../../../lib/graphql/helpers';
-import { editCollectiveAvatarMutation } from '../../../lib/graphql/v1/mutations';
 import { getAvatarBorderRadius } from '../../../lib/image-utils';
 import injectIntl from '@/lib/injectIntl';
 
@@ -26,6 +24,7 @@ import LoadingPlaceholder from '../../LoadingPlaceholder';
 import StyledButton from '../../StyledButton';
 import { P, Span } from '../../Text';
 import { useToast } from '../../ui/useToast';
+import { editAccountAvatarMutation } from '../graphql/mutations';
 
 import type { HeroCollective } from './Hero';
 
@@ -105,7 +104,11 @@ const HeroAvatar = ({ collective, isAdmin, intl }: HeroAvatarProps) => {
   const [submitting, setSubmitting] = React.useState(false);
   const [uploadedImage, setUploadedImage] = React.useState<UploadedImage | null>(null);
   const borderRadius = getAvatarBorderRadius(collective.type);
-  const [editImage] = useMutation(editCollectiveAvatarMutation, { context: API_V1_CONTEXT });
+  // The collective page reads from the v1 cache, so refetch it after the v2 mutation
+  const [editImage] = useMutation(editAccountAvatarMutation, {
+    refetchQueries: ['CollectivePage'],
+    awaitRefetchQueries: true,
+  });
   const { toast, dismissToasts } = useToast();
 
   const onDropImage = async ([image]: File[]) => {
@@ -234,7 +237,7 @@ const HeroAvatar = ({ collective, isAdmin, intl }: HeroAvatarProps) => {
               setSubmitting(true); // Need this because `upload` is not a graphql function
 
               try {
-                await editImage({ variables: { id: collective.id, image: null } });
+                await editImage({ variables: { account: { legacyId: collective.id, image: null } } });
                 setshowModal(false);
               } finally {
                 setSubmitting(false);
@@ -253,7 +256,7 @@ const HeroAvatar = ({ collective, isAdmin, intl }: HeroAvatarProps) => {
     );
   } else {
     return uploadedImage || collective.imageUrl ? (
-      <Mutation mutation={editCollectiveAvatarMutation} context={API_V1_CONTEXT}>
+      <Mutation mutation={editAccountAvatarMutation} refetchQueries={['CollectivePage']} awaitRefetchQueries>
         {editAvatar => (
           <Fragment>
             <EditingAvatarContainer borderRadius={borderRadius}>
@@ -302,7 +305,7 @@ const HeroAvatar = ({ collective, isAdmin, intl }: HeroAvatarProps) => {
                     }
 
                     // Update settings
-                    await editAvatar({ variables: { id: collective.id, image: imgURL } });
+                    await editAvatar({ variables: { account: { legacyId: collective.id, image: imgURL } } });
 
                     // Reset
                     setUploadedImage(null);

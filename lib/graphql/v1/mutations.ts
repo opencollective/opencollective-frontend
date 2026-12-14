@@ -11,37 +11,6 @@ export const editTagsMutation = gqlV1 /* GraphQL */ `
   }
 `;
 
-/** A mutation used by child components to update the collective */
-export const editCollectiveLongDescriptionMutation = gqlV1 /* GraphQL */ `
-  mutation EditCollectiveLongDescription($id: Int!, $longDescription: String) {
-    editCollective(collective: { id: $id, longDescription: $longDescription }) {
-      id
-      longDescription
-    }
-  }
-`;
-
-export const editCollectiveAvatarMutation = gqlV1 /* GraphQL */ `
-  mutation EditCollectiveAvatar($id: Int!, $image: String) {
-    editCollective(collective: { id: $id, image: $image }) {
-      id
-      image
-      imageUrl(height: 256)
-    }
-  }
-`;
-
-export const editCollectiveBackgroundMutation = gqlV1 /* GraphQL */ `
-  mutation EditCollectiveBackground($id: Int!, $settings: JSON, $backgroundImage: String) {
-    editCollective(collective: { id: $id, settings: $settings, backgroundImage: $backgroundImage }) {
-      id
-      settings
-      backgroundImage
-      backgroundImageUrl
-    }
-  }
-`;
-
 export const editCollectivePolicyMutation = gqlV1 /* GraphQL */ `
   mutation EditCollectivePolicy($collective: CollectiveInputType!) {
     editCollective(collective: $collective) {
