@@ -114,8 +114,9 @@ const TimelineItem = ({ activity, openExpense }: ActivityListItemProps) => {
     ActivityDescriptionI18n[activity?.type as keyof typeof ActivityDescriptionI18n]) as
     typeof timelineMessage | undefined;
   const hasTimeLineMessage = Boolean(timelineMessage);
+  // A message is only found with an activity
   const description = i18nMsg
-    ? intl.formatMessage(i18nMsg, getActivityVariables(intl, activity, { onClickExpense: openExpense }))
+    ? intl.formatMessage(i18nMsg, getActivityVariables(intl, activity!, { onClickExpense: openExpense }))
     : capitalize(activity?.type.replaceAll('_', ' '));
 
   // Pick which account to use as the avatar
@@ -133,7 +134,7 @@ const TimelineItem = ({ activity, openExpense }: ActivityListItemProps) => {
         {isLoading ? (
           <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
         ) : (
-          hasTimeLineMessage && <AvatarWithLink size={32} account={activity[avatar]} />
+          hasTimeLineMessage && <AvatarWithLink size={32} account={activity[avatar]!} />
         )}
         {isLoading ? (
           <Skeleton className="h-4 w-80" />

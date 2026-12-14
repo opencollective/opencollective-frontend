@@ -257,7 +257,7 @@ const Accounts = ({ accountSlug, subpath }: DashboardSectionProps) => {
             data={accounts as DashboardAccountsQueryFieldsFragment[]}
             loading={loading}
             mobileTableView
-            onClickRow={(row, menuRef) => openDrawer(row.id, menuRef)}
+            onClickRow={(row, menuRef) => openDrawer(row.id, menuRef!)}
             getRowDataCy={row => `collective-${row.original.slug}`}
             getActions={getActions}
             queryFilter={queryFilter}

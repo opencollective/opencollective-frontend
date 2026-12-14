@@ -528,7 +528,7 @@ function TransactionDetails({ transactionId, getActions }: TransactionDetailsPro
                     label={<FormattedMessage id="Transaction.Kind" defaultMessage="Kind" />}
                     value={
                       <div className="flex items-center gap-1">
-                        {i18nTransactionKind(intl, transaction?.kind)}{' '}
+                        {i18nTransactionKind(intl, transaction?.kind as string) /* Transactions always have a kind */}{' '}
                         {transaction?.isRefund && (
                           <Badge size="xs" type="success" className="gap-1">
                             <FormattedMessage id="Refund" defaultMessage="Refund" />
@@ -736,7 +736,7 @@ function TransactionDetails({ transactionId, getActions }: TransactionDetailsPro
                         <HoverCard>
                           <HoverCardTrigger asChild>
                             <Link
-                              href={`/${transaction?.order.toAccount.slug}/contributions/${transaction?.order.legacyId}`}
+                              href={`/${transaction?.order.toAccount!.slug}/contributions/${transaction?.order.legacyId}`}
                               className="underline hover:text-primary"
                             >
                               {transaction?.order.description}

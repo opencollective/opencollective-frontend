@@ -457,7 +457,8 @@ const IssuedPaymentRequests = ({ accountSlug, subpath }: DashboardSectionProps) 
               refetchExpenses();
             }
           }}
-          expenseId={duplicateExpenseId}
+          // `null` when no expense is being duplicated, which the flow treats like a missing id
+          expenseId={duplicateExpenseId as number | undefined}
           duplicateExpense={!!duplicateExpenseId}
           payeeSlug={accountSlug}
         />
