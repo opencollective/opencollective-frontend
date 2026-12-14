@@ -12342,6 +12342,8 @@ export type OrganizationCreateInput = {
   /** The profile avatar image */
   image?: InputMaybe<Scalars['Upload']['input']>;
   legalName?: InputMaybe<Scalars['String']['input']>;
+  /** The address of the organization. If no country is set, `countryISO` will be used. */
+  location?: InputMaybe<LocationInput>;
   name: Scalars['String']['input'];
   settings?: InputMaybe<Scalars['JSON']['input']>;
   slug: Scalars['String']['input'];

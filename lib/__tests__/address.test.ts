@@ -9,7 +9,7 @@ jest.mock('lib-address/lite', () => ({
   getCountryFields: (...args: unknown[]) => mockGetCountryFields(...args),
 }));
 
-import { getAddressFormFields } from '../address';
+import { getAddressFormFields, getRequiredAddressFields } from '../address';
 
 // Create a mock intl object
 const createMockIntl = (): IntlShape =>
@@ -525,6 +525,74 @@ describe('address utilities', () => {
 
         expect(mockGetCountryData).toHaveBeenCalledWith('US');
       });
+    });
+  });
+
+  describe('countries without address format data', () => {
+    const emptyFieldRequirements = {
+      name: undefined,
+      organization: undefined,
+      dependentLocality: undefined,
+      city: undefined,
+      state: undefined,
+      zip: undefined,
+      sortingCode: undefined,
+      addressLine1: undefined,
+    };
+
+    beforeEach(() => {
+      // e.g. Angola (AO): lib-address knows the country but has no field for it
+      mockGetCountryData.mockReturnValue(null);
+      mockGetCountryFields.mockReturnValue(emptyFieldRequirements);
+    });
+
+    it('getAddressFormFields returns the fallback fields', () => {
+      const result = getAddressFormFields('AO', mockIntl);
+      expect(result.fields.map(f => f.name)).toEqual(['address1', 'address2', 'city', 'zone', 'postalCode']);
+      expect(result.fields.filter(f => f.required).map(f => f.name)).toEqual(['address1']);
+    });
+
+    it('getRequiredAddressFields only requires address1', () => {
+      expect(getRequiredAddressFields('AO')).toEqual(['address1']);
+    });
+  });
+
+  describe('getRequiredAddressFields', () => {
+    it.each([
+      ['US', mockCountryDataUS, mockFieldRequirementsUS],
+      ['FR', mockCountryDataFR, mockFieldRequirementsFR],
+    ])('matches the required fields of getAddressFormFields for %s', (countryCode, countryData, fieldRequirements) => {
+      setupMocksForCountry(countryCode, countryData, fieldRequirements);
+      const expected = getAddressFormFields(countryCode, mockIntl)
+        .fields.filter(f => f.required)
+        .map(f => f.name);
+      expect(getRequiredAddressFields(countryCode).sort()).toEqual(expected.sort());
+    });
+
+    it('always requires address1, even if the country has only optional fields', () => {
+      mockGetCountryData.mockReturnValue({ code: 'TH', lfmt: '%N%n%O%n%A%n%C%n%S %Z', sub_regions: [] });
+      mockGetCountryFields.mockReturnValue({
+        name: 'optional',
+        organization: 'optional',
+        dependentLocality: 'optional',
+        city: 'optional',
+        state: 'optional',
+        zip: 'optional',
+        sortingCode: undefined,
+        addressLine1: 'optional',
+      });
+      expect(getRequiredAddressFields('TH')).toEqual(['address1']);
+    });
+
+    it('returns the required fields for the US', () => {
+      setupMocksForCountry('US', mockCountryDataUS, mockFieldRequirementsUS);
+      expect(getRequiredAddressFields('US')).toEqual(['address1', 'city', 'zone', 'postalCode']);
+    });
+
+    it('only requires address1 for unknown countries', () => {
+      mockGetCountryData.mockReturnValue(null);
+      mockGetCountryFields.mockReturnValue(null);
+      expect(getRequiredAddressFields('XX')).toEqual(['address1']);
     });
   });
 });

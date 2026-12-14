@@ -419,6 +419,8 @@ type I18nAddressFieldsProps = {
   onCountryChange: (address: StructuredAddress) => void;
   /** Whether all fields are required */
   required?: boolean;
+  /** Names of the required fields, to override the ones required by the country's address format */
+  requiredFields?: string[];
   /** Prefix for field names (e.g., 'payeeLocation.structured') */
   prefix?: string;
   /** Callback when country data fails to load */
@@ -442,6 +444,7 @@ const I18nAddressFields: React.FC<I18nAddressFieldsProps> = ({
   value,
   onCountryChange,
   required,
+  requiredFields,
   prefix,
   onLoadError,
   onLoadSuccess,
@@ -535,7 +538,13 @@ const I18nAddressFields: React.FC<I18nAddressFieldsProps> = ({
           label={fieldLabel}
           info={fieldInfo}
           value={structuredValues[fieldName as keyof StructuredAddress]}
-          required={required === false ? false : !addressFormFields.optionalFields.includes(fieldName)}
+          required={
+            required === false
+              ? false
+              : requiredFields
+                ? requiredFields.includes(fieldName)
+                : !addressFormFields.optionalFields.includes(fieldName)
+          }
           error={errors?.[fieldName]}
           fieldProps={fieldProps}
           onChange={({ target: { name, value: fieldValue } }) =>

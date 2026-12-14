@@ -31283,6 +31283,11 @@ input OrganizationCreateInput {
   currency: Currency
 
   """
+  The address of the organization. If no country is set, `countryISO` will be used.
+  """
+  location: LocationInput
+
+  """
   The profile avatar image
   """
   image: Upload

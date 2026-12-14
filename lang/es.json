@@ -4036,6 +4036,7 @@
   "signup.inviteAdmins.success": "¡Invitaciones enviadas!",
   "signup.inviteAdmins.teamMembers": "Miembros del equipo (hasta 5)",
   "signup.inviteAdmins.title": "Invita a tu equipo",
+  "signup.organization.address.hint": "The address where your organization is registered. It is used on the receipts and invoices your organization issues.",
   "signup.otp.description": "Necesitamos verificar tu dirección de correo electrónico para proteger tu cuenta y asegurarnos de que recibas actualizaciones importantes.",
   "signup.otp.resendSuccess": "Se ha enviado un nuevo código de un solo uso (u OTP, por las siglas en inglés) a tu correo electrónico.",
   "signup.otp.sessionExpired": "This verification link is no longer valid. Please start again.",

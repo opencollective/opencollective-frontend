@@ -119,6 +119,11 @@ async function fillOrganization(page: Page, { name, slug }: { name: string; slug
   await page.getByTestId('organization-country-list').getByTestId('organization-country-PR').click();
   await expect(page.getByTestId('organization-country-trigger')).toContainText('Puerto Rico');
   await expect(page.getByTestId('organization-currency-trigger')).not.toContainText('Select currency');
+  // The address fields depend on the selected country
+  const address = page.getByTestId('organization-address');
+  await address.locator('input[name="address1"]').fill('1 Calle Fortaleza');
+  await address.locator('input[name="city"]').fill('San Juan');
+  await address.locator('input[name="postalCode"]').fill('00901');
   await form.locator('button[type="submit"]').click();
 }
 

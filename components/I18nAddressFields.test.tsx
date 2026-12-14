@@ -83,6 +83,32 @@ describe('I18nAddressFields', () => {
     });
   });
 
+  describe('requiredFields', () => {
+    it('overrides the fields required by the address format', () => {
+      mockGetAddressFormFields.mockReturnValue({
+        fields: [
+          { name: 'address1', label: 'Address', required: false },
+          { name: 'city', label: 'City', required: false },
+        ],
+        optionalFields: ['address1', 'city'],
+      });
+
+      render(
+        withRequiredProviders(
+          <I18nAddressFields
+            {...defaultProps}
+            selectedCountry="TH"
+            Component={NewSimpleLocationFieldRenderer}
+            requiredFields={['address1']}
+          />,
+        ),
+      );
+
+      expect(document.getElementById('address1')).toBeRequired();
+      expect(document.getElementById('city')).not.toBeRequired();
+    });
+  });
+
   describe('country handling', () => {
     it('gets address fields for the selected country', () => {
       render(withRequiredProviders(<I18nAddressFields {...defaultProps} selectedCountry="FR" />));
