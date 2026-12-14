@@ -14,6 +14,9 @@ export type UserContextProps = {
   updateLoggedInUserFromCache: () => void;
 };
 
-const useLoggedInUser = (): UserContextProps => React.useContext(UserContext);
+const useLoggedInUser = (): UserContextProps =>
+  // The provider's `errorLoggedInUser` can be null, and its `login`/`logout` can resolve to null/undefined
+  // (no-provider default). The narrower type below is what callers have always relied on.
+  React.useContext(UserContext) as UserContextProps;
 
 export default useLoggedInUser;

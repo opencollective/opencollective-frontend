@@ -74,7 +74,7 @@ if (typeof window === 'undefined') {
 
 type AppPageProps = {
   skipDataFromTree?: boolean;
-  whitelabel?: { provider?: WhitelabelProps['provider'] };
+  whitelabel?: { provider?: WhitelabelProps['provider'] } | null;
   scripts?: { googleMaps?: boolean };
   [key: string]: unknown;
 };
@@ -247,7 +247,8 @@ class OpenCollectiveFrontendApp extends App<AppProps> {
               <StyleSheetManager shouldForwardProp={defaultShouldForwardProp}>
                 <StyledThemeProvider>
                   <StripeProviderSSR>
-                    <IntlProvider locale={locale}>
+                    {/* `locale` is always set by `getIntlProps`: on the server by the request, on the client from `__NEXT_DATA__` */}
+                    <IntlProvider locale={locale!}>
                       <TooltipProvider delayDuration={500} skipDelayDuration={100}>
                         <UserProvider
                           initialLoggedInUser={LoggedInUserData ? new LoggedInUser(LoggedInUserData) : null}

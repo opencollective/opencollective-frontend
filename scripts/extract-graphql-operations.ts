@@ -23,13 +23,15 @@ async function main(outputDir: string, frontendDir: string) {
   const configPath = path.join(root, 'scripts/config/graphql-codegen.ts');
   const { default: config }: { default: CodegenConfig } = await import(pathToFileURL(configPath).href);
   const context = new CodegenContext({ config: { ...config, cwd: root } });
-  const documents = await context.loadDocuments(config.documents, 'standard');
+  // `documents` is always set in scripts/config/graphql-codegen.ts
+  const documents = await context.loadDocuments(config.documents!, 'standard');
 
+  // Documents loaded from files always have a location and a parsed document
   // A file can produce several documents (one per tagged template)
   const byFile = new Map<string, string[]>();
   for (const { location, document } of documents) {
-    const file = path.relative(root, location);
-    byFile.set(file, [...(byFile.get(file) || []), print(document)]);
+    const file = path.relative(root, location!);
+    byFile.set(file, [...(byFile.get(file) || []), print(document!)]);
   }
 
   fs.rmSync(outputDir, { recursive: true, force: true });
