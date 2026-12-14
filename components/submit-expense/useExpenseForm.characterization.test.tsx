@@ -26,6 +26,7 @@ import {
   PAYEE_SLUG_NEW_VENDOR,
   PAYEE_SLUG_VENDOR,
 } from '../expenses/lib/constants';
+import { planExpenseSubmission } from './lib/expense-input';
 
 import { InvoiceFormOption } from './form/TypeOfExpenseSection';
 import {
@@ -1289,6 +1290,65 @@ describe('useExpenseForm (characterization)', () => {
       expect(form.current.values.payeeSlug).toBe('jane');
       await setValues(form, { payoutMethodId: 'pm-bank-usd' });
       expect(form.current.values.expenseItems[0].amount.currency).toBe('EUR');
+    });
+
+    const grantDraftWorld = (overrides = {}) => {
+      const grantCollective = collective({ supportedExpenseTypes: ['GRANT'] });
+      const world = defaultWorld({ expense: draftExpense({ type: 'GRANT', account: grantCollective, ...overrides }) });
+      world.accounts.collective = grantCollective;
+      return world;
+    };
+
+    // opencollective/opencollective#9184. Shaped like what the API returns to the author of a grant invitation: the
+    // expense `payee` is the inviter until the invitee submits, and the API only lets the invitee (logged in) or a
+    // logged-out visitor with the key decline the invitation. A logged-in author with the key can't.
+    it.each([
+      ['without the draft key', undefined],
+      ['with the draft key', 'draft-key'],
+    ])('does not make its author the payee when they open the draft %s', async (_, draftKey) => {
+      const world = grantDraftWorld({
+        payee: individual({ slug: 'jane' }),
+        createdByAccount: individual({ slug: 'jane' }),
+        submitter: individual({ slug: 'jane' }),
+      });
+      const { form, mock } = await setup({
+        world,
+        values: newExpenseValues({ accountSlug: undefined, payeeSlug: undefined }),
+        startOptions: { expenseId: 555, draftKey },
+      });
+      expect(form.current.values.payeeSlug).toBeUndefined();
+      // The submission still targets the invitee...
+      const plan = planExpenseSubmission(form.current.values, form.current.options, { expenseId: 555, draftKey });
+      expect(plan.kind).toBe('edit');
+      expect(plan.kind === 'edit' && plan.variables.expenseEditInput.payee).toEqual({
+        name: 'Invitee',
+        email: 'invitee@example.com',
+      });
+
+      // ...and a logged-in user must pick a payee before submitting, so nothing reaches the API silently
+      await submit(form);
+      expect(form.current.errors.payeeSlug).toBe('Required');
+      expect(mock.operationsNamed('EditExpenseFromDashboard')).toHaveLength(0);
+    });
+
+    it('selects the profile of a logged-in invitee', async () => {
+      const world = grantDraftWorld({
+        payee: individual({ slug: 'inviter', name: 'Inviter' }),
+        createdByAccount: individual({ slug: 'inviter', name: 'Inviter' }),
+        submitter: individual({ slug: 'inviter', name: 'Inviter' }),
+        permissions: { ...draftExpense().permissions, canDeclineExpenseInvite: true },
+      });
+      const { form, mock } = await setup({
+        world,
+        values: newExpenseValues({ accountSlug: undefined, payeeSlug: undefined }),
+        startOptions: { expenseId: 555 },
+      });
+      expect(form.current.values.payeeSlug).toBe('jane');
+
+      await setValues(form, { payoutMethodId: 'pm-bank-usd' });
+      await submit(form);
+      expect(form.current.errors).toEqual({});
+      expect(lastVariables(mock, 'EditExpenseFromDashboard').expenseEditInput.payee).toEqual({ slug: 'jane' });
     });
   });
 

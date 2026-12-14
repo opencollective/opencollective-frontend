@@ -2,7 +2,6 @@
  * Characterization tests recording the exact `editExpense` payload of each edit dialog sub-form that
  * relies on the Expense form (https://github.com/opencollective/opencollective/issues/9073).
  */
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import type LoggedInUser from '../../lib/LoggedInUser';
 
 let mockedLoggedInUser: LoggedInUser | null = null;
@@ -211,36 +210,74 @@ describe('EditExpenseDialog sub-forms (characterization)', () => {
     });
   });
 
-  it('draft payout method: submits the payout method with the payee, items and currency', async () => {
+  describe('draft payout method', () => {
+    // Shaped like what the API returns for a draft: the inviter is both the author (`createdByAccount`) and the
+    // expense `payee` until the invitee submits, and the invited account is in `draft.payee`.
+    const draftFixture = (author: ReturnType<typeof individual>) =>
+      expenseFixture({
+        status: 'DRAFT',
+        createdByAccount: author,
+        payee: author,
+        payoutMethod: null,
+        items: [],
+        draft: {
+          payee: { slug: 'jane' },
+          items: [
+            {
+              id: 'item-1',
+              description: 'Design',
+              url: 'https://e.x/item.pdf',
+              incurredAt: '2025-03-01T00:00:00Z',
+              amountV2: { valueInCents: 10000, currency: 'USD' },
+            },
+          ],
+        },
+      });
+
+    const saveDraftPayoutMethod = async (author: ReturnType<typeof individual>) => {
+      const { user, mock } = await openDialog('payoutMethod', world(draftFixture(author)));
+      await user.click(await screen.findByRole('radio', { name: /My bank/ }));
+      await waitFor(() => expect(screen.getByRole('radio', { name: /My bank/ })).toBeChecked());
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      return savedPayload(mock);
+    };
+
+    const expectedDraftInput = {
+      id: 'expense-1',
+      payoutMethod: { id: 'pm-bank-usd' },
+      payee: { slug: 'jane' },
+      payeeLocation: undefined,
+      currency: 'USD',
+      items: [{ ...expectedItems[0], url: null }], // Invoice items carry no receipt
+      tax: [],
+    };
+
+    it('submits the draft when the invitee completes it', async () => {
+      const inviter = individual({ slug: 'inviter', name: 'Inviter', legacyId: 2 });
+      expect(await saveDraftPayoutMethod(inviter)).toEqual({ isDraftEdit: false, expense: expectedDraftInput });
+    });
+
+    it('keeps the draft when its author edits it, even if they invited themselves', async () => {
+      // `mockLoggedInUser` gives the logged-in user the personal profile with legacy ID 1
+      const author = individual({ slug: 'jane', name: 'Jane Doe', legacyId: 1 });
+      expect(await saveDraftPayoutMethod(author)).toEqual({ isDraftEdit: true, expense: expectedDraftInput });
+    });
+  });
+
+  it('draft title: sends isDraftEdit: true when the invitee edits another field', async () => {
     const draft = expenseFixture({
       status: 'DRAFT',
-      draft: {
-        payee: { slug: 'jane' },
-        items: [
-          {
-            id: 'item-1',
-            description: 'Design',
-            url: 'https://e.x/item.pdf',
-            incurredAt: '2025-03-01T00:00:00Z',
-            amountV2: { valueInCents: 10000, currency: 'USD' },
-          },
-        ],
-      },
+      createdByAccount: individual({ slug: 'inviter', name: 'Inviter', legacyId: 2 }),
+      draft: { payee: { slug: 'jane' }, items: [] },
     });
-    const { user, mock } = await openDialog('payoutMethod', world(draft));
-    await waitFor(() => expect(screen.getByRole('radio', { name: /My bank/ })).toBeChecked());
+    const { user, mock } = await openDialog('title', world(draft));
+    const input = await screen.findByDisplayValue('Existing expense');
+    await user.clear(input);
+    await user.type(input, 'New title');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await savedPayload(mock)).toEqual({
       isDraftEdit: true,
-      expense: {
-        id: 'expense-1',
-        payoutMethod: { id: 'pm-bank-usd' },
-        payee: { slug: 'jane' },
-        payeeLocation: undefined,
-        currency: 'USD',
-        items: [{ ...expectedItems[0], url: null }], // Invoice items carry no receipt
-        tax: [],
-      },
+      expense: { id: 'expense-1', description: 'New title' },
     });
   });
 });
