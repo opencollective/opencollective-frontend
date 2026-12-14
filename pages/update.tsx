@@ -7,7 +7,7 @@ import { getSSRQueryHelpers } from '../lib/apollo-client';
 import { isHiddenAccount, shouldIndexAccountOnSearchEngines } from '../lib/collective';
 import { ERROR } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
-import type { UpdatePageQuery, UpdatePageQueryVariables } from '../lib/graphql/types/v2/graphql';
+import type { CommentFieldsFragment, UpdatePageQuery, UpdatePageQueryVariables } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 import { stripHTML } from '../lib/html';
 import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
@@ -138,7 +138,7 @@ export default function UpdatePage(props: InferGetServerSidePropsType<typeof get
   const { account, update } = queryResult?.data || {};
   const comments = get(update, 'comments.nodes', []);
   const totalCommentsCount = get(update, 'comments.totalCount', 0);
-  const [replyingToComment, setReplyingToComment] = useState(null);
+  const [replyingToComment, setReplyingToComment] = useState<CommentFieldsFragment | null>(null);
 
   React.useEffect(() => {
     if (LoggedInUser) {

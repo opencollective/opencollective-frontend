@@ -159,8 +159,9 @@ export function Agreements({ account, hostSlug }: AgreementsProps) {
 
       {filePreview && (
         <FilesViewerModal
-          files={[filePreview.attachment]}
-          openFileUrl={filePreview.attachment.url}
+          // Only agreements with an attachment can be previewed
+          files={[filePreview.attachment!]}
+          openFileUrl={filePreview.attachment!.url}
           onClose={() => setFilePreview(null)}
           parentTitle={`${filePreview.account.name} / ${filePreview.title}`}
         />

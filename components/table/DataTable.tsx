@@ -32,7 +32,7 @@ import { dataTableFeatures } from './tableFeatures';
 
 interface DataTableProps<TData extends RowData> {
   columns: ColumnDef<TData>[];
-  data: TData[];
+  data: TData[] | null | undefined; // Rendered as an empty table when missing
   loading?: boolean;
   meta?: TableMeta<TData>;
   hideHeader?: boolean;

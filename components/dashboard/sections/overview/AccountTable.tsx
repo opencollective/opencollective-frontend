@@ -203,8 +203,9 @@ const columns: ColumnDef<AccountMetricsRow>[] = [
 
       // sort by comparison value if current is the same
       if (diff === 0) {
-        const rowAPrevious = rowA.original.comparison;
-        const rowBPrevious = rowB.original.comparison;
+        // Rows have a comparison value whenever the comparison column is displayed
+        const rowAPrevious = rowA.original.comparison!;
+        const rowBPrevious = rowB.original.comparison!;
         return rowAPrevious - rowBPrevious;
       }
       return a - b;

@@ -83,7 +83,7 @@ type CreateCollectiveModalProps = {
 const CreateHostedCollectiveModal = ({ hostSlug, isPrivate, onClose, onSuccess }: CreateCollectiveModalProps) => {
   const intl = useIntl();
   const { refetchLoggedInUser } = useLoggedInUser();
-  const formikRef = useRef<FormikProps<CreateCollectiveValuesSchema>>(undefined);
+  const formikRef = useRef<FormikProps<CreateCollectiveValuesSchema>>(null);
   const [createCollective, { loading }] = useMutation<
     CreateCollectiveFromHostMutation,
     CreateCollectiveFromHostMutationVariables
@@ -118,7 +118,7 @@ const CreateHostedCollectiveModal = ({ hostSlug, isPrivate, onClose, onSuccess }
     } catch (error) {
       const gqlError = getErrorFromGraphqlException(error);
       if (gqlError?.payload?.code?.includes('SLUG')) {
-        formikRef.current?.setFieldError('collective.slug', formatErrorMessage(intl, gqlError));
+        formikRef.current?.setFieldError('collective.slug', formatErrorMessage(intl, gqlError)!); // `gqlError` is an Open Collective error here, so it has a message
       }
       toast({
         variant: 'error',

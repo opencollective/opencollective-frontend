@@ -8,7 +8,7 @@ import { PaymentMethodService } from '../lib/graphql/types/v2/graphql';
 import { i18nPaymentMethodService } from '../lib/i18n/payment-method-service';
 import { i18nPaymentMethodType } from '../lib/i18n/payment-method-type';
 
-export function PaymentMethodLabel(props: { service?: PaymentMethodService; type?: PaymentMethodType }) {
+export function PaymentMethodLabel(props: { service?: PaymentMethodService | null; type?: PaymentMethodType | null }) {
   const intl = useIntl();
   return (
     <span className="flex items-center gap-1">
@@ -51,7 +51,7 @@ const ServiceIcon = ({ service, ...props }: { service: PaymentMethodService; siz
   }
 };
 
-export function PaymentMethodServiceLabel(props: { service?: PaymentMethodService }) {
+export function PaymentMethodServiceLabel(props: { service?: PaymentMethodService | null }) {
   const intl = useIntl();
   if (!props.service) {
     return null;

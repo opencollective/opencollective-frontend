@@ -67,6 +67,8 @@ const ExpenseAdminAccountingCategoryPill = ({
             variables: {
               expenseId: expense.id,
               category: selectedCategory ? { id: selectedCategory.id } : null,
+              // Asks the API not to submit a draft when changing its category. It ignores this flag for other statuses.
+              isDraftEdit: true,
             },
           });
         } catch (e) {

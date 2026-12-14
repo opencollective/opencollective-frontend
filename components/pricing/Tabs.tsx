@@ -32,7 +32,7 @@ const Tab = styled.button<{ active?: boolean }>`
   }
 `;
 
-const Tabs = ({ activeTab }) => (
+const Tabs = ({ activeTab }: { activeTab: string }) => (
   <Container
     display="flex"
     px={['16px', null, null, 0]}

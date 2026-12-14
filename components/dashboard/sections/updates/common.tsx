@@ -107,9 +107,9 @@ export const UpdateStatus = ({ update }: { update: UpdateFieldsFragment }) => {
 export const UpdateDate = ({ update }: { update: UpdateFieldsFragment }) => {
   const author = (
     <AccountHoverCard
-      key={update.fromAccount.id}
+      key={update.fromAccount!.id}
       account={update.fromAccount as Update['fromAccount']}
-      includeAdminMembership={{ accountSlug: update.account.slug }}
+      includeAdminMembership={{ accountSlug: update.account!.slug }}
       trigger={
         <div className="mx-1 inline-flex flex-row items-baseline gap-1">
           <Avatar collective={update.fromAccount} radius={16} className="self-center" />

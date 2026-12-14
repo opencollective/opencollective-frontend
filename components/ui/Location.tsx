@@ -13,7 +13,13 @@ const Map = ({ lat, long }: { lat: number; long: number }) => {
   return <iframe loading="lazy" title="Open Street Map" width="100%" height="100%" src={src}></iframe>;
 };
 
-export const Location = ({ location, className }: { location: Readonly<LocationType>; className?: string }) => {
+export const Location = ({
+  location,
+  className,
+}: {
+  location: Readonly<LocationType> | null | undefined;
+  className?: string;
+}) => {
   if (!location) {
     return null;
   }

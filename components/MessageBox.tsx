@@ -51,7 +51,8 @@ type MessageBoxProps = MessageProps & {
 
 // Style props should not be forwarded to the DOM, nor to components passed with `as`
 const FILTERED_PROPS = new Set([
-  ...compose(borders, shadow, display, layout, space, typography, color, flexbox, whiteSpace).propNames,
+  // `compose` always sets `propNames`
+  ...compose(borders, shadow, display, layout, space, typography, color, flexbox, whiteSpace).propNames!,
   'type',
 ]);
 

@@ -13,7 +13,7 @@ type KYCRequestPickUserProps = {
   onBack: () => void;
   onNext: () => void;
   onSelectedAccountChange: (selectedAccount: Account) => void;
-  selectedAccount: Account;
+  selectedAccount: Account | null;
 };
 
 export function KYCRequestPickUser(props: KYCRequestPickUserProps) {

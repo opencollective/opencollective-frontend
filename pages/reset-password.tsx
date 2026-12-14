@@ -177,7 +177,8 @@ const ResetPasswordPage = ({ token }: { token: string }) => {
                   readOnly
                   autoComplete="email"
                   name="email"
-                  value={data.loggedInAccount.email}
+                  // Hidden field, only used for password managers: the account of a reset link has an email
+                  value={data.loggedInAccount.email!}
                   type="email"
                 />
 

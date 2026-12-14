@@ -20,7 +20,7 @@ const abbreviateNumber = (number: number) => {
   }
 };
 
-const Count = ({ count, isCapped, selected }: { count?: number; isCapped?: boolean; selected?: boolean }) => {
+const Count = ({ count, isCapped, selected }: { count?: number | null; isCapped?: boolean; selected?: boolean }) => {
   const intl = useIntl();
   if (isNil(count)) {
     return null;
@@ -39,7 +39,7 @@ const Count = ({ count, isCapped, selected }: { count?: number; isCapped?: boole
 
 type TabsProps<Id extends string> = {
   /** `isCountCapped`: the count is a lower bound, displayed unabbreviated with a "+" (e.g. "10,000+") */
-  tabs: readonly { id: Id; label: React.ReactNode | string; count?: number; isCountCapped?: boolean }[];
+  tabs: readonly { id: Id; label: React.ReactNode | string; count?: number | null; isCountCapped?: boolean }[];
   selectedId?: string;
   onChange?: (value: Id) => void;
   variant?: 'horizontal' | 'vertical';

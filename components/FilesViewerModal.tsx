@@ -34,7 +34,7 @@ const NON_IMAGE_EXTENSIONS = ['csv', 'txt', 'pdf', 'doc', 'docx', 'xls', 'xlsx',
 
 type ViewerFile = {
   url: string;
-  name?: string;
+  name?: string | null;
   info?: { width: number; type: string };
   type?: string;
 };
@@ -281,7 +281,7 @@ export default function FilesViewerModal({
       content = (
         <img
           src={url}
-          alt={name}
+          alt={name ?? undefined}
           className="h-auto max-h-[calc(100dvh-74px-10rem)] w-auto max-w-full object-contain"
           onError={() => setFailedImageUrl(url)}
         />

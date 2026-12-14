@@ -19,7 +19,7 @@ import { KYCRequestModal } from './KYCRequestModal';
 
 type SubmitKYCVerificationButtonProps = {
   requestedByAccount: AccountReferenceInput;
-  verifyAccount?: AccountReferenceInput;
+  verifyAccount?: AccountReferenceInput | null;
   refetchQueries?: string[];
   className?: string;
 };

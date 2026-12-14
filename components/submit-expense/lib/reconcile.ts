@@ -328,10 +328,27 @@ const defaultAccount: Rule = {
 
 const defaultPayee: Rule = {
   name: 'defaultPayee',
-  dependencies: ({ values, options }) => [options.payoutProfiles, options.recentlySubmittedExpenses, values.payeeSlug],
+  dependencies: ({ values, options }) => [
+    options.payoutProfiles,
+    options.recentlySubmittedExpenses,
+    values.payeeSlug,
+    options.expense?.status,
+    options.expense?.permissions?.canDeclineExpenseInvite,
+  ],
   run: ({ values, options, context }) => {
     // Inline edits load the payee of the expense
     if (values.payeeSlug || context.startOptions.isInlineEdit) {
+      return;
+    }
+
+    // Only the invitee of a draft gets their profile by default. Anyone else, such as its author, keeps the invited
+    // payee: their own profile would move the invitation to them on submit.
+    const expense = options.expense;
+    if (
+      expense?.status === ExpenseStatus.DRAFT &&
+      !context.startOptions.duplicateExpense &&
+      !expense.permissions?.canDeclineExpenseInvite
+    ) {
       return;
     }
 

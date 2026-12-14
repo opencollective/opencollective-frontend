@@ -113,9 +113,9 @@ export default function SubmittedExpensesPage(props: InferGetServerSidePropsType
     return <ErrorPage data={data} error={error} />;
   } else if (!account || !expenses?.nodes) {
     return <ErrorPage error={generateNotFoundError(props.collectiveSlug)} log={false} />;
-  } else if (isHiddenAccount(data.account)) {
+  } else if (isHiddenAccount(account)) {
     return <ErrorPage error={generateNotFoundError()} log={false} />;
-  } else if (!isIndividualAccount(data.account)) {
+  } else if (!isIndividualAccount(account)) {
     // Hack for funds that want to keep their budget "private"
     return <PageFeatureNotSupported showContactSupportLink={false} />;
   }

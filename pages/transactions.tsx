@@ -1,9 +1,9 @@
 import React from 'react';
 import type { InferGetServerSidePropsType } from 'next';
 import { useRouter } from 'next/router';
+import type { ParsedUrlQuery } from 'querystring';
 import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
-import type { z } from 'zod';
 
 import { APOLLO_ERROR_PROP_NAME, APOLLO_QUERY_DATA_PROP_NAME, getSSRQueryHelpers } from '../lib/apollo-client';
 import { isHiddenAccount, isIndividualAccount, loggedInUserCanAccessFinancialData } from '../lib/collective';
@@ -38,9 +38,8 @@ const TransactionPageWrapper = styled.div`
 `;
 
 type TransactionsPageProps = {
-  query: {
-    collectiveSlug?: string;
-  } & z.infer<typeof schema>;
+  // The raw URL query: the filters are only parsed (with `schema`) to build the query variables
+  query: ParsedUrlQuery;
 };
 
 const transactionsPageQueryHelper = getSSRQueryHelpers<
@@ -49,7 +48,7 @@ const transactionsPageQueryHelper = getSSRQueryHelpers<
   TransactionsPageQuery
 >({
   query: transactionsPageQuery,
-  getPropsFromContext: ctx => ({ query: ctx.query as TransactionsPageProps['query'] }),
+  getPropsFromContext: ctx => ({ query: ctx.query }),
   getVariablesFromContext: ctx => ({
     // `limit` always has a value, from the default of the filters schema
     ...(getSSRVariablesFromQuery({

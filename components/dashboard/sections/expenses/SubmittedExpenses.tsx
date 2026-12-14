@@ -106,7 +106,8 @@ const SubmittedExpenses = ({ accountSlug }: DashboardSectionProps) => {
           <React.Fragment>
             <ExpensesList
               isLoading={loading && !data}
-              expenses={data?.expenses?.nodes}
+              // Collection nodes are database rows, never `null`
+              expenses={data?.expenses?.nodes as React.ComponentProps<typeof ExpensesList>['expenses']}
               nbPlaceholders={queryFilter.values.limit}
               isInverted
               view={'submitter-new'}
@@ -141,7 +142,8 @@ const SubmittedExpenses = ({ accountSlug }: DashboardSectionProps) => {
               refetchExpenses();
             }
           }}
-          expenseId={duplicateExpenseId}
+          // `null` when no expense is being duplicated, which the flow treats like a missing id
+          expenseId={duplicateExpenseId as number | undefined}
           duplicateExpense={!!duplicateExpenseId}
           payeeSlug={accountSlug}
         />

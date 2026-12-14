@@ -19,7 +19,7 @@ export const AccountTrustBadge = ({
   size?: number;
   className?: ClassValue;
   account: Pick<Host | GraphQLV1Collective, 'id' | 'name' | 'isFirstPartyHost' | 'isVerified'> & {
-    host?: Pick<Host | GraphQLV1Collective, 'id' | 'name' | 'isFirstPartyHost' | 'isVerified'>;
+    host?: Pick<Host | GraphQLV1Collective, 'id' | 'name' | 'isFirstPartyHost' | 'isVerified'> | null;
   };
 }) => {
   const badgeStyles = cn('cursor-help transition-all duration-200 hover:scale-110', className);

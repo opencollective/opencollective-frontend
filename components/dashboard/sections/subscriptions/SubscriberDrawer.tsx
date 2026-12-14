@@ -71,7 +71,8 @@ const platformBillingsColumns: ColumnDef<SubscriberExpense>[] = [
     accessorKey: 'amount',
     header: () => <FormattedMessage defaultMessage="Amount" id="Fields.amount" />,
     cell: ({ cell, row }) => {
-      const amount = cell.getValue() as SubscriberExpense['amount'];
+      // Expenses always have an amount
+      const amount = cell.getValue() as NonNullable<SubscriberExpense['amount']>;
       const billingData = row.original.platformBillingData;
       const additional = billingData?.additional;
 
@@ -227,7 +228,8 @@ const SubscriberDrawer = ({ id, openPlanModal }: SubscriberDrawerProps) => {
 
     fetchPolicy: 'cache-and-network',
   });
-  const subscriber = data?.account;
+  // `undefined` only while loading, when the placeholders are rendered (a failed fetch still crashes)
+  const subscriber = data?.account as NonNullable<SubscriberDrawerQuery['account']>;
   const isBlocked = Boolean(
     subscriber && 'platformSubscription' in subscriber && subscriber.platformSubscription?.isAccountOnHold,
   );
@@ -372,8 +374,8 @@ const SubscriberDrawer = ({ id, openPlanModal }: SubscriberDrawerProps) => {
                 className="border-t-0"
                 title={<FormattedMessage id="SubscriptionPlan" defaultMessage="Subscription Plan" />}
                 value={
-                  'platformSubscription' in subscriber && subscriber.platformSubscription.plan ? (
-                    subscriber.platformSubscription.plan.title
+                  'platformSubscription' in subscriber && subscriber.platformSubscription!.plan ? (
+                    subscriber.platformSubscription!.plan.title
                   ) : (
                     <FormattedMessage id="NoPlan" defaultMessage="No plan" />
                   )
@@ -383,8 +385,8 @@ const SubscriberDrawer = ({ id, openPlanModal }: SubscriberDrawerProps) => {
                 title={<FormattedMessage id="MoneyManaged" defaultMessage="Money Managed" />}
                 value={
                   <FormattedMoneyAmount
-                    amount={subscriber.stats?.managedAmount.valueInCents}
-                    currency={subscriber.stats?.managedAmount.currency}
+                    amount={subscriber.stats?.managedAmount!.valueInCents}
+                    currency={subscriber.stats?.managedAmount!.currency}
                     showCurrencyCode={true}
                   />
                 }

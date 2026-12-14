@@ -214,11 +214,16 @@ const AccountDetails = ({ accountId, getActions }: AccountDetailsProps) => {
     },
   );
 
-  const dropdownTriggerRef = React.useRef(undefined);
+  const dropdownTriggerRef = React.useRef<HTMLButtonElement>(null);
   const account = data?.account;
 
   // `getActions` returns no action while there is no account
-  const actions = getActions(account as DashboardAccountsQueryFieldsFragment, dropdownTriggerRef, refetch);
+  const actions = getActions(
+    account as DashboardAccountsQueryFieldsFragment,
+    // The trigger is a button, which `getActions` only uses to restore focus
+    dropdownTriggerRef as React.MutableRefObject<HTMLElement>,
+    refetch,
+  );
 
   const activities = data?.activities?.nodes;
   const isLoading = loading;

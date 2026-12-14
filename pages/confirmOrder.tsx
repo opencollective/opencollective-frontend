@@ -95,7 +95,7 @@ class ConfirmOrderPage extends React.Component<ConfirmOrderPageProps, ConfirmOrd
       return;
     }
     if (response.paymentIntent) {
-      const stripe = await getStripe(null, account);
+      const stripe = await getStripe(null, account ?? undefined); // `getStripe` treats a missing (null) account like undefined
       const result = await stripe.handleCardAction(response.paymentIntent.client_secret);
       if (result.error) {
         this.setState({

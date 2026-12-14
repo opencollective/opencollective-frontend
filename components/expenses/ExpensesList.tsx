@@ -40,7 +40,11 @@ const FooterLabel = styled.span`
 
 type ExpenseAmountField = 'amountInAccountCurrency' | 'amountInCreatedByAccountCurrency';
 
-type TotalAmount = { valueInCents?: number; currency?: Currency; exchangeRate?: { isApproximate?: boolean } };
+type TotalAmount = {
+  valueInCents?: number | null;
+  currency?: Currency | null;
+  exchangeRate?: { isApproximate?: boolean } | null;
+};
 
 /** The fields read by the list itself. The items need more, which the callers' queries select. */
 type ListedExpense = {
@@ -48,14 +52,14 @@ type ListedExpense = {
   legacyId: number;
   status?: string;
   amount?: number;
-  host?: object;
-  amountInAccountCurrency?: TotalAmount;
-  amountInCreatedByAccountCurrency?: TotalAmount;
+  host?: object | null;
+  amountInAccountCurrency?: TotalAmount | null;
+  amountInCreatedByAccountCurrency?: TotalAmount | null;
 };
 
 type ExpensesListProps = {
-  collective?: { currency?: Currency };
-  host?: { currency?: Currency };
+  collective?: { currency?: Currency } | null;
+  host?: { currency?: Currency } | null;
   expenses?: ListedExpense[];
   isLoading?: boolean;
   nbPlaceholders?: number;
@@ -80,7 +84,7 @@ const ExpensesTotal = ({
   const { total, currency, isApproximate } = React.useMemo(() => {
     let isApproximate = false;
     let total = 0;
-    let currency = collective?.currency || host?.currency;
+    let currency: Currency | null | undefined = collective?.currency || host?.currency;
     for (const expense of expenses!) {
       total += expense[expenseFieldForTotalAmount!]?.valueInCents || expense.amount;
       currency = currency || expense[expenseFieldForTotalAmount!]?.currency;

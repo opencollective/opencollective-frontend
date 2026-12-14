@@ -217,7 +217,7 @@ const typeFilter: FilterConfig<ExportRequestType | undefined> = {
         {...props}
       />
     ),
-    valueRenderer: ({ intl, value }) => intl!.formatMessage(ExportTypeLabels[value]), // Rendered with `intl`
+    valueRenderer: ({ intl, value }) => intl!.formatMessage(ExportTypeLabels[value!]), // Rendered with `intl`, with a selected value
   },
 };
 
@@ -236,7 +236,7 @@ const statusFilter: FilterConfig<ExportRequestStatus | undefined> = {
         {...props}
       />
     ),
-    valueRenderer: ({ intl, value }) => intl!.formatMessage(ExportStatusLabels[value]), // Rendered with `intl`
+    valueRenderer: ({ intl, value }) => intl!.formatMessage(ExportStatusLabels[value!]), // Rendered with `intl`, with a selected value
   },
 };
 
