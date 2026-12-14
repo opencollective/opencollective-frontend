@@ -8,7 +8,7 @@ import { integer } from '@/lib/filters/schemas';
 import type {
   AccountReferenceInput,
   KycTabPeopleDashboardQuery,
-  KycVerificationCollection,
+  KycTabPeopleDashboardQueryVariables,
 } from '@/lib/graphql/types/v2/graphql';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 
@@ -38,7 +38,7 @@ export function KYCTabPeopleDashboard(props: KYCTabPeopleDashboardProps) {
     }),
     filters: {},
   });
-  const query = useQuery<KycTabPeopleDashboardQuery>(
+  const query = useQuery<KycTabPeopleDashboardQuery, KycTabPeopleDashboardQueryVariables>(
     gql`
       query KYCTabPeopleDashboard(
         $verifyAccountId: String!
@@ -67,19 +67,21 @@ export function KYCTabPeopleDashboard(props: KYCTabPeopleDashboardProps) {
     `,
     {
       variables: {
-        verifyAccountId: props.verifyAccount.id,
-        requestedByAccount: getAccountReferenceInput(props.requestedByAccount),
+        // The callers reference the accounts by id or slug, and the filters have defaults for `limit` and `offset`
+        verifyAccountId: props.verifyAccount.id!,
+        requestedByAccount: getAccountReferenceInput(props.requestedByAccount)!,
         ...queryFilter.variables,
-      },
+      } as KycTabPeopleDashboardQueryVariables,
     },
   );
 
   const kycVerifications =
     query.data?.verifyAccount && 'kycVerifications' in query.data.verifyAccount
-      ? (query.data.verifyAccount.kycVerifications as KycVerificationCollection)
+      ? // `kycVerifications` is selected for the individuals
+        query.data.verifyAccount.kycVerifications!
       : { nodes: [], limit: 0, offset: 0, totalCount: 0 };
 
-  const hasVerifications = kycVerifications.totalCount > 0;
+  const hasVerifications = kycVerifications.totalCount! > 0;
   const isEmpty = !query.loading && !query.error && !hasVerifications;
 
   return (
@@ -103,7 +105,8 @@ export function KYCTabPeopleDashboard(props: KYCTabPeopleDashboardProps) {
         ) : (
           <React.Fragment>
             <KYCVerificationRequestsTable
-              data={kycVerifications.nodes}
+              // The query selects the nodes
+              data={kycVerifications.nodes!}
               loading={query.loading}
               refetchQueries={['KYCTabPeopleDashboard', 'CommunityAccountDetail']}
               nbPlaceholders={PAGE_SIZE}

@@ -115,21 +115,26 @@ export function AccountKYCStatusBadge(props: AccountKYCStatusBadgeProps) {
   const { showModal } = useModal();
   const { LoggedInUser } = useLoggedInUser();
   const shouldSkipHostFeatureQuery =
-    !hostSlug || !accountSlug || !LoggedInUser || !LoggedInUser.isAdminOfCollective(props.host);
+    !hostSlug ||
+    !accountSlug ||
+    !LoggedInUser ||
+    !LoggedInUser.isAdminOfCollective({ ...props.host, id: props.host.id ?? undefined });
   const [isDetailsOpen, setDetailsOpen] = React.useState(false);
 
   const hostFeatureQuery = useQuery<
     AccountKycStatusBadgeHostFeatureQuery,
     AccountKycStatusBadgeHostFeatureQueryVariables
   >(hostKycFeatureQuery, {
-    variables: { hostSlug },
+    // The query is skipped without a host slug
+    variables: { hostSlug: hostSlug! },
     skip: shouldSkipHostFeatureQuery,
   });
 
   const kycStatusQuery = useQuery<AccountKycStatusBadgeIndividualQuery, AccountKycStatusBadgeIndividualQueryVariables>(
     accountKycStatusQuery,
     {
-      variables: { accountSlug, hostSlug },
+      // The query is skipped unless the host feature query ran, which needs both slugs
+      variables: { accountSlug: accountSlug!, hostSlug: hostSlug! },
       skip:
         !hostFeatureQuery ||
         !hostFeatureQuery.data?.host ||

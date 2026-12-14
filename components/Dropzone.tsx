@@ -146,7 +146,8 @@ const Dropzone = ({
     // With `collectFilesOnly`, `onSuccess` gets the dropped files and the image uploader is not used
     onSuccess: collectFilesOnly ? undefined : (onSuccess as Parameters<typeof useImageUploader>[0]['onSuccess']),
     onReject: onReject && onImageUploadReject,
-    kind,
+    // Uploads need a `kind`: the callers that upload set it
+    kind: kind!,
     accept,
     minSize,
     maxSize,
@@ -206,7 +207,7 @@ const Dropzone = ({
         onSuccess?.(acceptedFiles as File[] & UploadedFile[] & UploadedFile, fileRejections);
       } else if (useGraphQL) {
         uploadFileWithGraphQL(
-          acceptedFiles.map(file => ({ file, kind, parseDocument, parsingOptions })),
+          acceptedFiles.map(file => ({ file, kind: kind!, parseDocument, parsingOptions })),
           fileRejections,
         );
       } else {
@@ -486,7 +487,7 @@ type DropzoneProps = React.HTMLAttributes<HTMLDivElement> & {
   /** required field */
   required?: boolean;
   /** A unique identified for the category of uploaded files */
-  kind?: UploadedFileKind | `${UploadedFileKind}`;
+  kind?: UploadedFileKind | `${UploadedFileKind}` | null;
   /** To disabled the input */
   disabled?: boolean;
   showInstructions?: boolean;

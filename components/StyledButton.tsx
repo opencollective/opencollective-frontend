@@ -44,7 +44,8 @@ export type StyledButtonProps = BackgroundProps &
 
 // Style props should not be forwarded to the DOM, nor to components passed with `as`
 const FILTERED_PROPS = new Set([
-  ...compose(border, color, background, flexbox, space, layout, typography, textTransform, whiteSpace).propNames,
+  // `compose` always sets `propNames`
+  ...compose(border, color, background, flexbox, space, layout, typography, textTransform, whiteSpace).propNames!,
   'buttonStyle',
   'buttonSize',
   'loading',

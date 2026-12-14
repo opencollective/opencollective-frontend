@@ -11,7 +11,7 @@ import { KYCVerificationDrawerContent } from './KYCVerificationDrawerContent';
 type KYCVerificationDrawerProps = {
   open: boolean;
   onClose: () => void;
-  verification: KYCVerificationRow;
+  verification: KYCVerificationRow | undefined;
   getActions: GetActions<KYCVerificationRow>;
 };
 

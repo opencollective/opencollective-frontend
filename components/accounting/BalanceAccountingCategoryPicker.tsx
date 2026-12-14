@@ -108,7 +108,7 @@ export const BalanceAccountingCategoryPicker = ({
   menuPortalTarget = undefined,
   context = undefined,
 }: {
-  hostSlug: string;
+  hostSlug: string | undefined;
   inputId: string;
   value: BalanceAccountingCategoryOption | null | undefined;
   onChange: (option: BalanceAccountingCategoryOption | null) => void;

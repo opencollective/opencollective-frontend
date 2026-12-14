@@ -103,8 +103,10 @@ const toPickerCollective = (account: SearchedAccount) => {
   return collective;
 };
 
-const defaultGetSearchResults = (data: { accounts?: { nodes?: SearchedAccount[] } } | undefined) =>
-  data?.accounts?.nodes?.map(toPickerCollective) as PickerCollectives | undefined;
+// The data is the one of the default search query, `getSearchResults` is the way to read any other query
+const defaultGetSearchResults = (data: unknown) =>
+  (data as { accounts?: { nodes?: SearchedAccount[] } } | undefined)?.accounts?.nodes?.map(toPickerCollective) as
+    PickerCollectives | undefined;
 
 /**
  * The `type` filter of the search. A search without types leaves vendors out: to include those of every host, all the

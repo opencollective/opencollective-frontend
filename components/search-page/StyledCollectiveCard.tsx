@@ -142,15 +142,19 @@ const CollectiveContainer = ({ useLink, collective, children }: CollectiveContai
 
 type StyledCollectiveCardProps = {
   collective: {
-    name?: string;
-    type?: string;
-    website?: string;
-    backgroundImageUrl?: string;
-    parentCollective?: { slug?: string; backgroundImageUrl?: string };
-    parent?: { slug?: string; location?: { country?: string }; backgroundImageUrl?: string };
-    location?: { country?: string };
-    settings?: Record<string, unknown>;
-    tags?: string[];
+    name?: string | null;
+    type?: string | null;
+    website?: string | null;
+    backgroundImageUrl?: string | null;
+    parentCollective?: { slug?: string; backgroundImageUrl?: string | null } | null;
+    parent?: {
+      slug?: string;
+      location?: { country?: string | null } | null;
+      backgroundImageUrl?: string | null;
+    } | null;
+    location?: { country?: string | null } | null;
+    settings?: unknown;
+    tags?: string[] | null;
   };
   /** Custom tag, rendered as-is when provided */
   tag?: React.ReactNode;
@@ -205,7 +209,13 @@ const StyledCollectiveCard = ({
           <div className="flex flex-col space-y-3 p-4 pb-0">
             <div className="mt-4 flex items-center gap-2">
               <CollectiveContainer useLink={useLink} collective={collective}>
-                <P fontSize="16px" fontWeight="bold" color="black.800" title={collective.name} truncateOverflow>
+                <P
+                  fontSize="16px"
+                  fontWeight="bold"
+                  color="black.800"
+                  title={collective.name ?? undefined}
+                  truncateOverflow
+                >
                   {collective.name}
                 </P>
               </CollectiveContainer>

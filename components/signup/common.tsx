@@ -50,7 +50,7 @@ export type SignupStepProps = {
   createdAccount?: OrganizationSignupMutation['createOrganization'] | CollectiveSignupMutation['createCollective'];
 };
 
-const userInfoToAdminMember = ({ email, name }: { email?: string; name?: string }) => {
+const userInfoToAdminMember = ({ email, name }: z.infer<typeof memberInfoSchema>) => {
   return { memberInfo: { email, name }, role: roles.ADMIN };
 };
 
