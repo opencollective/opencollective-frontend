@@ -62,23 +62,6 @@ export const editCollectivePolicyMutation = gqlV1 /* GraphQL */ `
   }
 `;
 
-// GraphQL for editing Collective admins info
-export const editCollectiveMembersMutation = gqlV1 /* GraphQL */ `
-  mutation EditCollectiveMembers($collectiveId: Int!, $members: [MemberInputType!]!) {
-    editCoreContributors(collectiveId: $collectiveId, members: $members) {
-      id
-      members(roles: ["ADMIN"]) {
-        id
-        role
-        member {
-          id
-          name
-        }
-      }
-    }
-  }
-`;
-
 // GraphQL for editing Collective contact info
 export const editCollectiveContactMutation = gqlV1 /* GraphQL */ `
   mutation EditCollectiveContact($collective: CollectiveInputType!) {

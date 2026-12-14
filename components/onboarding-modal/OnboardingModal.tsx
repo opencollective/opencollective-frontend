@@ -12,7 +12,7 @@ import { confettiFireworks } from '../../lib/confettis';
 import { getErrorFromGraphqlException } from '../../lib/errors';
 import { API_V1_CONTEXT, gql } from '../../lib/graphql/helpers';
 import type { SocialLink, SocialLinkInput } from '../../lib/graphql/types/v2/graphql';
-import { editCollectiveContactMutation, editCollectiveMembersMutation } from '../../lib/graphql/v1/mutations';
+import { editCollectiveContactMutation } from '../../lib/graphql/v1/mutations';
 import { compose, isValidUrl } from '../../lib/utils';
 
 import Container from '../../components/Container';
@@ -141,10 +141,10 @@ type OnboardingModalProps = {
     collective: OnboardingMember['member'];
     memberOf?: Array<{ id: number; role?: string; collective: { id: number } }>;
   };
-  editCollectiveMembers: (options: {
+  inviteMembers: (options: {
     variables: {
-      collectiveId: number;
-      members: Array<{ id: number; role?: string; member: OnboardingMember['member'] }>;
+      account: { legacyId: number };
+      members: Array<{ memberAccount: { legacyId: number }; role: string }>;
     };
   }) => Promise<unknown>;
   editCollectiveContact: (options: {
@@ -203,18 +203,20 @@ class OnboardingModal extends React.Component<OnboardingModalProps, OnboardingMo
   };
 
   submitAdmins = async () => {
+    // Members with an `id` already have a membership (the logged in user): only invite the new ones
+    const newAdmins = this.state.members.filter(member => !member.id);
+    if (!newAdmins.length) {
+      return;
+    }
+
     try {
       this.setState({ isSubmitting: true });
-      await this.props.editCollectiveMembers({
+      await this.props.inviteMembers({
         variables: {
-          collectiveId: this.props.collective.id,
-          members: this.state.members.map(member => ({
-            id: member.id,
-            role: member.role,
-            member: {
-              id: member.member.id,
-              name: member.member.name,
-            },
+          account: { legacyId: this.props.collective.id },
+          members: newAdmins.map(member => ({
+            memberAccount: { legacyId: member.member.id },
+            role: member.role || 'ADMIN',
           })),
         },
       });
@@ -397,12 +399,21 @@ class OnboardingModal extends React.Component<OnboardingModalProps, OnboardingMo
   }
 }
 
-const addEditCollectiveMembersMutation = graphql(editCollectiveMembersMutation, {
-  name: 'editCollectiveMembers',
-  options: {
-    context: API_V1_CONTEXT,
+const addInviteMembersMutation = graphql(
+  gql`
+    mutation OnboardingInviteMembers($account: AccountReferenceInput!, $members: [InviteMemberInput!]!) {
+      inviteMembers(account: $account, members: $members) {
+        id
+      }
+    }
+  `,
+  {
+    name: 'inviteMembers',
+    options: {
+      refetchQueries: ['MemberInvitations'],
+    },
   },
-});
+);
 
 const addEditCollectiveContactMutation = graphql(editCollectiveContactMutation, {
   name: 'editCollectiveContact',
@@ -434,7 +445,7 @@ const addMemberInvitationQuery = graphql(
 );
 
 const addGraphql = compose(
-  addEditCollectiveMembersMutation,
+  addInviteMembersMutation,
   addEditCollectiveContactMutation,
   addMemberInvitationQuery,
 );
