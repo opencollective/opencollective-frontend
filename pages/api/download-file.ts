@@ -1,7 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { pipeline } from 'node:stream';
 import { promisify } from 'node:util';
-import fetch from 'node-fetch';
+import fetch, { type Response } from 'node-fetch';
 
 const streamPipeline = promisify(pipeline);
 
@@ -25,12 +25,14 @@ const getAllowedHostname = (parsedURL: URL, isProd: boolean): string | undefined
     `opencollective-${env}.s3.us-west-1.amazonaws.com`,
   ];
   const s3Hostname = s3Hostnames.find(hostname => hostname === parsedURL.hostname);
-  if (s3Hostname && /\/\w+/.test(parsedURL.pathname)) {
+  // Object keys look like `<kind>/<uuid>/<file name>` (older ones sit at the bucket root)
+  if (s3Hostname && /^\/\w/.test(parsedURL.pathname)) {
     return s3Hostname;
   }
 
   const restApiHostname = `rest${isProd ? '' : '-staging'}.opencollective.com`;
-  if (parsedURL.hostname === restApiHostname && /\/v2\/[^/]+\/transactions\.csv/.test(parsedURL.pathname)) {
+  // Query parameters are in `parsedURL.search`, not in the path
+  if (parsedURL.hostname === restApiHostname && /^\/v2\/[^/]+\/transactions\.csv$/.test(parsedURL.pathname)) {
     return restApiHostname;
   }
 
@@ -79,7 +81,14 @@ export default async function downloadFileHandler(req: NextApiRequest, res: Next
 
   // Built from our own hostname rather than the raw parameter, so the request can only go to our services
   const fileUrl = `https://${allowedHostname}${parsedURL.pathname}${parsedURL.search}`;
-  const response = await fetch(fileUrl);
+  let response: Response;
+  try {
+    // Don't follow redirects: they could lead outside of the allowed hostnames
+    response = await fetch(fileUrl, { redirect: 'error' });
+  } catch {
+    return res.status(502).json({ error: 'Could not download the file' });
+  }
+
   if (!response.ok) {
     return res.status(response.status).json({ error: response.statusText });
   }

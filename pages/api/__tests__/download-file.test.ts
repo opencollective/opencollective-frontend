@@ -96,6 +96,14 @@ describe('/api/download-file', () => {
       'https://opencollective-production.s3.us-west-1.amazonaws.com/abc/file.pdf',
     ],
     ['a REST path that is not a transactions export', 'https://rest-staging.opencollective.com/v2/babel/orders.csv'],
+    ['a REST path with a prefix', 'https://rest-staging.opencollective.com/foo/v2/babel/transactions.csv'],
+    ['a REST path with a suffix', 'https://rest-staging.opencollective.com/v2/babel/transactions.csvx'],
+    ['a REST path with extra segments', 'https://rest-staging.opencollective.com/v2/babel/x/transactions.csv'],
+    ['the S3 bucket root', 'https://opencollective-staging.s3.us-west-1.amazonaws.com/'],
+    [
+      'an S3 key that does not start with a word character',
+      'https://opencollective-staging.s3.us-west-1.amazonaws.com//x/a.pdf',
+    ],
   ])('rejects %s', async (_, url) => {
     const { res } = await call(makeReq({ url }));
     expect(res.status).toHaveBeenCalledWith(400);
@@ -106,7 +114,7 @@ describe('/api/download-file', () => {
     const url = 'https://opencollective-staging.s3.us-west-1.amazonaws.com/abc/invoice.pdf';
     mockUpstream('file content', { 'Content-Type': 'application/pdf' });
     const { res, output } = await call(makeReq({ url }));
-    expect(fetchMock).toHaveBeenCalledWith(url);
+    expect(fetchMock).toHaveBeenCalledWith(url, { redirect: 'error' });
     expect(res.status).not.toHaveBeenCalled();
     expect(res.headers).toEqual({
       'Content-Type': 'application/pdf',
@@ -142,7 +150,39 @@ describe('/api/download-file', () => {
     mockUpstream('a,b', { 'Content-Type': 'text/csv' });
     const url = 'https://user:pass@rest-staging.opencollective.com:8443/v2/babel/transactions.csv?limit=1#hash';
     await call(makeReq({ url }));
-    expect(fetchMock).toHaveBeenCalledWith('https://rest-staging.opencollective.com/v2/babel/transactions.csv?limit=1');
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://rest-staging.opencollective.com/v2/babel/transactions.csv?limit=1',
+      {
+        redirect: 'error',
+      },
+    );
+  });
+
+  it.each([
+    [
+      'a host settlement export',
+      'https://rest-staging.opencollective.com/v2/opencollective/transactions.csv?dateFrom=2026-11-01T00%3A00%3A00.000Z&dateTo=2026-11-30T23%3A59%3A59.999Z&kind=PLATFORM_TIP_DEBT%2CHOST_FEE_SHARE_DEBT&fetchAll=1',
+    ],
+    [
+      'an uploaded file',
+      'https://opencollective-staging.s3.us-west-1.amazonaws.com/expense-item/0b4f0a3e-7f3c-4c1b-9a51-0f8c3e2d1a7b/Invoice%20March.pdf',
+    ],
+    ['a file at the bucket root', 'https://opencollective-staging.s3-us-west-1.amazonaws.com/d3a1f0e2b7c8.png'],
+  ])('accepts %s', async (_, url) => {
+    mockUpstream('content', { 'Content-Type': 'application/octet-stream' });
+    const { output } = await call(makeReq({ url }));
+    expect(fetchMock).toHaveBeenCalledWith(url, { redirect: 'error' });
+    expect(output).toBe('content');
+  });
+
+  it('does not follow redirects', async () => {
+    // node-fetch rejects when `redirect: 'error'` and the response is a redirect
+    fetchMock.mockRejectedValue(new Error('uri requested responds with a redirect, redirect mode is set to error'));
+    const url = 'https://opencollective-staging.s3.us-west-1.amazonaws.com/abc/file.pdf';
+    const { res } = await call(makeReq({ url }));
+    expect(fetchMock).toHaveBeenCalledWith(url, { redirect: 'error' });
+    expect(res.status).toHaveBeenCalledWith(502);
+    expect(res.body).toEqual({ error: 'Could not download the file' });
   });
 
   it('forwards upstream errors', async () => {
