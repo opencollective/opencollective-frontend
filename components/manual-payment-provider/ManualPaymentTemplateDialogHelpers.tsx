@@ -65,7 +65,6 @@ export function ManualPaymentDialogTemplateVariablesCollapsible({
 type PreviewValues = {
   amount: Amount;
   collectiveSlug: string;
-  collectiveName?: string;
   OrderId: number;
   accountDetails?: Record<string, unknown>;
 };

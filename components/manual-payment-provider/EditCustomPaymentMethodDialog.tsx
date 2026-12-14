@@ -196,7 +196,6 @@ export const EditCustomPaymentMethodDialog = ({
                     previewValues={{
                       amount: { valueInCents: 3000, currency: Currency.USD },
                       collectiveSlug: 'acme',
-                      collectiveName: 'Acme',
                       OrderId: 76400,
                     }}
                   />
@@ -225,7 +224,6 @@ export const EditCustomPaymentMethodDialog = ({
                     values={{
                       amount: { valueInCents: 3000, currency: Currency.USD },
                       collectiveSlug: 'acme',
-                      collectiveName: 'Acme',
                       OrderId: 76400,
                     }}
                     data-cy="custom-payment-instructions-editor"

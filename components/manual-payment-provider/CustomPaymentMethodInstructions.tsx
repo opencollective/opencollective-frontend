@@ -21,8 +21,6 @@ const EPC_QR_WIKI = 'https://wikipedia.org/wiki/EPC_QR_code';
 type InstructionValues = {
   amount: Amount;
   collectiveSlug: string;
-  /** Name of the collective, used for `{collective}` in instructions (the slug is used in payment references) */
-  collectiveName?: string;
   OrderId: number;
   accountDetails?: Record<string, unknown>;
 };
@@ -74,10 +72,8 @@ const renderTemplateSegment = (
         currencyDisplay: 'symbol',
       });
     case 'collective':
-      // Instructions show the collective name; payment references keep the bank-safe slug
-      return mode === 'instructionHtml'
-        ? escape(values.collectiveName || values.collectiveSlug)
-        : values.collectiveSlug;
+      // Always the slug (not the name), in instructions too: names can contain characters that banks reject in references
+      return values.collectiveSlug;
     case 'OrderId':
     case 'contributionId':
       return values.OrderId.toString();

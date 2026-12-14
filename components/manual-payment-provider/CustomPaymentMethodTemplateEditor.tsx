@@ -17,7 +17,6 @@ type CustomPaymentMethodTemplateEditorProps = {
   values: {
     amount: Amount;
     collectiveSlug: string;
-    collectiveName?: string;
     OrderId: number;
     accountDetails?: Record<string, unknown>;
   };

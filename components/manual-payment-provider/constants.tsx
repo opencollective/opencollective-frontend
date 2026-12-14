@@ -93,8 +93,8 @@ const REFERENCE_TEMPLATE_VARIABLES: TemplateVariableInfo[] = [
     variable: 'collective',
     description: (
       <FormattedMessage
-        id="CustomPaymentMethod.Variables.collective"
-        defaultMessage="Collective receiving the funds: its name in the instructions, its slug in the payment reference. If you only have one Collective, you might not need to include this."
+        id="CustomPaymentMethod.Variables.collectiveSlug"
+        defaultMessage="Slug (short URL name) of the Collective receiving the funds, in both the instructions and the payment reference. If you only have one Collective, you might not need to include this."
       />
     ),
   },

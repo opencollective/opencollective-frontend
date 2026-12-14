@@ -336,7 +336,6 @@ export const EditCustomBankPaymentMethodDialog = ({
                   previewValues={{
                     amount: { valueInCents: 3000, currency: account.currency },
                     collectiveSlug: 'example-collective',
-                    collectiveName: 'Example Collective',
                     OrderId: 76400,
                     accountDetails: values.accountDetails,
                   }}
@@ -367,7 +366,6 @@ export const EditCustomBankPaymentMethodDialog = ({
                   values={{
                     amount: { valueInCents: 3000, currency: account.currency },
                     collectiveSlug: 'example-collective',
-                    collectiveName: 'Example Collective',
                     OrderId: 76400,
                     accountDetails: values.accountDetails,
                   }}
