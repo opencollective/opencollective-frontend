@@ -19,3 +19,22 @@ export const createIndividualFromMiniFormMutation = gql /* GraphQL */ `
     }
   }
 `;
+
+export const createOrganizationFromMiniFormMutation = gql /* GraphQL */ `
+  mutation CreateOrganizationFromMiniForm($organization: OrganizationCreateInput!) {
+    createOrganization(organization: $organization) {
+      id
+      legacyId
+      name
+      legalName
+      slug
+      type
+      imageUrl(height: 64)
+      location {
+        id
+        address
+        country
+      }
+    }
+  }
+`;
