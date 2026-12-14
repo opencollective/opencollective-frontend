@@ -35,8 +35,9 @@ export function ColumnHeader<TData extends RowData, TValue>({
 }: ColumnHeaderProps<TData, TValue>) {
   const intl = useIntl();
   const [open, setOpen] = React.useState(false);
-  const { queryFilter } = table.options.meta;
-  const { labelMsg, align } = column.columnDef.meta;
+  // DataTable always sets the table meta; the column meta was already destructured unconditionally
+  const { queryFilter } = table.options.meta!;
+  const { labelMsg, align } = column.columnDef.meta!;
   filterKey = filterKey ?? column.id;
   const [addingFilter, setAddingFilter] = React.useState(false);
   const [tmpFilterValue, setTmpFilterValue] = React.useState(queryFilter?.values[filterKey]);

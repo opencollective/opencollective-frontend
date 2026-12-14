@@ -9,6 +9,7 @@ import { styled } from 'styled-components';
 import { ORDER_STATUS } from '../../lib/constants/order-status';
 import { TransactionKind, TransactionTypes } from '../../lib/constants/transactions';
 import { formatCurrency } from '../../lib/currency-utils';
+import type { TransactionsQueryCollectionFragment } from '../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { i18nTransactionKind, i18nTransactionType } from '../../lib/i18n/transaction';
@@ -40,14 +41,27 @@ const { CONTRIBUTION, ADDED_FUNDS, PLATFORM_TIP } = TransactionKind;
 /** To separate individual information below description */
 const INFO_SEPARATOR = ' • ';
 
-export const getDisplayedAmount = (transaction, collective) => {
+export type TransactionItemData = NonNullable<NonNullable<TransactionsQueryCollectionFragment['nodes']>[number]>;
+
+export type TransactionItemCollective = { id?: string | number | null; legacyId?: number | null; slug?: string | null };
+
+export const getDisplayedAmount = (
+  transaction: Pick<TransactionItemData, 'type' | 'kind' | 'amount' | 'netAmount' | 'isRefunded' | 'isRefund'> & {
+    order?: { id?: string; status?: string | null } | null;
+    fromAccount?: { slug?: string | null } | null;
+  },
+  collective: Pick<TransactionItemCollective, 'slug'>,
+) => {
   const isCredit = transaction.type === TransactionTypes.CREDIT;
   const hasOrder = transaction.order !== null;
   const isExpense = transaction.kind === TransactionKind.EXPENSE;
 
   const isSelf = transaction.fromAccount?.slug === collective.slug;
   const isProcessingOrPending =
-    hasOrder && [ORDER_STATUS.PROCESSING, ORDER_STATUS.PENDING].includes(transaction.order?.status);
+    hasOrder &&
+    ([ORDER_STATUS.PROCESSING, ORDER_STATUS.PENDING] as Array<string | null | undefined>).includes(
+      transaction.order?.status,
+    );
 
   if (isExpense) {
     return transaction.netAmount;
@@ -67,7 +81,15 @@ export const getDisplayedAmount = (transaction, collective) => {
   }
 };
 
-const ItemTitleWrapper = ({ expense, order, children }) => {
+const ItemTitleWrapper = ({
+  expense,
+  order,
+  children,
+}: {
+  expense: TransactionItemData['expense'];
+  order: TransactionItemData['order'];
+  children: React.ReactNode;
+}) => {
   if (expense) {
     return (
       <StyledTooltip
@@ -113,7 +135,11 @@ const KindTag = styled(StyledTag).attrs({
   fontWeight: '600',
 })``;
 
-const getExpenseStatusTag = (expense, isRefund, isRefunded) => {
+const getExpenseStatusTag = (
+  expense: TransactionItemData['expense'],
+  isRefund: TransactionItemData['isRefund'],
+  isRefunded: TransactionItemData['isRefunded'],
+) => {
   let expenseStatusLabel;
   if (isRefunded) {
     expenseStatusLabel = 'REFUNDED';
@@ -135,7 +161,15 @@ const getExpenseStatusTag = (expense, isRefund, isRefunded) => {
   );
 };
 
-const TransactionItem = ({ displayActions = false, collective, transaction }) => {
+const TransactionItem = ({
+  displayActions = false,
+  collective,
+  transaction,
+}: {
+  displayActions?: boolean;
+  collective: TransactionItemCollective;
+  transaction: TransactionItemData;
+}) => {
   const {
     toAccount,
     fromAccount,
@@ -161,7 +195,7 @@ const TransactionItem = ({ displayActions = false, collective, transaction }) =>
   const legacyCollectiveId = collective.legacyId || collective.id;
   const isOwnUserProfile = LoggedInUser && LoggedInUser.CollectiveId === legacyCollectiveId;
   const avatarCollective = isCredit ? fromAccount : toAccount;
-  const isPending = hasOrder && [ORDER_STATUS.PENDING].includes(order?.status);
+  const isPending = hasOrder && ([ORDER_STATUS.PENDING] as Array<string | null | undefined>).includes(order?.status);
 
   const displayedAmount = getDisplayedAmount(transaction, collective);
 
@@ -215,7 +249,7 @@ const TransactionItem = ({ displayActions = false, collective, transaction }) =>
                 <ItemTitleWrapper expense={expense} order={order}>
                   <Span
                     fontSize={['14px', null, null, '16px']}
-                    title={description}
+                    title={description ?? undefined}
                     color={description ? 'black.900' : 'black.600'}
                   >
                     {description ? (
@@ -280,13 +314,13 @@ const TransactionItem = ({ displayActions = false, collective, transaction }) =>
                 )}
                 {INFO_SEPARATOR}
                 <DateTime value={createdAt} data-cy="transaction-date" />
-                {isExpense && expense?.comments?.totalCount > 0 && (
+                {isExpense && (expense?.comments?.totalCount ?? 0) > 0 && (
                   <React.Fragment>
                     {INFO_SEPARATOR}
                     <span>
                       <MessageSquare size="16px" />
                       &nbsp;
-                      {expense.comments.totalCount}
+                      {expense?.comments?.totalCount}
                     </span>
                   </React.Fragment>
                 )}
@@ -306,7 +340,7 @@ const TransactionItem = ({ displayActions = false, collective, transaction }) =>
             >
               <TransactionSign isCredit={isCredit} />
               <Span fontWeight="bold" color="black.900" mr={1} fontSize="16px">
-                {formatCurrency(Math.abs(displayedAmount.valueInCents), displayedAmount.currency, {
+                {formatCurrency(Math.abs(displayedAmount.valueInCents!), displayedAmount.currency!, {
                   locale: intl.locale,
                 })}
               </Span>
@@ -328,26 +362,33 @@ const TransactionItem = ({ displayActions = false, collective, transaction }) =>
             {isExpense && getExpenseStatusTag(expense, isRefund, isRefunded)}
           </Flex>
         </Flex>
-        {hasOrder && [CONTRIBUTION, ADDED_FUNDS, PLATFORM_TIP].includes(transaction.kind) && (
-          <Container borderTop={['1px solid #E8E9EB', 'none']} mt={3} pt={[2, 0]}>
-            <KindTag>
-              {i18nTransactionKind(intl, transaction.kind)}
-              {Boolean(order?.legacyId) && ` #${order.legacyId}`}
-            </KindTag>
-            {(!isPending || transaction.paymentMethod) && transactionDetailsLink()}
-          </Container>
-        )}
+        {hasOrder &&
+          ([CONTRIBUTION, ADDED_FUNDS, PLATFORM_TIP] as Array<string | null | undefined>).includes(
+            transaction.kind,
+          ) && (
+            <Container borderTop={['1px solid #E8E9EB', 'none']} mt={3} pt={[2, 0]}>
+              <KindTag>
+                {i18nTransactionKind(intl, transaction.kind!)}
+                {Boolean(order?.legacyId) && ` #${order!.legacyId}`}
+              </KindTag>
+              {(!isPending || transaction.paymentMethod) && transactionDetailsLink()}
+            </Container>
+          )}
         {isExpense && (
           <Container display="flex" mt={3} pt={[2, 0]}>
             <Tags expense={expense} />
             {transactionDetailsLink()}
           </Container>
         )}
-        {!isExpense && (!hasOrder || ![CONTRIBUTION, ADDED_FUNDS, PLATFORM_TIP].includes(transaction.kind)) && (
-          <Container mt={3} pt={[2, 0]}>
-            <KindTag>{i18nTransactionKind(intl, transaction.kind)}</KindTag>
-          </Container>
-        )}
+        {!isExpense &&
+          (!hasOrder ||
+            !([CONTRIBUTION, ADDED_FUNDS, PLATFORM_TIP] as Array<string | null | undefined>).includes(
+              transaction.kind,
+            )) && (
+            <Container mt={3} pt={[2, 0]}>
+              <KindTag>{i18nTransactionKind(intl, transaction.kind!)}</KindTag>
+            </Container>
+          )}
       </Box>
       {isExpanded && (hasOrder || isExpense) && (
         <TransactionDetails displayActions={displayActions} transaction={transaction} />
