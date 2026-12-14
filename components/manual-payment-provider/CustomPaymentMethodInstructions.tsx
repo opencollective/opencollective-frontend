@@ -211,8 +211,11 @@ export const CustomPaymentMethodInstructions = ({
         <p className="mt-4 text-sm text-gray-600" data-cy="qr-code-reference-too-long">
           <FormattedMessage
             id="CustomPaymentMethod.QRCodeReferenceTooLong"
-            defaultMessage="No QR code is available for this payment because its reference is longer than the {maxLength} characters supported by SEPA QR codes. Please enter the reference above manually."
-            values={{ maxLength: EPC_REFERENCE_MAX_LENGTH }}
+            defaultMessage="No QR code is available for this payment because its reference is longer than the {maxLength} characters supported by SEPA QR codes. Please enter this payment reference manually: {reference}"
+            values={{
+              maxLength: EPC_REFERENCE_MAX_LENGTH,
+              reference: <span className="font-mono break-all text-gray-900">{resolvedReference}</span>,
+            }}
           />
         </p>
       )}

@@ -395,6 +395,20 @@ describe('CustomPaymentMethodInstructions', () => {
         expect(screen.getByText(`Reference: ${expectedReference}`)).toBeInTheDocument();
       });
 
+      it('shows the full reference in the fallback when the instructions do not include it', () => {
+        const { container } = render(
+          withRequiredProviders(
+            <CustomPaymentMethodInstructions
+              instructions="Please pay {amount}."
+              referenceTemplate={referenceTemplate}
+              values={eurValues}
+            />,
+          ),
+        );
+        expect(container.querySelector('[data-cy="qr-code"]')).toBeNull();
+        expect(container.querySelector('[data-cy="qr-code-reference-too-long"]')).toHaveTextContent(expectedReference);
+      });
+
       it('does the same for a long reference stored on the contribution', () => {
         const storedReference = 'R'.repeat(141);
         const { container } = render(
