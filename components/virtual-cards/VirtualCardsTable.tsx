@@ -32,6 +32,8 @@ type VirtualCardsTableMeta = {
   onDeleteRefetchQuery?: string;
 };
 
+type HoverCardAccount = React.ComponentProps<typeof AccountHoverCard>['account'];
+
 const columnHelper = createColumnHelper<GraphQLVirtualCard>();
 
 const tableColumns: ColumnDef<GraphQLVirtualCard>[] = columnHelper.columns([
@@ -42,7 +44,8 @@ const tableColumns: ColumnDef<GraphQLVirtualCard>[] = columnHelper.columns([
       const account = cell.getValue();
       return (
         <AccountHoverCard
-          account={account}
+          // Callers select the AccountHoverCardFields fragment on the card account
+          account={account as HoverCardAccount}
           trigger={
             <div className="flex items-center gap-2">
               <Avatar collective={account} radius={24} />
@@ -76,15 +79,16 @@ const tableColumns: ColumnDef<GraphQLVirtualCard>[] = columnHelper.columns([
     header: () => <FormattedMessage id="VirtualCards.AvailableBalance" defaultMessage="Available Balance" />,
     cell: ({ row, table }: CellContext<GraphQLVirtualCard>) => {
       const vc = row.original;
+      // Virtual cards always have a currency, a remaining limit and a spending limit
       const meta = table.options.meta as VirtualCardsTableMeta;
       return (
         <div className="text-slate-500 italic">
           {getAvailableLimitShortString(
             meta.intl,
-            vc.currency,
-            vc.remainingLimit,
-            vc.spendingLimitAmount,
-            vc.spendingLimitInterval,
+            vc.currency!,
+            vc.remainingLimit!,
+            vc.spendingLimitAmount!,
+            vc.spendingLimitInterval!,
             {
               AvailableAmount: v => <span className="font-medium text-slate-950 not-italic">{v}</span>,
               AmountSeparator: v => <span>&nbsp;{v}&nbsp;</span>,
@@ -172,9 +176,9 @@ export default function VirtualCardsTable(props: VirtualCardsTableProps) {
   const intl = useIntl();
   const [isTableView, setIsTableView] = React.useState(true);
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
-  const [selectedVirtualCard, setSelectedVirtualCard] = React.useState<GraphQLVirtualCard>(null);
+  const [selectedVirtualCard, setSelectedVirtualCard] = React.useState<GraphQLVirtualCard | null>(null);
   useWindowResize(() => setIsTableView(window.innerWidth > 1024));
-  const openVirtualCardDrawer = virtualCard => {
+  const openVirtualCardDrawer = (virtualCard: GraphQLVirtualCard) => {
     setIsDrawerOpen(true);
     setSelectedVirtualCard(virtualCard);
   };

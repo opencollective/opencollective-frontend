@@ -4,7 +4,10 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
-import type { VirtualCard as GraphQLVirtualCard } from '../../lib/graphql/types/v2/graphql';
+import type {
+  VirtualCard as GraphQLVirtualCard,
+  VirtualCardDrawerQueryVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import { VirtualCardStatus } from '../../lib/graphql/types/v2/graphql';
 import { getAvailableLimitShortString } from '../../lib/i18n/virtual-card-spending-limit';
 
@@ -29,7 +32,7 @@ import { StripeVirtualCardComplianceStatement } from './StripeVirtualCardComplia
 type VirtualCardDrawerProps = {
   open: boolean;
   onClose: () => void;
-  virtualCardId: string;
+  virtualCardId: string | null | undefined;
   canEditVirtualCard?: boolean;
   canDeleteVirtualCard?: boolean;
   onDeleteRefetchQuery?: string;
@@ -92,7 +95,7 @@ export default function VirtualCardDrawer(props: VirtualCardDrawerProps) {
 
   const [isEditingVirtualCard, setIsEditingVirtualCard] = React.useState(false);
 
-  const query = useQuery<{ virtualCard: GraphQLVirtualCard }>(virtualCardQuery, {
+  const query = useQuery<{ virtualCard: GraphQLVirtualCard }, VirtualCardDrawerQueryVariables>(virtualCardQuery, {
     skip: !props.open,
     variables: {
       virtualCard: {
@@ -102,7 +105,7 @@ export default function VirtualCardDrawer(props: VirtualCardDrawerProps) {
   });
 
   const handleEditSuccess = React.useCallback(
-    message => {
+    (message: React.ReactNode) => {
       setIsEditingVirtualCard(false);
       toast({
         variant: 'success',
@@ -114,6 +117,7 @@ export default function VirtualCardDrawer(props: VirtualCardDrawerProps) {
 
   const { loading, data, error } = query;
   const virtualCard = data?.virtualCard;
+  // The query selects `account`, `assignee`, `currency` and `host` of every virtual card, so the `!` below are safe
 
   return (
     <Drawer
@@ -156,7 +160,7 @@ export default function VirtualCardDrawer(props: VirtualCardDrawerProps) {
                     className="flex items-center gap-2 font-medium hover:underline"
                     withHoverCard
                   >
-                    <Avatar collective={virtualCard.account} radius={24} /> {virtualCard.account.name}
+                    <Avatar collective={virtualCard.account} radius={24} /> {virtualCard.account!.name}
                   </LinkCollective>
                 }
               />
@@ -168,9 +172,9 @@ export default function VirtualCardDrawer(props: VirtualCardDrawerProps) {
                     collective={virtualCard.assignee}
                     className="flex items-center gap-2 font-medium hover:underline"
                     withHoverCard
-                    hoverCardProps={{ includeAdminMembership: { accountSlug: virtualCard.account.slug } }}
+                    hoverCardProps={{ includeAdminMembership: { accountSlug: virtualCard.account!.slug } }}
                   >
-                    <Avatar collective={virtualCard.assignee} radius={24} /> {virtualCard.assignee.name}
+                    <Avatar collective={virtualCard.assignee} radius={24} /> {virtualCard.assignee!.name}
                   </LinkCollective>
                 }
               />
@@ -183,10 +187,10 @@ export default function VirtualCardDrawer(props: VirtualCardDrawerProps) {
                 title={<FormattedMessage defaultMessage="Available balance" id="f1MZ8o" />}
                 value={getAvailableLimitShortString(
                   intl,
-                  virtualCard.currency,
-                  virtualCard.remainingLimit,
-                  virtualCard.spendingLimitAmount,
-                  virtualCard.spendingLimitInterval,
+                  virtualCard.currency!,
+                  virtualCard.remainingLimit!,
+                  virtualCard.spendingLimitAmount!,
+                  virtualCard.spendingLimitInterval!,
                   {
                     AvailableAmount: I18nBold,
                     AmountSeparator: v => <strong>&nbsp;{v}&nbsp;</strong>,
@@ -213,7 +217,7 @@ export default function VirtualCardDrawer(props: VirtualCardDrawerProps) {
           <div className="flex w-full justify-between gap-2">
             <ActionsButton
               virtualCard={virtualCard}
-              host={virtualCard.host}
+              host={virtualCard.host!}
               onError={error => toast({ variant: 'error', message: i18nGraphqlException(intl, error) })}
               canDeleteVirtualCard={props.canDeleteVirtualCard}
               onDeleteRefetchQuery={props.onDeleteRefetchQuery}
@@ -223,7 +227,7 @@ export default function VirtualCardDrawer(props: VirtualCardDrawerProps) {
 
             <div className="flex gap-2">
               <Button asChild variant="outline">
-                <Link href={`/${virtualCard.account.slug}/transactions?virtualCard=${virtualCard?.id}`}>
+                <Link href={`/${virtualCard.account!.slug}/transactions?virtualCard=${virtualCard?.id}`}>
                   <FormattedMessage defaultMessage="View transactions" id="DfQJQ6" />
                 </Link>
               </Button>
@@ -234,7 +238,7 @@ export default function VirtualCardDrawer(props: VirtualCardDrawerProps) {
           </div>
           {isEditingVirtualCard && (
             <EditVirtualCardModal
-              host={virtualCard.host}
+              host={virtualCard.host!}
               onSuccess={handleEditSuccess}
               onClose={() => setIsEditingVirtualCard(false)}
               virtualCard={virtualCard}
