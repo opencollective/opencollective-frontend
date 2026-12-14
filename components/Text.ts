@@ -29,7 +29,8 @@ type TextProps = ColorProps &
 
 // Style props should not be forwarded to the DOM, nor to components passed with `as`
 const CUSTOM_TEXT_PROPS = new Set([
-  ...compose(color, display, space, typography, textTransform, whiteSpace, overflowWrap, wordBreak, cursor).propNames,
+  // `compose` always sets `propNames`
+  ...compose(color, display, space, typography, textTransform, whiteSpace, overflowWrap, wordBreak, cursor).propNames!,
   'textDecoration',
   'truncateOverflow',
 ]);

@@ -157,7 +157,8 @@ export default function PaymentMethodPicker(props: PaymentMethodPickerProps) {
           {hostHasStripe && (
             <StripeSetupPaymentMethodOption
               amount={props.order?.totalAmount?.valueInCents}
-              currency={props.order?.totalAmount?.currency}
+              // Stripe needs the currency of the order the payment method is for
+              currency={props.order?.totalAmount?.currency as string}
               onChange={onChange}
               checked={props.value.id === 'stripe-payment-element'}
               host={props.host}

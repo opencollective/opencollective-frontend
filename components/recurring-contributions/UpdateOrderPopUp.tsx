@@ -554,7 +554,8 @@ const UpdateOrderPopUp = ({ contribution, onCloseEdit }: PopUpProps) => {
                           data-cy="tier-amount-select"
                           onChange={(option: AmountOption | null) => setSelectedAmountOption(option!)}
                           value={selectedAmountOption}
-                          options={amountOptions}
+                          // The options are set with the selected option, which is what `checked` is about
+                          options={amountOptions!}
                           my={2}
                           minWidth={150}
                           isSearchable={false}

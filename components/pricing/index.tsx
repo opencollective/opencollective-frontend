@@ -111,8 +111,8 @@ const Card = styled(Container)`
 
 const Pricing = () => {
   const [activeTab, setActiveTab] = React.useState('');
-  const tabRef = React.useRef(null);
-  const sectionContainerRef = React.useRef(null);
+  const tabRef = React.useRef<HTMLDivElement>(null);
+  const sectionContainerRef = React.useRef<HTMLDivElement>(null);
 
   const handleOnScroll = throttle(() => {
     if (!(tabRef.current && tabRef.current.getBoundingClientRect().top <= 0)) {
@@ -122,7 +122,8 @@ const Pricing = () => {
     let currentTab = activeTab;
     const distanceThreshold = 200;
     const breakpoint = window.scrollY + distanceThreshold;
-    for (const section of sectionContainerRef.current.children) {
+    // The scroll handler only runs once the page is mounted
+    for (const section of sectionContainerRef.current!.children as HTMLCollectionOf<HTMLElement>) {
       if (breakpoint >= section.offsetTop) {
         currentTab = section.id;
       }

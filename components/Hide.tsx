@@ -30,7 +30,7 @@ const lg = hidden('lg');
 
 // Style props should not be forwarded to the DOM, nor to components passed with `as`
 const FILTERED_PROPS = new Set([
-  ...compose(bottom, height, left, pointerEvents, position, right, top, flex).propNames,
+  ...compose(bottom, height, left, pointerEvents, position, right, top, flex).propNames!, // `compose` always sets `propNames`
   'xs',
   'sm',
   'md',

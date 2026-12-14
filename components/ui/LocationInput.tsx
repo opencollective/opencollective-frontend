@@ -91,7 +91,8 @@ const LocationInput = ({ value, onChange, placeholder }: LocationInputProps) => 
       country,
       lat: value.location!.lat,
       long: value.location!.lng,
-      structured: omitBy(structured, isNil),
+      // `omitBy(isNil)` leaves no `undefined` value
+      structured: omitBy(structured, isNil) as Record<string, string>,
     };
 
     return onChange(location);
@@ -142,7 +143,7 @@ const LocationInput = ({ value, onChange, placeholder }: LocationInputProps) => 
               className={cn(BASE_INPUT_CLASS, 'flex flex-col [&_input]:w-full [&_input]:border-0 [&_input]:outline-0')}
               onSuggestSelect={event => handleChange(event)}
               placeholder={placeholder}
-              initialValue={value?.name}
+              initialValue={value?.name ?? undefined}
               fixtures={
                 [
                   {
@@ -178,7 +179,7 @@ const LocationInput = ({ value, onChange, placeholder }: LocationInputProps) => 
                 type="url"
                 width="100%"
                 placeholder="https://meet.jit.si/opencollective"
-                defaultValue={value.address}
+                defaultValue={value.address ?? undefined}
                 onChange={({ target: { value } }) => {
                   handleChange({ isOnline: true, address: value });
                 }}
@@ -280,7 +281,7 @@ export const UserLocationInput = ({
             <FormattedMessage id="collective.address.label" defaultMessage="Address" />
           </Label>
           <Textarea
-            value={location?.address}
+            value={location?.address ?? undefined}
             onChange={e => {
               const address = e.target.value;
               if (!useStructuredForFallback) {

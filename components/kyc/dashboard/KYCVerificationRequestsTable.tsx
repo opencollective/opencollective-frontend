@@ -1,4 +1,5 @@
 import React from 'react';
+import type { IntlShape } from 'react-intl';
 import { useIntl } from 'react-intl';
 
 import type {
@@ -14,18 +15,19 @@ import Avatar from '@/components/Avatar';
 import DateTime from '@/components/DateTime';
 import { actionsColumn, DataTable } from '@/components/table/DataTable';
 
-import type { ColumnDef } from '../../table/tableFeatures';
+import type { CellContext, ColumnDef } from '../../table/tableFeatures';
 import { useKYCVerificationActions } from '../actions/useKYCVerificationActions';
 import { KYCVerificationDrawer } from '../drawer/KYCVerificationDrawer';
 import { KYCVerificationStatusBadge } from '../KYCVerificationStatusBadge';
 
-export type KYCVerificationRow = KycVerificationCollectionFieldsFragment['nodes'][number] & {
+export type KYCVerificationRow = NonNullable<KycVerificationCollectionFieldsFragment['nodes']>[number] & {
   account: AccountHoverCardFieldsFragment;
-  createdByUser?: AccountHoverCardFieldsFragment;
+  createdByUser?: AccountHoverCardFieldsFragment | null;
 };
 
-function dateCell({ cell }) {
-  const date = cell.getValue();
+function dateCell({ cell }: CellContext<KYCVerificationRow>) {
+  // The date columns hold the ISO strings of the API
+  const date = cell.getValue() as string | null | undefined;
   return date ? (
     <span className="truncate">
       <DateTime value={date} dateStyle="medium" />
@@ -35,7 +37,7 @@ function dateCell({ cell }) {
   );
 }
 
-function getKYCVerificationColumns({ intl }): ColumnDef<KYCVerificationRow>[] {
+function getKYCVerificationColumns({ intl }: { intl: IntlShape }): ColumnDef<KYCVerificationRow>[] {
   const account: ColumnDef<KYCVerificationRow> = {
     accessorKey: 'account',
     header: intl.formatMessage({ defaultMessage: 'Name', id: 'Fields.name' }),

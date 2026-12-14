@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import type { FilterComponentConfigs } from '@/lib/filters/filter-types';
 import { integer, isMulti } from '@/lib/filters/schemas';
-import type { KycRequestsDashboardQuery } from '@/lib/graphql/types/v2/graphql';
+import type { KycRequestsDashboardQuery, KycRequestsDashboardQueryVariables } from '@/lib/graphql/types/v2/graphql';
 import { KycVerificationStatus } from '@/lib/graphql/types/v2/graphql';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 
@@ -49,7 +49,8 @@ const filters: FilterComponentConfigs<FilterValues> = {
       );
       return <ComboSelectFilter options={options} isMulti {...props} />;
     },
-    valueRenderer: ({ value, intl }) => i18nKYCVerificationStatus(intl, value),
+    // Value renderers always receive `intl`
+    valueRenderer: ({ value, intl }) => i18nKYCVerificationStatus(intl!, value!),
   },
 };
 
@@ -63,7 +64,7 @@ export function KYCRequests(props: DashboardSectionProps) {
     data,
     loading: queryLoading,
     error: queryError,
-  } = useQuery<KycRequestsDashboardQuery>(
+  } = useQuery<KycRequestsDashboardQuery, KycRequestsDashboardQueryVariables>(
     gql`
       query KYCRequestsDashboard($slug: String!, $limit: Int!, $offset: Int!, $status: [KYCVerificationStatus!]) {
         account(slug: $slug) {
@@ -83,10 +84,11 @@ export function KYCRequests(props: DashboardSectionProps) {
       ${accountHoverCardFieldsFragment}
     `,
     {
+      // The filters have defaults for `limit` and `offset`
       variables: {
         slug: props.accountSlug,
         ...queryFilter.variables,
-      },
+      } as KycRequestsDashboardQueryVariables,
     },
   );
 
@@ -125,7 +127,8 @@ export function KYCRequests(props: DashboardSectionProps) {
       ) : (
         <div className="flex flex-col gap-4">
           <KYCVerificationRequestsTable
-            data={kycVerifications.nodes}
+            // The query selects the nodes
+            data={kycVerifications.nodes!}
             loading={loading}
             nbPlaceholders={queryFilter.values?.limit || 10}
             refetchQueries={['KYCRequestsDashboard']}

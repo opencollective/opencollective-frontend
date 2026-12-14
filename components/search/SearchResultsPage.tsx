@@ -255,7 +255,7 @@ type SearchResultsListGroup = {
     scores?: ReadonlyArray<{ id: string; score: number }>;
     totalCountIsCapped?: boolean;
     collection: { totalCount?: number | null; nodes?: any[] | null }; // eslint-disable-line @typescript-eslint/no-explicit-any
-  };
+  } | null;
   renderNode: (node) => React.ReactNode;
   filterNodes?: (nodes) => any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
 };

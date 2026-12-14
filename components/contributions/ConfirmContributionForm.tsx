@@ -140,7 +140,8 @@ const getApplicableTaxType = (
   collective: Parameters<typeof accountHasVAT>[0],
   host: ConfirmContributionToAccount['host'],
 ) => {
-  if (accountHasVAT(collective, host)) {
+  // `host` is missing or null alike for the VAT settings lookup
+  if (accountHasVAT(collective, host ?? null)) {
     return TaxType.VAT;
   } else if (accountHasGST(host || collective)) {
     return TaxType.GST;

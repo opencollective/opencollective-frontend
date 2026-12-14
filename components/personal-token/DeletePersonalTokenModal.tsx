@@ -21,8 +21,8 @@ const deletePersonalTokenMutation = gql`
 `;
 
 type DeletePersonalTokenModalProps = {
-  personalToken: { id: number | string; name?: string };
-  onDelete: (personalToken: { id: number | string; name?: string }) => unknown;
+  personalToken: { id: number | string; name?: string | null };
+  onDelete: (personalToken: { id: number | string; name?: string | null }) => unknown;
   onClose: () => void;
 };
 

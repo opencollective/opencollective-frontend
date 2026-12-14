@@ -9,10 +9,13 @@ export interface BaseModalProps {
   onCloseFocusRef?: React.MutableRefObject<any>;
 }
 
-type ShowModalReturnType = {
-  id: string;
-  closeModal: () => void;
-};
+// `undefined` for the default context, when there is no provider
+type ShowModalReturnType =
+  | {
+      id: string;
+      closeModal: () => void;
+    }
+  | undefined;
 
 interface ModalContextValues {
   showModal: <P extends BaseModalProps>(
