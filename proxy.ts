@@ -35,8 +35,8 @@ export function proxy(req: NextRequest) {
 // ts-unused-exports:disable-next-line
 export const config = {
   matcher: [
-    // Every page and API route, but not the static assets: they don't run scripts. A missing file under
-    // `/static/` renders the 404 page without a policy. `favicon` is for Vercel: our server answers it first.
-    '/((?!_next/static/|_next/image|static/|favicon\\.).*)',
+    // Everything but the build assets and the image optimizer, which answer missing files with plain text.
+    // `/static/` stays in: a missing file there renders the full 404 page, which needs the policy.
+    '/((?!_next/static/|_next/image).*)',
   ],
 };

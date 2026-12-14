@@ -118,19 +118,19 @@ describe('proxy', () => {
       '/robots.txt',
       '/static-page-lookalike',
       '/staticPage',
+      // Public files: a missing one renders the full 404 page
+      '/static/images/opencollective-icon.png',
+      '/static/does-not-exist',
+      '/favicon.ico',
     ])('runs on %s', url => {
       expect(matches(url)).toBe(true);
     });
 
-    it.each([
-      '/_next/static/chunks/main.js',
-      '/_next/image?url=%2Fstatic%2Fimages%2Flogo.png&w=64&q=75',
-      '/static/images/opencollective-icon.png',
-      '/static/fonts/inter/Inter-Regular.woff2',
-      '/favicon.ico',
-      '/favicon.png',
-    ])('skips the static asset %s', url => {
-      expect(matches(url)).toBe(false);
-    });
+    it.each(['/_next/static/chunks/main.js', '/_next/image?url=%2Fstatic%2Fimages%2Flogo.png&w=64&q=75'])(
+      'skips the build asset %s',
+      url => {
+        expect(matches(url)).toBe(false);
+      },
+    );
   });
 });
