@@ -32,4 +32,11 @@ describe('UploadedFilePreview', () => {
 
     expect(screen.getByRole('link', { name: /transactions\.csv/ })).toHaveAttribute('href', CSV_URL);
   });
+
+  it('shows the PDF placeholder for PDF files', () => {
+    render(withRequiredProviders(<UploadedFilePreview url="https://example.com/invoice.pdf" fileName="invoice.pdf" />));
+
+    const image = screen.getByRole('img', { name: 'Uploaded file preview' });
+    expect(image.getAttribute('src')).toContain(encodeURIComponent('/static/images/mime-pdf.png'));
+  });
 });

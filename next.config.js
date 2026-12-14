@@ -9,6 +9,7 @@ const path = require('path');
 const { SENTRY_APPLICATION_KEY } = require('./sentry.constants.ts');
 require('./env.ts');
 const { REWRITES } = require('./rewrites.ts');
+const { IMAGE_QUALITIES } = require('./lib/constants/image-qualities.ts');
 
 /** Limit static/page-data workers on memory-constrained CI/Vercel (see scripts/build_next.sh). */
 function getBuildWorkerCpus() {
@@ -52,7 +53,10 @@ const nextConfig = {
     },
   },
   images: {
-    disableStaticImages: true,
+    qualities: IMAGE_QUALITIES,
+    // Leave `images.loader` unset: `loader: 'custom'` would turn off the `/_next/image` endpoint, which
+    // the `NEXT_IMAGES_URL` deployment serves.
+    ...(process.env.NEXT_IMAGES_URL ? { loaderFile: './lib/image-loader.ts' } : {}),
   },
   outputFileTracingIncludes: {
     '/_document': ['./.next/language-manifest.json'],
@@ -192,21 +196,6 @@ const nextConfig = {
       use: ['raw-loader', 'markdown-loader'],
     });
 
-    // Configuration for images
-    config.module.rules.unshift({
-      test: /\.(jpg|gif|png|svg)$/,
-      use: {
-        loader: 'file-loader',
-        options: {
-          publicPath: '/_next/static/images/',
-          outputPath: 'static/images/',
-          name: '[name]-[hash].[ext]',
-          esModule: false,
-        },
-      },
-      include: [path.resolve(__dirname, 'public')],
-    });
-
     // Configuration for static/marketing pages
     config.module.rules.unshift({
       test: /public[\\/].*\.(html)$/,
@@ -214,18 +203,6 @@ const nextConfig = {
       options: {
         esModule: false,
       },
-    });
-
-    // Load images in base64 (only for very small assets; larger files become URLs)
-    config.module.rules.push({
-      test: /\.(svg|png|jpg|gif)$/,
-      use: {
-        loader: 'url-loader',
-        options: {
-          limit: 8192,
-        },
-      },
-      include: [path.resolve(__dirname, 'components')],
     });
 
     if (['ci', 'e2e'].includes(process.env.OC_ENV)) {

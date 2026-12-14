@@ -253,7 +253,6 @@
     "eslint-plugin-react-hooks": "^7.0.0",
     "eslint-plugin-simple-import-sort": "^14.0.0",
     "eslint-plugin-styled-components-a11y": "^2.2.1",
-    "file-loader": "^6.2.0",
     "globals": "^17.0.0",
     "html-loader": "^5.0.0",
     "husky": "9.1.7",
@@ -283,7 +282,6 @@
     "typescript": "npm:typescript@^6.0.3",
     "typescript-7": "npm:typescript@rc",
     "typescript-eslint": "^8.60.1",
-    "url-loader": "^4.1.1",
     "webpack": "^5.91.0"
   },
   "lint-staged": {

@@ -1,5 +1,6 @@
 import React from 'react';
 import memoizeOne from 'memoize-one';
+import type { StaticImageData } from 'next/image';
 import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
@@ -25,7 +26,7 @@ const MainContainer = styled(Container)`
       rgba(255, 255, 255, 0) calc(100% - 125px),
       rgba(255, 255, 255, 1) 100%
     ),
-    center -900px repeat-y url(${ContributorsGridBackgroundSVG as string});
+    center -900px repeat-y url(${(ContributorsGridBackgroundSVG as StaticImageData).src});
 `;
 
 type Contributor = {
