@@ -24,9 +24,15 @@ import StyledTooltip from '../StyledTooltip';
 import { Button } from '../ui/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/Tooltip';
 
+import type { TransactionItemData } from './TransactionItem';
+
 // Check whether transfer is child collective to parent or if the transfer is from host to one of its collectives
-const isInternalTransfer = (fromAccount, toAccount) => {
-  return fromAccount.parent?.id === toAccount.id || fromAccount.id === toAccount.host?.id;
+type TransactionAccount = NonNullable<TransactionItemData['fromAccount']>;
+
+const isInternalTransfer = (fromAccount: TransactionAccount, toAccount: TransactionAccount) => {
+  const fromParent = 'parent' in fromAccount ? fromAccount.parent : undefined;
+  const toHost = 'host' in toAccount ? toAccount.host : undefined;
+  return fromParent?.id === toAccount.id || fromAccount.id === toHost?.id;
 };
 
 const DetailTitle = styled.p`
@@ -62,7 +68,13 @@ const DetailsContainer = styled(Flex)<{ isCompact?: boolean }>`
   }
 `;
 
-const TransactionDetails = ({ displayActions, transaction }) => {
+const TransactionDetails = ({
+  displayActions,
+  transaction,
+}: {
+  displayActions?: boolean;
+  transaction: TransactionItemData;
+}) => {
   const intl = useIntl();
   const { LoggedInUser } = useLoggedInUser();
   const { loading: loadingInvoice, callWith: downloadInvoiceWith } = useAsyncCall(saveInvoice, { useErrorToast: true });
@@ -71,8 +83,6 @@ const TransactionDetails = ({ displayActions, transaction }) => {
     type,
     isRefunded,
     isRefund,
-    toAccount,
-    fromAccount,
     host,
     uuid,
     platformFee,
@@ -88,6 +98,9 @@ const TransactionDetails = ({ displayActions, transaction }) => {
     isOrderRejected,
     kind,
   } = transaction;
+  // Transactions always have both accounts
+  const toAccount = transaction.toAccount!;
+  const fromAccount = transaction.fromAccount!;
   const isCredit = type === TransactionTypes.CREDIT;
   const hasOrder = order !== null;
 
@@ -99,21 +112,23 @@ const TransactionDetails = ({ displayActions, transaction }) => {
     !isInternalTransfer(fromAccount, toAccount) &&
     (!expense || expense.type === ExpenseType.INVOICE);
   const hostFeeTransaction = transaction.relatedTransactions?.find(
-    t => t.kind === TransactionKind.HOST_FEE && t.type === TransactionTypes.CREDIT,
+    t => t?.kind === TransactionKind.HOST_FEE && t?.type === TransactionTypes.CREDIT,
   );
   const taxTransaction = transaction.relatedTransactions?.find(
-    t => t.kind === TransactionKind.TAX && t.type === TransactionTypes.CREDIT,
+    t => t?.kind === TransactionKind.TAX && t?.type === TransactionTypes.CREDIT,
   );
   const paymentProcessorFeeTransaction = transaction.relatedTransactions?.find(
-    t => t.kind === TransactionKind.PAYMENT_PROCESSOR_FEE && t.type === TransactionTypes.CREDIT,
+    t => t?.kind === TransactionKind.PAYMENT_PROCESSOR_FEE && t?.type === TransactionTypes.CREDIT,
   );
   const paymentProcessorCover = transaction.relatedTransactions?.find(
-    t => t.kind === TransactionKind.PAYMENT_PROCESSOR_COVER && t.type === TransactionTypes.CREDIT,
+    t => t?.kind === TransactionKind.PAYMENT_PROCESSOR_COVER && t?.type === TransactionTypes.CREDIT,
   );
   const platformTipTransaction = transaction.relatedTransactions?.find(
-    t => t.kind === TransactionKind.PLATFORM_TIP && t.type === TransactionTypes.CREDIT,
+    t => t?.kind === TransactionKind.PLATFORM_TIP && t?.type === TransactionTypes.CREDIT,
   );
-  const isProcessing = [ORDER_STATUS.PROCESSING, ORDER_STATUS.PENDING].includes(order?.status);
+  const isProcessing = ([ORDER_STATUS.PROCESSING, ORDER_STATUS.PENDING] as Array<string | null | undefined>).includes(
+    order?.status,
+  );
   const isCollectiveAdmin = LoggedInUser?.isAdminOfCollective(toAccount);
   const isHostAdmin = LoggedInUser?.isAdminOfCollective(host);
 
@@ -125,6 +140,7 @@ const TransactionDetails = ({ displayActions, transaction }) => {
             <FormattedMessage id="transaction.details" defaultMessage="transaction details" />
           </DetailTitle>
           <DetailDescription>
+            {/* The query selects these amounts and accounts for every transaction, but the generated types mark them optional */}
             {renderDetailsString({
               relatedTransactions: transaction.relatedTransactions,
               amount,
@@ -143,8 +159,10 @@ const TransactionDetails = ({ displayActions, transaction }) => {
               expense,
               isRefund,
               paymentProcessorCover,
-            })}
-            {['CONTRIBUTION', 'ADDED_FUNDS', 'EXPENSE'].includes(transaction.kind) && (
+            } as Parameters<typeof renderDetailsString>[0])}
+            {(['CONTRIBUTION', 'ADDED_FUNDS', 'EXPENSE'] as Array<string | null | undefined>).includes(
+              transaction.kind,
+            ) && (
               <Fragment>
                 {paymentProcessorFeeTransaction && (
                   <Fragment>
@@ -189,7 +207,8 @@ const TransactionDetails = ({ displayActions, transaction }) => {
                       id="TransactionDetails.Tax"
                       defaultMessage="This transaction includes {amount} {taxName}"
                       values={{
-                        taxName: taxTransaction.taxInfo?.name || 'Tax',
+                        // The related transactions query does not select taxInfo, so this is always "Tax" (see report)
+                        taxName: (taxTransaction as { taxInfo?: { name?: string } }).taxInfo?.name || 'Tax',
                         amount: (
                           <FormattedMoneyAmount
                             amount={taxTransaction.netAmount.valueInCents}
@@ -254,7 +273,7 @@ const TransactionDetails = ({ displayActions, transaction }) => {
                               WebsiteName,
                               amount: (
                                 <FormattedMoneyAmount
-                                  amount={Math.abs(platformTipTransaction.netAmount.valueInCents)}
+                                  amount={Math.abs(platformTipTransaction.netAmount.valueInCents!)}
                                   currency={platformTipTransaction.netAmount.currency}
                                   showCurrencyCode={false}
                                 />
