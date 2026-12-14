@@ -4,9 +4,13 @@ import { Form, Formik } from 'formik';
 import { FormattedMessage } from 'react-intl';
 
 import { IGNORED_TAGS } from '../lib/constants/collectives';
-import { API_V1_CONTEXT, gql } from '../lib/graphql/helpers';
-import type { TagStatsQuery, TagStatsQueryVariables } from '../lib/graphql/types/v2/graphql';
-import { editTagsMutation } from '../lib/graphql/v1/mutations';
+import { gql } from '../lib/graphql/helpers';
+import type {
+  EditTagsMutation,
+  EditTagsMutationVariables,
+  TagStatsQuery,
+  TagStatsQueryVariables,
+} from '../lib/graphql/types/v2/graphql';
 
 import { toast } from './ui/useToast';
 import CollectiveTagsInput from './CollectiveTagsInput';
@@ -27,6 +31,15 @@ const tagStatsQuery = gql`
   }
 `;
 
+const editTagsMutation = gql`
+  mutation EditTags($account: AccountUpdateInput!) {
+    editAccount(account: $account) {
+      id
+      tags
+    }
+  }
+`;
+
 type EditTagsModalProps = {
   collective: {
     id: number | string;
@@ -37,7 +50,11 @@ type EditTagsModalProps = {
 };
 
 export default function EditTagsModal({ collective, onClose }: EditTagsModalProps) {
-  const [editTags, { loading }] = useMutation(editTagsMutation, { context: API_V1_CONTEXT });
+  const [editTags, { loading }] = useMutation<EditTagsMutation, EditTagsMutationVariables>(editTagsMutation, {
+    // The collective page uses the v1 API, so its cache is not updated by this v2 mutation
+    refetchQueries: ['CollectivePage'],
+    awaitRefetchQueries: true,
+  });
 
   const { data: { tagStats } = { tagStats: null } } = useQuery<TagStatsQuery, TagStatsQueryVariables>(tagStatsQuery, {
     variables: { ...(collective.host?.slug ? { host: { slug: collective.host.slug } } : {}) },
@@ -51,8 +68,8 @@ export default function EditTagsModal({ collective, onClose }: EditTagsModalProp
     const { tags } = values;
     try {
       const variables = {
-        collective: {
-          id: collective.id,
+        account: {
+          legacyId: Number(collective.id),
           tags: tags,
         },
       };

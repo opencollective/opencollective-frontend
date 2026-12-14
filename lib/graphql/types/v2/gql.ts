@@ -35,6 +35,7 @@ type Documents = {
     "\n      mutation AddStripePaymentMethodFromSetupIntent(\n        $setupIntent: SetupIntentInput!\n        $account: AccountReferenceInput!\n      ) {\n        addStripePaymentMethodFromSetupIntent(setupIntent: $setupIntent, account: $account) {\n          id\n          type\n          name\n        }\n      }\n    ": typeof types.AddStripePaymentMethodFromSetupIntentDocument,
     "\n  mutation EditPublicMessage(\n    $fromAccount: AccountReferenceInput!\n    $toAccount: AccountReferenceInput!\n    $message: String\n  ) {\n    editPublicMessage(fromAccount: $fromAccount, toAccount: $toAccount, message: $message) {\n      id\n      publicMessage\n      tier {\n        id\n        legacyId\n      }\n    }\n  }\n": typeof types.EditPublicMessageDocument,
     "\n  query TagStats($host: AccountReferenceInput) {\n    tagStats(host: $host, limit: 5) {\n      nodes {\n        id\n        tag\n      }\n    }\n  }\n": typeof types.TagStatsDocument,
+    "\n  mutation EditTags($account: AccountUpdateInput!) {\n    editAccount(account: $account) {\n      id\n      tags\n    }\n  }\n": typeof types.EditTagsDocument,
     "\n  query ExpensesPickerSearch($account: AccountReferenceInput, $searchTerm: String, $status: [ExpenseStatusFilter]) {\n    expenses(account: $account, limit: 100, searchTerm: $searchTerm, status: $status) {\n      nodes {\n        id\n        legacyId\n        description\n        createdAt\n        account {\n          id\n          name\n          slug\n          isIncognito\n          imageUrl(height: 48)\n        }\n      }\n    }\n  }\n": typeof types.ExpensesPickerSearchDocument,
     "\n  mutation SetFiscalHostNote($input: SetFiscalHostNoteInput!) {\n    setFiscalHostNote(input: $input) {\n      type\n      note\n      updatedAt\n      updatedBy {\n        id\n        name\n        slug\n      }\n    }\n  }\n": typeof types.SetFiscalHostNoteDocument,
     "\n  mutation RemoveFiscalHostNote($input: RemoveFiscalHostNoteInput!) {\n    removeFiscalHostNote(input: $input)\n  }\n": typeof types.RemoveFiscalHostNoteDocument,
@@ -621,6 +622,7 @@ const documents: Documents = {
     "\n      mutation AddStripePaymentMethodFromSetupIntent(\n        $setupIntent: SetupIntentInput!\n        $account: AccountReferenceInput!\n      ) {\n        addStripePaymentMethodFromSetupIntent(setupIntent: $setupIntent, account: $account) {\n          id\n          type\n          name\n        }\n      }\n    ": types.AddStripePaymentMethodFromSetupIntentDocument,
     "\n  mutation EditPublicMessage(\n    $fromAccount: AccountReferenceInput!\n    $toAccount: AccountReferenceInput!\n    $message: String\n  ) {\n    editPublicMessage(fromAccount: $fromAccount, toAccount: $toAccount, message: $message) {\n      id\n      publicMessage\n      tier {\n        id\n        legacyId\n      }\n    }\n  }\n": types.EditPublicMessageDocument,
     "\n  query TagStats($host: AccountReferenceInput) {\n    tagStats(host: $host, limit: 5) {\n      nodes {\n        id\n        tag\n      }\n    }\n  }\n": types.TagStatsDocument,
+    "\n  mutation EditTags($account: AccountUpdateInput!) {\n    editAccount(account: $account) {\n      id\n      tags\n    }\n  }\n": types.EditTagsDocument,
     "\n  query ExpensesPickerSearch($account: AccountReferenceInput, $searchTerm: String, $status: [ExpenseStatusFilter]) {\n    expenses(account: $account, limit: 100, searchTerm: $searchTerm, status: $status) {\n      nodes {\n        id\n        legacyId\n        description\n        createdAt\n        account {\n          id\n          name\n          slug\n          isIncognito\n          imageUrl(height: 48)\n        }\n      }\n    }\n  }\n": types.ExpensesPickerSearchDocument,
     "\n  mutation SetFiscalHostNote($input: SetFiscalHostNoteInput!) {\n    setFiscalHostNote(input: $input) {\n      type\n      note\n      updatedAt\n      updatedBy {\n        id\n        name\n        slug\n      }\n    }\n  }\n": types.SetFiscalHostNoteDocument,
     "\n  mutation RemoveFiscalHostNote($input: RemoveFiscalHostNoteInput!) {\n    removeFiscalHostNote(input: $input)\n  }\n": types.RemoveFiscalHostNoteDocument,
@@ -1284,6 +1286,10 @@ export function graphql(source: "\n  mutation EditPublicMessage(\n    $fromAccou
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query TagStats($host: AccountReferenceInput) {\n    tagStats(host: $host, limit: 5) {\n      nodes {\n        id\n        tag\n      }\n    }\n  }\n"): (typeof documents)["\n  query TagStats($host: AccountReferenceInput) {\n    tagStats(host: $host, limit: 5) {\n      nodes {\n        id\n        tag\n      }\n    }\n  }\n"];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  mutation EditTags($account: AccountUpdateInput!) {\n    editAccount(account: $account) {\n      id\n      tags\n    }\n  }\n"): (typeof documents)["\n  mutation EditTags($account: AccountUpdateInput!) {\n    editAccount(account: $account) {\n      id\n      tags\n    }\n  }\n"];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

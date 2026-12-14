@@ -2,15 +2,6 @@ import { gqlV1 } from '../helpers';
 
 import { editCollectivePageFieldsFragment } from './queries';
 
-export const editTagsMutation = gqlV1 /* GraphQL */ `
-  mutation EditTags($collective: CollectiveInputType!) {
-    editCollective(collective: $collective) {
-      id
-      tags
-    }
-  }
-`;
-
 export const editCollectivePolicyMutation = gqlV1 /* GraphQL */ `
   mutation EditCollectivePolicy($collective: CollectiveInputType!) {
     editCollective(collective: $collective) {
