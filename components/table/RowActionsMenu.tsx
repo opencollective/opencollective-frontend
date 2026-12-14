@@ -64,7 +64,7 @@ export function DropdownActionItem({ action }: { action: Action }) {
 interface RowActionsMenuProps<TData extends RowData> {
   table: Table<TData>;
   row: Row<TData>;
-  actionsMenuTriggerRef: React.MutableRefObject<HTMLButtonElement>;
+  actionsMenuTriggerRef?: React.MutableRefObject<HTMLButtonElement>;
 }
 
 export function RowActionsMenu<TData extends RowData>({
@@ -80,7 +80,7 @@ export function RowActionsMenu<TData extends RowData>({
   if (!row.original) {
     return null;
   }
-  const { getActions, openDrawer, showQuickActions } = table.options.meta;
+  const { getActions, openDrawer, showQuickActions } = table.options.meta!; // DataTable always sets the table meta
   const hasQuickActionsEnabled = showQuickActions || hasQuickActionsPreviewEnabled;
 
   if (!getActions) {
@@ -97,7 +97,7 @@ export function RowActionsMenu<TData extends RowData>({
   const quickActions =
     hasQuickActionsEnabled && primary
       ? primary
-          .filter(a => a.Icon && !a.disabled) // only actions with Icons can be rendered as quick-actions, and should not be disabled
+          .filter((a): a is Action & { Icon: NonNullable<Action['Icon']> } => Boolean(a.Icon && !a.disabled)) // only actions with Icons can be rendered as quick-actions, and should not be disabled
           .slice(0, 2) // only show the first 2 primary actions
       : [];
 
@@ -147,19 +147,19 @@ export function RowActionsMenu<TData extends RowData>({
             <FormattedMessage defaultMessage="View details" id="MnpUD7" />
           </DropdownMenuItem>
         )}
-        {primary?.length > 0 && (
+        {(primary?.length ?? 0) > 0 && (
           <React.Fragment>
             {openDrawer && <DropdownMenuSeparator />}
-            {primary.map(action => (
+            {primary?.map(action => (
               <DropdownActionItem key={action.key} action={action} />
             ))}
           </React.Fragment>
         )}
 
-        {secondary?.length > 0 && (
+        {(secondary?.length ?? 0) > 0 && (
           <React.Fragment>
-            {(openDrawer || primary?.length > 0) && <DropdownMenuSeparator />}
-            {secondary.map(action => {
+            {(openDrawer || (primary?.length ?? 0) > 0) && <DropdownMenuSeparator />}
+            {secondary?.map(action => {
               return <DropdownActionItem key={action.key} action={action} />;
             })}
           </React.Fragment>

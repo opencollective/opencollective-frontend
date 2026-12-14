@@ -22,7 +22,7 @@ type BoxProps = SpaceProps &
   };
 
 // Style props should not be forwarded to the DOM, nor to components passed with `as`
-const FILTERED_PROPS = new Set([...boxProps.propNames, 'gap']);
+const FILTERED_PROPS = new Set([...boxProps.propNames!, 'gap']); // styled-system's compose always sets propNames
 
 export const Box = styled.div.withConfig({
   shouldForwardProp: shouldForwardPropExcept(FILTERED_PROPS),
