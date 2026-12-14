@@ -480,7 +480,8 @@ const SectionBudget = ({
                         />
                       </DebitItem>
                     ) : (
-                      <TransactionItem transaction={item} collective={collective} />
+                      // Items that are not expenses are transactions, but the optional __typename does not narrow the union
+                      <TransactionItem transaction={item as BudgetTransaction} collective={collective} />
                     )}
                   </BudgetItemContainer>
                 );

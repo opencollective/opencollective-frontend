@@ -18,7 +18,7 @@ import {
 import type { Table } from './tableFeatures';
 
 export function ColumnToggleDropdown<TData extends RowData>({ table }: { table: Table<TData> }) {
-  const { hasDefaultColumnVisibility, setColumnVisibility, defaultColumnVisibility } = table.options.meta;
+  const { hasDefaultColumnVisibility, setColumnVisibility, defaultColumnVisibility } = table.options.meta!; // DataTable always sets the table meta
   const intl = useIntl();
 
   return (
@@ -60,7 +60,8 @@ export function ColumnToggleDropdown<TData extends RowData>({ table }: { table: 
           className={'gap-2'}
           onSelect={e => {
             e.preventDefault();
-            setColumnVisibility(defaultColumnVisibility);
+            // The menu is only rendered when DataTable gets defaultColumnVisibility, and it always sets setColumnVisibility alongside
+            setColumnVisibility!(defaultColumnVisibility!);
           }}
           disabled={hasDefaultColumnVisibility}
         >

@@ -21,7 +21,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 
 import { ColumnToggleDropdown } from './ColumnToggleDropdown';
 import { RowActionsMenu } from './RowActionsMenu';
-import type { CellContext as TanCellContext, ColumnDef, Row, TableMeta } from './tableFeatures';
+import type {
+  CellContext as TanCellContext,
+  ColumnDef,
+  Row,
+  Table as DataTableInstance,
+  TableMeta,
+} from './tableFeatures';
 import { dataTableFeatures } from './tableFeatures';
 
 interface DataTableProps<TData extends RowData> {
@@ -248,7 +254,8 @@ function DataTableRow<TData extends RowData>({
         rowHasIndicator?.(row) && 'overflow-hidden',
       )}
       {...(onClickRow && {
-        onClick: e => onClickRow(row, actionsMenuTriggerRef, e),
+        // The ref is attached to the actions menu trigger before any row click can happen
+        onClick: e => onClickRow(row, actionsMenuTriggerRef as React.RefObject<HTMLElement>, e),
       })}
       {...(onHoverRow && {
         onMouseEnter: () => onHoverRow(row),
@@ -279,7 +286,7 @@ function DataTableRow<TData extends RowData>({
   );
 }
 
-type CellContext<TData, TValue> = TanCellContext<TData, TValue> & {
+type CellContext<TData extends RowData, TValue> = TanCellContext<TData, TValue> & {
   actionsMenuTriggerRef?: React.MutableRefObject<any>;
 };
 
@@ -300,8 +307,10 @@ export const stickyColumnVariants = cva(
 // Sticky actions column
 export const actionsColumn = {
   id: 'actions',
-  header: ({ table }) => {
-    const { defaultColumnVisibility } = table.options.meta;
+  header: (ctx: unknown) => {
+    // Narrow cast: TanStack calls header with a header context, which always has the table
+    const { table } = ctx as { table: DataTableInstance<RowData> };
+    const { defaultColumnVisibility } = table.options.meta!; // DataTable always sets the table meta
     if (defaultColumnVisibility) {
       return (
         <div className="flex justify-end">
