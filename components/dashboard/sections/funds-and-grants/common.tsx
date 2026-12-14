@@ -234,7 +234,7 @@ function MoreActionsMenu(props: MoreActionsMenuProps) {
   );
 }
 
-type HoverCardAccount = React.ComponentProps<typeof AccountHoverCard>['account'];
+type HoverCardAccount = NonNullable<React.ComponentProps<typeof AccountHoverCard>['account']>;
 type GrantNode = NonNullable<NonNullable<AccountExpensesQuery['expenses']['nodes']>[number]>;
 /** The grants queries select the payee with the hover card fields and `grantHistory` */
 type BeneficiaryGrant = Pick<Expense, 'status' | 'createdByAccount'> & {

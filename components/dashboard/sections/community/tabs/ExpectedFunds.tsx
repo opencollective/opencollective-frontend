@@ -179,7 +179,7 @@ export function ExpectedFunds({ account, hostSlug }: ExpectedFundsProps) {
 
   return (
     <ContributionsTable
-      accountSlug={account?.slug}
+      accountSlug={account?.slug as string} // `undefined` while the account is loading
       hostSlug={hostSlug}
       queryFilter={queryFilter as any}
       views={viewsWithCount}

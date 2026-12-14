@@ -77,7 +77,7 @@ export default function LegalDocumentDrawer({
   getActions,
 }: Readonly<LegalDocumentDrawerProps>) {
   const intl = useIntl();
-  const dropdownTriggerRef = React.useRef(undefined);
+  const dropdownTriggerRef = React.useRef<HTMLButtonElement>(null);
   const { data, loading } = useQuery<LegalDocumentDrawerQuery, LegalDocumentDrawerQueryVariables>(
     legalDocumentDrawerQuery,
     {
@@ -97,7 +97,8 @@ export default function LegalDocumentDrawer({
         <SheetContent className="text-sm">
           <DrawerHeader
             dropdownTriggerRef={dropdownTriggerRef}
-            actions={getActions(document, dropdownTriggerRef)}
+            // The trigger is a button, which `getActions` only uses to restore focus
+            actions={getActions(document, dropdownTriggerRef as React.MutableRefObject<HTMLElement>)}
             entityName={intl.formatMessage({ defaultMessage: 'Tax form', id: 'TaxForm' })}
             entityIdentifier={<CopyID value={document.publicId}>{document.publicId}</CopyID>}
             entityLabel={

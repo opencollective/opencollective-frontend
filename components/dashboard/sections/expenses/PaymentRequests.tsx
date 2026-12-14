@@ -312,7 +312,8 @@ const PaymentRequests = ({ accountSlug }: DashboardSectionProps) => {
               isLoading={(loading && !data) || (loadingMetaData && !metadata)}
               collective={metadata?.account}
               host={accountHost}
-              expenses={data?.expenses?.nodes}
+              // Collection nodes are database rows, never `null`
+              expenses={data?.expenses?.nodes as React.ComponentProps<typeof ExpensesList>['expenses']}
               onProcess={onExpenseProcess}
               nbPlaceholders={queryFilter.values.limit}
               useDrawer

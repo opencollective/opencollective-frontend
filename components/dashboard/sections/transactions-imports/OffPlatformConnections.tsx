@@ -300,8 +300,9 @@ export const OffPlatformConnections = ({
           isOpen
           onOpenChange={setShowNewConnectionDialog}
           onPlaidConnect={handlePlaidConnect}
-          hostCountry={data.host.location?.country}
-          hostId={data.host.id}
+          // `showNewConnectionDialog` is only set once the host is loaded
+          hostCountry={data!.host!.location?.country as string}
+          hostId={data!.host!.id}
         />
       )}
     </div>

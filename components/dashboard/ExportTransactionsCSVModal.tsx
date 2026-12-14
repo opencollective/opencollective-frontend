@@ -66,7 +66,7 @@ enum ModalStep {
 }
 
 type MakeUrlParams = {
-  account?: Pick<Account, 'slug'>;
+  account?: Pick<Account, 'slug'> | null;
   isHostReport?: boolean;
   queryFilter: {
     variables: Partial<TransactionsTableQueryVariables>;
@@ -276,7 +276,8 @@ type ExportTransactionsCSVModalProps = {
   open?: boolean;
   setOpen?: (open: boolean) => void;
   queryFilter: useQueryFilterReturnType<any, TransactionsPageQueryVariables | HostReportsQueryVariables>;
-  account?: Pick<Account, 'slug' | 'settings' | 'name' | 'type'> & Pick<ExportRequestAccount, 'parent' | 'host'>;
+  account?:
+    (Pick<Account, 'slug' | 'settings' | 'name' | 'type'> & Pick<ExportRequestAccount, 'parent' | 'host'>) | null;
   isHostReport?: boolean;
   trigger?: React.ReactNode;
   canCreatePreset?: boolean;

@@ -158,7 +158,7 @@ const formatExportParameters = (
         if (vars.kind) {
           items.push({
             label: intl.formatMessage({ id: 'Transaction.Kind', defaultMessage: 'Kind' }),
-            value: safeFormatArray(vars.kind, k => i18nTransactionKind(intl, k)),
+            value: safeFormatArray(vars.kind, k => i18nTransactionKind(intl, k!)),
           });
         }
 
@@ -172,7 +172,7 @@ const formatExportParameters = (
         if (vars.expenseType && vars.expenseType.length > 0) {
           items.push({
             label: intl.formatMessage({ defaultMessage: 'Expense type', id: '9cwufA' }),
-            value: safeFormatArray(vars.expenseType, et => i18nExpenseType(intl, et)),
+            value: safeFormatArray(vars.expenseType, et => i18nExpenseType(intl, et!)),
           });
         }
 
@@ -270,7 +270,7 @@ const formatExportParameters = (
         if (vars.group && vars.group.length > 0) {
           items.push({
             label: intl.formatMessage({ defaultMessage: 'Group ID', id: 'nBKj/i' }),
-            value: safeFormatArray(vars.group, g => g.substring(0, 8)),
+            value: safeFormatArray(vars.group, g => g!.substring(0, 8)),
           });
         }
       }

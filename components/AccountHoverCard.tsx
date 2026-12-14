@@ -91,12 +91,15 @@ export const accountHoverCardFieldsFragment = gql`
 
 type AccountHoverCardProps = {
   trigger: React.ReactNode;
-  account: AccountHoverCardFieldsFragment & {
-    stats?: {
-      balanceWithBlockedFunds?: Amount;
-      totalPaidExpenses?: Amount;
-    };
-  };
+  // Renders only the trigger when there is no account
+  account?:
+    | (AccountHoverCardFieldsFragment & {
+        stats?: {
+          balanceWithBlockedFunds?: Amount | null;
+          totalPaidExpenses?: Amount | null;
+        } | null;
+      })
+    | null;
   includeAdminMembership?: {
     accountSlug?: string;
     hostSlug?: string;
@@ -349,7 +352,7 @@ export const AccountHoverCard = ({
     userContextualMembershipsQuery,
     {
       variables: {
-        userSlug: account?.slug,
+        userSlug: account?.slug as string, // The query is skipped without an account
         accountSlug,
         hostSlug,
         getHostAdmin: !!hostSlug,
@@ -366,7 +369,7 @@ export const AccountHoverCard = ({
   const { data: noteData } = useQuery<HostFiscalHostNoteQuery, HostFiscalHostNoteQueryVariables>(
     hostFiscalHostNoteQuery,
     {
-      variables: { accountSlug: account?.slug, hostSlug: noteHostSlug },
+      variables: { accountSlug: account?.slug as string, hostSlug: noteHostSlug }, // Skipped without an account
       skip: !account?.slug || !noteHostSlug || isVendor || !(open || hasBeenHovered),
       fetchPolicy: 'cache-first',
       errorPolicy: 'ignore',

@@ -80,7 +80,8 @@ function Chart({ current, comparison, expanded, currency, color }: ComparisonCha
           tickMargin={8}
           minTickGap={16}
           interval="equidistantPreserveStart"
-          tickFormatter={index => formatDateLabel({ startDate: currentWithDates.dateFrom, index, timeUnit })}
+          // `timeUnit` is always a supported unit, so a label is always returned
+          tickFormatter={index => formatDateLabel({ startDate: currentWithDates.dateFrom, index, timeUnit })!}
         />
         <YAxis
           hide={!expanded}

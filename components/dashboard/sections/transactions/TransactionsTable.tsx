@@ -186,7 +186,7 @@ export const columns: ColumnDef<TransactionsTableQueryNode>[] = columnHelper.col
     cell: ({ cell, table, row }) => {
       const { intl } = table.options.meta as TransactionsTableMeta;
       const kind = cell.getValue();
-      const kindLabel = i18nTransactionKind(intl, kind);
+      const kindLabel = i18nTransactionKind(intl, kind!); // Transactions always have a kind
       const isExpense = kind === 'EXPENSE';
       const { isInReview, expense } = row.original;
 
@@ -223,7 +223,7 @@ export const columns: ColumnDef<TransactionsTableQueryNode>[] = columnHelper.col
         return (
           <div className="flex items-center justify-end gap-2 truncate font-semibold text-slate-700 antialiased">
             <FormattedMoneyAmount
-              amount={Math.abs(amount.valueInCents)}
+              amount={Math.abs(amount.valueInCents!)}
               currency={amount.currency}
               precision={2}
               showCurrencyCode={false}
@@ -248,7 +248,7 @@ export const columns: ColumnDef<TransactionsTableQueryNode>[] = columnHelper.col
         return (
           <div className="truncate font-semibold text-slate-700 antialiased">
             <FormattedMoneyAmount
-              amount={Math.abs(amount.valueInCents)}
+              amount={Math.abs(amount.valueInCents!)}
               currency={amount.currency}
               precision={2}
               showCurrencyCode={false}
@@ -382,7 +382,7 @@ export default function TransactionsTable({
         loading={loading}
         nbPlaceholders={nbPlaceholders}
         onClickRow={(row, menuRef) => {
-          return onClickRow?.(row) || openDrawer(row.id, menuRef);
+          return onClickRow?.(row) || openDrawer(row.id, menuRef!);
         }}
         onHoverRow={row => setHoveredGroup(row?.original?.group ?? null)}
         rowHasIndicator={row => row.original.group === hoveredGroup}
