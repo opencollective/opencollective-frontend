@@ -7,8 +7,8 @@ import { IntlProvider } from 'react-intl';
 import { DataTable } from './DataTable';
 import type { ColumnDef } from './tableFeatures';
 
-// DataTable opts into the React Compiler ('use memo'). These tests cover the state changes that must still
-// re-render the rows: sorting, row selection, column visibility and new data.
+// Covers the state changes that must re-render the rows: sorting, row selection, column visibility and new data.
+// Jest does not run the React Compiler, so these tests check the uncompiled DataTable only.
 
 type Item = { id: string; name: string; amount: number };
 
