@@ -1,5 +1,7 @@
 import type { ImageLoaderProps } from 'next/image';
 
+import { IMAGE_QUALITIES } from './constants/image-qualities';
+
 /**
  * Loader for every `next/image`, registered as `images.loaderFile` in `next.config.js` when `NEXT_IMAGES_URL`
  * is set. It sends image optimization to that domain (Vercel, faster than optimizing on Heroku). Without
@@ -12,5 +14,11 @@ export default function imageLoader({ src, width, quality }: ImageLoaderProps): 
     return src;
   }
 
-  return `${process.env.NEXT_IMAGES_URL}/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=${quality || 75}`;
+  // Like the default loader, snap to an allowed quality: `/_next/image` rejects any other `q`.
+  const requested = quality || 75;
+  const q = IMAGE_QUALITIES.reduce((closest, allowed) =>
+    Math.abs(allowed - requested) < Math.abs(closest - requested) ? allowed : closest,
+  );
+
+  return `${process.env.NEXT_IMAGES_URL}/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=${q}`;
 }

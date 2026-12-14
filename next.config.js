@@ -9,6 +9,7 @@ const path = require('path');
 const { SENTRY_APPLICATION_KEY } = require('./sentry.constants.ts');
 require('./env.ts');
 const { REWRITES } = require('./rewrites.ts');
+const { IMAGE_QUALITIES } = require('./lib/constants/image-qualities.ts');
 
 /** Limit static/page-data workers on memory-constrained CI/Vercel (see scripts/build_next.sh). */
 function getBuildWorkerCpus() {
@@ -52,6 +53,7 @@ const nextConfig = {
     },
   },
   images: {
+    qualities: IMAGE_QUALITIES,
     // Leave `images.loader` unset: `loader: 'custom'` would turn off the `/_next/image` endpoint, which
     // the `NEXT_IMAGES_URL` deployment serves.
     ...(process.env.NEXT_IMAGES_URL ? { loaderFile: './lib/image-loader.ts' } : {}),
