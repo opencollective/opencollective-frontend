@@ -5,10 +5,9 @@ import utc from 'dayjs/plugin/utc';
 import { groupBy, uniq } from 'lodash-es';
 import { FormattedDate, FormattedMessage } from 'react-intl';
 
-import { API_V1_CONTEXT, gqlV1 } from '../../../lib/graphql/helpers';
+import { gql } from '../../../lib/graphql/helpers';
 import { useAsyncCall } from '../../../lib/hooks/useAsyncCall';
 import { saveInvoice } from '../../../lib/transactions';
-import type { GraphQLV1Collective } from '@/lib/custom_typings/GraphQLV1';
 
 import Avatar from '../../Avatar';
 import MessageBoxGraphqlError from '../../MessageBoxGraphqlError';
@@ -23,14 +22,11 @@ dayjs.extend(utc);
 // ---------------------------------------------------------------------------
 
 export type InvoiceData = {
-  slug: string;
   year: number;
   month: number;
-  totalAmount: number;
   totalTransactions: number;
-  currency: string;
-  fromCollective: Partial<GraphQLV1Collective>;
-  host: Partial<GraphQLV1Collective>;
+  fromAccount: { id: string; slug: string };
+  host: { id: string; slug: string; name: string; imageUrl: string };
 };
 
 type FilterValue = 'PAST_12_MONTHS' | number;
@@ -39,24 +35,24 @@ type FilterValue = 'PAST_12_MONTHS' | number;
 // GraphQL
 // ---------------------------------------------------------------------------
 
-export const invoicesQuery = gqlV1 /* GraphQL */ `
-  query TransactionsDownloadInvoices($fromCollectiveSlug: String!) {
-    allInvoices(fromCollectiveSlug: $fromCollectiveSlug) {
-      slug
-      year
-      month
-      totalAmount
-      totalTransactions
-      currency
-      fromCollective {
-        id
-        slug
-      }
-      host {
-        id
-        slug
-        name
-        imageUrl
+export const invoicesQuery = gql`
+  query TransactionsDownloadInvoices($slug: String!) {
+    account(slug: $slug) {
+      id
+      paymentReceipts {
+        year
+        month
+        totalTransactions
+        fromAccount {
+          id
+          slug
+        }
+        host {
+          id
+          slug
+          name
+          imageUrl
+        }
       }
     }
   }
@@ -154,9 +150,8 @@ const ReceiptCard = ({ invoice, dateFrom, dateTo, loadingInvoice, downloadInvoic
       disabled={loadingInvoice}
       onClick={() =>
         downloadInvoice({
-          // Both slugs are fetched by `invoicesQuery`
-          fromCollectiveSlug: invoice.fromCollective.slug!,
-          toCollectiveSlug: invoice.host.slug!,
+          fromCollectiveSlug: invoice.fromAccount.slug,
+          toCollectiveSlug: invoice.host.slug,
           dateFrom,
           dateTo,
         })
@@ -196,7 +191,7 @@ const MonthlyReceipts = ({ invoices }: MonthlyReceiptsProps) => {
             </div>
             {byMonthYear[monthYear].map(invoice => (
               <ReceiptCard
-                key={`${invoice.year}-${invoice.month}-${invoice.slug}`}
+                key={`${invoice.year}-${invoice.month}-${invoice.host.slug}`}
                 invoice={invoice}
                 dateFrom={dateFrom}
                 dateTo={dateTo}
@@ -238,7 +233,7 @@ const YearSummary = ({ invoices, year }: YearSummaryProps) => {
       <div className="flex flex-col gap-2">
         {Object.values(byHost).map(hostInvoices => {
           const host = hostInvoices[0].host;
-          const fromCollective = hostInvoices[0].fromCollective;
+          const fromAccount = hostInvoices[0].fromAccount;
           const totalTransactions = hostInvoices.reduce((sum, i) => sum + i.totalTransactions, 0);
 
           return (
@@ -269,7 +264,7 @@ const YearSummary = ({ invoices, year }: YearSummaryProps) => {
                 data-testid={`download-annual-receipt-${host.slug}`}
                 onClick={() =>
                   downloadInvoice({
-                    fromCollectiveSlug: fromCollective.slug,
+                    fromCollectiveSlug: fromAccount.slug,
                     toCollectiveSlug: host.slug,
                     dateFrom: yearDateFrom,
                     dateTo: yearDateTo,
@@ -300,16 +295,15 @@ const PaymentReceipts = ({ collective }: PaymentReceiptsProps) => {
   const [activeFilter, setActiveFilter] = React.useState<string>(PAST_12_MONTHS);
 
   const { data, loading, error } = useQuery(invoicesQuery, {
-    context: API_V1_CONTEXT,
-    variables: { fromCollectiveSlug: collective.slug },
+    variables: { slug: collective.slug },
   });
 
-  const availableYears: number[] = (uniq((data?.allInvoices ?? []).map((i: InvoiceData) => i.year)) as number[]).sort(
-    (a, b) => b - a,
-  );
+  const availableYears: number[] = (
+    uniq((data?.account?.paymentReceipts ?? []).map((i: InvoiceData) => i.year)) as number[]
+  ).sort((a, b) => b - a);
 
   const filterValue: FilterValue = activeFilter === PAST_12_MONTHS ? PAST_12_MONTHS : Number(activeFilter);
-  const invoices: InvoiceData[] = data ? filterInvoices(data.allInvoices, filterValue) : [];
+  const invoices: InvoiceData[] = data ? filterInvoices(data.account?.paymentReceipts ?? [], filterValue) : [];
 
   let content: React.ReactNode;
   if (loading) {
