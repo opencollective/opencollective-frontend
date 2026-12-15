@@ -4,8 +4,6 @@ import type { IntlShape } from 'react-intl';
 import { defineMessages, FormattedMessage } from 'react-intl';
 
 import { CollectiveType } from '@/lib/constants/collectives';
-import { API_V1_CONTEXT } from '@/lib/graphql/helpers';
-import { editCollectiveLongDescriptionMutation } from '@/lib/graphql/v1/mutations';
 import injectIntl from '@/lib/injectIntl';
 
 import Container from '../../Container';
@@ -18,6 +16,7 @@ import type RichTextEditorComponent from '../../RichTextEditor';
 import StyledButton from '../../StyledButton';
 import { Span } from '../../Text';
 import ContainerSectionContent from '../ContainerSectionContent';
+import { editAccountFromPageMutation } from '../graphql/mutations';
 
 // Dynamically load RichTextEditor to download it only if user can edit the page
 const RichTextEditorLoadingPlaceholder = () => <LoadingPlaceholder height={400} />;
@@ -39,7 +38,8 @@ const messages = defineMessages({
   },
 });
 
-const editCollectiveLongDescriptionMutationOptions = { context: API_V1_CONTEXT };
+// The collective page reads from the v1 cache, so refetch it after the v2 mutation
+const editLongDescriptionMutationOptions = { refetchQueries: ['CollectivePage'], awaitRefetchQueries: true };
 
 /**
  * About section category with editable description
@@ -61,8 +61,8 @@ const SectionAbout = ({ collective, canEdit, intl }: SectionAboutProps) => {
     <ContainerSectionContent px={2} pb={5}>
       <Container width="100%" maxWidth={700} margin="0 auto" mt={4}>
         <InlineEditField
-          mutation={editCollectiveLongDescriptionMutation}
-          mutationOptions={editCollectiveLongDescriptionMutationOptions}
+          mutation={editAccountFromPageMutation}
+          mutationOptions={editLongDescriptionMutationOptions}
           values={collective}
           field="longDescription"
           canEdit={canEdit}
@@ -70,8 +70,10 @@ const SectionAbout = ({ collective, canEdit, intl }: SectionAboutProps) => {
           showEditIcon={!isEmptyDescription}
           formatBeforeSubmit={(v: string) => (isEmptyHTMLValue(v) ? null : v)}
           prepareVariables={(collective: { id: number }, longDescription: string) => ({
-            id: collective.id,
-            longDescription: isEmptyHTMLValue(longDescription) ? null : longDescription,
+            account: {
+              legacyId: collective.id,
+              longDescription: isEmptyHTMLValue(longDescription) ? null : longDescription,
+            },
           })}
         >
           {({

@@ -29647,9 +29647,14 @@ input UserTwoFactorMethodReferenceInput {
 
 input AccountUpdateInput {
   """
-  The public id identifying the account (ie: dgm9bnk8-0437xqry-ejpvzeol-jdayw5re, acc_xxxxxxxx)
+  The public id identifying the account (ie: dgm9bnk8-0437xqry-ejpvzeol-jdayw5re, acc_xxxxxxxx). Exactly one of `id` or `legacyId` must be provided.
   """
-  id: String!
+  id: String
+
+  """
+  The legacy id of the account. Exactly one of `id` or `legacyId` must be provided.
+  """
+  legacyId: Int
   name: String
   legalName: String
 
@@ -29660,6 +29665,8 @@ input AccountUpdateInput {
   slug: String
   description: String
   image: URL
+  backgroundImage: URL
+  contributionPolicy: String
   longDescription: String
   company: String
   tags: [String]

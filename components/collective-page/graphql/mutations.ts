@@ -8,3 +8,16 @@ export const editAccountSettingMutation = gql`
     }
   }
 `;
+
+/** Updates the account from its page: about, avatar, background, tags */
+export const editAccountFromPageMutation = gql`
+  mutation EditAccountFromPage($account: AccountUpdateInput!) {
+    editAccount(account: $account) {
+      id
+      longDescription
+      imageUrl(height: 256)
+      backgroundImageUrl
+      tags
+    }
+  }
+`;
