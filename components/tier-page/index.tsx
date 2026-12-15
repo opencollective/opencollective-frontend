@@ -151,9 +151,9 @@ type TierPageProps = {
     organizations: number;
     users: number;
   };
-  redirect?: string;
+  redirect?: string | null;
   /** The logged in user */
-  LoggedInUser?: LoggedInUser;
+  LoggedInUser?: LoggedInUser | null;
   /** @ignore from `withRouter` */
   router: Router;
 };

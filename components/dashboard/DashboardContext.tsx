@@ -3,14 +3,14 @@ import React from 'react';
 import { ALL_SECTIONS } from './constants';
 
 export type DashboardContextType = {
-  selectedSection: string;
+  selectedSection: string | null;
   subpath: string[];
   expandedSection: string | null;
   setExpandedSection: (section: string | null) => void;
   account: any;
-  activeSlug: string | null;
-  defaultSlug: string | null;
-  setDefaultSlug: (slug: string | null) => void;
+  activeSlug: string | null | undefined;
+  defaultSlug: string | null | undefined;
+  setDefaultSlug: (slug: string | undefined) => void;
   getProfileUrl: (
     account:
       | {

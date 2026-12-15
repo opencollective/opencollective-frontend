@@ -16,7 +16,7 @@ import StyledButton from '../StyledButton';
 type TierLongDescriptionProps = {
   tier: { longDescription?: string | null };
   editMutation: DocumentNode;
-  canEdit?: boolean;
+  canEdit?: boolean | null;
 } & Omit<React.ComponentProps<typeof InlineEditField>, 'values' | 'mutation' | 'canEdit' | 'children'>;
 
 const TierLongDescription = ({ tier, editMutation, canEdit, ...inlineEditFieldProps }: TierLongDescriptionProps) => {

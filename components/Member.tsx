@@ -66,7 +66,7 @@ type MemberProps = {
   collective: {
     id?: number | string;
     slug?: string;
-    name?: string;
+    name?: string | null;
     type?: string;
     currency?: Currency;
   };

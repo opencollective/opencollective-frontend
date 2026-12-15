@@ -70,7 +70,7 @@ type InlineEditFieldProps = {
   /** Passed to Apollo */
   mutationOptions?: Record<string, unknown>;
   /** Can user edit the description */
-  canEdit?: boolean;
+  canEdit?: boolean | null;
   /** Unused by this component, accepted for consumers that still pass it (see PLAN.md) */
   /** Use this to control the component state */
   isEditing?: boolean;
@@ -156,7 +156,7 @@ class InlineEditField extends Component<InlineEditFieldProps, InlineEditFieldSta
 
   renderContent(
     field: string,
-    canEdit: boolean | undefined,
+    canEdit: boolean | null | undefined,
     value: React.ReactNode,
     placeholder: React.ReactNode,
     children: (props: InlineEditFieldRenderProps) => React.ReactNode,

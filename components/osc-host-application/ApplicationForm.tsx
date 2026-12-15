@@ -61,7 +61,7 @@ type InvitedMember = {
 
 export type ApplicationFormValues = {
   user: { name: string; email: string };
-  collective: { name?: string; slug?: string; description?: string; tags?: string[] };
+  collective: { name?: string | null; slug?: string; description?: string | null; tags?: string[] };
   applicationData: {
     typeOfProject?: string | null;
     repositoryUrl?: string;
@@ -84,9 +84,9 @@ type ApplicationFormProps = {
   onBack?: (() => void) | null;
   loadingCollective?: boolean;
   /** Whether to apply with the existing `collective` rather than creating one */
-  canApplyWithCollective?: boolean;
+  canApplyWithCollective?: boolean | null;
   router: NextRouter;
-  collective?: { id: string; slug: string; name?: string; description?: string } | null;
+  collective?: { id: string; slug: string; name?: string | null; description?: string | null } | null;
   host?: {
     settings?: { hostApplication?: { blockOnErrors?: boolean } };
     policies?: { COLLECTIVE_MINIMUM_ADMINS?: { numberOfAdmins: number } | null };
@@ -155,7 +155,7 @@ const oscApplyToHostMutation = gql`
   }
 `;
 
-const useApplicationMutation = (canApplyWithCollective?: boolean) =>
+const useApplicationMutation = (canApplyWithCollective?: boolean | null) =>
   useMutation(canApplyWithCollective ? oscApplyToHostMutation : oscCreateCollectiveMutation);
 
 const REPOSITORY_INFO_DEBOUNCE_MS = 800;

@@ -8,7 +8,7 @@ import roles from '../../lib/constants/roles';
 import { getErrorFromGraphqlException } from '../../lib/errors';
 import { usePrevious } from '../../lib/hooks/usePrevious';
 import { boolean } from '@/lib/filters/schemas';
-import type { Account, PaymentMethod, PaymentMethodType, Transaction } from '@/lib/graphql/types/v2/graphql';
+import type { Account, PaymentMethodType } from '@/lib/graphql/types/v2/graphql';
 import { TransactionKind } from '@/lib/graphql/types/v2/graphql';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 import type LoggedInUser from '@/lib/LoggedInUser';
@@ -24,6 +24,7 @@ import {
   toVariables as commonToVariables,
 } from '@/components/dashboard/sections/transactions/filters';
 import { transactionsQueryCollectionFragment } from '@/components/transactions/graphql/fragments';
+import type { TransactionItemData } from '@/components/transactions/TransactionItem';
 import TransactionsList from '@/components/transactions/TransactionsList';
 
 import Container from '../Container';
@@ -253,33 +254,20 @@ export const schema = commonSchema.extend({
 interface TransactionsProps {
   account?: Pick<Account, 'id' | 'slug' | 'type' | 'settings' | 'currency'> & {
     childrenAccounts?: {
-      nodes?: unknown[];
+      nodes?: unknown[] | null;
     };
     processingOrders?: {
-      nodes?: unknown[];
-      totalCount?: number;
+      nodes?: unknown[] | null;
+      totalCount?: number | null;
     };
-    parent?: Pick<Account, 'id' | 'slug' | 'name'>;
-    host?: Pick<Account, 'id' | 'slug'>;
+    parent?: Pick<Account, 'id' | 'slug' | 'name'> | null;
+    host?: Pick<Account, 'id' | 'slug'> | null;
   };
   transactions?: {
-    totalCount?: number;
-    paymentMethodTypes?: string[];
-    kinds?: string[];
-    nodes?: Array<
-      Pick<Transaction, 'id' | 'createdAt' | 'amount' | 'kind' | 'type'> & {
-        giftCardEmitterAccount?: Pick<Account, 'id' | 'slug' | 'name'>;
-        fromAccount?: Pick<Account, 'id' | 'slug' | 'name'> & {
-          parent?: Pick<Account, 'id' | 'slug' | 'name'>;
-          host?: Pick<Account, 'id' | 'slug'>;
-        };
-        toAccount?: Pick<Account, 'id' | 'slug' | 'name'> & {
-          parent?: Pick<Account, 'id' | 'slug' | 'name'>;
-          host?: Pick<Account, 'id' | 'slug'>;
-        };
-        paymentMethod?: Pick<PaymentMethod, 'id' | 'service' | 'name' | 'type' | 'expiryDate' | 'data'>;
-      }
-    >;
+    totalCount?: number | null;
+    paymentMethodTypes?: (string | null)[] | null;
+    kinds?: (string | null)[] | null;
+    nodes?: Array<TransactionItemData | null> | null;
   };
   variables?: {
     offset: number;
@@ -289,7 +277,7 @@ interface TransactionsProps {
   loading?: boolean;
   refetch?(...args: unknown[]): unknown;
   error?: Error;
-  LoggedInUser?: LoggedInUser;
+  LoggedInUser?: LoggedInUser | null;
   query?: {
     searchTerm?: string;
     offset?: string;

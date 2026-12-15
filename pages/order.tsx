@@ -331,7 +331,11 @@ export default function OrderPage(props: InferGetServerSidePropsType<typeof getS
   }
 
   // The transactions are loaded with the account
-  const displayedTransactions = getTransactionsToDisplay(account!, order?.transactions);
+  // The API returns no null item in `order.transactions` (the helper reads each item unguarded)
+  const displayedTransactions = getTransactionsToDisplay(
+    account!,
+    order?.transactions as OrderTransaction[] | undefined,
+  );
   return (
     <Page
       collective={account}

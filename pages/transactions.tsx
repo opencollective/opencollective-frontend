@@ -25,6 +25,7 @@ import Transactions, {
   toVariables,
   transactionsPageQuery,
 } from '../components/transactions/TransactionsPageContent';
+import type { FilterMeta } from '@/components/dashboard/sections/transactions/filters';
 
 import Custom404 from './404';
 
@@ -51,7 +52,11 @@ const transactionsPageQueryHelper = getSSRQueryHelpers<
   getPropsFromContext: ctx => ({ query: ctx.query }),
   getVariablesFromContext: ctx => ({
     // `limit` always has a value, from the default of the filters schema
-    ...(getSSRVariablesFromQuery({
+    ...(getSSRVariablesFromQuery<
+      typeof schema,
+      TransactionsPageQueryVariables,
+      FilterMeta & { childrenAccounts?: unknown[] }
+    >({
       query: ctx.query,
       schema,
       toVariables,

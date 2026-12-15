@@ -220,7 +220,7 @@ export default function CollectivePage(props: InferGetServerSidePropsType<typeof
           <CollectiveThemeProvider collective={collective}>
             {({ onPrimaryColorChange }) => (
               <CollectivePageContent
-                collective={collective}
+                collective={collective!}
                 host={collective!.host}
                 coreContributors={collective!.coreContributors}
                 financialContributors={collective!.financialContributors}
