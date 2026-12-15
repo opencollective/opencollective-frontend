@@ -235,7 +235,8 @@ export default function UpdatesPage(props: InferGetServerSidePropsType<typeof ge
           <Box mt={4} mb={5}>
             <Updates
               collective={collective}
-              updates={updates}
+              // The API returns no null updates in the list
+              updates={updates as React.ComponentProps<typeof Updates>['updates']}
               loading={queryResult.loading}
               nbLoadingPlaceholders={UPDATES_PER_PAGE}
             />

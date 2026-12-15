@@ -213,7 +213,8 @@ export default function UpdatePage(props: InferGetServerSidePropsType<typeof get
                   collective={account}
                   hasMore={comments.length < totalCommentsCount}
                   fetchMore={fetchMoreComments}
-                  items={comments}
+                  // The API returns no null comments in the list
+                  items={comments as NonNullable<(typeof comments)[number]>[]}
                   onCommentDeleted={() => queryResult.refetch()}
                   getClickedComment={setReplyingToComment}
                 />

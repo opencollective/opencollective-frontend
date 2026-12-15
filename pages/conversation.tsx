@@ -140,7 +140,9 @@ type ConversationPageProps = {
   data: DataValue<ConversationPageQuery, ConversationPageQueryVariables>;
 };
 
-class ConversationPage extends React.Component<ConversationPageProps, { replyingToComment?: unknown }> {
+type ReplyingToComment = { id?: string | null; html?: string | null } | null;
+
+class ConversationPage extends React.Component<ConversationPageProps, { replyingToComment?: ReplyingToComment }> {
   static getInitialProps({ query: { collectiveSlug, id } }: NextPageContext) {
     return { collectiveSlug, id };
   }
@@ -224,7 +226,7 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
     this.props.client!.writeQuery<ConversationPageQuery, ConversationPageQueryVariables>({ query, variables, data });
   };
 
-  onFollowChange = (isFollowing: boolean, account: { id: string }) => {
+  onFollowChange = (isFollowing: boolean | null | undefined, account: { id: string } | null | undefined) => {
     const [data, query, variables] = this.clonePageQueryCacheData();
     const followersPath = 'conversation.followers.nodes';
     const followersCountPath = 'conversation.followers.totalCount';
@@ -232,8 +234,8 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
     if (!isFollowing) {
       // Remove user
       update(data, followersCountPath, count => count - 1);
-      update(data, followersPath, followers => followers.filter((c: { id: string }) => c.id !== account.id));
-    } else if (get(data, followersPath, []).findIndex(c => c!.id === account.id) === -1) {
+      update(data, followersPath, followers => followers.filter((c: { id: string }) => c.id !== account!.id));
+    } else if (get(data, followersPath, []).findIndex(c => c!.id === account!.id) === -1) {
       // Add user (if not already there)
       update(data, followersCountPath, count => count + 1);
       update(data, followersPath, followers => {
@@ -251,7 +253,7 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
     return this.props.router.push(`/${this.props.collectiveSlug}/conversations`);
   };
 
-  getSuggestedTags(collective: ConversationPageAccount | undefined) {
+  getSuggestedTags(collective: ConversationPageAccount | null | undefined) {
     const tagsStats = (collective && collective.conversationsTags) || null;
     return tagsStats && tagsStats.map(stat => stat!.tag);
   }
@@ -264,7 +266,7 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
     }
   };
 
-  handleSetClickedComment = (value: unknown) => {
+  handleSetClickedComment = (value: ReplyingToComment) => {
     this.setState({ replyingToComment: value });
   };
 
@@ -379,7 +381,8 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
                           <Box mb={3} pt={3}>
                             <Thread
                               collective={collective}
-                              items={comments}
+                              // The API returns no null comments in the list
+                              items={comments as NonNullable<(typeof comments)[number]>[]}
                               hasMore={totalCommentsCount > comments.length}
                               fetchMore={this.fetchMore}
                               onCommentDeleted={this.onCommentDeleted}
@@ -419,8 +422,11 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
                             {hasFollowers && (
                               <Box mr={3}>
                                 <FollowersAvatars
-                                  followers={followers.nodes}
-                                  totalCount={followers.totalCount}
+                                  // The API returns no null followers in the list, and always sets the total count
+                                  followers={
+                                    followers.nodes as NonNullable<NonNullable<typeof followers.nodes>[number]>[]
+                                  }
+                                  totalCount={followers.totalCount!}
                                   maxNbDisplayed={ConversationPage.MAX_NB_FOLLOWERS_AVATARS}
                                   avatarRadius={32}
                                 />
@@ -474,7 +480,8 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
                                     <Box mx={2}>
                                       <EditTags
                                         suggestedTags={this.getSuggestedTags(collective)}
-                                        defaultValue={conversation.tags}
+                                        // Tags are never null
+                                        defaultValue={conversation.tags as string[] | null | undefined}
                                         onChange={(options: Array<{ value: string }> | null) =>
                                           this.handleTagsChange(options, setValue)
                                         }

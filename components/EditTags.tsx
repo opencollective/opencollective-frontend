@@ -24,12 +24,12 @@ const getOptions = (tags?: string[] | null): TagOption[] => {
 };
 
 type EditTagsProps = {
-  suggestedTags?: string[];
+  suggestedTags?: string[] | null;
   searchFunc?: (term?: string) => void;
   loading?: boolean;
   value?: string[];
   onChange: (value: { label: string; value: string }[]) => void;
-  defaultValue?: string[];
+  defaultValue?: string[] | null;
   disabled?: boolean;
   placeholder?: React.ReactNode;
 };
