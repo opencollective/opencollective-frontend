@@ -234,8 +234,11 @@ export const getWebsiteUrl = () => {
 };
 
 // https://medium.com/@akhilanand.ak01/function-composition-in-javascript-exploring-the-power-of-compose-4114da8b9875
-export const compose = (...functions) => {
-  return input => {
+// Wraps HOCs of all kinds: like `injectIntl`, the composed components aren't type-checked
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const compose = (...functions: Array<(input: any) => any>) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (input: any): any => {
     return functions.reduceRight((acc, fn) => {
       return fn(acc);
     }, input);
@@ -274,7 +277,9 @@ export const allSettled = <T>(promises: Array<T | PromiseLike<T>>) => {
   );
 };
 
-export const omitDeep = (obj, keys) =>
+// The input and output are untyped: callers pass any object (GraphQL results, form values) and use the result as the same shape
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const omitDeep = (obj: any, keys: string | string[]): any =>
   Object.keys(omit(obj, keys)).reduce(
     (acc, next) => ({
       ...acc,
@@ -282,7 +287,7 @@ export const omitDeep = (obj, keys) =>
     }),
     {},
   );
-export const omitDeepBy = (obj, predicate) =>
+export const omitDeepBy = (obj: any, predicate: (value: any, key: string) => boolean): any =>
   Object.keys(omitBy(obj, predicate)).reduce(
     (acc, next) => ({
       ...acc,
@@ -290,6 +295,7 @@ export const omitDeepBy = (obj, predicate) =>
     }),
     {},
   );
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 /** Return all object keys paths */
 export function objectKeys(obj: object, filter = Boolean, parentPath = ''): string[] {

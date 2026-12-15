@@ -283,7 +283,9 @@ const sortTiers = <T extends TierFields>(
 /**
  * Sort tickets by order keys, and then by endsAt descending.
  */
-export const sortTickets = (tickets, orderKeys: (string | number)[]) => {
+// The tickets come from different queries and callers use the result as their own type
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const sortTickets = (tickets: any[], orderKeys: (string | number)[]): any[] => {
   const [sortedTickets, unsortedTickets] = partition(tickets, ticket => orderKeys.includes(ticket.id));
   return [
     ...orderBy(sortedTickets, ticket => orderKeys.findIndex(key => key === ticket.id)),
