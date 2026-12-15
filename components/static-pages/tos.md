@@ -1,6 +1,6 @@
 # Terms of Service
 
-**Last Updated: August 7th 2026**
+**Last Updated: December 15th 2026**
 
 These Terms of Service ("**Terms**") apply to your access to and use of the **Open Collective Platform**, accessible through **opencollective.com** and related domains, as well as other websites, applications, and online services (collectively, "**the Platform**" or "**the Services**"). The Platform is provided and operated by **OFi Technologies LLC** ("**OFiTech**", "**we**", "**us**", or "**our**"), a company 100% owned and controlled by **Open Finance Consortium Inc.**, a Delaware **501(c)(6)** nonprofit corporation ("**OFi Consortium**" or "**OFiCo**"). **By creating an account or otherwise accessing the Platform, you agree to these Terms. If you do not agree to these Terms, including the mandatory arbitration provision and class action waiver in Section 18 that applies to residents of the United States, do not access or use our Platform.**
 
@@ -153,7 +153,7 @@ You must comply with the Open Collective [Community Guidelines](https://document
 
 - Attempt to circumvent any content-filtering techniques we employ or attempt to access any feature or area of our Platform that you are not authorized to access;
 
-- Develop or use any third-party applications that interact with our Platform without our prior written consent, including any scripts designed to scrape or extract data from our Platform;
+- Develop or use any third-party applications that interact with our Platform other than through our official API or OAuth flow, or use any scripts designed to scrape or extract data from our Platform, without our prior written consent;
 
 - Bypass or ignore instructions contained in our robots.txt file that controls automated access to portions of our Platform; or
 
@@ -189,7 +189,7 @@ The source code we release in connection with open source software is not part o
 
 (a) Our Platform and the text, graphics, images, photographs, videos, illustrations, trademarks, trade names, service marks, logos, slogans and other content contained therein (collectively, the "**Platform Content**") are owned by or licensed to OFiTech and are protected under both United States and foreign laws. Except as explicitly stated in these Terms, OFiTech and our licensors reserve all rights in and to our Platform and the Platform Content.
 
-(b) You are hereby granted a limited, nonexclusive, nontransferable, non-sublicensable, revocable license to access and use our Platform and Platform Content for your own personal use; however, such license is subject to these Terms and does not include any right to (i) sell, resell or commercially use our Platform or Platform Content; (ii) copy, reproduce, distribute, publicly perform or publicly display Platform Content, except as expressly permitted by us or our licensors; (iii) modify the Platform Content, remove any proprietary rights notices or markings, or otherwise make any derivative uses of our Platform or Platform Content; (iv) use any data mining, robots or similar data gathering or extraction methods; and (v) use our Platform or Platform Content other than for their intended purposes. Any use of our Platform or Platform Content other than as specifically authorized herein, without our prior written permission, is strictly prohibited and will terminate the license granted herein.
+(b) You are hereby granted a limited, nonexclusive, nontransferable, non-sublicensable, revocable license to access and use our Platform and Platform Content for your own personal use; however, such license is subject to these Terms and does not include any right to (i) sell, resell or commercially use our Platform or Platform Content; (ii) copy, reproduce, distribute, publicly perform or publicly display Platform Content, except as expressly permitted by us or our licensors; (iii) modify the Platform Content, remove any proprietary rights notices or markings, or otherwise make any derivative uses of our Platform or Platform Content; (iv) use any data mining, robots or similar data gathering or extraction methods; and (v) use our Platform or Platform Content other than for their intended purposes. Any use of our Platform or Platform Content other than as specifically authorized herein, without our prior written permission, is strictly prohibited and will terminate the license granted herein. The restrictions in (i) and (iv) do not prevent you from developing or using applications, including commercial ones, that access our Platform through our official API or OAuth flow, provided that you comply with these Terms and our API documentation.
 
 ## 14. Feedback
 
