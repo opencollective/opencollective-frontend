@@ -2192,6 +2192,11 @@ type Tier {
   """
   publicId: String!
   legacyId: Int! @deprecated(reason: "2026-02-25: use publicId")
+
+  """
+  The account this tier belongs to. Null if it was deleted or if it is private and not visible
+  """
+  account: Account
   slug: String
   name: String
   description: String
@@ -2246,6 +2251,11 @@ type Tier {
     The offset to use to fetch
     """
     offset: Int! = 0
+
+    """
+    Only return and count the contributors with this type of account
+    """
+    accountType: AccountType
   ): ContributorCollection!
   stats: TierStats
 }
@@ -4281,6 +4291,11 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -5000,6 +5015,11 @@ interface AccountWithContributions {
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -13217,6 +13237,11 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -14921,6 +14946,11 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -17719,6 +17749,11 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -20460,6 +20495,11 @@ type Vendor implements Account & AccountWithContributions {
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -24944,6 +24984,11 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -26215,6 +26260,11 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
