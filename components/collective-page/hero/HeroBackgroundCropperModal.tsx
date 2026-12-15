@@ -23,7 +23,7 @@ import StyledModal, { ModalBody, ModalFooter, ModalHeader } from '../../StyledMo
 import { Span } from '../../Text';
 import { Button } from '../../ui/Button';
 import { useToast } from '../../ui/useToast';
-import { editAccountBackgroundMutation } from '../graphql/mutations';
+import { editAccountFromPageMutation } from '../graphql/mutations';
 
 import type HeroBackground from './HeroBackground';
 import {
@@ -77,7 +77,7 @@ const HeroBackgroundCropperModal = ({ onClose, collective }: HeroBackgroundCropp
   const { toast } = useToast();
   const [editBackgroundSettings] = useMutation(editAccountSettingsMutation);
   // The collective page reads from the v1 cache, so refetch it after the v2 mutation
-  const [editBackground] = useMutation(editAccountBackgroundMutation, {
+  const [editBackground] = useMutation(editAccountFromPageMutation, {
     refetchQueries: ['CollectivePage'],
     awaitRefetchQueries: true,
   });

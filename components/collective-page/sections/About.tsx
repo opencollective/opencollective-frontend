@@ -16,7 +16,7 @@ import type RichTextEditorComponent from '../../RichTextEditor';
 import StyledButton from '../../StyledButton';
 import { Span } from '../../Text';
 import ContainerSectionContent from '../ContainerSectionContent';
-import { editAccountLongDescriptionMutation } from '../graphql/mutations';
+import { editAccountFromPageMutation } from '../graphql/mutations';
 
 // Dynamically load RichTextEditor to download it only if user can edit the page
 const RichTextEditorLoadingPlaceholder = () => <LoadingPlaceholder height={400} />;
@@ -61,7 +61,7 @@ const SectionAbout = ({ collective, canEdit, intl }: SectionAboutProps) => {
     <ContainerSectionContent px={2} pb={5}>
       <Container width="100%" maxWidth={700} margin="0 auto" mt={4}>
         <InlineEditField
-          mutation={editAccountLongDescriptionMutation}
+          mutation={editAccountFromPageMutation}
           mutationOptions={editLongDescriptionMutationOptions}
           values={collective}
           field="longDescription"

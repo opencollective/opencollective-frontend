@@ -24,7 +24,7 @@ import LoadingPlaceholder from '../../LoadingPlaceholder';
 import StyledButton from '../../StyledButton';
 import { P, Span } from '../../Text';
 import { useToast } from '../../ui/useToast';
-import { editAccountAvatarMutation } from '../graphql/mutations';
+import { editAccountFromPageMutation } from '../graphql/mutations';
 
 import type { HeroCollective } from './Hero';
 
@@ -105,7 +105,7 @@ const HeroAvatar = ({ collective, isAdmin, intl }: HeroAvatarProps) => {
   const [uploadedImage, setUploadedImage] = React.useState<UploadedImage | null>(null);
   const borderRadius = getAvatarBorderRadius(collective.type);
   // The collective page reads from the v1 cache, so refetch it after the v2 mutation
-  const [editImage] = useMutation(editAccountAvatarMutation, {
+  const [editImage] = useMutation(editAccountFromPageMutation, {
     refetchQueries: ['CollectivePage'],
     awaitRefetchQueries: true,
   });
@@ -256,7 +256,7 @@ const HeroAvatar = ({ collective, isAdmin, intl }: HeroAvatarProps) => {
     );
   } else {
     return uploadedImage || collective.imageUrl ? (
-      <Mutation mutation={editAccountAvatarMutation} refetchQueries={['CollectivePage']} awaitRefetchQueries>
+      <Mutation mutation={editAccountFromPageMutation} refetchQueries={['CollectivePage']} awaitRefetchQueries>
         {editAvatar => (
           <Fragment>
             <EditingAvatarContainer borderRadius={borderRadius}>

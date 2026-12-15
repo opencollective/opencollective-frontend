@@ -9,29 +9,15 @@ export const editAccountSettingMutation = gql`
   }
 `;
 
-export const editAccountLongDescriptionMutation = gql`
-  mutation EditAccountLongDescription($account: AccountUpdateInput!) {
+/** Updates the account from its page: about, avatar, background, tags */
+export const editAccountFromPageMutation = gql`
+  mutation EditAccountFromPage($account: AccountUpdateInput!) {
     editAccount(account: $account) {
       id
       longDescription
-    }
-  }
-`;
-
-export const editAccountAvatarMutation = gql`
-  mutation EditAccountAvatar($account: AccountUpdateInput!) {
-    editAccount(account: $account) {
-      id
       imageUrl(height: 256)
-    }
-  }
-`;
-
-export const editAccountBackgroundMutation = gql`
-  mutation EditAccountBackground($account: AccountUpdateInput!) {
-    editAccount(account: $account) {
-      id
       backgroundImageUrl
+      tags
     }
   }
 `;
