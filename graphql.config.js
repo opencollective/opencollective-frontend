@@ -10,7 +10,6 @@ module.exports = {
         'components/collective-page/graphql/fragments.ts',
         'components/collective-page/graphql/queries.ts',
         'components/collective-page/hero/HeroTotalCollectiveContributionsWithData.tsx',
-        'components/edit-collective/sections/PaymentReceipts.tsx',
         'components/SignInOrJoinFree.tsx',
         'components/tier-page/graphql/queries.ts',
         'lib/graphql/v1/fragments.ts',
