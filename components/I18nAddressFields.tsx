@@ -218,6 +218,7 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
   } else {
     return (
       <Select
+        required={required}
         onValueChange={v => {
           onChange({ target: { name: name, value: v } });
         }}
