@@ -8,7 +8,7 @@ exports[`Donate Button Button links to /:collectiveSlug/donate" 1`] = `
     target="_blank"
   >
     <div
-      class="button__CollectButton-sc-c958d1b7-0 dnrEyo"
+      class="button__CollectButton-sc-5bfad6c1-0 gBotzf"
       color="white"
       verb="donate"
     />
