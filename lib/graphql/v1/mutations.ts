@@ -11,15 +11,6 @@ export const editTagsMutation = gqlV1 /* GraphQL */ `
   }
 `;
 
-export const editCollectiveSettingsMutation = gqlV1 /* GraphQL */ `
-  mutation EditCollectiveSettings($id: Int!, $settings: JSON) {
-    editCollective(collective: { id: $id, settings: $settings }) {
-      id
-      settings
-    }
-  }
-`;
-
 /** A mutation used by child components to update the collective */
 export const editCollectiveLongDescriptionMutation = gqlV1 /* GraphQL */ `
   mutation EditCollectiveLongDescription($id: Int!, $longDescription: String) {

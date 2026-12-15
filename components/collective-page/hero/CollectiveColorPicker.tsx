@@ -1,16 +1,15 @@
 import React from 'react';
 import { Mutation } from '@apollo/client/react/components';
 import { Check } from '@styled-icons/fa-solid/Check';
-import { cloneDeep, set } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 import styled, { withTheme } from 'styled-components';
 import { isHexColor } from 'validator';
 
-import { API_V1_CONTEXT } from '@/lib/graphql/helpers';
-import { editCollectiveSettingsMutation } from '@/lib/graphql/v1/mutations';
+import type { EditAccountSettingMutation, EditAccountSettingMutationVariables } from '@/lib/graphql/types/v2/graphql';
 import defaultTheme from '@/lib/theme';
 
 import Container from '../../Container';
+import { editAccountSettingsMutation } from '../../edit-collective/mutations';
 import { Box, Flex } from '../../Grid';
 import StyledCard from '../../StyledCard';
 import StyledInput from '../../StyledInput';
@@ -63,7 +62,11 @@ const CollectiveColorPicker = ({ collective, onChange, onClose, theme }: Collect
   };
 
   return (
-    <Mutation mutation={editCollectiveSettingsMutation} context={API_V1_CONTEXT}>
+    <Mutation<EditAccountSettingMutation, EditAccountSettingMutationVariables>
+      mutation={editAccountSettingsMutation}
+      refetchQueries={['CollectivePage']}
+      awaitRefetchQueries
+    >
       {(editSettings, { loading }) => (
         <StyledCard
           data-cy="collective-color-picker-card"
@@ -172,10 +175,8 @@ const CollectiveColorPicker = ({ collective, onChange, onClose, theme }: Collect
                   loading={loading}
                   disabled={hasError}
                   onClick={() => {
-                    const newSettings = cloneDeep(collective.settings || {});
-                    set(newSettings, colorPath, color);
                     editSettings({
-                      variables: { id: collective.id, settings: newSettings },
+                      variables: { account: { legacyId: collective.id }, key: colorPath, value: color },
                     }).then(() => {
                       onChange(null);
                       onClose();

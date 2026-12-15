@@ -8,8 +8,7 @@ import { styled } from 'styled-components';
 import { v4 as uuid } from 'uuid';
 
 import { FEATURES } from '@/lib/allowed-features';
-import { API_V1_CONTEXT } from '@/lib/graphql/helpers';
-import { editCollectiveSettingsMutation } from '@/lib/graphql/v1/mutations';
+import type { EditAccountSettingMutation, EditAccountSettingMutationVariables } from '@/lib/graphql/types/v2/graphql';
 import injectIntl from '@/lib/injectIntl';
 
 import FeatureNotSupported from '@/components/FeatureNotSupported';
@@ -27,6 +26,7 @@ import StyledInputGroup from '../../StyledInputGroup';
 import StyledSelect from '../../StyledSelect';
 import StyledTextarea from '../../StyledTextarea';
 import { Button } from '../../ui/Button';
+import { editAccountSettingsMutation } from '../mutations';
 import SettingsSubtitle from '../SettingsSubtitle';
 
 const BORDER = '1px solid var(--color-gray-100)';
@@ -206,17 +206,21 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
   handleSubmit = async () => {
     try {
       this.setState({ isSubmitting: true });
-      await this.props.editCollectiveSettings({
-        variables: {
-          id: this.props.collective.id,
-          settings: {
-            ...this.props.collective.settings,
-            goals: this.state.goals,
-            goalsInterpolation: this.state.goalsInterpolation,
-            collectivePage: this.state.collectivePage,
-          },
-        },
-      });
+      const account = { legacyId: this.props.collective.id };
+      const values = {
+        goals: this.state.goals,
+        goalsInterpolation: this.state.goalsInterpolation,
+        collectivePage: this.state.collectivePage,
+      };
+      // One call per key, so concurrent changes to other settings are not overwritten
+      for (const [key, value] of Object.entries(values)) {
+        // Refetch the v1 collective (this component's data source) once, after the last key
+        const isLast = key === 'collectivePage';
+        await this.props.editCollectiveSettings({
+          variables: { account, key, value },
+          ...(isLast && { refetchQueries: ['EditCollectivePage'], awaitRefetchQueries: true }),
+        });
+      }
       this.setState({ isSubmitting: false, isTouched: false, submitted: true });
       setTimeout(() => this.setState({ submitted: false }), 2000);
     } catch (e) {
@@ -371,14 +375,11 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
 
 const addEditCollectiveSettingsMutation = graphql<
   CollectiveGoalsOwnProps & { intl: IntlShape },
-  { editAccountSetting: { id: string; settings: Record<string, unknown> } },
-  Record<string, unknown>,
+  EditAccountSettingMutation,
+  EditAccountSettingMutationVariables,
   CollectiveGoalsMutationProps
->(editCollectiveSettingsMutation, {
+>(editAccountSettingsMutation, {
   name: 'editCollectiveSettings',
-  options: {
-    context: API_V1_CONTEXT,
-  },
 });
 
 export default injectIntl(addEditCollectiveSettingsMutation(CollectiveGoals));

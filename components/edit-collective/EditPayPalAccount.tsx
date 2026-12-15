@@ -11,11 +11,12 @@ import type {
   ConnectedAccount,
   CreateConnectedAccountMutation,
   CreateConnectedAccountMutationVariables,
+  EditAccountSettingMutation,
+  EditAccountSettingMutationVariables,
   EditPayPalAccountQuery,
   EditPayPalAccountQueryVariables,
 } from '@/lib/graphql/types/v2/graphql';
 import { ConnectedAccountService } from '@/lib/graphql/types/v2/graphql';
-import { editCollectiveSettingsMutation } from '@/lib/graphql/v1/mutations';
 
 import { ConnectedAccountBalanceCategoryPicker } from '../accounting/BalanceAccountingCategoryPicker';
 import { ConnectedAccountsTable } from '../ConnectedAccountsTable';
@@ -27,6 +28,8 @@ import StyledInputField from '../StyledInputField';
 import { P } from '../Text';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
+
+import { editAccountSettingsMutation } from './mutations';
 
 const createConnectedAccountMutation = gql`
   mutation CreateConnectedAccount($connectedAccount: ConnectedAccountCreateInput!, $account: AccountReferenceInput!) {
@@ -103,9 +106,10 @@ const EditPayPalAccount = (props: EditPayPalAccountProps) => {
     CreateConnectedAccountMutation,
     CreateConnectedAccountMutationVariables
   >(createConnectedAccountMutation, mutationOptions);
-  const [setSettings, { loading: mutating, error: settingUpdateError }] = useMutation(editCollectiveSettingsMutation, {
-    context: API_V1_CONTEXT,
-  });
+  const [setSettings, { loading: mutating, error: settingUpdateError }] = useMutation<
+    EditAccountSettingMutation,
+    EditAccountSettingMutationVariables
+  >(editAccountSettingsMutation, mutationOptions);
 
   const formik = useFormik({
     initialValues: {
@@ -140,11 +144,9 @@ const EditPayPalAccount = (props: EditPayPalAccountProps) => {
   const togglePayPalPayout = async () => {
     await setSettings({
       variables: {
-        id: props.collective.id,
-        settings: {
-          ...props.collective.settings,
-          disablePaypalPayouts: !props.collective.settings!.disablePaypalPayouts,
-        },
+        account: { legacyId: props.collective.id },
+        key: 'disablePaypalPayouts',
+        value: !props.collective.settings?.disablePaypalPayouts,
       },
     });
   };
