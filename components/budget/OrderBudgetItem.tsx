@@ -3,6 +3,16 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 
 import { GQLV2_PAYMENT_METHOD_LEGACY_TYPES } from '../../lib/constants/payment-methods';
+import { gql } from '../../lib/graphql/helpers';
+import type {
+  AccountingCategory,
+  Amount,
+  ConfirmContributionFieldsFragment,
+  OrderBudgetItemFieldsFragment,
+  OrderPermissions,
+  PaymentMethod,
+  PendingOrderData,
+} from '../../lib/graphql/types/v2/graphql';
 import { PaymentMethodService } from '../../lib/graphql/types/v2/graphql';
 import { i18nPaymentMethodProviderType } from '../../lib/i18n/payment-method-provider-type';
 import { i18nPaymentMethodType } from '../../lib/i18n/payment-method-type';
@@ -27,6 +37,50 @@ import StyledTag from '../StyledTag';
 import StyledTooltip from '../StyledTooltip';
 import { H3, P, Span } from '../Text';
 import TransactionSign from '../TransactionSign';
+
+export const orderBudgetItemFieldsFragment = gql`
+  fragment OrderBudgetItemFields on Order {
+    id
+    legacyId
+    description
+    createdAt
+    status
+    amount {
+      currency
+      valueInCents
+    }
+    fromAccount {
+      id
+      slug
+    }
+    toAccount {
+      id
+      slug
+    }
+  }
+`;
+
+type OrderPermissionFields = Partial<
+  Pick<OrderPermissions, 'canMarkAsPaid' | 'canMarkAsExpired' | 'canUpdateAccountingCategory'>
+>;
+
+/**
+ * The fields shared by all the queries feeding this component (the fragment), plus the ones only some of them
+ * select. The card renders these only when they are provided (all guarded with `?.`/`&&` below).
+ */
+export type OrderBudgetItemOrder = OrderBudgetItemFieldsFragment & {
+  accountingCategory?: Pick<AccountingCategory, 'id' | 'code' | 'name' | 'friendlyName'> | null;
+  platformTipAmount?: Pick<Amount, 'currency' | 'valueInCents'> | null;
+  paymentMethod?: Pick<PaymentMethod, 'id' | 'providerType' | 'service' | 'type'> | null;
+  pendingContributionData?: Partial<Pick<PendingOrderData, 'expectedAt' | 'paymentMethod' | 'ponumber'>> | null;
+} & (OrderProcessFields | { permissions?: undefined });
+
+/** The process buttons need the fields of ConfirmContributionFields, which the queries select along with the permissions */
+type OrderProcessFields = ConfirmContributionFieldsFragment & { permissions: OrderPermissionFields };
+
+const hasProcessFields = (
+  order: OrderBudgetItemOrder | null | undefined,
+): order is OrderBudgetItemOrder & OrderProcessFields => Boolean(order?.permissions);
 
 const DetailColumnHeader = styled.div`
   font-style: normal;
@@ -66,13 +120,23 @@ const OrderContainer = styled.div`
   }
 `;
 
+type OrderBudgetItemProps = {
+  isLoading?: boolean;
+  order?: OrderBudgetItemOrder | null;
+  showPlatformTip?: boolean;
+  showAmountSign?: boolean;
+  host?: React.ComponentProps<typeof OrderAdminAccountingCategoryPill>['host'];
+};
+
 const OrderBudgetItem = ({
   isLoading = false,
-  order,
+  order: orderProp,
   showPlatformTip = false,
   showAmountSign = true,
   host = undefined,
-}) => {
+}: OrderBudgetItemProps) => {
+  // While loading, the order is undefined (placeholders), but it is only read behind `isLoading` checks or with `?.`
+  const order = orderProp!;
   const intl = useIntl();
   return (
     <OrderContainer>
@@ -116,7 +180,8 @@ const OrderBudgetItem = ({
                 </AutosizeText>
               </StyledLink>
               {order.permissions?.canUpdateAccountingCategory && (
-                <OrderAdminAccountingCategoryPill order={order} account={order.toAccount} host={host} />
+                // TYPE-ONLY: `host` is not provided by any caller today, see guard-list-w8-c.md
+                <OrderAdminAccountingCategoryPill order={order} account={order.toAccount!} host={host!} />
               )}
               <P mt="5px" fontSize="12px" color="black.600">
                 <FormattedMessage
@@ -148,7 +213,7 @@ const OrderBudgetItem = ({
                       precision={2}
                       amount={
                         showPlatformTip && order.platformTipAmount?.valueInCents
-                          ? order.amount.valueInCents + order.platformTipAmount.valueInCents
+                          ? order.amount.valueInCents! + order.platformTipAmount.valueInCents!
                           : order.amount.valueInCents
                       }
                     />
@@ -162,8 +227,8 @@ const OrderBudgetItem = ({
                       values={{
                         amount: (
                           <FormattedMoneyAmount
-                            amount={order.platformTipAmount.valueInCents}
-                            currency={order.platformTipAmount.currency}
+                            amount={order.platformTipAmount!.valueInCents}
+                            currency={order.platformTipAmount!.currency}
                             precision={2}
                           />
                         ),
@@ -261,7 +326,7 @@ const OrderBudgetItem = ({
             </React.Fragment>
           )}
         </Flex>
-        {order?.permissions && (
+        {hasProcessFields(order) && (
           <ButtonsContainer>
             <ProcessOrderButtons order={order} permissions={order.permissions} />
           </ButtonsContainer>

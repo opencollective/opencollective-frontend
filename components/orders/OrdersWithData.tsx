@@ -14,6 +14,7 @@ import { usePrevious } from '../../lib/hooks/usePrevious';
 
 import { accountHoverCardFieldsFragment } from '../AccountHoverCard';
 import { parseAmountRange } from '../budget/filters/AmountFilter';
+import { orderBudgetItemFieldsFragment } from '../budget/OrderBudgetItem';
 import { confirmContributionFieldsFragment } from '../contributions/ConfirmContributionForm';
 import { DisputedContributionsWarning } from '../dashboard/sections/collectives/DisputedContributionsWarning';
 import CreatePendingOrderModal from '../dashboard/sections/contributions/CreatePendingOrderModal';
@@ -64,11 +65,7 @@ const accountOrdersQuery = gql`
     ) {
       totalCount
       nodes {
-        id
-        legacyId
-        description
-        createdAt
-        status
+        ...OrderBudgetItemFields
         ...ConfirmContributionFields
         paymentMethod {
           id
@@ -116,6 +113,7 @@ const accountOrdersQuery = gql`
       }
     }
   }
+  ${orderBudgetItemFieldsFragment}
   ${confirmContributionFieldsFragment}
   ${accountHoverCardFieldsFragment}
 `;
