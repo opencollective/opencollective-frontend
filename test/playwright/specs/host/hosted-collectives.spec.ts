@@ -119,7 +119,7 @@ test('host admin adds funds to a Collective, which can then no longer be un-host
 
   // An empty form is refused.
   await page.getByTestId('add-funds-submit-btn').click();
-  await expect(form).toContainText('This field is required');
+  await expect(form).toContainText('Enter the amount received.');
 
   await page.getByTestId('add-funds-amount').fill('20');
   await page.getByTestId('add-funds-description').fill('E2E test - add funds');
