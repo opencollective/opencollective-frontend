@@ -136,6 +136,8 @@ type ZoneSelectProps = {
   error?: string;
   useLegacyComponent?: boolean;
   onBlur?: React.FocusEventHandler;
+  'aria-invalid'?: boolean;
+  'aria-describedby'?: string;
 };
 
 const ZoneSelect: React.FC<ZoneSelectProps> = ({
@@ -221,7 +223,14 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
         }}
         value={selectedZoneOption?.value || undefined}
       >
-        <SelectTrigger id={id} name={name} onBlur={onBlur} data-cy={`address-${name}`}>
+        <SelectTrigger
+          id={id}
+          name={name}
+          onBlur={onBlur}
+          aria-invalid={props['aria-invalid']}
+          aria-describedby={props['aria-describedby']}
+          data-cy={`address-${name}`}
+        >
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent className="relative max-h-80 max-w-full">
@@ -365,6 +374,7 @@ export const NewSimpleLocationFieldRenderer: React.FC<FieldRendererProps> = ({
   const intl = useIntl();
   const htmlFor = prefix ? `${prefix}.${name}` : name;
   const error = errorProp || (required && isTouched && isNil(value) ? `${label} is required` : undefined);
+  const errorId = `${htmlFor}-error`;
   const dispatchOnChange = (e: ChangeEvent) => {
     onChange?.(e);
     if (!isTouched) {
@@ -383,6 +393,8 @@ export const NewSimpleLocationFieldRenderer: React.FC<FieldRendererProps> = ({
         info,
         label,
         onChange: dispatchOnChange,
+        'aria-invalid': error ? true : undefined,
+        'aria-describedby': error ? errorId : undefined,
       },
       val => val !== undefined,
     ),
@@ -406,7 +418,9 @@ export const NewSimpleLocationFieldRenderer: React.FC<FieldRendererProps> = ({
         <Input {...fieldAttributes} />
       )}
       {error && (
-        <p className="text-sm text-red-600">{isOCError(error) ? formatFormErrorMessage(intl, error) : error}</p>
+        <p id={errorId} className="text-sm text-red-600">
+          {isOCError(error) ? formatFormErrorMessage(intl, error) : error}
+        </p>
       )}
     </div>
   );
