@@ -418,7 +418,10 @@ export function useExpenseForm(opts: {
       })
       .then(res => {
         if (!cancelled) {
-          applyUpdates(getExchangeRateUpdates(latestValues.current, expenseCurrency, res.data?.currencyExchangeRate));
+          applyUpdates(
+            // Exchange rates are only requested once the expense currency is known
+            getExchangeRateUpdates(latestValues.current, expenseCurrency!, res.data?.currencyExchangeRate),
+          );
         }
       })
       .catch(() => {});

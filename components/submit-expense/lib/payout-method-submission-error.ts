@@ -12,7 +12,7 @@ export type PayoutMethodSubmissionError = {
 };
 
 /** Error codes the API returns when the payout method details are rejected (e.g. Wise validation on expense creation) */
-const PAYOUT_METHOD_ERROR_CODES = ['transferwise.error.validation'];
+const PAYOUT_METHOD_ERROR_CODES: (string | undefined)[] = ['transferwise.error.validation'];
 
 /** Recipient fields stored at the root of the payout method data, all the others (including `legalType`) live in `data.details` */
 const ROOT_DATA_FIELDS = ['accountHolderName', 'currency', 'type'];
@@ -22,11 +22,11 @@ const ROOT_DATA_FIELDS = ['accountHolderName', 'currency', 'type'];
  */
 export const getPayoutMethodSubmissionError = (
   error: unknown,
-  payoutMethodId: string,
+  payoutMethodId: string | null | undefined,
 ): PayoutMethodSubmissionError | null => {
   const graphqlErrors = (get(error, 'graphQLErrors') || []) as { message?: string; extensions?: unknown }[];
   const payoutMethodError = graphqlErrors.find(e =>
-    PAYOUT_METHOD_ERROR_CODES.includes(get(e, 'extensions.code') as string),
+    PAYOUT_METHOD_ERROR_CODES.includes(get(e, 'extensions.code') as string | undefined),
   );
   if (!payoutMethodError || !payoutMethodId) {
     return null;
@@ -35,7 +35,8 @@ export const getPayoutMethodSubmissionError = (
   const fields = (get(payoutMethodError, 'extensions.fields') || []) as PayoutMethodFieldError[];
   return {
     payoutMethodId,
-    message: payoutMethodError.message,
+    // GraphQL errors always have a message
+    message: payoutMethodError.message!,
     fields: fields.filter(f => typeof f?.path === 'string' && f.path),
   };
 };

@@ -40,7 +40,13 @@ export const WhoIsPayingSection = memoWithGetFormProps(function WhoIsPayingSecti
   const intl = useIntl();
 
   const recentlySubmittedAccounts = React.useMemo(
-    () => uniqBy((props.recentlySubmittedExpenses?.nodes || []).map(e => e?.account).filter(Boolean), 'slug'),
+    () =>
+      uniqBy(
+        (props.recentlySubmittedExpenses?.nodes || [])
+          .map(e => e?.account)
+          .filter((a): a is NonNullable<typeof a> => Boolean(a)),
+        'slug',
+      ),
     [props.recentlySubmittedExpenses],
   );
 
@@ -97,7 +103,9 @@ export const WhoIsPayingSection = memoWithGetFormProps(function WhoIsPayingSecti
                 autoFocus
                 isSearchable
                 filterResults={collectives =>
-                  collectives.filter(c => c.type !== CollectiveType.ORGANIZATION || c.isHost)
+                  collectives.filter(
+                    (c: { type?: string; isHost?: boolean }) => c.type !== CollectiveType.ORGANIZATION || c.isHost,
+                  )
                 }
                 inputId="collective-expense-picker"
                 types={[
@@ -108,7 +116,7 @@ export const WhoIsPayingSection = memoWithGetFormProps(function WhoIsPayingSecti
                   CollectiveType.PROJECT,
                 ]}
                 collective={getAccountQuerySlug(props.accountSlug) ? props.account : null}
-                onChange={e => setFieldValue('accountSlug', e.value.slug)}
+                onChange={(e: { value: { slug?: string } }) => setFieldValue('accountSlug', e.value.slug)}
               />
             }
           >

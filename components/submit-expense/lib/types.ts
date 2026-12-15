@@ -135,7 +135,7 @@ export type ExpenseFormValues = {
   acknowledgedHostTitleExpensePolicy?: boolean;
   acknowledgedHostGrantExpensePolicy?: boolean;
   hasInvoiceOption?: YesNoOption;
-  invoiceFile?: Attachment;
+  invoiceFile?: Attachment | null;
   invoiceNumber?: string | null;
   invoiceInfo?: string;
 };

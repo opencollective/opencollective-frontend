@@ -178,12 +178,13 @@ export const WhoIsGettingPaidForm = memoWithGetFormProps(function WhoIsGettingPa
         {(personalProfile || isLoading) && (
           <RadioGroupCard
             data-cy="payee-myself-option"
-            value={!isLoading ? personalProfile.slug : ''}
+            // The personal profile is set once loading is done
+            value={!isLoading ? personalProfile!.slug : ''}
             disabled={isLoading || props.isSubmitting}
-            checked={isLoading ? false : props.payeeSlug === personalProfile.slug}
+            checked={isLoading ? false : props.payeeSlug === personalProfile!.slug}
             showSubcontent={
               !isLoading &&
-              props.payeeSlug === personalProfile.slug &&
+              props.payeeSlug === personalProfile!.slug &&
               (isEmpty(personalProfile?.legalName) || isUSEntityRequired(personalProfile))
             }
             subContent={
@@ -246,7 +247,7 @@ export const WhoIsGettingPaidForm = memoWithGetFormProps(function WhoIsGettingPa
                     disabled={props.isSubmitting}
                     collectives={otherProfiles}
                     collective={payeeKind === PayeeKind.FIND_ACCOUNT_I_ADMINISTER ? null : props.payee}
-                    onChange={e => {
+                    onChange={(e: { value: { slug?: string } }) => {
                       const slug = e.value.slug;
                       setFieldValue('payeeSlug', !slug ? PAYEE_SLUG_FIND_ACCOUNT_I_ADMINISTER : slug);
                     }}
@@ -317,7 +318,7 @@ export const WhoIsGettingPaidForm = memoWithGetFormProps(function WhoIsGettingPa
                     CollectiveType.PROJECT,
                     CollectiveType.USER,
                   ]}
-                  onChange={option => {
+                  onChange={(option: { value?: { id?: string | number; slug?: string } | null } | null) => {
                     if (option?.value?.id) {
                       props.setFieldValue('inviteeExistingAccount', option.value.slug);
                       props.setFieldValue('payeeSlug', PAYEE_SLUG_INVITE_EXISTING_USER);
@@ -436,8 +437,10 @@ function VendorOptionWrapper() {
 
 const VENDOR_SEARCH_LIMIT = 20;
 
-const getVendorSearchResults = (data: { host?: { vendors?: { nodes?: unknown[] } } } | undefined) =>
-  data?.host?.vendors?.nodes as React.ComponentProps<typeof CollectivePickerAsync>['defaultCollectives'];
+const getVendorSearchResults = (data: unknown) =>
+  (data as { host?: { vendors?: { nodes?: unknown[] } } } | undefined)?.host?.vendors?.nodes as React.ComponentProps<
+    typeof CollectivePickerAsync
+  >['defaultCollectives'];
 
 // eslint-disable-next-line prefer-arrow-callback
 const VendorOption = React.memo(function VendorOption(props: {
@@ -454,13 +457,14 @@ const VendorOption = React.memo(function VendorOption(props: {
   const isHostAdmin = LoggedInUser?.isAdminOfCollective(props.host);
   const isBeneficiary = props.expenseTypeOption === ExpenseType.GRANT;
   const { createVendorFromSearch, isCreatingVendor } = useQuickCreateVendor({
-    host: props.host,
+    // The vendor option is only displayed once the host is loaded
+    host: props.host!,
     canBeUsedWithAccounts: props.account?.id ? [pick(props.account, 'id')] : [],
     isBeneficiary,
   });
   // Setting a state variable to keep the Vendor option open when a vendor that is not part of the preloaded vendors is selected
-  const [selectedVendor, setSelectedVendor] = React.useState(undefined);
-  const hostSlug = props.host.slug;
+  const [selectedVendor, setSelectedVendor] = React.useState<{ slug?: string } | undefined>(undefined);
+  const hostSlug = props.host!.slug;
   const accountId = props.account?.id;
   // Same filter as the default options: only the vendors the expense account can use
   const getSearchVariables = React.useCallback(
@@ -476,7 +480,7 @@ const VendorOption = React.memo(function VendorOption(props: {
   const isPickingVendor = payeeKind === PayeeKind.VENDOR_PICKER || payeeKind === PayeeKind.NEW_VENDOR;
   const isVendorSelected =
     isPickingVendor ||
-    props.vendorsForAccount.some(v => v.slug === props.payeeSlug) ||
+    props.vendorsForAccount!.some(v => v.slug === props.payeeSlug) ||
     selectedVendor?.slug === props.payeeSlug ||
     (props.payee?.type === CollectiveType.VENDOR && props.payee.slug === props.payeeSlug);
 
@@ -507,7 +511,7 @@ const VendorOption = React.memo(function VendorOption(props: {
             {...(isHostAdmin
               ? quickCreateVendorCollectivePickerOptions(createVendorFromSearch, { isBeneficiary })
               : {})}
-            onChange={e => {
+            onChange={(e: { value: { slug?: string } }) => {
               const selected = e.value;
               const slug = selected?.slug;
               setSelectedVendor(selected);
@@ -540,7 +544,8 @@ function LegalNameWarning(props: {
   const onSubmitLegalName = React.useCallback(async () => {
     try {
       setLoading(true);
-      await updateLegalName(props.account.id, legalName);
+      // The warning is only displayed for an account
+      await updateLegalName(props.account!.id, legalName);
       setLegalNameUpdated(true);
       toast({
         variant: 'success',
@@ -551,7 +556,7 @@ function LegalNameWarning(props: {
     } finally {
       setLoading(false);
     }
-  }, [updateLegalName, props.account.id, legalName, toast, intl]);
+  }, [updateLegalName, props.account, legalName, toast, intl]);
 
   if (legalNameUpdated) {
     return (
@@ -606,7 +611,8 @@ function USPersonWarning(props: {
   const onSubmitUSPerson = React.useCallback(async () => {
     try {
       setLoading(true);
-      await updateUSEntityStatus(props.account.id, isUSEntity);
+      // The warning is only displayed for an account, once the choice is made
+      await updateUSEntityStatus(props.account!.id, isUSEntity!);
       setUsPersonUpdated(true);
       toast({
         variant: 'success',
@@ -617,7 +623,7 @@ function USPersonWarning(props: {
     } finally {
       setLoading(false);
     }
-  }, [updateUSEntityStatus, props.account.id, isUSEntity, toast, intl]);
+  }, [updateUSEntityStatus, props.account, isUSEntity, toast, intl]);
 
   if (usPersonUpdated) {
     return (

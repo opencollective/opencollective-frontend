@@ -109,7 +109,12 @@ export function getLastUsedPayoutProfile(
 
 /** The payout method most recently used for the given payee, if still available */
 export function getLastUsedPayoutMethod(
-  options: Pick<ExpenseFormOptions, 'recentlySubmittedExpenses' | 'payoutMethods'>,
+  // The recently submitted expenses come from the expense form or the payout method form queries: only these fields are read
+  options: Pick<ExpenseFormOptions, 'payoutMethods'> & {
+    recentlySubmittedExpenses?: {
+      nodes?: ({ payee: { slug: string }; payoutMethod?: { id: string } | null } | null)[] | null;
+    } | null;
+  },
   payeeSlug: string | null | undefined,
 ) {
   const lastUsedPayoutMethodId = (options.recentlySubmittedExpenses?.nodes || []).find(
@@ -219,7 +224,8 @@ const hydrateFromExpense: Rule = {
       accountSlug: expense.account.slug,
       expenseTypeOption: expense.type,
       payoutMethodId: expense.payoutMethod?.id,
-      tags: expense.tags,
+      // The API doesn't return null entries in the tags list
+      tags: expense.tags as string[],
       title: expense.description,
       privateMessage: expense.privateMessage,
     };

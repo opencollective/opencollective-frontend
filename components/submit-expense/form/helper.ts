@@ -9,9 +9,11 @@ export function memoWithGetFormProps<P extends object, GetFormProps extends (for
   Component: React.FunctionComponent<P>,
   getFormProps: GetFormProps,
 ): React.MemoExoticComponent<React.FunctionComponent<P>> & { getFormProps: GetFormProps } {
-  const c = React.memo(Component);
-  c['getFormProps'] = getFormProps;
-  return c as React.MemoExoticComponent<React.FunctionComponent<P>> & { getFormProps: GetFormProps };
+  const c = React.memo(Component) as React.MemoExoticComponent<React.FunctionComponent<P>> & {
+    getFormProps: GetFormProps;
+  };
+  c.getFormProps = getFormProps;
+  return c;
 }
 
 /**

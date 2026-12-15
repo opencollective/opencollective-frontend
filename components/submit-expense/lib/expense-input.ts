@@ -32,9 +32,9 @@ export type ExpenseSubmissionPlan =
   | { kind: 'edit'; variables: EditExpenseFromDashboardMutationVariables };
 
 /** Expense types whose items carry their own attachment (receipt) */
-const TYPES_WITH_ITEM_ATTACHMENTS: Array<ExpenseType | undefined> = [ExpenseType.RECEIPT, ExpenseType.CHARGE];
+const TYPES_WITH_ITEM_ATTACHMENTS: Array<ExpenseType | null | undefined> = [ExpenseType.RECEIPT, ExpenseType.CHARGE];
 
-const getAttachmentUrl = (attachment: Attachment | undefined): string | undefined =>
+const getAttachmentUrl = (attachment: Attachment | null | undefined): string | null | undefined =>
   typeof attachment === 'string' ? attachment : attachment?.url;
 
 export function generateGrantTitle(
@@ -42,7 +42,8 @@ export function generateGrantTitle(
   payee: ExpenseFormOptions['payee'],
   invitee: ExpenseFormOptions['invitee'],
 ): string {
-  return `${account.name} - ${payee ? payee.name : invitee?.name}`;
+  // The account is loaded by the time a grant title is generated
+  return `${account!.name} - ${payee ? payee.name : invitee?.name}`;
 }
 
 /**
@@ -89,7 +90,8 @@ function getItemsInput(values: ExpenseFormValues): ExpenseCreateInput['items'] {
   // The form schema requires items, and each of them to have an amount
   return values.expenseItems!.map(ei => ({
     id: ei.id,
-    description: ei.description,
+    // The API requires a description (`String!`) and the form schema validates it
+    description: ei.description!,
     amountV2: {
       valueInCents: ei.amount!.valueInCents,
       currency: ei.amount!.currency as Currency,
@@ -122,7 +124,8 @@ function getExpenseInput(
     description:
       values.expenseTypeOption === ExpenseType.GRANT && isEmpty(values.title)
         ? generateGrantTitle(options.account, options.payee, options.invitee)
-        : values.title,
+        : // The API requires a description (`String!`) and the form schema requires a title
+          values.title!,
     reference:
       values.expenseTypeOption === ExpenseType.INVOICE && values.hasInvoiceOption === YesNoOption.YES
         ? values.invoiceNumber
@@ -130,7 +133,8 @@ function getExpenseInput(
     payee: { slug: options.payee?.slug },
     payeeLocation: values.payeeLocation,
     payoutMethod: getPayoutMethodInput(values),
-    type: values.expenseTypeOption,
+    // The API requires a type (`ExpenseType!`) and the form schema requires it
+    type: values.expenseTypeOption!,
     accountingCategory: values.accountingCategoryId ? { id: values.accountingCategoryId } : null,
     attachedFiles: (values.additionalAttachments ?? []).map(a => ({ url: getAttachmentUrl(a) })),
     currency: options.expenseCurrency,

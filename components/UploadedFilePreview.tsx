@@ -80,7 +80,7 @@ type UploadedFilePreviewProps = Omit<React.ComponentProps<typeof CardContainer>,
   isPrivate?: boolean;
   isLoading?: boolean;
   isDownloading?: boolean;
-  url?: string;
+  url?: string | null;
   size?: number | number[];
   maxHeight?: number | string;
   alt?: string;

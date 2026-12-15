@@ -1,9 +1,14 @@
 import React from 'react';
+import type { FetchResult } from '@apollo/client';
 import type { FormikContextType } from 'formik';
 import { FormikProvider } from 'formik';
 import { X } from 'lucide-react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
+import type {
+  CreateExpenseFromDashboardMutation,
+  EditExpenseFromDashboardMutation,
+} from '../../lib/graphql/types/v2/graphql';
 import { ExpenseType } from '../../lib/graphql/types/v2/graphql';
 import { i18nGraphqlException } from '@/lib/errors';
 import { useNavigationWarning } from '@/lib/hooks/useNavigationWarning';
@@ -51,7 +56,7 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
 
   const { toast } = useToast();
 
-  const [submittedExpenseId, setSubmittedExpenseId] = React.useState(null);
+  const [submittedExpenseId, setSubmittedExpenseId] = React.useState<number | null>(null);
 
   const [confirmNavigation] = useNavigationWarning({
     enabled: !submittedExpenseId,
@@ -79,8 +84,11 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
    * @see README.md - API Error Handling section for error handling patterns
    */
   const onSuccess = React.useCallback(
-    (result, type: 'edit' | 'new' | 'invite') => {
-      setSubmittedExpenseId(result.data.expense.legacyId);
+    (
+      result: FetchResult<CreateExpenseFromDashboardMutation> | FetchResult<EditExpenseFromDashboardMutation>,
+      type: 'edit' | 'new' | 'invite',
+    ) => {
+      setSubmittedExpenseId(result.data!.expense.legacyId);
       switch (type) {
         case 'edit': {
           toast({
@@ -114,7 +122,7 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
    * @see README.md - API Error Handling section for error handling patterns
    */
   const onError = React.useCallback(
-    err => {
+    (err: unknown) => {
       toast({ variant: 'error', message: i18nGraphqlException(intl, err) });
     },
     [intl, toast],
@@ -203,9 +211,8 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
         className={'overflow-hidden rounded-none p-0 sm:max-w-screen sm:min-w-screen sm:rounded-none sm:p-0'}
         onEscapeKeyDown={e => {
           e.preventDefault();
-          if (open) {
-            handleOnClose();
-          }
+          // `open` here is the global `window.open`, so this check was always true: close unconditionally
+          handleOnClose();
         }}
       >
         <div className="flex h-dvh max-w-screen min-w-screen flex-col overflow-hidden sm:bg-slate-50">
@@ -270,8 +277,11 @@ function ExpenseFormikContainer(props: {
   duplicateExpense?: boolean;
   expenseId?: number;
   customData?: Record<string, unknown>;
-  onError: (err) => void;
-  onSuccess: (result, type: 'edit' | 'new' | 'invite') => void;
+  onError: (err: unknown) => void;
+  onSuccess: (
+    result: FetchResult<CreateExpenseFromDashboardMutation> | FetchResult<EditExpenseFromDashboardMutation>,
+    type: 'edit' | 'new' | 'invite',
+  ) => void;
   onExpenseInviteDeclined: () => void;
 }) {
   const startOptions = React.useRef({
@@ -281,7 +291,7 @@ function ExpenseFormikContainer(props: {
   });
 
   const [activeStep, setActiveStep] = React.useState(Step.WHO_IS_PAYING);
-  const onVisibleSectionChange = React.useCallback(v => setActiveStep(v as Step), []);
+  const onVisibleSectionChange = React.useCallback((v: string) => setActiveStep(v as Step), []);
 
   const expenseForm = useExpenseForm({
     initialValues: {

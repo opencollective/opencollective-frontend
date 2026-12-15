@@ -3,6 +3,7 @@ import { isNil, pick } from 'lodash-es';
 import { ChevronDown } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
+import type { AccountingCategory } from '../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../lib/hooks/useLoggedInUser';
 
 import { MemoizedAccountingCategorySelect } from '../../../components/AccountingCategorySelect';
@@ -49,7 +50,7 @@ export const ExpenseCategorySection = memoWithGetFormProps(function ExpenseCateg
   const isHostAdmin = Boolean(LoggedInUser?.isAdminOfCollective(host));
 
   const onAccountingCategorySelectChange = React.useCallback(
-    value => {
+    (value: AccountingCategory | null) => {
       setFieldValue('accountingCategoryId', value ? value.id : null);
     },
     [setFieldValue],

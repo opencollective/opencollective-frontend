@@ -75,7 +75,7 @@ type ExpenseFormActionsConfig = {
   /** Reloads the data shown by the form */
   resync: () => Promise<unknown> | unknown;
   /** The account a new payout method belongs to, when not given to `savePayoutMethod` */
-  defaultPayoutMethodAccountSlug?: string;
+  defaultPayoutMethodAccountSlug?: string | null;
   onPayoutMethodSaved?: (payoutMethodId: string, opts: { isNew: boolean }) => void;
   onPayoutMethodRemoved?: (payoutMethodId: string) => void;
   onPayeeOrganizationCreated?: (organization: CreateOrganizationFromExpenseFlowMutation['createOrganization']) => void;
@@ -110,12 +110,16 @@ export function useExpenseFormActions(config: ExpenseFormActionsConfig): Expense
         const isNew = !payoutMethod.id;
         if (isNew) {
           const response = await createPayoutMethod({
-            variables: { payoutMethod, payeeSlug: opts.accountSlug ?? defaultPayoutMethodAccountSlug },
+            variables: {
+              payoutMethod, // The API requires the payee slug (`String!`): it is set once the payee is chosen
+              payeeSlug: (opts.accountSlug ?? defaultPayoutMethodAccountSlug)!,
+            },
           });
-          payoutMethodId = response.data.createPayoutMethod.id;
+          // A mutation that resolves has data (errors throw)
+          payoutMethodId = response.data!.createPayoutMethod!.id;
         } else {
           const response = await editPayoutMethod({ variables: { payoutMethod } });
-          payoutMethodId = response.data.editPayoutMethod.id;
+          payoutMethodId = response.data!.editPayoutMethod.id;
         }
 
         await resync();
