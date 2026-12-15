@@ -1,4 +1,5 @@
 import React from 'react';
+import type { FieldProps, FormikErrors } from 'formik';
 import { Field, useFormikContext } from 'formik';
 import { compact, get, set } from 'lodash-es';
 import { defineMessages, useIntl } from 'react-intl';
@@ -39,8 +40,19 @@ const msg = defineMessages({
  * Pass `isPaypalConnectEnabled: true` when the platform has PayPal Connect configured —
  * in that case a `connectedAccountId` is required instead of a manually typed email.
  */
-export const validatePayoutMethod = (payoutMethod, { isPaypalConnectEnabled = false } = {}) => {
-  const errors = {};
+/** The values of a payout method, as edited by the form */
+type PayoutMethodFormValues = {
+  id?: string | null;
+  type?: string | null;
+  isVerified?: boolean | null;
+  data?: { currency?: string | null; accountHolderName?: string | null } | null;
+};
+
+export const validatePayoutMethod = (
+  payoutMethod: PayoutMethodFormValues | null | undefined,
+  { isPaypalConnectEnabled = false } = {},
+) => {
+  const errors: FormikErrors<PayoutMethodFormValues> = {};
 
   if (!payoutMethod || !payoutMethod.type) {
     set(errors, 'type', createError(ERROR.FORM_FIELD_REQUIRED));
@@ -82,6 +94,18 @@ export const validatePayoutMethod = (payoutMethod, { isPaypalConnectEnabled = fa
  * This component is **fully controlled**, you need to call `validatePayoutMethod`
  * to proceed with the validation and pass the result with the `errors` prop.
  */
+type PayoutMethodFormProps = {
+  payoutMethod: PayoutMethodFormValues;
+  fieldsPrefix?: string;
+  host?: React.ComponentProps<typeof PayoutBankInformationForm>['host'];
+  required?: boolean;
+  alwaysSave?: boolean;
+  disabled?: boolean;
+  /** When true, the PayPal Connect SDK button is shown and the manual email field is hidden */
+  isPaypalConnectEnabled?: boolean;
+  onlyDataFields?: boolean;
+};
+
 const PayoutMethodForm = ({
   payoutMethod,
   fieldsPrefix,
@@ -89,35 +113,36 @@ const PayoutMethodForm = ({
   required,
   alwaysSave = false,
   disabled = false,
-  /** When true, the PayPal Connect SDK button is shown and the manual email field is hidden */
   isPaypalConnectEnabled = false,
   onlyDataFields = false,
-}) => {
+}: PayoutMethodFormProps) => {
   const intl = useIntl();
   const { formatMessage } = intl;
   const isNew = !payoutMethod.id;
   const form = useFormikContext();
-  const getFieldName = React.useCallback(field => compact([fieldsPrefix, field]).join('.'), [fieldsPrefix]);
+  const getFieldName = React.useCallback((field: string) => compact([fieldsPrefix, field]).join('.'), [fieldsPrefix]);
   const currencyFieldName = getFieldName('data.currency');
 
   const { setFieldValue } = form;
   const onCurrencyPickerChange = React.useCallback(
-    currency => {
+    (currency: string) => {
       setFieldValue(currencyFieldName, currency);
     },
     [currencyFieldName, setFieldValue],
   );
 
+  // `payoutMethod.data` is always set for the payout methods this form receives (see the guard list)
+  const payoutMethodCurrency = payoutMethod.data!.currency;
   // We used to allow any currency for PayPal payout methods. To gracefully migrate them, we allow editing but reset the currency if it's not supported.
   React.useEffect(() => {
     if (
       payoutMethod.type === PayoutMethodType.PAYPAL &&
-      payoutMethod.data?.currency &&
-      !PayPalSupportedCurrencies.includes(payoutMethod.data.currency)
+      payoutMethodCurrency &&
+      !(PayPalSupportedCurrencies as readonly string[]).includes(payoutMethodCurrency)
     ) {
       setFieldValue(currencyFieldName, null);
     }
-  }, [payoutMethod.data.currency, payoutMethod.type, currencyFieldName, setFieldValue]);
+  }, [payoutMethodCurrency, payoutMethod.type, currencyFieldName, setFieldValue]);
 
   return (
     <div className="space-y-3">
@@ -229,7 +254,7 @@ const PayoutMethodForm = ({
       {isNew && !alwaysSave && (
         <div className="mt-4">
           <Field name={getFieldName('isSaved')}>
-            {({ field, form }) => (
+            {({ field, form }: FieldProps) => (
               <div className="flex items-center gap-2">
                 <Checkbox
                   {...field}

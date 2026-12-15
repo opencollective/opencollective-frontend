@@ -129,7 +129,7 @@ type ProcessAction = `${ExpenseProcessAction}`;
 type PermissionButtonProps = React.ComponentProps<typeof Button> & {
   icon: React.ReactNode;
   label: React.ReactNode;
-  permission: ProcessPermissions['approve'];
+  permission: NonNullable<ProcessPermissions['approve']>;
   buttonStyle?: string;
 };
 
@@ -141,9 +141,10 @@ const PermissionButton = ({ icon, label, permission, ...props }: PermissionButto
       {label}
     </Button>
   );
+  // `descriptor` is only used when there is a reason, which is also when it is looked up
   // Widened so that react-intl doesn't expect the values of one specific message
-  const descriptor: MessageDescriptor | undefined = ReasonMessage[permission.reason];
-  const message = permission.reason && intl.formatMessage(descriptor, permission.reasonDetails);
+  const descriptor: MessageDescriptor | undefined = permission.reason ? ReasonMessage[permission.reason] : undefined;
+  const message = permission.reason && intl.formatMessage(descriptor!, permission.reasonDetails);
   if (message) {
     button = <StyledTooltip content={message}>{button}</StyledTooltip>;
   }
@@ -156,15 +157,19 @@ type ApproveModalProps = React.ComponentProps<typeof ApproveExpenseModal>;
 /** The fields read here and by the buttons and modals rendered below */
 type ProcessedExpense = ApproveModalProps['expense'] &
   React.ComponentProps<typeof MarkExpenseAsUnpaidButton>['expense'] &
-  React.ComponentProps<typeof ConfirmProcessExpenseModal>['expense'] & {
-    createdByAccount?: { legacyId?: number };
+  React.ComponentProps<typeof ConfirmProcessExpenseModal>['expense'] &
+  React.ComponentProps<typeof PayExpenseButton>['expense'] & {
+    createdByAccount?: { legacyId?: number | null } | null;
     securityChecks?: React.ComponentProps<typeof SecurityChecksButton>['expense']['securityChecks'];
   };
 
 type ProcessExpenseButtonsProps = {
   expense: ProcessedExpense;
-  collective: ApproveModalProps['account'] & Parameters<typeof collectiveAdminsMustConfirmAccountingCategory>[0];
+  collective: ApproveModalProps['account'] &
+    Parameters<typeof collectiveAdminsMustConfirmAccountingCategory>[0] &
+    React.ComponentProps<typeof PayExpenseButton>['collective'];
   host: ApproveModalProps['host'] &
+    React.ComponentProps<typeof PayExpenseButton>['host'] &
     Parameters<typeof collectiveAdminsMustConfirmAccountingCategory>[1] &
     Parameters<typeof getExpensePipelineOverviewRefetchQueries>[0] & { slug?: string };
   permissions: ProcessPermissions;
@@ -199,9 +204,9 @@ const ProcessExpenseButtons = ({
   disabled = undefined,
 }: ProcessExpenseButtonsProps) => {
   const [confirmProcessExpenseAction, setConfirmProcessExpenseAction] =
-    React.useState<ConfirmProcessExpenseModalType>();
+    React.useState<ConfirmProcessExpenseModalType | null>(null);
   const [showApproveExpenseModal, setShowApproveExpenseModal] = React.useState(false);
-  const [selectedAction, setSelectedAction] = React.useState(null);
+  const [selectedAction, setSelectedAction] = React.useState<ProcessAction | null>(null);
   const [processExpense, { loading, error }] = useMutation(processExpenseButtonsMutation);
   const intl = useIntl();
   const { toast } = useToast();
@@ -307,10 +312,11 @@ const ProcessExpenseButtons = ({
     };
   };
 
+  // `permissions.approve` is always selected by the callers' permissions fragment (see the guard list)
   return (
     <React.Fragment>
       {!isViewingExpenseInHostContext &&
-        (permissions.approve.allowed || permissions.approve.reason === PERMISSION_CODES.AUTHOR_CANNOT_APPROVE) && (
+        (permissions.approve!.allowed || permissions.approve!.reason === PERMISSION_CODES.AUTHOR_CANNOT_APPROVE) && (
           <PermissionButton
             {...getButtonProps('APPROVE')}
             onClick={() => {
@@ -323,7 +329,7 @@ const ProcessExpenseButtons = ({
             buttonStyle="secondary"
             data-cy="approve-button"
             icon={<ApproveIcon size={12} />}
-            permission={permissions.approve}
+            permission={permissions.approve!}
             label={
               <ButtonLabel>
                 <FormattedMessage id="actions.approve" defaultMessage="Approve" />
@@ -334,7 +340,10 @@ const ProcessExpenseButtons = ({
       {(permissions.canPay || permissions.canMarkAsPaid) && (
         <PayExpenseButton
           {...getButtonProps('PAY')}
-          onSubmit={triggerAction}
+          // The pay modal only submits the actions and the payment params of the expense process mutation
+          onSubmit={(action, paymentParams) =>
+            triggerAction(action as ProcessAction, paymentParams as ProcessExpensePaymentParams)
+          }
           expense={expense}
           collective={collective}
           host={host}
@@ -362,7 +371,8 @@ const ProcessExpenseButtons = ({
           variant="outlineDestructive"
           data-cy="spam-button"
           onClick={() => {
-            const isSubmitter = expense.createdByAccount.legacyId === LoggedInUser?.CollectiveId;
+            // `createdByAccount` is always selected by the expense fragments the callers pass
+            const isSubmitter = expense.createdByAccount!.legacyId === LoggedInUser?.CollectiveId;
 
             if (isSubmitter) {
               toast({
@@ -444,7 +454,7 @@ const ProcessExpenseButtons = ({
           onDelete={onDelete}
         />
       )}
-      {displaySecurityChecks && expense?.securityChecks?.length > 0 && (
+      {displaySecurityChecks && (expense?.securityChecks?.length ?? 0) > 0 && (
         <SecurityChecksButton
           {...buttonProps}
           minWidth={0}

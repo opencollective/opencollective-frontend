@@ -12,6 +12,7 @@ import { i18nExpenseStatus } from '../../lib/i18n/expense';
 
 import { Box, Flex } from '../Grid';
 import StyledButton from '../StyledButton';
+import type { StyledTagProps } from '../StyledTag';
 import StyledTag from '../StyledTag';
 
 import ConfirmProcessExpenseModal, { type ConfirmProcessExpenseModalType } from './ConfirmProcessExpenseModal';
@@ -73,12 +74,28 @@ const ChevronDownIcon = styled(ChevronDown)`
   color: inherit;
 `;
 
-const AdminExpenseStatusTag = ({ expense, host, collective, ...props }) => {
+type ProcessButtonsProps = React.ComponentProps<typeof ProcessExpenseButtons>;
+
+type AdminExpenseStatusTagProps = Omit<StyledTagProps, 'type'> & {
+  expense: ProcessButtonsProps['expense'] & {
+    status: string;
+    onHold?: boolean | null;
+    permissions: ProcessButtonsProps['permissions'] & {
+      canMarkAsIncomplete?: boolean;
+      canHold?: boolean;
+      canRelease?: boolean;
+    };
+  };
+  host: ProcessButtonsProps['host'];
+  collective: ProcessButtonsProps['collective'];
+};
+
+const AdminExpenseStatusTag = ({ expense, host, collective, ...props }: AdminExpenseStatusTagProps) => {
   const intl = useIntl();
-  const wrapperRef = React.useRef(undefined);
+  const wrapperRef = React.useRef<HTMLDivElement>(null);
   const [showPopup, setShowPopup] = React.useState(false);
   const [isClosable, setClosable] = React.useState(true);
-  const [processModal, setProcessModal] = React.useState<ConfirmProcessExpenseModalType>();
+  const [processModal, setProcessModal] = React.useState<ConfirmProcessExpenseModalType | null>(null);
   const hideProcessExpenseButtons = expense?.status === ExpenseStatus.APPROVED;
   const buttonProps: Record<string, unknown> = { px: 2, py: 2, isBorderless: true, width: '100%', textAlign: 'left' };
   const status = expense.onHold ? 'ON_HOLD' : expense.status;

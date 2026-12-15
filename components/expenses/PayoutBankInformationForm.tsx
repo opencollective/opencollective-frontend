@@ -50,7 +50,7 @@ type AvailableCurrency = { code: string; minInvoiceAmount?: number };
 type WiseHost = {
   slug?: string;
   currency?: Currency;
-  transferwise?: { availableCurrencies?: AvailableCurrency[] };
+  transferwise?: { availableCurrencies?: AvailableCurrency[] | null } | null;
 };
 
 type ClassNames = {

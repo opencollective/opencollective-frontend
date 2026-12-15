@@ -1,5 +1,5 @@
 import React from 'react';
-import type { ApolloCache, DefaultContext, MutationUpdaterFunction } from '@apollo/client';
+import type { ApolloCache, DefaultContext, MutationUpdaterFunction, Reference } from '@apollo/client';
 import { Mutation } from '@apollo/client/react/components';
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -35,7 +35,7 @@ const removeExpenseFromCache: MutationUpdaterFunction<
           return {
             ...existingExpenses,
             totalCount: existingExpenses.totalCount - 1,
-            nodes: existingExpenses.nodes.filter(expense => deleteExpense.id !== readField('id', expense)),
+            nodes: existingExpenses.nodes.filter((expense: Reference) => deleteExpense.id !== readField('id', expense)),
           };
         }
       },

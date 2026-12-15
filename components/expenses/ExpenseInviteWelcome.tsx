@@ -4,7 +4,12 @@ import { clsx } from 'clsx';
 import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
-import { type AccountHoverCardFieldsFragment, AccountType } from '../../lib/graphql/types/v2/graphql';
+import {
+  type AccountHoverCardFieldsFragment,
+  AccountType,
+  type ExpenseInvitePayeeAccountQuery,
+  type ExpenseInvitePayeeAccountQueryVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { cn } from '@/lib/utils';
 
@@ -84,8 +89,12 @@ const isAccountInaccessibleError = (error: ApolloError | undefined) =>
 const useInvitePayeeAccess = (payeeSlug: string | undefined) => {
   const { LoggedInUser, loadingLoggedInUser } = useLoggedInUser();
   // Also fetched for logged-out visitors: drafts created from a slug don't store the payee's name
-  const { data, loading, error, refetch } = useQuery(expenseInvitePayeeAccountQuery, {
-    variables: { slug: payeeSlug },
+  const { data, loading, error, refetch } = useQuery<
+    ExpenseInvitePayeeAccountQuery,
+    ExpenseInvitePayeeAccountQueryVariables
+  >(expenseInvitePayeeAccountQuery, {
+    // The query is skipped without a slug
+    variables: { slug: payeeSlug! },
     skip: !payeeSlug || loadingLoggedInUser,
     notifyOnNetworkStatusChange: true,
   });
@@ -205,7 +214,7 @@ export default function ExpenseInviteWelcome(props: ExpenseInviteWelcomeProps) {
               </div>
             )}
             {props.onContinueSubmissionClick && payeeAccess === InvitePayeeAccess.ALLOWED && (
-              <Button size="sm" onClick={() => props.onContinueSubmissionClick()}>
+              <Button size="sm" onClick={() => props.onContinueSubmissionClick!()}>
                 <FormattedMessage defaultMessage="Continue submission" id="rfhXwf" />
               </Button>
             )}
@@ -263,7 +272,7 @@ export function ExpenseInviteRecipientNote(props: ExpenseInviteRecipientNoteProp
               <div className="flex items-center gap-2 truncate">
                 <Avatar collective={props.expense.createdByAccount} radius={32} />
                 <div>
-                  <div className="text-sm font-medium">{props.expense.createdByAccount.name}</div>
+                  <div className="text-sm font-medium">{props.expense.createdByAccount!.name}</div>
                   <div className="text-xs text-muted-foreground">
                     <DateTime value={props.expense.createdAt} />
                   </div>

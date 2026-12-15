@@ -81,8 +81,8 @@ type AdministeredAccount = Parameters<LoggedInUser['isAdminOfCollective']>[0];
 
 type TransactionsExpense = {
   legacyId: number;
-  host?: { id?: string; slug?: string };
-  account?: { slug?: string };
+  host?: { id?: string; slug?: string } | null;
+  account?: { slug?: string } | null;
 };
 
 const getTransactionsUrl = (
@@ -100,7 +100,7 @@ const getTransactionsUrl = (
 type DuplicableExpense = {
   type?: `${ExpenseType}`;
   status?: `${ExpenseStatus}`;
-  createdByAccount?: { legacyId?: number };
+  createdByAccount?: { legacyId?: number | null } | null;
   account?: AdministeredAccount;
   payee?: AdministeredAccount;
   host?: AdministeredAccount;
@@ -126,7 +126,7 @@ type MoreActionsExpense = DuplicableExpense &
   TransactionsExpense &
   React.ComponentProps<typeof ConfirmProcessExpenseModal>['expense'] & {
     id: string;
-    publicId?: string;
+    publicId: string;
     payee?: React.ComponentProps<typeof DownloadLegalDocument>['account'];
     permissions?: Partial<ExpensePermissions>;
   };
@@ -356,11 +356,12 @@ const ExpenseMoreActionsButton = ({
                   )}
                 </ExpenseInvoiceDownloadHelper>
               )}
+            {/* `canDownloadTaxForm` implies that the payee is set */}
             {permissions.canDownloadTaxForm &&
               (get(expense, 'receivedTaxForms.nodes', []) as LegalDocument[])
                 .filter(doc => Boolean(doc.documentLink))
                 .map(taxForm => (
-                  <DownloadLegalDocument key={taxForm.id} legalDocument={taxForm} account={expense.payee}>
+                  <DownloadLegalDocument key={taxForm.id} legalDocument={taxForm} account={expense.payee!}>
                     {({ isDownloading, download }) => (
                       <Action
                         key={taxForm.id}
@@ -447,7 +448,8 @@ const ExpenseMoreActionsButton = ({
                 onExpenseUpdate?.();
               }
             }}
-            expenseId={duplicateExpenseId}
+            // `null` (no expense to duplicate) is read as a missing id: the flow only tests it for truthiness
+            expenseId={duplicateExpenseId as number | undefined}
             duplicateExpense={!!duplicateExpenseId}
           />
         </React.Suspense>

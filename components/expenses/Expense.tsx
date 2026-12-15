@@ -48,12 +48,13 @@ import ExpenseSummary from './ExpenseSummary';
 import PrivateCommentsMessage from './PrivateCommentsMessage';
 import TaxFormMessage from './TaxFormMessage';
 
-const getVariableFromProps = (props: { legacyExpenseId?: number; draftKey?: string }) => {
+const getVariableFromProps = (props: { legacyExpenseId?: number | null; draftKey?: string }) => {
   const firstOfCurrentYear = dayjs(new Date(new Date().getFullYear(), 0, 1))
     .utc(true)
     .toISOString();
   return {
-    legacyExpenseId: props.legacyExpenseId,
+    // The expense page always sets the id. The drawer can render without one (see the guard list)
+    legacyExpenseId: props.legacyExpenseId!,
     draftKey: props.draftKey || null,
     totalPaidExpensesDateFrom: firstOfCurrentYear,
   };
@@ -87,7 +88,7 @@ const ExpenseHeader = styled(H1)<{ inDrawer?: boolean }>`
 interface ExpenseProps {
   collectiveSlug?: string;
   parentCollectiveSlug?: string;
-  legacyExpenseId?: number;
+  legacyExpenseId?: number | null;
   draftKey?: string;
   client?: ApolloClient<object>;
   loading?: boolean;
@@ -187,7 +188,7 @@ function Expense(props: ExpenseProps) {
     [ExpenseStatus.PAID, ExpenseStatus.PROCESSING].includes(expense?.status) &&
     expense?.type === expenseTypes.CHARGE &&
     expense?.permissions?.canEdit &&
-    expense?.items?.every(item => !item.url);
+    expense?.items?.every((item: NonNullable<ExpenseType['items']>[number]) => !item.url);
   const isRecurring = expense?.recurringExpense;
   const inDrawer = Boolean(drawerActionsContainer);
 
@@ -208,8 +209,12 @@ function Expense(props: ExpenseProps) {
     return [data, query, variables] as const;
   };
 
-  const onDelete = async expense => {
-    const collective = expense.account;
+  const onDelete = async (expense: {
+    id: string;
+    account?: { slug: string; type?: string | null; parent?: { slug: string } | null } | null;
+  }) => {
+    // The expense that is deleted comes with its account
+    const collective = expense.account!;
     const parentCollectiveSlugRoute = collective.parent?.slug ? `${collective.parent?.slug}/` : '';
     const collectiveType = collective.parent ? getCollectiveTypeForUrl(collective) : undefined;
     const collectiveTypeRoute = collectiveType ? `${collectiveType}/` : '';
@@ -237,7 +242,11 @@ function Expense(props: ExpenseProps) {
     // refetch before fetching more as comments added to the cache can change the offset
     await refetch!();
     await fetchMore!({
-      variables: { legacyExpenseId, draftKey, offset: get(data, 'expense.comments.nodes', []).length },
+      variables: {
+        legacyExpenseId: legacyExpenseId!,
+        draftKey,
+        offset: get(data, 'expense.comments.nodes', []).length,
+      },
       updateQuery: (prev, { fetchMoreResult }) => {
         if (!fetchMoreResult) {
           return prev;
@@ -307,7 +316,7 @@ function Expense(props: ExpenseProps) {
         )}
       </ExpenseHeader>
 
-      {showTaxFormMsg && <TaxFormMessage expense={expense} refetch={refetch} />}
+      {showTaxFormMsg && <TaxFormMessage expense={expense} refetch={refetch!} />}
       {/* Inviter-only "invite is on its way" banner. Hidden for the invited recipient (who can decline
           the invite), so a logged-in invitee viewing the draft without a draftKey only sees the welcome banner. */}
       {isDraft && !isRecurring && !draftKey && !expense?.permissions?.canDeclineExpenseInvite && (
@@ -415,7 +424,8 @@ function Expense(props: ExpenseProps) {
               refetch!();
             }
           }}
-          expenseId={legacyExpenseId}
+          // `null` (no id) is read as missing by the flow, which only tests it for truthiness
+          expenseId={legacyExpenseId as number | undefined}
           draftKey={draftKey}
           submitExpenseTo={collective?.slug}
           endFlowButtonLabel={<FormattedMessage defaultMessage="View expense" id="CaE5Oi" />}
@@ -435,10 +445,11 @@ function Expense(props: ExpenseProps) {
               },
               { expenseId: expense.legacyId },
             )}
-            openFileUrl={openUrl}
+            // `null` (no file opened) is handled like a missing url by the viewer: it only tests it for truthiness
+            openFileUrl={openUrl as string | undefined}
             setOpenFileUrl={setOpenUrl}
             onClose={
-              isDrawer && isDesktop ? onClose : () => setState(state => ({ ...state, showFilesViewerModal: false }))
+              isDrawer && isDesktop ? onClose! : () => setState(state => ({ ...state, showFilesViewerModal: false }))
             }
             hideCloseButton={isDrawer && isDesktop}
           />,

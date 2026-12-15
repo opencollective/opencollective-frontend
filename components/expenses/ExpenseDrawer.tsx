@@ -1,6 +1,7 @@
 import React from 'react';
 import { useApolloClient, useQuery } from '@apollo/client';
 
+import type { ExpensePageQuery, ExpensePageQueryVariables } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { usePrevious } from '../../lib/hooks/usePrevious';
 import { PREVIEW_FEATURE_KEYS } from '../../lib/preview-features';
@@ -39,18 +40,21 @@ export default function ExpenseDrawer({
   const prevExpenseId = usePrevious(openExpenseLegacyId);
   const id = openExpenseLegacyId || prevExpenseId;
 
-  const { data, loading, error, refetch, fetchMore } = useQuery(expensePageQuery, {
-    variables: id
-      ? {
-          ...getVariablesFromQuery({ ExpenseId: id }),
-          hostSlug: dashboardAccount?.slug,
-          includeFiscalHostNote: Boolean(dashboardAccount?.slug),
-        }
-      : undefined,
-    skip: !id,
+  const { data, loading, error, refetch, fetchMore } = useQuery<ExpensePageQuery, ExpensePageQueryVariables>(
+    expensePageQuery,
+    {
+      variables: id
+        ? {
+            ...getVariablesFromQuery({ ExpenseId: id }),
+            hostSlug: dashboardAccount?.slug,
+            includeFiscalHostNote: Boolean(dashboardAccount?.slug),
+          }
+        : undefined,
+      skip: !id,
 
-    fetchPolicy: 'cache-and-network',
-  });
+      fetchPolicy: 'cache-and-network',
+    },
+  );
   const hasKeyboardShortcutsEnabled = LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.KEYBOARD_SHORTCUTS);
   const passesValidations = React.useMemo(() => {
     if (!validate || (!data?.expense && !loading && !error)) {
@@ -75,7 +79,12 @@ export default function ExpenseDrawer({
     >
       {passesValidations ? (
         <Expense
-          data={initialExpenseValues ? { ...data, expense: { ...initialExpenseValues, ...data?.expense } } : data}
+          // `Expense` declares its own shape, which expects the nullable fields of the query to be set
+          data={
+            (initialExpenseValues
+              ? { ...data, expense: { ...initialExpenseValues, ...data?.expense } }
+              : data) as React.ComponentProps<typeof Expense>['data']
+          }
           loading={loading || (!data && !error)}
           error={error}
           refetch={refetch}

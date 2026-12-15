@@ -163,12 +163,12 @@ export function usePayoutMethodForm(expense: Expense, onSubmit: (values: Expense
     () =>
       includeCurrentMethod &&
       expense.payoutMethod &&
-      !availablePayoutMethods.some(pm => pm.id === expense.payoutMethod.id)
+      !availablePayoutMethods.some(pm => pm.id === expense.payoutMethod!.id)
         ? [
             expense.payoutMethod,
             ...availablePayoutMethods.filter(
               method =>
-                expense.payoutMethod.type !== PayoutMethodType.ACCOUNT_BALANCE ||
+                expense.payoutMethod!.type !== PayoutMethodType.ACCOUNT_BALANCE ||
                 method.id !== NEW_ACCOUNT_BALANCE_PAYOUT_METHOD_ID,
             ),
           ]
@@ -189,11 +189,13 @@ export function usePayoutMethodForm(expense: Expense, onSubmit: (values: Expense
       const required = intl.formatMessage({ defaultMessage: 'Required', id: 'Seanpx' });
       if (values.payoutMethodId === NEW_PAYOUT_METHOD_ID) {
         errors.newPayoutMethod = validatePayoutMethod(values.newPayoutMethod, { isPaypalConnectEnabled });
-        if (!newPayoutMethodTypes.includes(values.newPayoutMethod.type)) {
+        if (!(newPayoutMethodTypes as Array<PayoutMethodType | undefined>).includes(values.newPayoutMethod.type)) {
           errors.newPayoutMethod.type = required;
         }
         if (!values.newPayoutMethod.data?.currency) {
-          errors.newPayoutMethod.data = { ...errors.newPayoutMethod.data, currency: required };
+          // `validatePayoutMethod` reports the errors of `data` as an object of errors per field, which the form errors type lacks
+          const newPayoutMethodErrors = errors.newPayoutMethod as { data?: object };
+          newPayoutMethodErrors.data = { ...newPayoutMethodErrors.data, currency: required };
         }
         if (!Object.keys(errors.newPayoutMethod).length) {
           delete errors.newPayoutMethod;

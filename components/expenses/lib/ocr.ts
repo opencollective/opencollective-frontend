@@ -81,7 +81,8 @@ export const updateExpenseFormWithUploadResult = (
     // Expense title/description
     if (!form.values.description) {
       // `uniqueOCRResult` was found among the results that have a parsed expense
-      formValues.description = uniqueOCRResult.parsingResult!.expense!.description;
+      // The parsed description can be missing: the form value is then set to it (see the guard list)
+      formValues.description = uniqueOCRResult.parsingResult!.expense!.description!;
     }
   }
 
@@ -145,8 +146,10 @@ const compareItemOCRValue = (
     } else if (field === 'amountV2') {
       // The OCR mapping for `amountV2` points to the parsed amount
       const ocrAmount = ocrValue as AmountInput;
-      const hasCurrencyMismatch = ocrAmount.currency !== existingValue?.['currency'];
-      const hasAmountMismatch = existingValue?.['valueInCents'] !== ocrAmount.valueInCents;
+      // The form value of `amountV2` is an amount
+      const existingAmount = existingValue as AmountInput;
+      const hasCurrencyMismatch = ocrAmount.currency !== existingAmount?.currency;
+      const hasAmountMismatch = existingAmount?.valueInCents !== ocrAmount.valueInCents;
       return {
         hasCurrencyMismatch,
         hasAmountMismatch,

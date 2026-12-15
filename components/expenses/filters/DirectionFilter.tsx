@@ -41,7 +41,7 @@ export const expenseDirectionFilter: FilterConfig<ExpenseDirectionFilterValue> =
       );
       return <ComboSelectFilter options={options} {...props} />;
     },
-    valueRenderer: ({ value, intl }) => intl.formatMessage(AccountStatusMessages[value]),
+    valueRenderer: ({ value, intl }) => intl!.formatMessage(AccountStatusMessages[value!]),
   },
   toVariables: value => {
     switch (value) {

@@ -42,7 +42,8 @@ export const getExpenseItemAmountV2FromNewAttrs = (
         attrs['expenseCurrencyFxRate'] && attrs['expenseCurrencyFxRate'] !== 1
           ? {
               value: attrs['expenseCurrencyFxRate'],
-              source: attrs['expenseCurrencyFxRateSource'],
+              // Drafts store the source along with the rate
+              source: attrs['expenseCurrencyFxRateSource']!,
               fromCurrency: attrs['currency'] as Currency,
               toCurrency: expenseCurrency as Currency,
               date: attrs['incurredAt'],
@@ -63,7 +64,8 @@ export const newExpenseItem = (attrs: ExpenseItemAttrs = {}, expenseCurrency: st
   __isNew: true,
   __isUploading: false,
   ...omit(attrs, ['amount', 'amountV2']),
-  amountV2: getExpenseItemAmountV2FromNewAttrs(attrs, expenseCurrency),
+  // Undefined when the attributes hold no amount: the form fills it in later (see the guard list)
+  amountV2: getExpenseItemAmountV2FromNewAttrs(attrs, expenseCurrency)!,
 });
 
 /**

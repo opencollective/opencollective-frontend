@@ -7,6 +7,7 @@ import { formatAccountName } from '../../lib/collective';
 import { CollectiveType } from '../../lib/constants/collectives';
 import expenseTypes from '../../lib/constants/expenseTypes';
 import { INVITE, VIRTUAL_CARD } from '../../lib/constants/payout-method';
+import type { Account, AccountWithHost, Amount, Expense, Host } from '../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus } from '../../lib/graphql/types/v2/graphql';
 import formatCollectiveType from '../../lib/i18n/collective-type';
 import { getDashboardRoute } from '../../lib/url-helpers';
@@ -50,7 +51,10 @@ const PrivateInfoColumnHeader = styled(H4).attrs({
   lineHeight: '16px',
 })``;
 
-const PayeeTotalPayoutSumTooltip = ({ stats }) => {
+/** The expense page query selects these totals under aliases */
+type PayeeStats = Record<'totalPaidInvoices' | 'totalPaidReceipts' | 'totalPaidGrants', Amount>;
+
+const PayeeTotalPayoutSumTooltip = ({ stats }: { stats: PayeeStats }) => {
   const currentYear = new Date().getFullYear().toString();
   return (
     <StyledTooltip
@@ -93,6 +97,20 @@ const PayeeTotalPayoutSumTooltip = ({ stats }) => {
   );
 };
 
+/** The expense query selects some fields that the generated `Expense` and `Account` do not have, or under aliases */
+export type AdditionalInformationExpense = Expense & {
+  payee: Expense['payee'] & { isInvite?: boolean | null; stats?: Partial<PayeeStats> };
+};
+
+type ExpenseSummaryAdditionalInformationProps = {
+  expense?: AdditionalInformationExpense;
+  host?: Host | null;
+  isLoading?: boolean;
+  isLoadingLoggedInUser?: boolean;
+  isDraft?: boolean;
+  collective?: (Account & Partial<Pick<AccountWithHost, 'hostAgreements'>>) | null;
+};
+
 const ExpenseSummaryAdditionalInformation = ({
   expense,
   host,
@@ -100,7 +118,7 @@ const ExpenseSummaryAdditionalInformation = ({
   isLoadingLoggedInUser = false,
   isDraft = false,
   collective,
-}) => {
+}: ExpenseSummaryAdditionalInformationProps) => {
   const intl = useIntl();
   const payeeLocation = expense?.payeeLocation || expense?.draft?.payeeLocation;
   const payee = isDraft ? expense?.draft?.payee : expense?.payee;
@@ -114,7 +132,7 @@ const ExpenseSummaryAdditionalInformation = ({
     return <LoadingPlaceholder height={150} mt={3} />;
   }
 
-  if (!payee) {
+  if (!payee || !expense) {
     return null;
   }
 
@@ -152,7 +170,7 @@ const ExpenseSummaryAdditionalInformation = ({
                     <Avatar collective={collective} radius={24} />
                     <Flex flexDirection="column" ml={2} mr={2} css={{ overflow: 'hidden' }}>
                       <Span color="black.800" fontSize="14px" fontWeight="700">
-                        {formatAccountName(collective.name, collective.legalName)}
+                        {formatAccountName(collective.name!, collective.legalName)}
                       </Span>
                       <Span color="black.900" fontSize="13px">
                         @{collective.slug}
@@ -164,7 +182,7 @@ const ExpenseSummaryAdditionalInformation = ({
             }
           />
 
-          {collective.stats.balanceWithBlockedFunds && (
+          {collective.stats!.balanceWithBlockedFunds && (
             <Container mt={2} fontSize="14px" color="black.700">
               <Container fontWeight="700">
                 <FormattedMessage
@@ -175,8 +193,8 @@ const ExpenseSummaryAdditionalInformation = ({
               </Container>
               <Box mt={2} fontSize="12px">
                 <FormattedMoneyAmount
-                  amount={collective.stats.balanceWithBlockedFunds.valueInCents}
-                  currency={collective.stats.balanceWithBlockedFunds.currency}
+                  amount={collective.stats!.balanceWithBlockedFunds.valueInCents}
+                  currency={collective.stats!.balanceWithBlockedFunds.currency}
                 />
               </Box>
             </Container>
@@ -200,7 +218,7 @@ const ExpenseSummaryAdditionalInformation = ({
                         {text}
                       </Span>
                     ),
-                    agreementsCount: collective.hostAgreements.totalCount,
+                    agreementsCount: collective.hostAgreements!.totalCount,
                   }}
                 />
               </StyledLink>
@@ -260,7 +278,10 @@ const ExpenseSummaryAdditionalInformation = ({
                       </Span>
                     )}
                   </Flex>
-                  {payeeStats && <PayeeTotalPayoutSumTooltip stats={payeeStats} />}
+                  {payeeStats && (
+                    // The expense page query selects these totals, the other queries that reach this component do not
+                    <PayeeTotalPayoutSumTooltip stats={payeeStats as PayeeStats} />
+                  )}
                 </Flex>
               </LinkCollective>
             </span>
@@ -280,13 +301,14 @@ const ExpenseSummaryAdditionalInformation = ({
           </P>
         )}
 
-        <AccountKYCStatusBadge className="mt-2" account={payee} host={host} showActions />
+        {/* The KYC components read `host?.slug` and render nothing when the host is missing */}
+        <AccountKYCStatusBadge className="mt-2" account={payee} host={host!} showActions />
         <ExpenseAdminKYCSection
           className="mt-3"
           kycPayee={expense.kycStatus?.payee}
           payeeAccountType={payee?.type}
           account={payee}
-          host={host}
+          host={host!}
         />
       </PrivateInfoColumn>
       <PrivateInfoColumn mr={0}>

@@ -8,10 +8,11 @@ import { getDashboardRoute } from '../../lib/url-helpers';
 import { Flex } from '../Grid';
 import { getI18nLink } from '../I18nFormatters';
 import Link from '../Link';
+import type { StyledTagProps } from '../StyledTag';
 import StyledTag from '../StyledTag';
 import StyledTooltip from '../StyledTooltip';
 
-export const getExpenseStatusMsgType = status => {
+export const getExpenseStatusMsgType = (status: string | null | undefined): StyledTagProps['type'] => {
   switch (status) {
     case ExpenseStatus.REJECTED:
     case ExpenseStatus.SPAM:
@@ -33,7 +34,7 @@ export const getExpenseStatusMsgType = status => {
   }
 };
 
-const ExtendedTag = ({ children, ...props }) => (
+const ExtendedTag = ({ children, ...props }: StyledTagProps) => (
   <StyledTag
     {...props}
     backgroundColor="white.full"
@@ -48,7 +49,7 @@ const ExtendedTag = ({ children, ...props }) => (
   </StyledTag>
 );
 
-const BaseTag = ({ status, ...props }) => {
+const BaseTag = ({ status, ...props }: StyledTagProps & { status: string }) => {
   const intl = useIntl();
   return (
     <StyledTag type={getExpenseStatusMsgType(status)} data-cy="expense-status-msg" {...props}>
@@ -63,12 +64,18 @@ const BaseTag = ({ status, ...props }) => {
  *
  * Accepts all the props exposed by `StyledTag`.
  */
-const ExpenseStatusTag = ({ status, showTaxFormTag = false, payee = null, ...props }) => {
+type ExpenseStatusTagProps = StyledTagProps & {
+  status: string;
+  showTaxFormTag?: boolean;
+  payee?: { slug?: string | null; isAdmin?: boolean | null } | null;
+};
+
+const ExpenseStatusTag = ({ status, showTaxFormTag = false, payee = null, ...props }: ExpenseStatusTagProps) => {
   const tagProps = {
     fontWeight: '600',
     fontSize: '10px',
     letterSpacing: '0.8px',
-    textTransform: 'uppercase',
+    textTransform: 'uppercase' as const,
     ...props,
   };
 

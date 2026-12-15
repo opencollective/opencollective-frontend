@@ -8,20 +8,35 @@ import { FormattedMessage } from 'react-intl';
 
 import { PayoutMethodType } from '../../lib/constants/payout-method';
 import { getAmountInCents } from '../../lib/currency-utils';
+import type { Amount } from '../../lib/graphql/types/v2/graphql';
 import useKeyboardKey, { P } from '../../lib/hooks/useKeyboardKey';
 import expenseTypes from '@/lib/constants/expenseTypes';
 
 import TransferwiseIcon from '../icons/TransferwiseIcon';
 import StyledTooltip from '../StyledTooltip';
 import { Span } from '../Text';
+import type { ButtonProps } from '../ui/Button';
 import { Button } from '../ui/Button';
 
 import PayExpenseModal from './PayExpenseModal';
 import SecurityChecksModal, { expenseRequiresSecurityConfirmation } from './SecurityChecksModal';
 
-export const getDisabledMessage = (expense, collective, host, payoutMethod) => {
+type DisabledMessageExpense = {
+  type?: string | null;
+  amountInAccountCurrency?: Amount | number | null;
+  requiredLegalDocuments?: ReadonlyArray<string | null> | null;
+  payee: { id?: string; host?: { id: string } | null };
+};
+
+export const getDisabledMessage = (
+  expense: DisabledMessageExpense,
+  collective: object | null | undefined,
+  host: { id: string } | null | undefined,
+  payoutMethod: { type?: string | null } | null | undefined,
+) => {
   // Collective / Balance can be v1 or v2 there ...
-  const expenseAmountInAccountCurrency = getAmountInCents(expense.amountInAccountCurrency);
+  // `getAmountInCents` returns null for a missing amount, as it does for undefined
+  const expenseAmountInAccountCurrency = getAmountInCents(expense.amountInAccountCurrency ?? null);
   const balance = get(
     collective,
     'stats.balanceWithBlockedFunds.valueInCents',
@@ -32,8 +47,11 @@ export const getDisabledMessage = (expense, collective, host, payoutMethod) => {
       <FormattedMessage id="expense.pay.error.noHost" defaultMessage="Expenses cannot be paid without a Fiscal Host" />
     );
   } else if (
-    ![expenseTypes.SETTLEMENT, expenseTypes.PLATFORM_BILLING].includes(expense.type) &&
-    balance < expenseAmountInAccountCurrency
+    !([expenseTypes.SETTLEMENT, expenseTypes.PLATFORM_BILLING] as Array<string | null | undefined>).includes(
+      expense.type,
+    ) &&
+    // Number() mirrors the coercion the < operator applies to null
+    balance < Number(expenseAmountInAccountCurrency)
   ) {
     return <FormattedMessage id="expense.pay.error.insufficientBalance" defaultMessage="Insufficient balance" />;
   } else if (includes(expense.requiredLegalDocuments, 'US_TAX_FORM')) {
@@ -67,7 +85,14 @@ export const getDisabledMessage = (expense, collective, host, payoutMethod) => {
   }
 };
 
-const PayoutMethodTypeIcon = ({ type, host, ...props }) => {
+const PayoutMethodTypeIcon = ({
+  type,
+  host,
+  ...props
+}: { type?: string | null; host?: { transferwise?: unknown } | null } & Omit<
+  React.ComponentProps<typeof PaypalIcon>,
+  'type'
+>) => {
   if (type === PayoutMethodType.PAYPAL) {
     return <PaypalIcon {...props} />;
   } else if (type === PayoutMethodType.BANK_ACCOUNT && host?.transferwise) {
@@ -75,6 +100,20 @@ const PayoutMethodTypeIcon = ({ type, host, ...props }) => {
   } else {
     return <OtherIcon {...props} />;
   }
+};
+
+type PayExpenseModalProps = React.ComponentProps<typeof PayExpenseModal>;
+
+type PayExpenseButtonProps = Omit<ButtonProps, 'onSubmit'> & {
+  expense: PayExpenseModalProps['expense'] &
+    DisabledMessageExpense &
+    React.ComponentProps<typeof SecurityChecksModal>['expense'];
+  collective: PayExpenseModalProps['collective'];
+  host: PayExpenseModalProps['host'] & { id: string };
+  onSubmit: (action: string, paymentParams: Record<string, unknown>) => Promise<boolean | undefined | void>;
+  error?: PayExpenseModalProps['error'];
+  canPayWithAutomaticPayment?: boolean;
+  enableKeyboardShortcuts?: boolean;
 };
 
 const PayExpenseButton = ({
@@ -86,7 +125,7 @@ const PayExpenseButton = ({
   error,
   canPayWithAutomaticPayment,
   ...props
-}) => {
+}: PayExpenseButtonProps) => {
   const [hasModal, showModal] = React.useState(false);
   const [hasSecurityModal, showSecurityModal] = React.useState(false);
   const disabledMessage = getDisabledMessage(expense, collective, host, expense.payoutMethod);
