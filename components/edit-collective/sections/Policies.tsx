@@ -2,7 +2,7 @@ import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import type { FormikErrors } from 'formik';
 import { useFormik } from 'formik';
-import { cloneDeep, filter, get, isEqual, isNil, set, size } from 'lodash-es';
+import { cloneDeep, filter, get, isNil, set, size } from 'lodash-es';
 import type { MessageValue } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
@@ -274,20 +274,16 @@ const Policies = ({ collective }: PoliciesProps) => {
     UpdateFilterCategoriesMutation,
     UpdateFilterCategoriesMutationVariables
   >(updateFilterCategoriesMutation);
-  // The form reads `collective` from this v1 query: refetch it after each write, so that a retry after a partial save
-  // compares with what is really saved
-  const refetchCollective = { refetchQueries: ['EditCollectivePage'], awaitRefetchQueries: true };
-  const [
-    editContributionPolicy,
-    { loading: isSubmittingContributionPolicy, error: contributionPolicyError, reset: resetContributionPolicyError },
-  ] = useMutation<EditAccountContributionPolicyMutation, EditAccountContributionPolicyMutationVariables>(
-    editContributionPolicyMutation,
-    refetchCollective,
-  );
-  const [editSetting, { loading: isSubmittingSetting, error: settingError, reset: resetSettingError }] = useMutation<
+  const [editContributionPolicy, { loading: isSubmittingContributionPolicy, error: contributionPolicyError }] =
+    useMutation<EditAccountContributionPolicyMutation, EditAccountContributionPolicyMutationVariables>(
+      editContributionPolicyMutation,
+      // The form reads `collective` from this v1 query
+      { refetchQueries: ['EditCollectivePage'], awaitRefetchQueries: true },
+    );
+  const [editSetting, { loading: isSubmittingSetting, error: settingError }] = useMutation<
     EditAccountSettingMutation,
     EditAccountSettingMutationVariables
-  >(editAccountSettingsMutation, refetchCollective);
+  >(editAccountSettingsMutation);
   const isSubmittingSettings = isSubmittingContributionPolicy || isSubmittingSetting;
   const [setPolicies, { loading: isSettingPolicies, error: policiesError }] = useMutation<
     SetPoliciesMutation,
@@ -330,34 +326,21 @@ const Policies = ({ collective }: PoliciesProps) => {
     },
     async onSubmit(values) {
       const { contributionPolicy, disablePublicExpenseSubmission, expenseTypes, policies } = values;
-      // These mutations are skipped when nothing changed, which would leave the error of a previous submission
-      resetContributionPolicyError();
-      resetSettingError();
-
-      // Only send what changed
-      const writes: Array<() => Promise<unknown>> = [];
-      if (contributionPolicy !== (collective.contributionPolicy || '')) {
-        writes.push(() =>
-          editContributionPolicy({ variables: { account: { legacyId: collective.id, contributionPolicy } } }),
-        );
-      }
-      // Unset settings are compared with the defaults the form displays
-      const settingsToSave: Record<string, [unknown, unknown]> = {
-        disablePublicExpenseSubmission: [disablePublicExpenseSubmission, collectiveDisableExpenseSubmission],
-      };
-      if (hasMoneyManagement) {
-        settingsToSave.expenseTypes = [expenseTypes, initialExpenseTypes];
-      }
-      for (const [key, [value, savedValue]] of Object.entries(settingsToSave)) {
-        if (!isEqual(value, savedValue)) {
-          writes.push(() => editSetting({ variables: { account: { legacyId: collective.id }, key, value } }));
-        }
-      }
+      const accountReference = { legacyId: collective.id };
 
       try {
-        for (const write of writes) {
-          await write();
+        // One after the other, the contribution policy last because it refetches the collective
+        await editSetting({
+          variables: {
+            account: accountReference,
+            key: 'disablePublicExpenseSubmission',
+            value: disablePublicExpenseSubmission,
+          },
+        });
+        if (hasMoneyManagement) {
+          await editSetting({ variables: { account: accountReference, key: 'expenseTypes', value: expenseTypes } });
         }
+        await editContributionPolicy({ variables: { account: { ...accountReference, contributionPolicy } } });
         const selectedRejectCategories = selected.map(option => option.value);
         await Promise.all([
           updateCategories({
