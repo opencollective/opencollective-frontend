@@ -2,7 +2,7 @@ import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import type { FormikErrors } from 'formik';
 import { useFormik } from 'formik';
-import { cloneDeep, filter, get, isEmpty, isEqual, isNil, set, size } from 'lodash-es';
+import { cloneDeep, filter, get, isEqual, isNil, set, size } from 'lodash-es';
 import type { MessageValue } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
@@ -254,6 +254,7 @@ const Policies = ({ collective }: PoliciesProps) => {
   const intl = useIntl();
   const { formatMessage } = intl;
   const [selected, setSelected] = React.useState<Array<{ value: unknown; label: unknown }>>([]);
+  const hasLoadedCategories = React.useRef(false);
   const { toast } = useToast();
   const hasMoneyManagement = hasAccountMoneyManagement(collective);
   const hasHosting = collective.hasHosting;
@@ -410,7 +411,9 @@ const Policies = ({ collective }: PoliciesProps) => {
   });
 
   React.useEffect(() => {
-    if (collectiveContributionFilteringCategories && isEmpty(selected)) {
+    // Only once: saving a setting updates `data`, which would bring back categories the user has just cleared
+    if (collectiveContributionFilteringCategories && !hasLoadedCategories.current) {
+      hasLoadedCategories.current = true;
       const alreadyPickedCategories = collectiveContributionFilteringCategories.map((category: string) => {
         return selectOptions.find(option => option.value === category);
       });
