@@ -63,6 +63,7 @@ const contributionDrawerQuery = gql`
         type
         name
       }
+      paymentReference
       status
       description
       createdAt
@@ -659,6 +660,21 @@ export function ContributionDrawer({ open, onClose, orderId, getActions }: Contr
                       ) : null}
                     </DataListItemValue>
                   </DataListItem>
+                  {query.data?.order?.paymentReference && (
+                    <DataListItem>
+                      <DataListItemLabel>
+                        <FormattedMessage
+                          defaultMessage="Payment reference"
+                          id="CustomPaymentMethod.ReferenceTemplate.Title"
+                        />
+                      </DataListItemLabel>
+                      <DataListItemValue>
+                        <span className="font-mono" data-cy="contribution-payment-reference">
+                          {query.data.order.paymentReference}
+                        </span>
+                      </DataListItemValue>
+                    </DataListItem>
+                  )}
                   {query.data?.order?.status === OrderStatus.PENDING && (
                     <React.Fragment>
                       {query.data!.order!.pendingContributionData?.ponumber && (

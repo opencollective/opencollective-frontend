@@ -1,7 +1,7 @@
 import React from 'react';
 import type { TransformCallback } from 'interweave';
 import { Markup } from 'interweave';
-import { truncate } from 'lodash-es';
+import { escape, truncate } from 'lodash-es';
 import { CircleHelp, Smartphone } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { IntlShape } from 'react-intl';
@@ -13,19 +13,32 @@ import { Currency } from '@/lib/graphql/types/v2/graphql';
 import { cn } from '@/lib/utils';
 
 import type { TEMPLATE_VARIABLES } from './constants';
+import { DEFAULT_REFERENCE_TEMPLATE, EPC_REFERENCE_MAX_LENGTH } from './constants';
 import { formatAccountDetails } from './utils';
 
 const EPC_QR_WIKI = 'https://wikipedia.org/wiki/EPC_QR_code';
 
+type InstructionValues = {
+  amount: Amount;
+  collectiveSlug: string;
+  OrderId: number;
+  accountDetails?: Record<string, unknown>;
+};
+
 type CustomPaymentMethodInstructionsProps = {
   /** HTML instructions template with variables like {account}, {amount}, etc. */
   instructions: string;
-  values: {
-    amount: Amount;
-    collectiveSlug: string;
-    OrderId: number;
-    accountDetails?: Record<string, unknown>;
-  };
+  values: InstructionValues;
+  /**
+   * Plain-text template for the payment reference (`{reference}` in instructions).
+   * Defaults to `{contributionId}`. Do not use `{reference}` inside this template.
+   */
+  referenceTemplate?: string;
+  /**
+   * The payment reference stored on the contribution by the API when it was created. Takes precedence over
+   * `referenceTemplate`, so that the reference matches the one sent by email and shown to the host.
+   */
+  paymentReference?: string | null;
   /** Additional className for styling */
   className?: string;
 };
@@ -42,21 +55,52 @@ const transform: TransformCallback = node => {
   return undefined;
 };
 
-const ValueRenderers: Record<
-  TEMPLATE_VARIABLES,
-  (values: CustomPaymentMethodInstructionsProps['values'], intl: IntlShape) => string
-> = {
-  reference: (values: CustomPaymentMethodInstructionsProps['values']) => values.OrderId.toString(),
-  OrderId: (values: CustomPaymentMethodInstructionsProps['values']) => values.OrderId.toString(),
-  amount: (values: CustomPaymentMethodInstructionsProps['values'], intl: IntlShape) =>
-    // The API always returns a currency for an amount
-    formatCurrency(values.amount.valueInCents, values.amount.currency as Currency | undefined, {
-      locale: intl.locale,
-      currencyDisplay: 'symbol',
-    }),
-  collective: (values: CustomPaymentMethodInstructionsProps['values']) => values.collectiveSlug,
-  account: (values: CustomPaymentMethodInstructionsProps['values']) =>
-    formatAccountDetails(values.accountDetails, { asSafeHTML: true }),
+type SegmentMode = 'instructionHtml' | 'referencePlain';
+
+/** Renders template segments; `{account}` is only available in instructions, where it is rendered as HTML. */
+const renderTemplateSegment = (
+  key: string,
+  values: InstructionValues,
+  intl: IntlShape,
+  mode: SegmentMode,
+): string | undefined => {
+  switch (key as TEMPLATE_VARIABLES) {
+    case 'amount':
+      // The API always returns a currency for an amount
+      return formatCurrency(values.amount.valueInCents, values.amount.currency as Currency | undefined, {
+        locale: intl.locale,
+        currencyDisplay: 'symbol',
+      });
+    case 'collective':
+      // Always the slug (not the name), in instructions too: names can contain characters that banks reject in references
+      return values.collectiveSlug;
+    case 'OrderId':
+    case 'contributionId':
+      return values.OrderId.toString();
+    case 'account':
+      // Multi-line account details are not supported in the payment reference (they would break the EPC QR code)
+      return mode === 'instructionHtml' ? formatAccountDetails(values.accountDetails, { asSafeHTML: true }) : undefined;
+    default:
+      return undefined;
+  }
+};
+
+/**
+ * Resolves the payment reference string from the host-configured template.
+ */
+export const resolvePaymentReferenceFromTemplate = (
+  referenceTemplate: string | undefined,
+  values: InstructionValues,
+  intl: IntlShape,
+): string => {
+  const effective = referenceTemplate?.trim() ? referenceTemplate.trim() : DEFAULT_REFERENCE_TEMPLATE;
+  return effective.replace(/{([^\s{}][\s\S]*?)}/g, (match, key: string) => {
+    if (key === 'reference') {
+      return match;
+    }
+    const segment = renderTemplateSegment(key, values, intl, 'referencePlain');
+    return segment !== undefined ? segment : match;
+  });
 };
 
 /**
@@ -65,25 +109,35 @@ const ValueRenderers: Record<
  */
 const replaceVariablesInHTML = (
   instructions: string,
-  values: CustomPaymentMethodInstructionsProps['values'],
+  values: InstructionValues,
   intl: IntlShape,
+  resolvedReference: string,
 ): string => {
   if (!instructions) {
     return '';
   }
 
   return instructions.replace(/{([^\s{}][\s\S]*?)}/g, (match, key) => {
-    const renderer = ValueRenderers[key as TEMPLATE_VARIABLES];
-    if (renderer) {
-      return renderer(values, intl);
-    } else {
-      return match;
+    if (key === 'reference') {
+      return escape(resolvedReference);
     }
+    const segment = renderTemplateSegment(key, values, intl, 'instructionHtml');
+    if (segment !== undefined) {
+      return segment;
+    }
+    return match;
   });
 };
 
-/** Creates an EPC QR-Code */
-const formatQrCode = (bankAccountData: Record<string, unknown> | undefined, amount: Amount, reference: string) => {
+/**
+ * Creates an EPC QR-Code. Returns `{ error: 'REFERENCE_TOO_LONG' }` when the reference does not fit in the
+ * EPC remittance field: truncating it would make the QR code carry a different reference than the instructions.
+ */
+const formatQrCode = (
+  bankAccountData: Record<string, unknown> | undefined,
+  amount: Amount,
+  reference: string,
+): { data: string } | { error: 'REFERENCE_TOO_LONG' } | undefined => {
   // The account details are the bank account data generated by the Wise form
   const bankAccount = bankAccountData as
     { accountHolderName?: string; details?: { IBAN?: string; BIC?: string } } | undefined;
@@ -93,8 +147,12 @@ const formatQrCode = (bankAccountData: Record<string, unknown> | undefined, amou
     return;
   }
 
+  if (reference.length > EPC_REFERENCE_MAX_LENGTH) {
+    return { error: 'REFERENCE_TOO_LONG' };
+  }
+
   // See https://en.wikipedia.org/wiki/EPC_QR_code / https://www.europeanpaymentscouncil.eu/document-library/guidance-documents/standardisation-qr-codes-mscts for format specification
-  return [
+  const data = [
     'BCD', // Service Tag - Bank Customer Data
     '002', // Version
     '1', // Character Set
@@ -105,9 +163,10 @@ const formatQrCode = (bankAccountData: Record<string, unknown> | undefined, amou
     `EUR${(centsAmountToFloat(valueInCents) ?? 0).toFixed(2)}`, // Amount of the Credit Transfer in Euro
     '', // Reason (4 chars max)
     '', // Remittance Information (structured)
-    truncate(reference, { length: 140 }), // Remittance Information (unstructured)
+    reference, // Remittance Information (unstructured)
     '', // Beneficiary to originator information
   ].join('\n');
+  return { data };
 };
 
 /**
@@ -119,17 +178,25 @@ export const CustomPaymentMethodInstructions = ({
   instructions,
   className,
   values,
+  referenceTemplate,
+  paymentReference,
 }: CustomPaymentMethodInstructionsProps) => {
   const intl = useIntl();
+  const resolvedReference = React.useMemo(
+    () => paymentReference || resolvePaymentReferenceFromTemplate(referenceTemplate, values, intl),
+    [paymentReference, referenceTemplate, values, intl],
+  );
+
   const rendered = React.useMemo(
-    () => replaceVariablesInHTML(instructions, values, intl),
-    [instructions, values, intl],
+    () => replaceVariablesInHTML(instructions, values, intl, resolvedReference),
+    [instructions, values, intl, resolvedReference],
   );
   if (!rendered) {
     return null;
   }
 
-  const qrCodeData = formatQrCode(values.accountDetails, values.amount, values.OrderId.toString());
+  const qrCode = formatQrCode(values.accountDetails, values.amount, resolvedReference);
+  const qrCodeData = qrCode && 'data' in qrCode ? qrCode.data : undefined;
   return (
     <div>
       <div
@@ -140,6 +207,18 @@ export const CustomPaymentMethodInstructions = ({
       >
         <Markup content={rendered} transform={transform} />
       </div>
+      {qrCode && 'error' in qrCode && (
+        <p className="mt-4 text-sm text-gray-600" data-cy="qr-code-reference-too-long">
+          <FormattedMessage
+            id="CustomPaymentMethod.QRCodeReferenceTooLong"
+            defaultMessage="No QR code is available for this payment because its reference is longer than the {maxLength} characters supported by SEPA QR codes. Please enter this payment reference manually: {reference}"
+            values={{
+              maxLength: EPC_REFERENCE_MAX_LENGTH,
+              reference: <span className="font-mono break-all text-gray-900">{resolvedReference}</span>,
+            }}
+          />
+        </p>
+      )}
       {qrCodeData && (
         <div
           className={cn(
