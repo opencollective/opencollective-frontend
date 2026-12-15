@@ -225,7 +225,13 @@ const getDarkSelectTheme =
  * Binds our custom theme and wordings to a regular `react-select`'s `Select`.
  * See https://react-select.com for more documentation.
  */
-export const makeStyledSelect = (SelectComponent, { alwaysSearchable = false } = {}) => styled(SelectComponent).attrs(
+// Any `react-select` component: this factory is only used by `StyledSelect` and `StyledSelectCreatable`, whose public types are explicit.
+// Typing it precisely is not worth it for a component that is deprecated in favor of `ui/Select`.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const makeStyledSelect = (
+  SelectComponent: React.ComponentType<any>,
+  { alwaysSearchable = false } = {},
+) => styled(SelectComponent).attrs(
   ({
     theme,
     intl,
