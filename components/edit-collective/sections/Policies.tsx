@@ -2,7 +2,7 @@ import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import type { FormikErrors } from 'formik';
 import { useFormik } from 'formik';
-import { cloneDeep, filter, get, isEmpty, isNil, set, size } from 'lodash-es';
+import { cloneDeep, filter, get, isNil, set, size } from 'lodash-es';
 import type { MessageValue } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
@@ -10,14 +10,17 @@ import { hasAccountMoneyManagement } from '../../../lib/collective';
 import { MODERATION_CATEGORIES } from '../../../lib/constants/moderation-categories';
 import { i18nGraphqlException } from '../../../lib/errors';
 import { DEFAULT_SUPPORTED_EXPENSE_TYPES } from '../../../lib/expenses';
-import { API_V1_CONTEXT, gql } from '../../../lib/graphql/helpers';
-import { editCollectivePolicyMutation } from '../../../lib/graphql/v1/mutations';
+import { gql } from '../../../lib/graphql/helpers';
 import { stripHTML } from '../../../lib/html';
 import { omitDeep } from '../../../lib/utils';
 import { FEATURES, isFeatureSupported, requiresUpgrade } from '@/lib/allowed-features';
 import type {
   CollectiveSettingsEditQuery,
   CollectiveSettingsEditQueryVariables,
+  EditAccountContributionPolicyMutation,
+  EditAccountContributionPolicyMutationVariables,
+  EditAccountSettingMutation,
+  EditAccountSettingMutationVariables,
   PoliciesExpensePolicies,
   PoliciesInput,
   SetPoliciesMutation,
@@ -48,6 +51,7 @@ import { Label } from '../../ui/Label';
 import { RadioGroup, RadioGroupItem } from '../../ui/RadioGroup';
 import { Switch } from '../../ui/Switch';
 import { useToast } from '../../ui/useToast';
+import { editAccountSettingsMutation } from '../mutations';
 
 import { collectiveSettingsEditQuery } from './EditCollectivePage';
 import SettingsSectionTitle from './SettingsSectionTitle';
@@ -59,6 +63,14 @@ const CONTRIBUTION_POLICY_MAX_LENGTH = 3000; // 600 words * 5 characters average
 // policy is unset the API falls back to this value, so the UI only displays it as a hint
 // and never persists it unless the host explicitly sets a threshold.
 const DEFAULT_US_TAX_FORM_THRESHOLD_POST_2026 = 2000e2; // $2,000
+
+const editContributionPolicyMutation = gql`
+  mutation EditAccountContributionPolicy($account: AccountUpdateInput!) {
+    editAccount(account: $account) {
+      id
+    }
+  }
+`;
 
 const updateFilterCategoriesMutation = gql`
   mutation UpdateFilterCategories($account: AccountReferenceInput!, $key: AccountSettingsKey!, $value: JSON!) {
@@ -242,6 +254,7 @@ const Policies = ({ collective }: PoliciesProps) => {
   const intl = useIntl();
   const { formatMessage } = intl;
   const [selected, setSelected] = React.useState<Array<{ value: unknown; label: unknown }>>([]);
+  const hasLoadedCategories = React.useRef(false);
   const { toast } = useToast();
   const hasMoneyManagement = hasAccountMoneyManagement(collective);
   const hasHosting = collective.hasHosting;
@@ -261,15 +274,22 @@ const Policies = ({ collective }: PoliciesProps) => {
     UpdateFilterCategoriesMutation,
     UpdateFilterCategoriesMutationVariables
   >(updateFilterCategoriesMutation);
-  const [updateCollective, { loading: isSubmittingSettings, error: settingsError }] = useMutation(
-    editCollectivePolicyMutation,
-    { context: API_V1_CONTEXT },
-  );
+  const [editContributionPolicy, { loading: isSubmittingContributionPolicy, error: contributionPolicyError }] =
+    useMutation<EditAccountContributionPolicyMutation, EditAccountContributionPolicyMutationVariables>(
+      editContributionPolicyMutation,
+      // The form reads `collective` from this v1 query
+      { refetchQueries: ['EditCollectivePage'], awaitRefetchQueries: true },
+    );
+  const [editSetting, { loading: isSubmittingSetting, error: settingError }] = useMutation<
+    EditAccountSettingMutation,
+    EditAccountSettingMutationVariables
+  >(editAccountSettingsMutation);
+  const isSubmittingSettings = isSubmittingContributionPolicy || isSubmittingSetting;
   const [setPolicies, { loading: isSettingPolicies, error: policiesError }] = useMutation<
     SetPoliciesMutation,
     SetPoliciesMutationVariables
   >(setPoliciesMutation);
-  const error = categoriesError || settingsError || policiesError;
+  const error = categoriesError || contributionPolicyError || settingError || policiesError;
 
   // Data and data handling
   const collectiveContributionFilteringCategories = get(data, 'account.settings.moderation.rejectedCategories', null);
@@ -280,7 +300,7 @@ const Policies = ({ collective }: PoliciesProps) => {
     'settings.disablePublicExpenseSubmission',
     false,
   ) as boolean;
-  const expenseTypes = (get(collective, 'settings.expenseTypes') || DEFAULT_SUPPORTED_EXPENSE_TYPES) as Record<
+  const initialExpenseTypes = (get(collective, 'settings.expenseTypes') || DEFAULT_SUPPORTED_EXPENSE_TYPES) as Record<
     string,
     boolean
   >;
@@ -301,26 +321,26 @@ const Policies = ({ collective }: PoliciesProps) => {
     initialValues: {
       contributionPolicy: collectiveContributionPolicy || '',
       disablePublicExpenseSubmission: collectiveDisableExpenseSubmission || false,
-      expenseTypes,
+      expenseTypes: initialExpenseTypes,
       policies,
     },
     async onSubmit(values) {
       const { contributionPolicy, disablePublicExpenseSubmission, expenseTypes, policies } = values;
-      const newSettings: Record<string, unknown> = { ...collective.settings, disablePublicExpenseSubmission };
-      if (hasMoneyManagement) {
-        newSettings.expenseTypes = expenseTypes;
-      }
+      const accountReference = { legacyId: collective.id };
 
       try {
-        await updateCollective({
+        // One after the other, the contribution policy last because it refetches the collective
+        await editSetting({
           variables: {
-            collective: {
-              id: collective.id,
-              contributionPolicy,
-              settings: newSettings,
-            },
+            account: accountReference,
+            key: 'disablePublicExpenseSubmission',
+            value: disablePublicExpenseSubmission,
           },
         });
+        if (hasMoneyManagement) {
+          await editSetting({ variables: { account: accountReference, key: 'expenseTypes', value: expenseTypes } });
+        }
+        await editContributionPolicy({ variables: { account: { ...accountReference, contributionPolicy } } });
         const selectedRejectCategories = selected.map(option => option.value);
         await Promise.all([
           updateCategories({
@@ -374,7 +394,9 @@ const Policies = ({ collective }: PoliciesProps) => {
   });
 
   React.useEffect(() => {
-    if (collectiveContributionFilteringCategories && isEmpty(selected)) {
+    // Only once: saving a setting updates `data`, which would bring back categories the user has just cleared
+    if (collectiveContributionFilteringCategories && !hasLoadedCategories.current) {
+      hasLoadedCategories.current = true;
       const alreadyPickedCategories = collectiveContributionFilteringCategories.map((category: string) => {
         return selectOptions.find(option => option.value === category);
       });
@@ -389,7 +411,8 @@ const Policies = ({ collective }: PoliciesProps) => {
         document.querySelector(window.location.hash)?.scrollIntoView();
       }
     }
-  }, [data]);
+    // Not `data`: saving a setting also updates it, which would discard the policies being saved
+  }, [data?.account?.policies]);
 
   // Formik types the errors of optional objects as strings, they have the shape of the values
   const expensePolicyErrors = formik.errors.policies?.EXPENSE_POLICIES as
