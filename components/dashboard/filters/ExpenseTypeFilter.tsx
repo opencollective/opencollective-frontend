@@ -39,7 +39,7 @@ function ExpenseTypeFilter({
 
 export const expenseTypeFilter: FilterConfig<ExpenseTypeFilterValue> & {
   toVariables: (
-    value: ExpenseTypeFilterValue,
+    value: ExpenseTypeFilterValue | undefined, // `values.type` is optional in the filters that embed this one
     key: string,
     meta?: ExpenseTypeFilterMeta,
   ) => Record<string, unknown> | undefined;
@@ -48,8 +48,8 @@ export const expenseTypeFilter: FilterConfig<ExpenseTypeFilterValue> & {
   filter: {
     labelMsg: defineMessage({ id: 'expense.type', defaultMessage: 'Type' }),
     Component: ExpenseTypeFilter,
-    // Value renderers always receive `intl`
-    valueRenderer: ({ value, intl }) => i18nExpenseType(intl!, value),
+    // Value renderers always receive `intl`, and are only called for a set filter
+    valueRenderer: ({ value, intl }) => i18nExpenseType(intl!, value!),
   },
   toVariables: (value, key, meta) => {
     // Note: Using the `types` GraphQL query variable to allow multi-selection
