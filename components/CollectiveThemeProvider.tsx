@@ -11,7 +11,7 @@ import defaultColors from '../lib/theme/colors';
 import DefaultPaletteStyle from './DefaultPaletteStyle';
 
 type CollectiveThemeProviderProps = {
-  children?: React.ReactNode | ((props: { onPrimaryColorChange: (color: string) => void }) => React.ReactNode);
+  children?: React.ReactNode | ((props: { onPrimaryColorChange: (color: string | null) => void }) => React.ReactNode);
   collective?: {
     settings?: {
       collectivePage?: {

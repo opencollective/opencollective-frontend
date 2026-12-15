@@ -62,7 +62,7 @@ type EditCollectiveFormProps = {
   };
   /** The account from `adminPanelQuery` */
   account: NonNullable<DashboardQuery['account']>;
-  section?: string;
+  section?: string | null;
   host?: unknown;
   status?: string | null;
   onSubmit: (collective: { id: number; HostCollectiveId?: number | null }) => Promise<void>;

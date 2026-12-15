@@ -16,7 +16,7 @@ const VideoLinkerBox = dynamic(() => import(/* webpackChunkName: 'VideoLinkerBox
 type TierVideoProps = {
   tier: { videoUrl?: string | null };
   editMutation: DocumentNode;
-  canEdit?: boolean;
+  canEdit?: boolean | null;
 } & Omit<React.ComponentProps<typeof InlineEditField>, 'values' | 'mutation' | 'canEdit' | 'children'>;
 
 const TierVideo = ({ tier, editMutation, canEdit, ...inlineEditFieldProps }: TierVideoProps) => {

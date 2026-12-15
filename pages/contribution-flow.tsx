@@ -114,7 +114,7 @@ class NewContributionFlowPage extends React.Component<{
       );
     }
 
-    const contributionBlocker = getContributionBlocker(LoggedInUser, account, tier, Boolean(this.props.tierId));
+    const contributionBlocker = getContributionBlocker(LoggedInUser, account!, tier, Boolean(this.props.tierId));
 
     if (contributionBlocker) {
       if (contributionBlocker.reason === CONTRIBUTION_BLOCKER.NO_CUSTOM_CONTRIBUTION) {

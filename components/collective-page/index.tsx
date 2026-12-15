@@ -50,7 +50,7 @@ type CollectivePageProps = {
   events: Array<{ id: number; contributors: unknown[] }>;
   projects: Array<{ id: number; isArchived?: boolean; isActive?: boolean; contributors?: object[] }>;
   connectedCollectives: Array<{ id: number; collective: { id: number } }>;
-  LoggedInUser?: LoggedInUser;
+  LoggedInUser?: LoggedInUser | null;
   isAdmin: boolean;
   isHostAdmin: boolean;
   isRoot: boolean;
@@ -60,7 +60,7 @@ type CollectivePageProps = {
   step?: string;
   mode?: string;
   action?: string;
-  refetch: (...args: unknown[]) => Promise<unknown>;
+  refetch: () => Promise<unknown>;
 };
 
 type CollectivePageState = { isFixed: boolean; selectedCategory: string | null };

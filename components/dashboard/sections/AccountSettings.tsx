@@ -48,7 +48,7 @@ const AccountSettings = ({
   section,
 }: {
   account: DashboardSectionProps['account'];
-  section: string | undefined;
+  section: string | null | undefined;
 }) => {
   const { LoggedInUser, refetchLoggedInUser } = useLoggedInUser();
   const router = useRouter();

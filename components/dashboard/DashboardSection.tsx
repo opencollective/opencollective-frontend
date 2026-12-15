@@ -283,7 +283,7 @@ const ROOT_COMPONENTS = {
 
 interface DashboardSectionProps {
   isLoading?: boolean;
-  section?: string;
+  section?: string | null;
   subpath?: string[];
   /** The account. Can be null if isLoading is true */
   account?: DashboardQuery['account'];

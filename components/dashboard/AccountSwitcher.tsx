@@ -186,7 +186,7 @@ const MenuEntry = ({
   handleClose,
 }: {
   account: GraphQLV1Collective;
-  activeSlug: string | null;
+  activeSlug: string | null | undefined;
   handleClose: () => void;
 }) => {
   const hasActiveChild = !!account.children?.some(child => child.slug === activeSlug);

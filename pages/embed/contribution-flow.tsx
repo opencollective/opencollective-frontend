@@ -138,7 +138,7 @@ class EmbedContributionFlowPage extends React.Component<{
       );
     }
 
-    const contributionBlocker = getContributionBlocker(LoggedInUser, account, tier, Boolean(this.props.tierId));
+    const contributionBlocker = getContributionBlocker(LoggedInUser, account!, tier, Boolean(this.props.tierId));
     if (contributionBlocker) {
       return <ContributionBlocker blocker={contributionBlocker} account={account} />;
     } else {
