@@ -273,14 +273,20 @@ const Policies = ({ collective }: PoliciesProps) => {
     UpdateFilterCategoriesMutation,
     UpdateFilterCategoriesMutationVariables
   >(updateFilterCategoriesMutation);
-  const [editContributionPolicy, { loading: isSubmittingContributionPolicy, error: contributionPolicyError }] =
-    useMutation<EditAccountContributionPolicyMutation, EditAccountContributionPolicyMutationVariables>(
-      editContributionPolicyMutation,
-    );
-  const [editSetting, { loading: isSubmittingSetting, error: settingError }] = useMutation<
+  // The form reads `collective` from this v1 query: refetch it after each write, so that a retry after a partial save
+  // compares with what is really saved
+  const refetchCollective = { refetchQueries: ['EditCollectivePage'], awaitRefetchQueries: true };
+  const [
+    editContributionPolicy,
+    { loading: isSubmittingContributionPolicy, error: contributionPolicyError, reset: resetContributionPolicyError },
+  ] = useMutation<EditAccountContributionPolicyMutation, EditAccountContributionPolicyMutationVariables>(
+    editContributionPolicyMutation,
+    refetchCollective,
+  );
+  const [editSetting, { loading: isSubmittingSetting, error: settingError, reset: resetSettingError }] = useMutation<
     EditAccountSettingMutation,
     EditAccountSettingMutationVariables
-  >(editAccountSettingsMutation);
+  >(editAccountSettingsMutation, refetchCollective);
   const isSubmittingSettings = isSubmittingContributionPolicy || isSubmittingSetting;
   const [setPolicies, { loading: isSettingPolicies, error: policiesError }] = useMutation<
     SetPoliciesMutation,
@@ -323,14 +329,15 @@ const Policies = ({ collective }: PoliciesProps) => {
     },
     async onSubmit(values) {
       const { contributionPolicy, disablePublicExpenseSubmission, expenseTypes, policies } = values;
-      // Only send what changed; the last write refetches the v1 query the form reads `collective` from
-      const writes: Array<(refetch: Record<string, unknown>) => Promise<unknown>> = [];
+      // These mutations are skipped when nothing changed, which would leave the error of a previous submission
+      resetContributionPolicyError();
+      resetSettingError();
+
+      // Only send what changed
+      const writes: Array<() => Promise<unknown>> = [];
       if (contributionPolicy !== (collective.contributionPolicy || '')) {
-        writes.push(refetch =>
-          editContributionPolicy({
-            variables: { account: { legacyId: collective.id, contributionPolicy } },
-            ...refetch,
-          }),
+        writes.push(() =>
+          editContributionPolicy({ variables: { account: { legacyId: collective.id, contributionPolicy } } }),
         );
       }
       // Unset settings are compared with the defaults the form displays
@@ -342,16 +349,13 @@ const Policies = ({ collective }: PoliciesProps) => {
       }
       for (const [key, [value, savedValue]] of Object.entries(settingsToSave)) {
         if (!isEqual(value, savedValue)) {
-          writes.push(refetch =>
-            editSetting({ variables: { account: { legacyId: collective.id }, key, value }, ...refetch }),
-          );
+          writes.push(() => editSetting({ variables: { account: { legacyId: collective.id }, key, value } }));
         }
       }
 
       try {
-        for (const [index, write] of writes.entries()) {
-          const isLast = index === writes.length - 1;
-          await write(isLast ? { refetchQueries: ['EditCollectivePage'], awaitRefetchQueries: true } : {});
+        for (const write of writes) {
+          await write();
         }
         const selectedRejectCategories = selected.map(option => option.value);
         await Promise.all([
@@ -421,7 +425,8 @@ const Policies = ({ collective }: PoliciesProps) => {
         document.querySelector(window.location.hash)?.scrollIntoView();
       }
     }
-  }, [data]);
+    // Not `data`: saving a setting also updates it, which would discard the policies being saved
+  }, [data?.account?.policies]);
 
   // Formik types the errors of optional objects as strings, they have the shape of the values
   const expensePolicyErrors = formik.errors.policies?.EXPENSE_POLICIES as
