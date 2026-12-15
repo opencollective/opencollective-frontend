@@ -135,6 +135,7 @@ type ZoneSelectProps = {
   id?: string;
   error?: string;
   useLegacyComponent?: boolean;
+  onBlur?: React.FocusEventHandler;
 };
 
 const ZoneSelect: React.FC<ZoneSelectProps> = ({
@@ -147,6 +148,7 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
   id,
   error,
   useLegacyComponent = true,
+  onBlur,
   ...props
 }) => {
   const intl = useIntl();
@@ -173,7 +175,7 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
     if (useLegacyComponent) {
       return (
         <StyledInput
-          {...{ name, required, ...props }}
+          {...{ name, required, onBlur, ...props }}
           id={id}
           value={inputValue}
           onChange={onChange}
@@ -184,7 +186,7 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
     }
     return (
       <Input
-        {...{ name, required, ...props }}
+        {...{ name, required, onBlur, ...props }}
         id={id}
         value={inputValue}
         onChange={e => onChange({ target: { name: e.target.name, value: e.target.value } })}
@@ -197,7 +199,7 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
   if (useLegacyComponent) {
     return (
       <StyledSelect<ZoneOption>
-        {...{ name, required, ...props }}
+        {...{ name, required, onBlur, ...props }}
         inputId={id}
         minWidth={150}
         options={zoneOptions}
@@ -219,7 +221,7 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
         }}
         value={selectedZoneOption?.value || undefined}
       >
-        <SelectTrigger data-cy={`address-${name}`}>
+        <SelectTrigger id={id} name={name} onBlur={onBlur} data-cy={`address-${name}`}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent className="relative max-h-80 max-w-full">
@@ -389,7 +391,7 @@ export const NewSimpleLocationFieldRenderer: React.FC<FieldRendererProps> = ({
   return (
     <div className={'flex w-full flex-col gap-1'}>
       {label && (
-        <Label className="leading-normal">
+        <Label htmlFor={htmlFor} className="leading-normal">
           {label}{' '}
           {!required && (
             <span className="font-normal text-muted-foreground">
@@ -399,7 +401,7 @@ export const NewSimpleLocationFieldRenderer: React.FC<FieldRendererProps> = ({
         </Label>
       )}
       {name === 'zone' ? (
-        <ZoneSelect {...(fieldAttributes as ZoneSelectProps)} useLegacyComponent={false} />
+        <ZoneSelect {...(fieldAttributes as unknown as ZoneSelectProps)} useLegacyComponent={false} />
       ) : (
         <Input {...fieldAttributes} />
       )}

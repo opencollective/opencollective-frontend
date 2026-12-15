@@ -251,7 +251,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
       initialValues={initialValues}
       innerRef={formikRef}
     >
-      {({ touched, errors, submitCount, values, setFieldValue, setFieldTouched, isValid }) => (
+      {({ touched, errors, submitCount, values, setFieldValue, setFieldTouched }) => (
         <Form
           className="mb-6 flex max-w-xl grow flex-col items-center gap-8 px-6 sm:mb-20 sm:px-0"
           data-cy="create-organization-form"
@@ -386,36 +386,36 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
                 autoComplete="organization"
               />
               {values.organization?.countryISO && (
-                <fieldset className="flex flex-col gap-3" data-cy="organization-address">
-                  <div className="flex flex-col gap-1">
-                    <legend className="text-sm leading-normal font-medium">
-                      <FormattedMessage defaultMessage="Legal address" id="kje5uE" />
-                    </legend>
-                    <p className="text-sm text-muted-foreground">
-                      <FormattedMessage
-                        defaultMessage="The address where your organization is registered. It is used on the receipts and invoices your organization issues."
-                        id="signup.organization.address.hint"
-                      />
-                    </p>
+                <fieldset data-cy="organization-address">
+                  <legend className="text-sm leading-normal font-medium">
+                    <FormattedMessage defaultMessage="Legal address" id="kje5uE" />
+                  </legend>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    <FormattedMessage
+                      defaultMessage="The address where your organization is registered. It is used on the receipts and invoices your organization issues."
+                      id="signup.organization.address.hint"
+                    />
+                  </p>
+                  <div className="mt-3 flex flex-col gap-3">
+                    <I18nAddressFields
+                      selectedCountry={values.organization.countryISO}
+                      value={values.organization.location?.structured || {}}
+                      prefix="organization.location.structured"
+                      requiredFields={getRequiredAddressFields(values.organization.countryISO)}
+                      Component={NewSimpleLocationFieldRenderer}
+                      fieldProps={{
+                        onBlur: (e: React.FocusEvent<HTMLInputElement>) =>
+                          setFieldTouched(`organization.location.structured.${e.target.name}`, true, false),
+                      }}
+                      onCountryChange={structured => setFieldValue('organization.location.structured', structured)}
+                      errors={pickBy(
+                        mapValues(errors.organization?.location?.structured as Record<string, string>, String),
+                        (_, field) =>
+                          Boolean(submitCount) ||
+                          Boolean((touched.organization?.location?.structured as Record<string, boolean>)?.[field]),
+                      )}
+                    />
                   </div>
-                  <I18nAddressFields
-                    selectedCountry={values.organization.countryISO}
-                    value={values.organization.location?.structured || {}}
-                    prefix="organization.location.structured"
-                    requiredFields={getRequiredAddressFields(values.organization.countryISO)}
-                    Component={NewSimpleLocationFieldRenderer}
-                    fieldProps={{
-                      onBlur: (e: React.FocusEvent<HTMLInputElement>) =>
-                        setFieldTouched(`organization.location.structured.${e.target.name}`, true, false),
-                    }}
-                    onCountryChange={structured => setFieldValue('organization.location.structured', structured)}
-                    errors={pickBy(
-                      mapValues(errors.organization?.location?.structured as Record<string, string>, String),
-                      (_, field) =>
-                        Boolean(submitCount) ||
-                        Boolean((touched.organization?.location?.structured as Record<string, boolean>)?.[field]),
-                    )}
-                  />
                 </fieldset>
               )}
               <FormField
@@ -478,7 +478,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
           </Card>
           <div className="grow sm:hidden" />
           <div className="flex w-full max-w-lg flex-col gap-4">
-            <Button type="submit" disabled={!isValid || (isCaptchaEnabled() && !captchaResult)} loading={loading}>
+            <Button type="submit" disabled={isCaptchaEnabled() && !captchaResult} loading={loading}>
               <FormattedMessage defaultMessage="Create Organization" id="organization.create" />
             </Button>
           </div>
