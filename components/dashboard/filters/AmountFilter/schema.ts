@@ -42,7 +42,7 @@ const amountFilter = z.union([
 
 const LegacyParser = z
   .string()
-  .transform((str): { gte?: number; lte?: number } => {
+  .transform((str): { gte?: number; lte?: number } | null => {
     if (!str || str.length === 0) {
       return null;
     }

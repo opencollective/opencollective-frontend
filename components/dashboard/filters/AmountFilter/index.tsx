@@ -34,7 +34,8 @@ const toStr = (number?: number | null) => (number ? number / 100 : undefined);
 const stringToCents = z.coerce
   .number()
   .transform(num => Math.round(num * 100))
-  .pipe(z.number().int().nullable().catch(null));
+  // `catch` types its input as unknown, while `pipe` wants the number it receives from the transform
+  .pipe(z.number().int().nullable().catch(null) as z.ZodType<number | null, number>);
 
 const NumberInput = ({
   value,

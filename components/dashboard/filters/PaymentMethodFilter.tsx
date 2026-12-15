@@ -38,7 +38,7 @@ const schema = z
   .object({
     service: z.nativeEnum(PaymentMethodService),
     type: z.nativeEnum(PaymentMethodType).optional(),
-    manualPaymentProviderIds: manualPaymentProviderIdsSchema,
+    manualPaymentProviderIds: manualPaymentProviderIdsSchema.optional(), // The transform makes the key required otherwise; absent and undefined parse the same
   })
   .optional();
 type PaymentMethodFilterValue = z.infer<typeof schema>;

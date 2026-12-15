@@ -238,7 +238,8 @@ export default function HostVirtualCardRequests({ accountSlug: hostSlug }: Dashb
       ) : (
         <React.Fragment>
           <VirtualCardRequestsTable
-            onSelectedVirtualCardRequest={vcr => queryFilter.setFilter('virtualCardRequest', vcr.legacyId, false)}
+            // A listed request always has a legacy id
+            onSelectedVirtualCardRequest={vcr => queryFilter.setFilter('virtualCardRequest', vcr.legacyId!, false)}
             loading={query.loading}
             // The table only reads the fields selected by the query
             virtualCardRequests={query.data?.virtualCardRequests.nodes as VirtualCardRequest[]}
@@ -247,7 +248,7 @@ export default function HostVirtualCardRequests({ accountSlug: hostSlug }: Dashb
 
           <VirtualCardRequestDrawer
             open={!!queryFilter.values.virtualCardRequest}
-            onClose={() => queryFilter.setFilter('virtualCardRequest', null, false)}
+            onClose={() => queryFilter.setFilter('virtualCardRequest', undefined, false)}
             // The drawer query is skipped while closed, and it is only open when a request is selected
             virtualCardRequestId={queryFilter.values.virtualCardRequest!}
           />

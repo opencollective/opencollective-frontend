@@ -17,6 +17,7 @@ import { type FilterValues as ExpenseFilterValues } from '../sections/expenses/f
 
 import ComboSelectFilter from './ComboSelectFilter';
 import { expenseStatusFilter } from './ExpenseStatusFilter';
+import type { ExpenseTypeFilterMeta } from './ExpenseTypeFilter';
 import { expenseTypeFilter } from './ExpenseTypeFilter';
 import { AccountRenderer } from './HostedAccountFilter';
 
@@ -49,7 +50,8 @@ const expensePayeeFilterSearchQuery = gql`
   ${accountHoverCardFieldsFragment}
 `;
 
-export type ExpensePayeeFilterMeta = {
+// Includes the type filter meta: the payee suggestions follow the expense types the page lists (`omitExpenseTypes`)
+export type ExpensePayeeFilterMeta = ExpenseTypeFilterMeta & {
   hostSlug?: string;
   accountSlug?: string;
 };
