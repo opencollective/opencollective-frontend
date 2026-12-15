@@ -10,9 +10,8 @@ import { styled } from 'styled-components';
 
 import { confettiFireworks } from '../../lib/confettis';
 import { getErrorFromGraphqlException } from '../../lib/errors';
-import { API_V1_CONTEXT, gql } from '../../lib/graphql/helpers';
+import { gql } from '../../lib/graphql/helpers';
 import type { SocialLink, SocialLinkInput } from '../../lib/graphql/types/v2/graphql';
-import { editCollectiveContactMutation } from '../../lib/graphql/v1/mutations';
 import { compose, isValidUrl } from '../../lib/utils';
 
 import Container from '../../components/Container';
@@ -147,8 +146,8 @@ type OnboardingModalProps = {
       members: Array<{ memberAccount: { legacyId: number }; role: string }>;
     };
   }) => Promise<unknown>;
-  editCollectiveContact: (options: {
-    variables: { collective: OnboardingFormValues & { id: number } };
+  updateSocialLinks: (options: {
+    variables: { account: { legacyId: number }; socialLinks: SocialLinkInput[] };
   }) => Promise<unknown>;
   showOnboardingModal?: boolean;
   data?: { memberInvitations?: OnboardingMemberInvitation[] };
@@ -227,13 +226,11 @@ class OnboardingModal extends React.Component<OnboardingModalProps, OnboardingMo
   };
 
   submitContact = async (values: OnboardingFormValues) => {
-    const collective = {
-      ...values,
-      id: this.props.collective.id,
-    };
     try {
       this.setState({ isSubmitting: true });
-      await this.props.editCollectiveContact({ variables: { collective } });
+      await this.props.updateSocialLinks({
+        variables: { account: { legacyId: this.props.collective.id }, socialLinks: values.socialLinks || [] },
+      });
     } catch (e) {
       const errorMsg = getErrorFromGraphqlException(e).message;
       throw new Error(errorMsg, { cause: e });
@@ -415,12 +412,23 @@ const addInviteMembersMutation = graphql(
   },
 );
 
-const addEditCollectiveContactMutation = graphql(editCollectiveContactMutation, {
-  name: 'editCollectiveContact',
-  options: {
-    context: API_V1_CONTEXT,
+const addUpdateSocialLinksMutation = graphql(
+  gql`
+    mutation OnboardingUpdateSocialLinks($account: AccountReferenceInput!, $socialLinks: [SocialLinkInput!]!) {
+      updateSocialLinks(account: $account, socialLinks: $socialLinks) {
+        type
+        url
+      }
+    }
+  `,
+  {
+    name: 'updateSocialLinks',
+    options: {
+      // The collective page is a v1 query that the v2 mutation does not update in the cache
+      refetchQueries: ['CollectivePage'],
+    },
   },
-});
+);
 
 const addMemberInvitationQuery = graphql(
   gql`
@@ -444,6 +452,6 @@ const addMemberInvitationQuery = graphql(
   },
 );
 
-const addGraphql = compose(addInviteMembersMutation, addEditCollectiveContactMutation, addMemberInvitationQuery);
+const addGraphql = compose(addInviteMembersMutation, addUpdateSocialLinksMutation, addMemberInvitationQuery);
 
 export default addGraphql(withRouter(OnboardingModal));
