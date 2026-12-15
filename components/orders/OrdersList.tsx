@@ -1,9 +1,7 @@
-import React from 'react';
+import React, { type ComponentProps } from 'react';
 import styled, { css } from 'styled-components';
 
-import type { OrdersQuery } from '../../lib/graphql/types/v2/graphql';
-
-import OrderBudgetItem from '../budget/OrderBudgetItem';
+import OrderBudgetItem, { type OrderBudgetItemOrder } from '../budget/OrderBudgetItem';
 import StyledCard from '../StyledCard';
 
 const OrderContainer = styled.div<{ isFirst?: boolean }>`
@@ -15,12 +13,12 @@ const OrderContainer = styled.div<{ isFirst?: boolean }>`
 `;
 
 type OrdersListProps = {
-  orders?: NonNullable<OrdersQuery['orders']>['nodes'];
+  orders?: (OrderBudgetItemOrder | null | undefined)[] | null;
   isLoading?: boolean;
   nbPlaceholders?: number;
   showPlatformTip?: boolean;
   showAmountSign?: boolean;
-  host?: Record<string, unknown>;
+  host?: ComponentProps<typeof OrderBudgetItem>['host'];
 };
 
 const OrdersList = ({

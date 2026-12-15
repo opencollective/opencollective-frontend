@@ -22,7 +22,7 @@ import { useHasBalanceCategoriesPreview } from '../../../accounting/BalanceAccou
 import { getCategoryLabel } from '../../../AccountingCategorySelect';
 import Avatar from '../../../Avatar';
 import ExpenseBudgetItem from '../../../budget/ExpenseBudgetItem';
-import OrderBudgetItem from '../../../budget/OrderBudgetItem';
+import OrderBudgetItem, { orderBudgetItemFieldsFragment } from '../../../budget/OrderBudgetItem';
 import { CopyID } from '../../../CopyId';
 import DateTime from '../../../DateTime';
 import DrawerHeader from '../../../DrawerHeader';
@@ -196,24 +196,8 @@ const transactionQuery = gql`
         canReject
       }
       order {
-        id
-        legacyId
-        status
-        description
+        ...OrderBudgetItemFields
         processedAt
-        createdAt
-        amount {
-          valueInCents
-          currency
-        }
-        toAccount {
-          id
-          slug
-        }
-        fromAccount {
-          id
-          slug
-        }
         accountingCategory {
           id
           code
@@ -276,6 +260,7 @@ const transactionQuery = gql`
     }
   }
   ${accountHoverCardFieldsFragment}
+  ${orderBudgetItemFieldsFragment}
 `;
 
 type TransactionDrawerProps = TransactionDetailsProps &

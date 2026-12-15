@@ -39,27 +39,33 @@ export const DEFAULT_SUPPORTED_EXPENSE_TYPES = { GRANT: false, INVOICE: true, RE
 /**
  * Helper to format and combine expense items (with URLs) and attached files into a unified format
  */
-type FileInfo = { id?: string; name?: string; url?: string; type?: string; width?: number };
+type FileInfo = {
+  id?: string | null;
+  name?: string | null;
+  url?: string | null;
+  type?: string | null;
+  width?: number | null;
+};
 
 type ExpenseFile = {
-  id?: string;
-  url?: string;
-  name?: string;
-  description?: string;
-  info?: FileInfo;
-  file?: FileInfo;
+  id?: string | null;
+  url?: string | null;
+  name?: string | null;
+  description?: string | null;
+  info?: FileInfo | null;
+  file?: FileInfo | null;
 };
 
 type ExpenseWithFiles = {
-  status?: string;
-  items?: ExpenseFile[];
-  attachedFiles?: ExpenseFile[];
-  invoiceFile?: FileInfo & { url: string };
+  status?: string | null;
+  items?: ExpenseFile[] | null;
+  attachedFiles?: ExpenseFile[] | null;
+  invoiceFile?: (FileInfo & { url: string }) | null;
   draft?: {
-    items?: ExpenseFile[];
-    attachedFiles?: ExpenseFile[];
-    invoiceFile?: FileInfo & { url: string };
-  };
+    items?: ExpenseFile[] | null;
+    attachedFiles?: ExpenseFile[] | null;
+    invoiceFile?: (FileInfo & { url: string }) | null;
+  } | null;
 };
 
 export const getFilesFromExpense = (expense: ExpenseWithFiles | null | undefined, intl: IntlShape) => {
