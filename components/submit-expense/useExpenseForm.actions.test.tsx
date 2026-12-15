@@ -88,13 +88,11 @@ async function setup(world = undefined) {
       state.loggedInAccount = loggedInAccount({ slug: 'jane', payoutMethods: me.payoutMethods }, [org]);
       return { createOrganization: { ...org, __typename: 'Organization' } };
     },
-    UpdateAccountLegalName: vars => {
-      state.accounts.jane.legalName = vars.account.legalName;
-      return { editAccount: { __typename: 'Individual', id: vars.account.id, legalName: vars.account.legalName } };
-    },
-    UpdateAccountUSEntity: vars => {
-      state.accounts.jane.isUSEntity = vars.account.isUSEntity;
-      return { editAccount: { __typename: 'Individual', id: vars.account.id, isUSEntity: vars.account.isUSEntity } };
+    UpdatePayeeAccount: vars => {
+      const { id, ...changes } = vars.account;
+      Object.assign(state.accounts.jane, changes);
+      const { legalName, isUSEntity } = state.accounts.jane;
+      return { editAccount: { __typename: 'Individual', id, legalName, isUSEntity } };
     },
   });
   const { result } = renderExpenseFormHook(mock.client, {
@@ -203,7 +201,7 @@ describe('useExpenseForm actions', () => {
   it('updates the legal name and picks up the change without delay', async () => {
     const { form, mock, formQueriesSince } = await setup();
     await run(() => form.current.actions.updateLegalName('jane-id', 'Jane Legal'));
-    expect(mock.operationsNamed('UpdateAccountLegalName')[0].variables).toEqual({
+    expect(mock.operationsNamed('UpdatePayeeAccount')[0].variables).toEqual({
       account: { id: 'jane-id', legalName: 'Jane Legal' },
     });
     expect(formQueriesSince()).toBe(1);
@@ -213,7 +211,7 @@ describe('useExpenseForm actions', () => {
   it('updates the US-entity status and picks up the change without delay', async () => {
     const { form, mock, formQueriesSince } = await setup();
     await run(() => form.current.actions.updateUSEntityStatus('jane-id', true));
-    expect(mock.operationsNamed('UpdateAccountUSEntity')[0].variables).toEqual({
+    expect(mock.operationsNamed('UpdatePayeeAccount')[0].variables).toEqual({
       account: { id: 'jane-id', isUSEntity: true },
     });
     expect(formQueriesSince()).toBe(1);
