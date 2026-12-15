@@ -3,6 +3,8 @@ import 'jest-styled-components';
 
 import React from 'react';
 import { render } from '@testing-library/react';
+import { polyfill as polyfillInterweaveSSR } from 'interweave-ssr';
+import { renderToString } from 'react-dom/server';
 
 import { withRequiredProviders } from '../../test/providers';
 import { snapshot } from '../../test/snapshot-helpers';
@@ -56,6 +58,75 @@ describe('HTMLContent', () => {
 
   it('handles broken HTML', () => {
     snapshot(<HTMLContent content="<p>Broken <strong>HTML</body></html>" />);
+  });
+
+  describe('attributes', () => {
+    const content =
+      '<div id="section-title">x</div><p id="a" name="b">y</p><a name="section" href="https://example.com">z</a><img name="i" src="https://example.com/i.png">';
+
+    it('rich text content does not keep id attributes, nor name attributes outside of links', () => {
+      const { container } = render(withRequiredProviders(<HTMLContent content={content} />));
+      const ids = Array.from(container.querySelectorAll('[id]')).map(element => element.getAttribute('id'));
+      expect(ids).not.toContain('section-title');
+      expect(ids).not.toContain('a');
+      expect(container.querySelector('p[name]')).toBeNull();
+      expect(container.querySelector('img[name]')).toBeNull();
+
+      // Text, links and images are kept
+      expect(container).toHaveTextContent('x');
+      expect(container).toHaveTextContent('y');
+      const link = container.querySelector('a[name="section"]');
+      expect(link).not.toBeNull();
+      expect(link).toHaveTextContent('z');
+      expect(link.getAttribute('href')).toBe('https://example.com');
+      expect(container.querySelector('img').getAttribute('src')).toBe('https://example.com/i.png');
+    });
+
+    it('rich text content does not keep id attributes when rendered on the server', () => {
+      polyfillInterweaveSSR();
+      try {
+        const html = renderToString(
+          withRequiredProviders(
+            <HTMLContent content={`${content}<a id="l" href="https://example.com/l">l</a>`} openLinksInNewTab />,
+          ),
+        );
+        expect(html).not.toMatch(/\sid=/);
+        expect(html).not.toMatch(/<p[^>]*\sname=/);
+        expect(html).not.toMatch(/<img[^>]*\sname=/);
+        expect(html).toMatch(/<a[^>]*\sname="section"/);
+        expect(html).toMatch(/<a[^>]*href="https:\/\/example.com\/l"[^>]*target="_blank"/);
+        expect(html).toContain('href="https://example.com"');
+      } finally {
+        delete (global as { INTERWEAVE_SSR_POLYFILL?: unknown }).INTERWEAVE_SSR_POLYFILL;
+      }
+    });
+
+    it('still renders allowed iframes and drops the others', () => {
+      const { container } = render(
+        withRequiredProviders(
+          <HTMLContent
+            content={`<iframe id="v" src="https://www.youtube-nocookie.com/embed/xxx"></iframe><iframe src="https://example.com/embed"></iframe>`}
+          />,
+        ),
+      );
+      const iframes = container.querySelectorAll('iframe');
+      expect(iframes).toHaveLength(1);
+      expect(iframes[0].getAttribute('src')).toBe('https://www.youtube-nocookie.com/embed/xxx');
+      expect(iframes[0].hasAttribute('id')).toBe(false);
+    });
+
+    it('opens links in a new tab when openLinksInNewTab is set', () => {
+      const { container } = render(
+        withRequiredProviders(
+          <HTMLContent content={`<a id="l" name="n" href="https://example.com">link</a>`} openLinksInNewTab />,
+        ),
+      );
+      const link = container.querySelector('a');
+      expect(link.getAttribute('target')).toBe('_blank');
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+      expect(link.getAttribute('name')).toBe('n');
+      expect(link.hasAttribute('id')).toBe(false);
+    });
   });
 });
 

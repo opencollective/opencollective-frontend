@@ -37,6 +37,23 @@ export const isEmptyHTMLValue = (value: string | null | undefined) => {
 export const normalizeRichTextContent = <T extends string | null | undefined>(value: T) =>
   isEmptyHTMLValue(value) ? '' : value;
 
+/**
+ * Removes an attribute from a node passed to interweave's `transform`. On the server, nodes come from
+ * the `interweave-ssr` polyfill, where `attributes` is a plain array that `removeAttribute` does not update
+ * (and that `setAttribute` stops updating after a `removeAttribute`), so we remove the entry in place.
+ */
+const removeNodeAttribute = (node: HTMLElement, attribute: string) => {
+  const attributes: unknown = node.attributes;
+  if (Array.isArray(attributes)) {
+    const index = attributes.findIndex(attr => attr.name === attribute);
+    if (index !== -1) {
+      attributes.splice(index, 1);
+    }
+  } else if (node.hasAttribute(attribute)) {
+    node.removeAttribute(attribute);
+  }
+};
+
 type DisplayBoxProps = {
   maxHeight?: number;
   maxCollapsedHeight?: number;
@@ -107,6 +124,13 @@ const HTMLContent = styled(
             content={content}
             allowAttributes
             transform={node => {
+              // Rich text content does not keep `id` attributes, nor `name` attributes outside of links
+              // (`a[name]` is kept for in-page anchors, see api/server/lib/sanitize-html.ts)
+              removeNodeAttribute(node, 'id');
+              if (node.tagName.toLowerCase() !== 'a') {
+                removeNodeAttribute(node, 'name');
+              }
+
               // Allow some iframes
               if (node.tagName.toLowerCase() === 'iframe') {
                 const src = node.getAttribute('src');
