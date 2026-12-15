@@ -157,7 +157,7 @@ type TierFields = {
   // Amounts are objects in GQLV2 and numbers (in cents) in GQLV1
   amount?: number | { valueInCents?: number | null } | null;
   minimumAmount?: number | { valueInCents?: number | null } | null;
-  presets?: number[] | null;
+  presets?: (number | null)[] | null;
   endsAt?: string | Date | null;
 };
 
@@ -203,7 +203,7 @@ export const getTierPresets = (
   currency: string | undefined = undefined,
 ): number[] => {
   if (tier?.presets && tier.presets.length > 0) {
-    return tier.presets;
+    return tier.presets as number[]; // The generated type allows `null` items, which the API does not return
   } else if (collectiveType === CollectiveType.FUND) {
     return adaptPresetsForCurrency(DEFAULT_FUNDS_PRESETS, currency);
   } else if (!tier) {
@@ -261,13 +261,18 @@ export const isTierExpired = (tier: TierFields | null | undefined): boolean => {
 
 const isLegacyTier = (tier: TierFields): boolean => Number.isInteger(tier?.id);
 
-const sortTiers = (baseTiers, orderKeys: (string | number)[], hasCustomContribution: boolean) => {
-  const tiers = baseTiers.filter(tier => tier.type !== TierTypes.TICKET);
+const sortTiers = <T extends TierFields>(
+  baseTiers: T[],
+  orderKeys: (string | number | undefined)[],
+  hasCustomContribution: boolean,
+): Array<T | 'custom'> => {
+  const tiers: Array<T | 'custom'> = baseTiers.filter(tier => tier.type !== TierTypes.TICKET);
   if (hasCustomContribution) {
     tiers.push('custom');
   }
 
-  const getTierKey = tier => (tier === 'custom' ? 'custom' : isLegacyTier(tier) ? tier.id : tier.legacyId);
+  const getTierKey = (tier: T | 'custom') =>
+    tier === 'custom' ? 'custom' : isLegacyTier(tier) ? tier.id : tier.legacyId;
   const [sortedTiers, unsortedTiers] = partition(tiers, tier => orderKeys.includes(getTierKey(tier)));
   return [
     ...orderBy(sortedTiers, tier => orderKeys.findIndex(key => key === getTierKey(tier))),
@@ -290,7 +295,10 @@ export const getCollectiveTicketsOrder = (collective: { settings?: unknown }): s
   return get(collective.settings, TICKETS_ORDER_KEY, EMPTY_ARRAY as readonly string[]) as string[];
 };
 
-export const sortTiersForCollective = (collective: { settings?: unknown }, baseTiers) => {
+export const sortTiersForCollective = <T extends TierFields>(
+  collective: { settings?: unknown },
+  baseTiers: T[],
+): Array<T | 'custom'> => {
   const orderKeys = get(collective.settings, TIERS_ORDER_KEY, EMPTY_ARRAY as readonly string[]) as string[];
   const hasCustomContribution = !get(collective, 'settings.disableCustomContributions', false);
   return sortTiers(baseTiers, orderKeys, hasCustomContribution);

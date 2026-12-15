@@ -155,7 +155,7 @@ class ContributePage extends React.Component<ContributePageProps> {
     // Financial contributions
     if ((showAll || verb === 'tiers') && canContribute) {
       // Tiers + custom contribution
-      const sortedTiers = sortTiersForCollective(collective, collective.tiers);
+      const sortedTiers = sortTiersForCollective(collective, collective.tiers!); // The page query always selects the tiers
       sortedTiers.forEach(tier => {
         if (tier === 'custom') {
           waysToContribute.push({

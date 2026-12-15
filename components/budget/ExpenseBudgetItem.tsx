@@ -414,7 +414,7 @@ const ExpenseBudgetItem = ({
                 <ExpenseTypeTag type={expense.type} legacyId={expense.legacyId} mb={0} py={0} mr="2px" fontSize="9px" />
               )}
               {shouldDisplayStatusTagActions ? (
-                <AdminExpenseStatusTag host={host} collective={expense.account} expense={expense} p="3px 8px" />
+                <AdminExpenseStatusTag host={host!} collective={expense.account} expense={expense} p="3px 8px" />
               ) : (
                 <ExpenseStatusTag
                   status={expense.status}

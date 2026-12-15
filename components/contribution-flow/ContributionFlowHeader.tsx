@@ -29,7 +29,7 @@ class NewContributionFlowHeader extends React.Component<NewContributionFlowHeade
     return (
       <Flex flexDirection={['column', null, 'row']} alignItems="center" maxWidth={500}>
         <Box mx={3}>
-          <Avatar collective={collective} radius={[65, null, 96]} />
+          <Avatar collective={collective} radius={[65, null, 96] as (string | number)[]} />
         </Box>
         <Flex flexDirection="column" alignItems="center">
           <CollectiveTitleContainer useLink={!isEmbed} collective={collective} linkColor="#333">
