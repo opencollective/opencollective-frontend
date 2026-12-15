@@ -300,6 +300,14 @@ describe('planExpenseSubmission', () => {
       expect(i.description).toBe('Collective - Invitee');
     });
 
+    it('does not crash nor mention the account when it is not loaded', () => {
+      const description = input(
+        { expenseTypeOption: ExpenseType.GRANT, title: '' },
+        { account: undefined },
+      ).description;
+      expect(description).toBe('Jane');
+    });
+
     it('keeps a title that was set', () => {
       expect(input({ expenseTypeOption: ExpenseType.GRANT, title: 'Research' }).description).toBe('Research');
     });

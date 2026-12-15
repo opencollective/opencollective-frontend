@@ -104,7 +104,7 @@ export const quoteExpenseQuery = gql`
   }
 `;
 
-const validateTransferRequirementsQuery = gql`
+export const validateTransferRequirementsQuery = gql`
   query ValidateTransferRequirements($id: String!, $details: JSON) {
     expense(expense: { id: $id }) {
       id
@@ -183,10 +183,9 @@ const TransferDetailFields = ({ expense, setDisabled, host }: TransferDetailsFie
         return;
       });
     });
-    const referenceField = found.referenceField;
-    if (referenceField) {
-      // The transfer requirements of the payment service specify the maximum length of the reference
-      const maxLength = referenceField.maxLength!;
+    const maxLength = found.referenceField?.maxLength;
+    // The transfer requirements of the payment service specify the maximum length of the reference: without it, we don't set one
+    if (maxLength) {
       const reference =
         expense.reference || (generateReference ? generateDefaultReference(expense, maxLength) : undefined);
       if (reference) {

@@ -42,8 +42,12 @@ export function generateGrantTitle(
   payee: ExpenseFormOptions['payee'],
   invitee: ExpenseFormOptions['invitee'],
 ): string {
-  // The account is loaded by the time a grant title is generated
-  return `${account!.name} - ${payee ? payee.name : invitee?.name}`;
+  const recipientName = payee ? payee.name : invitee?.name;
+  if (!account?.name) {
+    // The account is not loaded: don't display "undefined" in the title
+    return recipientName ?? '';
+  }
+  return `${account.name} - ${recipientName}`;
 }
 
 /**

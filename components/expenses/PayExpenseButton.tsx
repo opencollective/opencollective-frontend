@@ -3,7 +3,7 @@
 import React from 'react';
 import { Paypal as PaypalIcon } from '@styled-icons/fa-brands/Paypal';
 import { University as OtherIcon } from '@styled-icons/fa-solid/University';
-import { get, includes } from 'lodash-es';
+import { get, includes, isNil } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 
 import { PayoutMethodType } from '../../lib/constants/payout-method';
@@ -46,12 +46,14 @@ export const getDisabledMessage = (
     return (
       <FormattedMessage id="expense.pay.error.noHost" defaultMessage="Expenses cannot be paid without a Fiscal Host" />
     );
+  } else if (isNil(expenseAmountInAccountCurrency)) {
+    // Fail closed: without the amount the balance can't be verified, so it is reported as insufficient
+    return <FormattedMessage id="expense.pay.error.insufficientBalance" defaultMessage="Insufficient balance" />;
   } else if (
     !([expenseTypes.SETTLEMENT, expenseTypes.PLATFORM_BILLING] as Array<string | null | undefined>).includes(
       expense.type,
     ) &&
-    // Number() mirrors the coercion the < operator applies to null
-    balance < Number(expenseAmountInAccountCurrency)
+    balance < expenseAmountInAccountCurrency
   ) {
     return <FormattedMessage id="expense.pay.error.insufficientBalance" defaultMessage="Insufficient balance" />;
   } else if (includes(expense.requiredLegalDocuments, 'US_TAX_FORM')) {

@@ -1,5 +1,5 @@
 import React, { Fragment } from 'react';
-import { includes } from 'lodash-es';
+import { includes, isNil } from 'lodash-es';
 import { Download, MessageSquare } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
@@ -177,6 +177,7 @@ const ExpenseSummary = ({
       )}
       {expense &&
         collective &&
+        host &&
         Boolean(showProcessButtons && existsInAPI && hasProcessButtons(expense.permissions)) && (
           <Flex flexWrap="wrap" gridGap={[2, 3]}>
             <ProcessExpenseButtons
@@ -185,8 +186,7 @@ const ExpenseSummary = ({
               isViewingExpenseInHostContext={isViewingExpenseInHostContext}
               permissions={expense?.permissions}
               collective={collective}
-              // The host is read when processing the expense (see the guard list)
-              host={host!}
+              host={host}
               disabled={isLoading}
               onDelete={() => {
                 if (expense) {
@@ -270,22 +270,19 @@ const ExpenseSummary = ({
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-baseline gap-2">
-          {/* The collective and the host are loaded with the expense */}
-          {expense &&
-            shouldDisplayExpenseCategoryPill(LoggedInUser, expense, collective!, (collective?.host || host)!) && (
-              <ExpenseAccountingCategoryPill
-                host={host}
-                account={expense?.account}
-                expense={expense}
-                canEdit={
-                  isFeatureEnabled(host, 'CHART_OF_ACCOUNTS') &&
-                  Boolean(expense?.permissions?.canEditAccountingCategory)
-                }
-                editPermission={expense?.permissions?.editAccountingCategory}
-                allowNone={!isLoggedInUserExpenseHostAdmin}
-                showCodeInSelect={isLoggedInUserExpenseHostAdmin}
-              />
-            )}
+          {expense && shouldDisplayExpenseCategoryPill(LoggedInUser, expense, collective, collective?.host || host) && (
+            <ExpenseAccountingCategoryPill
+              host={host}
+              account={expense?.account}
+              expense={expense}
+              canEdit={
+                isFeatureEnabled(host, 'CHART_OF_ACCOUNTS') && Boolean(expense?.permissions?.canEditAccountingCategory)
+              }
+              editPermission={expense?.permissions?.editAccountingCategory}
+              allowNone={!isLoggedInUserExpenseHostAdmin}
+              showCodeInSelect={isLoggedInUserExpenseHostAdmin}
+            />
+          )}
           <Tags expense={expense} canEdit={canEditTags} />
         </div>
         {expense && host && (
@@ -545,12 +542,11 @@ const ExpenseSummary = ({
                       ml={3}
                       data-cy="expense-summary-item-amount"
                     >
-                      {attachment.amountV2?.exchangeRate ? (
+                      {attachment.amountV2?.exchangeRate && !isNil(attachment.amountV2.valueInCents) ? (
                         <div>
                           <FormattedMoneyAmount
-                            // Number() mirrors the coercion the * operator applies to a missing amount
                             amount={Math.round(
-                              Number(attachment.amountV2.valueInCents) * attachment.amountV2.exchangeRate.value,
+                              attachment.amountV2.valueInCents * attachment.amountV2.exchangeRate.value,
                             )}
                             currency={expense?.currency}
                             amountClassName="font-medium text-foreground"

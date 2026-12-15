@@ -35,17 +35,23 @@ const draftExpense = {
   },
 };
 
-const renderSummary = expense =>
+const renderSummary = (
+  expense,
+  {
+    host = null,
+    showProcessButtons = false,
+  }: { host?: React.ComponentProps<typeof ExpenseSummary>['host']; showProcessButtons?: boolean } = {},
+) =>
   render(
     withRequiredProviders(
       <ExpenseSummary
         expense={expense}
         collective={expense.account}
-        host={null}
+        host={host}
         isLoading={false}
         isLoadingLoggedInUser={false}
         canEditTags={false}
-        showProcessButtons={false}
+        showProcessButtons={showProcessButtons}
         onDelete={jest.fn()}
         drawerActionsContainer={null}
         openFileViewer={jest.fn()}
@@ -64,5 +70,39 @@ describe('ExpenseSummary', () => {
     expect(items[0]).not.toHaveTextContent('1970');
     expect(items[0]).not.toHaveTextContent('Date:');
     expect(items[1]).toHaveTextContent('Date: November 15, 2026');
+  });
+});
+
+describe('ExpenseSummary guards', () => {
+  const exchangeRate = { value: 2, source: 'USER', fromCurrency: 'EUR', toCurrency: 'USD', date: null };
+  const withItem = item => ({ ...draftExpense, status: 'PENDING', items: [{ id: 'item-1', ...item }] });
+
+  it('shows the converted amount of an item with an exchange rate', () => {
+    const { container } = renderSummary(
+      withItem({ amount: 500, amountV2: { valueInCents: 500, currency: 'EUR', exchangeRate } }),
+    );
+    expect(container.querySelector('[data-cy="expense-summary-item-amount"]')).toHaveTextContent('$10.00');
+  });
+
+  it('does not display NaN for an item with an exchange rate but no amount', () => {
+    const { container } = renderSummary(
+      withItem({ amount: 500, amountV2: { valueInCents: null, currency: 'EUR', exchangeRate } }),
+    );
+    const amount = container.querySelector('[data-cy="expense-summary-item-amount"]');
+    expect(amount).not.toHaveTextContent('NaN');
+    expect(amount).not.toHaveTextContent('$0.00');
+  });
+
+  it('does not render the process buttons without a host', () => {
+    const expense = { ...withItem({ amount: 500 }), permissions: { approve: { allowed: true }, canReject: true } };
+    const withoutHost = renderSummary(expense, { showProcessButtons: true });
+    expect(withoutHost.queryByRole('button', { name: 'Reject' })).not.toBeInTheDocument();
+    withoutHost.unmount();
+    const host = { id: 'host-id', slug: 'host', name: 'Host', type: 'ORGANIZATION' };
+    const withHost = renderSummary(expense, {
+      host: host as React.ComponentProps<typeof ExpenseSummary>['host'],
+      showProcessButtons: true,
+    });
+    expect(withHost.getByRole('button', { name: 'Reject' })).toBeInTheDocument();
   });
 });

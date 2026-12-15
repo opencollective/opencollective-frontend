@@ -131,8 +131,7 @@ const PayoutMethodForm = ({
     [currencyFieldName, setFieldValue],
   );
 
-  // `payoutMethod.data` is always set for the payout methods this form receives (see the guard list)
-  const payoutMethodCurrency = payoutMethod.data!.currency;
+  const payoutMethodCurrency = payoutMethod.data?.currency;
   // We used to allow any currency for PayPal payout methods. To gracefully migrate them, we allow editing but reset the currency if it's not supported.
   React.useEffect(() => {
     if (

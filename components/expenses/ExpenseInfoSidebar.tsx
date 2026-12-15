@@ -47,12 +47,14 @@ const ExpenseInfoSidebar = ({
   collective,
   children = undefined,
 }: ExpenseInfoSidebarProps) => {
-  // The stats are always selected for the collective of the expense pages
-  const balance = collective ? collective.stats!.balance : undefined;
-  const balanceWithBlockedFunds = collective ? collective.stats!.balanceWithBlockedFunds : undefined;
+  const balance = collective?.stats?.balance;
+  const balanceWithBlockedFunds = collective?.stats?.balanceWithBlockedFunds;
   const blockedFundsAmount = {
-    // Both are unset while loading: NaN is then never displayed, as it is not above 0 (Number() mirrors the coercion of the - operator)
-    valueInCents: Number(balance?.valueInCents) - Number(balanceWithBlockedFunds?.valueInCents),
+    // Nothing is blocked as long as the balances are not both loaded
+    valueInCents:
+      balance && balanceWithBlockedFunds
+        ? (balance.valueInCents ?? 0) - (balanceWithBlockedFunds.valueInCents ?? 0)
+        : 0,
     currency: balance?.currency,
   };
   return (
@@ -80,7 +82,7 @@ const ExpenseInfoSidebar = ({
             <LoadingPlaceholder height={28} width={75} />
           ) : (
             <Box>
-              {blockedFundsAmount.valueInCents > 0 ? (
+              {balance && blockedFundsAmount.valueInCents > 0 ? (
                 <DefinitionTooltip
                   definition={
                     <FormattedMessage
@@ -98,10 +100,9 @@ const ExpenseInfoSidebar = ({
                     />
                   }
                 >
-                  {/* A blocked amount above 0 implies that the balance is set */}
                   <FormattedMoneyAmount
-                    currency={balance!.currency}
-                    amount={balance!.valueInCents}
+                    currency={balance.currency}
+                    amount={balance.valueInCents}
                     amountClassName="text-foreground"
                     precision={CurrencyPrecision.DEFAULT}
                   />

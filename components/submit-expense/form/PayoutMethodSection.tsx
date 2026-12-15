@@ -361,9 +361,9 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
                 setNameMismatchReason={reason => setFieldValue('payoutMethodNameDiscrepancyReason', reason)}
                 account={props.account}
                 disableWarningMessages={
-                  // See the guard list: the logged in user and the payee are set when the payee has a Host
+                  // A logged out user is not an admin
                   payeeIsCollectiveFamilyType &&
-                  !LoggedInUser!.isAdminOfCollective(
+                  !LoggedInUser?.isAdminOfCollective(
                     (props.payee as { host?: Parameters<NonNullable<typeof LoggedInUser>['isAdminOfCollective']>[0] })
                       .host,
                   )
@@ -506,8 +506,8 @@ export const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMeth
           setFieldTouched('payoutMethodNameDiscrepancyReason');
         }
 
-        // See the guard list: `newPayoutMethod` errors are undefined when only the discrepancy reason has an error
-        for (const k of objectKeys(formErrors.newPayoutMethod!)) {
+        // `newPayoutMethod` errors are undefined when only the discrepancy reason has an error
+        for (const k of objectKeys(formErrors.newPayoutMethod ?? {})) {
           setFieldTouched(`newPayoutMethod.${k}`);
         }
 

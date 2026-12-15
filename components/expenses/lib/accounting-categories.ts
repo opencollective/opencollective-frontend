@@ -82,11 +82,13 @@ export const ACCOUNTING_CATEGORY_HOST_FIELDS = [
 export const shouldDisplayExpenseCategoryPill = (
   user: LoggedInUser | null,
   expense: Expense,
-  account: Account,
-  host: Host,
+  account: Account | null | undefined,
+  host: Host | null | undefined,
 ): boolean | undefined => {
   if (expense?.accountingCategory) {
     return true; // Always display the category if it's already set
+  } else if (!account || !host) {
+    return false; // Not loaded yet
   } else if (user && ACCOUNTING_CATEGORY_HOST_FIELDS.some(field => (get(host, `${field}.nodes`)?.length ?? 0) > 0)) {
     return (
       isFeatureEnabled(host, 'CHART_OF_ACCOUNTS') &&

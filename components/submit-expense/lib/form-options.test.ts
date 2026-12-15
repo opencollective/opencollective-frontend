@@ -162,6 +162,13 @@ describe('deriveFormOptions', () => {
       expect(derive({ account }, grant, {}, hostAdmin).availableReferenceCurrencies).toEqual(['EUR', 'USD']);
     });
 
+    it('does not add an undefined currency for a Grant without account', () => {
+      const grant = { expenseTypeOption: ExpenseType.GRANT };
+      const options = derive({ account: undefined }, grant);
+      expect(options.availableReferenceCurrencies).toHaveLength(0);
+      expect(options.expenseCurrency).toBeUndefined();
+    });
+
     it('keeps the expense currency when the amount is locked', () => {
       const expense = existingExpense({ currency: 'EUR', lockedFields: [ExpenseLockableFields.AMOUNT] });
       const options = derive({ expense }, {}, { expenseId: 555 });

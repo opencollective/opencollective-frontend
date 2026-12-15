@@ -58,6 +58,8 @@ export function SummarySection(props: SummarySectionProps) {
 }
 
 export function SummarySectionContent(props: { form: ExpenseForm }) {
+  // The total is not set while the items are incomplete
+  const invoicedTotal = props.form.options.totalInvoicedInExpenseCurrency ?? 0;
   return (
     <React.Fragment>
       <div className="rounded-md border border-gray-300 p-4 text-sm">
@@ -87,11 +89,12 @@ export function SummarySectionContent(props: { form: ExpenseForm }) {
               expenseCurrency={props.form.options.expenseCurrency}
               payoutMethodCurrency={props.form.options.payoutMethod?.data?.currency}
               totalInvoicedInExpenseCurrency={
-                props.form.values.hasTax && props.form.values.tax && isTaxRateValid(props.form.values.tax.rate)
-                  ? // See the guard list: the total is not set while the items are incomplete
-                    props.form.options.totalInvoicedInExpenseCurrency! +
-                    getTaxAmount(props.form.options.totalInvoicedInExpenseCurrency, props.form.values.tax)
-                  : props.form.options.totalInvoicedInExpenseCurrency!
+                props.form.values.hasTax &&
+                props.form.options.taxType &&
+                props.form.values.tax &&
+                isTaxRateValid(props.form.values.tax.rate)
+                  ? invoicedTotal + getTaxAmount(invoicedTotal, props.form.values.tax)
+                  : invoicedTotal
               }
             />
           )}
@@ -370,9 +373,11 @@ const SummaryItemsTotal = React.memo(function SummaryItemsTotal(
     Pick<ExpenseForm['options'], 'expenseCurrency' | 'totalInvoicedInExpenseCurrency' | 'taxType'>,
 ) {
   const intl = useIntl();
+  // Without a tax type the tax can't be displayed, so it is also left out of the total
+  const tax = props.hasTax && props.taxType ? props.tax : null;
   return (
     <React.Fragment>
-      {props.hasTax && props.tax && (
+      {tax && props.taxType && (
         <React.Fragment>
           <div>
             <FormattedMessage defaultMessage="Subtotal:" id="WWhVAU" />
@@ -387,18 +392,15 @@ const SummaryItemsTotal = React.memo(function SummaryItemsTotal(
           </div>
         </React.Fragment>
       )}
-      {props.hasTax && props.tax && (
+      {tax && props.taxType && (
         <React.Fragment>
           <span className="captilize">
-            {/* See the guard list: the tax type is set once the tax is enabled */}
-            {i18nTaxType(intl, props.taxType!, 'short')}
-            {isTaxRateValid(props.tax.rate) && ` (${round(props.tax.rate * 100, 2)}%)`}:
+            {i18nTaxType(intl, props.taxType, 'short')}
+            {isTaxRateValid(tax.rate) && ` (${round(tax.rate * 100, 2)}%)`}:
           </span>
           <div>
             <FormattedMoneyAmount
-              amount={
-                !isTaxRateValid(props.tax.rate) ? null : getTaxAmount(props.totalInvoicedInExpenseCurrency, props.tax)
-              }
+              amount={!isTaxRateValid(tax.rate) ? null : getTaxAmount(props.totalInvoicedInExpenseCurrency, tax)}
               precision={2}
               currency={props.expenseCurrency}
               showCurrencyCode
@@ -414,8 +416,8 @@ const SummaryItemsTotal = React.memo(function SummaryItemsTotal(
         <div>
           <FormattedMoneyAmount
             amount={
-              props.hasTax && props.tax && isTaxRateValid(props.tax.rate)
-                ? getTaxAmount(props.totalInvoicedInExpenseCurrency, props.tax) + props.totalInvoicedInExpenseCurrency!
+              tax && isTaxRateValid(tax.rate)
+                ? getTaxAmount(props.totalInvoicedInExpenseCurrency, tax) + props.totalInvoicedInExpenseCurrency!
                 : props.totalInvoicedInExpenseCurrency
             }
             precision={2}
