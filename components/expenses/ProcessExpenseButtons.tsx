@@ -5,7 +5,7 @@ import { InfoCircle } from '@styled-icons/boxicons-regular/InfoCircle';
 import { Ban as UnapproveIcon } from '@styled-icons/fa-solid/Ban';
 import { Check as ApproveIcon } from '@styled-icons/fa-solid/Check';
 import { Times as RejectIcon } from '@styled-icons/fa-solid/Times';
-import { pick } from 'lodash-es';
+import { isNil, pick } from 'lodash-es';
 import type { IntlShape, MessageDescriptor } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
@@ -312,11 +312,14 @@ const ProcessExpenseButtons = ({
     };
   };
 
-  // `permissions.approve` is always selected by the callers' permissions fragment (see the guard list)
+  const hasSubmitter = !isNil(expense.createdByAccount?.legacyId);
+  // Fail closed: without the `approve` permission, the approve button is not displayed
+  const approvePermission = permissions.approve;
   return (
     <React.Fragment>
       {!isViewingExpenseInHostContext &&
-        (permissions.approve!.allowed || permissions.approve!.reason === PERMISSION_CODES.AUTHOR_CANNOT_APPROVE) && (
+        approvePermission &&
+        (approvePermission.allowed || approvePermission.reason === PERMISSION_CODES.AUTHOR_CANNOT_APPROVE) && (
           <PermissionButton
             {...getButtonProps('APPROVE')}
             onClick={() => {
@@ -329,7 +332,7 @@ const ProcessExpenseButtons = ({
             buttonStyle="secondary"
             data-cy="approve-button"
             icon={<ApproveIcon size={12} />}
-            permission={permissions.approve!}
+            permission={approvePermission}
             label={
               <ButtonLabel>
                 <FormattedMessage id="actions.approve" defaultMessage="Approve" />
@@ -368,11 +371,12 @@ const ProcessExpenseButtons = ({
       {permissions.canMarkAsSpam && !isMoreActions && (
         <Button
           {...getButtonProps('MARK_AS_SPAM')}
+          // Fail closed: the submitter is unknown, so we can't tell if the user is marking their own expense
+          disabled={getButtonProps('MARK_AS_SPAM').disabled || !hasSubmitter}
           variant="outlineDestructive"
           data-cy="spam-button"
           onClick={() => {
-            // `createdByAccount` is always selected by the expense fragments the callers pass
-            const isSubmitter = expense.createdByAccount!.legacyId === LoggedInUser?.CollectiveId;
+            const isSubmitter = expense.createdByAccount?.legacyId === LoggedInUser?.CollectiveId;
 
             if (isSubmitter) {
               toast({

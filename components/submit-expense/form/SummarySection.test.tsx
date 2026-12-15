@@ -307,6 +307,65 @@ describe('SummarySectionContent', () => {
       // 100 EUR + 20% VAT = 120 EUR, at 0.9 = 108 USD
       expect(warning.closest('[class*="mt-4"]').textContent).toContain('$108.00');
     });
+
+    it('leaves the tax out of the estimate and of the total when the tax type is not set', () => {
+      mockExchangeRates.current = [
+        {
+          value: 0.9,
+          source: 'OPENCOLLECTIVE',
+          fromCurrency: 'EUR',
+          toCurrency: 'USD',
+          date: new Date().toISOString(),
+        },
+      ];
+      const form = makeSummaryForm(
+        {
+          hasTax: true,
+          tax: { rate: 0.2 },
+          expenseItems: [
+            { description: 'Item', amount: { valueInCents: 10000, currency: 'EUR' }, incurredAt: '2026-11-01' },
+          ],
+        },
+        {
+          totalInvoicedInExpenseCurrency: 10000,
+          taxType: undefined,
+          payoutMethod: { data: { currency: 'USD' }, type: 'BANK_ACCOUNT' },
+        },
+      );
+
+      render(withRequiredProviders(<SummarySectionContent form={form} />));
+
+      expect(screen.queryByText('Subtotal:')).not.toBeInTheDocument();
+      const warning = screen.getByText(/Amount in your payout method currency/);
+      // 100 EUR at 0.9 = 90 USD, without the 20% tax
+      expect(warning.closest('[class*="mt-4"]').textContent).toContain('$90.00');
+    });
+
+    it('estimates 0 instead of NaN while the invoiced total is not set', () => {
+      mockExchangeRates.current = [
+        {
+          value: 0.9,
+          source: 'OPENCOLLECTIVE',
+          fromCurrency: 'EUR',
+          toCurrency: 'USD',
+          date: new Date().toISOString(),
+        },
+      ];
+      const form = makeSummaryForm(
+        { hasTax: true, tax: { rate: 0.2 }, expenseItems: [] },
+        {
+          totalInvoicedInExpenseCurrency: undefined,
+          payoutMethod: { data: { currency: 'USD' }, type: 'BANK_ACCOUNT' },
+        },
+      );
+
+      render(withRequiredProviders(<SummarySectionContent form={form} />));
+
+      const warning = screen.getByText(/Amount in your payout method currency/);
+      const text = warning.closest('[class*="mt-4"]').textContent;
+      expect(text).toContain('$0.00');
+      expect(text).not.toContain('NaN');
+    });
   });
 });
 

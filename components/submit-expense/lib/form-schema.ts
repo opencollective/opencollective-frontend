@@ -411,8 +411,8 @@ function buildFieldsSchema(values: ExpenseFormValues, options: Omit<ExpenseFormO
                 return true;
               }
 
-              // See the guard list: `v` can be null when the VAT identifier is empty
-              return checkVATNumberFormat(v!).isValid;
+              // `v` is null when the VAT identifier is empty: it is not a valid VAT number
+              return !isNull(v) && checkVATNumberFormat(v).isValid;
             },
             {
               error: intl.formatMessage({ defaultMessage: 'Invalid VAT Number', id: 'zL/Rl8' }),

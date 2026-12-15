@@ -11,7 +11,6 @@ import type {
   AccountStripePaymentMethodsQueryVariables,
   Expense,
   ExpenseReferenceInput,
-  PaymentMethod,
 } from '@/lib/graphql/types/v2/graphql';
 import { ExpenseType, PaymentMethodService } from '@/lib/graphql/types/v2/graphql';
 import { getPaymentMethodName } from '@/lib/payment_method_label';
@@ -31,6 +30,13 @@ import { Skeleton } from '../ui/Skeleton';
 import { toast } from '../ui/useToast';
 
 type PaymentTypeKey = keyof typeof PAYMENT_METHOD_TYPE;
+
+type StripePaymentMethod = NonNullable<
+  NonNullable<NonNullable<AccountStripePaymentMethodsQuery['account']>['paymentMethods']>[number]
+>;
+
+/** A saved payment method that has everything needed to select it and match it with the payment intent */
+type SavedPaymentMethod = StripePaymentMethod & { id: string; type: NonNullable<StripePaymentMethod['type']> };
 
 type PayExpenseWithStripeProps = {
   expense: ExpenseReferenceInput & { type: Expense['type']; account: Pick<Expense['account'], 'slug'> };
@@ -60,14 +66,15 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
     },
   });
 
-  const loading = !paymentIntent || loadingPaymentIntent || loadingSavedPaymentMethods;
+  // Stripe.js can still be loading when the payment intent is there
+  const loading = !paymentIntent || !stripe || loadingPaymentIntent || loadingSavedPaymentMethods;
   const error = paymentIntentCreateError || paymentMethodsQueryError;
 
   const savedPaymentMethods = React.useMemo(() => {
     const filter = allowedPaymentMethodFilter(paymentIntent);
-    // The payment methods of the account are not nullable in practice: the filter already dereferenced them
-    return (paymentMethodsData?.account?.paymentMethods ?? []).filter((pm): pm is NonNullable<typeof pm> =>
-      filter(pm!),
+    // Payment methods without an id or a type can't be selected nor matched with the payment intent
+    return (paymentMethodsData?.account?.paymentMethods ?? []).filter(
+      (pm): pm is SavedPaymentMethod => Boolean(pm?.id && pm.type) && filter(pm as SavedPaymentMethod),
     );
   }, [paymentIntent, paymentMethodsData?.account?.paymentMethods]);
 
@@ -76,7 +83,7 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
       return;
     }
 
-    setSelectedPaymentMethodId(savedPaymentMethods?.length ? savedPaymentMethods[0].id! : 'new-payment-method');
+    setSelectedPaymentMethodId(savedPaymentMethods?.length ? savedPaymentMethods[0].id : 'new-payment-method');
   }, [savedPaymentMethods, selectedPaymentMethodId, loading]);
 
   const options: StripeElementsOptions = {
@@ -128,12 +135,15 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
       `${window.location.origin}/${props.expense.account.slug}/expenses/${props.expense.legacyId}`,
     );
 
+    if (!stripe) {
+      return; // The pay button is only displayed once Stripe.js is loaded
+    }
+
     const selectedPaymentMethod = savedPaymentMethods.find(pm => pm.id === selectedPaymentMethodId);
     try {
       setIsConfirmingPayment(true);
       await confirmPayment(
-        // Stripe.js is loaded along with the payment intent (see the guard list)
-        stripe!,
+        stripe,
         paymentIntent?.client_secret as string,
         {
           returnUrl: returnUrl.href,
@@ -201,7 +211,7 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
       ) : savedPaymentMethods?.length ? (
         <RadioGroup id="paymentMethod" value={selectedPaymentMethodId} onValueChange={setSelectedPaymentMethodId}>
           {savedPaymentMethods.map(pm => (
-            <RadioGroupCard key={pm.id} value={pm.id!}>
+            <RadioGroupCard key={pm.id} value={pm.id}>
               <div>{getPaymentMethodIcon(pm)}</div>
               <div>
                 <div className="text-sm">{getPaymentMethodName(pm as any)}</div>
@@ -281,7 +291,7 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
 
 function allowedPaymentMethodFilter(
   paymentIntent?: StripePaymentIntent | null,
-): (pm: Pick<PaymentMethod, 'service' | 'type' | 'data'>) => boolean {
+): (pm: Pick<SavedPaymentMethod, 'service' | 'type' | 'data'>) => boolean {
   if (!paymentIntent) {
     return () => false;
   }
@@ -297,7 +307,7 @@ function allowedPaymentMethodFilter(
     }
 
     return (
-      allowedStripeTypes.includes(pm.type!.toLowerCase()) &&
+      allowedStripeTypes.includes(pm.type.toLowerCase()) &&
       (!pm.data?.stripeAccount || pm.data?.stripeAccount === paymentIntent.stripeAccount)
     );
   };

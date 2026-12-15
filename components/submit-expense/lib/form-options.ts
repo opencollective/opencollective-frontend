@@ -204,8 +204,10 @@ export function deriveFormOptions(
       availableCurrencies.add(options.expense.currency);
     } else if (expenseType === ExpenseType.GRANT && options.isHostAdmin !== true) {
       // Grants are always in the account currency
-      // See the guard list: `options.account` may be missing
-      availableCurrencies.add(options.account?.currency as Currency);
+      // `options.account` may be missing: don't add an undefined currency
+      if (options.account?.currency) {
+        availableCurrencies.add(options.account.currency);
+      }
     } else {
       // For all other expenses one of the items currencies
       values.expenseItems?.forEach(item => {

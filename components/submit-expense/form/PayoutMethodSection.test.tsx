@@ -9,7 +9,7 @@ import { withRequiredProviders } from '../../../test/providers';
 
 import { payoutMethod } from '../testing/expense-form-fixtures';
 
-import { PayoutMethodFormContent, PayoutMethodRadioGroupItem } from './PayoutMethodSection';
+import { NewPayoutMethodOption, PayoutMethodFormContent, PayoutMethodRadioGroupItem } from './PayoutMethodSection';
 
 // Stand-in for the real payout method form: shows the host it gets and binds one input to the field it edits
 jest.mock('../../expenses/PayoutMethodForm', () => {
@@ -33,9 +33,17 @@ jest.mock('../../expenses/PayoutMethodForm', () => {
 });
 jest.mock('../PayoutMethodDetails', () => ({ PayoutMethodDetailsContainer: () => null }));
 jest.mock('../../ModalContext', () => ({ useModal: () => ({ showConfirmationModal: jest.fn() }) }));
+const mockLoggedInUser: { current: { isAdminOfCollective: () => boolean } | null } = {
+  current: { isAdminOfCollective: () => true },
+};
 jest.mock('@/lib/hooks/useLoggedInUser', () => ({
   __esModule: true,
-  default: () => ({ LoggedInUser: { isAdminOfCollective: () => true } }),
+  default: () => ({ LoggedInUser: mockLoggedInUser.current }),
+}));
+const mockToast = jest.fn();
+jest.mock('../../ui/useToast', () => ({
+  ...jest.requireActual('../../ui/useToast'),
+  useToast: () => ({ toast: mockToast }),
 }));
 
 const payee = { id: 'user-1', slug: 'jane', name: 'Jane', legalName: 'Jane', type: 'INDIVIDUAL' };
@@ -282,5 +290,83 @@ describe('PayoutMethodRadioGroupItem', () => {
     fireEvent.click(screen.getByText('Save'));
     await waitFor(() => expect(actions.savePayoutMethod).toHaveBeenCalled());
     expect(actions.savePayoutMethod.mock.calls[0][0].data.accountHolderName).toBe('Bob');
+  });
+});
+
+describe('PayoutMethodFormContent when logged out', () => {
+  const hostedPayee = {
+    id: 'collective-1',
+    slug: 'a-collective',
+    name: 'A Collective',
+    legalName: 'A Collective',
+    type: 'COLLECTIVE',
+    host: { id: 'host-1', slug: 'host-with-wise' },
+  };
+  // A payout method without currency triggers the "Missing currency" warning
+  const methodWithoutCurrency = { ...buildPayoutMethod('A Collective'), data: { accountHolderName: 'A Collective' } };
+
+  afterEach(() => {
+    mockLoggedInUser.current = { isAdminOfCollective: () => true };
+  });
+
+  it('shows the payout method warnings to an admin of the payee host', () => {
+    render(
+      withRequiredProviders(
+        <PayoutMethodFormContent
+          {...buildContentProps({
+            payee: hostedPayee,
+            payeeSlug: 'a-collective',
+            payoutMethods: [methodWithoutCurrency],
+          })}
+        />,
+      ),
+    );
+    expect(screen.getByText('Missing currency')).toBeInTheDocument();
+  });
+
+  it('does not crash, and hides the warnings, when there is no logged in user', () => {
+    mockLoggedInUser.current = null;
+    render(
+      withRequiredProviders(
+        <PayoutMethodFormContent
+          {...buildContentProps({
+            payee: hostedPayee,
+            payeeSlug: 'a-collective',
+            payoutMethods: [methodWithoutCurrency],
+          })}
+        />,
+      ),
+    );
+    expect(screen.getByRole('radio', { name: /Bank/ })).toBeInTheDocument();
+    expect(screen.queryByText('Missing currency')).not.toBeInTheDocument();
+  });
+});
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const renderNewPayoutMethodOption = (form: any) =>
+  withRequiredProviders(
+    <FormikContext.Provider value={form}>
+      <NewPayoutMethodOption {...NewPayoutMethodOption.getFormProps(form)} />
+    </FormikContext.Provider>,
+  );
+
+describe('NewPayoutMethodOption', () => {
+  beforeEach(() => mockToast.mockClear());
+
+  it('flags the discrepancy reason without erroring when it is the only validation error', async () => {
+    const setFieldTouched = jest.fn();
+    const validateForm = jest.fn().mockResolvedValue({ payoutMethodNameDiscrepancyReason: 'Required' });
+    const baseForm = buildForm({ isHostAdmin: true });
+    const form = {
+      ...baseForm,
+      options: { ...baseForm.options, payee, loggedInAccount: payee, host: null },
+      validateForm,
+      setFieldTouched,
+      actions: buildActions(),
+    };
+    render(renderNewPayoutMethodOption(form));
+    fireEvent.click(screen.getByText('Save'));
+    await waitFor(() => expect(setFieldTouched).toHaveBeenCalledWith('payoutMethodNameDiscrepancyReason'));
+    expect(mockToast).not.toHaveBeenCalled();
   });
 });

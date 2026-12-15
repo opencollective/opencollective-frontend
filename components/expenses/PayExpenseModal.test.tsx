@@ -7,7 +7,7 @@ jest.mock('../../lib/hooks/useLoggedInUser', () => ({
 
 import React from 'react';
 import { MockedProvider } from '@apollo/client/testing';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IntlProvider } from 'react-intl';
 import { ThemeProvider } from 'styled-components';
@@ -17,7 +17,7 @@ import theme from '../../lib/theme';
 import { balanceAccountingCategoryPickerQuery } from '../accounting/BalanceAccountingCategoryPicker';
 import { TooltipProvider } from '../ui/Tooltip';
 
-import PayExpenseModal, { quoteExpenseQuery } from './PayExpenseModal';
+import PayExpenseModal, { quoteExpenseQuery, validateTransferRequirementsQuery } from './PayExpenseModal';
 
 const pickerMock = {
   request: {
@@ -161,14 +161,16 @@ const quoteMockWith = (transferwise: unknown) => ({
 const renderPayModal = (
   hostProp: React.ComponentProps<typeof PayExpenseModal>['host'],
   quoteMock: ReturnType<typeof quoteMockWith>,
+  extraMocks: unknown[] = [],
+  expenseProp: React.ComponentProps<typeof PayExpenseModal>['expense'] = bankExpense,
 ) =>
   render(
     <IntlProvider locale="en">
       <ThemeProvider theme={theme}>
         <TooltipProvider delayDuration={0} skipDelayDuration={0}>
-          <MockedProvider mocks={[quoteMock] as never[]} addTypename>
+          <MockedProvider mocks={[quoteMock, ...extraMocks] as never[]} addTypename>
             <PayExpenseModal
-              expense={bankExpense}
+              expense={expenseProp}
               collective={{ currency: 'USD' } as never}
               host={hostProp}
               onClose={jest.fn()}
@@ -197,5 +199,75 @@ describe('PayExpenseModal when Wise data is unavailable', () => {
 
     expect(await screen.findByText('Pay expense')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Not Enough Funds')).not.toBeInTheDocument());
+  });
+});
+
+describe('PayExpenseModal transfer reference', () => {
+  const requirementsMock = (maxLength: number | null) => ({
+    request: {
+      query: validateTransferRequirementsQuery,
+      variables: { id: 'expense-1' },
+    },
+    result: {
+      data: {
+        expense: {
+          __typename: 'Expense',
+          id: 'expense-1',
+          validateTransferRequirements: [
+            {
+              __typename: 'TransferRequirement',
+              type: 'transfer',
+              fields: [
+                {
+                  __typename: 'TransferField',
+                  name: 'Reference',
+                  group: [
+                    {
+                      __typename: 'TransferFieldGroup',
+                      key: 'reference',
+                      name: 'Reference',
+                      type: 'text',
+                      required: false,
+                      example: null,
+                      minLength: null,
+                      maxLength,
+                      validationRegexp: null,
+                      refreshRequirementsOnChange: false,
+                      valuesAllowed: null,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      },
+    },
+  });
+
+  const renderWithRequirements = (maxLength: number | null) => {
+    const view = renderPayModal(wiseHost, quoteMockWith(null), [requirementsMock(maxLength)], {
+      ...bankExpense,
+      reference: 'INV-1234567890',
+    });
+    return view;
+  };
+
+  const getReferenceInput = () => document.querySelector<HTMLInputElement>('input[name$="reference"]');
+
+  const waitForReferenceInput = async () => {
+    await waitFor(() => expect(getReferenceInput()).toBeInTheDocument());
+    await act(async () => {}); // Let the reference be set
+    return getReferenceInput()!;
+  };
+
+  it('truncates the reference to the maximum length of the transfer requirements', async () => {
+    renderWithRequirements(10);
+    expect((await waitForReferenceInput()).value).toHaveLength(10);
+  });
+
+  it('does not set a reference when the transfer requirements have no maximum length', async () => {
+    renderWithRequirements(null);
+    expect((await waitForReferenceInput()).value).toBe('');
   });
 });

@@ -227,6 +227,11 @@ describe('buildFormSchema', () => {
       });
     });
 
+    it('rejects an empty VAT identifier', () => {
+      const values = validInvoice({ hasTax: true, tax: { rate: 0.1, idNumber: null } });
+      expect(errorsFor(options({ taxType: TaxType.VAT }), values)).toEqual({ tax: { idNumber: 'Invalid VAT Number' } });
+    });
+
     it('only accepts the GST rates', () => {
       const values = validInvoice({ hasTax: true, tax: { rate: 0.1, idNumber: '1' } });
       expect(errorsFor(options({ taxType: TaxType.GST }), values)).toEqual({

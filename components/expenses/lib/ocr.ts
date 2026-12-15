@@ -80,9 +80,11 @@ export const updateExpenseFormWithUploadResult = (
   if (uniqueOCRResult) {
     // Expense title/description
     if (!form.values.description) {
-      // `uniqueOCRResult` was found among the results that have a parsed expense
-      // The parsed description can be missing: the form value is then set to it (see the guard list)
-      formValues.description = uniqueOCRResult.parsingResult!.expense!.description!;
+      // The parsed description can be missing: keep the current value then
+      const parsedDescription = uniqueOCRResult.parsingResult?.expense?.description;
+      if (parsedDescription) {
+        formValues.description = parsedDescription;
+      }
     }
   }
 

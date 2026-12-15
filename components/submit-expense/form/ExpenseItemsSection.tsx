@@ -113,6 +113,8 @@ export const ExpenseItemsForm = memoWithGetFormProps(function ExpenseItemsForm(
   const expenseItems = props.expenseItems;
   const { setFieldValue } = props;
 
+  // Without a tax type the tax can't be displayed, so it is also left out of the total
+  const tax = props.hasTax && props.taxType ? props.tax : null;
   const isAmountLocked = props.lockedFields?.includes?.(ExpenseLockableFields.AMOUNT);
 
   return (
@@ -223,7 +225,7 @@ export const ExpenseItemsForm = memoWithGetFormProps(function ExpenseItemsForm(
         </Button>
         <div className="flex-grow">
           <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-right">
-            {props.hasTax && props.tax && (
+            {tax && props.taxType && (
               <React.Fragment>
                 <div>
                   <FormattedMessage defaultMessage="Subtotal:" id="WWhVAU" />
@@ -238,19 +240,15 @@ export const ExpenseItemsForm = memoWithGetFormProps(function ExpenseItemsForm(
                 </div>
               </React.Fragment>
             )}
-            {props.hasTax && props.tax && (
+            {tax && props.taxType && (
               <React.Fragment>
                 <span className="captilize">
-                  {i18nTaxType(intl, props.taxType!, 'short')}
-                  {isTaxRateValid(props.tax.rate) && ` (${round(props.tax.rate * 100, 2)}%)`}:
+                  {i18nTaxType(intl, props.taxType, 'short')}
+                  {isTaxRateValid(tax.rate) && ` (${round(tax.rate * 100, 2)}%)`}:
                 </span>
                 <div>
                   <FormattedMoneyAmount
-                    amount={
-                      !isTaxRateValid(props.tax.rate)
-                        ? null
-                        : getTaxAmount(props.totalInvoicedInExpenseCurrency, props.tax)
-                    }
+                    amount={!isTaxRateValid(tax.rate) ? null : getTaxAmount(props.totalInvoicedInExpenseCurrency, tax)}
                     precision={2}
                     currency={props.expenseCurrency}
                     showCurrencyCode
@@ -262,9 +260,8 @@ export const ExpenseItemsForm = memoWithGetFormProps(function ExpenseItemsForm(
             <div className="col-span-2 text-right">
               <FormattedMoneyAmount
                 amount={
-                  props.hasTax && props.tax && isTaxRateValid(props.tax.rate)
-                    ? getTaxAmount(props.totalInvoicedInExpenseCurrency, props.tax) +
-                      props.totalInvoicedInExpenseCurrency!
+                  tax && isTaxRateValid(tax.rate)
+                    ? getTaxAmount(props.totalInvoicedInExpenseCurrency, tax) + props.totalInvoicedInExpenseCurrency!
                     : props.totalInvoicedInExpenseCurrency
                 }
                 precision={2}
@@ -749,7 +746,7 @@ const Taxes = React.memo(function Taxes(props: {
   isSubmitting: ExpenseForm['isSubmitting'];
   tax: ExpenseForm['values']['tax'];
   hasTax: ExpenseForm['values']['hasTax'];
-  taxType: ExpenseForm['options']['taxType'];
+  taxType: TaxType;
 }) {
   const intl = useIntl();
   const { setFieldValue } = props;
@@ -783,7 +780,7 @@ const Taxes = React.memo(function Taxes(props: {
                 defaultMessage="Apply {taxName}"
                 id="0JzeTD"
                 values={{
-                  taxName: i18nTaxType(intl, props.taxType!),
+                  taxName: i18nTaxType(intl, props.taxType),
                 }}
               />
             </Label>
@@ -812,12 +809,12 @@ const Taxes = React.memo(function Taxes(props: {
                   minWidth={115}
                   value={{
                     value: field.value,
-                    label: i18nTaxRate(intl, props.taxType!, field.value),
+                    label: i18nTaxRate(intl, props.taxType, field.value),
                   }}
                   onChange={option => props.setFieldValue('tax.rate', option!.value)}
                   options={[0, GST_RATE_PERCENT / 100].map(rate => ({
                     value: rate,
-                    label: i18nTaxRate(intl, props.taxType!, rate),
+                    label: i18nTaxRate(intl, props.taxType, rate),
                   }))}
                 />
               )}
@@ -858,7 +855,7 @@ const Taxes = React.memo(function Taxes(props: {
               htmlFor={`input-${props.taxType}-idNumber`}
               label={intl.formatMessage(
                 { defaultMessage: '{taxName} identifier', id: 'Byg+S/' },
-                { taxName: i18nTaxType(intl, props.taxType!, 'short') },
+                { taxName: i18nTaxType(intl, props.taxType, 'short') },
               )}
               placeholder={intl.formatMessage(
                 { id: 'examples', defaultMessage: 'e.g., {examples}' },

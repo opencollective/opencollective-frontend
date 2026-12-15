@@ -78,6 +78,41 @@ describe('ExpenseItemsForm', () => {
     });
   });
 
+  describe('without a tax type', () => {
+    const renderWithoutTaxType = (hasTax: boolean) =>
+      render(
+        withRequiredProviders(
+          <Formik initialValues={{ hasTax, tax: { rate: 0.2 }, expenseItems: [] }} onSubmit={jest.fn()}>
+            <ExpenseItemsForm
+              {...({
+                setFieldValue: jest.fn(),
+                initialLoading: false,
+                isSubmitting: false,
+                expenseCurrency: 'USD',
+                totalInvoicedInExpenseCurrency: 10000,
+                taxType: undefined,
+                lockedFields: [],
+                availableReferenceCurrencies: [],
+                tax: { rate: 0.2 },
+                hasTax,
+                expenseItems: [],
+                referenceCurrency: 'USD',
+                expenseItemCount: 0,
+              } as any)}
+            />
+          </Formik>,
+        ),
+      );
+
+    it('hides the tax rows and leaves the tax out of the total', () => {
+      renderWithoutTaxType(true);
+      expect(screen.queryByText('Subtotal:')).not.toBeInTheDocument();
+      expect(screen.queryByText('Taxes')).not.toBeInTheDocument();
+      expect(document.body.textContent).toContain('$100.00');
+      expect(document.body.textContent).not.toContain('$120.00');
+    });
+  });
+
   describe('Add item', () => {
     const FormWithItemDates = () => {
       const bag = useFormikContext<any>();
