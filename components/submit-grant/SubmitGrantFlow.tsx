@@ -43,7 +43,7 @@ import { InvitationNoteSection } from './sections/InvitationNoteSection';
 import SubmitGrantFlowSteps, { Step, useExpenseFormSteps } from './SubmitGrantFlowSteps';
 
 type SubmitGrantFlowProps = {
-  account: { slug: string; name?: string };
+  account: { slug: string; name?: string | null };
   expenseId?: number;
   draftKey?: string;
   handleOnClose: () => void;
@@ -81,7 +81,7 @@ type SubmitGrantDialogProps = {
   loading?: boolean;
   expenseId?: number;
   draftKey?: string;
-  account: { slug: string; name?: string };
+  account: { slug: string; name?: string | null };
   duplicateGrant?: boolean;
   onGrantSubmitted?: (grantId: number) => void;
 };

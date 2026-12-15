@@ -151,8 +151,12 @@ export default function InternalTransferModal({
         <FormikZod<z.infer<typeof transferFundsFormValuesSchema>>
           schema={transferFundsFormValuesSchema}
           initialValues={{
-            fromAccount: defaultFromAccount ?? undefined,
-            toAccount: undefined,
+            // Both accounts start unset when not provided; the schema requires them before submitting
+            // (the account name can be `null` in the fragment, which the form only reads for display)
+            fromAccount: (defaultFromAccount ?? undefined) as z.infer<
+              typeof transferFundsFormValuesSchema
+            >['fromAccount'],
+            toAccount: undefined!,
             amount: {
               valueInCents: 0,
               // Only `undefined` while the accounts are not loaded

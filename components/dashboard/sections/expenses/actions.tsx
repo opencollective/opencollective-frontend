@@ -495,7 +495,8 @@ export function useExpenseActions<T extends ExpenseQueryNode>({
                 {
                   expense,
                   collective: expense.account,
-                  host: host,
+                  // Pay flow: the host is expected to be loaded by the list (see guard list)
+                  host: host!,
                   canPayWithAutomaticPayment: Boolean(permissions.canPay),
                   onSubmit: async (values: { action: string } & Record<string, unknown>) => {
                     const { action, ...paymentParams } = values;

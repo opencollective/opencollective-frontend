@@ -31,6 +31,7 @@ import { searchFilter } from '../../../filters/SearchFilter';
 import { buildSortFilter } from '../../../filters/SortFilter';
 import { useTransactionActions } from '../../transactions/actions';
 import {
+  type FilterMeta,
   filters as commonFilters,
   schema as commonSchema,
   toVariables as commonToVariables,
@@ -195,17 +196,19 @@ export function MoneyMovements({
     [views, initialView],
   );
 
-  const queryFilter = useQueryFilter<typeof schema, TransactionsTableQueryVariables>({
-    schema,
-    toVariables,
-    filters,
-    views,
-    defaultFilterValues,
-    skipRouter: true,
-    meta: {
-      hostSlug: hostSlug,
+  const queryFilter = useQueryFilter<typeof schema, TransactionsTableQueryVariables, FilterMeta & { hostSlug: string }>(
+    {
+      schema,
+      toVariables,
+      filters,
+      views,
+      defaultFilterValues,
+      skipRouter: true,
+      meta: {
+        hostSlug: hostSlug,
+      },
     },
-  });
+  );
 
   // The account is a hosted account: show every transaction it is involved in,
   // on either side, rather than only the ones it originates (fromAccount).

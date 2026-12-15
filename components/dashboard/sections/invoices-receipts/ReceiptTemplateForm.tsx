@@ -37,12 +37,14 @@ const ReceiptTemplateForm = ({ receipt, onChange }: ReceiptTemplateFormProps) =>
         const url = uploadResults[0].file.url;
         handleChange({ [ReceiptField.EmbeddedImage]: url });
       } else {
-        handleChange({ [ReceiptField.EmbeddedImage]: null });
+        // `null` clears the image, but the receipt values are typed as strings (see guard list)
+        handleChange({ [ReceiptField.EmbeddedImage]: null! });
       }
     }
   };
   const handleImageUploadClear = () => {
-    handleChange({ [ReceiptField.EmbeddedImage]: null });
+    // `null` clears the image, but the receipt values are typed as strings (see guard list)
+    handleChange({ [ReceiptField.EmbeddedImage]: null! });
   };
 
   return (

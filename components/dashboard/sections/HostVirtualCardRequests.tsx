@@ -248,7 +248,8 @@ export default function HostVirtualCardRequests({ accountSlug: hostSlug }: Dashb
           <VirtualCardRequestDrawer
             open={!!queryFilter.values.virtualCardRequest}
             onClose={() => queryFilter.setFilter('virtualCardRequest', null, false)}
-            virtualCardRequestId={queryFilter.values.virtualCardRequest}
+            // The drawer query is skipped while closed, and it is only open when a request is selected
+            virtualCardRequestId={queryFilter.values.virtualCardRequest!}
           />
         </React.Fragment>
       )}

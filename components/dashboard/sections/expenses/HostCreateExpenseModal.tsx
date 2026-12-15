@@ -106,7 +106,7 @@ const PayeeSelect = ({
       label: formatCollectiveType(intl, type, accounts.length),
       options: accounts.map(account => ({
         value: account,
-        label: <DefaultCollectiveLabel value={account} />,
+        label: <DefaultCollectiveLabel value={account as Parameters<typeof DefaultCollectiveLabel>[0]['value']} />,
       })),
     };
   });
@@ -184,24 +184,25 @@ type FormValuesSchema = z.infer<typeof hostExpenseFormValuesSchema>;
 
 const getInitialValues = (
   importRow: TransactionsImportRow | undefined,
-  account: PossiblyArray<Pick<Account, 'id' | 'slug' | 'name' | 'type'>> | undefined,
+  account: PossiblyArray<Pick<Account, 'id' | 'slug' | 'name' | 'type'>> | null | undefined,
 ): FormValuesSchema => {
   const defaultAccount = !Array.isArray(account) ? account : account.length === 1 ? account[0] : null;
   const matchedBankAccountCategory = importRow?.institutionAccount?.balanceAccountingCategory;
+  // The required fields start empty (`null`, see guard list) and are checked by the schema before submitting
   return {
-    type: null,
+    type: null!,
     description: importRow?.description || '',
-    payee: null,
+    payee: null!,
     account: pick(defaultAccount, ['id', 'slug', 'name', 'type', 'imageUrl']),
     accountingCategory: null,
     balanceAccountingCategory: matchedBankAccountCategory
       ? getBalanceAccountingCategoryOption(matchedBankAccountCategory)
       : null,
-    incurredAt: standardizeExpenseItemIncurredAt(importRow?.date),
+    incurredAt: standardizeExpenseItemIncurredAt(importRow?.date)!,
     amount: {
       valueInCents: Math.abs(importRow?.amount.valueInCents ?? 0) || 0,
       // Some callers pass an account with its currency, lists of accounts don't have one
-      currency: importRow?.amount.currency || (account as { currency?: Currency } | undefined)?.currency || null,
+      currency: importRow?.amount.currency || (account as { currency?: Currency } | undefined)?.currency || null!,
     },
   };
 };
@@ -221,7 +222,7 @@ export const HostCreateExpenseModal = ({
       nodes: Array<Pick<AccountingCategory, 'id' | 'code' | 'name' | 'friendlyName' | 'expensesTypes'>>;
     };
   };
-  account?: PossiblyArray<Pick<Account, 'id' | 'slug' | 'name' | 'type'>>;
+  account?: PossiblyArray<Pick<Account, 'id' | 'slug' | 'name' | 'type'>> | null;
   transactionsImport?: Pick<TransactionsImport, 'id' | 'source' | 'csvConfig'>;
   transactionsImportRow?: TransactionsImportRow;
 } & BaseModalProps) => {
@@ -259,7 +260,8 @@ export const HostCreateExpenseModal = ({
               const embedFileInItems = [ExpenseType.RECEIPT, ExpenseType.CHARGE].includes(values.type);
               const result = await createExpense({
                 variables: {
-                  account: getAccountReferenceInput(values.account),
+                  // The schema requires an account and a payee, which always have an `id`, `legacyId` or `slug`
+                  account: getAccountReferenceInput(values.account)!,
                   transactionsImportRow: transactionsImportRow && { id: transactionsImportRow.id },
                   balanceAccountingCategory: values.balanceAccountingCategory
                     ? { id: values.balanceAccountingCategory.value }
@@ -270,7 +272,7 @@ export const HostCreateExpenseModal = ({
                     // The select stores an accounting category, the schema doesn't describe its fields
                     accountingCategory:
                       values.accountingCategory && pick(values.accountingCategory as AccountingCategory, ['id']),
-                    payee: getAccountReferenceInput(values.payee),
+                    payee: getAccountReferenceInput(values.payee)!,
                     currency: host.currency,
                     payoutMethod: {
                       type: PayoutMethodType.OTHER,

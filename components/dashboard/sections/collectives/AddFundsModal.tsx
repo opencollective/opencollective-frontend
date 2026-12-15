@@ -416,6 +416,12 @@ type AddFundsFormValues = {
 /** The account picked in one of the pickers */
 type PickedAccount = Pick<Account, 'slug' | 'name'>;
 
+// The label only reads fields that the picker options provide (`slug`, `name`, `type`, `email`, avatar), not all of `Collective`
+const renderPickedAccountLabel = (
+  option: { value: PickedAccount },
+  context?: Parameters<typeof DefaultCollectiveLabel>[1],
+) => DefaultCollectiveLabel(option as Parameters<typeof DefaultCollectiveLabel>[0], context);
+
 type ReceiptTemplateOption = { value: string; label: string };
 
 // The required fields start empty (`null`) and are checked by `validate` before submitting
@@ -454,9 +460,10 @@ const validate = (intl: IntlShape, values: AddFundsFormValues) => {
 type TaxedAccount = Parameters<typeof accountHasVAT>[0] & { host?: Parameters<typeof accountHasVAT>[1] };
 
 const getApplicableTaxType = (collective: TaxedAccount | undefined, host: Parameters<typeof accountHasVAT>[1]) => {
+  // `accountHasVAT` reads the host through lodash `get`, which accepts `undefined`
   if (!collective) {
     return null;
-  } else if (accountHasVAT(collective, host || collective.host)) {
+  } else if (accountHasVAT(collective, (host || collective.host)!)) {
     return TaxType.VAT;
   } else if (accountHasGST(host || collective.host || collective)) {
     return TaxType.GST;
@@ -646,7 +653,8 @@ const AddFundsModalContentWithCollective = ({
                 : null,
               platformTip: { valueInCents: 0 },
               fromAccount: buildAccountReference(values.fromAccount),
-              account: buildAccountReference(values.account),
+              // The form always has the account it was opened for
+              account: buildAccountReference(values.account!),
               tier: !values.tier ? null : { id: values.tier.id },
               invoiceTemplate: values.invoiceTemplate?.value || defaultInvoiceTemplate,
               processedAt: values.processedAt ? new Date(values.processedAt) : null,
@@ -708,7 +716,7 @@ const AddFundsModalContentWithCollective = ({
     >
       {formik => {
         const { values, isSubmitting } = formik;
-        const hostFeePercent = isNaN(values.hostFeePercent) ? defaultHostFeePercent : values.hostFeePercent;
+        const hostFeePercent = isNaN(values.hostFeePercent!) ? defaultHostFeePercent : values.hostFeePercent;
         const taxAmount = !values.tax?.rate ? 0 : Math.round(values.amount - values.amount / (1 + values.tax.rate));
         const paymentProcessorFee = values.paymentProcessorFee || 0;
         const hostFee = Math.round((values.amount - taxAmount) * (hostFeePercent! / 100));
@@ -789,7 +797,7 @@ const AddFundsModalContentWithCollective = ({
                                 context,
                               );
                             }
-                            return DefaultCollectiveLabel({ value: option.value }, context);
+                            return renderPickedAccountLabel({ value: option.value }, context);
                           }}
                         />
                       )}
@@ -809,7 +817,7 @@ const AddFundsModalContentWithCollective = ({
                           data-cy="add-funds-tier"
                           error={field.error}
                           onBlur={() => form.setFieldTouched(field.name, true)}
-                          onChange={({ value }) => form.setFieldValue(field.name, value)}
+                          onChange={option => form.setFieldValue(field.name, option!.value)}
                           isLoading={loading}
                           options={tiersOptions}
                           isSearchable={tiersOptions.length > 10}
@@ -861,7 +869,7 @@ const AddFundsModalContentWithCollective = ({
                             if (context.context === 'value') {
                               return (
                                 <div className="flex items-center justify-between gap-2">
-                                  {DefaultCollectiveLabel(option, context)}
+                                  {renderPickedAccountLabel(option, context)}
                                   <Button
                                     type="button"
                                     variant="link"
@@ -879,7 +887,7 @@ const AddFundsModalContentWithCollective = ({
                               );
                             }
 
-                            return DefaultCollectiveLabel(option, context);
+                            return renderPickedAccountLabel(option, context);
                           }}
                         />
                       </div>
@@ -1506,7 +1514,7 @@ const AddFundsModal = ({
   transactionsImportRow = null,
   ...props
 }: {
-  collective: Pick<Account, 'slug' | 'name'> | Pick<Account, 'slug' | 'name'>[] | null;
+  collective?: Pick<Account, 'slug' | 'name'> | Pick<Account, 'slug' | 'name'>[] | null;
   host?: Pick<Account, 'id' | 'legacyId' | 'slug' | 'policies'> | null;
   initialValues?: Partial<AddFundsFormValues> | null;
   onSuccess?: ((order: Order) => void) | null;

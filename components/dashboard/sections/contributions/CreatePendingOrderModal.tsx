@@ -641,8 +641,9 @@ const CreatePendingContributionForm = ({ organization, onClose, error, edit }: C
                 kind="CONTRIBUTION"
                 onChange={value => form.setFieldValue(field.name, value)}
                 host={organization}
-                // `slug` is not queried: the select only uses it to predict expense categories
-                account={collective as typeof collective & { slug: string }}
+                // `slug` is not queried: the select only uses it to predict expense categories.
+                // Top-level accounts come with `parent: null`, which the select treats like a missing parent
+                account={collective as typeof collective & { slug: string; parent?: { id: string } }}
                 selectedCategory={field.value}
                 allowNone={true}
               />

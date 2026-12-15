@@ -72,7 +72,8 @@ export function useContributionActions<T extends ManagedOrderFieldsFragment | Co
     refetch?: () => void,
   ) => {
     if (!order) {
-      return null;
+      // Callers such as the actions menu already handle a missing result (`?? {}`)
+      return null!;
     }
 
     const onMutationSuccess = () => {

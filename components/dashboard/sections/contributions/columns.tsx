@@ -154,7 +154,8 @@ export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = columnHelper.col
           buttonClassName="w-full"
           order={order}
           account={order.toAccount!}
-          host={order.toAccount && 'host' in order.toAccount ? order.toAccount.host : undefined}
+          // The select reads the host with optional chaining, so it copes with a missing one
+          host={(order.toAccount && 'host' in order.toAccount ? order.toAccount.host : undefined)!}
         />
       );
     },

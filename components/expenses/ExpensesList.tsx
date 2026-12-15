@@ -70,7 +70,7 @@ type ExpensesListProps = {
   expenseFieldForTotalAmount?: ExpenseAmountField;
   useDrawer?: boolean;
   setOpenExpenseLegacyId?: (legacyId: number | null, attachmentUrl?: string) => void;
-  openExpenseLegacyId?: number;
+  openExpenseLegacyId?: number | null;
   onDuplicateClick?: React.ComponentProps<typeof SubmittedExpenseListItem>['onDuplicateClick'];
   displaySummaryFooter?: boolean;
 };

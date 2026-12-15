@@ -170,9 +170,10 @@ export const HostAdminAccountingSection = ({ accountSlug }: DashboardSectionProp
         z.object({
           searchTerm: searchFilter.schema,
           orderBy: orderByCodeFilter.schema,
-          ...(hasBalanceCategoriesPreview ? { type: typeFilter.schema } : {}),
+          // The conditional keys are typed as present: when absent they behave as optional values left `undefined`
+          ...((hasBalanceCategoriesPreview ? { type: typeFilter.schema } : {}) as { type: typeof typeFilter.schema }),
           kind: kindFilter.schema,
-          ...(hasHosting ? { hostOnly: hostOnlyFilter.schema } : {}),
+          ...((hasHosting ? { hostOnly: hostOnlyFilter.schema } : {}) as { hostOnly: typeof hostOnlyFilter.schema }),
         }),
       [],
     ),

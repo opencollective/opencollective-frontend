@@ -20,11 +20,35 @@ const messages = defineMessages({
   },
 });
 
-const ApplicationRejectionReasonModal = ({ collective, onClose, onConfirm, ...modalProps }) => {
+type ModalAccount = NonNullable<React.ComponentProps<typeof LinkCollective>['collective']>;
+type ModalAdmin = { id: string; account: ModalAccount };
+type ModalContributor = React.ComponentProps<typeof ContributorAvatar>['contributor'] &
+  React.ComponentProps<typeof LinkContributor>['contributor'];
+
+type ApplicationRejectionReasonModalProps = {
+  collective: React.ComponentProps<typeof Avatar>['collective'] & {
+    name?: string | null;
+    website?: string | null;
+    // API v2 accounts
+    admins?: { totalCount?: number | null; nodes?: (ModalAdmin | null)[] | null } | null;
+    // API v1 collectives
+    coreContributors?: (ModalContributor & { id: number })[] | null;
+  };
+  onClose: () => void;
+  onConfirm: (message: string) => void;
+} & Omit<React.ComponentProps<typeof StyledModal>, 'onClose' | 'children'>;
+
+const ApplicationRejectionReasonModal = ({
+  collective,
+  onClose,
+  onConfirm,
+  ...modalProps
+}: ApplicationRejectionReasonModalProps) => {
   const [rejectionReason, setRejectionReason] = useState('');
   const intl = useIntl();
   const isLegacyAPI = !collective.admins;
-  const admins = collective.admins?.nodes || collective.coreContributors; // compatibility with GQLV1
+  // Either the API v2 `admins` or the API v1 `coreContributors` is set (compatibility with GQLV1)
+  const admins = (collective.admins?.nodes || collective.coreContributors)!;
   const totalAdminCount = collective.admins?.totalCount || admins.length;
 
   return (
@@ -55,14 +79,15 @@ const ApplicationRejectionReasonModal = ({ collective, onClose, onConfirm, ...mo
               </Flex>
               <Flex mt={2} alignItems="center">
                 {admins.slice(0, 6).map(admin => (
-                  <Box key={admin.id} mr={1}>
+                  <Box key={admin!.id} mr={1}>
                     {isLegacyAPI ? (
-                      <LinkContributor contributor={admin}>
-                        <ContributorAvatar contributor={admin} radius="24px" />
+                      // `isLegacyAPI` tells that the admins are API v1 contributors, otherwise they are API v2 members
+                      <LinkContributor contributor={admin as ModalContributor}>
+                        <ContributorAvatar contributor={admin as ModalContributor} radius="24px" />
                       </LinkContributor>
                     ) : (
-                      <LinkCollective collective={admin.account}>
-                        <Avatar collective={admin.account} radius="24px" />
+                      <LinkCollective collective={(admin as ModalAdmin).account}>
+                        <Avatar collective={(admin as ModalAdmin).account} radius="24px" />
                       </LinkCollective>
                     )}
                   </Box>

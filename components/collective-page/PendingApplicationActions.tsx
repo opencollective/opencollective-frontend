@@ -17,7 +17,9 @@ import { useToast } from '../ui/useToast';
 
 interface PendingApplicationActionsProps {
   refetch?(...args: unknown[]): unknown;
-  collective: { id: number; host?: { id: number } | null };
+  collective: { id: number; host?: { id: number } | null } & React.ComponentProps<
+    typeof AcceptRejectButtons
+  >['collective'];
 }
 
 export default function PendingApplicationActions({ collective, refetch }: PendingApplicationActionsProps) {

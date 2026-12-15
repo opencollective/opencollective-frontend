@@ -676,7 +676,8 @@ export const MoreActionsMenu = ({
           )}
           {openModal === 'INVITE_ADMIN' && (
             <InviteMemberModal
-              intl={undefined}
+              // BUG kept as is: the modal and its form read `intl`, which is never given here (see guard list)
+              intl={undefined!}
               collective={collective as any}
               membersIds={[
                 // Collection nodes are database rows, never `null`

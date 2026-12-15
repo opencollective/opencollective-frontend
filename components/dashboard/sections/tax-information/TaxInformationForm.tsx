@@ -128,8 +128,9 @@ export const TaxInformationForm = ({
       // Pre-select the US person/entity answer from the account's stored
       // isUSEntity (e.g. set from a previously submitted tax form or the
       // expense form). The form type is re-derived from this answer.
-      isUSPersonOrEntity: data?.account?.isUSEntity ?? null,
-      submitterType: null,
+      // `null` until answered (typed as unset: the schema requires an answer before submitting)
+      isUSPersonOrEntity: (data?.account?.isUSEntity ?? null)!,
+      submitterType: null!,
       email: LoggedInUser!.email,
       isSigned: false,
     }),
@@ -145,7 +146,8 @@ export const TaxInformationForm = ({
   return (
     <FormikZod<typeof schema._output>
       schema={schema}
-      initialValues={initialValues}
+      // The base fields start unset (`null`) and are checked by the schema before submitting
+      initialValues={initialValues as Partial<typeof schema._output> as typeof schema._output}
       config={FORM_CONFIG}
       onSubmit={async values => {
         try {
@@ -190,12 +192,17 @@ export const TaxInformationForm = ({
                         const form = FORMS[values.formType as TaxFormType];
                         if (!form) {
                           setSchema(BaseFormSchema);
-                          formik.resetForm({ values: { ...formik.values, ...values } });
+                          formik.resetForm({ values: { ...formik.values, ...values } as BaseFormValues });
                         } else {
-                          const newSchema = form.getSchema(values);
+                          const newSchema = form.getSchema(values as BaseFormValues);
                           setSchema(newSchema);
 
-                          const initialValues = form.getInitialValues(newSchema, LoggedInUser!, data!.account!, values);
+                          const initialValues = form.getInitialValues(
+                            newSchema,
+                            LoggedInUser!,
+                            data!.account!,
+                            values as BaseFormValues,
+                          );
                           const fieldsToKeep = getAllFieldsFromZodSchema(newSchema);
                           if (form.valuesToResetOnBaseFormChange) {
                             remove(fieldsToKeep, field => form.valuesToResetOnBaseFormChange!.includes(field));
@@ -224,7 +231,8 @@ export const TaxInformationForm = ({
                                 isSigned={field.value}
                                 error={field.error}
                                 onChange={(isSigned: boolean) => formik.setFieldValue('isSigned', isSigned)}
-                                signerName={mergeName(formik.values.signer)}
+                                // `mergeName` skips empty names, `null` included
+                                signerName={mergeName(formik.values.signer as Parameters<typeof mergeName>[0])}
                                 values={omit(formik.values, ['isSigned'])}
                               />
                             )}

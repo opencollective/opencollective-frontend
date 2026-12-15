@@ -132,7 +132,8 @@ export function DashboardPlatformSubscription(props: DashboardSectionProps) {
                       showModal(ManageSubscriptionModal, {
                         currentPlan: activeSubscription.plan,
                         accountSlug: props.accountSlug,
-                        billing: billing,
+                        // The subscription controls are shown once the billing is loaded (see guard list)
+                        billing: billing!,
                       })
                     }
                     variant="ghost"
