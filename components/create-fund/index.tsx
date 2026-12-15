@@ -167,7 +167,7 @@ const createFundMutation = gql`
 `;
 
 const addCreateFundMutation = graphql<
-  Omit<CreateFundProps, 'createFund'>,
+  Omit<CreateFundProps, 'createFund' | 'intl'>,
   CreateFundMutation,
   CreateFundMutationVariables,
   Pick<CreateFundProps, 'createFund'>

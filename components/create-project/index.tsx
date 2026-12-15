@@ -30,10 +30,10 @@ type CreateProjectProject = {
 type CreateProjectProps = {
   parent?: {
     slug?: string;
-    name?: string;
+    name?: string | null;
     isFrozen?: boolean;
     host?: { slug: string; type?: string; parentCollective?: { slug?: string }; parent?: { slug?: string } };
-  };
+  } | null;
   /** from withUser */
   LoggedInUser?: LoggedInUser;
   /** from withUser */

@@ -7,11 +7,12 @@ import Container from './Container';
 import { Flex } from './Grid';
 import Loading from './Loading';
 import MessageBox from './MessageBox';
+import type { PageProps } from './Page';
 import Page from './Page';
 import SignInOrJoinFree from './SignInOrJoinFree';
 import { withUser } from './UserProvider';
 
-type Props = {
+type Props = Omit<PageProps, 'children' | 'loadingLoggedInUser' | 'LoggedInUser'> & {
   /** A child renderer to call when user is properly authenticated */
   children?: React.ReactNode | ((LoggedInUser: LoggedInUser) => React.ReactNode);
   /** Whether user can signup on this page */

@@ -143,13 +143,7 @@ type TierPageProps = {
   /** The actual tier */
   tier: TierPageTier;
   /** The contributors for this tier */
-  contributors?: Array<{
-    id: number | string;
-    roles?: string[];
-    isCore?: boolean;
-    isBacker?: boolean;
-    isAdmin?: boolean;
-  }>;
+  contributors?: React.ComponentProps<typeof TierContributors>['contributors'];
   /** Some statistics about this tier */
   contributorsStats: {
     all: number;

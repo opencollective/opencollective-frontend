@@ -34,7 +34,7 @@ const EmbeddedPage = ({
   canonicalURL,
   collective,
   backgroundColor,
-}: Pick<React.ComponentProps<typeof Header>, 'description' | 'title' | 'canonicalURL' | 'collective'> & {
+}: Partial<Pick<React.ComponentProps<typeof Header>, 'description' | 'title' | 'canonicalURL' | 'collective'>> & {
   children?: React.ReactNode;
   backgroundColor?: string;
 }) => {

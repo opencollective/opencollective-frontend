@@ -68,8 +68,10 @@ const ConversationListItem = ({
             {hasFollowers && (
               <Box mr={3}>
                 <FollowersAvatars
-                  followers={followers.nodes}
-                  totalCount={followers.totalCount}
+                  // The API does not return null followers
+                  followers={followers.nodes as React.ComponentProps<typeof FollowersAvatars>['followers']}
+                  // `hasFollowers` guarantees the followers are fetched, the count is always selected with them
+                  totalCount={followers.totalCount!}
                   maxNbDisplayed={3}
                   avatarRadius={24}
                 />

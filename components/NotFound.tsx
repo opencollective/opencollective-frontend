@@ -10,7 +10,7 @@ import StyledButton from './StyledButton';
 import { H1, P } from './Text';
 
 type NotFoundProps = {
-  searchTerm?: string;
+  searchTerm?: string | null;
   showAltLinks?: boolean;
 };
 

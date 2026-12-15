@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { IntlProvider } from 'react-intl';
 import { ThemeProvider } from 'styled-components';
 
+import type LoggedInUser from '../../lib/LoggedInUser';
 import theme from '../../lib/theme';
 
 import CommentForm from './CommentForm';
@@ -41,7 +42,11 @@ describe('CommentForm', () => {
         <MockedProvider link={errorLink}>
           <IntlProvider locale="en" messages={{}}>
             <ThemeProvider theme={theme}>
-              <CommentForm ExpenseId="expense-id" LoggedInUser={{ id: 1 }} loadingLoggedInUser={false} />
+              <CommentForm
+                ExpenseId="expense-id" // The form only needs the user to be set
+                LoggedInUser={{ id: 1 } as LoggedInUser}
+                loadingLoggedInUser={false}
+              />
             </ThemeProvider>
           </IntlProvider>
         </MockedProvider>,

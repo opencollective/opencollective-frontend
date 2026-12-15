@@ -3,6 +3,7 @@ import type { ApolloClient, NormalizedCacheObject } from '@apollo/client';
 import { withApollo } from '@apollo/client/react/hoc';
 import { decodeJwt } from 'jose';
 import { get, isEqual } from 'lodash-es';
+import type { NextPageContext } from 'next';
 import type { NextRouter } from 'next/router';
 import Router, { withRouter } from 'next/router';
 import type { IntlShape } from 'react-intl';
@@ -288,11 +289,15 @@ class UserProvider extends React.Component<Props, State> {
 
 const { Consumer: UserConsumer } = UserContext;
 
-// Left untyped: its ~50 callers rely on the loose props, typing it is a separate change
-const withUser = WrappedComponent => {
-  const WithUser = props => <UserConsumer>{context => <WrappedComponent {...context} {...props} />}</UserConsumer>;
+type WithInitialProps<P> = React.ComponentType<P> & { getInitialProps?: (context: NextPageContext) => unknown };
 
-  WithUser.getInitialProps = async context => {
+const withUser = <P extends object>(WrappedComponent: WithInitialProps<P>) => {
+  // Context values are provided by the HOC, but callers can still pass them as props to override them
+  const WithUser = (props: Omit<P, keyof UserContextValue> & Partial<Pick<P, keyof UserContextValue & keyof P>>) => (
+    <UserConsumer>{context => <WrappedComponent {...(context as UserContextValue)} {...(props as P)} />}</UserConsumer>
+  );
+
+  WithUser.getInitialProps = async (context: NextPageContext) => {
     return WrappedComponent.getInitialProps ? await WrappedComponent.getInitialProps(context) : {};
   };
 

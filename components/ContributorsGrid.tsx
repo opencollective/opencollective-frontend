@@ -88,7 +88,7 @@ const computePaddingLeft = (width: number, rowWidth: number, nbRows: number, max
   }
 };
 
-type GridContributor = CardContributor & { id: number | string };
+export type GridContributor = CardContributor & { id: number | string };
 
 type ContributorCellProps = {
   columnIndex: number;
@@ -160,13 +160,13 @@ type ContributorsGridProps = {
   /** Maximum width of the content, used to center the cards */
   maxWidthWhenNotFull: number;
   currency?: string;
-  collectiveId: number;
+  collectiveId?: number;
   collectiveSlug?: string;
   gridRef?: React.Ref<GridImperativeAPI>;
   /** Injected by `withViewport` */
-  width: number;
+  width?: number;
   /** Injected by `withViewport` */
-  viewport: VIEWPORTS;
+  viewport?: VIEWPORTS;
   /** Injected by `withUser` */
   LoggedInUser?: { CollectiveId?: number };
 };
@@ -176,9 +176,9 @@ type ContributorsGridProps = {
  */
 const ContributorsGrid = ({
   contributors,
-  width,
+  width: injectedWidth,
   maxNbRowsForViewports = DEFAULT_MAX_NB_ROWS_FOR_VIEWPORTS,
-  viewport,
+  viewport: injectedViewport,
   maxWidthWhenNotFull,
   currency,
   LoggedInUser,
@@ -186,6 +186,9 @@ const ContributorsGrid = ({
   collectiveSlug = undefined,
   gridRef,
 }: ContributorsGridProps) => {
+  // Always provided by `withViewport` (exported with `withWidth: true`), optional in the props only for callers
+  const width = injectedWidth!;
+  const viewport = injectedViewport!;
   const maxNbRows = maxNbRowsForViewports[viewport];
   const [nbCols, nbRows] = getItemsRepartition(contributors.length, width, maxNbRows);
 

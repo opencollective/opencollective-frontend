@@ -215,7 +215,7 @@ type CollectivePickerProps = Omit<
   isMulti?: boolean;
   collective?: Collective | Collective[] | null;
   excludeAdminFields?: boolean;
-  createCollectiveOptionalFields?: string[];
+  createCollectiveOptionalFields?: React.ComponentProps<typeof CreateCollectiveMiniForm>['optionalFields'];
   invitable?: boolean;
   HostCollectiveId?: number;
   vendorVisibleToAccountIds?: number[];
@@ -607,10 +607,10 @@ class CollectivePicker extends React.PureComponent<CollectivePickerProps, Collec
           <PopoverContent className="w-(--radix-popper-anchor-width)">
             {createFormCollectiveType && (
               <CreateCollectiveMiniForm
-                type={createFormCollectiveType}
+                // Only set from the collective type picker options, which are collective types
+                type={createFormCollectiveType as React.ComponentProps<typeof CreateCollectiveMiniForm>['type']}
                 onCancel={this.setCreateFormCollectiveType}
                 addLoggedInUserAsAdmin={addLoggedInUserAsAdmin}
-                excludeAdminFields={this.props.excludeAdminFields}
                 optionalFields={this.props.createCollectiveOptionalFields}
                 onSuccess={(collective: Collective) => {
                   if (onChange) {

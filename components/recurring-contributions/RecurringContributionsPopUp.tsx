@@ -312,7 +312,6 @@ const RecurringContributionsPopUp = ({
       {paymentMethodMenu && (
         <MenuSection data-cy="recurring-contribution-payment-menu">
           <UpdatePaymentMethodPopUp
-            setMenuState={setMenuState}
             contribution={contribution}
             onCloseEdit={onCloseEdit}
             account={contribution.fromAccount || account}

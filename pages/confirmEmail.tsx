@@ -151,7 +151,7 @@ const confirmUserEmailMutation = gql`
 `;
 
 const addConfirmUserEmailMutation = graphql<
-  Record<string, unknown>,
+  { token: string },
   ConfirmEmailMutation,
   ConfirmEmailMutationVariables,
   { confirmEmail: ConfirmEmailFn }

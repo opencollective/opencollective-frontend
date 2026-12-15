@@ -347,4 +347,5 @@ const addGraphql = compose(
   }),
 );
 
-export default withUser(addGraphql(UserSecurity));
+// `compose` is untyped: give the props explicitly
+export default withUser<Pick<UserSecurityProps, 'slug'>>(addGraphql(UserSecurity));
