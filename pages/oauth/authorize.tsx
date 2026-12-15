@@ -1,6 +1,7 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
 import { difference } from 'lodash-es';
+import type { NextPageContext } from 'next';
 import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
@@ -124,6 +125,16 @@ const OAuthAuthorizePage = () => {
       </Flex>
     </EmbeddedPage>
   );
+};
+
+OAuthAuthorizePage.getInitialProps = ({ res }: NextPageContext) => {
+  // The authorization screen must never be displayed inside a frame, not even on the same origin
+  if (res) {
+    res.setHeader('X-Frame-Options', 'DENY');
+  }
+
+  // Keep the default of pages without `getInitialProps` (see `_app`): data is loaded client-side
+  return { skipDataFromTree: true };
 };
 
 // next.js export

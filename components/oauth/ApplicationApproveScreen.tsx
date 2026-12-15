@@ -110,6 +110,18 @@ const SCOPES_INFO = {
   */
 };
 
+/**
+ * Whether the page is displayed inside a frame. If the check fails for any reason, the page
+ * is treated as framed.
+ */
+const isDisplayedInFrame = (): boolean => {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+};
+
 type OAuthApplication = NonNullable<OAuthAuthorizationQuery['application']>;
 
 const fetchAuthorize = (
@@ -187,12 +199,20 @@ export const ApplicationApproveScreen = ({
   const intl = useIntl();
   const router = useRouter();
   const [isRedirecting, setRedirecting] = React.useState(autoApprove);
+  // Only known after mount (`window` is not available during SSR), actions stay disabled until then
+  const [frameCheck, setFrameCheck] = React.useState<'pending' | 'framed' | 'ok'>('pending');
   const filteredScopes = prepareScopes(scope);
   const {
     call: callAuthorize,
     loading,
     error,
   } = useAsyncCall(async (allowed = true) => {
+    if (isDisplayedInFrame()) {
+      setFrameCheck('framed');
+      setRedirecting(false);
+      return;
+    }
+
     let response;
     try {
       response = await fetchAuthorize(
@@ -226,6 +246,13 @@ export const ApplicationApproveScreen = ({
   });
 
   React.useEffect(() => {
+    if (isDisplayedInFrame()) {
+      setFrameCheck('framed');
+      setRedirecting(false);
+      return;
+    }
+
+    setFrameCheck('ok');
     if (autoApprove) {
       callAuthorize();
     }
@@ -337,15 +364,30 @@ export const ApplicationApproveScreen = ({
           )}
         </Box>
       </StyledCard>
-      {!isRedirecting && (
-        <Flex mt={24} justifyContent="center" gap="24px" flexWrap="wrap">
-          <StyledButton minWidth={175} disabled={loading} onClick={() => callAuthorize(false)}>
-            <FormattedMessage id="actions.cancel" defaultMessage="Cancel" />
-          </StyledButton>
-          <StyledButton minWidth={175} buttonStyle="primary" loading={loading} onClick={callAuthorize}>
-            <FormattedMessage defaultMessage="Authorize" id="QwnGVY" />
-          </StyledButton>
-        </Flex>
+      {frameCheck === 'framed' ? (
+        <MessageBox type="error" withIcon mt={24} maxWidth="520px" mx="auto">
+          <FormattedMessage
+            defaultMessage="This page cannot be displayed inside a frame. Please open it directly in your browser to continue."
+            id="oauthAuthorize.framed"
+          />
+        </MessageBox>
+      ) : (
+        !isRedirecting && (
+          <Flex mt={24} justifyContent="center" gap="24px" flexWrap="wrap">
+            <StyledButton minWidth={175} disabled={loading || frameCheck !== 'ok'} onClick={() => callAuthorize(false)}>
+              <FormattedMessage id="actions.cancel" defaultMessage="Cancel" />
+            </StyledButton>
+            <StyledButton
+              minWidth={175}
+              buttonStyle="primary"
+              loading={loading}
+              disabled={frameCheck !== 'ok'}
+              onClick={() => callAuthorize()}
+            >
+              <FormattedMessage defaultMessage="Authorize" id="QwnGVY" />
+            </StyledButton>
+          </Flex>
+        )
       )}
     </Container>
   );
