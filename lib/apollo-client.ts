@@ -15,6 +15,7 @@ import type { TwoFactorAuthContextValue } from './two-factor-authentication/TwoF
 import type { OCError } from './errors';
 import { getErrorFromGraphqlException, isNotFoundGraphQLException } from './errors';
 import { fetchAbortableUntilResponse } from './fetch-abort-until-response';
+import { addInternalApiKeyToBody } from './internal-api-key';
 import { getFromLocalStorage, LOCAL_STORAGE_KEYS } from './local-storage';
 import { parseToBoolean } from './utils';
 
@@ -54,8 +55,8 @@ const getBaseApiUrl = (apiVersion: 'v1' | 'v2', internal = false) => {
  * @returns {string} GraphQL api url.
  */
 const getGraphqlUrl = (apiVersion: 'v1' | 'v2', internal = false) => {
-  const apiKey = !process.browser ? process.env.API_KEY : null;
-  return `${getBaseApiUrl(apiVersion, internal)}/graphql/${apiVersion}${apiKey ? `?api_key=${apiKey}` : ''}`;
+  // Server-side, the internal API key is sent in the request body (see `serverSideFetch`), never in the URL
+  return `${getBaseApiUrl(apiVersion, internal)}/graphql/${apiVersion}`;
 };
 
 const getCustomAgent = () => {
@@ -115,6 +116,7 @@ async function serverSideFetch(url: RequestInfo | URL, options: RequestInit = {}
     const nodeFetch = require('node-fetch'); // eslint-disable-line @typescript-eslint/no-require-imports
 
     (options as RequestInit & { agent?: unknown }).agent = getCustomAgent(); // `agent` is specific to `node-fetch`
+    options.body = addInternalApiKeyToBody(options.body);
 
     // Add headers to help the API identify origin of requests
     options.headers = options.headers || {};
