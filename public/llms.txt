@@ -84,8 +84,10 @@ Several of these can go in one request. Collections take `limit` and `offset` an
 
 ## Docs
 
-- [Developer documentation](https://developers.opencollective.com): access, first queries, every query and mutation
-- [GraphQL v2 reference](https://graphql-docs-v2.opencollective.com): schema browser
+- [Developer documentation](https://developers.opencollective.com/welcome): access, first queries, every query and mutation
+- [Access](https://developers.opencollective.com/access): authentication and limits
+- [Example: contributions](https://developers.opencollective.com/first-queries/contributions)
+- [Example: expenses](https://developers.opencollective.com/first-queries/expenses)
 - [Personal tokens](https://documentation.opencollective.com/development/personal-tokens): how to create one
 - [User documentation](https://documentation.opencollective.com/llms.txt): how the platform works
 - [Terms of Service](https://opencollective.com/tos)
