@@ -234,7 +234,7 @@ export const getContributeRoute = (
 export const canContributeRecurring = (
   collective: {
     legacyId?: number;
-    host?: { legacyId?: number; supportedPaymentMethods?: string[] | null } | null;
+    host?: { legacyId?: number; supportedPaymentMethods?: (string | null)[] | null } | null;
   },
   user:
     | {
@@ -247,7 +247,8 @@ export const canContributeRecurring = (
     | undefined,
 ): boolean => {
   // If the host has a payment method that supports recurring payments (PayPal, Credit Card, etc.)
-  const paymentProviderSupportRecurring = (pm: string) => ProvidersWithRecurringPaymentSupport.includes(pm);
+  const paymentProviderSupportRecurring = (pm: string | null) =>
+    ProvidersWithRecurringPaymentSupport.includes(pm as string); // A `null` is never in the list
   // Only called for accounts that can receive contributions, which have a host with its payment methods loaded
   if (collective.host!.supportedPaymentMethods!.some(paymentProviderSupportRecurring)) {
     return true;

@@ -256,8 +256,8 @@ type SearchResultsListGroup = {
     totalCountIsCapped?: boolean;
     collection: { totalCount?: number | null; nodes?: any[] | null }; // eslint-disable-line @typescript-eslint/no-explicit-any
   } | null;
-  renderNode: (node) => React.ReactNode;
-  filterNodes?: (nodes) => any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+  renderNode: (node: any) => React.ReactNode; // eslint-disable-line @typescript-eslint/no-explicit-any
+  filterNodes?: (nodes: any) => any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
 };
 
 const getGroupNodes = (group: SearchResultsListGroup) => {
@@ -314,7 +314,8 @@ function SearchResultsList({
       entity: SearchEntity.COMMENTS,
       result: results?.comments,
       // We still have some comments on deleted entities. See https://github.com/opencollective/opencollective/issues/7734.
-      filterNodes: nodes => nodes?.filter(comment => getCommentUrl(comment, LoggedInUser!)),
+      filterNodes: nodes =>
+        nodes?.filter((comment: Parameters<typeof getCommentUrl>[0]) => getCommentUrl(comment, LoggedInUser!)),
       renderNode: comment => (
         <CommentResult comment={comment} highlights={results!.comments!.highlights?.[comment.id]} />
       ),

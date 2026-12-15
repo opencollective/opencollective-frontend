@@ -46,7 +46,8 @@ export function SubmittedExpense(props: SubmittedExpenseProps) {
 
   return (
     <div>
-      {showTaxFormMsg && <TaxFormMessage expense={expense} refetch={query.refetch} />}
+      {/* `showTaxFormMsg` is only true once the expense is loaded */}
+      {showTaxFormMsg && <TaxFormMessage expense={expense!} refetch={query.refetch} />}
       <div className="flex grow flex-col gap-8 px-4 sm:p-0 sm:pb-12 lg:flex-row">
         <div className="flex-1 flex-grow-2">
           <ExpenseSummary
