@@ -238,9 +238,8 @@ const HeroBackgroundCropperModal = ({ onClose, collective }: HeroBackgroundCropp
                         } catch (e) {
                           const error = getErrorFromXhrUpload(e);
                           toast({ variant: 'error', message: formatErrorMessage(intl, error) });
-                          return;
-                        } finally {
                           setSubmitting(false);
+                          return;
                         }
 
                         // Update settings
