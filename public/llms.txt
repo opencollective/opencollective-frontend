@@ -104,5 +104,5 @@ Several of these can go in one request. Collections take `limit` and `offset` an
 - [Developer documentation](https://developers.opencollective.com/welcome): access, first queries, every query and mutation
 - [Access](https://developers.opencollective.com/access): authentication and limits
 - [Personal tokens](https://documentation.opencollective.com/development/personal-tokens): how to create one
-- [User documentation](https://documentation.opencollective.com/llms.txt): how the platform works
+- [Platform documentation, llms.txt](https://documentation.opencollective.com/llms.txt): index for AI agents, how the platform works
 - [Terms of Service](https://opencollective.com/tos)
