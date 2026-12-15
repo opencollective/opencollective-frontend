@@ -6,7 +6,6 @@ Use the GraphQL v2 API to read data, not the web pages: it returns exactly the f
 
 - Endpoint: `https://api.opencollective.com/graphql/v2`
 - An account is identified by its slug, the first part of its URL: `webpack` for https://opencollective.com/webpack
-- Introspection is enabled.
 
 ## Requests
 
@@ -76,6 +75,24 @@ Latest paid expenses, newest first:
 
 Several of these can go in one request. Collections take `limit` and `offset` and return `totalCount`.
 
+## Schema
+
+- Full schema (SDL, about 700 KB: download it and search in it): https://raw.githubusercontent.com/opencollective/opencollective-api/main/server/graphql/schemaV2.graphql
+- One type, by introspection:
+
+```graphql
+{
+  __type(name: "Expense") {
+    fields {
+      name
+      description
+      args { name type { name kind ofType { name } } }
+      type { name kind ofType { name } }
+    }
+  }
+}
+```
+
 ## Rate limits
 
 - Without a token: 10 requests per minute per IP address.
@@ -86,8 +103,6 @@ Several of these can go in one request. Collections take `limit` and `offset` an
 
 - [Developer documentation](https://developers.opencollective.com/welcome): access, first queries, every query and mutation
 - [Access](https://developers.opencollective.com/access): authentication and limits
-- [Example: contributions](https://developers.opencollective.com/first-queries/contributions)
-- [Example: expenses](https://developers.opencollective.com/first-queries/expenses)
 - [Personal tokens](https://documentation.opencollective.com/development/personal-tokens): how to create one
 - [User documentation](https://documentation.opencollective.com/llms.txt): how the platform works
 - [Terms of Service](https://opencollective.com/tos)
