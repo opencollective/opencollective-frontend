@@ -1,0 +1,91 @@
+# Open Collective
+
+> Open Collective is a platform where communities raise and spend money in full transparency. Balances, contributions, expenses and transactions of public accounts are available through a public GraphQL API.
+
+Use the GraphQL v2 API to read data, not the web pages: it returns exactly the fields you ask for. Public data needs no account and no token.
+
+- Endpoint: `https://api.opencollective.com/graphql/v2`
+- An account is identified by its slug, the first part of its URL: `webpack` for https://opencollective.com/webpack
+- Introspection is enabled.
+
+## Requests
+
+GET, with the URL-encoded query in `query`:
+
+```
+https://api.opencollective.com/graphql/v2?query=%7Baccount(slug%3A%22webpack%22)%7Bname%7D%7D
+```
+
+POST, with a JSON body:
+
+```
+curl https://api.opencollective.com/graphql/v2 \
+  -H 'Content-Type: application/json' \
+  -d '{"query": "query ($slug: String) { account(slug: $slug) { name } }", "variables": {"slug": "webpack"}}'
+```
+
+## Common queries
+
+Balance:
+
+```graphql
+{
+  account(slug: "webpack") {
+    name
+    stats {
+      balance { value currency }
+    }
+  }
+}
+```
+
+Top contributors, largest total first:
+
+```graphql
+{
+  account(slug: "webpack") {
+    ... on AccountWithContributions {
+      contributors(limit: 5, roles: [BACKER]) {
+        totalCount
+        nodes {
+          account { name slug type }
+          totalAmountContributed { value currency }
+        }
+      }
+    }
+  }
+}
+```
+
+Latest paid expenses, newest first:
+
+```graphql
+{
+  expenses(account: { slug: "webpack" }, status: [PAID], limit: 5) {
+    totalCount
+    nodes {
+      legacyId
+      description
+      createdAt
+      amountV2 { value currency }
+      payee { name slug }
+    }
+  }
+}
+```
+
+Several of these can go in one request. Collections take `limit` and `offset` and return `totalCount`.
+
+## Rate limits
+
+- Without a token: 10 requests per minute per IP address.
+- With a personal token, in the `Personal-Token` header: 100 requests per minute.
+- Over the limit, the API answers 429 with a `Retry-After` header.
+
+## Docs
+
+- [Developer documentation](https://developers.opencollective.com): access, first queries, every query and mutation
+- [GraphQL v2 reference](https://graphql-docs-v2.opencollective.com): schema browser
+- [Personal tokens](https://documentation.opencollective.com/development/personal-tokens): how to create one
+- [User documentation](https://documentation.opencollective.com/llms.txt): how the platform works
+- [Terms of Service](https://opencollective.com/tos)
