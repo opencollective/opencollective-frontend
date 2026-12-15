@@ -13,36 +13,36 @@ const amountFilter = z.union([
   z
     .object({
       type: z.literal(IS_EQUAL_TO).default(IS_EQUAL_TO),
-      gte: z.coerce.number().int(),
-      lte: z.coerce.number().int(),
+      gte: z.coerce.number<number>().int(),
+      lte: z.coerce.number<number>().int(),
       currency: z.string().optional(),
-      year: z.coerce.number().int().optional(),
+      year: z.coerce.number<number>().int().optional(),
     })
     .refine(({ gte, lte }) => gte === lte),
   z.object({
     type: z.literal(IS_BETWEEN).default(IS_BETWEEN),
-    gte: z.coerce.number().int(),
-    lte: z.coerce.number().int(),
+    gte: z.coerce.number<number>().int(),
+    lte: z.coerce.number<number>().int(),
     currency: z.string().optional(),
-    year: z.coerce.number().int().optional(),
+    year: z.coerce.number<number>().int().optional(),
   }),
   z.object({
     type: z.literal(IS_GREATER_THAN).default(IS_GREATER_THAN),
-    gte: z.coerce.number().int(),
+    gte: z.coerce.number<number>().int(),
     currency: z.string().optional(),
-    year: z.coerce.number().int().optional(),
+    year: z.coerce.number<number>().int().optional(),
   }),
   z.object({
     type: z.literal(IS_LESS_THAN).default(IS_LESS_THAN),
-    lte: z.coerce.number().int(),
+    lte: z.coerce.number<number>().int(),
     currency: z.string().optional(),
-    year: z.coerce.number().int().optional(),
+    year: z.coerce.number<number>().int().optional(),
   }),
 ]);
 
 const LegacyParser = z
   .string()
-  .transform(str => {
+  .transform((str): { gte?: number; lte?: number } => {
     if (!str || str.length === 0) {
       return null;
     }

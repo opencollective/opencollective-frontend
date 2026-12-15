@@ -4,6 +4,7 @@ import { clsx } from 'clsx';
 import { AlertTriangle, ArrowLeft, ArrowRight, Undo } from 'lucide-react';
 import type { IntlShape } from 'react-intl';
 import { defineMessage, FormattedMessage } from 'react-intl';
+import type { z } from 'zod';
 
 import type { GetActions } from '../../../../lib/actions/types';
 import type { TransactionsTableQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
@@ -308,7 +309,11 @@ export type TransactionsTableProps = {
   loading?: boolean;
   nbPlaceholders?: number;
   useAltTestLayout?: boolean;
-  queryFilter: useQueryFilterReturnType<typeof schema, TransactionsTableQueryVariables>;
+  /** Callers may pass the filters of a larger schema: the table only needs the pagination and drawer filters */
+  queryFilter: useQueryFilterReturnType<
+    z.ZodObject<Pick<typeof schema.shape, 'limit' | 'offset' | 'openTransactionId'>>,
+    TransactionsTableQueryVariables
+  >;
   refetchList?: () => void;
   columns?: string[];
   hideHeader?: boolean;

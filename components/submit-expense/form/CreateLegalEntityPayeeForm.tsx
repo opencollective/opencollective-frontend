@@ -28,8 +28,8 @@ type CreateLegalEntityPayeeFormProps = {
 
 const getCreateLegalEntitySchema = (requiredMessage: string) =>
   z.object({
-    countryISO: z.nativeEnum(CountryIso, { errorMap: () => ({ message: requiredMessage }) }),
-    currency: z.nativeEnum(Currency, { errorMap: () => ({ message: requiredMessage }) }),
+    countryISO: z.nativeEnum(CountryIso, { error: requiredMessage }),
+    currency: z.nativeEnum(Currency, { error: requiredMessage }),
     name: z.string().trim().min(1, requiredMessage).max(255),
     legalName: z.string().trim().min(1, requiredMessage).max(255),
     slug: z.string().trim().min(5, requiredMessage).max(255),

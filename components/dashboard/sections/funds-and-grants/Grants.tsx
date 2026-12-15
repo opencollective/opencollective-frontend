@@ -46,7 +46,7 @@ import { grantColumns } from './common';
 
 const schema = commonSchema.extend({
   account: z.string().nullable().default(null),
-  type: expenseTypeFilter.schema.default(ExpenseType.GRANT),
+  type: expenseTypeFilter.schema.default([ExpenseType.GRANT]),
 });
 
 const schemaWithoutHost = schema.omit({ accountingCategory: true });
