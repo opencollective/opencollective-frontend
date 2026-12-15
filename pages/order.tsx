@@ -23,7 +23,6 @@ import CreatePendingOrderModal from '../components/dashboard/sections/contributi
 import DateTime from '../components/DateTime';
 import ErrorPage from '../components/ErrorPage';
 import FormattedMoneyAmount from '../components/FormattedMoneyAmount';
-import HTMLContent from '../components/HTMLContent';
 import PrivateInfoIcon from '../components/icons/PrivateInfoIcon';
 import LinkCollective from '../components/LinkCollective';
 import Loading from '../components/Loading';
@@ -687,7 +686,9 @@ export default function OrderPage(props: InferGetServerSidePropsType<typeof getS
                     &nbsp;&nbsp;
                     <PrivateInfoIcon className="text-muted-foreground" size={12} />
                   </span>
-                  <HTMLContent color="black.700" mt={1} fontSize="13px" content={order.memo} />
+                  <p className="mt-1 text-[13px] leading-[1.75em] break-words whitespace-pre-line text-slate-700">
+                    {order.memo}
+                  </p>
                 </div>
               )}
             </div>
