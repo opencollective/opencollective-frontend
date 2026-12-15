@@ -20,11 +20,7 @@ import type {
   SavePayoutMethodMutationVariables,
 } from '../../lib/graphql/types/v2/graphql';
 
-import {
-  createOrganizationFromExpenseFlowMutation,
-  updateAccountLegalNameMutation,
-  updateAccountUSEntityMutation,
-} from './form/mutations';
+import { createOrganizationFromExpenseFlowMutation, updatePayeeAccountMutation } from './form/mutations';
 
 const savePayoutMethodMutation = gql`
   mutation SavePayoutMethod($payoutMethod: PayoutMethodInput!, $payeeSlug: String!) {
@@ -95,8 +91,7 @@ export function useExpenseFormActions(config: ExpenseFormActionsConfig): Expense
     CreateOrganizationFromExpenseFlowMutation,
     CreateOrganizationFromExpenseFlowMutationVariables
   >(createOrganizationFromExpenseFlowMutation);
-  const [updateLegalNameMutation] = useMutation(updateAccountLegalNameMutation);
-  const [updateUSEntityMutation] = useMutation(updateAccountUSEntityMutation);
+  const [updatePayeeAccount] = useMutation(updatePayeeAccountMutation);
 
   // Callbacks read the latest config, so the actions keep a stable identity
   const configRef = React.useRef(config);
@@ -147,21 +142,14 @@ export function useExpenseFormActions(config: ExpenseFormActionsConfig): Expense
         return newOrganization;
       },
       updateLegalName: async (accountId, legalName) => {
-        await updateLegalNameMutation({ variables: { account: { id: accountId, legalName } } });
+        await updatePayeeAccount({ variables: { account: { id: accountId, legalName } } });
         await configRef.current.resync();
       },
       updateUSEntityStatus: async (accountId, isUSEntity) => {
-        await updateUSEntityMutation({ variables: { account: { id: accountId, isUSEntity } } });
+        await updatePayeeAccount({ variables: { account: { id: accountId, isUSEntity } } });
         await configRef.current.resync();
       },
     }),
-    [
-      createPayoutMethod,
-      editPayoutMethod,
-      deletePayoutMethod,
-      createOrganization,
-      updateLegalNameMutation,
-      updateUSEntityMutation,
-    ],
+    [createPayoutMethod, editPayoutMethod, deletePayoutMethod, createOrganization, updatePayeeAccount],
   );
 }
