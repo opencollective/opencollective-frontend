@@ -218,7 +218,6 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
   } else {
     return (
       <Select
-        required={required}
         onValueChange={v => {
           onChange({ target: { name: name, value: v } });
         }}
@@ -228,6 +227,7 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
           id={id}
           name={name}
           onBlur={onBlur}
+          aria-required={required || undefined}
           aria-invalid={props['aria-invalid']}
           aria-describedby={props['aria-describedby']}
           data-cy={`address-${name}`}
