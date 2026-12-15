@@ -31,8 +31,11 @@ export const moneyCanMoveFromEvent = (event: EventDates): boolean => {
   return new Date().getTime() >= new Date(event.endsAt!).getTime(); // A missing date gives `NaN`, i.e. `false`
 };
 
-export const sortEvents = events => {
-  const getDate = column => event => (!event[column] ? null : new Date(event[column]));
+// The events come from different queries and callers use the result as their own type. A missing list gives no events
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const sortEvents = (events: any[] | null | undefined): any[] => {
+  const getDate = (column: 'startsAt' | 'endsAt') => (event: EventDates) =>
+    !event[column] ? null : new Date(event[column]!);
   // Wrapped so that `partition` doesn't narrow the items to `isPastEvent`'s parameter type
   const [pastEvents, presentEvents] = partition(events, event => isPastEvent(event));
   const iteratees = [getDate('startsAt'), getDate('endsAt'), 'id'];

@@ -555,7 +555,9 @@ export const isHiddenAccount = (
   );
 };
 
-export const sortProjects = (projects, orderKeys: (string | number)[]) => {
+// The items come from different queries: they are only read through `id`, and callers use the result as their own type
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export const sortProjects = (projects: any[], orderKeys: (string | number)[]): any[] => {
   const [sortedProjects, unsortedProjects] = partition(projects, project => orderKeys.includes(project.id));
   return [
     ...orderBy(sortedProjects, project => orderKeys.findIndex(key => key === project.id)),
@@ -563,7 +565,7 @@ export const sortProjects = (projects, orderKeys: (string | number)[]) => {
   ];
 };
 
-export const sortConnectedCollectives = (connectedCollectives, orderKeys: (string | number)[]) => {
+export const sortConnectedCollectives = (connectedCollectives: any[], orderKeys: (string | number)[]): any[] => {
   const [sortedConnectedCollectives, unsortedConnectedCollectives] = partition(connectedCollectives, collective =>
     orderKeys.includes(collective.id),
   );
@@ -572,6 +574,7 @@ export const sortConnectedCollectives = (connectedCollectives, orderKeys: (strin
     ...orderBy(unsortedConnectedCollectives, ['deactivatedAt', 'name', 'id'], ['desc', 'asc', 'asc']),
   ];
 };
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 /**
  * Update the collective in the GraphQLV1 cache.
