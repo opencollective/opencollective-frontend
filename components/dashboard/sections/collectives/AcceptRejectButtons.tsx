@@ -3,6 +3,7 @@ import { Ban, Check, Info } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
+import type LoggedInUser from '../../../../lib/LoggedInUser';
 
 import { Flex } from '../../../Grid';
 import StyledModal, { ModalBody, ModalFooter, ModalHeader } from '../../../StyledModal';
@@ -12,6 +13,25 @@ import { Button } from '../../../ui/Button';
 
 import ApplicationRejectionReasonModal from './ApplicationRejectionReasonModal';
 
+type AcceptRejectButtonsProps = {
+  // API v1 collectives and API v2 accounts: only what the logged in user permissions checks and the modal read
+  collective: NonNullable<Parameters<LoggedInUser['isHostAdmin']>[0]> &
+    NonNullable<Parameters<LoggedInUser['isAdminOfCollective']>[0]> & { name?: string | null };
+  isLoading?: boolean;
+  onApprove: () => void;
+  onReject: (message: string) => void;
+  disabled?: boolean;
+  disabledMessage?: React.ReactNode;
+  blockActions?: boolean;
+  customButton?: (props: {
+    onClick: () => void;
+    disabled?: boolean;
+    loading?: boolean;
+    children: React.ReactNode;
+  }) => React.ReactNode;
+  onWithdraw?: () => Promise<void>;
+};
+
 const AcceptRejectButtons = ({
   collective,
   isLoading = false,
@@ -20,16 +40,9 @@ const AcceptRejectButtons = ({
   disabled = false,
   disabledMessage = undefined,
   blockActions = false,
-  customButton = undefined as
-    | ((props: {
-        onClick: () => void;
-        disabled?: boolean;
-        loading?: boolean;
-        children: React.ReactNode;
-      }) => React.ReactNode)
-    | undefined,
-  onWithdraw = undefined as (() => Promise<void>) | undefined,
-}) => {
+  customButton = undefined,
+  onWithdraw = undefined,
+}: AcceptRejectButtonsProps) => {
   const { LoggedInUser } = useLoggedInUser();
   const isHostAdmin = LoggedInUser?.isHostAdmin(collective);
   const isCollectiveAdmin = LoggedInUser?.isAdminOfCollective(collective);
@@ -43,7 +56,8 @@ const AcceptRejectButtons = ({
   const withdrawApplication = React.useCallback(async () => {
     setIsWithdrawing(true);
     try {
-      await onWithdraw();
+      // The withdraw button is only rendered when `onWithdraw` is set
+      await onWithdraw!();
       setIsConfirmingWithdraw(false);
     } catch {
       // The error is shown by `onWithdraw`. The modal stays open to retry.
@@ -128,7 +142,8 @@ const AcceptRejectButtons = ({
       )}
       {showRejectModal && (
         <ApplicationRejectionReasonModal
-          collective={collective}
+          // The modal also reads the optional `admins` (API v2) or `coreContributors` (API v1) of the collective
+          collective={collective as React.ComponentProps<typeof ApplicationRejectionReasonModal>['collective']}
           onClose={() => setShowRejectModal(false)}
           onConfirm={message => {
             setAction('REJECT');

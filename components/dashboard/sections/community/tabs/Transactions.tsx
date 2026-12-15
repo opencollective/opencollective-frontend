@@ -26,11 +26,13 @@ import { accountingCategoryFilter } from '../../../filters/AccountingCategoryFil
 import { amountFilter } from '../../../filters/AmountFilter';
 import { dateFilter } from '../../../filters/DateFilter';
 import { Filterbar } from '../../../filters/Filterbar';
+import type { HostedAccountFilterMeta } from '../../../filters/HostedAccountFilter';
 import { hostedAccountFilter } from '../../../filters/HostedAccountFilter';
 import { searchFilter } from '../../../filters/SearchFilter';
 import { buildSortFilter } from '../../../filters/SortFilter';
 import { useTransactionActions } from '../../transactions/actions';
 import {
+  type FilterMeta,
   filters as commonFilters,
   schema as commonSchema,
   toVariables as commonToVariables,
@@ -140,7 +142,11 @@ export function Transactions({ account, hostSlug, handleTransactionTableRowClick
     [intl],
   );
 
-  const queryFilter = useQueryFilter<typeof schema, TransactionsTableQueryVariables>({
+  const queryFilter = useQueryFilter<
+    typeof schema,
+    TransactionsTableQueryVariables,
+    FilterMeta & HostedAccountFilterMeta
+  >({
     schema,
     toVariables,
     filters,

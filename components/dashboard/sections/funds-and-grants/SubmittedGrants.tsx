@@ -39,7 +39,7 @@ export function SubmittedGrants({ accountSlug }: DashboardSectionProps) {
   const router = useRouter();
   const { LoggedInUser } = useLoggedInUser();
 
-  const queryFilter = useQueryFilter({
+  const queryFilter = useQueryFilter<typeof schema, AccountExpensesQueryVariables, FilterMeta>({
     schema,
     toVariables,
     filters,

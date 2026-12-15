@@ -186,7 +186,8 @@ export function Grants({ accountSlug }: DashboardSectionProps) {
     <React.Fragment>
       {isCreateSubmitGrantFlowOpen && (
         <SubmitGrantFlow
-          account={metadata?.account}
+          // The button that opens the flow is rendered from the loaded metadata
+          account={metadata?.account as NonNullable<NonNullable<typeof metadata>['account']>}
           handleOnClose={() => setIsCreateSubmitGrantFlowOpen(false)}
           onGrantSubmitted={() => {
             refechMetadata();

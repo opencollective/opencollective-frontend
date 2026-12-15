@@ -215,7 +215,8 @@ function AccountingCategoryEditingDrawerView(props: AccountingCategoryEditingDra
         label: intl.formatMessage(AccountingCategoryAppliesToI18n[props.accountingCategory?.appliesTo || 'ALL']),
       },
       hostOnly: {
-        value: props.accountingCategory?.hostOnly,
+        // `undefined` when creating a category: the form type expects a boolean (kept as is, see guard list)
+        value: props.accountingCategory?.hostOnly as boolean,
         label: props.accountingCategory?.hostOnly
           ? intl.formatMessage({ defaultMessage: 'Yes', id: 'a5msuh' })
           : intl.formatMessage({ defaultMessage: 'No', id: 'oUWADl' }),

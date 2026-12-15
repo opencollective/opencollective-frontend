@@ -13,6 +13,7 @@ import { i18nGraphqlException } from '../../../../lib/errors';
 import type { FilterConfig, Views } from '../../../../lib/filters/filter-types';
 import { integer, isMulti } from '../../../../lib/filters/schemas';
 import type {
+  Account,
   Amount,
   OffPlatformTransactionsQuery,
   OffPlatformTransactionsQueryVariables,
@@ -650,7 +651,8 @@ export const OffPlatformTransactions = ({ accountSlug }: { accountSlug: string }
                       } else {
                         return (
                           <StackedAvatars
-                            accounts={displayedAccounts}
+                            // The avatars only read `type`, `slug`, `name` and `imageUrl`, which are selected by the query
+                            accounts={displayedAccounts as Partial<Account>[]}
                             maxDisplayedAvatars={3}
                             imageSize={24}
                             withHoverCard

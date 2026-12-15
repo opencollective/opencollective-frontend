@@ -74,7 +74,7 @@ export const ModalHeader = ({ children, onClose, hideCloseIcon, ...props }: Moda
 ModalHeader.displayName = 'Header';
 
 type CollectiveModalHeaderProps = {
-  collective?: { name?: string };
+  collective?: { name?: string | null };
   customText?: React.ReactNode;
   preText?: React.ReactNode;
 } & React.ComponentProps<typeof ModalHeader>;

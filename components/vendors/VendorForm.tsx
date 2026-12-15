@@ -85,7 +85,7 @@ type VendorHostProp = {
   legacyId: number;
   slug: string;
   name?: string | null;
-  policies?: { USE_VENDOR_POLICY?: UseVendorPolicy };
+  policies?: { USE_VENDOR_POLICY?: UseVendorPolicy | null };
 };
 
 type VendorFormProps = {

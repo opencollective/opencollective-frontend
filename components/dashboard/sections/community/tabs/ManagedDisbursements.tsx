@@ -175,7 +175,7 @@ export const ManagedDisbursements = ({
   setOpenExpenseLegacyId,
 }: {
   query: QueryResult<CommunityAccountDetailQuery, CommunityAccountDetailQueryVariables>;
-  openExpenseLegacyId?: number;
+  openExpenseLegacyId?: number | null;
   setOpenExpenseLegacyId?: (id: number | null) => void;
 }) => {
   const intl = useIntl();

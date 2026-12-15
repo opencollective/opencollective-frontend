@@ -38,7 +38,11 @@ function ExpenseTypeFilter({
 }
 
 export const expenseTypeFilter: FilterConfig<ExpenseTypeFilterValue> & {
-  toVariables: (value: ExpenseTypeFilterValue, key: string, meta?: ExpenseTypeFilterMeta) => Record<string, unknown>;
+  toVariables: (
+    value: ExpenseTypeFilterValue,
+    key: string,
+    meta?: ExpenseTypeFilterMeta,
+  ) => Record<string, unknown> | undefined;
 } = {
   schema: expenseTypeFilterSchema,
   filter: {

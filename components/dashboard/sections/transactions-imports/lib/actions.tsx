@@ -143,7 +143,9 @@ export const useTransactionsImportActions = ({
     const actions: { primary: Action[]; secondary: Action[] } = { primary: [], secondary: [] };
     const isImported = Boolean(row.expense || row.order);
     const isUpdatingRow = updatingRows.includes(row.id);
-    const assignedAccounts = rowFields.assignedAccounts?.length ? rowFields.assignedAccounts : null;
+    // Collection entries are database rows, never `null`
+    const assignedAccounts = (rowFields.assignedAccounts?.length ? rowFields.assignedAccounts : null) as
+      NonNullable<NonNullable<typeof rowFields.assignedAccounts>[number]>[] | null;
     const transactionsImport = row.transactionsImport!; // Selected by all the queries listing import rows
     const showAddFundsModal = () => {
       showModal(

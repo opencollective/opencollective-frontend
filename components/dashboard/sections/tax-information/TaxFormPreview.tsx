@@ -30,7 +30,8 @@ const MemoizedTaxFormPreview = React.memo(({ url }: { url: string }) => {
       <PDFViewer
         loading={TaxFormLoadingPlaceholder}
         pdfUrl={url}
-        contentWrapperRef={contentWrapperRef}
+        // The wrapper is mounted when the viewer reads it, in an effect
+        contentWrapperRef={contentWrapperRef as React.RefObject<HTMLDivElement>}
         errorTextColor="neutral.900"
         limitToPageWidth={false}
         onLoadSuccess={() => setIsInitialized(true)}
@@ -51,7 +52,8 @@ const MemoizedTaxFormPreview = React.memo(({ url }: { url: string }) => {
         <PDFViewer
           pdfUrl={url}
           loading={TaxFormLoadingPlaceholder}
-          contentWrapperRef={contentWrapperRef}
+          // The wrapper is mounted when the viewer reads it, in an effect
+          contentWrapperRef={contentWrapperRef as React.RefObject<HTMLDivElement>}
           errorTextColor="neutral.900"
           limitToPageWidth={false}
           onLoadSuccess={() => {

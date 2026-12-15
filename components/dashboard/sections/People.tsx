@@ -239,7 +239,8 @@ const getColumns = ({ intl, hasKYCFeature }: { intl: IntlShape; hasKYCFeature: b
       accessorKey: 'kycStatus',
       header: 'KYC',
       cell: ({ row }) => {
-        return <IndividualKYCStatus kycStatus={'kycStatus' in row.original ? row.original.kycStatus : undefined} />;
+        // Rows always carry `kycStatus` when the KYC column is shown
+        return <IndividualKYCStatus kycStatus={('kycStatus' in row.original ? row.original.kycStatus : undefined)!} />;
       },
     };
   }

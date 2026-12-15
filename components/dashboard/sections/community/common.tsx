@@ -60,7 +60,7 @@ type UsePersonActionsOptions = {
 };
 
 export const getCollectiveTypeIcon = (
-  type: AccountType | (typeof CollectiveType)[keyof typeof CollectiveType],
+  type: AccountType | (typeof CollectiveType)[keyof typeof CollectiveType] | undefined,
   props?: LucideProps,
 ): React.ReactNode => {
   switch (type) {
