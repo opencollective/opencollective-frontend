@@ -21,7 +21,7 @@ interface SignupLoginProps {
   className?: string;
   whitelabel?: {
     domain: string;
-  };
+  } | null;
 }
 
 /**

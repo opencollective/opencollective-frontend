@@ -18,7 +18,7 @@ type CollectiveThemeProviderProps = {
         primaryColor?: string;
       };
     };
-  };
+  } | null;
 };
 
 type CollectiveThemeProviderState = {

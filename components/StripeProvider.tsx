@@ -1,6 +1,7 @@
 import React from 'react';
 import { Elements } from '@stripe/react-stripe-js';
 import type { Stripe } from '@stripe/stripe-js';
+import type { NextPageContext } from 'next';
 
 import { getStripe } from '../lib/stripe';
 
@@ -73,12 +74,20 @@ class StripeProvider extends React.Component<Props, State> {
 
 const { Consumer: StripeConsumer } = StripeLoaderContext;
 
-export const withStripeLoader = WrappedComponent => {
-  const withStripeLoader = props => (
-    <StripeConsumer>{context => <WrappedComponent {...context} {...props} />}</StripeConsumer>
+type StripeLoaderContextValue = React.ContextType<typeof StripeLoaderContext>;
+type WithInitialProps<P> = React.ComponentType<P> & { getInitialProps?: (context: NextPageContext) => unknown };
+
+export const withStripeLoader = <P extends object>(WrappedComponent: WithInitialProps<P>) => {
+  // Context values are provided by the HOC, but callers can still pass them as props to override them
+  const withStripeLoader = (
+    props: Omit<P, keyof StripeLoaderContextValue> & Partial<Pick<P, keyof StripeLoaderContextValue & keyof P>>,
+  ) => (
+    <StripeConsumer>
+      {context => <WrappedComponent {...(context as StripeLoaderContextValue)} {...(props as P)} />}
+    </StripeConsumer>
   );
 
-  withStripeLoader.getInitialProps = async context => {
+  withStripeLoader.getInitialProps = async (context: NextPageContext) => {
     return WrappedComponent.getInitialProps ? await WrappedComponent.getInitialProps(context) : {};
   };
 

@@ -395,7 +395,8 @@ class ConversationPage extends React.Component<ConversationPageProps, { replying
                             <CommentForm
                               id="new-comment"
                               ConversationId={conversation.id}
-                              onSuccess={this.onCommentAdded}
+                              // The create comment mutation selects the comment id and its fromAccount id
+                              onSuccess={this.onCommentAdded as React.ComponentProps<typeof CommentForm>['onSuccess']}
                               replyingToComment={this.state.replyingToComment}
                             />
                           </Box>

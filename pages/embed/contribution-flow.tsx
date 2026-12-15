@@ -202,7 +202,10 @@ class EmbedContributionFlowPage extends React.Component<{
     } else {
       return (
         <CollectiveThemeProvider collective={queryParams.useTheme ? data.account : null}>
-          <EmbeddedPage backgroundColor={queryParams.backgroundColor}>{this.renderPageContent()}</EmbeddedPage>
+          {/* `backgroundColor` is a string when set in the URL query, see EmbedContributionFlowUrlQueryHelper */}
+          <EmbeddedPage backgroundColor={queryParams.backgroundColor as string | undefined}>
+            {this.renderPageContent()}
+          </EmbeddedPage>
         </CollectiveThemeProvider>
       );
     }

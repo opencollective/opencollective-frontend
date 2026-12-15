@@ -11,25 +11,25 @@ import { withUser } from './UserProvider';
 
 type LoggedInUserInfo = {
   loadingLoggedInUser?: boolean;
-  LoggedInUser?: typeof LoggedInUser;
+  LoggedInUser?: LoggedInUser | null;
 };
 
-interface PageProps {
+export interface PageProps {
   data?: {
     error?: object;
   };
   children?: React.ReactNode | ((info: LoggedInUserInfo) => React.ReactNode);
-  description?: string;
+  description?: string | null;
   canonicalURL?: string;
   image?: string;
   loadingLoggedInUser?: boolean;
-  LoggedInUser?: typeof LoggedInUser;
+  LoggedInUser?: LoggedInUser | null;
   showSearch?: boolean;
   noRobots?: boolean;
-  title?: string;
+  title?: string | null;
   metaTitle?: string;
-  twitterHandle?: string;
-  collective?: object;
+  twitterHandle?: string | null;
+  collective?: object | null;
   showMenuItems?: boolean;
   showFooter?: boolean;
   showProfileAndChangelogMenu?: boolean;

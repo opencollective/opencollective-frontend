@@ -22,8 +22,8 @@ import CreateCollectiveForm from './CreateCollectiveForm';
 
 type CreateCollectiveHost = {
   slug: string;
-  name?: string;
-  isOpenToApplications?: boolean;
+  name?: string | null;
+  isOpenToApplications?: boolean | null;
 };
 
 type CreateCollectiveValues = {
@@ -37,7 +37,7 @@ type CreateCollectiveValues = {
 };
 
 type CreateCollectiveProps = {
-  host?: CreateCollectiveHost;
+  host?: CreateCollectiveHost | null;
   /** @ignore from injectIntl */
   intl?: IntlShape;
   /** from withUser */
@@ -226,4 +226,7 @@ const addTagStatsQuery = graphql(createCollectiveTagStatsQuery, {
 
 const addGraphql = compose(addCreateCollectiveMutation, addTagStatsQuery);
 
-export default withRouter(withUser(addGraphql(injectIntl(CreateCollective))));
+// `compose` is untyped: give the props explicitly
+export default withRouter(
+  withUser<Pick<CreateCollectiveProps, 'host' | 'router'>>(addGraphql(injectIntl(CreateCollective))),
+);

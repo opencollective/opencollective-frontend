@@ -7,13 +7,14 @@ import ContributorsFilter, {
   filterContributors,
   getContributorsFilters,
 } from '../ContributorsFilter';
+import type { GridContributor } from '../ContributorsGrid';
 import ContributorsGrid from '../ContributorsGrid';
 import { Box } from '../Grid';
 import { H2, P } from '../Text';
 
 const CONTENT_WIDTH = 1440;
 
-type TierContributor = {
+type TierContributor = GridContributor & {
   id: number | string;
   roles?: string[];
   isCore?: boolean;
@@ -59,7 +60,7 @@ export default class TierContributors extends React.Component<TierContributorsPr
 
   // Memoize filtering functions as they can get expensive if there are a lot of contributors
   getContributorsFilters = memoizeOne(getContributorsFilters);
-  filterContributors = memoizeOne(filterContributors);
+  filterContributors = memoizeOne(filterContributors<TierContributor>);
 
   render() {
     const { contributors, contributorsStats, currency, collectiveId, collectiveSlug } = this.props;

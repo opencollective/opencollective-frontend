@@ -43,9 +43,14 @@ const RecurringContributions = () => {
       ) : (
         <Box my={4}>
           <RecurringContributionsContainer
-            recurringContributions={data?.account?.orders}
-            account={account}
-            loading={loading}
+            // The query selects the order fields of `ListedRecurringContribution`, the generated type just has them optional
+            recurringContributions={
+              data?.account?.orders as React.ComponentProps<
+                typeof RecurringContributionsContainer
+              >['recurringContributions']
+            }
+            // The picker account has the numeric legacy id and no account selected yet is `null` (see guard list)
+            account={account as React.ComponentProps<typeof RecurringContributionsContainer>['account']}
             displayFilters
           />
         </Box>

@@ -7,6 +7,7 @@ import { withRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
 import { ERROR } from '../lib/errors';
+import type LoggedInUser from '../lib/LoggedInUser';
 
 import Footer from './navigation/Footer';
 import { Button } from './ui/Button';
@@ -19,29 +20,37 @@ import MessageBox from './MessageBox';
 import NotFound from './NotFound';
 import { withUser } from './UserProvider';
 
+type ErrorPageError = {
+  type?: string;
+  payload?: { searchTerm?: string | null };
+  message?: string;
+  networkError?: unknown;
+};
+
+type ErrorPageData = {
+  error?: { message?: string; stack?: string; networkError?: unknown };
+  loading?: boolean;
+  variables?: { slug?: string };
+};
+
 type ErrorPageProps = {
-  /** Customize the error type. Check `createError.*` functions for more info */
-  error?: {
-    type?: (typeof ERROR)[keyof typeof ERROR];
-    payload?: { searchTerm?: string };
-    message?: string;
-    networkError?: unknown;
-  };
+  /**
+   * Customize the error type. Check `createError.*` functions for more info.
+   * Some pages pass the error serialized as a string (SSR errors): it is only read through `get`.
+   */
+  error?: ErrorPageError | string | null;
   /** If true, a loading indicator will be displayed instead of an error */
   loading?: boolean;
   /** Define if error should be logged to console. Default: true */
   log?: boolean;
   /** @ignore from withUser */
-  LoggedInUser?: Record<string, unknown>;
+  LoggedInUser?: LoggedInUser | null;
   /** @deprecated please generate errors with the `createError` helper  */
   message?: string;
   /** @deprecated please generate errors with the `createError` helper */
   // We can pass the data object of Apollo to detect and handle GraphQL errors
-  data?: {
-    error?: { message?: string; stack?: string; networkError?: unknown };
-    loading?: boolean;
-    variables?: { slug?: string };
-  };
+  // Callers pass query results, Apollo errors or page props: it is only read for the `ErrorPageData` fields.
+  data?: ErrorPageData | object | string | null;
   router: Router;
 };
 
@@ -56,7 +65,10 @@ class ErrorPage extends React.Component<ErrorPageProps, ErrorPageState> {
   state = { copiedErrorMessage: false };
 
   getErrorComponent() {
-    const { error, data, loading, log = true } = this.props;
+    const { loading, log = true } = this.props;
+    // `error` and `data` can be strings or unrelated objects: the fields below are optional and read defensively
+    const error = this.props.error as ErrorPageError | null | undefined;
+    const data = this.props.data as ErrorPageData | null | undefined;
 
     if (log && data?.error) {
       if (data.error.message !== 'Test error') {

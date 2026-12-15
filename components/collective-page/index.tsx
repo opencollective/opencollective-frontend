@@ -36,7 +36,7 @@ import sectionsWithoutPaddingBottom from './SectionsWithoutPaddingBottom';
 type CollectivePageProps = {
   collective: HeroCollective &
     NonNullable<React.ComponentProps<typeof CollectiveNavbar>['collective']> &
-    React.ComponentProps<typeof SectionParticipants>['collective'];
+    React.ComponentProps<typeof SectionParticipants>['collective'] & { currency: string };
   host?: HeroHost;
   financialContributors: React.ComponentProps<typeof SectionContributors>['financialContributors'];
   coreContributors: React.ComponentProps<typeof SectionContributors>['coreContributors'];
@@ -179,10 +179,9 @@ class CollectivePage extends Component<CollectivePageProps, CollectivePageState>
         return version === 2 ? (
           <SectionFinancialOverview collective={this.props.collective} />
         ) : (
+          // `parent` is typed `unknown` in the page props: the page query selects the collective parent slug
           <SectionBudget
-            collective={this.props.collective}
-            transactions={this.props.transactions}
-            expenses={this.props.expenses}
+            collective={this.props.collective as React.ComponentProps<typeof SectionBudget>['collective']}
           />
         );
       case Sections.TRANSACTIONS:

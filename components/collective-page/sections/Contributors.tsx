@@ -2,11 +2,13 @@ import React from 'react';
 import memoizeOne from 'memoize-one';
 import type { StaticImageData } from 'next/image';
 import { FormattedMessage } from 'react-intl';
+import type { GridImperativeAPI } from 'react-window';
 import { styled } from 'styled-components';
 
 import Container from '../../Container';
 import type { ContributorsFilter as ContributorsFilterValue } from '../../ContributorsFilter';
 import * as ContributorsFilter from '../../ContributorsFilter';
+import type { GridContributor } from '../../ContributorsGrid';
 import ContributorsGrid from '../../ContributorsGrid';
 import { H3, P, Span } from '../../Text';
 // Local imports
@@ -29,7 +31,7 @@ const MainContainer = styled(Container)`
     center -900px repeat-y url(${(ContributorsGridBackgroundSVG as StaticImageData).src});
 `;
 
-type Contributor = {
+type Contributor = GridContributor & {
   id: string;
   name: string;
   since: string;
@@ -62,9 +64,7 @@ export default class SectionContributors extends React.PureComponent<
     this.contributorsGridRef = React.createRef();
   }
 
-  contributorsGridRef = React.createRef<{
-    scrollToCell: (options: { columnIndex: number; rowIndex: number }) => void;
-  }>();
+  contributorsGridRef = React.createRef<GridImperativeAPI>();
 
   static MIN_CONTRIBUTORS_TO_SHOW_FILTERS = 2;
 
