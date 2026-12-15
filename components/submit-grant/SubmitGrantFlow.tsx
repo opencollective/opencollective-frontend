@@ -44,7 +44,7 @@ import SubmitGrantFlowSteps, { Step, useExpenseFormSteps } from './SubmitGrantFl
 
 type SubmitGrantFlowProps = {
   account: { slug: string; name?: string | null };
-  expenseId?: number;
+  expenseId?: number | null;
   draftKey?: string;
   handleOnClose: () => void;
   onGrantSubmitted?: (grantId: number) => void;
@@ -79,7 +79,7 @@ export function SubmitGrantFlowModal(
 type SubmitGrantDialogProps = {
   handleOnClose: () => void;
   loading?: boolean;
-  expenseId?: number;
+  expenseId?: number | null;
   draftKey?: string;
   account: { slug: string; name?: string | null };
   duplicateGrant?: boolean;
@@ -221,7 +221,7 @@ function SubmitGrantDialog(props: SubmitGrantDialogProps) {
 
 type SubmitGrantDialogContentProps = {
   accountSlug: string;
-  expenseId?: number;
+  expenseId?: number | null;
   draftKey?: string;
   duplicateGrant?: boolean;
   onGrantSubmitted: (expenseId: number) => void;

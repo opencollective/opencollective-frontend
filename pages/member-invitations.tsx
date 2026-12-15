@@ -88,7 +88,10 @@ class MemberInvitationsPage extends React.Component {
                       </MessageBox>
                     ) : (
                       <MemberInvitationsList
-                        invitations={data.memberInvitations}
+                        // The API returns no null invitations in the list
+                        invitations={
+                          data.memberInvitations as React.ComponentProps<typeof MemberInvitationsList>['invitations']
+                        }
                         selectedInvitationId={this.getSelectedInvitationIdFromRoute()}
                       />
                     )}

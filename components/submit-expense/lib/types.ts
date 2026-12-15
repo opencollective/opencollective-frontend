@@ -190,7 +190,7 @@ export type RecursivePartial<T> = {
 
 export type ExpenseFormStartOptions = {
   duplicateExpense?: boolean;
-  expenseId?: number;
+  expenseId?: number | null;
   draftKey?: string;
   isInlineEdit?: boolean;
   /** Only validate these fields (partial validation), all by default */

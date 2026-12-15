@@ -46,7 +46,7 @@ type FollowConversationButtonProps = {
     isFollowing: boolean | null | undefined,
     loggedInAccount: IsUserFollowingConversationQuery['loggedInAccount'],
   ) => void;
-  isCompact?: boolean;
+  isCompact?: boolean | null;
   LoggedInUser?: LoggedInUser | null;
   loadingLoggedInUser?: boolean;
 };

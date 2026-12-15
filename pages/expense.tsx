@@ -152,7 +152,8 @@ export default function ExpensePage(props: InferGetServerSidePropsType<typeof ge
             fetchMore={fetchMore}
             legacyExpenseId={props.legacyExpenseId}
             isRefetchingDataForUser={queryResult.loading}
-            draftKey={draftKey}
+            // `null` means no key: `Expense` reads it as missing (`draftKey || null`)
+            draftKey={draftKey as string | undefined}
           />
         </Box>
         <Flex flex="1 1" justifyContent={['center', null, 'flex-start', 'flex-end']} pt={80}>

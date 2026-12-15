@@ -32,7 +32,12 @@ type CreateProjectProps = {
     slug?: string;
     name?: string | null;
     isFrozen?: boolean;
-    host?: { slug: string; type?: string; parentCollective?: { slug?: string }; parent?: { slug?: string } };
+    host?: {
+      slug: string;
+      type?: string;
+      parentCollective?: { slug?: string };
+      parent?: { slug?: string };
+    } | null;
   } | null;
   /** from withUser */
   LoggedInUser?: LoggedInUser;

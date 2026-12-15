@@ -111,7 +111,8 @@ class CreateConversationPage extends React.Component<CreateConversationPageProps
                   </StyledLink>
                   <Box mt={4}>
                     <CreateConversationForm
-                      collective={collective}
+                      // Not loading here, so the page returned an error earlier unless the account exists
+                      collective={collective!}
                       LoggedInUser={LoggedInUser}
                       loading={loadingLoggedInUser}
                       onSuccess={this.onCreateSuccess}

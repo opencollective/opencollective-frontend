@@ -8,7 +8,7 @@ import StyledUpdate from './StyledUpdate';
 import { P } from './Text';
 
 type Props = {
-  collective?: { slug?: string; name?: string };
+  collective?: { slug?: string | null; name?: string | null } | null;
   updates?: { nodes?: Array<{ id: string; [key: string]: unknown }> };
   loading?: boolean;
   nbLoadingPlaceholders?: number;
