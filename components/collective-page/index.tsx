@@ -40,6 +40,7 @@ type CollectivePageProps = {
   host?: HeroHost;
   financialContributors: React.ComponentProps<typeof SectionContributors>['financialContributors'];
   coreContributors: React.ComponentProps<typeof SectionContributors>['coreContributors'];
+  contributorsWithoutTier: React.ComponentProps<typeof SectionContribute>['contributorsWithoutTier'];
   topOrganizations?: unknown[];
   topIndividuals?: unknown[];
   tiers: Array<Record<string, unknown> & { id: number | string }>;
@@ -157,6 +158,7 @@ class CollectivePage extends Component<CollectivePageProps, CollectivePageState>
             events={this.props.events}
             connectedCollectives={this.props.connectedCollectives}
             contributors={this.props.financialContributors}
+            contributorsWithoutTier={this.props.contributorsWithoutTier}
             contributorsStats={this.props.stats.backers}
             isAdmin={this.props.isAdmin}
           />

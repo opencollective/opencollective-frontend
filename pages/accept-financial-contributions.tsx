@@ -2,10 +2,13 @@ import React from 'react';
 import { graphql } from '@apollo/client/react/hoc';
 
 import { canApplyToFiscalHost } from '../lib/collective';
-import { API_V1_CONTEXT } from '../lib/graphql/helpers';
+import { gql } from '../lib/graphql/helpers';
+import type {
+  AcceptFinancialContributionsPageQuery,
+  AcceptFinancialContributionsPageQueryVariables,
+} from '../lib/graphql/types/v2/graphql';
 
 import AuthenticatedPage from '../components/AuthenticatedPage';
-import { collectivePageQuery } from '../components/collective-page/graphql/queries';
 import Container from '../components/Container';
 import ErrorPage from '../components/ErrorPage';
 import Loading from '../components/Loading';
@@ -13,6 +16,29 @@ import { withUser } from '../components/UserProvider';
 import AcceptContributionsThroughAFiscalHost from '@/components/accept-financial-contributions/AcceptContributionsThroughAFiscalHost';
 import { SuccessPage } from '@/components/accept-financial-contributions/SuccessPage';
 import { UnsupportedAccountTypeForHostApplication } from '@/components/accept-financial-contributions/UnsupportedAccountTypeForHostApplication';
+
+const acceptFinancialContributionsPageQuery = gql /* GraphQL */ `
+  query AcceptFinancialContributionsPage($slug: String!) {
+    account(slug: $slug, throwIfMissing: false) {
+      id
+      legacyId
+      slug
+      name
+      type
+      isActive
+      ... on AccountWithHost {
+        isApproved
+        host {
+          id
+          legacyId
+          name
+          slug
+          type
+        }
+      }
+    }
+  }
+`;
 
 type AcceptFinancialContributionsPageProps = {
   slug?: string;
@@ -23,7 +49,7 @@ type AcceptFinancialContributionsPageProps = {
   data: {
     loading?: boolean;
     error?: unknown;
-    Collective?: Record<string, unknown>;
+    account?: Record<string, unknown>;
   };
 };
 
@@ -43,7 +69,7 @@ class AcceptFinancialContributionsPage extends React.Component<AcceptFinancialCo
       return <ErrorPage data={data} />;
     }
 
-    const collective = data && data.Collective;
+    const collective = data && data.account;
     return (
       <AuthenticatedPage>
         {data.loading ? (
@@ -64,13 +90,12 @@ class AcceptFinancialContributionsPage extends React.Component<AcceptFinancialCo
 
 const addCollectivePageData = graphql<
   AcceptFinancialContributionsPageProps,
-  { Collective?: Record<string, unknown>; loading?: boolean; error?: unknown },
-  { slug?: string },
+  AcceptFinancialContributionsPageQuery,
+  AcceptFinancialContributionsPageQueryVariables,
   { data?: AcceptFinancialContributionsPageProps['data'] }
->(collectivePageQuery, {
+>(acceptFinancialContributionsPageQuery, {
   options: (props: AcceptFinancialContributionsPageProps) => ({
-    context: API_V1_CONTEXT,
-    variables: { slug: props.slug },
+    variables: { slug: props.slug! },
   }),
 });
 

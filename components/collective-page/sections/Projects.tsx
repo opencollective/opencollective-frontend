@@ -14,7 +14,7 @@ import type {
   ProjectsSectionSearchQueryVariables,
 } from '../../../lib/graphql/types/v2/graphql';
 import useDebounced from '../../../lib/hooks/useDebounced';
-import { sortProjects, updateCollectiveInGraphQLV1Cache } from '@/lib/collective';
+import { sortProjects } from '@/lib/collective';
 import { EMPTY_ARRAY } from '@/lib/constants/utils';
 
 import Container from '../../Container';
@@ -162,13 +162,6 @@ export default function Projects(props: ProjectsProps) {
             collectiveId: collective.id,
             key: PROJECTS_ORDER_KEY,
             value: cardKeys,
-          },
-          update: (store, response) => {
-            // We need to update the store manually because the response comes from API V2
-            updateCollectiveInGraphQLV1Cache(store, collective.id, {
-              // `update` is only called with the result of a successful mutation
-              settings: response.data!.editAccountSetting.settings,
-            });
           },
         });
       } catch (e) {

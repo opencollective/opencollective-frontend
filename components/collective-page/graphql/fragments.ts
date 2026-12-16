@@ -1,32 +1,6 @@
 import { gql, gqlV1 } from '../../../lib/graphql/helpers';
 
 /**
- * Fields fetched for contributors
- */
-export const contributorsFieldsFragment = gqlV1 /* GraphQL */ `
-  fragment ContributorsFields on Contributor {
-    id
-    name
-    roles
-    isAdmin
-    isCore
-    isBacker
-    since
-    image
-    description
-    collectiveSlug
-    totalAmountDonated
-    type
-    publicMessage
-    isIncognito
-    isGuest
-    tiersIds
-    collectiveId
-    hasPublicProfile
-  }
-`;
-
-/**
  * Fields fetched for all possible collective page features
  */
 export const collectiveNavbarFieldsFragment = gql /* GraphQL */ `
