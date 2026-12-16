@@ -298,14 +298,11 @@ const HeroAvatar = ({ collective, isAdmin, intl }: HeroAvatarProps) => {
                   setSubmitting(true); // Need this because `upload` is not a graphql function
 
                   try {
-                    // Upload image if changed or remove it
-                    let imgURL = collective.image;
+                    // Upload the new image, nothing to save otherwise
                     if (uploadedImage) {
-                      imgURL = await upload(uploadedImage, 'ACCOUNT_AVATAR');
+                      const imgURL = await upload(uploadedImage, 'ACCOUNT_AVATAR');
+                      await editAvatar({ variables: { account: { legacyId: collective.id, image: imgURL } } });
                     }
-
-                    // Update settings
-                    await editAvatar({ variables: { account: { legacyId: collective.id, image: imgURL } } });
 
                     // Reset
                     setUploadedImage(null);

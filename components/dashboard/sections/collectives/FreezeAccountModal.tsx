@@ -6,7 +6,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { getAccountReferenceInput } from '../../../../lib/collective';
 import { i18nGraphqlException } from '../../../../lib/errors';
-import { API_V1_CONTEXT, gql } from '../../../../lib/graphql/helpers';
+import { gql } from '../../../../lib/graphql/helpers';
 import type {
   Account,
   AccountFreezeAction,
@@ -17,7 +17,7 @@ import type {
   FreezeAccountModalQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 
-import { collectivePageQuery } from '../../../collective-page/graphql/queries';
+import { collectivePageQuery, getCollectivePageQueryVariables } from '../../../collective-page/graphql/queries';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import StyledModal, { CollectiveModalHeader, ModalBody, ModalFooter } from '../../../StyledModal';
 import { Button } from '../../../ui/Button';
@@ -398,7 +398,7 @@ const FreezeAccountModal = ({
                 await editAccountFreezeStatus({
                   variables,
                   refetchQueries: [
-                    { query: collectivePageQuery, context: API_V1_CONTEXT, variables: { slug: data!.account!.slug } },
+                    { query: collectivePageQuery, variables: getCollectivePageQueryVariables(data!.account!.slug) },
                   ],
                   awaitRefetchQueries: true,
                 });

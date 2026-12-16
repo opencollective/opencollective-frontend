@@ -8,6 +8,7 @@ import dynamic from 'next/dynamic';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 
+import { isIndividualAccount } from '../../../lib/collective';
 import { CollectiveType } from '../../../lib/constants/collectives';
 import type { Currency, SocialLink } from '../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../lib/hooks/useLoggedInUser';
@@ -468,10 +469,9 @@ const Hero = ({ collective, host, isAdmin, onPrimaryColorChange }: HeroProps) =>
             />
           )}
 
-          {!collective.isHost &&
-            [CollectiveType.USER, CollectiveType.ORGANIZATION].some(type => type === collective.type) && (
-              <HeroTotalCollectiveContributionsWithData collective={collective} />
-            )}
+          {!collective.isHost && (isIndividualAccount(collective) || isOrganization) && (
+            <HeroTotalCollectiveContributionsWithData collective={collective} />
+          )}
         </ContainerSectionContent>
       </Container>
     </Fragment>

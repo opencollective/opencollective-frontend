@@ -2,11 +2,12 @@
 // https://github.com/zeit/next.js/blob/3949c82bdfe268f841178979800aa8e71bbf412c/examples/with-apollo/lib/initApollo.js
 
 import type { NormalizedCacheObject, OperationVariables, QueryOptions } from '@apollo/client';
-import { ApolloClient, ApolloLink, HttpLink, InMemoryCache, useQuery } from '@apollo/client';
+import { ApolloClient, ApolloError, ApolloLink, HttpLink, InMemoryCache, useQuery } from '@apollo/client';
 import { setContext } from '@apollo/client/link/context';
 import { onError } from '@apollo/client/link/error';
 import { mergeDeep } from '@apollo/client/utilities';
 import { createUploadLink } from 'apollo-upload-client';
+import type { GraphQLFormattedError } from 'graphql';
 import { isUndefined, omitBy, pick } from 'lodash-es';
 import type { GetServerSidePropsContext, GetServerSidePropsResult, Redirect } from 'next';
 
@@ -584,6 +585,21 @@ type SSRQueryHelperProps<TVariables, TQueryData> = {
   [APOLLO_QUERY_DATA_PROP_NAME]: TQueryData;
 };
 
+type IgnorableError = (error: GraphQLFormattedError) => boolean;
+
+/**
+ * With `errorPolicy: 'all'`, whether a result with errors must be treated as a failure: always for a network error,
+ * and for any GraphQL error that `isIgnorableError` does not accept (all of them without it).
+ */
+export const hasBlockingError = (
+  error: Pick<ApolloError, 'networkError' | 'graphQLErrors'> | undefined | null,
+  isIgnorableError?: IgnorableError,
+): boolean =>
+  Boolean(error) &&
+  (Boolean(error!.networkError) ||
+    error!.graphQLErrors.length === 0 ||
+    error!.graphQLErrors.some(graphQLError => !isIgnorableError?.(graphQLError)));
+
 export type Context = GetServerSidePropsContext & {
   req: GetServerSidePropsContext['req'] & { apolloClient: ApolloClient<unknown> };
 };
@@ -602,6 +618,7 @@ export function getSSRQueryHelpers<
   getPropsFromContext = undefined,
   skipClientIfSSRThrows404 = false,
   getRedirectFromContext = undefined,
+  isIgnorableError = undefined,
   ...queryOptions
 }: QueryOptions<TVariables> & {
   getPropsFromContext?: (context: Context) => TProps;
@@ -609,6 +626,8 @@ export function getSSRQueryHelpers<
   skipClientIfSSRThrows404?: boolean;
   /** Called with the query result: return a redirect to send instead of rendering the page */
   getRedirectFromContext?: (context: Context, queryResult: TQueryData) => Redirect | null;
+  /** With `errorPolicy: 'all'`, the GraphQL errors that leave the result usable (the other ones fail the query) */
+  isIgnorableError?: IgnorableError;
   preload?: (client: ApolloClient<unknown>, queryResult: TQueryData) => Promise<void>;
 }) {
   type ServerSideProps = TProps & SSRQueryHelperProps<TVariables, TQueryData>;
@@ -621,6 +640,15 @@ export function getSSRQueryHelpers<
       let error, result;
       try {
         result = await client.query<TQueryData, TVariables>({ query, variables, ...queryOptions }); // Not handling the result here, we just want to make sure the query result is in the cache
+        // With `errorPolicy: 'all'` the query does not throw on GraphQL errors: fail on the ones that are not ignorable
+        if (
+          result.errors?.length &&
+          hasBlockingError({ networkError: null, graphQLErrors: result.errors }, isIgnorableError)
+        ) {
+          const { errors } = result;
+          result = undefined; // Same as a query that throws: no data
+          throw new ApolloError({ graphQLErrors: errors });
+        }
         if (queryOptions.preload) {
           await queryOptions.preload(client, result?.data);
         }

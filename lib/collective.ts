@@ -1,5 +1,4 @@
-import type { ApolloCache } from '@apollo/client';
-import { get, mapValues, orderBy, partition, trim, truncate } from 'lodash-es';
+import { get, orderBy, partition, trim, truncate } from 'lodash-es';
 import slugify from 'slugify';
 
 import { Sections } from '../components/collective-page/_constants';
@@ -575,26 +574,6 @@ export const sortConnectedCollectives = (connectedCollectives: any[], orderKeys:
   ];
 };
 /* eslint-enable @typescript-eslint/no-explicit-any */
-
-/**
- * Update the collective in the GraphQLV1 cache.
- * @param {ApolloCache} store - The cache to update.
- * @param {number} collectiveId - The ID of the collective to update.
- * @param {Record<string, unknown>} newValues - The new values to update.
- */
-export const updateCollectiveInGraphQLV1Cache = async (
-  store: Pick<ApolloCache<unknown>, 'modify' | 'identify'>,
-  collectiveId: number,
-  newValues: Record<string, unknown>,
-  optimistic = true,
-) => {
-  store.modify({
-    broadcast: true,
-    optimistic: optimistic,
-    id: store.identify({ __typename: 'Collective', id: collectiveId }),
-    fields: mapValues(newValues, value => () => value), // Apollo expects a getter
-  });
-};
 
 /**
  *

@@ -13,7 +13,7 @@ import { getLegacyIdForCollective } from '../../../../lib/collective';
 import { formatCurrency } from '../../../../lib/currency-utils';
 import { getCurrentLocalDateStr } from '../../../../lib/date-utils';
 import { requireFields } from '../../../../lib/form-utils';
-import { API_V1_CONTEXT, gql } from '../../../../lib/graphql/helpers';
+import { gql } from '../../../../lib/graphql/helpers';
 import type {
   Account,
   AddFundsAccountQuery,
@@ -581,7 +581,6 @@ const AddFundsModalContentWithCollective = ({
       },
       {
         query: collectivePageQuery,
-        context: API_V1_CONTEXT,
         variables: getCollectivePageQueryVariables(collective.slug),
       },
     ],
