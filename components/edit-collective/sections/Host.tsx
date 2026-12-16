@@ -52,8 +52,8 @@ const getHost = (collective: HostCollective) => ('host' in collective ? collecti
 type HostProps = {
   collective: HostCollective;
   LoggedInUser: object;
-  /** Used to pick one of the user's own fiscal hosts, with the GraphQL v1 numeric ids */
-  editCollectiveMutation: (collective: { id: number; HostCollectiveId: number }) => Promise<void>;
+  /** Used to pick one of the user's own fiscal hosts, from the legacy ids of the account and of the host */
+  applyToHost: (accountLegacyId: number, hostLegacyId: number) => Promise<void>;
   /** Removes the current host, or withdraws the pending application (GraphQL v2 `removeHost`), from the legacy id */
   removeHost: (accountLegacyId: number) => Promise<void>;
   router: { push: (options: unknown) => void };
@@ -97,13 +97,13 @@ class Host extends React.Component<HostProps, HostState> {
     this.setState({ isSubmitting: true });
     try {
       if (newHost.id) {
-        await this.props.editCollectiveMutation({ id: collective.legacyId, HostCollectiveId: newHost.id });
+        await this.props.applyToHost(collective.legacyId, newHost.id);
       } else {
         await this.props.removeHost(collective.legacyId);
         this.updateSelectedOption('noHost');
       }
     } catch {
-      // The error is shown by `removeHost`
+      // The error is shown by `removeHost` and `applyToHost`
     } finally {
       this.setState({ isSubmitting: false });
     }

@@ -51,8 +51,8 @@ type EditCollectiveFormProps = {
   section?: string | null;
   host?: unknown;
   status?: string | null;
-  /** Saves with the GraphQL v1 `editCollective` mutation, which takes the numeric ids */
-  onSubmit: (collective: { id: number; HostCollectiveId?: number | null }) => Promise<void>;
+  /** Makes the account apply to one of the hosts of the user (GraphQL v2 `applyToHost`), from their legacy ids */
+  onApplyToHost: (accountLegacyId: number, hostLegacyId: number) => Promise<void>;
   /** Removes the host of the account (or withdraws its application) with GraphQL v2 */
   onRemoveHost: (accountLegacyId: number) => Promise<void>;
   LoggedInUser: LoggedInUserType;
@@ -85,7 +85,7 @@ class EditCollectiveForm extends React.Component<EditCollectiveFormProps> {
           <Host
             collective={collective}
             LoggedInUser={LoggedInUser}
-            editCollectiveMutation={this.props.onSubmit}
+            applyToHost={this.props.onApplyToHost}
             removeHost={this.props.onRemoveHost}
           />
         );
