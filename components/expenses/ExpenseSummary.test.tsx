@@ -100,7 +100,7 @@ describe('ExpenseSummary guards', () => {
     withoutHost.unmount();
     const host = { id: 'host-id', slug: 'host', name: 'Host', type: 'ORGANIZATION' };
     const withHost = renderSummary(expense, {
-      host: host as React.ComponentProps<typeof ExpenseSummary>['host'],
+      host: host as unknown as React.ComponentProps<typeof ExpenseSummary>['host'],
       showProcessButtons: true,
     });
     expect(withHost.getByRole('button', { name: 'Reject' })).toBeInTheDocument();

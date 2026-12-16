@@ -20,6 +20,8 @@ import type { DefaultTheme } from 'styled-components';
 import { renderDetailsString } from '../../lib/transactions';
 import { type Activity, ExpenseStatus } from '@/lib/graphql/types/v2/graphql';
 
+import type { ExpensePageExpense } from '../expenses/types/ExpensePage';
+
 import {
   getExpenseUpdatedIcon,
   getExpenseUpdatedMessage,
@@ -30,8 +32,11 @@ import {
 /** The `data` of an activity, a JSON object whose content depends on the activity type */
 type ActivityData = Activity['data'];
 
+/** The transaction of an activity, as the expense page query selects it */
+export type ActivityTransaction = NonNullable<NonNullable<ExpensePageExpense['activities']>[number]>['transaction'];
+
 type ExpenseTransactionRendererProps = {
-  activity?: Pick<Partial<Activity>, 'transaction'>;
+  activity?: { transaction?: ActivityTransaction | null };
 };
 
 type ActivityInfo = {

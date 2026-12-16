@@ -4,10 +4,10 @@ import { ChevronDown } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
-import type { Account, AccountingCategory, Expense, Host } from '../../lib/graphql/types/v2/graphql';
+import type { AccountingCategory, Expense, Host } from '../../lib/graphql/types/v2/graphql';
 import { cn } from '../../lib/utils';
 
-import type { AccountingCategorySelectProps } from '../AccountingCategorySelect';
+import type { AccountingCategorySelectProps, ValuesByRole } from '../AccountingCategorySelect';
 import AccountingCategorySelect from '../AccountingCategorySelect';
 import Spinner from '../Spinner';
 import { Button } from '../ui/Button';
@@ -16,11 +16,16 @@ import { useToast } from '../ui/useToast';
 
 import { editExpenseCategoryMutation } from './graphql/mutations';
 
+type PillHost = AccountingCategorySelectProps['host'] & Partial<Pick<Host, 'name' | 'slug'>>;
+
 type ExpenseAccountingCategoryPillProps = {
-  expense: Expense;
+  expense: Pick<Expense, 'id' | 'type'> & {
+    valuesByRole?: ValuesByRole;
+    accountingCategory?: Pick<AccountingCategory, 'friendlyName' | 'name' | 'code' | 'id'> | null;
+  };
   canEdit: boolean;
-  account: Account;
-  host?: Host | null;
+  account: NonNullable<AccountingCategorySelectProps['account']>;
+  host?: PillHost | null;
   /** Extended permission with reason, for showing tooltips when edit is disabled */
   editPermission?: { allowed: boolean; reason?: string | null };
   /** Whether to allow the user to select "I don't know" */
@@ -31,7 +36,7 @@ type ExpenseAccountingCategoryPillProps = {
 
 const BADGE_CLASS = cn('red rounded-lg bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-800');
 
-const getCategoryLabel = (category: AccountingCategory | null | undefined) => {
+const getCategoryLabel = (category: Pick<AccountingCategory, 'friendlyName' | 'name'> | null | undefined) => {
   if (!category) {
     return <FormattedMessage id="accountingCategory.doNotKnow" defaultMessage="Unknown category" />;
   } else if (category) {
@@ -47,7 +52,7 @@ const ExpenseAdminAccountingCategoryPill = ({
   showCodeInSelect,
 }: Omit<ExpenseAccountingCategoryPillProps, 'canEdit' | 'showCodeInSelect' | 'host'> & {
   showCodeInSelect: boolean;
-  host: Host;
+  host: PillHost;
 }) => {
   const intl = useIntl();
   const [editExpense, { loading }] = useMutation(editExpenseCategoryMutation);

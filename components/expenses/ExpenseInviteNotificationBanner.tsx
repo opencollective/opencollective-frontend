@@ -108,9 +108,12 @@ const ResendSignInEmailButton = ({ createdUser }: { createdUser: { email: string
   );
 };
 
-// Not typed: `Expense.tsx` builds the type of its `data.expense` from these props, and typing them
-// turns that (currently `any`) type into a precise one that `pages/expense.tsx` does not satisfy.
-const ExpenseInviteNotificationBanner = props => {
+type ExpenseInviteNotificationBannerProps = {
+  expense: InviteBannerExpense & { draft?: { payee?: { email?: string | null; name?: string | null } | null } | null };
+  createdUser?: { email: string } | null;
+};
+
+const ExpenseInviteNotificationBanner = (props: ExpenseInviteNotificationBannerProps) => {
   const canResendEmail = Boolean(props.expense.permissions?.canVerifyDraftExpense);
   return (
     <StyledCard py={3} px="26px" mb={4} borderStyle={'solid'} data-cy="expense-draft-banner">
