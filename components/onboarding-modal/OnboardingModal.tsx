@@ -117,7 +117,7 @@ type OnboardingCollective = {
 };
 
 type OnboardingMember = {
-  id: number;
+  id?: number | string;
   role?: string;
   member: { id: number; name?: string; imageUrl?: string; slug?: string };
 };
@@ -138,7 +138,7 @@ type OnboardingModalProps = {
   collective: OnboardingCollective;
   LoggedInUser?: {
     collective: OnboardingMember['member'];
-    memberOf?: Array<{ id: number; role?: string; collective: { id: number } }>;
+    memberOf?: Array<{ id: number | string; role?: string; collective: { id: number } }>;
   };
   inviteMembers: (options: {
     variables: {
