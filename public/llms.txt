@@ -7,12 +7,19 @@ Use the GraphQL v2 API to read data, not the web pages: it returns exactly the f
 - Endpoint: `https://api.opencollective.com/graphql/v2`
 - An account is identified by its slug, the first part of its URL: `webpack` for https://opencollective.com/webpack
 
+## Identify your client
+
+This tells us what the API is used for, and how to reach you if something goes wrong:
+
+- Send a clear `User-Agent`: the name of your application or agent, its version and a URL or email to contact you, not the default of your HTTP library. Example: `ExampleBudgetBot/1.0 (+https://example.com/bot)`
+- Name your GraphQL operations after what they do: `query TopContributors { ... }`, not `query { ... }` or `query Query1 { ... }`
+
 ## Requests
 
 GET, with the URL-encoded query in `query`:
 
 ```
-https://api.opencollective.com/graphql/v2?query=%7Baccount(slug%3A%22webpack%22)%7Bname%7D%7D
+https://api.opencollective.com/graphql/v2?query=query%20AccountName%7Baccount(slug%3A%22webpack%22)%7Bname%7D%7D
 ```
 
 POST, with a JSON body:
@@ -20,7 +27,8 @@ POST, with a JSON body:
 ```
 curl https://api.opencollective.com/graphql/v2 \
   -H 'Content-Type: application/json' \
-  -d '{"query": "query ($slug: String) { account(slug: $slug) { name } }", "variables": {"slug": "webpack"}}'
+  -H 'User-Agent: ExampleBudgetBot/1.0 (+https://example.com/bot)' \
+  -d '{"query": "query AccountName($slug: String) { account(slug: $slug) { name } }", "variables": {"slug": "webpack"}}'
 ```
 
 ## Common queries
@@ -28,7 +36,7 @@ curl https://api.opencollective.com/graphql/v2 \
 Balance:
 
 ```graphql
-{
+query AccountBalance {
   account(slug: "webpack") {
     name
     stats {
@@ -41,7 +49,7 @@ Balance:
 Top contributors, largest total first:
 
 ```graphql
-{
+query TopContributors {
   account(slug: "webpack") {
     ... on AccountWithContributions {
       contributors(limit: 5, roles: [BACKER]) {
@@ -59,7 +67,7 @@ Top contributors, largest total first:
 Latest paid expenses, newest first:
 
 ```graphql
-{
+query LatestPaidExpenses {
   expenses(account: { slug: "webpack" }, status: [PAID], limit: 5) {
     totalCount
     nodes {
@@ -73,7 +81,7 @@ Latest paid expenses, newest first:
 }
 ```
 
-Several of these can go in one request. Collections take `limit` and `offset` and return `totalCount`.
+Several of these can go in one operation. Collections take `limit` and `offset` and return `totalCount`.
 
 ## Schema
 
@@ -81,7 +89,7 @@ Several of these can go in one request. Collections take `limit` and `offset` an
 - One type, by introspection:
 
 ```graphql
-{
+query ExpenseTypeFields {
   __type(name: "Expense") {
     fields {
       name
