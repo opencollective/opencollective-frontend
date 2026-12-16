@@ -170,7 +170,7 @@ export const collectivePageQuery = gql /* GraphQL */ `
           }
         }
       }
-      events: childrenAccounts(accountType: [EVENT], limit: 100) {
+      events: childrenAccounts(accountType: [EVENT], limit: 100, orderBy: { field: STARTS_AT, direction: DESC }) {
         nodes {
           id
           legacyId
@@ -262,7 +262,7 @@ export const collectivePageQuery = gql /* GraphQL */ `
             ...CollectivePageCardContributorFields
           }
         }
-        tiers(limit: 100) {
+        tiers(limit: 1000) {
           nodes {
             id
             legacyId

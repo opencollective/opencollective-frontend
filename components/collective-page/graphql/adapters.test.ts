@@ -82,4 +82,26 @@ describe('getCollectivePageCollective', () => {
     expect(getCollectivePageCollective(withImage as typeof baseAccount).image).toBeTruthy();
     expect(getCollectivePageCollective(withoutImage as typeof baseAccount).image).toBeNull();
   });
+
+  it('leaves out the participants whose account the user cannot see', () => {
+    const order = (id: number, fromAccount: unknown) => ({
+      id: `o${id}`,
+      legacyId: id,
+      createdAt: '2020-01-01',
+      fromAccount,
+    });
+    const event = {
+      ...baseAccount,
+      type: 'EVENT',
+      orders: {
+        nodes: [
+          order(1, { id: 'a1', legacyId: 11, type: 'INDIVIDUAL', name: 'Visible', slug: 'visible' }),
+          order(2, null),
+        ],
+      },
+    } as unknown as typeof baseAccount;
+    const { orders } = getCollectivePageCollective(event);
+    expect(orders).toHaveLength(1);
+    expect(orders![0]).toMatchObject({ id: 1, fromCollective: { id: 11, type: 'USER', slug: 'visible' } });
+  });
 });

@@ -43,10 +43,12 @@ const HeroTotalCollectiveContributionsWithData = ({ collective }: { collective: 
     variables: getTotalCollectiveContributionsQueryVariables(collective.slug),
   });
 
-  const totalAmountSpent = data?.account?.stats?.totalAmountSpent?.valueInCents;
-  if (error || loading || !totalAmountSpent) {
+  const spentInCents = data?.account?.stats?.totalAmountSpent?.valueInCents;
+  if (error || loading || !spentInCents) {
     return null;
   }
+  // `totalAmountSpent` is negative in GraphQL v2
+  const totalAmountSpent = Math.abs(spentInCents);
 
   return (
     <Box my={2} data-cy="hero-total-amount-contributed">

@@ -5,7 +5,12 @@ import { useIntl } from 'react-intl';
 import { createGlobalStyle } from 'styled-components';
 
 import type { Context } from '../lib/apollo-client';
-import { APOLLO_ERROR_PROP_NAME, APOLLO_QUERY_DATA_PROP_NAME, getSSRQueryHelpers } from '../lib/apollo-client';
+import {
+  APOLLO_ERROR_PROP_NAME,
+  APOLLO_QUERY_DATA_PROP_NAME,
+  getSSRQueryHelpers,
+  hasBlockingError,
+} from '../lib/apollo-client';
 import { getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import type { GraphQLV1Collective } from '../lib/custom_typings/GraphQLV1';
 import { generateNotFoundError } from '../lib/errors';
@@ -81,12 +86,18 @@ type PageCollective = ContentProps['collective'] &
     settings?: { whitelabelDomain?: string };
   };
 
+// The payer of an order of an event is null when it is a private account the user cannot see: the page leaves it out
+const isIgnorableError = (error: { path?: ReadonlyArray<string | number> }) =>
+  Boolean(error.path?.includes('fromAccount'));
+
 const collectivePageQueryHelper = getSSRQueryHelpers<
   CollectivePageQueryVariables,
   ReturnType<typeof getPropsFromContext>,
   CollectivePageQuery
 >({
   query: collectivePageQuery,
+  errorPolicy: 'all',
+  isIgnorableError,
   getVariablesFromContext,
   getPropsFromContext,
   preload: (client, result) =>
@@ -176,7 +187,7 @@ export default function CollectivePage(props: InferGetServerSidePropsType<typeof
   if (ssrError) {
     return <ErrorPage data={ssrError} />;
   } else if (!loading) {
-    if (!data || queryResult.error) {
+    if (!data || hasBlockingError(queryResult.error, isIgnorableError)) {
       return <ErrorPage data={data} />;
     } else if (!collective || isHiddenAccount(collective)) {
       return <ErrorPage error={generateNotFoundError()} log={false} />;

@@ -178,7 +178,12 @@ export const getCollectivePageCollective = (account: PageAccount) => {
     connectedCollectives: getNodes(account.connectedCollectives)
       .filter(member => member.account)
       .map(member => ({ id: member.legacyId, collective: getCardAccount(member.account!) })),
-    orders: isEvent && 'orders' in account ? getNodes(account.orders).map(getParticipantOrder) : undefined,
+    orders:
+      isEvent && 'orders' in account
+        ? getNodes(account.orders)
+            .filter(order => order.fromAccount)
+            .map(getParticipantOrder)
+        : undefined,
   };
 };
 
@@ -186,7 +191,7 @@ type PageEventOrder = NonNullable<
   NonNullable<Extract<PageAccount, { orders?: unknown; timezone?: unknown }>['orders']>['nodes']
 >[number];
 
-/** Adapts an order of the participants of an event */
+/** Adapts an order of the participants of an event: the orders of an account the user cannot see are left out */
 const getParticipantOrder = (order: NonNullable<PageEventOrder>) => {
   const { fromAccount, legacyId, ...rest } = order;
   return {
