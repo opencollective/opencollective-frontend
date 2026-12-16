@@ -1,4 +1,5 @@
 import type { ApolloClient, NormalizedCacheObject } from '@apollo/client';
+import * as Sentry from '@sentry/browser';
 
 import { CollectiveType } from '../constants/collectives';
 import { gql } from '../graphql/helpers';
@@ -58,6 +59,11 @@ const loggedInUserMembershipFragment = gql`
       ... on Organization {
         hasMoneyManagement
         hasHosting
+        # Organizations do not implement AccountWithHost: a host organization returns itself here
+        host {
+          id
+          legacyId
+        }
       }
       ... on AccountWithParent {
         parent {
@@ -263,11 +269,18 @@ const loadRemainingChildren = async (client: Client, membership: Membership): Pr
   let offset = childrenAccounts.nodes?.length ?? 0;
   let lastPageSize = offset;
   while (lastPageSize >= CHILDREN_PAGE_SIZE) {
-    const { data } = await client.query<LoggedInUserChildrenQuery, LoggedInUserChildrenQueryVariables>({
-      query: loggedInUserChildrenQuery,
-      variables: { id, offset },
-      fetchPolicy: 'network-only',
-    });
+    let data: LoggedInUserChildrenQuery;
+    try {
+      ({ data } = await client.query<LoggedInUserChildrenQuery, LoggedInUserChildrenQueryVariables>({
+        query: loggedInUserChildrenQuery,
+        variables: { id, offset },
+        fetchPolicy: 'network-only',
+      }));
+    } catch (e) {
+      // The children already loaded are enough to sign in: only the memberships and the main query are required
+      Sentry.captureException(e);
+      break;
+    }
     const nodes = data.account?.childrenAccounts.nodes || [];
     lastPageSize = nodes.length;
     offset += nodes.length;

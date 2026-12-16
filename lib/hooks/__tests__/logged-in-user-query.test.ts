@@ -1,9 +1,12 @@
 import type { ApolloClient, NormalizedCacheObject } from '@apollo/client';
+import * as Sentry from '@sentry/browser';
 
 import { CollectiveType } from '../../constants/collectives';
 import MEMBER_ROLE from '../../constants/roles';
 import LoggedInUser from '../../LoggedInUser';
 import { fetchLoggedInUserData, toLoggedInUserData } from '../logged-in-user-query';
+
+jest.mock('@sentry/browser', () => ({ captureException: jest.fn() }));
 
 type Account = Parameters<typeof toLoggedInUserData>[0];
 
@@ -70,6 +73,7 @@ const hostOrg = makeMembership(3, 'my-host', MEMBER_ROLE.ADMIN, {
   type: 'ORGANIZATION',
   hasMoneyManagement: true,
   hasHosting: true,
+  host: { id: 'account-3', legacyId: 3 },
 });
 const hosted = makeMembership(4, 'hosted-collective', MEMBER_ROLE.ACCOUNTANT, {
   host: { id: 'account-3', legacyId: 3 },
@@ -114,7 +118,7 @@ describe('toLoggedInUserData', () => {
 
   it('flags hosts and hosted accounts', () => {
     const hostMembership = user.memberOf.find(m => m.collective.slug === 'my-host')!;
-    expect(hostMembership.collective).toMatchObject({ isHost: true, hasHosting: true });
+    expect(hostMembership.collective).toMatchObject({ isHost: true, hasHosting: true, host: { id: 3 } });
     const hostedMembership = user.memberOf.find(m => m.collective.slug === 'hosted-collective')!;
     expect(hostedMembership.collective).toMatchObject({ isHost: false, hasHosting: false, host: { id: 3 } });
     expect(user.hostsUserIsAdminOf().map(c => c.slug)).toEqual(['my-host']);
@@ -209,6 +213,32 @@ describe('fetchLoggedInUserData', () => {
     const data = await fetchLoggedInUserData(client);
     expect(query).toHaveBeenCalledTimes(2);
     expect(data!.memberOf[0].collective.children).toHaveLength(100);
+  });
+
+  it('keeps the children already loaded and reports the error when a further page of children fails', async () => {
+    const withChildren = makeMembership(1, 'first', 'ADMIN', {}, children(0, 100));
+    const { client, query } = makeClient({ 'LoggedInUser:0:': { loggedInAccount: makeAccount([withChildren]) } });
+    const failure = new Error('Network error');
+    query.mockImplementation(async ({ query: doc }) => {
+      if (doc.definitions[0].name.value === 'LoggedInUserChildren') {
+        throw failure;
+      }
+      return { data: { loggedInAccount: makeAccount([withChildren]) } };
+    });
+    const data = await fetchLoggedInUserData(client);
+    expect(data!.memberOf[0].collective.children).toHaveLength(100);
+    expect(Sentry.captureException).toHaveBeenCalledWith(failure);
+  });
+
+  it('fails when a further page of memberships fails', async () => {
+    const { client, query } = makeClient({});
+    query.mockImplementation(async ({ query: doc }) => {
+      if (doc.definitions[0].name.value === 'LoggedInUserMemberships') {
+        throw new Error('Network error');
+      }
+      return { data: { loggedInAccount: makeAccount([makeMembership(1, 'first', 'ADMIN')], 2) } };
+    });
+    await expect(fetchLoggedInUserData(client)).rejects.toThrow('Network error');
   });
 
   it('does not ask for more children when the first page is short', async () => {
