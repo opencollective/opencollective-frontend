@@ -45,7 +45,7 @@ type ArchiveCollectiveProps = {
     type: string;
     name?: string | null;
     isArchived?: boolean;
-    stats?: { balance: { valueInCents?: number } } | null;
+    stats?: { balance: { valueInCents?: number | null } } | null;
   };
 };
 

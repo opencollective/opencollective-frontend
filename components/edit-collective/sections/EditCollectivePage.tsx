@@ -16,7 +16,7 @@ import { formatErrorMessage, getErrorFromGraphqlException } from '../../../lib/e
 import { gql } from '../../../lib/graphql/helpers';
 import i18nNavbarCategory from '../../../lib/i18n/navbar-categories';
 import i18nCollectivePageSection from '../../../lib/i18n-collective-page-section';
-import { FEATURES } from '@/lib/allowed-features';
+import { FEATURES, isFeatureSupported } from '@/lib/allowed-features';
 import type {
   CollectiveSettingsEditQuery,
   CollectiveSettingsEditQueryVariables,
@@ -24,7 +24,6 @@ import type {
   EditAccountSettingMutation,
   EditAccountSettingMutationVariables,
 } from '@/lib/graphql/types/v2/graphql';
-import { CollectiveFeatureStatus } from '@/lib/graphql/types/v2/graphql';
 
 import FeatureNotSupported from '@/components/FeatureNotSupported';
 
@@ -509,7 +508,7 @@ const EditCollectivePage = ({ collective }: { collective: NonNullable<DashboardA
 
   const draggingSection = sections.find(section => section.name === draggingId);
 
-  if (collective.features[FEATURES.PUBLIC_PROFILE] === CollectiveFeatureStatus.UNSUPPORTED) {
+  if (!isFeatureSupported(collective, FEATURES.PUBLIC_PROFILE)) {
     return <FeatureNotSupported />;
   }
 

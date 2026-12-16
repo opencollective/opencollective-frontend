@@ -4,7 +4,7 @@ import { Paypal } from '@styled-icons/fa-brands/Paypal';
 import { get } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 
-import hasFeature, { FEATURES } from '../../../lib/allowed-features';
+import hasFeature, { FEATURES, isFeatureSupported } from '../../../lib/allowed-features';
 import { hasAccountMoneyManagement } from '@/lib/collective';
 import type {
   DashboardAccountSettingsQuery,
@@ -42,7 +42,7 @@ const ReceivingMoney = ({ collective }: { collective: NonNullable<DashboardAccou
     return <Loading />;
   } else if (
     !hasAccountMoneyManagement(collective) ||
-    collective.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] === 'UNSUPPORTED'
+    !isFeatureSupported(collective, FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS)
   ) {
     return <FeatureNotSupported />;
   }
@@ -77,7 +77,7 @@ const ReceivingMoney = ({ collective }: { collective: NonNullable<DashboardAccou
               <CardContent>
                 <EditPayPalAccount
                   collective={collective}
-                  connectedAccount={collective.connectedAccounts?.find(c => c?.service === 'paypal')}
+                  connectedAccount={collective.connectedAccounts?.find(c => c?.service === 'paypal') ?? undefined}
                   variation="RECEIVING"
                 />
               </CardContent>

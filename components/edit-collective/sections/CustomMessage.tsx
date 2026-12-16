@@ -4,7 +4,7 @@ import { FormattedMessage } from 'react-intl';
 
 import { CollectiveType } from '../../../lib/constants/collectives';
 import { gql } from '../../../lib/graphql/helpers';
-import { FEATURES } from '@/lib/allowed-features';
+import { FEATURES, isFeatureSupported } from '@/lib/allowed-features';
 import type {
   DashboardAccountSettingsQuery,
   UpdateCustomMessageMutation,
@@ -89,7 +89,7 @@ const CustomMessage = ({ collective }: CustomMessageProps) => {
     setIsModified(true);
   };
 
-  if (collective.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] === 'UNSUPPORTED') {
+  if (!isFeatureSupported(collective, FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS)) {
     return <FeatureNotSupported />;
   }
 

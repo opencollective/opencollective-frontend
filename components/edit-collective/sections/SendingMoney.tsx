@@ -21,7 +21,7 @@ const SendingMoney = ({ collective }: SendingMoneyProps) => {
   if (requiresUpgrade(account, FEATURES.TRANSFERWISE)) {
     return <UpgradePlanCTA featureKey={FEATURES.TRANSFERWISE} />;
   }
-  const paypalAccount = collective.connectedAccounts?.find(c => c?.service === 'paypal');
+  const paypalAccount = collective.connectedAccounts?.find(c => c?.service === 'paypal') ?? undefined;
 
   return (
     <div className="flex flex-col gap-8">

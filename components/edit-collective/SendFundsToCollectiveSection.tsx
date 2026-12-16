@@ -18,7 +18,7 @@ type SendFundsToCollectiveSectionProps = {
   collective: TransferCollective & {
     legacyId: number;
     currency: Currency;
-    stats?: { balance: { valueInCents?: number } } | null;
+    stats?: { balance: { valueInCents?: number | null } } | null;
   };
   toCollective: TransferCollective;
   LoggedInUser: LoggedInUserType;

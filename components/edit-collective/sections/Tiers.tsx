@@ -9,7 +9,7 @@ import { styled } from 'styled-components';
 
 import { getErrorFromGraphqlException } from '../../../lib/errors';
 import { sortTiersForCollective, TIERS_ORDER_KEY } from '../../../lib/tier-utils';
-import { FEATURES } from '@/lib/allowed-features';
+import { FEATURES, isFeatureSupported } from '@/lib/allowed-features';
 import { EMPTY_ARRAY } from '@/lib/constants/utils';
 import type {
   AccountTiersQuery,
@@ -19,7 +19,6 @@ import type {
   EditAccountSettingMutationVariables,
   EditTiersFieldsFragment,
 } from '@/lib/graphql/types/v2/graphql';
-import { CollectiveFeatureStatus } from '@/lib/graphql/types/v2/graphql';
 
 import FeatureNotSupported from '@/components/FeatureNotSupported';
 
@@ -136,7 +135,7 @@ const Tiers = ({ collective }: { collective: TiersCollective }) => {
     }
   };
 
-  if (collective.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] === CollectiveFeatureStatus.UNSUPPORTED) {
+  if (!isFeatureSupported(collective, FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS)) {
     return <FeatureNotSupported />;
   }
 

@@ -7,7 +7,7 @@ import { defineMessages, FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 import { v4 as uuid } from 'uuid';
 
-import { FEATURES } from '@/lib/allowed-features';
+import { FEATURES, isFeatureSupported } from '@/lib/allowed-features';
 import type {
   DashboardAccountSettingsQuery,
   EditAccountSettingMutation,
@@ -314,7 +314,7 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
     const { intl, collective } = this.props;
     const { goals, goalsInterpolation, collectivePage, submitted, isTouched, error, isSubmitting } = this.state;
 
-    if (collective.features[FEATURES.COLLECTIVE_GOALS] === 'UNSUPPORTED') {
+    if (!isFeatureSupported(collective, FEATURES.COLLECTIVE_GOALS)) {
       return <FeatureNotSupported />;
     }
 

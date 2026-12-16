@@ -430,7 +430,7 @@ const Policies = ({ collective }: PoliciesProps) => {
       {error && <MessageBoxGraphqlError error={error} />}
       <form onSubmit={formik.handleSubmit} className="space-y-12">
         <Container>
-          {collective.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] !== 'UNSUPPORTED' && (
+          {isFeatureSupported(collective, FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS) && (
             <Container mb={4}>
               <SettingsSectionTitle>
                 <FormattedMessage defaultMessage="Contributions" id="Contributions" />
