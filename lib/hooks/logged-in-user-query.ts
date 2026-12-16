@@ -52,12 +52,13 @@ const loggedInUserMembershipFragment = gql`
       isIncognito
       isPrivate
       isArchived
+      # Deprecated, but some funds also have money management, and hasMoneyManagement is only on organizations
+      isHost
       features {
         id
         PUBLIC_PROFILE
       }
       ... on Organization {
-        hasMoneyManagement
         hasHosting
         # Organizations do not implement AccountWithHost: a host organization returns itself here
         host {
@@ -176,7 +177,7 @@ const toCollectiveType = (type: string) => (type === CollectiveType.INDIVIDUAL ?
 
 const toMembership = (membership: Membership) => {
   const { account } = membership;
-  const organization = account && 'hasMoneyManagement' in account ? account : null;
+  const organization = account && 'hasHosting' in account ? account : null;
   return {
     id: membership.id,
     role: membership.role,
@@ -192,7 +193,7 @@ const toMembership = (membership: Membership) => {
       isPrivate: account!.isPrivate,
       isArchived: account!.isArchived,
       features: account!.features,
-      isHost: organization?.hasMoneyManagement ?? false,
+      isHost: account!.isHost,
       hasHosting: organization?.hasHosting ?? false,
       parentCollective: 'parent' in account! && account.parent ? { id: account.parent.legacyId } : null,
       host: 'host' in account! && account.host ? { id: account.host.legacyId } : null,
