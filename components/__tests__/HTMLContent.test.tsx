@@ -101,6 +101,28 @@ describe('HTMLContent', () => {
       }
     });
 
+    it('rich text content does not keep class or style attributes', () => {
+      const styled =
+        '<div class="fixed inset-0" style="color:red">x</div><p><a class="c" style="color:red" href="https://example.com">z</a></p>';
+      const { container } = render(withRequiredProviders(<HTMLContent content={styled} />));
+      expect(container.querySelector('[style]')).toBeNull();
+      expect(container.querySelector('.inset-0')).toBeNull();
+      expect(container.querySelector('a').hasAttribute('class')).toBe(false);
+      expect(container).toHaveTextContent('x');
+      expect(container.querySelector('a').getAttribute('href')).toBe('https://example.com');
+
+      polyfillInterweaveSSR();
+      try {
+        const html = renderToString(withRequiredProviders(<HTMLContent content={styled} />));
+        expect(html).not.toContain('inset-0');
+        expect(html).not.toMatch(/\sstyle=/);
+        expect(html).not.toMatch(/<a[^>]*\sclass=/);
+        expect(html).toContain('href="https://example.com"');
+      } finally {
+        delete (global as { INTERWEAVE_SSR_POLYFILL?: unknown }).INTERWEAVE_SSR_POLYFILL;
+      }
+    });
+
     it('still renders allowed iframes and drops the others', () => {
       const { container } = render(
         withRequiredProviders(

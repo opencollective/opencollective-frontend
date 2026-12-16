@@ -124,9 +124,11 @@ const HTMLContent = styled(
             content={content}
             allowAttributes
             transform={node => {
-              // Rich text content does not keep `id` attributes, nor `name` attributes outside of links
-              // (`a[name]` is kept for in-page anchors, see api/server/lib/sanitize-html.ts)
+              // Rich text content does not keep `id`, `class` or `style` attributes, nor `name` attributes outside
+              // of links (`a[name]` is kept for in-page anchors, see api/server/lib/sanitize-html.ts)
               removeNodeAttribute(node, 'id');
+              removeNodeAttribute(node, 'class');
+              removeNodeAttribute(node, 'style');
               if (node.tagName.toLowerCase() !== 'a') {
                 removeNodeAttribute(node, 'name');
               }
