@@ -8035,6 +8035,11 @@ type AccountPermissions {
   Whether the current user can download this account's payment receipts
   """
   canDownloadPaymentReceipts: Permission!
+
+  """
+  Whether the current user can delete this account (same rule as the `deleteAccount` mutation)
+  """
+  delete: Permission!
 }
 
 type Permission {
