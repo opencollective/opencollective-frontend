@@ -7,12 +7,13 @@ import { getMenuItems } from './menu-items';
 
 const intl = createIntl({ locale: 'en', messages: {} });
 
-const getSections = (type: string, features: Record<string, string> = {}) => {
+const getSections = (type: string, features: Record<string, string> = {}, hasMoneyManagement?: boolean) => {
   const account = {
     id: 'account-id',
     slug: 'account',
     type,
     isHost: false,
+    hasMoneyManagement: hasMoneyManagement ?? type === CollectiveType.ORGANIZATION,
     isActive: true,
     permissions: {},
     features,
@@ -31,6 +32,10 @@ describe('getMenuItems', () => {
 
     it.each([CollectiveType.FUND, CollectiveType.ORGANIZATION])('is shown for a %s', type => {
       expect(getSections(type)).toContain(ALL_SECTIONS.CUSTOM_EMAIL);
+    });
+
+    it('is not shown for an organization without money management', () => {
+      expect(getSections(CollectiveType.ORGANIZATION, {}, false)).not.toContain(ALL_SECTIONS.CUSTOM_EMAIL);
     });
 
     it('is not shown for an individual', () => {

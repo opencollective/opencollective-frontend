@@ -656,6 +656,7 @@ export function getMenuItems({ intl, account, LoggedInUser }: GetMenuItemsParams
           section: ALL_SECTIONS.CUSTOM_EMAIL,
           if:
             isOneOfTypes(account, [COLLECTIVE, EVENT, PROJECT, FUND, ORGANIZATION]) &&
+            !isSimpleOrganization &&
             !isAccountantOnly &&
             isReceiveContributionsSupported,
         },
