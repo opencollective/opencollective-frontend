@@ -72,7 +72,6 @@ const withLoggedInUser = <P extends WithLoggedInUserProps = WithLoggedInUserProp
         const scope = Sentry.getCurrentScope();
         if (user) {
           scope.setUser({
-            id: user.id,
             email: user.email ?? undefined,
             slug: user.collective.slug,
             CollectiveId: user.collective.id,
