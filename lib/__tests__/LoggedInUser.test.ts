@@ -9,7 +9,7 @@ const makeCollective = (
   name: data.slug,
   legalName: data.slug,
   imageUrl: '',
-  policies: null,
+  policies: null as unknown as GraphQLV1Collective['policies'],
   ...data,
 });
 

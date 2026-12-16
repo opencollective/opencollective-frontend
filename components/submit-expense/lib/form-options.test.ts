@@ -64,7 +64,7 @@ describe('deriveFormOptions', () => {
     it('offers the payout methods of an administered payee', () => {
       const options = derive({});
       expect(options.isAdminOfPayee).toBe(true);
-      expect(options.payoutMethods.map(pm => pm.id)).toEqual(['pm-bank-usd', 'pm-bank-eur']);
+      expect(options.payoutMethods!.map(pm => pm.id)).toEqual(['pm-bank-usd', 'pm-bank-eur']);
     });
 
     it('offers no payout methods for a payee the submitter does not administer', () => {
@@ -78,7 +78,7 @@ describe('deriveFormOptions', () => {
         { payeeSlug: 'sibling' },
       );
       expect(options.supportedPayoutMethods).toEqual([PayoutMethodType.ACCOUNT_BALANCE]);
-      expect(options.payoutMethods.map(pm => pm.id)).toEqual([NEW_ACCOUNT_BALANCE_PAYOUT_METHOD_ID]);
+      expect(options.payoutMethods!.map(pm => pm.id)).toEqual([NEW_ACCOUNT_BALANCE_PAYOUT_METHOD_ID]);
     });
 
     it('offers the recipient Host payout methods for a cross-host payee administered through its Host', () => {
@@ -95,7 +95,7 @@ describe('deriveFormOptions', () => {
         { payeeSlug: 'other' },
       );
       expect(options.isAdminOfPayeeHost).toBe(true);
-      expect(options.payoutMethods.map(pm => pm.id)).toEqual(['pm-host-two']);
+      expect(options.payoutMethods!.map(pm => pm.id)).toEqual(['pm-host-two']);
     });
 
     it('offers the Vendor payout methods', () => {
@@ -103,7 +103,7 @@ describe('deriveFormOptions', () => {
         { payee: vendor({ payoutMethods: [payoutMethod({ id: 'pm-vendor' })] }) },
         { payeeSlug: 'vendor' },
       );
-      expect(options.payoutMethods.map(pm => pm.id)).toEqual(['pm-vendor']);
+      expect(options.payoutMethods!.map(pm => pm.id)).toEqual(['pm-vendor']);
     });
 
     it('resolves the selected payout method, or the new one being typed', () => {

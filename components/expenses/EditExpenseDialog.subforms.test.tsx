@@ -95,7 +95,7 @@ async function openDialog(field: React.ComponentProps<typeof EditExpenseDialog>[
     EditExpense: vars => ({ editExpense: { __typename: 'Expense', id: vars.expense.id } }),
   });
   const user = userEvent.setup();
-  const expenseProp = { ...w.expense, account: { ...w.expense.account }, payee: { ...w.expense.payee } };
+  const expenseProp = { ...w.expense, account: { ...w.expense!.account }, payee: { ...w.expense!.payee } };
   render(
     withRequiredProviders(
       <ModalProvider>

@@ -28,7 +28,7 @@ const baseCollective = {
   },
 };
 
-const renderCard = collective =>
+const renderCard = (collective: React.ComponentProps<typeof SearchCollectiveCard>['collective']) =>
   render(
     <IntlProvider locale="en" messages={{}}>
       <ThemeProvider theme={theme}>

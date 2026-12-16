@@ -126,7 +126,7 @@ async function setup(opts: {
     ExpenseFormExchangeRates:
       opts.exchangeRates ??
       (vars => ({
-        currencyExchangeRate: vars.exchangeRateRequests.map(r => ({
+        currencyExchangeRate: vars.exchangeRateRequests.map((r: any) => ({
           __typename: 'CurrencyExchangeRate',
           value: 1.1,
           source: 'OPENCOLLECTIVE',
@@ -171,11 +171,11 @@ describe('useExpenseForm (characterization)', () => {
       const { form } = await setup({ values: newExpenseValues({ payoutMethodId: 'pm-bank-usd' }) });
       const { options } = form.current;
       expect(options.account?.slug).toBe('collective');
-      expect(options.host.slug).toBe('host-one');
-      expect(options.payee.slug).toBe('jane');
+      expect(options.host!.slug).toBe('host-one');
+      expect(options.payee!.slug).toBe('jane');
       expect(options.isAdminOfPayee).toBe(true);
       expect(options.isHostAdmin).toBe(false);
-      expect(options.payoutMethods.map(pm => pm.id)).toEqual(['pm-bank-usd', 'pm-bank-eur']);
+      expect(options.payoutMethods!.map(pm => pm.id)).toEqual(['pm-bank-usd', 'pm-bank-eur']);
       const expectedTypes = [PayoutMethodType.BANK_ACCOUNT, PayoutMethodType.OTHER, PayoutMethodType.PAYPAL];
       expect(options.supportedPayoutMethods).toEqual(expectedTypes);
       expect(options.newPayoutMethodTypes).toEqual(expectedTypes);
@@ -200,11 +200,11 @@ describe('useExpenseForm (characterization)', () => {
       const { form, mock } = await setup({ world, values: newExpenseValues({ payeeSlug: 'sibling' }) });
 
       expect(form.current.options.supportedPayoutMethods).toEqual([PayoutMethodType.ACCOUNT_BALANCE]);
-      expect(form.current.options.payoutMethods.map(pm => pm.id)).toEqual([NEW_ACCOUNT_BALANCE_PAYOUT_METHOD_ID]);
+      expect(form.current.options.payoutMethods!.map(pm => pm.id)).toEqual([NEW_ACCOUNT_BALANCE_PAYOUT_METHOD_ID]);
 
       await setValues(form, { payoutMethodId: NEW_ACCOUNT_BALANCE_PAYOUT_METHOD_ID, ...validInvoiceItem });
       await submit(form);
-      expect(lastVariables(mock, 'CreateExpenseFromDashboard').expenseCreateInput.payoutMethod).toEqual({
+      expect(lastVariables(mock, 'CreateExpenseFromDashboard')!.expenseCreateInput.payoutMethod).toEqual({
         type: PayoutMethodType.ACCOUNT_BALANCE,
         data: {},
       });
@@ -223,7 +223,7 @@ describe('useExpenseForm (characterization)', () => {
       const { form } = await setup({ world, values: newExpenseValues({ payeeSlug: 'other' }) });
 
       expect(form.current.options.isAdminOfPayeeHost).toBe(true);
-      expect(form.current.options.payoutMethods.map(pm => pm.id)).toEqual(['pm-host-two']);
+      expect(form.current.options.payoutMethods!.map(pm => pm.id)).toEqual(['pm-host-two']);
     });
 
     it('flags an account that only supports Grants as invalid for expenses', async () => {
@@ -303,7 +303,7 @@ describe('useExpenseForm (characterization)', () => {
         },
       });
       await submit(form);
-      expect(lastVariables(mock, 'CreateExpenseFromDashboard').expenseCreateInput.payoutMethod).toEqual({
+      expect(lastVariables(mock, 'CreateExpenseFromDashboard')!.expenseCreateInput.payoutMethod).toEqual({
         type: PayoutMethodType.OTHER,
         name: 'Other',
         data: { currency: 'USD', content: 'Pay me in cash' },
@@ -324,7 +324,7 @@ describe('useExpenseForm (characterization)', () => {
       });
       await submit(form);
 
-      const input = lastVariables(mock, 'CreateExpenseFromDashboard').expenseCreateInput;
+      const input = lastVariables(mock, 'CreateExpenseFromDashboard')!.expenseCreateInput;
       expect(input.type).toBe(ExpenseType.RECEIPT);
       expect(input.reference).toBeNull();
       expect(input.invoiceFile).toBeUndefined();
@@ -335,7 +335,7 @@ describe('useExpenseForm (characterization)', () => {
       const { form, mock } = await setup({ values: newExpenseValues({ payoutMethodId: 'pm-bank-usd' }) });
       await setValues(form, { ...validInvoiceItem, hasInvoiceOption: YesNoOption.NO, invoiceNumber: 'INV-2' });
       await submit(form);
-      const input = lastVariables(mock, 'CreateExpenseFromDashboard').expenseCreateInput;
+      const input = lastVariables(mock, 'CreateExpenseFromDashboard')!.expenseCreateInput;
       expect(input.invoiceFile).toBeNull();
       expect(input.reference).toBeNull();
     });
@@ -348,14 +348,14 @@ describe('useExpenseForm (characterization)', () => {
         recurrenceEndAt: '2125-01-31',
       });
       await submit(form);
-      expect(lastVariables(mock, 'CreateExpenseFromDashboard').recurring).toEqual({
+      expect(lastVariables(mock, 'CreateExpenseFromDashboard')!.recurring).toEqual({
         interval: 'month',
         endsAt: new Date('2125-01-31'),
       });
 
       await setValues(form, { recurrenceEndAt: '' });
       await submit(form);
-      expect(lastVariables(mock, 'CreateExpenseFromDashboard').recurring).toEqual({ interval: 'month', endsAt: null });
+      expect(lastVariables(mock, 'CreateExpenseFromDashboard')!.recurring).toEqual({ interval: 'month', endsAt: null });
     });
 
     it('rejects a recurrence end date in the past', async () => {
@@ -382,11 +382,11 @@ describe('useExpenseForm (characterization)', () => {
 
       expect(form.current.errors).toEqual({});
       const vars = lastVariables(mock, 'InviteExpenseFromDashboard');
-      expect(vars.account).toEqual({ slug: 'collective' });
-      expect(vars.expenseInviteInput.payee).toEqual({ name: 'Newbie', email: 'newbie@example.com', isInvite: true });
-      expect(vars.expenseInviteInput.recipientNote).toBe('Please fill in your details');
-      expect(vars.expenseInviteInput.payoutMethod).toEqual({ data: {}, isSaved: false });
-      expect(vars.expenseInviteInput.description).toBe('Consulting');
+      expect(vars!.account).toEqual({ slug: 'collective' });
+      expect(vars!.expenseInviteInput.payee).toEqual({ name: 'Newbie', email: 'newbie@example.com', isInvite: true });
+      expect(vars!.expenseInviteInput.recipientNote).toBe('Please fill in your details');
+      expect(vars!.expenseInviteInput.payoutMethod).toEqual({ data: {}, isSaved: false });
+      expect(vars!.expenseInviteInput.description).toBe('Consulting');
       expect(onSuccess).toHaveBeenCalledWith(expect.anything(), 'invite');
     });
 
@@ -405,7 +405,7 @@ describe('useExpenseForm (characterization)', () => {
         'expenseItems.0.amount.valueInCents': 5000,
       });
       await submit(form);
-      expect(lastVariables(mock, 'InviteExpenseFromDashboard').expenseInviteInput.payee).toEqual({
+      expect(lastVariables(mock, 'InviteExpenseFromDashboard')!.expenseInviteInput.payee).toEqual({
         ...invitee,
         isInvite: true,
       });
@@ -423,10 +423,10 @@ describe('useExpenseForm (characterization)', () => {
       const { form, mock } = await setup({
         values: newExpenseValues({ payeeSlug: PAYEE_SLUG_INVITE_EXISTING_USER, inviteeExistingAccount: 'bob' }),
       });
-      expect(form.current.options.payee.slug).toBe('bob');
+      expect(form.current.options.payee!.slug).toBe('bob');
       await setValues(form, { 'expenseItems.0.description': 'x', 'expenseItems.0.amount.valueInCents': 5000 });
       await submit(form);
-      expect(lastVariables(mock, 'InviteExpenseFromDashboard').expenseInviteInput.payee).toEqual({
+      expect(lastVariables(mock, 'InviteExpenseFromDashboard')!.expenseInviteInput.payee).toEqual({
         slug: 'bob',
         isInvite: true,
       });
@@ -439,10 +439,10 @@ describe('useExpenseForm (characterization)', () => {
         world,
         values: newExpenseValues({ payeeSlug: 'vendor', payoutMethodId: 'pm-vendor' }),
       });
-      expect(form.current.options.payoutMethods.map(pm => pm.id)).toEqual(['pm-vendor']);
+      expect(form.current.options.payoutMethods!.map(pm => pm.id)).toEqual(['pm-vendor']);
       await setValues(form, validInvoiceItem);
       await submit(form);
-      expect(lastVariables(mock, 'CreateExpenseFromDashboard').expenseCreateInput.payee).toEqual({ slug: 'vendor' });
+      expect(lastVariables(mock, 'CreateExpenseFromDashboard')!.expenseCreateInput.payee).toEqual({ slug: 'vendor' });
       expect(onSuccess).toHaveBeenCalledWith(expect.anything(), 'new');
     });
 
@@ -455,7 +455,7 @@ describe('useExpenseForm (characterization)', () => {
       });
       expect(form.current.options.allowDifferentItemCurrency).toBe(false);
       expect(form.current.options.availableReferenceCurrencies).toEqual(['EUR']);
-      expect(form.current.values.expenseItems[0].amount.currency).toBe('EUR');
+      expect(form.current.values.expenseItems![0].amount!.currency).toBe('EUR');
 
       await setValues(form, {
         payoutMethodId: 'pm-bank-usd',
@@ -465,7 +465,7 @@ describe('useExpenseForm (characterization)', () => {
       expect(form.current.values.title).toBe('');
       await submit(form);
 
-      const input = lastVariables(mock, 'CreateExpenseFromDashboard').expenseCreateInput;
+      const input = lastVariables(mock, 'CreateExpenseFromDashboard')!.expenseCreateInput;
       expect(input.description).toBe('collective - Jane Doe');
       expect(input.currency).toBe('EUR');
       expect(input.items[0].amountV2.currency).toBe('EUR');
@@ -676,7 +676,7 @@ describe('useExpenseForm (characterization)', () => {
       await setValues(form, { 'expenseItems.0.attachment': 'https://example.com/r.pdf' });
       await setValues(form, { expenseTypeOption: ExpenseType.INVOICE });
       expect(form.current.values.invoiceFile).toBe('https://example.com/r.pdf');
-      expect(form.current.values.expenseItems[0].attachment).toBeNull();
+      expect(form.current.values.expenseItems![0].attachment).toBeNull();
       expect(form.current.values.hasInvoiceOption).toBe(YesNoOption.YES);
     });
 
@@ -695,7 +695,7 @@ describe('useExpenseForm (characterization)', () => {
         'https://e.x/a',
         'https://e.x/b',
       ]);
-      expect(form.current.values.expenseItems.map(i => i.attachment)).toEqual([null, null]);
+      expect(form.current.values.expenseItems!.map(i => i.attachment)).toEqual([null, null]);
     });
 
     it('moves the invoice file to every item receipt when switching to a reimbursement', async () => {
@@ -709,7 +709,7 @@ describe('useExpenseForm (characterization)', () => {
       });
       await setValues(form, { expenseTypeOption: ExpenseType.RECEIPT });
       expect(form.current.values.invoiceFile).toBeNull();
-      expect(form.current.values.expenseItems.map(i => i.attachment)).toEqual([
+      expect(form.current.values.expenseItems!.map(i => i.attachment)).toEqual([
         'https://e.x/invoice',
         'https://e.x/invoice',
       ]);
@@ -777,17 +777,17 @@ describe('useExpenseForm (characterization)', () => {
 
     it('follows the payout method currency for items until the submitter picks a currency', async () => {
       const { form } = await setup({ values: newExpenseValues({ payoutMethodId: 'pm-bank-eur' }) });
-      expect(form.current.values.expenseItems[0].amount.currency).toBe('EUR');
+      expect(form.current.values.expenseItems![0].amount!.currency).toBe('EUR');
 
       await setValues(form, { payoutMethodId: 'pm-bank-usd' });
-      expect(form.current.values.expenseItems[0].amount.currency).toBe('USD');
+      expect(form.current.values.expenseItems![0].amount!.currency).toBe('USD');
 
       await act(async () => {
         form.current.setItemCurrency(0, 'GBP');
       });
       await settle();
       await setValues(form, { payoutMethodId: 'pm-bank-eur' });
-      expect(form.current.values.expenseItems[0].amount.currency).toBe('GBP');
+      expect(form.current.values.expenseItems![0].amount!.currency).toBe('GBP');
     });
 
     it('keeps changes made while exchange rates are loading', async () => {
@@ -798,7 +798,7 @@ describe('useExpenseForm (characterization)', () => {
         exchangeRates: async vars => {
           await ratesLoaded;
           return {
-            currencyExchangeRate: vars.exchangeRateRequests.map(r => ({
+            currencyExchangeRate: vars.exchangeRateRequests.map((r: any) => ({
               __typename: 'CurrencyExchangeRate',
               value: 1.1,
               source: 'OPENCOLLECTIVE',
@@ -826,8 +826,10 @@ describe('useExpenseForm (characterization)', () => {
       });
       await settle();
 
-      expect(form.current.values.expenseItems[1].attachment).toBe('https://e.x/receipt.jpg');
-      expect(form.current.values.expenseItems[1].amount.exchangeRate).toEqual(expect.objectContaining({ value: 1.1 }));
+      expect(form.current.values.expenseItems![1].attachment).toBe('https://e.x/receipt.jpg');
+      expect(form.current.values.expenseItems![1].amount!.exchangeRate).toEqual(
+        expect.objectContaining({ value: 1.1 }),
+      );
     });
 
     it('fetches and applies exchange rates for items in another currency', async () => {
@@ -843,13 +845,13 @@ describe('useExpenseForm (characterization)', () => {
 
       await setValues(form, { referenceCurrency: 'USD' });
       expect(form.current.options.expenseCurrency).toBe('USD');
-      expect(lastVariables(mock, 'ExpenseFormExchangeRates').exchangeRateRequests).toEqual([
+      expect(lastVariables(mock, 'ExpenseFormExchangeRates')!.exchangeRateRequests).toEqual([
         { fromCurrency: 'EUR', toCurrency: 'USD', date: new Date('2025-03-01') },
       ]);
-      expect(form.current.values.expenseItems[1].amount.exchangeRate).toEqual(
+      expect(form.current.values.expenseItems![1].amount!.exchangeRate).toEqual(
         expect.objectContaining({ value: 1.1, source: 'OPENCOLLECTIVE', fromCurrency: 'EUR', toCurrency: 'USD' }),
       );
-      expect(form.current.values.expenseItems[0].amount.exchangeRate).toBeNull();
+      expect(form.current.values.expenseItems![0].amount!.exchangeRate).toBeNull();
       expect(form.current.errors.expenseItems).toBeUndefined();
     });
 
@@ -892,7 +894,7 @@ describe('useExpenseForm (characterization)', () => {
       await settle();
       expect(result.current.values.payoutMethodId).toBe('pm-unknown');
 
-      release();
+      release!();
       await waitForFormReady(result);
       expect(result.current.values.payoutMethodId).toBe('pm-bank-usd'); // The first available one
     });
@@ -1082,7 +1084,7 @@ describe('useExpenseForm (characterization)', () => {
         expense: existingExpense({ taxes: [{ id: 't', type: 'VAT', rate: 0.2, idNumber: 'FRXX999999999' }] }),
       });
       world.accounts.collective = collective({ settings: { VAT: { type: 'OWN' } } });
-      world.expense.account = world.accounts.collective;
+      world.expense!.account = world.accounts.collective;
       const { form, mock } = await setup({
         world,
         values: newExpenseValues({ accountSlug: undefined, payeeSlug: undefined }),
@@ -1095,7 +1097,7 @@ describe('useExpenseForm (characterization)', () => {
       // Removing the tax sends an empty list, which the API reads as "remove taxes" (`null` would keep them)
       await setValues(form, { hasTax: false });
       await submit(form);
-      expect(lastVariables(mock, 'EditExpenseFromDashboard').expenseEditInput.tax).toEqual([]);
+      expect(lastVariables(mock, 'EditExpenseFromDashboard')!.expenseEditInput.tax).toEqual([]);
     });
 
     it('keeps locked fields and the expense currency', async () => {
@@ -1121,7 +1123,7 @@ describe('useExpenseForm (characterization)', () => {
       expect(form.current.options.expenseCurrency).toBe('EUR');
       // Choosing a payout method in another currency does not change the locked items
       await setValues(form, { payoutMethodId: 'pm-bank-usd' });
-      expect(form.current.values.expenseItems[0].amount.currency).toBe('EUR');
+      expect(form.current.values.expenseItems![0].amount!.currency).toBe('EUR');
 
       await setValues(form, { 'expenseItems.0.description': 'Changed' });
       expect(form.current.values.title).toBe('Existing expense');
@@ -1146,17 +1148,17 @@ describe('useExpenseForm (characterization)', () => {
         values: newExpenseValues({ accountSlug: undefined, payeeSlug: undefined }),
         startOptions: { expenseId: 555, duplicateExpense: true },
       });
-      expect(form.current.values.expenseItems[0]).toEqual(
+      expect(form.current.values.expenseItems![0]).toEqual(
         expect.objectContaining({ attachment: null, incurredAt: null, description: 'Item one' }),
       );
-      expect(form.current.values.expenseItems[0].id).toBeUndefined();
+      expect(form.current.values.expenseItems![0].id).toBeUndefined();
       expect(form.current.values.additionalAttachments).toEqual([]);
       expect(form.current.values.invoiceFile).toBeUndefined();
 
       await setValues(form, { 'expenseItems.0.incurredAt': '2025-04-01', invoiceFile: 'https://e.x/new.pdf' });
       await submit(form);
       expect(mock.operationsNamed('EditExpenseFromDashboard')).toHaveLength(0);
-      expect(lastVariables(mock, 'CreateExpenseFromDashboard').expenseCreateInput.items[0].id).toBeUndefined();
+      expect(lastVariables(mock, 'CreateExpenseFromDashboard')!.expenseCreateInput.items[0].id).toBeUndefined();
     });
   });
 
@@ -1242,7 +1244,7 @@ describe('useExpenseForm (characterization)', () => {
       });
 
       // No payee slug to query: the form is not waiting for payee data
-      expect(lastVariables(mock, 'ExpenseFormSchema').hasPayeeSlug).toBe(false);
+      expect(lastVariables(mock, 'ExpenseFormSchema')!.hasPayeeSlug).toBe(false);
       expect(form.current.isLoadingOptions).toBe(false);
       expect(form.current.values.payoutMethodId).toBe(NEW_PAYOUT_METHOD_ID);
       expect(form.current.values.inviteeAccountType).toBe(InviteeAccountType.INDIVIDUAL);
@@ -1266,12 +1268,12 @@ describe('useExpenseForm (characterization)', () => {
       });
       await submit(form);
       const vars = lastVariables(mock, 'EditExpenseFromDashboard');
-      expect(vars.draftKey).toBe('draft-key');
-      expect(vars.expenseEditInput.payee).toEqual({
+      expect(vars!.draftKey).toBe('draft-key');
+      expect(vars!.expenseEditInput.payee).toEqual({
         name: 'Invitee',
         email: 'invitee@example.com',
       });
-      expect(vars.expenseEditInput.payoutMethod).toEqual({
+      expect(vars!.expenseEditInput.payoutMethod).toEqual({
         type: PayoutMethodType.OTHER,
         data: { currency: 'EUR', content: 'Cash' },
         isSaved: false,
@@ -1280,7 +1282,7 @@ describe('useExpenseForm (characterization)', () => {
 
     it('keeps the draft currency when the payee picks a payout method in another currency', async () => {
       const world = defaultWorld({
-        expense: draftExpense({ draft: { ...draftExpense().draft, payee: { slug: 'jane' } } }),
+        expense: draftExpense({ draft: { ...(draftExpense().draft as unknown as object), payee: { slug: 'jane' } } }),
       });
       const { form } = await setup({
         world,
@@ -1289,7 +1291,7 @@ describe('useExpenseForm (characterization)', () => {
       });
       expect(form.current.values.payeeSlug).toBe('jane');
       await setValues(form, { payoutMethodId: 'pm-bank-usd' });
-      expect(form.current.values.expenseItems[0].amount.currency).toBe('EUR');
+      expect(form.current.values.expenseItems![0].amount!.currency).toBe('EUR');
     });
 
     const grantDraftWorld = (overrides = {}) => {
@@ -1348,7 +1350,7 @@ describe('useExpenseForm (characterization)', () => {
       await setValues(form, { payoutMethodId: 'pm-bank-usd' });
       await submit(form);
       expect(form.current.errors).toEqual({});
-      expect(lastVariables(mock, 'EditExpenseFromDashboard').expenseEditInput.payee).toEqual({ slug: 'jane' });
+      expect(lastVariables(mock, 'EditExpenseFromDashboard')!.expenseEditInput.payee).toEqual({ slug: 'jane' });
     });
   });
 
@@ -1362,7 +1364,7 @@ describe('useExpenseForm (characterization)', () => {
         onSubmit: jest.fn(),
       });
       await setValues(form, { payoutMethodId: 'pm-bank-eur' });
-      expect(form.current.values.expenseItems[0].amount.currency).toBe('USD');
+      expect(form.current.values.expenseItems![0].amount!.currency).toBe('USD');
       expect(form.current.options.allowInvite).toBe(false);
     });
 
@@ -1405,11 +1407,11 @@ describe('useExpenseForm (characterization)', () => {
       await waitForFormReady(result);
       await setValues(result, { payeeSlug: 'bob' });
       await setValues(result, { payeeSlug: 'jane' });
-      expect(result.current.options.payee.slug).toBe('jane');
+      expect(result.current.options.payee!.slug).toBe('jane');
 
-      releaseSlowRequest();
+      releaseSlowRequest!();
       await settle();
-      expect(result.current.options.payee.slug).toBe('jane');
+      expect(result.current.options.payee!.slug).toBe('jane');
     });
 
     it('does not share results between hook instances', async () => {
@@ -1507,14 +1509,14 @@ describe('useExpenseForm (characterization)', () => {
         await setValues(form, { payeeSlug: 'acme' });
         // The options still describe Jane, whose payout method is selected: the form must not submit them
         expect(form.current.isLoadingOptions).toBe(true);
-        expect(form.current.options.payee.slug).toBe('jane');
+        expect(form.current.options.payee!.slug).toBe('jane');
         await submit(form);
         expect(mock.operationsNamed('CreateExpenseFromDashboard')).toHaveLength(0);
 
         await release();
         expect(form.current.isLoadingOptions).toBe(false);
-        expect(form.current.options.payee.slug).toBe('acme');
-        expect(form.current.options.payoutMethods.map(pm => pm.id)).toEqual(['pm-acme']);
+        expect(form.current.options.payee!.slug).toBe('acme');
+        expect(form.current.options.payoutMethods!.map(pm => pm.id)).toEqual(['pm-acme']);
       });
 
       it('submits the values from before a payee change made while submitting, never a mix', async () => {
@@ -1544,8 +1546,8 @@ describe('useExpenseForm (characterization)', () => {
         await submit(form);
         expect(form.current.errors).toEqual({});
         const vars = lastVariables(mock, 'CreateExpenseFromDashboard');
-        expect(vars.expenseCreateInput.payee).toEqual({ slug: 'acme' });
-        expect(vars.expenseCreateInput.payoutMethod).toEqual({ id: 'pm-acme' });
+        expect(vars!.expenseCreateInput.payee).toEqual({ slug: 'acme' });
+        expect(vars!.expenseCreateInput.payoutMethod).toEqual({ id: 'pm-acme' });
       });
 
       it("does not submit the previous payee's payout method for the selected payee", async () => {
@@ -1570,11 +1572,11 @@ describe('useExpenseForm (characterization)', () => {
         expect(form.current.isLoadingOptions).toBe(false);
 
         await release();
-        expect(form.current.options.payee.slug).toBe('jane');
+        expect(form.current.options.payee!.slug).toBe('jane');
         await submit(form);
         const vars = lastVariables(mock, 'CreateExpenseFromDashboard');
-        expect(vars.expenseCreateInput.payee).toEqual({ slug: 'jane' });
-        expect(vars.expenseCreateInput.payoutMethod).toEqual({ id: 'pm-bank-usd' });
+        expect(vars!.expenseCreateInput.payee).toEqual({ slug: 'jane' });
+        expect(vars!.expenseCreateInput.payoutMethod).toEqual({ id: 'pm-bank-usd' });
       });
 
       it('does not hand a plan with the previous payee to the submit callback', async () => {
@@ -1607,8 +1609,8 @@ describe('useExpenseForm (characterization)', () => {
         await release();
         await submit(form);
         const vars = lastVariables(mock, 'EditExpenseFromDashboard');
-        expect(vars.expenseEditInput.payee).toEqual({ slug: 'acme' });
-        expect(vars.expenseEditInput.payoutMethod).toEqual({ id: 'pm-acme' });
+        expect(vars!.expenseEditInput.payee).toEqual({ slug: 'acme' });
+        expect(vars!.expenseEditInput.payoutMethod).toEqual({ id: 'pm-acme' });
       });
 
       it('submits an invitation without a payee slug after leaving a loading payee', async () => {
@@ -1636,7 +1638,7 @@ describe('useExpenseForm (characterization)', () => {
         });
         expect(form.current.isLoadingOptions).toBe(false);
         await submit(form);
-        expect(lastVariables(mock, 'InviteExpenseFromDashboard').expenseInviteInput.payee).toEqual({
+        expect(lastVariables(mock, 'InviteExpenseFromDashboard')!.expenseInviteInput.payee).toEqual({
           name: 'Newbie',
           email: 'newbie@example.com',
           isInvite: true,

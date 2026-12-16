@@ -36,7 +36,7 @@ const draftExpense = {
 };
 
 const renderSummary = (
-  expense,
+  expense: Record<string, unknown> & { account?: unknown },
   {
     host = null,
     showProcessButtons = false,
@@ -45,8 +45,8 @@ const renderSummary = (
   render(
     withRequiredProviders(
       <ExpenseSummary
-        expense={expense}
-        collective={expense.account}
+        expense={expense as unknown as React.ComponentProps<typeof ExpenseSummary>['expense']}
+        collective={expense.account as React.ComponentProps<typeof ExpenseSummary>['collective']}
         host={host}
         isLoading={false}
         isLoadingLoggedInUser={false}
@@ -75,7 +75,11 @@ describe('ExpenseSummary', () => {
 
 describe('ExpenseSummary guards', () => {
   const exchangeRate = { value: 2, source: 'USER', fromCurrency: 'EUR', toCurrency: 'USD', date: null };
-  const withItem = item => ({ ...draftExpense, status: 'PENDING', items: [{ id: 'item-1', ...item }] });
+  const withItem = (item?: Record<string, unknown>) => ({
+    ...draftExpense,
+    status: 'PENDING',
+    items: [{ id: 'item-1', ...item }],
+  });
 
   it('shows the converted amount of an item with an exchange rate', () => {
     const { container } = renderSummary(

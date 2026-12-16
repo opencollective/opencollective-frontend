@@ -12,7 +12,7 @@ jest.mock('../../lib/hooks/useLoggedInUser', () => () => ({ LoggedInUser: mockLo
 
 jest.mock('./sections/Team', () => ({
   __esModule: true,
-  default: ({ accountSlug }) => <div>Team section for {accountSlug}</div>,
+  default: ({ accountSlug }: { accountSlug: string }) => <div>Team section for {accountSlug}</div>,
 }));
 
 jest.mock('../root-actions/MergeAccountsForm', () => ({

@@ -37,7 +37,7 @@ describe('getContributionBlocker', () => {
     const account = set(cloneDeep(testAccountData), 'features.RECEIVE_FINANCIAL_CONTRIBUTIONS', 'DISABLED');
     const contributionBlocker = getContributionBlocker(loggedInUser, account);
     expect(contributionBlocker).not.toBeNull();
-    expect(contributionBlocker.reason).toBe('DISABLED');
+    expect(contributionBlocker!.reason).toBe('DISABLED');
   });
 
   it('returns a blocker if there is no host', () => {
@@ -46,7 +46,7 @@ describe('getContributionBlocker', () => {
     const tier = null;
     const contributionBlocker = getContributionBlocker(loggedInUser, account, tier);
     expect(contributionBlocker).not.toBeNull();
-    expect(contributionBlocker.reason).toBe('NO_HOST');
+    expect(contributionBlocker!.reason).toBe('NO_HOST');
   });
 
   it('returns a blocker if no payment provider is available', () => {
@@ -55,12 +55,12 @@ describe('getContributionBlocker', () => {
     const tier = null;
     const contributionBlocker = getContributionBlocker(loggedInUser, account, tier);
     expect(contributionBlocker).not.toBeNull();
-    expect(contributionBlocker.reason).toBe('NO_PAYMENT_PROVIDER');
+    expect(contributionBlocker!.reason).toBe('NO_PAYMENT_PROVIDER');
   });
 
   it('returns a blocker if no payment provider is available for fixed recurring tier', () => {
     const loggedInUser = null;
-    const testPaymentMethod = (paymentMethodType, shouldSupportRecurring) => {
+    const testPaymentMethod = (paymentMethodType: any, shouldSupportRecurring: any) => {
       const account = set(cloneDeep(testAccountData), 'host.supportedPaymentMethods', [paymentMethodType]);
       const tier = { interval: TierInterval.month };
       const contributionBlocker = getContributionBlocker(loggedInUser, account, tier);
@@ -69,7 +69,7 @@ describe('getContributionBlocker', () => {
         expect(contributionBlocker).toBeNull();
       } else {
         expect(contributionBlocker).not.toBeNull();
-        expect(contributionBlocker.reason).toBe('NO_PAYMENT_PROVIDER');
+        expect(contributionBlocker!.reason).toBe('NO_PAYMENT_PROVIDER');
       }
     };
 
@@ -83,10 +83,10 @@ describe('getContributionBlocker', () => {
 
   describe('"Start accepting contributions" link for host admins without payment providers', () => {
     const hostAdmin = { isHostAdmin: () => true };
-    const renderBlockerContent = account => {
+    const renderBlockerContent = (account: any) => {
       const blocker = getContributionBlocker(hostAdmin, set(cloneDeep(account), 'host.supportedPaymentMethods', []));
-      expect(blocker.reason).toBe('NO_PAYMENT_PROVIDER');
-      render(React.createElement(IntlProvider, { locale: 'en' }, blocker.content));
+      expect(blocker!.reason).toBe('NO_PAYMENT_PROVIDER');
+      render(React.createElement(IntlProvider, { locale: 'en' }, blocker!.content));
     };
 
     it.each(['COLLECTIVE', 'FUND'])('is shown for %s accounts', type => {

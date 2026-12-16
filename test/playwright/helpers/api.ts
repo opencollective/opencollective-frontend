@@ -18,7 +18,9 @@ export async function queryAs<Data>(
   });
   const { data, errors } = await response.json();
   if (!response.ok || errors?.length) {
-    throw new Error(`GraphQL query failed (${response.status}): ${errors?.map(error => error.message).join('; ')}`);
+    throw new Error(
+      `GraphQL query failed (${response.status}): ${errors?.map((error: { message: string }) => error.message).join('; ')}`,
+    );
   }
   return data;
 }

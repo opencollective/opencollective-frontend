@@ -25,7 +25,7 @@ jest.mock('next/router', () => {
   const actual = jest.requireActual('next/router');
   return {
     ...actual,
-    withRouter: Component => props => <Component {...props} router={{ push: mockRouterPush }} />,
+    withRouter: (Component: any) => (props: any) => <Component {...props} router={{ push: mockRouterPush }} />,
   };
 });
 
@@ -108,7 +108,7 @@ const fillRequiredFields = () => {
   fireEvent.click(screen.getByRole('checkbox', { name: /i agree with the terms of service/i }));
 };
 
-const submitForm = () => fireEvent.submit(document.querySelector('form[data-cy="ccf-form"]'));
+const submitForm = () => fireEvent.submit(document.querySelector('form[data-cy="ccf-form"]')!);
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
@@ -222,7 +222,7 @@ const ECOSYSTEMS_REPO_ENTRY = {
 
 const REPOSITORY_INFO_DEBOUNCE_MS = 800; // Must match ApplicationForm.js
 
-const changeRepositoryUrl = url =>
+const changeRepositoryUrl = (url: any) =>
   fireEvent.change(screen.getByLabelText(/repository url/i), { target: { value: url } });
 
 const flushRepositoryInfoDebounce = async () => {
@@ -356,12 +356,12 @@ describe('ApplicationForm - ecosyste.ms repository info', () => {
 // ─── Automatic field population from the repository info ──────────────────────
 
 describe('ApplicationForm - automatic field population from the repository info', () => {
-  const initialValuesWith = applicationData => ({
+  const initialValuesWith = (applicationData: any) => ({
     ...initialValues,
     applicationData: { ...initialValues.applicationData, ...applicationData },
   });
 
-  const typeManualTag = tag => {
+  const typeManualTag = (tag: any) => {
     const tagsInput = screen.getByLabelText(/tags/i);
     fireEvent.change(tagsInput, { target: { value: tag } });
     fireEvent.keyDown(tagsInput, { key: 'Enter' });
@@ -690,7 +690,7 @@ describe('ApplicationForm - application rules', () => {
 
       // The button is disabled while blocked, so the click lands on its wrapper
       scrollTo.mockClear();
-      fireEvent.click(document.querySelector('[data-cy="ccf-form-submit-wrapper"]'));
+      fireEvent.click(document.querySelector('[data-cy="ccf-form-submit-wrapper"]')!);
       expect(scrollTo).toHaveBeenCalledWith(0, 0);
     } finally {
       jest.useRealTimers();
@@ -709,7 +709,7 @@ describe('ApplicationForm - application rules', () => {
       const scrollIntoView = jest.fn();
       message.scrollIntoView = scrollIntoView;
 
-      fireEvent.click(document.querySelector('[data-cy="ccf-form-submit-wrapper"]'));
+      fireEvent.click(document.querySelector('[data-cy="ccf-form-submit-wrapper"]')!);
 
       expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
       expect(scrollTo).not.toHaveBeenCalled();
@@ -729,7 +729,7 @@ describe('ApplicationForm - application rules', () => {
       const scrollIntoView = jest.fn();
       confirmation.scrollIntoView = scrollIntoView;
 
-      fireEvent.click(document.querySelector('[data-cy="ccf-form-submit-wrapper"]'));
+      fireEvent.click(document.querySelector('[data-cy="ccf-form-submit-wrapper"]')!);
 
       expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
       expect(scrollTo).not.toHaveBeenCalled();
@@ -746,7 +746,7 @@ describe('ApplicationForm - application rules', () => {
       fillRequiredFields();
       changeRepositoryUrl('https://github.com/foo/bar'); // Lookup pending
 
-      fireEvent.click(document.querySelector('[data-cy="ccf-form-submit-wrapper"]'));
+      fireEvent.click(document.querySelector('[data-cy="ccf-form-submit-wrapper"]')!);
 
       expect(scrollTo).not.toHaveBeenCalled();
     } finally {

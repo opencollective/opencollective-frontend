@@ -24,8 +24,8 @@ describe('I18nCollectiveTags', () => {
   it('can provide a custom renderer', () => {
     snapshotI18n(
       <I18nCollectiveTags tags={['HelloWorld', 'Meetup']}>
-        {tags =>
-          tags.map(({ value, isTranslated }) => (
+        {(tags: any) =>
+          tags.map(({ value, isTranslated }: any) => (
             <div key={value}>
               {value} is {isTranslated ? 'translated' : 'untranslated'}
             </div>

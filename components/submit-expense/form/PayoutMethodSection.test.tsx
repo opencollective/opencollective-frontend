@@ -14,7 +14,7 @@ import { NewPayoutMethodOption, PayoutMethodFormContent, PayoutMethodRadioGroupI
 // Stand-in for the real payout method form: shows the host it gets and binds one input to the field it edits
 jest.mock('../../expenses/PayoutMethodForm', () => {
   const { FormField } = jest.requireActual('../../FormField');
-  const MockPayoutMethodForm = ({ fieldsPrefix, host }) => {
+  const MockPayoutMethodForm = ({ fieldsPrefix, host }: any) => {
     const { values, setFieldValue } = useFormikContext<Record<string, unknown>>();
     const name = `${fieldsPrefix}.data.accountHolderName`;
     return (
@@ -65,7 +65,7 @@ const buildActions = () => ({
   updateLegalName: jest.fn(),
 });
 
-const Card = ({ subContent, children }) => (
+const Card = ({ subContent, children }: any) => (
   <div>
     {children}
     {subContent}
@@ -221,7 +221,7 @@ describe('PayoutMethodFormContent', () => {
       await waitFor(() => expect(screen.getByTestId('account-holder-name')).toHaveValue('Jane Doe'));
       expect(screen.getByText('Please enter a city.')).toBeInTheDocument();
 
-      fireEvent.change(document.getElementById('input-editingPayoutMethod.data.details.address.city'), {
+      fireEvent.change(document.getElementById('input-editingPayoutMethod.data.details.address.city')!, {
         target: { value: 'Paris' },
       });
       await waitFor(() => expect(screen.queryByText('Please enter a city.')).not.toBeInTheDocument());
@@ -257,7 +257,7 @@ describe('PayoutMethodFormContent', () => {
 });
 
 describe('PayoutMethodRadioGroupItem', () => {
-  const renderItem = (payoutMethod, actions) =>
+  const renderItem = (payoutMethod: any, actions: any) =>
     withRequiredProviders(
       <PayoutMethodRadioGroupItem
         {...({

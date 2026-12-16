@@ -8,7 +8,7 @@ import theme from '../lib/theme';
 
 import StyledCheckbox from './StyledCheckbox';
 
-const renderCheckbox = props =>
+const renderCheckbox = (props?: Partial<React.ComponentProps<typeof StyledCheckbox>>) =>
   render(
     <ThemeProvider theme={theme}>
       <StyledCheckbox name="tos" label="I agree" {...props} />

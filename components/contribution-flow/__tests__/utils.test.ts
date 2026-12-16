@@ -1,9 +1,10 @@
 import { getRequiredInformation, getTotalAmount } from '../utils';
 
-const buildCollective = thresholds => ({
-  host: { id: 'host' },
-  policies: { CONTRIBUTOR_INFO_THRESHOLDS: thresholds },
-});
+const buildCollective = (thresholds: unknown) =>
+  ({
+    host: { id: 'host' },
+    policies: { CONTRIBUTOR_INFO_THRESHOLDS: thresholds },
+  }) as unknown as Parameters<typeof getRequiredInformation>[2];
 
 describe('getRequiredInformation', () => {
   it('requires info when the contribution reaches the threshold', () => {

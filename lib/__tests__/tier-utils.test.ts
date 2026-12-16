@@ -1,6 +1,6 @@
 import { getTierPresets } from '../tier-utils';
 
-const getTierWithMin = min => ({ minimumAmount: { valueInCents: min } });
+const getTierWithMin = (min: number | null) => ({ minimumAmount: { valueInCents: min } });
 
 describe('getTierPresets', () => {
   it('returns the tier presets if they exist', () => {

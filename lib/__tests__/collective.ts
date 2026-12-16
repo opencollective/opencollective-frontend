@@ -63,7 +63,7 @@ describe('stripPlatformUrlFromSlug', () => {
 describe('expenseSubmissionAllowed', () => {
   const publicCollective = { slug: 'public', settings: {} };
   const membersOnlyCollective = { slug: 'members-only', settings: { disablePublicExpenseSubmission: true } };
-  const makeUser = ({ isRoot = false, isAdmin = false, memberOf = [] } = {}) => ({
+  const makeUser = ({ isRoot = false, isAdmin = false, memberOf = [] as string[] } = {}) => ({
     isRoot,
     isAdminOfCollectiveOrHost: () => isAdmin,
     memberOf: memberOf.map(slug => ({ collective: { slug } })),

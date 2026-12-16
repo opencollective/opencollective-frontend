@@ -20,14 +20,14 @@ const renderOptions = () => {
       />,
     ),
   );
-  return JSON.parse(container.textContent);
+  return JSON.parse(container.textContent!) as { label: string; options: unknown[] }[];
 };
 
 describe('ActivityTypeFilter', () => {
   it('lists the expense payment error type under expenses', () => {
     const expensesGroup = renderOptions().find(group => group.label === 'Expenses');
 
-    expect(expensesGroup.options).toEqual(
+    expect(expensesGroup!.options).toEqual(
       expect.arrayContaining([{ label: 'Expense payment error', value: 'COLLECTIVE_EXPENSE_PAYMENT_ERROR' }]),
     );
   });
@@ -35,7 +35,7 @@ describe('ActivityTypeFilter', () => {
   it('keeps the expense error type next to it', () => {
     const expensesGroup = renderOptions().find(group => group.label === 'Expenses');
 
-    expect(expensesGroup.options).toEqual(
+    expect(expensesGroup!.options).toEqual(
       expect.arrayContaining([{ label: 'Expense error', value: 'COLLECTIVE_EXPENSE_ERROR' }]),
     );
   });

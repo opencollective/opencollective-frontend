@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom';
 
-const mockContext = { current: { LoggedInUser: null } };
+const mockContext: { current: { LoggedInUser: unknown } } = { current: { LoggedInUser: null } };
 
 jest.mock('../lib/hooks/useLoggedInUser', () => ({
   __esModule: true,

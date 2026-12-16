@@ -52,7 +52,7 @@ describe('KYCVerificationDrawerContent', () => {
         <DashboardContext.Provider
           value={
             {
-              getProfileUrl: account => `/dashboard/test-host/people/${account.publicId}`,
+              getProfileUrl: (account: { publicId: string }) => `/dashboard/test-host/people/${account.publicId}`,
             } as React.ContextType<typeof DashboardContext>
           }
         >

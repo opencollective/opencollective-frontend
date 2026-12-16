@@ -9,7 +9,7 @@ import Member from './Member';
 
 const collective = { id: 1, slug: 'my-collective', name: 'My Collective', currency: 'USD' };
 
-const renderMember = member =>
+const renderMember = (member: Record<string, unknown>) =>
   render(
     withRequiredProviders(
       <Member

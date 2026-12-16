@@ -43,12 +43,12 @@ jest.mock('../../virtual-cards/StripeVirtualCardComplianceStatement', () => ({
   StripeVirtualCardComplianceStatement: () => null,
 }));
 jest.mock('../../virtual-card-requests/VirtualCardRequestsTable', () => ({
-  VirtualCardRequestsTable: ({ onSelectedVirtualCardRequest }) => (
+  VirtualCardRequestsTable: ({ onSelectedVirtualCardRequest }: any) => (
     <button onClick={() => onSelectedVirtualCardRequest({ legacyId: 5 })}>Select request</button>
   ),
 }));
 jest.mock('../../virtual-card-requests/VirtualCardRequestDrawer', () => ({
-  VirtualCardRequestDrawer: ({ onClose, open }) => (open ? <button onClick={onClose}>Close drawer</button> : null),
+  VirtualCardRequestDrawer: ({ onClose, open }: any) => (open ? <button onClick={onClose}>Close drawer</button> : null),
 }));
 
 describe('HostVirtualCardRequests', () => {

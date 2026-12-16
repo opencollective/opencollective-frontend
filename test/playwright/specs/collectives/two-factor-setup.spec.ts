@@ -9,7 +9,7 @@ test('user adds an authenticator app, refusing a wrong code first', async ({ pag
   await page.goto(scenario.urls.userSecurity);
   await page.getByRole('button', { name: 'Add authenticator' }).click();
   await expect(page.getByTestId('qr-code')).toBeVisible();
-  const secret = (await page.getByTestId('manual-entry-2fa-token').textContent()).trim();
+  const secret = (await page.getByTestId('manual-entry-2fa-token').textContent())!.trim();
 
   const code = page.getByTestId('add-two-factor-auth-totp-code-field');
   await code.fill('123456');

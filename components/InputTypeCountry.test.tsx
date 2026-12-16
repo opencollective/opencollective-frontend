@@ -9,7 +9,7 @@ import theme from '../lib/theme';
 
 import InputTypeCountry from './InputTypeCountry';
 
-const renderInput = props =>
+const renderInput = (props?: Partial<React.ComponentProps<typeof InputTypeCountry>>) =>
   render(
     <IntlProvider locale="en" messages={{}}>
       <ThemeProvider theme={theme}>
