@@ -22,6 +22,7 @@ import {
   type MoveExpenseMutation,
   type MoveExpenseMutationVariables,
 } from '../../lib/graphql/types/v2/graphql';
+import useDebouncedSearch from '../../lib/hooks/useDebouncedSearch';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import type LoggedInUser from '../../lib/LoggedInUser';
 import { cn } from '../../lib/utils';
@@ -131,17 +132,26 @@ const EditPaidBy = ({ expense, handleClose }: { expense: ExpensePageExpense; han
   // `parent` is only on the account types with a parent: the expense queries select it with `... on AccountWithParent`
   const parentSlug =
     'parent' in expense.account ? (expense.account.parent as { slug?: string } | null | undefined)?.slug : undefined;
-  const { data, loading } = useQuery<AccountsDashboardQuery, AccountsDashboardQueryVariables>(accountsQuery, {
-    variables: {
-      accountSlug: parentSlug ?? expense.account.slug,
-      limit: 100, // TODO: This is the max limit of childrenAccounts, when refactoring the Collective Picker Async to work with GQL v2, this limitation can be worked around
+  const [search, setSearch] = React.useState('');
+  const [debouncedSearch, setDebouncedSearch] = React.useState('');
+  useDebouncedSearch(setDebouncedSearch, search, { delay: 300, noDelayEmpty: true });
+  const { data, previousData, loading } = useQuery<AccountsDashboardQuery, AccountsDashboardQueryVariables>(
+    accountsQuery,
+    {
+      variables: {
+        accountSlug: parentSlug ?? expense.account.slug,
+        limit: 100, // Max limit of childrenAccounts: more accounts are found by searching on the server
+        isActive: true,
+        searchTerm: debouncedSearch.trim() || undefined,
+      },
     },
-  });
+  );
 
+  // The parent account stays in the options while searching; keep the previous results while the next ones load
+  const account = (data ?? previousData)?.account;
   const activeAccounts = React.useMemo(
-    () =>
-      data?.account ? [data?.account, ...(data?.account?.childrenAccounts?.nodes!.filter(a => a!.isActive) || [])] : [],
-    [data?.account],
+    () => (account ? [account, ...(account.childrenAccounts?.nodes?.filter(a => a?.isActive) || [])] : []),
+    [account],
   );
 
   const intl = useIntl();
@@ -203,6 +213,8 @@ const EditPaidBy = ({ expense, handleClose }: { expense: ExpensePageExpense; han
                   inputId={field.id}
                   collective={field.value}
                   collectives={activeAccounts}
+                  isLoading={loading || search.trim() !== debouncedSearch.trim()}
+                  onInputChange={setSearch}
                   onChange={({ value }: { value?: unknown }) => {
                     setFieldValue('destinationAccount', value);
                   }}
