@@ -62,7 +62,6 @@ const contributeCardContributorFieldsFragment = gqlV1 /* GraphQL */ `
     name
     type
     isGuest
-    hasPublicProfile
   }
 `;
 
@@ -91,8 +90,6 @@ export const contributeCardTierFieldsFragment = gqlV1 /* GraphQL */ `
       contributors {
         id
         all
-        users
-        organizations
       }
     }
     contributors(limit: $nbContributorsPerContributeCard) {
@@ -109,15 +106,9 @@ export const contributeCardEventFieldsFragment = gqlV1 /* GraphQL */ `
     slug
     name
     description
-    image
-    isActive
     startsAt
     endsAt
     backgroundImageUrl(height: 208)
-    tiers {
-      id
-      type
-    }
     contributors(limit: $nbContributorsPerContributeCard, roles: [BACKER, ATTENDEE]) {
       id
       ...ContributeCardContributorFields
@@ -127,8 +118,6 @@ export const contributeCardEventFieldsFragment = gqlV1 /* GraphQL */ `
       backers {
         id
         all
-        users
-        organizations
       }
     }
   }
@@ -141,7 +130,6 @@ export const contributeCardProjectFieldsFragment = gqlV1 /* GraphQL */ `
     slug
     name
     description
-    image
     isActive
     isArchived
     backgroundImageUrl(height: 208)
@@ -154,8 +142,6 @@ export const contributeCardProjectFieldsFragment = gqlV1 /* GraphQL */ `
       backers {
         id
         all
-        users
-        organizations
       }
     }
   }

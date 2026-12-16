@@ -19,7 +19,6 @@ export type GraphQLV1Collective = {
   features?: Record<string, string>;
   parentCollective?: GraphQLV1Collective;
   isFirstPartyHost?: boolean;
-  isTrustedHost?: boolean;
   isVerified?: boolean;
   currency?: string;
   settings?: Record<string, unknown>;
