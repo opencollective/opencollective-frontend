@@ -23,9 +23,7 @@ import { parseToBoolean } from './utils';
 let apolloClient: ApolloClient<NormalizedCacheObject>;
 let customAgent: ((url: URL) => unknown) | undefined;
 
-const INTERNAL_API_V1_URL = process.env.INTERNAL_API_V1_URL;
 const INTERNAL_API_V2_URL = process.env.INTERNAL_API_V2_URL;
-const INTERNAL_API_V1_OPERATION_NAMES = process.env.INTERNAL_API_V1_OPERATION_NAMES;
 const INTERNAL_API_V2_OPERATION_NAMES = process.env.INTERNAL_API_V2_OPERATION_NAMES;
 
 export const APOLLO_STATE_PROP_NAME = '__APOLLO_STATE__' as const;
@@ -34,30 +32,25 @@ export const APOLLO_ERROR_PROP_NAME = '__APOLLO_ERROR__' as const;
 export const APOLLO_VARIABLES_PROP_NAME = '__APOLLO_VARIABLES__' as const;
 export const APOLLO_QUERY_DATA_PROP_NAME = '__APOLLO_QUERY_DATA__' as const;
 
-const getBaseApiUrl = (apiVersion: 'v1' | 'v2', internal = false) => {
+const getBaseApiUrl = (internal = false) => {
   if (process.browser) {
     return '/api';
   }
 
-  if (internal) {
-    if (apiVersion === 'v1' && INTERNAL_API_V1_URL) {
-      return INTERNAL_API_V1_URL;
-    } else if (apiVersion === 'v2' && INTERNAL_API_V2_URL) {
-      return INTERNAL_API_V2_URL;
-    }
+  if (internal && INTERNAL_API_V2_URL) {
+    return INTERNAL_API_V2_URL;
   }
 
   return process.env.API_URL || 'https://api.opencollective.com';
 };
 
 /**
- * Returns the GraphQL api url for the appropriate api version and environment.
- * @param {string} version - api version. Defaults to v1.
+ * Returns the GraphQL API url for the environment.
  * @returns {string} GraphQL api url.
  */
-const getGraphqlUrl = (apiVersion: 'v1' | 'v2', internal = false) => {
+const getGraphqlUrl = (internal = false) => {
   // Server-side, the internal API key is sent in the request body (see `serverSideFetch`), never in the URL
-  return `${getBaseApiUrl(apiVersion, internal)}/graphql/${apiVersion}`;
+  return `${getBaseApiUrl(internal)}/graphql/v2`;
 };
 
 const getCustomAgent = () => {
@@ -217,16 +210,8 @@ function createLink({ twoFactorAuthContext, accessToken = null }: ClientOptions)
     'oc-version': process.env.HEROKU_SLUG_COMMIT?.slice(0, 7),
   } as Record<string, string>;
 
-  const apiV1DefaultLink = createUploadLink({
-    uri: getGraphqlUrl('v1'),
-    fetch: linkFetch,
-    headers: { ...httpHeaders, 'Apollo-Require-Preflight': 'true' },
-    formDataAppendFile(formData, fieldName, file) {
-      formData.append(fieldName, new Blob([file as File], { type: file.type }), (file as File).name);
-    },
-  });
   const apiV2DefaultLink = createUploadLink({
-    uri: getGraphqlUrl('v2'),
+    uri: getGraphqlUrl(),
     fetch: linkFetch,
     headers: { ...httpHeaders, 'Apollo-Require-Preflight': 'true' },
     formDataAppendFile(formData, fieldName, file) {
@@ -235,39 +220,20 @@ function createLink({ twoFactorAuthContext, accessToken = null }: ClientOptions)
   });
 
   // Setup internal links handling to be able to split traffic to different API servers
-  const apiV1Link =
-    INTERNAL_API_V1_URL && !process.browser
-      ? ApolloLink.split(
-          ({ operationName }) =>
-            !INTERNAL_API_V1_OPERATION_NAMES || INTERNAL_API_V1_OPERATION_NAMES.split(',').includes(operationName),
-          new HttpLink({ uri: getGraphqlUrl('v1', true), fetch: linkFetch, headers: httpHeaders }),
-          apiV1DefaultLink,
-        )
-      : apiV1DefaultLink;
-
   const apiV2Link =
     INTERNAL_API_V2_URL && !process.browser
       ? ApolloLink.split(
           ({ operationName }) =>
             !INTERNAL_API_V2_OPERATION_NAMES || INTERNAL_API_V2_OPERATION_NAMES.split(',').includes(operationName),
-          new HttpLink({ uri: getGraphqlUrl('v2', true), fetch: linkFetch, headers: httpHeaders }),
+          new HttpLink({ uri: getGraphqlUrl(true), fetch: linkFetch, headers: httpHeaders }),
           apiV2DefaultLink,
         )
       : apiV2DefaultLink;
 
-  /** Depending on the value of the context.apiVersion we choose to use the link for the api
-   * v1 or the api v2.
-   */
-  const httpLink = ApolloLink.split(
-    operation => operation.getContext().apiVersion === '1', // Routes the query to the proper client
-    apiV1Link,
-    apiV2Link,
-  );
-
   // The prompt is only missing on the server, where no 2FA prompt can be opened
   const twoFactorAuthLink = new TwoFactorAuthenticationApolloLink(twoFactorAuthContext as TwoFactorAuthContextValue);
 
-  return ApolloLink.from([sentryLink, errorLink, authLink, twoFactorAuthLink, httpLink]);
+  return ApolloLink.from([sentryLink, errorLink, authLink, twoFactorAuthLink, apiV2Link]);
 }
 
 function createInMemoryCache() {
@@ -276,7 +242,6 @@ function createInMemoryCache() {
     // https://www.apollographql.com/docs/react/data/fragments/#using-fragments-with-unions-and-interfaces
     possibleTypes: {
       Transaction: ['Expense', 'Order', 'Debit', 'Credit'],
-      CollectiveInterface: ['Collective', 'Event', 'Project', 'Fund', 'Organization', 'User', 'Vendor', 'Platform'],
       Account: [
         'Collective',
         'Host',
