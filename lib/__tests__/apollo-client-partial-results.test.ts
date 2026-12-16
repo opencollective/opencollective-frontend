@@ -8,9 +8,13 @@ import {
   hasBlockingError,
 } from '../apollo-client';
 
-const privatePayerError = { message: 'Forbidden', path: ['account', 'orders', 'nodes', 0, 'fromAccount'] };
-const isIgnorableError = (error: { path?: ReadonlyArray<string | number> }) =>
-  Boolean(error.path?.includes('fromAccount'));
+const privatePayerError = {
+  message: 'This account is private. You must be a member to view it.',
+  path: ['account', 'orders', 'nodes', 0, 'fromAccount'],
+  extensions: { code: 'Forbidden' },
+};
+const isIgnorableError = (error: { path?: ReadonlyArray<string | number>; extensions?: Record<string, unknown> }) =>
+  Boolean(error.path?.includes('fromAccount')) && error.extensions?.code === 'Forbidden';
 
 describe('hasBlockingError', () => {
   it('does not block without an error', () => {
