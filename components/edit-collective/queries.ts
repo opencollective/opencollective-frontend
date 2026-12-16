@@ -67,7 +67,7 @@ export const accountSettingsQuery = gql`
       }
       ... on AccountWithContributions {
         contributionPolicy
-        tiers(limit: 1000, onlyValid: false) {
+        tiers(limit: 1000) {
           nodes {
             id
             slug

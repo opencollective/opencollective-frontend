@@ -194,6 +194,8 @@ const AccountSettings = ({
           { query: adminPanelQuery, variables: { slug: account!.slug } },
           { query: accountSettingsQuery, variables: { slug: account!.slug } },
         ],
+        // The new host is only in the refetched account: wait for it before confirming
+        awaitRefetchQueries: true,
       });
       const updatedCollective = response.data.editCollective;
       setState({ ...state, status: 'saved', result: { error: null } });
