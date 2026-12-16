@@ -864,6 +864,9 @@ const editTierMutation = gql`
   mutation EditTier($tier: TierUpdateInput!) {
     editTier(tier: $tier) {
       id
+      account {
+        id
+      }
       ...EditTiersFields
     }
   }
@@ -874,6 +877,9 @@ const createTierMutation = gql`
   mutation CreateTier($tier: TierCreateInput!, $account: AccountReferenceInput!) {
     createTier(tier: $tier, account: $account) {
       id
+      account {
+        id
+      }
       ...EditTiersFields
     }
   }
@@ -1062,18 +1068,20 @@ function EditTierForm({
     EditTierMutation | CreateTierMutation,
     EditTierMutationVariables | CreateTierMutationVariables
   >(formMutation, {
-    update: cache => {
+    update: (cache, { data }) => {
       // Invalidate the cache for the collective page query to make sure we'll fetch the latest data next time we visit
       const __typename = collective.type === CollectiveType.EVENT ? 'Event' : 'Collective';
-      const cachedCollective = cache.identify({ __typename, id: getLegacyIdForCollective(collective) });
-      if (cachedCollective) {
-        cache.modify({
-          id: cachedCollective,
-          fields: {
-            tiers: (_, { DELETE }) => DELETE,
-          },
-        });
-      }
+      const savedTier = data && ('editTier' in data ? data.editTier : data.createTier);
+      // The account as read by the GraphQL v2 queries (v2 id and real type name), then as stored for GraphQL v1
+      const cachedCollectives = [
+        savedTier?.account && cache.identify(savedTier.account),
+        cache.identify({ __typename, id: getLegacyIdForCollective(collective) }),
+      ];
+      cachedCollectives.forEach(id => {
+        if (id) {
+          cache.modify({ id, fields: { tiers: (_, { DELETE }) => DELETE } });
+        }
+      });
     },
   });
 
