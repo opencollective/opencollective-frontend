@@ -58,7 +58,9 @@ const DeleteCollective = ({ collective, ...props }: DeleteCollectiveProps) => {
         // Injected by `withUser`
         await props.refetchLoggedInUser!();
       }
-      await props.router.push(`/deleteCollective/confirmed?type=${collective.type}`);
+      // The confirmation page expects the GraphQL v1 name of the type of individuals
+      const type = collective.type === 'INDIVIDUAL' ? CollectiveType.USER : collective.type;
+      await props.router.push(`/deleteCollective/confirmed?type=${type}`);
     } catch (err) {
       const errorMsg = getErrorFromGraphqlException(err).message;
       setDeleteStatus({ deleting: false, error: errorMsg });
