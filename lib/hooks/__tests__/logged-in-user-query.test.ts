@@ -29,7 +29,7 @@ const makeMembership = (
     isPrivate: false,
     isArchived: false,
     features: { id: `account-${legacyId}`, PUBLIC_PROFILE: 'ACTIVE' },
-    childrenAccounts: { totalCount: children.length, nodes: children },
+    childrenAccounts: { nodes: children },
     ...account,
   },
 });
@@ -154,35 +154,68 @@ describe('fetchLoggedInUserData', () => {
     await expect(fetchLoggedInUserData(client)).resolves.toBeNull();
   });
 
-  it('loads every membership and every child account when the API paginates them', async () => {
-    const child = (n: number) => ({
-      id: `child-${n}`,
-      legacyId: 100 + n,
-      slug: `child-${n}`,
-      type: 'EVENT',
-      name: `Child ${n}`,
-      imageUrl: null,
-      isActive: true,
-      isArchived: false,
-    });
-    const firstPage = [makeMembership(1, 'first', 'ADMIN'), makeMembership(2, 'second', 'ADMIN')];
-    firstPage[1].account.childrenAccounts = { totalCount: 3, nodes: [child(1), child(2)] } as never;
+  const child = (n: number) => ({
+    id: `child-${n}`,
+    legacyId: 100 + n,
+    slug: `child-${n}`,
+    type: 'EVENT',
+    name: `Child ${n}`,
+    imageUrl: null,
+    isActive: true,
+    isArchived: false,
+  });
+  const children = (from: number, count: number) => Array.from({ length: count }, (_, i) => child(from + i));
+
+  it('loads every membership, skipping the ones a later page repeats', async () => {
+    const first = [makeMembership(1, 'first', 'ADMIN'), makeMembership(2, 'second', 'ADMIN')];
     const { client, query, writeQuery } = makeClient({
-      'LoggedInUser:0:': { loggedInAccount: makeAccount(firstPage, 3) },
+      'LoggedInUser:0:': { loggedInAccount: makeAccount(first, 3) },
       'LoggedInUserMemberships:2:': {
-        loggedInAccount: { id: 'user-account', memberOf: { nodes: [makeMembership(3, 'third', 'ACCOUNTANT')] } },
-      },
-      'LoggedInUserChildren:2:account-2': {
-        account: { id: 'account-2', childrenAccounts: { nodes: [child(3)] } },
+        // The second membership moved to the next page while the first page was being read
+        loggedInAccount: {
+          id: 'user-account',
+          memberOf: { nodes: [makeMembership(2, 'second', 'ADMIN'), makeMembership(3, 'third', 'ACCOUNTANT')] },
+        },
       },
     });
 
     const data = await fetchLoggedInUserData(client);
 
     expect(data!.memberOf.map(m => m.collective.slug)).toEqual(['first', 'second', 'third']);
-    expect(data!.memberOf[1].collective.children.map(c => c.slug)).toEqual(['child-1', 'child-2', 'child-3']);
-    expect(query).toHaveBeenCalledTimes(3);
-    // The cache gets the complete result, so reading it back does not lose anything
+    expect(query).toHaveBeenCalledTimes(2);
     expect(writeQuery.mock.calls[0][0].data.loggedInAccount.memberOf.nodes).toHaveLength(3);
+  });
+
+  it('loads further children after a full page and stops on a short one', async () => {
+    const withChildren = makeMembership(1, 'first', 'ADMIN', {}, children(0, 100));
+    const { client, query } = makeClient({
+      'LoggedInUser:0:': { loggedInAccount: makeAccount([withChildren]) },
+      'LoggedInUserChildren:100:account-1': {
+        account: { id: 'account-1', childrenAccounts: { nodes: [...children(100, 98), child(0)] } },
+      },
+    });
+    const data = await fetchLoggedInUserData(client);
+    // The second page has 99 nodes, one of them repeated: it is the last one
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(data!.memberOf[0].collective.children).toHaveLength(198);
+  });
+
+  it('stops after exactly 100 children when the next page is empty', async () => {
+    const withChildren = makeMembership(1, 'first', 'ADMIN', {}, children(0, 100));
+    const { client, query } = makeClient({
+      'LoggedInUser:0:': { loggedInAccount: makeAccount([withChildren]) },
+      'LoggedInUserChildren:100:account-1': { account: { id: 'account-1', childrenAccounts: { nodes: [] } } },
+    });
+    const data = await fetchLoggedInUserData(client);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(data!.memberOf[0].collective.children).toHaveLength(100);
+  });
+
+  it('does not ask for more children when the first page is short', async () => {
+    const { client, query } = makeClient({
+      'LoggedInUser:0:': { loggedInAccount: makeAccount([makeMembership(1, 'first', 'ADMIN', {}, children(0, 99))]) },
+    });
+    await fetchLoggedInUserData(client);
+    expect(query).toHaveBeenCalledTimes(1);
   });
 });
