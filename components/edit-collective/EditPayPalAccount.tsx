@@ -4,8 +4,7 @@ import { useFormik } from 'formik';
 import { trim } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import { API_V1_CONTEXT, gql } from '../../lib/graphql/helpers';
-import { editCollectivePageQuery } from '../../lib/graphql/v1/queries';
+import { gql } from '../../lib/graphql/helpers';
 import { formatErrorMessage } from '@/lib/errors';
 import type {
   ConnectedAccount,
@@ -30,6 +29,7 @@ import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Skeleton';
 
 import { editAccountSettingsMutation } from './mutations';
+import { accountSettingsQuery } from './queries';
 
 const createConnectedAccountMutation = gql`
   mutation CreateConnectedAccount($connectedAccount: ConnectedAccountCreateInput!, $account: AccountReferenceInput!) {
@@ -79,8 +79,7 @@ const editPayPalAccountQuery = gql`
 type EditPayPalAccountProps = {
   collective: {
     slug: string;
-    /** `id` and `settings` are only used by the "SENDING" variation */
-    id?: number;
+    /** Only used by the "SENDING" variation */
     settings?: Record<string, unknown>;
   };
   connectedAccount?: object;
@@ -96,9 +95,7 @@ const EditPayPalAccount = (props: EditPayPalAccountProps) => {
     },
   );
   const mutationOptions = {
-    refetchQueries: [
-      { query: editCollectivePageQuery, variables: { slug: props.collective.slug }, context: API_V1_CONTEXT },
-    ],
+    refetchQueries: [{ query: accountSettingsQuery, variables: { slug: props.collective.slug } }],
     awaitRefetchQueries: true,
   };
   const connectedAccount = data?.account?.connectedAccounts?.[0];
@@ -144,7 +141,7 @@ const EditPayPalAccount = (props: EditPayPalAccountProps) => {
   const togglePayPalPayout = async () => {
     await setSettings({
       variables: {
-        account: { legacyId: props.collective.id },
+        account: { slug: props.collective.slug },
         key: 'disablePaypalPayouts',
         value: !props.collective.settings?.disablePaypalPayouts,
       },

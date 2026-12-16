@@ -1,7 +1,7 @@
 import React from 'react';
 
 import hasFeature, { FEATURES, requiresUpgrade } from '../../../lib/allowed-features';
-import type { Account } from '@/lib/graphql/types/v2/graphql';
+import type { DashboardAccountSettingsQuery } from '@/lib/graphql/types/v2/graphql';
 
 import { DashboardContext } from '@/components/dashboard/DashboardContext';
 import { UpgradePlanCTA } from '@/components/platform-subscriptions/UpgradePlanCTA';
@@ -12,13 +12,7 @@ import EditTransferWiseAccount from '../EditTransferWiseAccount';
 import SettingsSectionTitle from './SettingsSectionTitle';
 
 type SendingMoneyProps = {
-  collective: {
-    id: number;
-    slug: string;
-    name: string;
-    settings?: Record<string, unknown>;
-    connectedAccounts?: Array<{ service?: string }>;
-  };
+  collective: NonNullable<DashboardAccountSettingsQuery['account']>;
 };
 
 const SendingMoney = ({ collective }: SendingMoneyProps) => {
@@ -27,7 +21,7 @@ const SendingMoney = ({ collective }: SendingMoneyProps) => {
   if (requiresUpgrade(account, FEATURES.TRANSFERWISE)) {
     return <UpgradePlanCTA featureKey={FEATURES.TRANSFERWISE} />;
   }
-  const paypalAccount = collective.connectedAccounts?.find(c => c.service === 'paypal');
+  const paypalAccount = collective.connectedAccounts?.find(c => c?.service === 'paypal');
 
   return (
     <div className="flex flex-col gap-8">
@@ -40,7 +34,7 @@ const SendingMoney = ({ collective }: SendingMoneyProps) => {
 
       <div>
         <SettingsSectionTitle>Wise</SettingsSectionTitle>
-        <EditTransferWiseAccount collective={collective as unknown as Account} />
+        <EditTransferWiseAccount collective={collective} />
       </div>
     </div>
   );

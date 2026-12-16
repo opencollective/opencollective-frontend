@@ -8,7 +8,11 @@ import { styled } from 'styled-components';
 import { v4 as uuid } from 'uuid';
 
 import { FEATURES } from '@/lib/allowed-features';
-import type { EditAccountSettingMutation, EditAccountSettingMutationVariables } from '@/lib/graphql/types/v2/graphql';
+import type {
+  DashboardAccountSettingsQuery,
+  EditAccountSettingMutation,
+  EditAccountSettingMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import injectIntl from '@/lib/injectIntl';
 
 import FeatureNotSupported from '@/components/FeatureNotSupported';
@@ -27,6 +31,7 @@ import StyledSelect from '../../StyledSelect';
 import StyledTextarea from '../../StyledTextarea';
 import { Button } from '../../ui/Button';
 import { editAccountSettingsMutation } from '../mutations';
+import { accountSettingsQuery } from '../queries';
 import SettingsSubtitle from '../SettingsSubtitle';
 
 const BORDER = '1px solid var(--color-gray-100)';
@@ -45,7 +50,7 @@ type Goal = {
 };
 
 type CollectiveGoalsOwnProps = {
-  collective: { id: number; slug: string; settings?: Record<string, unknown>; features: Record<string, string> };
+  collective: NonNullable<DashboardAccountSettingsQuery['account']>;
   currency: string;
   title?: string;
 };
@@ -206,7 +211,7 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
   handleSubmit = async () => {
     try {
       this.setState({ isSubmitting: true });
-      const account = { legacyId: this.props.collective.id };
+      const account = { id: this.props.collective.id };
       const values = {
         goals: this.state.goals,
         goalsInterpolation: this.state.goalsInterpolation,
@@ -214,11 +219,14 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
       };
       // One call per key, so concurrent changes to other settings are not overwritten
       for (const [key, value] of Object.entries(values)) {
-        // Refetch the v1 collective (this component's data source) once, after the last key
+        // Refetch the account (this component's data source) once, after the last key
         const isLast = key === 'collectivePage';
         await this.props.editCollectiveSettings({
           variables: { account, key, value },
-          ...(isLast && { refetchQueries: ['EditCollectivePage'], awaitRefetchQueries: true }),
+          ...(isLast && {
+            refetchQueries: [{ query: accountSettingsQuery, variables: { slug: this.props.collective.slug } }],
+            awaitRefetchQueries: true,
+          }),
         });
       }
       this.setState({ isSubmitting: false, isTouched: false, submitted: true });
@@ -339,7 +347,18 @@ class CollectiveGoals extends React.Component<CollectiveGoalsProps, CollectiveGo
         </Box>
         <Container textAlign="left">
           <GoalsCoverContainer pt={5} pb={40} px={3}>
-            <GoalsCover collective={{ ...collective, settings: { goals } }} interpolation={goalsInterpolation} />
+            <GoalsCover
+              collective={{
+                ...collective,
+                // GoalsCover reads the amounts as cents
+                stats: {
+                  balance: collective.stats?.balance.valueInCents,
+                  yearlyBudget: collective.stats?.yearlyBudget.valueInCents,
+                },
+                settings: { goals },
+              }}
+              interpolation={goalsInterpolation}
+            />
           </GoalsCoverContainer>
           <Container borderTop={BORDER}>{goals.map(this.renderGoal)}</Container>
         </Container>

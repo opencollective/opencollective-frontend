@@ -8,14 +8,13 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { styled } from 'styled-components';
 
 import { getErrorFromGraphqlException } from '../../../lib/errors';
-import { API_V1_CONTEXT } from '../../../lib/graphql/helpers';
-import { collectiveSettingsQuery } from '../../../lib/graphql/v1/queries';
 import { sortTiersForCollective, TIERS_ORDER_KEY } from '../../../lib/tier-utils';
 import { FEATURES } from '@/lib/allowed-features';
 import { EMPTY_ARRAY } from '@/lib/constants/utils';
 import type {
   AccountTiersQuery,
   AccountTiersQueryVariables,
+  DashboardAccountSettingsQuery,
   EditAccountSettingMutation,
   EditAccountSettingMutationVariables,
   EditTiersFieldsFragment,
@@ -36,14 +35,10 @@ import StyledHr from '../../StyledHr';
 import StyledLink from '../../StyledLink';
 import { P, Span, Strong } from '../../Text';
 import { editAccountSettingsMutation } from '../mutations';
+import { accountSettingsQuery } from '../queries';
 import { listTierQuery } from '../tiers/EditTierModal';
 
-type TiersCollective = {
-  id: number;
-  slug: string;
-  settings?: Record<string, unknown>;
-  features: Record<string, string>;
-};
+type TiersCollective = NonNullable<DashboardAccountSettingsQuery['account']>;
 
 const getSortedContributeCards = (
   collective: TiersCollective,
@@ -131,7 +126,7 @@ const Tiers = ({ collective }: { collective: TiersCollective }) => {
     try {
       await editAccountSettings({
         variables: {
-          account: { legacyId: collective.id },
+          account: { id: collective.id },
           key: TIERS_ORDER_KEY,
           value: cardKeys,
         },
@@ -194,9 +189,7 @@ const Tiers = ({ collective }: { collective: TiersCollective }) => {
               </P>
               <Mutation<EditAccountSettingMutation, EditAccountSettingMutationVariables>
                 mutation={editAccountSettingsMutation}
-                refetchQueries={[
-                  { query: collectiveSettingsQuery, context: API_V1_CONTEXT, variables: { slug: collective.slug } },
-                ]}
+                refetchQueries={[{ query: accountSettingsQuery, variables: { slug: collective.slug } }]}
                 awaitRefetchQueries
               >
                 {(editSettings, { loading }) => (
@@ -213,7 +206,7 @@ const Tiers = ({ collective }: { collective: TiersCollective }) => {
                     onChange={({ target }) => {
                       editSettings({
                         variables: {
-                          account: { legacyId: collective.id },
+                          account: { id: collective.id },
                           key: 'disableCustomContributions',
                           value: !target.value,
                         },

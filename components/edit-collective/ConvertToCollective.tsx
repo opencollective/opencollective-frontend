@@ -2,7 +2,7 @@ import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
 import { hasAccountMoneyManagement } from '@/lib/collective';
-import type { GraphQLV1Collective } from '@/lib/custom_typings/GraphQLV1';
+import type { DashboardAccountSettingsQuery } from '@/lib/graphql/types/v2/graphql';
 
 import { DashboardContext } from '../dashboard/DashboardContext';
 import MessageBox from '../MessageBox';
@@ -11,11 +11,13 @@ import { Button } from '../ui/Button';
 import SettingsSectionTitle from './sections/SettingsSectionTitle';
 import { ConvertToCollectiveModal } from './ConvertToCollectiveModal';
 
+type SettingsAccount = NonNullable<DashboardAccountSettingsQuery['account']>;
+
 const getBlockReason = (
   account: React.ContextType<typeof DashboardContext>['account'],
-  collective: GraphQLV1Collective,
+  collective: SettingsAccount,
 ): 'MONEY_MANAGEMENT' | 'HOSTING' | 'ZERO_BALANCE' | null => {
-  if (collective.stats!.balance! > 0) {
+  if ((collective.stats?.balance.valueInCents ?? 0) > 0) {
     return 'ZERO_BALANCE';
   } else if (hasAccountMoneyManagement(account)) {
     return 'MONEY_MANAGEMENT';
@@ -25,7 +27,7 @@ const getBlockReason = (
   return null;
 };
 
-export function ConvertToCollective({ collective }: { collective: GraphQLV1Collective }) {
+export function ConvertToCollective({ collective }: { collective: SettingsAccount }) {
   const [isModalOpen, setIsModalOpen] = React.useState(false);
   const { account } = React.useContext(DashboardContext); // The convert to collective modal needs an Account from GraphQL V2
 

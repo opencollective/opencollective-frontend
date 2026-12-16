@@ -11,12 +11,15 @@ import { P } from '../Text';
 import { Button } from '../ui/Button';
 
 type TransferCollective = Parameters<LoggedInUserType['isAdminOfCollectiveOrHost']>[0] & {
-  id?: number;
-  name?: string;
+  name?: string | null;
 };
 
 type SendFundsToCollectiveSectionProps = {
-  collective: TransferCollective & { currency: Currency; stats: { balance: number } };
+  collective: TransferCollective & {
+    legacyId: number;
+    currency: Currency;
+    stats?: { balance: { valueInCents?: number } } | null;
+  };
   toCollective: TransferCollective;
   LoggedInUser: LoggedInUserType;
 };
@@ -27,6 +30,7 @@ const SendFundsToCollectiveSection = ({
   LoggedInUser,
 }: SendFundsToCollectiveSectionProps) => {
   const { locale } = useIntl();
+  const balance = collective.stats?.balance.valueInCents ?? 0;
   const [modal, setModal] = useState({ type: 'Transfer', show: false, isApproved: false });
 
   const confirmTransfer = () => {
@@ -37,18 +41,19 @@ const SendFundsToCollectiveSection = ({
 
   return (
     <Fragment>
-      {collective.stats.balance > 0 && (
+      {balance > 0 && (
         <SendMoneyToCollectiveBtn
-          fromCollective={collective}
+          // The button reads the numeric id, which also keys the GraphQL v1 balance it updates
+          fromCollective={{ ...collective, id: collective.legacyId }}
           toCollective={toCollective}
           LoggedInUser={LoggedInUser}
-          amount={collective.stats.balance}
+          amount={balance}
           currency={collective.currency}
           confirmTransfer={confirmTransfer}
           isTransferApproved={modal.isApproved}
         />
       )}
-      {collective.stats.balance === 0 && (
+      {balance === 0 && (
         <Button variant="outline" disabled={true}>
           <FormattedMessage
             id="SendMoneyToCollective.btn"
