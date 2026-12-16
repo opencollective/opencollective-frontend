@@ -110,7 +110,7 @@ query ExpenseTypeFields {
 
 - Check `errors` in every response, also when the status is 200: an unknown account returns 200, with `account: null` and an entry in `errors`.
 - After a 429, wait for the number of seconds in `Retry-After` before the next request. Send requests one after the other, not in parallel.
-- Keep the results you already have and ask only for what is new, for example with `dateFrom` on `transactions`. On `expenses`, `dateFrom` is the creation date: to find newly paid ones, order by `PAID_AT` as above and stop at the first one you already have. Do not poll.
+- Keep the results you already have and ask only for what is new, for example with `dateFrom` on `transactions`. On `expenses`, `dateFrom` is the creation date, not the payment date. Do not poll.
 - Prefer one large page to many small ones: `limit` goes up to 1,000 on most collections.
 - Pass values in `variables`, not inside the query text, so that the operation stays the same from one request to the next.
 - Do not use fields marked `@deprecated` in the schema: the reason says what to use instead.
