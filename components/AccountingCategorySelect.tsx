@@ -37,12 +37,21 @@ type RequiredHostFields = Pick<Host, 'id' | 'slug' | 'type'> & {
   [K in (typeof ACCOUNTING_CATEGORY_HOST_FIELDS)[number]]?: { nodes: RequiredAccountingCategoryFields[] };
 };
 
+/** The categories selected by each role, as `Expense['valuesByRole']` provides them. Only the category is read. */
+export type ValuesByRole =
+  | {
+      [Role in 'submitter' | 'accountAdmin' | 'hostAdmin']?: {
+        accountingCategory?: Pick<AccountingCategory, 'code' | 'id'> | null;
+      } | null;
+    }
+  | null;
+
 type RequiredAccountingCategoryFields = Pick<AccountingCategory, 'id' | 'name' | 'code' | 'kind'>;
 
 export type AccountingCategorySelectProps = {
   host: RequiredHostFields;
   /** The account holding the expense. Only used when using the prediction service */
-  account?: { id: Account['id']; slug: Account['slug']; parent?: { id: Account['id'] } };
+  account?: { id: Account['id']; slug: Account['slug']; parent?: { id: Account['id'] } | null };
   kind: AccountingCategoryKind | `${AccountingCategoryKind}`;
   /** If `kind` is `EXPENSE`, the (optional) expense type is used to filter the categories */
   expenseType?: ExpenseType;
@@ -54,7 +63,7 @@ export type AccountingCategorySelectProps = {
   };
   predictionStyle?: 'full' | 'inline-preload';
   selectedCategory: Pick<AccountingCategory, 'friendlyName' | 'name' | 'code' | 'id'> | undefined | null;
-  valuesByRole?: Expense['valuesByRole'];
+  valuesByRole?: ValuesByRole;
   onChange: (category: AccountingCategory | null) => void;
   onBlur?: () => void;
   allowNone?: boolean;
@@ -113,7 +122,7 @@ const SelectionRoleLabels = defineMessages({
 const getSelectionInfoForLabel = (
   intl: IntlShape,
   category: Pick<AccountingCategory, 'friendlyName' | 'name' | 'code' | 'id'> | null,
-  valuesByRole: Expense['valuesByRole'] = null,
+  valuesByRole: ValuesByRole = null,
 ): React.ReactNode | null => {
   const roles = ['submitter', 'accountAdmin', 'hostAdmin'] as const;
   const rolesCategories = roles.map(field => get(valuesByRole, `${field}.accountingCategory`));
@@ -147,7 +156,7 @@ export const getCategoryLabel = (
   intl: IntlShape,
   category: Pick<AccountingCategory, 'friendlyName' | 'name' | 'code' | 'id'> | null | undefined,
   showCode: boolean,
-  valuesByRole: Expense['valuesByRole'] = null,
+  valuesByRole: ValuesByRole = null,
 ): React.ReactNode | null => {
   if (isUndefined(category)) {
     return null;
@@ -199,9 +208,9 @@ const getOptions = (
   expenseType: ExpenseType | undefined,
   showCode: boolean,
   allowNone: boolean,
-  valuesByRole: Expense['valuesByRole'],
+  valuesByRole: ValuesByRole | undefined,
   isHostAdmin: boolean,
-  account: (Pick<Account, 'id'> & { parent?: Pick<Account, 'id'> }) | undefined,
+  account: (Pick<Account, 'id'> & { parent?: Pick<Account, 'id'> | null }) | undefined,
 ): AccountingCategoryOption[] => {
   const contributionCategories = ['CONTRIBUTION', 'ADDED_FUNDS'];
   const balanceSheetCategories = ['BALANCE_ACCOUNT', 'CLEARING_ACCOUNT'];
@@ -279,7 +288,7 @@ const getCleanInputData = (
 const useExpenseCategoryPredictionService = (
   enabled: boolean | undefined,
   host: RequiredHostFields,
-  account: (Pick<Account, 'slug'> & { parent?: Pick<Account, 'id'> }) | undefined,
+  account: (Pick<Account, 'slug'> & { parent?: Pick<Account, 'id'> | null }) | undefined,
   expenseValues?: AccountingCategorySelectProps['expenseValues'],
   isHostExpense?: boolean,
   includeHostOnly?: boolean,

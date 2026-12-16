@@ -7,6 +7,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { AccountTypesWithHost, CollectiveType } from '../../../lib/constants/collectives';
 import { i18nGraphqlException } from '../../../lib/errors';
+import type { PayoutMethod } from '../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus, ExpenseType, PayoutMethodType } from '../../../lib/graphql/types/v2/graphql';
 import { getPayeeChoice, getPayeeKind, PayeeKind } from '../lib/payee-choice';
 import { getPayoutMethodFieldName, type PayoutMethodSubmissionError } from '../lib/payout-method-submission-error';
@@ -716,7 +717,9 @@ export const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMeth
 }, getNewPayoutMethodOptionFormProps);
 
 type PayoutMethodRadioGroupItemProps = {
-  payoutMethod: NonNullable<ReturnType<typeof getFormProps>['payoutMethods']>[number];
+  // The expense page query selects the expense's own payout method without these two dates
+  payoutMethod: NonNullable<ReturnType<typeof getFormProps>['payoutMethods']>[number] &
+    Partial<Pick<PayoutMethod, 'createdAt' | 'updatedAt'>>;
   payee: ReturnType<typeof getFormProps>['payee'];
   payeeSlug: ReturnType<typeof getFormProps>['payeeSlug'];
   host?: ReturnType<typeof getFormProps>['host'];
@@ -1038,11 +1041,12 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
               <div className="relative rounded-xl bg-muted p-4 text-sm text-muted-foreground">
                 <div>
                   <FormattedMessage defaultMessage="Connected on" id="jOD/TD" />{' '}
-                  <DateTime value={props.payoutMethod.createdAt} dateStyle="medium" />
+                  {/* `archived` is only set by `PayoutMethodsTable`, whose methods select both dates */}
+                  <DateTime value={props.payoutMethod.createdAt!} dateStyle="medium" />
                 </div>
                 <div>
                   <FormattedMessage defaultMessage="Last update" id="transactions.import.lastUpdate" />{' '}
-                  <DateTime value={props.payoutMethod.updatedAt} dateStyle="medium" />
+                  <DateTime value={props.payoutMethod.updatedAt!} dateStyle="medium" />
                 </div>
               </div>
             ) : (

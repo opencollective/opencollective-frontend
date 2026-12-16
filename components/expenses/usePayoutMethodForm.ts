@@ -6,7 +6,6 @@ import { useIntl } from 'react-intl';
 
 import { CollectiveType } from '../../lib/constants/collectives';
 import type {
-  Expense,
   ExpensePayoutMethodFormQuery,
   ExpensePayoutMethodFormQueryVariables,
   ExpenseUpdateInput,
@@ -19,6 +18,7 @@ import { getAvailablePayoutMethods, getSupportedPayoutMethods } from './lib/payo
 import type { ExpenseFormValues } from '../submit-expense/useExpenseForm';
 import { useExpenseFormActions } from '../submit-expense/useExpenseFormActions';
 
+import type { ExpensePageExpense } from './types/ExpensePage';
 import { validatePayoutMethod } from './PayoutMethodForm';
 
 const payoutMethodFormQuery = gql`
@@ -124,7 +124,10 @@ type Values = Pick<
 >;
 
 /** A fixed-payee form that only loads payout eligibility and never recalculates expense amounts. */
-export function usePayoutMethodForm(expense: Expense, onSubmit: (values: ExpenseUpdateInput) => Promise<unknown>) {
+export function usePayoutMethodForm(
+  expense: ExpensePageExpense,
+  onSubmit: (values: ExpenseUpdateInput) => Promise<unknown>,
+) {
   const intl = useIntl();
   const payeeSlug = expense.payee.slug;
   const { data, loading, error, refetch } = useQuery<

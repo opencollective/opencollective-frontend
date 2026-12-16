@@ -14,7 +14,6 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import type { Expense } from '../../lib/graphql/types/v2/graphql';
 import { withRequiredProviders } from '../../test/providers';
 
 import { ModalProvider } from '../ModalContext';
@@ -35,6 +34,7 @@ import {
   silenceApolloMissingFieldErrors,
 } from '../submit-expense/testing/expense-form-test-utils';
 
+import type { ExpensePageExpense } from './types/ExpensePage';
 import EditExpenseDialog from './EditExpenseDialog';
 
 silenceApolloMissingFieldErrors();
@@ -100,7 +100,7 @@ async function openDialog(field: React.ComponentProps<typeof EditExpenseDialog>[
     withRequiredProviders(
       <ModalProvider>
         <EditExpenseDialog
-          expense={expenseProp as unknown as Expense}
+          expense={expenseProp as unknown as ExpensePageExpense}
           field={field}
           title="Edit"
           trigger={<button>Open editor</button>}

@@ -7,13 +7,14 @@ import { Kind, visit } from 'graphql';
 import { IntlProvider } from 'react-intl';
 import { ThemeProvider } from 'styled-components';
 
-import type { Expense, ExpensePayoutMethodFormMethodFieldsFragment } from '../../lib/graphql/types/v2/graphql';
+import type { ExpensePayoutMethodFormMethodFieldsFragment } from '../../lib/graphql/types/v2/graphql';
 import { PayoutMethodType } from '../../lib/graphql/types/v2/graphql';
 import theme from '../../lib/theme';
 
 import { ModalProvider } from '../ModalContext';
 import { TooltipProvider } from '../ui/Tooltip';
 
+import type { ExpensePageExpense } from './types/ExpensePage';
 import EditExpenseDialog from './EditExpenseDialog';
 
 // Radix Select uses pointer capture, which JSDOM does not implement.
@@ -215,7 +216,7 @@ async function openDialog(scenario = createScenario()) {
           <TooltipProvider>
             <ModalProvider>
               <EditExpenseDialog
-                expense={scenario.expense as unknown as Expense}
+                expense={scenario.expense as unknown as ExpensePageExpense}
                 field="payoutMethod"
                 title="Edit payout method"
                 trigger={<button>Edit payout method</button>}
