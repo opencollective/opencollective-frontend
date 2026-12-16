@@ -15,7 +15,6 @@ import type {
   SendMoneyToCollectivePaymentMethodsQueryVariables,
 } from '../lib/graphql/types/v2/graphql';
 import { ContributionFrequency } from '../lib/graphql/types/v2/graphql';
-import { collectiveBalanceFragment } from '../lib/graphql/v1/fragments';
 import type LoggedInUser from '../lib/LoggedInUser';
 import { compose } from '../lib/utils';
 import injectIntl from '@/lib/injectIntl';
@@ -96,15 +95,6 @@ class SendMoneyToCollectiveBtn extends React.Component<SendMoneyToCollectiveBtnP
       // Injected by the `graphql` HOC
       await this.props.sendMoneyToCollective!({
         variables: { order },
-        // We need to update the store manually because the response comes from API V2
-        update: (store, { data }) => {
-          const balance = data!.createOrder.order.fromAccount!.stats!.balance.valueInCents;
-          store.writeFragment({
-            fragment: collectiveBalanceFragment,
-            id: `CollectiveStatsType:${fromCollective.id}`,
-            data: { id: fromCollective.id, balance },
-          });
-        },
       });
       toast({
         variant: 'success',
