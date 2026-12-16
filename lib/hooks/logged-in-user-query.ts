@@ -161,6 +161,10 @@ const toChildCollective = (child: ChildAccount) => ({
   host: 'host' in child && child.host ? { id: child.host.legacyId } : null,
 });
 
+// A collection the API returned as null is empty, and a null node is skipped
+const compact = <T>(items: readonly (T | null | undefined)[] | null | undefined): T[] =>
+  (items ?? []).filter((item): item is T => item !== null && item !== undefined);
+
 // GraphQL v1 calls individuals `USER`, the other types have the same name
 const toCollectiveType = (type: string) => (type === CollectiveType.INDIVIDUAL ? CollectiveType.USER : type);
 
@@ -186,7 +190,7 @@ const toMembership = (membership: Membership) => {
       hasHosting: organization?.hasHosting ?? false,
       parentCollective: 'parent' in account! && account.parent ? { id: account.parent.legacyId } : null,
       host: 'host' in account! && account.host ? { id: account.host.legacyId } : null,
-      children: account!.childrenAccounts.nodes.map(toChildCollective),
+      children: compact(account!.childrenAccounts.nodes).map(toChildCollective),
     },
   };
 };
@@ -219,7 +223,9 @@ export const toLoggedInUserData = (account: LoggedInAccount) => ({
     isSuspended: account.isSuspended,
     features: account.features,
   },
-  memberOf: account.memberOf.nodes.filter(membership => membership?.account).map(toMembership),
+  memberOf: compact(account.memberOf.nodes)
+    .filter(membership => membership.account)
+    .map(toMembership),
 });
 
 const CHILDREN_PAGE_SIZE = 100; // Must match the `limit` of `childrenAccounts` above
@@ -231,9 +237,9 @@ const uniqueById = <T extends { id: string }>(items: T[]): T[] => [
 
 const loadRemainingMemberships = async (client: Client, account: LoggedInAccount): Promise<Membership[]> => {
   const totalCount = account.memberOf.totalCount ?? 0;
-  const memberships = account.memberOf.nodes.filter(Boolean) as Membership[];
+  const memberships = compact(account.memberOf.nodes);
   // The offset counts what the API returned, not what is kept after filtering and deduplication
-  let offset = account.memberOf.nodes.length;
+  let offset = account.memberOf.nodes?.length ?? 0;
   while (offset < totalCount) {
     const { data } = await client.query<LoggedInUserMembershipsQuery, LoggedInUserMembershipsQueryVariables>({
       query: loggedInUserMembershipsQuery,
@@ -253,8 +259,8 @@ const loadRemainingMemberships = async (client: Client, account: LoggedInAccount
 /** Children come without a total count: a full page means there may be more, a shorter one is the last. */
 const loadRemainingChildren = async (client: Client, membership: Membership): Promise<ChildAccount[]> => {
   const { id, childrenAccounts } = membership.account!;
-  const children = childrenAccounts.nodes.filter(Boolean) as ChildAccount[];
-  let offset = childrenAccounts.nodes.length;
+  const children = compact(childrenAccounts.nodes);
+  let offset = childrenAccounts.nodes?.length ?? 0;
   let lastPageSize = offset;
   while (lastPageSize >= CHILDREN_PAGE_SIZE) {
     const { data } = await client.query<LoggedInUserChildrenQuery, LoggedInUserChildrenQueryVariables>({
@@ -288,7 +294,7 @@ export const fetchLoggedInUserData = async (client: Client) => {
   const memberOfNodes = await loadRemainingMemberships(client, account);
   const nodes = await Promise.all(
     memberOfNodes.map(async membership => {
-      if (!membership.account || membership.account.childrenAccounts.nodes.length < CHILDREN_PAGE_SIZE) {
+      if (!membership.account || (membership.account.childrenAccounts.nodes?.length ?? 0) < CHILDREN_PAGE_SIZE) {
         return membership;
       }
       const children = await loadRemainingChildren(client, membership);
