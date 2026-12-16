@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@apollo/client';
 import { DialogClose } from '@radix-ui/react-dialog';
 import type { FormikContextType } from 'formik';
 import { Form, FormikProvider, useFormikContext } from 'formik';
+import { uniqBy } from 'lodash-es';
 import { AlertCircle, Pen } from 'lucide-react';
 import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -120,6 +121,9 @@ const RenderFormFields = ({
   }
 };
 
+// The maximum the API accepts for `childrenAccounts`
+const CHILDREN_ACCOUNTS_MAX_LIMIT = 100;
+
 const EditPaidBy = ({ expense, handleClose }: { expense: ExpensePageExpense; handleClose: () => void }) => {
   const schema = z.object({
     destinationAccount: z.object({
@@ -135,24 +139,34 @@ const EditPaidBy = ({ expense, handleClose }: { expense: ExpensePageExpense; han
   const [search, setSearch] = React.useState('');
   const [debouncedSearch, setDebouncedSearch] = React.useState('');
   useDebouncedSearch(setDebouncedSearch, search, { delay: 300, noDelayEmpty: true });
-  const { data, previousData, loading } = useQuery<AccountsDashboardQuery, AccountsDashboardQueryVariables>(
+  const accountSlug = parentSlug ?? expense.account.slug;
+
+  // The first accounts are the base list, filtered by the picker in the browser (partial words)
+  const { data, loading } = useQuery<AccountsDashboardQuery, AccountsDashboardQueryVariables>(accountsQuery, {
+    variables: { accountSlug, limit: CHILDREN_ACCOUNTS_MAX_LIMIT, isActive: true },
+  });
+
+  // Past the limit, the server search (whole words) adds the matching accounts to the base list
+  const searchTerm = debouncedSearch.trim();
+  const isBaseListComplete = (data?.account?.childrenAccounts?.totalCount ?? 0) <= CHILDREN_ACCOUNTS_MAX_LIMIT;
+  const { data: searchData, loading: searching } = useQuery<AccountsDashboardQuery, AccountsDashboardQueryVariables>(
     accountsQuery,
     {
-      variables: {
-        accountSlug: parentSlug ?? expense.account.slug,
-        limit: 100, // Max limit of childrenAccounts: more accounts are found by searching on the server
-        isActive: true,
-        searchTerm: debouncedSearch.trim() || undefined,
-      },
+      variables: { accountSlug, limit: CHILDREN_ACCOUNTS_MAX_LIMIT, isActive: true, searchTerm },
+      skip: !searchTerm || !data?.account || isBaseListComplete,
     },
   );
 
-  // The parent account stays in the options while searching; keep the previous results while the next ones load
-  const account = (data ?? previousData)?.account;
-  const activeAccounts = React.useMemo(
-    () => (account ? [account, ...(account.childrenAccounts?.nodes?.filter(a => a?.isActive) || [])] : []),
-    [account],
-  );
+  const activeAccounts = React.useMemo(() => {
+    if (!data?.account) {
+      return [];
+    }
+    const children = [
+      ...(data.account.childrenAccounts?.nodes || []),
+      ...(searchTerm ? searchData?.account?.childrenAccounts?.nodes || [] : []),
+    ].filter(a => a?.isActive);
+    return [data.account, ...uniqBy(children, 'id')];
+  }, [data?.account, searchData?.account, searchTerm]);
 
   const intl = useIntl();
   const [moveExpense, { loading: submitting }] = useMutation<MoveExpenseMutation, MoveExpenseMutationVariables>(
@@ -213,7 +227,7 @@ const EditPaidBy = ({ expense, handleClose }: { expense: ExpensePageExpense; han
                   inputId={field.id}
                   collective={field.value}
                   collectives={activeAccounts}
-                  isLoading={loading || search.trim() !== debouncedSearch.trim()}
+                  isLoading={loading || searching}
                   onInputChange={setSearch}
                   onChange={({ value }: { value?: unknown }) => {
                     setFieldValue('destinationAccount', value);

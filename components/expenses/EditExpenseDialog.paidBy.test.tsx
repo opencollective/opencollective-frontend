@@ -32,9 +32,10 @@ const makeAccount = (id: string, name: string, type: string) => ({
 
 const parent = makeAccount('parent', 'Parent Collective', 'COLLECTIVE');
 const currentProject = makeAccount('current-project', 'Current Project', 'PROJECT');
-const searchedProject = makeAccount('project-250', 'Project 250', 'PROJECT');
+const loadedProject = makeAccount('project-loaded', 'Loaded Project Alpha', 'PROJECT');
+const farProject = makeAccount('project-250', 'Distant Initiative', 'PROJECT');
 
-const renderDialog = async () => {
+const renderDialog = async ({ totalCount }: { totalCount: number }) => {
   const operations: Operation[] = [];
   const client = new ApolloClient({
     cache: new InMemoryCache({ possibleTypes: { Account: ['Collective', 'Project'] } }),
@@ -42,9 +43,12 @@ const renderDialog = async () => {
     link: new ApolloLink(operation => {
       operations.push(operation);
       return new Observable(observer => {
-        // The server returns the first projects, or only the ones matching the search term
-        const nodes = operation.variables.searchTerm ? [searchedProject] : [currentProject];
-        observer.next({ data: { account: { ...parent, childrenAccounts: { totalCount: nodes.length, nodes } } } });
+        // The server returns the first projects, or the ones matching the whole word searched (and the loaded one too)
+        const nodes = operation.variables.searchTerm
+          ? [loadedProject, farProject].filter(a => a.name.toLowerCase().includes(operation.variables.searchTerm))
+          : [currentProject, loadedProject];
+        const count = operation.variables.searchTerm ? nodes.length : totalCount;
+        observer.next({ data: { account: { ...parent, childrenAccounts: { totalCount: count, nodes } } } });
         observer.complete();
       });
     }),
@@ -76,27 +80,45 @@ const renderDialog = async () => {
     </ApolloProvider>,
   );
   await user.click(screen.getByRole('button', { name: 'Edit paid by' }));
-  return { user, operations };
+  const picker = await screen.findByRole('combobox');
+  await waitFor(() => expect(operations.length).toBeGreaterThan(0));
+  return { user, operations, picker };
 };
 
-describe('editing the paying account of an expense', () => {
-  it('searches the accounts on the server and keeps the current account displayed and the parent selectable', async () => {
-    const { user, operations } = await renderDialog();
-    const picker = await screen.findByRole('combobox');
+const searchOperations = (operations: Operation[]) => operations.filter(op => op.variables.searchTerm);
 
-    await waitFor(() => expect(operations.length).toBeGreaterThan(0));
+describe('editing the paying account of an expense', () => {
+  it('loads the first active accounts, displays the current one and offers the parent', async () => {
+    const { user, operations, picker } = await renderDialog({ totalCount: 2 });
     expect(operations[0].variables).toMatchObject({ accountSlug: 'parent', isActive: true, limit: 100 });
     expect(operations[0].variables.searchTerm).toBeUndefined();
-
-    // The current account is displayed even though it is not in the results of the search
     expect(screen.getByText('Current Project')).toBeInTheDocument();
 
-    await user.type(picker, 'Project 250');
-    await waitFor(() => expect(operations.some(op => op.variables.searchTerm === 'Project 250')).toBe(true));
-    expect(await screen.findByText('Project 250')).toBeInTheDocument();
-
-    // Back to the first results: the parent account is offered as well
-    await user.clear(picker);
+    await user.click(picker);
     expect(await screen.findByText('Parent Collective')).toBeInTheDocument();
+  });
+
+  it('finds a loaded account with a partial word, without searching on the server', async () => {
+    const { user, operations, picker } = await renderDialog({ totalCount: 2 });
+    await user.type(picker, 'alph');
+    expect(await screen.findByText('Loaded Project Alpha')).toBeInTheDocument();
+    await new Promise(resolve => setTimeout(resolve, 600));
+    expect(searchOperations(operations)).toHaveLength(0);
+  });
+
+  it('finds an account beyond the first 100 with a whole word, once', async () => {
+    const { user, operations, picker } = await renderDialog({ totalCount: 250 });
+    await user.type(picker, 'distant');
+    expect(await screen.findByText('Distant Initiative')).toBeInTheDocument();
+    expect(searchOperations(operations).length).toBeGreaterThan(0);
+    expect(searchOperations(operations).at(-1)!.variables).toMatchObject({ searchTerm: 'distant', isActive: true });
+  });
+
+  it('does not list an account twice when the search also returns a loaded one', async () => {
+    const { user, picker } = await renderDialog({ totalCount: 250 });
+    await user.type(picker, 'loaded');
+    await waitFor(() => expect(screen.getAllByText('Loaded Project Alpha')).toHaveLength(1));
+    await new Promise(resolve => setTimeout(resolve, 600));
+    expect(screen.getAllByText('Loaded Project Alpha')).toHaveLength(1);
   });
 });
