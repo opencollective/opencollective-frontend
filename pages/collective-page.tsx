@@ -87,8 +87,8 @@ type PageCollective = ContentProps['collective'] &
   };
 
 // The payer of an order of an event is null when it is a private account the user cannot see: the page leaves it out
-const isIgnorableError = (error: { path?: ReadonlyArray<string | number> }) =>
-  Boolean(error.path?.includes('fromAccount'));
+const isIgnorableError = (error: { path?: ReadonlyArray<string | number>; extensions?: Record<string, unknown> }) =>
+  Boolean(error.path?.includes('fromAccount')) && error.extensions?.code === 'Forbidden';
 
 const collectivePageQueryHelper = getSSRQueryHelpers<
   CollectivePageQueryVariables,
