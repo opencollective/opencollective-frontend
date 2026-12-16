@@ -3,6 +3,7 @@ import { FormattedMessage } from 'react-intl';
 
 import { CollectiveType } from '../../lib/constants/collectives';
 import { checkUseAlternativeHostFeeNaming } from '@/lib/collective';
+import type { SearchPageQuery } from '@/lib/graphql/types/v2/graphql';
 import injectIntl from '@/lib/injectIntl';
 
 import Container from '../Container';
@@ -13,27 +14,38 @@ import { Span } from '../Text';
 
 import StyledCollectiveCard from './StyledCollectiveCard';
 
+type SearchCollectiveCardProps = {
+  /** An account node of the `SearchPage` query */
+  collective: NonNullable<NonNullable<SearchPageQuery['accounts']['nodes']>[number]>;
+} & Omit<React.ComponentProps<typeof StyledCollectiveCard>, 'collective'>;
+
 /**
  * A card to show a collective on the search page.
  */
-const SearchCollectiveCard = ({ collective, ...props }) => {
+const SearchCollectiveCard = ({ collective, ...props }: SearchCollectiveCardProps) => {
+  // `host` is only selected on some account types of the union
+  const host = 'host' in collective ? collective.host : null;
+  const contributorsCount = collective.stats?.contributorsCount;
+  // The `SearchPage` query always selects `stats` with both amounts, and the non-host branch has always read them
+  // unguarded. The `!` below only tells the compiler so, nothing is added at runtime.
+  const stats = collective.stats!;
   return (
     <StyledCollectiveCard collective={collective} position="relative" {...props} data-cy="collective-card">
       <Container p={3}>
         <Box data-cy="caption" mb={2}>
-          {collective.isHost && collective.host ? (
+          {collective.isHost && host ? (
             <React.Fragment>
-              {collective.host?.totalHostedCollectives > 0 && (
+              {(host.totalHostedCollectives ?? 0) > 0 && (
                 <Box pb="6px">
                   <Span fontSize="14px" fontWeight={700} color="black.900">
-                    {collective.host.totalHostedCollectives}
+                    {host.totalHostedCollectives}
                   </Span>
                   {` `}
                   <Span fontSize="12px" fontWeight={400} color="black.700">
                     <FormattedMessage
                       defaultMessage="{ count, plural, one {Collective} other {Collectives}} hosted"
                       id="X8Pa2K"
-                      values={{ count: collective.host.totalHostedCollectives }}
+                      values={{ count: host.totalHostedCollectives }}
                     />
                   </Span>
                 </Box>
@@ -49,7 +61,7 @@ const SearchCollectiveCard = ({ collective, ...props }) => {
               </Box>
               <div className="text-xs text-slate-700">
                 <span>
-                  <Span fontSize="14px" fontWeight={700} color="black.900">{`${collective.host.hostFeePercent}%`}</Span>
+                  <Span fontSize="14px" fontWeight={700} color="black.900">{`${host.hostFeePercent}%`}</Span>
                   {` `}
                   <Span fontSize="12px" fontWeight={400}>
                     <DefinedTerm
@@ -64,7 +76,7 @@ const SearchCollectiveCard = ({ collective, ...props }) => {
                     />
                   </Span>
                 </span>
-                {collective.host.platformContributionAvailable && (
+                {host.platformContributionAvailable && (
                   <React.Fragment>
                     {' + '}
                     <DefinedTerm color="black.700" borderColor="#969ba3" fontSize="12px" term={Terms.PLATFORM_TIPS} />
@@ -75,48 +87,47 @@ const SearchCollectiveCard = ({ collective, ...props }) => {
           ) : (
             <React.Fragment>
               <Container fontSize="12px" lineHeight="18px">
-                {collective.stats?.contributorsCount > 0 && (
+                {contributorsCount !== undefined && contributorsCount > 0 && (
                   <Box pb="6px">
                     <Span fontSize="14px" fontWeight={700} color="black.900">
-                      {collective.stats.contributorsCount}
+                      {contributorsCount}
                     </Span>
                     {` `}
                     <Span fontSize="12px" fontWeight={400} color="black.700">
                       <FormattedMessage
                         defaultMessage="Financial {count, plural, one {Contributor} other {Contributors}}"
                         id="MspQpE"
-                        values={{ count: collective.stats.contributorsCount }}
+                        values={{ count: contributorsCount }}
                       />
                     </Span>
                   </Box>
                 )}
               </Container>
 
-              {collective.type !== CollectiveType.ORGANIZATION &&
-                collective.stats.totalAmountReceived.valueInCents > 0 && (
-                  <Box pb="6px">
-                    <Span fontSize="14px" fontWeight={700} color="black.900">
-                      <Currency
-                        currency={collective.stats.totalAmountReceived.currency}
-                        formatWithSeparators
-                        value={collective.stats.totalAmountReceived.valueInCents}
-                      />
-                    </Span>
-                    {` `}
-                    <Span fontSize="12px" fontWeight={400} color="black.700">
-                      <FormattedMessage defaultMessage="Money raised" id="ooRGC9" />
-                    </Span>
-                  </Box>
-                )}
+              {collective.type !== CollectiveType.ORGANIZATION && stats.totalAmountReceived!.valueInCents! > 0 && (
+                <Box pb="6px">
+                  <Span fontSize="14px" fontWeight={700} color="black.900">
+                    <Currency
+                      currency={stats.totalAmountReceived!.currency!}
+                      formatWithSeparators
+                      value={stats.totalAmountReceived!.valueInCents!}
+                    />
+                  </Span>
+                  {` `}
+                  <Span fontSize="12px" fontWeight={400} color="black.700">
+                    <FormattedMessage defaultMessage="Money raised" id="ooRGC9" />
+                  </Span>
+                </Box>
+              )}
 
               {collective.type === CollectiveType.ORGANIZATION &&
-                Math.abs(collective.stats.totalAmountSpent.valueInCents) > 0 && (
+                Math.abs(stats.totalAmountSpent!.valueInCents!) > 0 && (
                   <Box pb="6px">
                     <Span fontSize="14px" fontWeight={700} color="black.900">
                       <Currency
-                        currency={collective.stats.totalAmountSpent.currency}
+                        currency={stats.totalAmountSpent!.currency!}
                         formatWithSeparators
-                        value={Math.abs(collective.stats.totalAmountSpent.valueInCents)}
+                        value={Math.abs(stats.totalAmountSpent!.valueInCents!)}
                       />
                     </Span>
                     {` `}
