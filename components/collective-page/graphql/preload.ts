@@ -3,7 +3,6 @@ import type { ApolloClient } from '@apollo/client';
 import { isIndividualAccount } from '../../../lib/collective';
 import { getFilteredSectionsForCollective, getSectionsNames } from '../../../lib/collective-sections';
 import { CollectiveType } from '../../../lib/constants/collectives';
-import { API_V1_CONTEXT } from '../../../lib/graphql/helpers';
 
 import {
   getTotalCollectiveContributionsQueryVariables,
@@ -94,13 +93,11 @@ export const preloadCollectivePageGraphqlQueries = async (
       );
     }
     // Same condition as in `Hero`, the only place that displays this total
-    const isUserOrOrganization =
-      collective.type === CollectiveType.USER || collective.type === CollectiveType.ORGANIZATION;
+    const isUserOrOrganization = isIndividualAccount(collective) || collective.type === CollectiveType.ORGANIZATION;
     if (isUserOrOrganization && !collective.isHost) {
       queries.push(
         client.query({
           query: totalCollectiveContributionsQuery,
-          context: API_V1_CONTEXT,
           variables: getTotalCollectiveContributionsQueryVariables(slug),
         }),
       );

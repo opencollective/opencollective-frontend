@@ -8,8 +8,6 @@ module.exports = {
         // The following documents only use gqlV1
         // grep -rl " = gqlV1" ./components ./lib ./pages | xargs grep -rL "gql\`" | sort
         'components/collective-page/graphql/fragments.ts',
-        'components/collective-page/graphql/queries.ts',
-        'components/collective-page/hero/HeroTotalCollectiveContributionsWithData.tsx',
         'components/SignInOrJoinFree.tsx',
         'components/tier-page/graphql/queries.ts',
         'lib/graphql/v1/fragments.ts',

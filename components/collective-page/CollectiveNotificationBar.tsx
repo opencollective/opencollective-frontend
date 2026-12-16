@@ -125,7 +125,7 @@ type Notification = React.ComponentProps<typeof NotificationBar>;
 
 type NotificationCollective = Omit<GraphQLV1Collective, 'parentCollective' | 'host'> & {
   isApproved?: boolean;
-  admins: unknown[];
+  adminsCount: number;
   endsAt?: string | null;
   parentCollective?: GraphQLV1Collective & { coreContributors?: Array<{ isAdmin?: boolean }> };
   host?: GraphQLV1Collective | null;
@@ -150,8 +150,8 @@ const getNotification = ({
 }: CollectiveNotificationBarProps): Notification | null | undefined => {
   const numberOfAdmins = collective.parentCollective
     ? // `Number` keeps the `NaN` we get when the parent has no core contributors
-      Number(collective.parentCollective.coreContributors?.filter(c => c.isAdmin)?.length) + collective.admins.length
-    : collective.admins.length;
+      Number(collective.parentCollective.coreContributors?.filter(c => c.isAdmin)?.length) + collective.adminsCount
+    : collective.adminsCount;
   if (status === 'collectiveCreated') {
     switch (collective.type) {
       case CollectiveType.ORGANIZATION:
@@ -229,10 +229,10 @@ const getNotification = ({
   ) {
     return {
       title: intl.formatMessage(messages.tooFewAdmins, {
-        missingAdminsCount: host.policies.COLLECTIVE_MINIMUM_ADMINS.numberOfAdmins! - collective.admins.length,
+        missingAdminsCount: host.policies.COLLECTIVE_MINIMUM_ADMINS.numberOfAdmins! - collective.adminsCount,
       }),
       description: intl.formatMessage(messages.tooFewAdminsDescription, {
-        missingAdminsCount: host.policies.COLLECTIVE_MINIMUM_ADMINS.numberOfAdmins! - collective.admins.length,
+        missingAdminsCount: host.policies.COLLECTIVE_MINIMUM_ADMINS.numberOfAdmins! - collective.adminsCount,
       }),
       type: 'warning',
       actions: (

@@ -67,7 +67,6 @@ type HeroBackgroundCropperModalProps = {
   onClose: () => void;
   collective: React.ComponentProps<typeof HeroBackground>['collective'] & {
     id: number;
-    backgroundImage?: string | null;
   };
 };
 
@@ -91,7 +90,7 @@ const HeroBackgroundCropperModal = ({ onClose, collective }: HeroBackgroundCropp
   const transform = scale ? `scale(${scale})` : undefined;
   const minZoom = 0.25;
   const maxZoom = 5;
-  const hasImage = Boolean(collective.backgroundImage ? uploadedImage !== KEY_IMG_REMOVE : uploadedImage);
+  const hasImage = Boolean(collective.backgroundImageUrl ? uploadedImage !== KEY_IMG_REMOVE : uploadedImage);
 
   const onDrop = ([file]: File[]) => {
     onZoomChange(1);
@@ -224,10 +223,8 @@ const HeroBackgroundCropperModal = ({ onClose, collective }: HeroBackgroundCropp
                       onClick={async () => {
                         setSubmitting(true);
 
-                        // We intentionally use the raw image URL rather than image service here
-                        // because the `backgroundImage` column is not supposed to store the
-                        // images service address
-                        let imgURL: string | null | undefined = collective.backgroundImage;
+                        // Only a new or removed image is saved, the raw URL of the current one is not exposed by the API
+                        let imgURL: string | null | undefined;
                         try {
                           // Upload image if changed or remove it
                           if (uploadedImage === KEY_IMG_REMOVE) {
@@ -251,9 +248,11 @@ const HeroBackgroundCropperModal = ({ onClose, collective }: HeroBackgroundCropp
                               value: { crop, zoom, mediaSize, isAlignedRight },
                             },
                           });
-                          await editBackground({
-                            variables: { account: { legacyId: collective.id, backgroundImage: imgURL } },
-                          });
+                          if (imgURL !== undefined) {
+                            await editBackground({
+                              variables: { account: { legacyId: collective.id, backgroundImage: imgURL } },
+                            });
+                          }
 
                           // Reset
                           onCropChange(crop || DEFAULT_BACKGROUND_CROP);

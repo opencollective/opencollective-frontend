@@ -1,22 +1,27 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
-import { get } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 
-import { API_V1_CONTEXT, gqlV1 } from '../../../lib/graphql/helpers';
+import { gql } from '../../../lib/graphql/helpers';
+import type {
+  HeroTotalCollectiveContributionsQuery,
+  HeroTotalCollectiveContributionsQueryVariables,
+} from '../../../lib/graphql/types/v2/graphql';
 
 import FormattedMoneyAmount from '../../FormattedMoneyAmount';
 import { Box } from '../../Grid';
 import { P } from '../../Text';
 
-export const totalCollectiveContributionsQuery = gqlV1 /* GraphQL */ `
+export const totalCollectiveContributionsQuery = gql /* GraphQL */ `
   query HeroTotalCollectiveContributions($slug: String!) {
-    Collective(slug: $slug) {
+    account(slug: $slug, throwIfMissing: false) {
       id
       currency
       stats {
         id
-        totalAmountSpent
+        totalAmountSpent(net: true) {
+          valueInCents
+        }
       }
     }
   }
@@ -31,22 +36,28 @@ export const getTotalCollectiveContributionsQueryVariables = (slug: string): { s
  * for regular collective.
  */
 const HeroTotalCollectiveContributionsWithData = ({ collective }: { collective: { slug: string } }) => {
-  const { data, loading, error } = useQuery(totalCollectiveContributionsQuery, {
+  const { data, loading, error } = useQuery<
+    HeroTotalCollectiveContributionsQuery,
+    HeroTotalCollectiveContributionsQueryVariables
+  >(totalCollectiveContributionsQuery, {
     variables: getTotalCollectiveContributionsQueryVariables(collective.slug),
-    context: API_V1_CONTEXT,
   });
 
-  if (error || loading || !get(data, 'Collective.stats.totalAmountSpent')) {
+  const totalAmountSpent = data?.account?.stats?.totalAmountSpent?.valueInCents;
+  if (error || loading || !totalAmountSpent) {
     return null;
   }
 
-  const { stats, currency } = data.Collective;
   return (
     <Box my={2} data-cy="hero-total-amount-contributed">
       <P fontSize="10px" textTransform="uppercase">
         <FormattedMessage id="membership.totalDonations" defaultMessage="Total amount contributed" />
       </P>
-      <FormattedMoneyAmount amount={stats.totalAmountSpent} currency={currency} amountClassName="font-bold text-xl" />
+      <FormattedMoneyAmount
+        amount={totalAmountSpent}
+        currency={data.account!.currency}
+        amountClassName="font-bold text-xl"
+      />
     </Box>
   );
 };
