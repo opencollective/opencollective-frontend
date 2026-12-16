@@ -5,7 +5,6 @@ export const ActivityClasses = {
   ACTIVITIES_UPDATES: 'activitiesUpdates',
   VIRTUAL_CARDS: 'virtualCards',
   FUND_EVENTS: 'fundsEvents',
-  REPORTS: 'reports',
 } as const;
 
 export const ActivityTypes = {
@@ -51,7 +50,6 @@ export const ActivityTypes = {
   COLLECTIVE_FROZEN: 'collective.frozen',
   COLLECTIVE_MEMBER_CREATED: 'collective.member.created',
   COLLECTIVE_MEMBER_INVITED: 'collective.member.invited',
-  COLLECTIVE_MONTHLY_REPORT: 'collective.monthlyreport',
   COLLECTIVE_REJECTED: 'collective.rejected',
   COLLECTIVE_TRANSACTION_CREATED: 'collective.transaction.created',
   COLLECTIVE_UNFROZEN: 'collective.unfrozen',

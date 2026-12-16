@@ -135,7 +135,6 @@ const ActivitySwitch = ({
         disabled={isOverridedByAll}
         onCheckedChange={checked =>
           handleToggle({
-            // The switch names are the enum values, except `REPORTS` which the API enum doesn't have
             type: activityType as ActivityAndClassesType,
             account: { id: account.id },
             active: checked,
