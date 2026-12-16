@@ -4,14 +4,7 @@ import type { NextRouter } from 'next/router';
 import { withRouter } from 'next/router';
 
 import { CollectiveType } from '../../lib/constants/collectives';
-import type { GraphQLV1Collective } from '../../lib/custom_typings/GraphQLV1';
-import type {
-  AccountType,
-  CollectiveFeatureStatus,
-  ConnectedAccount,
-  Currency,
-  DashboardQuery,
-} from '../../lib/graphql/types/v2/graphql';
+import type { DashboardAccountSettingsQuery, DashboardQuery } from '../../lib/graphql/types/v2/graphql';
 import type LoggedInUserType from '../../lib/LoggedInUser';
 
 import { ALL_SECTIONS } from '../dashboard/constants';
@@ -48,24 +41,18 @@ import { ConvertToOrganization } from './ConvertToOrganization';
 // Other Components
 import EditUserEmailForm from './EditUserEmailForm';
 
-const { COLLECTIVE, FUND, PROJECT, EVENT, ORGANIZATION, USER } = CollectiveType;
+const { COLLECTIVE, FUND, PROJECT, EVENT, ORGANIZATION, INDIVIDUAL } = CollectiveType;
 
 type EditCollectiveFormProps = {
-  /** The collective from `editCollectivePageQuery` */
-  collective: GraphQLV1Collective & {
-    currency: Currency;
-    isPrivate: boolean;
-    features: Record<string, CollectiveFeatureStatus>;
-    stats: { balance: number };
-    connectedAccounts?: Array<{ service: string }>;
-    [key: string]: unknown;
-  };
+  /** The account from `accountSettingsQuery` */
+  collective: NonNullable<DashboardAccountSettingsQuery['account']>;
   /** The account from `adminPanelQuery` */
   account: NonNullable<DashboardQuery['account']>;
   section?: string | null;
   host?: unknown;
   status?: string | null;
-  onSubmit: (collective: { id: number; HostCollectiveId?: number | null }) => Promise<void>;
+  /** Makes the account apply to one of the hosts of the user (GraphQL v2 `applyToHost`), from their legacy ids */
+  onApplyToHost: (accountLegacyId: number, hostLegacyId: number) => Promise<void>;
   /** Removes the host of the account (or withdraws its application) with GraphQL v2 */
   onRemoveHost: (accountLegacyId: number) => Promise<void>;
   LoggedInUser: LoggedInUserType;
@@ -98,13 +85,13 @@ class EditCollectiveForm extends React.Component<EditCollectiveFormProps> {
           <Host
             collective={collective}
             LoggedInUser={LoggedInUser}
-            editCollectiveMutation={this.props.onSubmit}
+            applyToHost={this.props.onApplyToHost}
             removeHost={this.props.onRemoveHost}
           />
         );
 
       case ALL_SECTIONS.PAYMENT_METHODS:
-        return <PaymentInformation account={{ ...collective, type: collective.type as AccountType }} />;
+        return <PaymentInformation account={collective} />;
 
       case ALL_SECTIONS.TIERS:
         return <Tiers collective={collective} />;
@@ -127,7 +114,7 @@ class EditCollectiveForm extends React.Component<EditCollectiveFormProps> {
       case ALL_SECTIONS.ADVANCED:
         return (
           <div>
-            {collective.type === USER && <EditUserEmailForm />}
+            {collective.type === INDIVIDUAL && <EditUserEmailForm />}
             {collective.type === ORGANIZATION && <FiscalHosting collective={collective} account={this.props.account} />}
             {[COLLECTIVE, FUND, PROJECT, EVENT].some(type => type === collective.type) && (
               <EmptyBalance collective={collective} LoggedInUser={LoggedInUser} />
@@ -149,16 +136,7 @@ class EditCollectiveForm extends React.Component<EditCollectiveFormProps> {
         return <FiscalHost account={this.props.account} />;
 
       case ALL_SECTIONS.RECEIVING_MONEY:
-        return (
-          <ReceivingMoney
-            collective={{
-              ...collective,
-              type: collective.type as AccountType,
-              isHost: Boolean(collective.isHost),
-              connectedAccounts: collective.connectedAccounts as Array<{ service: ConnectedAccount['service'] }>,
-            }}
-          />
-        );
+        return <ReceivingMoney collective={collective} />;
 
       case ALL_SECTIONS.SENDING_MONEY:
         return <SendingMoney collective={collective} />;

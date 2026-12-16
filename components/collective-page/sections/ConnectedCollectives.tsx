@@ -13,7 +13,7 @@ import type {
   EditAccountSettingByLegacyIdMutation,
   EditAccountSettingByLegacyIdMutationVariables,
 } from '../../../lib/graphql/types/v2/graphql';
-import { sortConnectedCollectives, updateCollectiveInGraphQLV1Cache } from '@/lib/collective';
+import { sortConnectedCollectives } from '@/lib/collective';
 import { EMPTY_ARRAY } from '@/lib/constants/utils';
 import injectIntl from '@/lib/injectIntl';
 
@@ -97,13 +97,6 @@ class ConnectedCollectives extends React.PureComponent<ConnectedCollectivesInner
       const mutationVariables = { collectiveId: collective.id, key: CONNECTED_COLLECTIVES_ORDER_KEY, value: cardKeys };
       await editAccountSettings({
         variables: mutationVariables,
-        update: (store, response) => {
-          // We need to update the store manually because the response comes from API V2
-          updateCollectiveInGraphQLV1Cache(store, collective.id, {
-            // `update` is only called with the result of a successful mutation
-            settings: response.data!.editAccountSetting.settings,
-          });
-        },
       });
       this.setState({ isSaving: false });
     } catch (e) {

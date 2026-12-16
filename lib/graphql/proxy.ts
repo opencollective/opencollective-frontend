@@ -28,7 +28,7 @@ const parseJson = (text: string): { ok: true; value: unknown } | { ok: false } =
  * When the API (or anything in front of it, like Cloudflare) answers with a non-JSON body (e.g. a 403 bot-protection
  * page or a 502/503 error page), we return a GraphQL-shaped JSON error with the upstream status instead of crashing.
  */
-export const proxyGraphqlRequest = async (req: NextApiRequest, res: NextApiResponse, apiVersion: 'v1' | 'v2') => {
+export const proxyGraphqlRequest = async (req: NextApiRequest, res: NextApiResponse, apiVersion: 'v2') => {
   // The internal API key goes in the JSON body, not the URL: URLs end up in logs and error reports.
   const graphqlUrl = `${process.env.API_URL}/graphql/${apiVersion}`;
   const body = addInternalApiKeyToBody(req.body);

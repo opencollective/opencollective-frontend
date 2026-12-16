@@ -60,10 +60,10 @@ describe('lib/graphql/proxy', () => {
 
   it('keeps the API key out of the URL and sends it in the body', async () => {
     const fetchMock = mockFetchResponse(200, '{"data":null}', 'application/json');
-    await proxyGraphqlRequest(makeReq(), makeRes() as unknown as NextApiResponse, 'v1');
+    await proxyGraphqlRequest(makeReq(), makeRes() as unknown as NextApiResponse, 'v2');
 
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('http://api.test/graphql/v1');
+    expect(url).toBe('http://api.test/graphql/v2');
     expect(url).not.toContain('test-api-key');
     expect(JSON.parse(init.body)).toEqual({ query: '{ me { id } }', ['api_key']: 'test-api-key' });
   });
@@ -79,7 +79,7 @@ describe('lib/graphql/proxy', () => {
   it('returns a JSON GraphQL error with the upstream status when the API answers with an HTML error page', async () => {
     mockFetchResponse(403, '<!DOCTYPE html><html>Blocked</html>', 'text/html');
     const res = makeRes();
-    await proxyGraphqlRequest(makeReq(), res as unknown as NextApiResponse, 'v1');
+    await proxyGraphqlRequest(makeReq(), res as unknown as NextApiResponse, 'v2');
 
     expect(res.setHeader).toHaveBeenCalledWith('Content-Type', 'application/json');
     expect(res.status).toHaveBeenCalledWith(403);

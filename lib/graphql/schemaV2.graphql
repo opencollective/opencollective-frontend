@@ -799,7 +799,7 @@ interface Account {
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
 
@@ -2192,6 +2192,11 @@ type Tier {
   """
   publicId: String!
   legacyId: Int! @deprecated(reason: "2026-02-25: use publicId")
+
+  """
+  The account this tier belongs to. Null if it was deleted or if it is private and not visible
+  """
+  account: Account
   slug: String
   name: String
   description: String
@@ -2246,6 +2251,11 @@ type Tier {
     The offset to use to fetch
     """
     offset: Int! = 0
+
+    """
+    Only return and count the contributors with this type of account
+    """
+    accountType: AccountType
   ): ContributorCollection!
   stats: TierStats
 }
@@ -3768,7 +3778,7 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -4281,6 +4291,11 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -5000,6 +5015,11 @@ interface AccountWithContributions {
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -8035,6 +8055,11 @@ type AccountPermissions {
   Whether the current user can download this account's payment receipts
   """
   canDownloadPaymentReceipts: Permission!
+
+  """
+  Whether the current user can delete this account (same rule as the `deleteAccount` mutation)
+  """
+  delete: Permission!
 }
 
 type Permission {
@@ -11522,7 +11547,7 @@ type Bot implements Account {
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -12636,7 +12661,7 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -13217,6 +13242,11 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -14340,7 +14370,7 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -14921,6 +14951,11 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -15753,7 +15788,7 @@ type Individual implements Account {
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -17206,7 +17241,7 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -17719,6 +17754,11 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -18722,7 +18762,7 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -19945,7 +19985,7 @@ type Vendor implements Account & AccountWithContributions {
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -20460,6 +20500,11 @@ type Vendor implements Account & AccountWithContributions {
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -24363,7 +24408,7 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -24944,6 +24989,11 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -25634,7 +25684,7 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -26215,6 +26265,11 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -27440,7 +27495,7 @@ type Mutation {
     expense: ExpenseUpdateInput!
 
     """
-    Edit draft without submiting it
+    When true, a draft is never submitted: its author saves changes to the draft, other users go through the regular edit permissions. The invitee or holder of the draft key cannot change the payee, payout method or payee location this way.
     """
     isDraftEdit: Boolean! = false
 
@@ -29654,7 +29709,7 @@ input AccountUpdateInput {
   """
   The legacy id of the account. Exactly one of `id` or `legacyId` must be provided.
   """
-  legacyId: Int
+  legacyId: Int @deprecated(reason: "2026-12-14: use id. Only for callers still on GraphQL v1 data")
   name: String
   legalName: String
 

@@ -9,13 +9,12 @@ import { Popper } from 'react-popper';
 import { styled } from 'styled-components';
 
 import { formatErrorMessage, getErrorFromGraphqlException } from '../lib/errors';
-import { API_V1_CONTEXT, gql } from '../lib/graphql/helpers';
+import { gql } from '../lib/graphql/helpers';
 import withViewport from '../lib/withViewport';
 
-import { collectivePageQuery } from '../components/collective-page/graphql/queries';
+import { collectivePageQuery, getCollectivePageQueryVariables } from '../components/collective-page/graphql/queries';
 import { tierPageQuery } from '../components/tier-page/graphql/queries';
 
-import { MAX_CONTRIBUTORS_PER_CONTRIBUTE_CARD } from './contribute-cards/constants';
 import { Box, Flex } from './Grid';
 import StyledButton from './StyledButton';
 import StyledInput from './StyledInput';
@@ -220,28 +219,21 @@ function EditPublicMessagePopup({
                           message: messageDraft ? messageDraft.trim() : null,
                         },
                         // Refresh the collective and tier pages, which show the contributors with their message.
-                        // These page queries are still on v1.
                         refetchQueries({ data: { editPublicMessage } }) {
                           const queries: Array<{
                             query: DocumentNode;
-                            context: typeof API_V1_CONTEXT;
                             variables: Record<string, unknown>;
                           }> = [];
                           if (collectiveSlug) {
                             queries.push({
                               query: collectivePageQuery,
-                              context: API_V1_CONTEXT,
-                              variables: {
-                                slug: collectiveSlug,
-                                nbContributorsPerContributeCard: MAX_CONTRIBUTORS_PER_CONTRIBUTE_CARD,
-                              },
+                              variables: getCollectivePageQueryVariables(collectiveSlug),
                             });
                           }
                           const tierLegacyId = editPublicMessage?.tier?.legacyId;
                           if (tierLegacyId) {
                             queries.push({
                               query: tierPageQuery,
-                              context: API_V1_CONTEXT,
                               variables: { tierId: tierLegacyId },
                             });
                           }

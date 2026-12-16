@@ -21,7 +21,7 @@ import {
   TIERS_ORDER_KEY,
 } from '../../../lib/tier-utils';
 import { getCollectivePageRoute } from '../../../lib/url-helpers';
-import { canApplyToFiscalHost, updateCollectiveInGraphQLV1Cache } from '@/lib/collective';
+import { canApplyToFiscalHost } from '@/lib/collective';
 
 import { ContributionCategoryPicker } from '@/components/accept-financial-contributions/ContributionCategoryPicker';
 
@@ -46,7 +46,7 @@ const AdminContributeCardsContainer = dynamic(() => import('../../contribute-car
   ssr: false,
 });
 
-type ContributeContributor = { type?: string; isBacker?: boolean; tiersIds: Array<number | null> };
+type ContributeContributor = { type?: string; isBacker?: boolean };
 
 type ContributeProps = {
   tiers: Array<Record<string, unknown> & { id: number | string }>;
@@ -66,6 +66,8 @@ type ContributeProps = {
   };
   contributorsStats?: Record<string, unknown>;
   contributors: ContributeContributor[];
+  /** The financial contributors that are not in a tier */
+  contributorsWithoutTier: Array<{ id: number | string }>;
   isAdmin?: boolean;
 };
 
@@ -108,10 +110,6 @@ class SectionContribute extends React.PureComponent<ContributeInnerProps, Contri
     this.setState({ showTicketsAdmin: true });
   };
 
-  getFinancialContributorsWithoutTier = memoizeOne((contributors: ContributeContributor[]) => {
-    return contributors.filter(c => c.isBacker && (c.tiersIds.length === 0 || c.tiersIds[0] === null));
-  });
-
   hasContributors = memoizeOne((contributors: ContributeContributor[]) => {
     return contributors.find(c => c.isBacker);
   });
@@ -126,13 +124,6 @@ class SectionContribute extends React.PureComponent<ContributeInnerProps, Contri
       const mutationVariables = { collectiveId: collective.id, key: TIERS_ORDER_KEY, value: cardKeys };
       await editAccountSettings({
         variables: mutationVariables,
-        update: (store, response) => {
-          // We need to update the store manually because the response comes from API V2
-          updateCollectiveInGraphQLV1Cache(store, collective.id, {
-            // `update` is only called with the result of a successful mutation
-            settings: response.data!.editAccountSetting.settings,
-          });
-        },
       });
       this.setState({ isSaving: false });
     } catch (e) {
@@ -150,13 +141,6 @@ class SectionContribute extends React.PureComponent<ContributeInnerProps, Contri
       const mutationVariables = { collectiveId: collective.id, key: TICKETS_ORDER_KEY, value: cardKeys };
       await editAccountSettings({
         variables: mutationVariables,
-        update: (store, response) => {
-          // We need to update the store manually because the response comes from API V2
-          updateCollectiveInGraphQLV1Cache(store, collective.id, {
-            // `update` is only called with the result of a successful mutation
-            settings: response.data!.editAccountSetting.settings,
-          });
-        },
       });
       this.setState({ isSavingTickets: false });
     } catch (e) {
@@ -176,7 +160,7 @@ class SectionContribute extends React.PureComponent<ContributeInnerProps, Contri
   }
 
   getContributeCards = memoizeOne((collective: ContributeProps['collective'], tiers: ContributeProps['tiers']) => {
-    const { contributors, contributorsStats, isAdmin } = this.props;
+    const { contributors, contributorsWithoutTier, contributorsStats, isAdmin } = this.props;
     const hasNoContributor = !this.hasContributors(contributors);
     const canContribute = collective.isActive && (!isPastEvent(collective) || isAdmin);
     const sortedTiers = sortTiersForCollective(collective, tiers);
@@ -187,7 +171,7 @@ class SectionContribute extends React.PureComponent<ContributeInnerProps, Contri
           Component: ContributeCustom,
           componentProps: {
             collective,
-            contributors: this.getFinancialContributorsWithoutTier(contributors),
+            contributors: contributorsWithoutTier,
             stats: contributorsStats,
             hideContributors: hasNoContributor,
             disableCTA: !canContribute,

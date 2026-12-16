@@ -7,8 +7,6 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { i18nGraphqlException } from '../../lib/errors';
-import { API_V1_CONTEXT } from '../../lib/graphql/helpers';
-import { editCollectivePageQuery } from '../../lib/graphql/v1/queries';
 import type {
   AccountInfoForLeaveHostQuery,
   AccountInfoForLeaveHostQueryVariables,
@@ -29,6 +27,8 @@ import StyledModal, { ModalBody, ModalFooter, ModalHeader } from '../StyledModal
 import { Button } from '../ui/Button';
 import { RadioGroup, RadioGroupItem } from '../ui/RadioGroup';
 import { useToast } from '../ui/useToast';
+
+import { accountSettingsQuery } from './queries';
 
 const leaveHostMutation = gql`
   mutation LeaveHost($account: AccountReferenceInput!, $pauseContributions: Boolean!, $messageForContributors: String) {
@@ -157,8 +157,7 @@ export const LeaveHostModal = ({ account, host, onClose }: LeaveHostModalProps) 
                 },
                 refetchQueries: [
                   {
-                    query: editCollectivePageQuery,
-                    context: API_V1_CONTEXT,
+                    query: accountSettingsQuery,
                     variables: { slug: account.slug },
                   },
                 ],

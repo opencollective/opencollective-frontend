@@ -2,11 +2,12 @@
 // https://github.com/zeit/next.js/blob/3949c82bdfe268f841178979800aa8e71bbf412c/examples/with-apollo/lib/initApollo.js
 
 import type { NormalizedCacheObject, OperationVariables, QueryOptions } from '@apollo/client';
-import { ApolloClient, ApolloLink, HttpLink, InMemoryCache, useQuery } from '@apollo/client';
+import { ApolloClient, ApolloError, ApolloLink, HttpLink, InMemoryCache, useQuery } from '@apollo/client';
 import { setContext } from '@apollo/client/link/context';
 import { onError } from '@apollo/client/link/error';
 import { mergeDeep } from '@apollo/client/utilities';
 import { createUploadLink } from 'apollo-upload-client';
+import type { GraphQLFormattedError } from 'graphql';
 import { isUndefined, omitBy, pick } from 'lodash-es';
 import type { GetServerSidePropsContext, GetServerSidePropsResult, Redirect } from 'next';
 
@@ -22,9 +23,7 @@ import { parseToBoolean } from './utils';
 let apolloClient: ApolloClient<NormalizedCacheObject>;
 let customAgent: ((url: URL) => unknown) | undefined;
 
-const INTERNAL_API_V1_URL = process.env.INTERNAL_API_V1_URL;
 const INTERNAL_API_V2_URL = process.env.INTERNAL_API_V2_URL;
-const INTERNAL_API_V1_OPERATION_NAMES = process.env.INTERNAL_API_V1_OPERATION_NAMES;
 const INTERNAL_API_V2_OPERATION_NAMES = process.env.INTERNAL_API_V2_OPERATION_NAMES;
 
 export const APOLLO_STATE_PROP_NAME = '__APOLLO_STATE__' as const;
@@ -33,30 +32,25 @@ export const APOLLO_ERROR_PROP_NAME = '__APOLLO_ERROR__' as const;
 export const APOLLO_VARIABLES_PROP_NAME = '__APOLLO_VARIABLES__' as const;
 export const APOLLO_QUERY_DATA_PROP_NAME = '__APOLLO_QUERY_DATA__' as const;
 
-const getBaseApiUrl = (apiVersion: 'v1' | 'v2', internal = false) => {
+const getBaseApiUrl = (internal = false) => {
   if (process.browser) {
     return '/api';
   }
 
-  if (internal) {
-    if (apiVersion === 'v1' && INTERNAL_API_V1_URL) {
-      return INTERNAL_API_V1_URL;
-    } else if (apiVersion === 'v2' && INTERNAL_API_V2_URL) {
-      return INTERNAL_API_V2_URL;
-    }
+  if (internal && INTERNAL_API_V2_URL) {
+    return INTERNAL_API_V2_URL;
   }
 
   return process.env.API_URL || 'https://api.opencollective.com';
 };
 
 /**
- * Returns the GraphQL api url for the appropriate api version and environment.
- * @param {string} version - api version. Defaults to v1.
+ * Returns the GraphQL API url for the environment.
  * @returns {string} GraphQL api url.
  */
-const getGraphqlUrl = (apiVersion: 'v1' | 'v2', internal = false) => {
+const getGraphqlUrl = (internal = false) => {
   // Server-side, the internal API key is sent in the request body (see `serverSideFetch`), never in the URL
-  return `${getBaseApiUrl(apiVersion, internal)}/graphql/${apiVersion}`;
+  return `${getBaseApiUrl(internal)}/graphql/v2`;
 };
 
 const getCustomAgent = () => {
@@ -216,16 +210,8 @@ function createLink({ twoFactorAuthContext, accessToken = null }: ClientOptions)
     'oc-version': process.env.HEROKU_SLUG_COMMIT?.slice(0, 7),
   } as Record<string, string>;
 
-  const apiV1DefaultLink = createUploadLink({
-    uri: getGraphqlUrl('v1'),
-    fetch: linkFetch,
-    headers: { ...httpHeaders, 'Apollo-Require-Preflight': 'true' },
-    formDataAppendFile(formData, fieldName, file) {
-      formData.append(fieldName, new Blob([file as File], { type: file.type }), (file as File).name);
-    },
-  });
   const apiV2DefaultLink = createUploadLink({
-    uri: getGraphqlUrl('v2'),
+    uri: getGraphqlUrl(),
     fetch: linkFetch,
     headers: { ...httpHeaders, 'Apollo-Require-Preflight': 'true' },
     formDataAppendFile(formData, fieldName, file) {
@@ -234,39 +220,20 @@ function createLink({ twoFactorAuthContext, accessToken = null }: ClientOptions)
   });
 
   // Setup internal links handling to be able to split traffic to different API servers
-  const apiV1Link =
-    INTERNAL_API_V1_URL && !process.browser
-      ? ApolloLink.split(
-          ({ operationName }) =>
-            !INTERNAL_API_V1_OPERATION_NAMES || INTERNAL_API_V1_OPERATION_NAMES.split(',').includes(operationName),
-          new HttpLink({ uri: getGraphqlUrl('v1', true), fetch: linkFetch, headers: httpHeaders }),
-          apiV1DefaultLink,
-        )
-      : apiV1DefaultLink;
-
   const apiV2Link =
     INTERNAL_API_V2_URL && !process.browser
       ? ApolloLink.split(
           ({ operationName }) =>
             !INTERNAL_API_V2_OPERATION_NAMES || INTERNAL_API_V2_OPERATION_NAMES.split(',').includes(operationName),
-          new HttpLink({ uri: getGraphqlUrl('v2', true), fetch: linkFetch, headers: httpHeaders }),
+          new HttpLink({ uri: getGraphqlUrl(true), fetch: linkFetch, headers: httpHeaders }),
           apiV2DefaultLink,
         )
       : apiV2DefaultLink;
 
-  /** Depending on the value of the context.apiVersion we choose to use the link for the api
-   * v1 or the api v2.
-   */
-  const httpLink = ApolloLink.split(
-    operation => operation.getContext().apiVersion === '1', // Routes the query to the proper client
-    apiV1Link,
-    apiV2Link,
-  );
-
   // The prompt is only missing on the server, where no 2FA prompt can be opened
   const twoFactorAuthLink = new TwoFactorAuthenticationApolloLink(twoFactorAuthContext as TwoFactorAuthContextValue);
 
-  return ApolloLink.from([sentryLink, errorLink, authLink, twoFactorAuthLink, httpLink]);
+  return ApolloLink.from([sentryLink, errorLink, authLink, twoFactorAuthLink, apiV2Link]);
 }
 
 function createInMemoryCache() {
@@ -275,7 +242,6 @@ function createInMemoryCache() {
     // https://www.apollographql.com/docs/react/data/fragments/#using-fragments-with-unions-and-interfaces
     possibleTypes: {
       Transaction: ['Expense', 'Order', 'Debit', 'Credit'],
-      CollectiveInterface: ['Collective', 'Event', 'Project', 'Fund', 'Organization', 'User', 'Vendor', 'Platform'],
       Account: [
         'Collective',
         'Host',
@@ -584,6 +550,21 @@ type SSRQueryHelperProps<TVariables, TQueryData> = {
   [APOLLO_QUERY_DATA_PROP_NAME]: TQueryData;
 };
 
+type IgnorableError = (error: GraphQLFormattedError) => boolean;
+
+/**
+ * With `errorPolicy: 'all'`, whether a result with errors must be treated as a failure: always for a network error,
+ * and for any GraphQL error that `isIgnorableError` does not accept (all of them without it).
+ */
+export const hasBlockingError = (
+  error: Pick<ApolloError, 'networkError' | 'graphQLErrors'> | undefined | null,
+  isIgnorableError?: IgnorableError,
+): boolean =>
+  Boolean(error) &&
+  (Boolean(error!.networkError) ||
+    error!.graphQLErrors.length === 0 ||
+    error!.graphQLErrors.some(graphQLError => !isIgnorableError?.(graphQLError)));
+
 export type Context = GetServerSidePropsContext & {
   req: GetServerSidePropsContext['req'] & { apolloClient: ApolloClient<unknown> };
 };
@@ -602,6 +583,7 @@ export function getSSRQueryHelpers<
   getPropsFromContext = undefined,
   skipClientIfSSRThrows404 = false,
   getRedirectFromContext = undefined,
+  isIgnorableError = undefined,
   ...queryOptions
 }: QueryOptions<TVariables> & {
   getPropsFromContext?: (context: Context) => TProps;
@@ -609,6 +591,8 @@ export function getSSRQueryHelpers<
   skipClientIfSSRThrows404?: boolean;
   /** Called with the query result: return a redirect to send instead of rendering the page */
   getRedirectFromContext?: (context: Context, queryResult: TQueryData) => Redirect | null;
+  /** With `errorPolicy: 'all'`, the GraphQL errors that leave the result usable (the other ones fail the query) */
+  isIgnorableError?: IgnorableError;
   preload?: (client: ApolloClient<unknown>, queryResult: TQueryData) => Promise<void>;
 }) {
   type ServerSideProps = TProps & SSRQueryHelperProps<TVariables, TQueryData>;
@@ -621,6 +605,15 @@ export function getSSRQueryHelpers<
       let error, result;
       try {
         result = await client.query<TQueryData, TVariables>({ query, variables, ...queryOptions }); // Not handling the result here, we just want to make sure the query result is in the cache
+        // With `errorPolicy: 'all'` the query does not throw on GraphQL errors: fail on the ones that are not ignorable
+        if (
+          result.errors?.length &&
+          hasBlockingError({ networkError: null, graphQLErrors: result.errors }, isIgnorableError)
+        ) {
+          const { errors } = result;
+          result = undefined; // Same as a query that throws: no data
+          throw new ApolloError({ graphQLErrors: errors });
+        }
         if (queryOptions.preload) {
           await queryOptions.preload(client, result?.data);
         }

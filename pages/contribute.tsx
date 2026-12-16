@@ -8,11 +8,13 @@ import { FormattedMessage } from 'react-intl';
 
 import { getCollectivePageMetadata, isHiddenAccount, sortConnectedCollectives, sortProjects } from '../lib/collective';
 import { CONNECTED_COLLECTIVES_ORDER_KEY, PROJECTS_ORDER_KEY } from '../lib/constants/collectives';
+import INTERVALS, { getIntervalFromGQLV2Frequency } from '../lib/constants/intervals';
 import { TierTypes } from '../lib/constants/tiers-types';
 import { EMPTY_ARRAY } from '../lib/constants/utils';
+import { ERROR } from '../lib/errors';
 import { sortEvents } from '../lib/events';
-import { API_V1_CONTEXT, gqlV1 } from '../lib/graphql/helpers';
-import type { AccountType } from '../lib/graphql/types/v2/graphql';
+import { gql } from '../lib/graphql/helpers';
+import type { ContributeCardContributorFieldsFragment, ContributePageQuery } from '../lib/graphql/types/v2/graphql';
 import { ssrGraphQLQuery } from '../lib/graphql/with-ssr-query';
 import type LoggedInUser from '../lib/LoggedInUser';
 import { getCollectiveTicketsOrder, sortTickets, sortTiersForCollective } from '../lib/tier-utils';
@@ -22,7 +24,7 @@ import { getWebsiteUrl } from '../lib/utils';
 import Body from '../components/Body';
 import CollectiveNavbar from '../components/collective-navbar';
 import { NAVBAR_CATEGORIES } from '../components/collective-navbar/constants';
-import * as fragments from '../components/collective-page/graphql/fragments';
+import { accountNavbarFieldsFragment } from '../components/collective-navbar/fragments';
 import CollectiveThemeProvider from '../components/CollectiveThemeProvider';
 import { MAX_CONTRIBUTORS_PER_CONTRIBUTE_CARD } from '../components/contribute-cards/constants';
 import ContributeCollective from '../components/contribute-cards/ContributeCollective';
@@ -41,25 +43,83 @@ import { withUser } from '../components/UserProvider';
 
 import Custom404 from './404';
 
-type Contributor = { isBacker?: boolean; tiersIds: (number | null)[] };
+type ContributePageAccount = NonNullable<ContributePageQuery['account']>;
+type AccountWithContributions = Extract<ContributePageAccount, { contributorsWithoutTier: unknown }>;
+type ContributePageTier = NonNullable<NonNullable<NonNullable<AccountWithContributions['tiers']>['nodes']>[number]>;
 
-/** The fields of the `ContributePage` query (GraphQL v1) that this page reads */
-type ContributePageCollective = {
-  slug: string;
-  name?: string;
-  type: AccountType;
-  isActive?: boolean;
-  host?: object | null;
-  parentCollective?: { slug: string };
-  parent?: { slug: string };
-  settings?: { collectivePage?: { primaryColor?: string } };
-  stats: { backers: object };
-  contributors: Contributor[];
-  tiers?: { id: number; type: string }[];
-  events?: { id: number; contributors: unknown[] }[];
-  projects?: { id: number; isActive?: boolean; contributors: unknown[] }[];
-  connectedCollectives?: { id: number; collective: { contributors: unknown[] } }[];
+/** The contributors of a card: the first ones, and how many there are */
+type CardContributors = {
+  totalCount?: number | null;
+  nodes?: (ContributeCardContributorFieldsFragment | null)[] | null;
 };
+
+/** Adapts contributors to the props of the contribute cards, which still use the field names of the API v1 */
+const getCardContributors = (contributors: CardContributors | null | undefined) =>
+  (contributors?.nodes ?? [])
+    .filter(contributor => contributor !== null)
+    .map(({ id, account }) => ({
+      id,
+      name: account?.name,
+      type: account?.type,
+      image: account?.imageUrl,
+      isIncognito: account?.isIncognito,
+      isGuest: account && 'isGuest' in account ? account.isGuest : false,
+      // Incognito contributors are never linked to their profile
+      collectiveSlug: account?.isIncognito ? null : account?.slug,
+    }));
+
+/** Adapts a tier to the props of the contribute cards */
+const getCardTier = (tier: ContributePageTier) => {
+  const interval = getIntervalFromGQLV2Frequency(tier.frequency);
+  return {
+    ...tier,
+    id: tier.legacyId, // The order keys in the settings are legacy ids
+    interval: interval === INTERVALS.oneTime ? null : interval,
+    amount: tier.amount.valueInCents,
+    minimumAmount: tier.minimumAmount.valueInCents,
+    goal: tier.goal.valueInCents,
+    contributors: getCardContributors(tier.contributors),
+    stats: {
+      availableQuantity: tier.availableQuantity,
+      totalDonated: tier.stats?.totalAmountReceived.valueInCents,
+      totalRecurringDonations: tier.stats?.recurringAmount.valueInCents,
+      contributors: { all: tier.contributors.totalCount },
+    },
+  };
+};
+
+/** Adapts an event, a project or a connected collective to the props of the contribute cards */
+const getCardAccount = <
+  T extends { legacyId: number; contributors?: CardContributors; totalFinancialContributors?: number },
+>(
+  account: T,
+) => ({
+  ...account,
+  id: account.legacyId, // The order keys in the settings are legacy ids
+  contributors: getCardContributors(account.contributors),
+  stats: { backers: { all: account.totalFinancialContributors } },
+});
+
+/** Adapts the account to what the page and the contribute cards read */
+const getPageCollective = (account: ContributePageAccount) => {
+  const accountWithContributions = 'contributorsWithoutTier' in account ? account : null;
+  return {
+    ...account,
+    host: 'host' in account ? account.host : null,
+    parent: 'parent' in account ? account.parent : null,
+    hasFinancialContributors: Boolean(accountWithContributions?.backers.totalCount),
+    contributorsWithoutTier: getCardContributors(accountWithContributions?.contributorsWithoutTier),
+    stats: { backers: { all: accountWithContributions?.totalFinancialContributors } },
+    tiers: (accountWithContributions?.tiers?.nodes ?? []).filter(tier => tier !== null).map(getCardTier),
+    events: (account.events?.nodes ?? []).filter(event => event !== null).map(getCardAccount),
+    projects: (account.projects?.nodes ?? []).filter(project => project !== null).map(getCardAccount),
+    connectedCollectives: (account.connectedCollectives?.nodes ?? [])
+      .filter(member => member?.account)
+      .map(member => ({ id: member!.legacyId, collective: getCardAccount(member!.account!) })),
+  };
+};
+
+type ContributePageCollective = ReturnType<typeof getPageCollective>;
 
 type WayToContribute = {
   ContributeCardComponent: React.ElementType;
@@ -70,11 +130,9 @@ type WayToContribute = {
 type ContributePageProps = {
   slug?: string;
   verb: string;
-  data?: {
-    loading?: boolean;
-    error?: unknown;
-    Collective?: ContributePageCollective;
-  };
+  data?: ContributePageQuery;
+  loading?: boolean;
+  error?: React.ComponentProps<typeof ErrorPage>['error'];
   LoggedInUser?: LoggedInUser | null;
   router: NextRouter;
 };
@@ -89,7 +147,7 @@ class ContributePage extends React.Component<ContributePageProps> {
   }
 
   componentDidUpdate(prevProps: ContributePageProps) {
-    if (prevProps.data?.Collective !== this.props.data?.Collective) {
+    if (prevProps.data?.account !== this.props.data?.account) {
       this.fixParentInURL();
     }
   }
@@ -97,19 +155,17 @@ class ContributePage extends React.Component<ContributePageProps> {
   fixParentInURL() {
     // There's no nested route for the events/projects lists (e.g. `/:parent/projects/:slug/events`)
     if (!['events', 'projects'].includes(this.props.verb)) {
-      addParentToURLIfMissing(this.props.router, this.props.data?.Collective, `/${this.props.verb}`);
+      addParentToURLIfMissing(this.props.router, this.props.data?.account, `/${this.props.verb}`);
     }
   }
 
-  getFinancialContributorsWithoutTier = memoizeOne((contributors: Contributor[]) => {
-    return contributors.filter(c => c.isBacker && (c.tiersIds.length === 0 || c.tiersIds[0] === null));
-  });
+  getPageCollective = memoizeOne(getPageCollective);
 
   hasContributors = memoizeOne((collective: ContributePageCollective, verb: string) => {
-    const hasFinancial = collective.contributors.some(c => c.isBacker);
-    const hasEventContributors = collective.events?.some(event => event.contributors.length > 0);
-    const hasProjectContributors = collective.projects?.some(project => project.contributors.length > 0);
-    const hasConnectedCollectiveContributors = collective.connectedCollectives?.some(
+    const hasFinancial = collective.hasFinancialContributors;
+    const hasEventContributors = collective.events.some(event => event.contributors.length > 0);
+    const hasProjectContributors = collective.projects.some(project => project.contributors.length > 0);
+    const hasConnectedCollectiveContributors = collective.connectedCollectives.some(
       connectedCollective => connectedCollective.collective.contributors.length > 0,
     );
 
@@ -155,7 +211,7 @@ class ContributePage extends React.Component<ContributePageProps> {
     // Financial contributions
     if ((showAll || verb === 'tiers') && canContribute) {
       // Tiers + custom contribution
-      const sortedTiers = sortTiersForCollective(collective, collective.tiers!); // The page query always selects the tiers
+      const sortedTiers = sortTiersForCollective(collective, collective.tiers);
       sortedTiers.forEach(tier => {
         if (tier === 'custom') {
           waysToContribute.push({
@@ -164,7 +220,7 @@ class ContributePage extends React.Component<ContributePageProps> {
             props: {
               hideContributors: !hasContributors,
               collective: collective,
-              contributors: this.getFinancialContributorsWithoutTier(collective.contributors),
+              contributors: collective.contributorsWithoutTier,
               stats: collective.stats.backers,
             },
           });
@@ -183,8 +239,8 @@ class ContributePage extends React.Component<ContributePageProps> {
       });
 
       // Tickets
-      const tickets = collective.tiers?.filter(t => t.type === TierTypes.TICKET);
-      if (tickets && tickets.length > 0) {
+      const tickets = collective.tiers.filter(t => t.type === TierTypes.TICKET);
+      if (tickets.length > 0) {
         const ticketOrderKeys = getCollectiveTicketsOrder(collective);
         const sortedTickets = sortTickets(tickets, ticketOrderKeys);
         sortedTickets.forEach(ticket => {
@@ -204,7 +260,7 @@ class ContributePage extends React.Component<ContributePageProps> {
 
     // Projects
     if (showAll || verb === 'projects') {
-      const projects = collective.projects || [];
+      const projects = collective.projects;
       if (projects.length > 0) {
         // The keys are only read, `EMPTY_ARRAY` is never mutated
         const projectOrderKeys = get(collective.settings, PROJECTS_ORDER_KEY, EMPTY_ARRAY as never) as number[];
@@ -241,7 +297,7 @@ class ContributePage extends React.Component<ContributePageProps> {
 
     // Connected collectives
     if (showAll || verb === 'connected-collectives') {
-      const connectedCollectives = collective.connectedCollectives || [];
+      const connectedCollectives = collective.connectedCollectives;
       if (connectedCollectives.length > 0) {
         const connectedCollectivesOrderKeys = get(
           collective.settings,
@@ -313,15 +369,15 @@ class ContributePage extends React.Component<ContributePageProps> {
   }
 
   render() {
-    const { LoggedInUser, data = {}, verb, slug } = this.props;
+    const { LoggedInUser, data, loading, error, verb, slug } = this.props;
 
-    if (!data || !data.Collective) {
-      return <ErrorPage data={data} />;
-    } else if (isHiddenAccount(data.Collective)) {
+    if (!data?.account) {
+      return <ErrorPage loading={loading} error={error || { type: ERROR.NOT_FOUND }} />;
+    } else if (isHiddenAccount(data.account)) {
       return <Custom404 />;
     }
 
-    const collective = data.Collective;
+    const collective = this.getPageCollective(data.account);
     const collectiveName = collective?.name || slug;
     const waysToContribute = this.getWaysToContribute(collective, verb);
     const { title, subtitle } = this.getTitle(verb, collectiveName);
@@ -329,10 +385,10 @@ class ContributePage extends React.Component<ContributePageProps> {
       <div>
         <Header LoggedInUser={LoggedInUser} {...this.getPageMetadata(collective)} collective={collective} />
         <Body>
-          {data.loading ? (
+          {loading ? (
             <Loading />
           ) : (
-            <CollectiveThemeProvider collective={data.Collective}>
+            <CollectiveThemeProvider collective={collective}>
               <div className="pb-3">
                 <CollectiveNavbar collective={collective} selectedCategory={NAVBAR_CATEGORIES.CONTRIBUTE} />
                 <div className="mx-auto my-8 max-w-[1260px] px-[15px] sm:px-[30px]">
@@ -406,17 +462,35 @@ class ContributePage extends React.Component<ContributePageProps> {
   }
 }
 
-const contributePageQuery = gqlV1 /* GraphQL */ `
+const contributeCardContributorFieldsFragment = gql`
+  fragment ContributeCardContributorFields on Contributor {
+    id
+    account {
+      id
+      name
+      slug
+      type
+      imageUrl(height: 64)
+      isIncognito
+      ... on Individual {
+        isGuest
+      }
+    }
+  }
+`;
+
+const contributePageQuery = gql`
   query ContributePage(
     $slug: String!
-    $nbContributorsPerContributeCard: Int
+    $nbContributorsPerContributeCard: Int!
     $includeTiers: Boolean!
     $includeEvents: Boolean!
     $includeProjects: Boolean!
     $includeConnectedCollectives: Boolean!
   ) {
-    Collective(slug: $slug) {
+    account(slug: $slug, throwIfMissing: false) {
       id
+      legacyId
       slug
       name
       type
@@ -430,87 +504,173 @@ const contributePageQuery = gqlV1 /* GraphQL */ `
         id
         country
       }
-      parentCollective {
-        id
-        slug
-        backgroundImageUrl
-        imageUrl
-      }
       features {
         id
-        ...NavbarFieldsV1
+        ...NavbarFields
       }
-      host {
-        id
-        name
-        slug
-        type
-        location {
+      ... on AccountWithParent {
+        parent {
           id
-          country
-        }
-      }
-      stats {
-        id
-        backers {
-          id
-          all
-        }
-      }
-      contributors {
-        id
-        name
-        isBacker
-        collectiveSlug
-        type
-        isIncognito
-        tiersIds
-      }
-      tiers @include(if: $includeTiers) {
-        id
-        ...ContributeCardTierFields
-      }
-      events(includePastEvents: true, includeInactive: true) @include(if: $includeEvents) {
-        id
-        ...ContributeCardEventFields
-      }
-      projects @include(if: $includeProjects) {
-        id
-        ...ContributeCardProjectFields
-      }
-      connectedCollectives: members(role: "CONNECTED_COLLECTIVE") @include(if: $includeConnectedCollectives) {
-        id
-        collective: member {
-          id
-          slug
           name
+          slug
+          backgroundImageUrl
+          imageUrl
+        }
+      }
+      ... on AccountWithHost {
+        host {
+          id
+          name
+          slug
           type
-          description
-          backgroundImageUrl(height: 208)
-          stats {
+          location {
             id
-            backers {
-              id
-              all
-            }
+            country
           }
-          contributors(limit: $nbContributorsPerContributeCard) {
+        }
+      }
+      ... on Organization {
+        host {
+          id
+          name
+          slug
+          type
+          location {
+            id
+            country
+          }
+        }
+      }
+      ... on AccountWithContributions {
+        totalFinancialContributors
+        backers: contributors(limit: 1, roles: [BACKER]) {
+          totalCount
+        }
+        contributorsWithoutTier: contributors(limit: $nbContributorsPerContributeCard, roles: [BACKER], tier: null) {
+          nodes {
             id
             ...ContributeCardContributorFields
+          }
+        }
+        tiers(limit: 100) @include(if: $includeTiers) {
+          nodes {
+            id
+            legacyId
+            name
+            slug
+            description
+            useStandalonePage
+            frequency
+            currency
+            button
+            amountType
+            endsAt
+            type
+            maxQuantity
+            availableQuantity
+            goal {
+              valueInCents
+            }
+            amount {
+              valueInCents
+            }
+            minimumAmount {
+              valueInCents
+            }
+            stats {
+              id
+              totalAmountReceived {
+                valueInCents
+              }
+              recurringAmount {
+                valueInCents
+              }
+            }
+            contributors(limit: $nbContributorsPerContributeCard) {
+              totalCount
+              nodes {
+                id
+                ...ContributeCardContributorFields
+              }
+            }
+          }
+        }
+      }
+      events: childrenAccounts(accountType: [EVENT], limit: 100) @include(if: $includeEvents) {
+        nodes {
+          id
+          legacyId
+          slug
+          name
+          description
+          backgroundImageUrl(height: 208)
+          ... on Event {
+            startsAt
+            endsAt
+            totalFinancialContributors
+            contributors(limit: $nbContributorsPerContributeCard, roles: [BACKER, ATTENDEE]) {
+              nodes {
+                id
+                ...ContributeCardContributorFields
+              }
+            }
+          }
+        }
+      }
+      projects: childrenAccounts(accountType: [PROJECT], limit: 100) @include(if: $includeProjects) {
+        nodes {
+          id
+          legacyId
+          slug
+          name
+          description
+          isActive
+          isArchived
+          backgroundImageUrl(height: 208)
+          ... on AccountWithContributions {
+            totalFinancialContributors
+            contributors(limit: $nbContributorsPerContributeCard, roles: [BACKER]) {
+              nodes {
+                id
+                ...ContributeCardContributorFields
+              }
+            }
+          }
+        }
+      }
+      connectedCollectives: members(role: [CONNECTED_ACCOUNT], includeInherited: false)
+        @include(if: $includeConnectedCollectives) {
+        nodes {
+          id
+          legacyId
+          account {
+            id
+            legacyId
+            slug
+            name
+            type
+            description
+            backgroundImageUrl(height: 208)
+            ... on AccountWithContributions {
+              totalFinancialContributors
+              contributors(limit: $nbContributorsPerContributeCard) {
+                nodes {
+                  id
+                  ...ContributeCardContributorFields
+                }
+              }
+            }
           }
         }
       }
     }
   }
-  ${fragments.collectiveNavbarFieldsFragment}
-  ${fragments.contributeCardTierFieldsFragment}
-  ${fragments.contributeCardEventFieldsFragment}
-  ${fragments.contributeCardProjectFieldsFragment}
+  ${accountNavbarFieldsFragment}
+  ${contributeCardContributorFieldsFragment}
 `;
 
 const addContributePageData = ssrGraphQLQuery({
   query: contributePageQuery,
-  context: API_V1_CONTEXT,
   getVariablesFromProps: (props: Partial<Pick<ContributePageProps, 'slug' | 'verb'>>) => ({
     slug: props.slug,
     nbContributorsPerContributeCard: MAX_CONTRIBUTORS_PER_CONTRIBUTE_CARD,
