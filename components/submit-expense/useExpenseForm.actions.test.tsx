@@ -55,9 +55,11 @@ const values = (overrides = {}) => ({
   ...overrides,
 });
 
-async function setup(world = undefined) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function setup(world: any = undefined) {
   const me = loggedInAccount({ slug: 'jane', payoutMethods: [payoutMethod()] });
-  const state = world ?? {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const state: any = world ?? {
     loggedInAccount: me,
     accounts: {
       collective: collective(),
@@ -77,7 +79,7 @@ async function setup(world = undefined) {
     }),
     DeletePayoutMethod: vars => {
       state.loggedInAccount.payoutMethods = state.loggedInAccount.payoutMethods.filter(
-        pm => pm.id !== vars.payoutMethodId,
+        (pm: any) => pm.id !== vars.payoutMethodId,
       );
       state.accounts.jane.payoutMethods = state.loggedInAccount.payoutMethods;
       return { removePayoutMethod: { __typename: 'PayoutMethod', id: vars.payoutMethodId } };
@@ -133,7 +135,7 @@ describe('useExpenseForm actions', () => {
       payeeSlug: 'jane',
     });
     expect(formQueriesSince()).toBe(1);
-    expect(form.current.options.payoutMethods.map(pm => pm.id)).toContain('pm-created');
+    expect(form.current.options.payoutMethods!.map(pm => pm.id)).toContain('pm-created');
     expect(form.current.values.payoutMethodId).toBe('pm-created');
     expect(form.current.values.newPayoutMethod).toEqual({ data: {} });
   });
@@ -149,7 +151,7 @@ describe('useExpenseForm actions', () => {
         other: collective({ slug: 'other', host: recipientHost }),
       },
     };
-    const { form, mock } = await setup(world);
+    const { form, mock } = await setup(world as never);
     await run(() => form.current.setFieldValue('payeeSlug', 'other') as Promise<unknown>);
     await run(() =>
       form.current.actions
@@ -195,7 +197,7 @@ describe('useExpenseForm actions', () => {
     expect(mockRefetchLoggedInUser).toHaveBeenCalled();
     expect(form.current.values.payeeSlug).toBe('new-org');
     expect(form.current.touched.payeeSlug).toBe(true);
-    expect(form.current.options.payoutProfiles.map(p => p.slug)).toContain('new-org');
+    expect(form.current.options.payoutProfiles!.map(p => p.slug)).toContain('new-org');
   });
 
   it('updates the legal name and picks up the change without delay', async () => {
@@ -205,7 +207,7 @@ describe('useExpenseForm actions', () => {
       account: { id: 'jane-id', legalName: 'Jane Legal' },
     });
     expect(formQueriesSince()).toBe(1);
-    expect(form.current.options.payee.legalName).toBe('Jane Legal');
+    expect(form.current.options.payee!.legalName).toBe('Jane Legal');
   });
 
   it('updates the US-entity status and picks up the change without delay', async () => {
@@ -215,7 +217,7 @@ describe('useExpenseForm actions', () => {
       account: { id: 'jane-id', isUSEntity: true },
     });
     expect(formQueriesSince()).toBe(1);
-    expect(form.current.options.payee.isUSEntity).toBe(true);
+    expect(form.current.options.payee!.isUSEntity).toBe(true);
   });
 
   it('reports mutation errors to the caller without resyncing', async () => {

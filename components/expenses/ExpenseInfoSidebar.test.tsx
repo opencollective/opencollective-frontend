@@ -28,7 +28,7 @@ describe('ExpenseInfoSidebar', () => {
 
   it('does not crash when the collective has no stats', () => {
     renderSidebar(collectiveWith(undefined));
-    expect(getBalance().textContent).toBe('');
+    expect(getBalance()!.textContent).toBe('');
   });
 
   it('does not display a blocked amount when only the balance is loaded', () => {

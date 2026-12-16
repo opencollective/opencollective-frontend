@@ -2,8 +2,8 @@ import { DEFAULT_SEARCH_TYPES, FILTERS, normalizeSearchTypes } from '../search-p
 
 describe('normalizeSearchTypes', () => {
   it('returns default multi-select types when query is missing or empty', () => {
-    expect(normalizeSearchTypes(undefined)).toEqual(DEFAULT_SEARCH_TYPES);
-    expect(normalizeSearchTypes(null)).toEqual(DEFAULT_SEARCH_TYPES);
+    expect(normalizeSearchTypes(undefined as unknown as string)).toEqual(DEFAULT_SEARCH_TYPES);
+    expect(normalizeSearchTypes(null as unknown as string)).toEqual(DEFAULT_SEARCH_TYPES);
     expect(normalizeSearchTypes('')).toEqual(DEFAULT_SEARCH_TYPES);
   });
 

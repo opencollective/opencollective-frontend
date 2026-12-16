@@ -9,7 +9,7 @@ import { CreateLegalEntityPayeeForm } from './CreateLegalEntityPayeeForm';
 
 jest.mock('../../InputCountry', () => ({
   __esModule: true,
-  default: ({ onChange }) => (
+  default: ({ onChange }: { onChange: (value: unknown) => void }) => (
     <React.Fragment>
       <button type="button" data-testid="pick-JO" onClick={() => onChange('JO')}>
         JO

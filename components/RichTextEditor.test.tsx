@@ -52,7 +52,7 @@ describe('RichTextEditor', () => {
     it('parses youtube watch URLs', () => {
       const { ref } = renderEditor();
 
-      expect(ref.current.parseServiceLink('https://www.youtube.com/watch?v=G2IWYXxO324')).toEqual({
+      expect(ref.current!.parseServiceLink('https://www.youtube.com/watch?v=G2IWYXxO324')).toEqual({
         service: 'youtube',
         id: 'G2IWYXxO324',
       });
@@ -61,7 +61,7 @@ describe('RichTextEditor', () => {
     it('parses youtu.be URLs', () => {
       const { ref } = renderEditor();
 
-      expect(ref.current.parseServiceLink('https://youtu.be/G2IWYXxO324')).toEqual({
+      expect(ref.current!.parseServiceLink('https://youtu.be/G2IWYXxO324')).toEqual({
         service: 'youtube',
         id: 'G2IWYXxO324',
       });
@@ -70,7 +70,7 @@ describe('RichTextEditor', () => {
     it('returns empty object for unsupported URLs', () => {
       const { ref } = renderEditor();
 
-      expect(ref.current.parseServiceLink('https://example.com/video')).toEqual({});
+      expect(ref.current!.parseServiceLink('https://example.com/video')).toEqual({});
     });
   });
 
@@ -78,7 +78,7 @@ describe('RichTextEditor', () => {
     it('builds a privacy-enhanced youtube embed URL', () => {
       const { ref } = renderEditor();
 
-      expect(ref.current.constructVideoEmbedURL('youtube', 'G2IWYXxO324')).toBe(
+      expect(ref.current!.constructVideoEmbedURL('youtube', 'G2IWYXxO324')).toBe(
         'https://www.youtube-nocookie.com/embed/G2IWYXxO324',
       );
     });
@@ -86,7 +86,7 @@ describe('RichTextEditor', () => {
     it('returns null for unsupported services', () => {
       const { ref } = renderEditor();
 
-      expect(ref.current.constructVideoEmbedURL('vimeo', '123456')).toBeNull();
+      expect(ref.current!.constructVideoEmbedURL('vimeo', '123456')).toBeNull();
     });
   });
 
@@ -94,9 +94,9 @@ describe('RichTextEditor', () => {
     it('inserts a youtube iframe with referrer policy for YouTube error 153', () => {
       const { ref } = renderEditor();
       const insertAttachment = jest.fn();
-      jest.spyOn(ref.current, 'getEditor').mockReturnValue(asEditor({ insertAttachment }));
+      jest.spyOn(ref.current!, 'getEditor').mockReturnValue(asEditor({ insertAttachment }));
 
-      ref.current.embedIframe('https://www.youtube.com/watch?v=G2IWYXxO324');
+      ref.current!.embedIframe('https://www.youtube.com/watch?v=G2IWYXxO324');
 
       expect(insertAttachment).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -114,9 +114,9 @@ describe('RichTextEditor', () => {
     it('does not add referrer policy for anchor.fm embeds', () => {
       const { ref } = renderEditor();
       const insertAttachment = jest.fn();
-      jest.spyOn(ref.current, 'getEditor').mockReturnValue(asEditor({ insertAttachment }));
+      jest.spyOn(ref.current!, 'getEditor').mockReturnValue(asEditor({ insertAttachment }));
 
-      ref.current.embedIframe('https://anchor.fm/my-podcast/embed/episodes/my-episode-e123abc');
+      ref.current!.embedIframe('https://anchor.fm/my-podcast/embed/episodes/my-episode-e123abc');
 
       expect(insertAttachment).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -138,12 +138,12 @@ describe('RichTextEditor', () => {
         hrefs,
         getDocument: () => ({
           toString: () => text,
-          getCommonAttributesAtRange: range => ({
+          getCommonAttributesAtRange: (range: any) => ({
             href: hrefs.find(h => h.range[0] === range[0] && h.range[1] === range[1])?.href,
           }),
         }),
         getSelectedRange: () => selectedRange,
-        setSelectedRange: range => {
+        setSelectedRange: (range: any) => {
           selectedRange = range;
         },
         canActivateAttribute: () => true,
@@ -163,12 +163,12 @@ describe('RichTextEditor', () => {
       const editor = mockEditor(text, () => {
         depth++;
         maxDepth = Math.max(maxDepth, depth);
-        ref.current.handleChange({ target: { innerText: text } });
+        ref.current!.handleChange({ target: { innerText: text } });
         depth--;
       });
-      jest.spyOn(ref.current, 'getEditor').mockReturnValue(asEditor(editor));
+      jest.spyOn(ref.current!, 'getEditor').mockReturnValue(asEditor(editor));
 
-      ref.current.handleChange({ target: { innerText: text } });
+      ref.current!.handleChange({ target: { innerText: text } });
 
       expect(maxDepth).toBe(1);
       expect(editor.activateAttribute).toHaveBeenCalledTimes(urls.length);
@@ -190,8 +190,8 @@ describe('RichTextEditor', () => {
       const attachment = JSON.parse(
         new DOMParser()
           .parseFromString(hiddenInput.value, 'text/html')
-          .querySelector('figure')
-          .getAttribute('data-trix-attachment'),
+          .querySelector('figure')!
+          .getAttribute('data-trix-attachment')!,
       );
 
       expect(attachment.contentType).toBe('--embed-iframe-video');
@@ -216,7 +216,7 @@ describe('RichTextEditor', () => {
       const Trix = require('trix').default; // eslint-disable-line @typescript-eslint/no-require-imports
       Trix.HTMLSanitizer.setHTML = originalSetHTML;
 
-      ref.current.trixBeforeInitialize();
+      ref.current!.trixBeforeInitialize();
 
       Trix.HTMLSanitizer.setHTML(
         document.createElement('div'),

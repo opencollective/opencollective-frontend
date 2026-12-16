@@ -8,7 +8,7 @@ import { createWebAuthnRegistrationOptionsMutation, DevicesSettings } from './De
 
 const mockStartRegistration = jest.fn();
 jest.mock('@simplewebauthn/browser', () => ({
-  startRegistration: (...args) => mockStartRegistration(...args),
+  startRegistration: (...args: unknown[]) => mockStartRegistration(...args),
 }));
 
 describe('DevicesSettings', () => {

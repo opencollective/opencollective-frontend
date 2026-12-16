@@ -79,7 +79,7 @@ test.describe('Redirect after a card contribution', { tag: STRIPE_TAG }, () => {
     await goToPaymentStep(page, `${scenario.urls.donate}?redirect=https://google.com`, guestEmail());
     await fillTestCard(await chooseNewPaymentMethod(page));
     await submitPaymentStep(page, async () => new URL(page.url()).pathname === '/external-redirect');
-    expect(new URL(page.url()).origin).toBe(new URL(baseURL).origin);
+    expect(new URL(page.url()).origin).toBe(new URL(baseURL!).origin);
     await expect(page.getByText('Your request is currently being redirected to https://google.com')).toBeVisible();
   });
 });

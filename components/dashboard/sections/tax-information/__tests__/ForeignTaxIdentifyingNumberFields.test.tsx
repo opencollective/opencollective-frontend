@@ -113,7 +113,7 @@ describe('ForeignTaxIdentifyingNumberFields', () => {
     submit();
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
     expect(input).toBeDisabled();
-    resolveSubmit();
+    resolveSubmit!();
     await waitFor(() => expect(input).toBeEnabled());
   });
 

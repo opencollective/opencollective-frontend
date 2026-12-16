@@ -109,12 +109,12 @@ describe('PayExpenseModal balance category picker', () => {
 
     const input = document.getElementById('balanceAccountingCategory');
     expect(input).toBeTruthy();
-    await userEvent.click(input);
+    await userEvent.click(input!);
     await waitFor(() => {
       expect(screen.getByText('1051 - Mercury Checking')).toBeInTheDocument();
     });
 
-    await userEvent.type(input, 'stripe');
+    await userEvent.type(input!, 'stripe');
     await waitFor(() => {
       expect(screen.getByText('1030 - Stripe Clearing')).toBeInTheDocument();
     });

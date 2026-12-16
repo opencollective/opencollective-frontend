@@ -17,12 +17,12 @@ jest.mock('@apollo/client', () => ({
 
 jest.mock('../../components/AuthenticatedPage', () => ({
   __esModule: true,
-  default: ({ children }) => children({ collective: { slug: 'me' } }),
+  default: ({ children }: any) => children({ collective: { slug: 'me' } }),
 }));
 
 jest.mock('../../components/EditOrderModal', () => ({
   __esModule: true,
-  default: props => {
+  default: (props: any) => {
     mockEditOrderModal(props);
     return (
       <button type="button" onClick={() => props.onSuccess()}>
@@ -34,7 +34,7 @@ jest.mock('../../components/EditOrderModal', () => ({
 
 jest.mock('../../components/LinkCollective', () => ({
   __esModule: true,
-  default: ({ collective }) => <span>{collective.name}</span>,
+  default: ({ collective }: any) => <span>{collective.name}</span>,
 }));
 
 const makeOrder = (id: string, status: 'ACTIVE' | 'ERROR', toAccountName: string) => ({

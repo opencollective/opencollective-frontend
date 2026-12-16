@@ -33,7 +33,7 @@ const me = { id: 'me', slug: 'me', name: 'Me', type: 'INDIVIDUAL', legalName: 'M
 const preloaded = [1, 2, 3, 4, 5].map(i => ({ id: `v${i}`, slug: `vendor-${i}`, name: `Vendor ${i}`, type: 'VENDOR' }));
 const sixthVendor = { id: 'v6', slug: 'vendor-6', name: 'Vendor 6', type: 'VENDOR', legalName: 'Vendor 6' };
 
-function formWithPayee(payee, vendorsForAccount) {
+function formWithPayee(payee: any, vendorsForAccount: any) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const form: any = {
     initialLoading: false,
@@ -68,7 +68,7 @@ function formWithPayee(payee, vendorsForAccount) {
   );
 }
 
-const renderWithPayee = (payee, vendorsForAccount) => render(formWithPayee(payee, vendorsForAccount));
+const renderWithPayee = (payee: any, vendorsForAccount: any) => render(formWithPayee(payee, vendorsForAccount));
 
 describe('WhoIsGettingPaidForm vendor payee', () => {
   it('checks the vendor option for a preloaded vendor', () => {

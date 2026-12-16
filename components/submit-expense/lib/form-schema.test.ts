@@ -56,7 +56,7 @@ const validInvoice = (overrides: Partial<ExpenseFormValues> = {}): ExpenseFormVa
 });
 
 /** Validates the values and returns the errors the way the form reports them */
-const errorsFor = (schemaOptions: Omit<ExpenseFormOptions, 'schema'>, values: ExpenseFormValues, pick?) => {
+const errorsFor = (schemaOptions: Omit<ExpenseFormOptions, 'schema'>, values: ExpenseFormValues, pick?: any) => {
   const result = buildFormSchema(schemaOptions, intl, pick).safeParse(values, { error: getCustomZodErrorMap(intl) });
   const errors = {};
   if (!result.success) {
@@ -121,7 +121,7 @@ describe('buildFormSchema', () => {
   describe('item dates', () => {
     const withoutDate = () =>
       validInvoice({
-        expenseItems: [{ ...validInvoice().expenseItems[0], incurredAt: null }],
+        expenseItems: [{ ...validInvoice().expenseItems![0], incurredAt: null }],
       });
     const notPayeeAdmin = {
       isAdminOfPayee: false,
@@ -212,7 +212,7 @@ describe('buildFormSchema', () => {
 
     it('requires an exchange rate for items in another currency', () => {
       const values = validInvoice();
-      values.expenseItems[0].amount.currency = 'EUR';
+      values.expenseItems![0].amount!.currency = 'EUR';
       expect(errorsFor(options(), values)).toEqual({
         expenseItems: [{ amount: { exchangeRate: { value: 'Missing exchange rate' } } }],
       });

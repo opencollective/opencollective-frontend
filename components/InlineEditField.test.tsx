@@ -13,7 +13,7 @@ jest.mock('next/router', () => {
   return {
     __esModule: true,
     default: { router, push: jest.fn(), events: router.events },
-    withRouter: Component => Component,
+    withRouter: (Component: any) => Component,
     useRouter: () => router,
   };
 });
@@ -43,7 +43,7 @@ const renderField = (mocks = []) =>
             canEdit
             showEditIcon
             warnIfUnsavedChanges
-            prepareVariables={(values, html) => ({ values: { id: values.id, html } })}
+            prepareVariables={(values: any, html: any) => ({ values: { id: values.id, html } })}
           />
         </ThemeProvider>
       </IntlProvider>
@@ -56,9 +56,9 @@ describe('InlineEditField', () => {
 
     const { container } = renderField();
 
-    await userEvent.click(container.querySelector('[data-cy="InlineEditField-Trigger-html"]'));
+    await userEvent.click(container.querySelector('[data-cy="InlineEditField-Trigger-html"]')!);
     await userEvent.type(screen.getByRole('textbox'), ' edited');
-    await userEvent.click(container.querySelector('[data-cy="InlineEditField-Btn-Cancel"]'));
+    await userEvent.click(container.querySelector('[data-cy="InlineEditField-Btn-Cancel"]')!);
 
     expect(confirmSpy).toHaveBeenCalled();
 
@@ -66,8 +66,8 @@ describe('InlineEditField', () => {
   });
 
   it('shows the mutation error without leaving an unhandled promise rejection', async () => {
-    const unhandledRejections = [];
-    const onUnhandledRejection = reason => unhandledRejections.push(reason);
+    const unhandledRejections: any = [];
+    const onUnhandledRejection = (reason: any) => unhandledRejections.push(reason);
     process.on('unhandledRejection', onUnhandledRejection);
 
     const mocks = [
@@ -79,10 +79,10 @@ describe('InlineEditField', () => {
     ];
 
     try {
-      const { container } = renderField(mocks);
-      await userEvent.click(container.querySelector('[data-cy="InlineEditField-Trigger-html"]'));
+      const { container } = renderField(mocks as never);
+      await userEvent.click(container.querySelector('[data-cy="InlineEditField-Trigger-html"]')!);
       await userEvent.type(screen.getByRole('textbox'), ' edited');
-      await userEvent.click(container.querySelector('[data-cy="InlineEditField-Btn-Save"]'));
+      await userEvent.click(container.querySelector('[data-cy="InlineEditField-Btn-Save"]')!);
 
       expect(await screen.findByText('Item not found')).toBeInTheDocument();
       // Editor stays open so the user can fix their input

@@ -45,7 +45,7 @@ const options = (overrides: Record<string, any> = {}): ExpenseFormOptions =>
     expenseCurrency: Currency.USD,
     accountingCategories: [{ id: 'cat-1' }],
     ...overrides,
-  }) as ExpenseFormOptions;
+  }) as unknown as ExpenseFormOptions;
 
 const context = (overrides: Partial<ReconcileContext> = {}): ReconcileContext => ({
   phase: 'ready',
@@ -64,7 +64,7 @@ type Step = { values?: Partial<ExpenseFormValues>; options?: Record<string, any>
  * applies each change the same way, and returns the result of the first run after the last change.
  */
 const afterChange = (base: Step, ...changes: Step[]) => {
-  let state = null;
+  let state: any = null;
   let currentValues = values(base.values);
   let step = base;
   const run = () => {
@@ -80,7 +80,7 @@ const afterChange = (base: Step, ...changes: Step[]) => {
   };
 
   settle();
-  let result;
+  let result!: ReturnType<typeof run>;
   changes.forEach((change, i) => {
     step = { options: { ...step.options, ...change.options }, context: { ...step.context, ...change.context } };
     currentValues = { ...currentValues, ...change.values };
@@ -234,7 +234,7 @@ describe('reconcileExpenseForm', () => {
       { values: { accountSlug: 'elsewhere' }, options: { host: { slug: 'host-two' }, vendorsForAccount: [] } },
     );
     // Cleared; the payee default then applies on the next run
-    expect(result.patch.payeeSlug).toBeNull();
+    expect(result!.patch.payeeSlug).toBeNull();
   });
 
   it('clears the vendor picker when the Host loads without vendors', () => {
@@ -255,7 +255,7 @@ describe('reconcileExpenseForm', () => {
     it('keeps the attachments of an expense being loaded', () => {
       const expense = existingExpense({ items: [{ ...existingExpense().items[0], url: 'item.pdf' }] });
       const { patch } = firstRun({ expenseTypeOption: undefined }, { expense }, { phase: 'loading' });
-      expect(patch.expenseItems[0].attachment).toBe('item.pdf');
+      expect(patch.expenseItems![0].attachment).toBe('item.pdf');
       expect(patch).not.toHaveProperty('invoiceFile');
     });
 
@@ -270,10 +270,10 @@ describe('reconcileExpenseForm', () => {
         },
         { values: { expenseTypeOption: ExpenseType.INVOICE } },
       );
-      expect(result.patch).toEqual(
+      expect(result!.patch).toEqual(
         expect.objectContaining({ invoiceFile: 'r.pdf', hasInvoiceOption: YesNoOption.YES }),
       );
-      expect(result.patch.expenseItems[0].attachment).toBeNull();
+      expect(result!.patch.expenseItems![0].attachment).toBeNull();
     });
 
     it('moves several receipts to the additional attachments', () => {
@@ -285,8 +285,8 @@ describe('reconcileExpenseForm', () => {
         { values: { expenseTypeOption: ExpenseType.RECEIPT, expenseItems: items, additionalAttachments: ['x.pdf'] } },
         { values: { expenseTypeOption: ExpenseType.INVOICE } },
       );
-      expect(result.patch.additionalAttachments).toEqual(['x.pdf', 'a.pdf', 'b.pdf']);
-      expect(result.patch.expenseItems.map(i => i.attachment)).toEqual([null, null]);
+      expect(result!.patch.additionalAttachments).toEqual(['x.pdf', 'a.pdf', 'b.pdf']);
+      expect(result!.patch.expenseItems!.map((i: any) => i.attachment)).toEqual([null, null]);
     });
 
     it('moves the invoice file to the item receipts', () => {
@@ -294,8 +294,8 @@ describe('reconcileExpenseForm', () => {
         { values: { invoiceFile: 'i.pdf' } },
         { values: { expenseTypeOption: ExpenseType.RECEIPT } },
       );
-      expect(result.patch.invoiceFile).toBeNull();
-      expect(result.patch.expenseItems[0].attachment).toBe('i.pdf');
+      expect(result!.patch.invoiceFile).toBeNull();
+      expect(result!.patch.expenseItems![0].attachment).toBe('i.pdf');
     });
   });
 
@@ -310,7 +310,7 @@ describe('reconcileExpenseForm', () => {
         { values: { payeeSlug: 'vendor' }, options: { taxType: 'VAT', vendorsForAccount } },
         { values: { hasTax: true } },
       );
-      expect(result.patch.tax).toEqual({ idNumber: 'FR123', rate: 0 });
+      expect(result!.patch.tax).toEqual({ idNumber: 'FR123', rate: 0 });
     });
   });
 
@@ -335,7 +335,7 @@ describe('reconcileExpenseForm', () => {
           options: { host: { slug: 'host-two' }, accountingCategories: [{ id: 'cat-2' }] },
         },
       );
-      expect(result.patch.accountingCategoryId).toBeNull();
+      expect(result!.patch.accountingCategoryId).toBeNull();
     });
 
     it('keeps the category of an expense being edited when the list does not have it', () => {
@@ -349,7 +349,7 @@ describe('reconcileExpenseForm', () => {
         },
         { context: { phase: 'ready', hydrated: true } },
       );
-      expect(result.patch).not.toHaveProperty('accountingCategoryId');
+      expect(result!.patch).not.toHaveProperty('accountingCategoryId');
     });
   });
 
@@ -363,7 +363,7 @@ describe('reconcileExpenseForm', () => {
           allowDifferentItemCurrency: false,
         },
       );
-      expect(patch.expenseItems[0].amount.currency).toBe('EUR');
+      expect(patch.expenseItems![0].amount!.currency).toBe('EUR');
     });
 
     it('use the expense currency when missing', () => {
@@ -372,12 +372,12 @@ describe('reconcileExpenseForm', () => {
         { expenseItems: items },
         { availableReferenceCurrencies: [Currency.USD, Currency.EUR] },
       );
-      expect(patch.expenseItems[1].amount.currency).toBe('USD');
+      expect(patch.expenseItems![1].amount!.currency).toBe('USD');
     });
 
     it('follow the payout method currency', () => {
       const result = afterChange({}, { values: { payoutMethodId: 'pm-eur' } });
-      expect(result.patch.expenseItems[0].amount.currency).toBe('EUR');
+      expect(result!.patch.expenseItems![0].amount!.currency).toBe('EUR');
     });
 
     it.each([
@@ -394,7 +394,7 @@ describe('reconcileExpenseForm', () => {
         { options: o, context: { hydrated: true, ...c } },
         { values: { payoutMethodId: 'pm-eur' } },
       );
-      expect(result.patch.expenseItems).toBeUndefined();
+      expect(result!.patch.expenseItems).toBeUndefined();
     });
   });
 
@@ -404,7 +404,7 @@ describe('reconcileExpenseForm', () => {
         {},
         { values: { expenseItems: [{ description: 'Laptop', amount: { currency: 'USD', exchangeRate: null } }] } },
       );
-      expect(result.patch.title).toBe('Laptop');
+      expect(result!.patch.title).toBe('Laptop');
     });
 
     it.each([
@@ -421,7 +421,7 @@ describe('reconcileExpenseForm', () => {
         { values: v, options: o, context: c },
         { values: { expenseItems: [{ description: 'Laptop', amount: { currency: 'USD', exchangeRate: null } }] } },
       );
-      expect(result.patch).not.toHaveProperty('title');
+      expect(result!.patch).not.toHaveProperty('title');
     });
 
     it('is not overwritten while the submitter types it', () => {
@@ -429,7 +429,7 @@ describe('reconcileExpenseForm', () => {
         { values: { expenseItems: [{ description: 'Laptop', amount: { currency: 'USD' } }] } },
         { values: { title: 'My t' } },
       );
-      expect(result.patch).not.toHaveProperty('title');
+      expect(result!.patch).not.toHaveProperty('title');
     });
   });
 
@@ -439,8 +439,8 @@ describe('reconcileExpenseForm', () => {
       { values: { payoutMethodNameDiscrepancyReason: 'Joint' } },
       { values: { payoutMethodId: 'pm-eur' } },
     );
-    expect(result.patch.payoutMethodNameDiscrepancyReason).toBe('');
-    expect(result.touched).toEqual({ payoutMethodNameDiscrepancyReason: false });
+    expect(result!.patch.payoutMethodNameDiscrepancyReason).toBe('');
+    expect(result!.touched).toEqual({ payoutMethodNameDiscrepancyReason: false });
   });
 
   describe('exchange rates', () => {
@@ -457,12 +457,12 @@ describe('reconcileExpenseForm', () => {
       expect(result.exchangeRateRequests).toEqual([
         { fromCurrency: 'EUR', toCurrency: 'USD', date: new Date('2025-03-01') },
       ]);
-      expect(result.patch.expenseItems[0].amount.exchangeRate).toBeNull();
+      expect(result.patch.expenseItems![0].amount!.exchangeRate).toBeNull();
     });
 
     it('keeps listing the rates to fetch until the items change', () => {
       const result = afterChange({ values: { expenseItems: items as any } }, { values: { title: 'x' } });
-      expect(result.exchangeRateRequests).toHaveLength(1);
+      expect(result!.exchangeRateRequests).toHaveLength(1);
     });
 
     it('applies fetched rates', () => {
@@ -474,8 +474,8 @@ describe('reconcileExpenseForm', () => {
         date: '2025-03-01T00:00:00Z',
       };
       const updated = applyExchangeRates(values({ expenseItems: items as any }), Currency.USD, [rate]);
-      expect(updated.expenseItems[1].amount.exchangeRate).toEqual(rate);
-      expect(updated.expenseItems[1].amount.referenceExchangeRate).toEqual(rate);
+      expect(updated.expenseItems![1].amount!.exchangeRate).toEqual(rate);
+      expect(updated.expenseItems![1].amount!.referenceExchangeRate).toEqual(rate);
     });
 
     it('leaves the values untouched without rates', () => {
