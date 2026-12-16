@@ -7,6 +7,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { gql } from '../../../lib/graphql/helpers';
 import { ALL_VIRTUAL_CARD_LIMIT_INTERVALS, VirtualCardLimitIntervalI18n } from '../../../lib/virtual-cards/constants';
 import type {
+  DashboardAccountSettingsQuery,
   UpdateAccountSettingsMutation,
   UpdateAccountSettingsMutationVariables,
 } from '@/lib/graphql/types/v2/graphql';
@@ -47,7 +48,7 @@ const messages = defineMessages({
 });
 
 type HostVirtualCardsProps = {
-  collective: { id: number; settings?: Record<string, unknown> };
+  collective: Pick<NonNullable<DashboardAccountSettingsQuery['account']>, 'id' | 'settings'>;
 };
 
 type VirtualCardsSettings = {
@@ -112,7 +113,7 @@ const HostVirtualCards = (props: HostVirtualCardsProps) => {
   const handleSettingsUpdate = (key: string) => async (value: unknown) => {
     const { data } = await updateAccountSetting({
       variables: {
-        account: { legacyId: props.collective.id },
+        account: { id: props.collective.id },
         key,
         value,
       },

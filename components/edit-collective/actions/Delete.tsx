@@ -29,7 +29,15 @@ const deleteAccountMutation = gql`
 const { PROJECT, EVENT } = CollectiveType;
 
 type DeleteCollectiveProps = {
-  collective: { id: number; name: string; slug: string; type: string; [key: string]: unknown };
+  collective: {
+    id: string;
+    name?: string | null;
+    slug: string;
+    type: string;
+    isHost?: boolean | null;
+    hasMoneyManagement?: boolean | null;
+    permissions: { delete: { allowed: boolean } };
+  };
   router: NextRouter;
   refetchLoggedInUser?: () => Promise<unknown>;
 };
@@ -45,8 +53,8 @@ const DeleteCollective = ({ collective, ...props }: DeleteCollectiveProps) => {
   const handleDelete = async () => {
     try {
       setDeleteStatus({ ...deleteStatus, deleting: true });
-      await deleteAccount({ variables: { account: { legacyId: collective.id } } });
-      if (collective.type !== 'USER') {
+      await deleteAccount({ variables: { account: { id: collective.id } } });
+      if (collective.type !== 'INDIVIDUAL') {
         // Injected by `withUser`
         await props.refetchLoggedInUser!();
       }
@@ -59,6 +67,7 @@ const DeleteCollective = ({ collective, ...props }: DeleteCollectiveProps) => {
 
   const { deleting, error } = deleteStatus;
   const hasMoneyManagement = hasAccountMoneyManagement(collective);
+  const isDeletable = collective.permissions.delete.allowed;
 
   const closeModal = () => setShowModal(false);
 
@@ -79,7 +88,7 @@ const DeleteCollective = ({ collective, ...props }: DeleteCollectiveProps) => {
         />
       </p>
       {error && <MessageBox type="error">{error}</MessageBox>}
-      {!collective.isDeletable && ![EVENT, PROJECT].some(type => type === collective.type) ? (
+      {!isDeletable && ![EVENT, PROJECT].some(type => type === collective.type) ? (
         <MessageBox type="warning">
           <FormattedMessage
             id="collective.delete.isNotDeletable-message"
@@ -95,7 +104,7 @@ const DeleteCollective = ({ collective, ...props }: DeleteCollectiveProps) => {
             values={{ type: collective.type }}
           />
         </MessageBox>
-      ) : !collective.isDeletable && [EVENT, PROJECT].some(type => type === collective.type) ? (
+      ) : !isDeletable && [EVENT, PROJECT].some(type => type === collective.type) ? (
         <MessageBox type="warning">
           <FormattedMessage
             id="collective.event.delete.isNotDeletable-message"
@@ -107,7 +116,7 @@ const DeleteCollective = ({ collective, ...props }: DeleteCollectiveProps) => {
       <Button
         onClick={() => setShowModal(true)}
         loading={deleting}
-        disabled={hasMoneyManagement || !collective.isDeletable}
+        disabled={hasMoneyManagement || !isDeletable}
         variant="outline"
       >
         <FormattedMessage
