@@ -129,7 +129,7 @@ export const getServerSideProps = async (context: Context) => {
   }
 
   // Deals with whitelabel redirection from and to the platform
-  const redirect = getWhitelabelRedirection(context, account);
+  const redirect = getWhitelabelRedirection(context, account ?? undefined);
   if (redirect) {
     context.res?.setHeader('Cache-Control', 'no-cache');
     return {

@@ -131,7 +131,7 @@ const IMAGE_SERVICE_HASH_REGEX = /\/[0-9a-f]{7}\/(avatar|logo)[./]/;
 export const getCollectivePageCollective = (account: PageAccount) => {
   const withHost = 'host' in account ? account : null;
   const withContributions = 'financialContributors' in account ? account : null;
-  const parentAccount = 'parent' in account ? account.parent : null;
+  const parentAccount = 'parent' in account ? (account.parent ?? null) : null;
   const parent = parentAccount
     ? {
         ...parentAccount,
@@ -162,8 +162,8 @@ export const getCollectivePageCollective = (account: PageAccount) => {
       collective: { ...connected!, id: connected!.legacyId },
     })),
     stats: {
-      balance: account.stats.balance.valueInCents ?? 0,
-      yearlyBudget: account.stats.yearlyBudget.valueInCents ?? 0,
+      balance: account.stats?.balance.valueInCents ?? 0,
+      yearlyBudget: account.stats?.yearlyBudget.valueInCents ?? 0,
       backers: { all: withContributions?.totalFinancialContributors ?? 0 },
     },
     host,

@@ -20,7 +20,7 @@ type PreloadCollective = {
   slug: string;
   type?: string;
   isHost?: boolean;
-  host?: { slug?: string };
+  host?: { slug?: string } | null;
 };
 
 export const preloadCollectivePageGraphqlQueries = async (
