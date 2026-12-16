@@ -30,7 +30,6 @@ type TierContributorsProps = {
   /** Some statistics about this tier */
   contributorsStats: {
     all: number;
-    collectives: number;
     organizations: number;
     users: number;
   };
@@ -81,8 +80,7 @@ export default class TierContributors extends React.Component<TierContributorsPr
               values={{
                 orgCount: contributorsStats.organizations,
                 userCount: contributorsStats.users,
-                both:
-                  (contributorsStats.organizations || contributorsStats.collectives) && contributorsStats.users ? 1 : 0,
+                both: contributorsStats.organizations && contributorsStats.users ? 1 : 0,
                 totalCount: contributorsStats.all,
               }}
             />

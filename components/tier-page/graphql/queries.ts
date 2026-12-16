@@ -1,77 +1,108 @@
-import { gqlV1 } from '../../../lib/graphql/helpers';
+import { gql } from '../../../lib/graphql/helpers';
 
-import { collectiveNavbarFieldsFragment } from '../../collective-page/graphql/fragments';
+import { accountNavbarFieldsFragment } from '../../collective-navbar/fragments';
 
-export const tierPageQuery = gqlV1 /* GraphQL */ `
+export const tierPageQuery = gql`
   query TierPage($tierId: Int!) {
-    Tier(id: $tierId) {
+    tier(tier: { legacyId: $tierId }, throwIfMissing: false) {
       id
-      idV2
+      legacyId
       name
       slug
       description
       longDescription
       videoUrl
-      goal
       type
       currency
-      interval
+      frequency
       endsAt
       button
+      goal {
+        valueInCents
+      }
 
       stats {
         id
-        totalDonated
-        totalRecurringDonations
-        contributors {
-          id
-          all
-          collectives
-          organizations
-          users
+        totalAmountReceived {
+          valueInCents
+        }
+        recurringAmount {
+          valueInCents
         }
       }
 
-      collective {
+      account {
         id
+        legacyId
         slug
         type
         name
-        backgroundImage
+        description
+        twitterHandle
+        backgroundImageUrl
         imageUrl
         isHost
         settings
         currency
-        host {
-          id
-        }
+        isArchived
         features {
           id
-          ...NavbarFieldsV1
+          ...NavbarFields
         }
-        parentCollective {
-          id
-          slug
-          twitterHandle
+        ... on AccountWithHost {
+          host {
+            id
+            slug
+          }
+        }
+        ... on Organization {
+          host {
+            id
+            slug
+          }
+        }
+        ... on AccountWithParent {
+          parent {
+            id
+            slug
+            name
+            twitterHandle
+            backgroundImageUrl
+            imageUrl
+          }
         }
       }
 
-      contributors {
-        id
-        name
-        roles
-        isAdmin
-        isCore
-        isBacker
-        description
-        publicMessage
-        collectiveSlug
-        totalAmountDonated
-        type
-        isIncognito
-        collectiveId
+      contributors(limit: 1000) {
+        totalCount
+        nodes {
+          id
+          roles
+          isAdmin
+          isCore
+          isBacker
+          description
+          publicMessage
+          totalAmountContributed {
+            valueInCents
+          }
+          account {
+            id
+            legacyId
+            name
+            slug
+            type
+            isIncognito
+          }
+        }
+      }
+      individualContributors: contributors(limit: 1, accountType: INDIVIDUAL) {
+        totalCount
+      }
+      organizationContributors: contributors(limit: 1, accountType: ORGANIZATION) {
+        totalCount
       }
     }
   }
-  ${collectiveNavbarFieldsFragment}
+  ${accountNavbarFieldsFragment}
 `;

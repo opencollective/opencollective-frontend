@@ -217,10 +217,10 @@ export const ContributorAvatar = ({
 }: {
   contributor: {
     name: string;
-    image: string;
+    image?: string | null;
     collectiveSlug: string;
     isIncognito: boolean;
-    isGuest: boolean;
+    isGuest?: boolean | null;
     type: string;
   };
   radius: string | number | (string | number)[];

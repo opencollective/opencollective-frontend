@@ -11,7 +11,6 @@ module.exports = {
         'components/collective-page/graphql/queries.ts',
         'components/collective-page/hero/HeroTotalCollectiveContributionsWithData.tsx',
         'components/SignInOrJoinFree.tsx',
-        'components/tier-page/graphql/queries.ts',
         'lib/graphql/v1/fragments.ts',
         'lib/graphql/v1/mutations.ts',
         'lib/graphql/v1/queries.ts',
