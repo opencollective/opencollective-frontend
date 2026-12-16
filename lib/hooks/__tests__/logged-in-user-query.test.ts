@@ -28,6 +28,7 @@ const makeMembership = (
     currency: 'USD',
     imageUrl: null,
     settings: {},
+    isHost: false,
     isIncognito: false,
     isPrivate: false,
     isArchived: false,
@@ -71,7 +72,7 @@ const event = makeMembership(
 );
 const hostOrg = makeMembership(3, 'my-host', MEMBER_ROLE.ADMIN, {
   type: 'ORGANIZATION',
-  hasMoneyManagement: true,
+  isHost: true,
   hasHosting: true,
   host: { id: 'account-3', legacyId: 3 },
 });
@@ -123,6 +124,12 @@ describe('toLoggedInUserData', () => {
     expect(hostedMembership.collective).toMatchObject({ isHost: false, hasHosting: false, host: { id: 3 } });
     expect(user.hostsUserIsAdminOf().map(c => c.slug)).toEqual(['my-host']);
     expect(user.isHostAdmin({ slug: 'hosted-collective', host: { slug: 'my-host' } })).toBe(true);
+  });
+
+  it('flags a fund with money management as a host', () => {
+    const fund = makeMembership(6, 'fund', MEMBER_ROLE.ADMIN, { type: 'FUND', isHost: true });
+    const { memberOf } = toLoggedInUserData(makeAccount([fund]));
+    expect(memberOf[0].collective).toMatchObject({ isHost: true, hasHosting: false });
   });
 
   it('maps child accounts', () => {
