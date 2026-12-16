@@ -72,7 +72,6 @@ const loggedInUserMembershipFragment = gql`
         }
       }
       childrenAccounts(limit: 100) {
-        totalCount
         nodes {
           ...LoggedInUserChildAccount
         }
@@ -223,39 +222,52 @@ export const toLoggedInUserData = (account: LoggedInAccount) => ({
   memberOf: account.memberOf.nodes.filter(membership => membership?.account).map(toMembership),
 });
 
+const CHILDREN_PAGE_SIZE = 100; // Must match the `limit` of `childrenAccounts` above
+
+// Pages are ordered by creation date only and can overlap when accounts are added meanwhile: keep each id once
+const uniqueById = <T extends { id: string }>(items: T[]): T[] => [
+  ...new Map(items.map(item => [item.id, item])).values(),
+];
+
 const loadRemainingMemberships = async (client: Client, account: LoggedInAccount): Promise<Membership[]> => {
+  const totalCount = account.memberOf.totalCount ?? 0;
   const memberships = account.memberOf.nodes.filter(Boolean) as Membership[];
-  while (memberships.length < (account.memberOf.totalCount ?? 0)) {
+  // The offset counts what the API returned, not what is kept after filtering and deduplication
+  let offset = account.memberOf.nodes.length;
+  while (offset < totalCount) {
     const { data } = await client.query<LoggedInUserMembershipsQuery, LoggedInUserMembershipsQueryVariables>({
       query: loggedInUserMembershipsQuery,
-      variables: { offset: memberships.length },
+      variables: { offset },
       fetchPolicy: 'network-only',
     });
-    const page = (data.loggedInAccount?.memberOf.nodes || []).filter(Boolean) as Membership[];
-    if (!page.length) {
+    const nodes = data.loggedInAccount?.memberOf.nodes || [];
+    if (!nodes.length) {
       break; // Memberships were removed in the meantime
     }
-    memberships.push(...page);
+    offset += nodes.length;
+    memberships.push(...(nodes.filter(Boolean) as Membership[]));
   }
-  return memberships;
+  return uniqueById(memberships);
 };
 
+/** Children come without a total count: a full page means there may be more, a shorter one is the last. */
 const loadRemainingChildren = async (client: Client, membership: Membership): Promise<ChildAccount[]> => {
   const { id, childrenAccounts } = membership.account!;
-  const children = [...childrenAccounts.nodes] as ChildAccount[];
-  while (children.length < (childrenAccounts.totalCount ?? 0)) {
+  const children = childrenAccounts.nodes.filter(Boolean) as ChildAccount[];
+  let offset = childrenAccounts.nodes.length;
+  let lastPageSize = offset;
+  while (lastPageSize >= CHILDREN_PAGE_SIZE) {
     const { data } = await client.query<LoggedInUserChildrenQuery, LoggedInUserChildrenQueryVariables>({
       query: loggedInUserChildrenQuery,
-      variables: { id, offset: children.length },
+      variables: { id, offset },
       fetchPolicy: 'network-only',
     });
-    const page = (data.account?.childrenAccounts.nodes || []) as ChildAccount[];
-    if (!page.length) {
-      break;
-    }
-    children.push(...page);
+    const nodes = data.account?.childrenAccounts.nodes || [];
+    lastPageSize = nodes.length;
+    offset += nodes.length;
+    children.push(...(nodes.filter(Boolean) as ChildAccount[]));
   }
-  return children;
+  return uniqueById(children);
 };
 
 /**
@@ -276,10 +288,7 @@ export const fetchLoggedInUserData = async (client: Client) => {
   const memberOfNodes = await loadRemainingMemberships(client, account);
   const nodes = await Promise.all(
     memberOfNodes.map(async membership => {
-      if (
-        !membership.account ||
-        membership.account.childrenAccounts.nodes.length >= membership.account.childrenAccounts.totalCount!
-      ) {
+      if (!membership.account || membership.account.childrenAccounts.nodes.length < CHILDREN_PAGE_SIZE) {
         return membership;
       }
       const children = await loadRemainingChildren(client, membership);
