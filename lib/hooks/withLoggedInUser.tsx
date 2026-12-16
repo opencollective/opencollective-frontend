@@ -73,7 +73,7 @@ const withLoggedInUser = <P extends WithLoggedInUserProps = WithLoggedInUserProp
         if (user) {
           scope.setUser({
             id: user.id,
-            email: user.email,
+            email: user.email ?? undefined,
             slug: user.collective.slug,
             CollectiveId: user.collective.id,
           });
