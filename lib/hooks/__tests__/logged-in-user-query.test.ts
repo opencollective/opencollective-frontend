@@ -1,5 +1,9 @@
 import type { ApolloClient, NormalizedCacheObject } from '@apollo/client';
 import * as Sentry from '@sentry/browser';
+import { createIntl } from 'react-intl';
+
+import { ALL_SECTIONS, ROOT_SECTIONS } from '../../../components/dashboard/constants';
+import { getMenuItems } from '../../../components/dashboard/menu-items';
 
 import { CollectiveType } from '../../constants/collectives';
 import MEMBER_ROLE from '../../constants/roles';
@@ -147,6 +151,45 @@ describe('toLoggedInUserData', () => {
     expect(withChild.memberOf[0].collective.children).toEqual([
       expect.objectContaining({ id: 9, slug: 'child-event', type: 'EVENT', host: null }),
     ]);
+  });
+});
+
+describe('roles of the signed-in user', () => {
+  const intl = createIntl({ locale: 'en', onError: () => {} });
+  const hostId = { id: 'account-3', legacyId: 3 };
+  const hostFields = { type: 'ORGANIZATION', isHost: true, hasHosting: true, host: hostId };
+  const makeUser = (role: string) =>
+    new LoggedInUser(toLoggedInUserData(makeAccount([makeMembership(3, 'my-host', role, hostFields)])));
+
+  const getSections = (user: LoggedInUser, account: Record<string, unknown>) =>
+    getMenuItems({ intl, LoggedInUser: user, account: { features: {}, ...account } as never })!.flatMap(item =>
+      item.type === 'group' ? item.subMenu.map(subItem => subItem.section) : [item.section],
+    );
+
+  it('gives the accountant of a host the limited dashboard menu', () => {
+    const host = { slug: 'my-host', type: 'ORGANIZATION', hasHosting: true, hasMoneyManagement: true };
+    const adminOnly = [ALL_SECTIONS.HOSTED_COLLECTIVES, ALL_SECTIONS.VENDORS, ALL_SECTIONS.PEOPLE, ALL_SECTIONS.TEAM];
+    const accountantSections = getSections(makeUser(MEMBER_ROLE.ACCOUNTANT), host);
+
+    expect(getSections(makeUser(MEMBER_ROLE.ADMIN), host)).toEqual(expect.arrayContaining(adminOnly));
+    expect(accountantSections).toEqual(expect.arrayContaining([ALL_SECTIONS.OVERVIEW, ALL_SECTIONS.ACCOUNTS]));
+    expect(accountantSections.filter(section => (adminOnly as string[]).includes(section!))).toEqual([]);
+  });
+
+  it('gives the platform menu to root users only', () => {
+    const root = { slug: 'root-actions', type: 'ROOT' };
+    const rootUser = new LoggedInUser(toLoggedInUserData({ ...makeAccount([]), isRoot: true }));
+    const user = new LoggedInUser(toLoggedInUserData(makeAccount([])));
+
+    expect(getSections(rootUser, root)).toContain(ROOT_SECTIONS.BAN_ACCOUNTS);
+    expect(getSections(user, root)).not.toContain(ROOT_SECTIONS.BAN_ACCOUNTS);
+  });
+
+  it('makes the admin of a host, not its accountant, the host admin of the accounts it hosts', () => {
+    const hostedAccount = { id: 4, slug: 'hosted-collective', type: 'COLLECTIVE', host: { id: 3, slug: 'my-host' } };
+
+    expect(makeUser(MEMBER_ROLE.ADMIN).isHostAdmin(hostedAccount as never)).toBe(true);
+    expect(makeUser(MEMBER_ROLE.ACCOUNTANT).isHostAdmin(hostedAccount as never)).toBe(false);
   });
 });
 
