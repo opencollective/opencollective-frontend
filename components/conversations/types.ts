@@ -1,8 +1,10 @@
-import type { AccountType, Activity, CommentFieldsFragment, CommentType } from '../../lib/graphql/types/v2/graphql';
+import type { AccountType, CommentFieldsFragment, CommentType } from '../../lib/graphql/types/v2/graphql';
+
+import type { ThreadActivityData } from './ThreadActivity';
 
 type CommentItem = CommentFieldsFragment;
 
-type ThreadItem = CommentItem | (Partial<Activity> & { __typename?: 'Activity'; id: string });
+type ThreadItem = CommentItem | (ThreadActivityData & { __typename?: 'Activity'; id: string });
 
 export type ThreadProps = {
   variant?: undefined;

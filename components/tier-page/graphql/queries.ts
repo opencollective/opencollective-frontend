@@ -38,13 +38,10 @@ export const tierPageQuery = gqlV1 /* GraphQL */ `
         type
         name
         backgroundImage
-        backgroundImageUrl
         imageUrl
         isHost
         settings
         currency
-        isArchived
-        path
         host {
           id
         }
@@ -52,25 +49,10 @@ export const tierPageQuery = gqlV1 /* GraphQL */ `
           id
           ...NavbarFieldsV1
         }
-        admins: members(role: "ADMIN") {
-          id
-          role
-          collective: member {
-            id
-            type
-            slug
-            name
-            image
-          }
-        }
         parentCollective {
           id
           slug
-          name
           twitterHandle
-          image
-          backgroundImageUrl
-          imageUrl
         }
       }
 
@@ -81,7 +63,6 @@ export const tierPageQuery = gqlV1 /* GraphQL */ `
         isAdmin
         isCore
         isBacker
-        since
         description
         publicMessage
         collectiveSlug

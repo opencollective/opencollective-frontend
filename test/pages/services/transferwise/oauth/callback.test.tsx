@@ -34,7 +34,10 @@ jest.mock('react-intl', () => ({
   defineMessage: (message: unknown) => message,
 }));
 
-jest.mock('@/components/AuthenticatedPage', () => ({ __esModule: true, default: ({ children }) => children }));
+jest.mock('@/components/AuthenticatedPage', () => ({
+  __esModule: true,
+  default: ({ children }: { children: React.ReactNode }) => children,
+}));
 
 jest.mock('@/lib/confettis', () => ({ confettiFireworks: jest.fn() }));
 

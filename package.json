@@ -104,7 +104,7 @@
     "qrcode.react": "4.2.0",
     "react": "19.3.1",
     "react-animate-height": "3.2.4",
-    "react-day-picker": "10.0.2",
+    "react-day-picker": "10.0.3",
     "react-dom": "19.3.1",
     "react-dropzone": "14.4.1",
     "react-easy-crop": "6.2.5",
@@ -121,7 +121,7 @@
     "react-text-mask": "5.5.0",
     "react-turnstile": "1.1.5",
     "react-verification-input": "4.2.2",
-    "react-window": "2.5.5",
+    "react-window": "2.5.6",
     "recharts": "3.11.3",
     "redis": "6.3.1",
     "sanitize-html": "2.18.2",
@@ -136,7 +136,7 @@
     "validator": "13.15.35",
     "webpack-manifest-plugin": "6.0.1",
     "winston": "3.19.0",
-    "zod": "4.6.6"
+    "zod": "4.6.7"
   },
   "resolutions": {
     "@radix-ui/react-dismissable-layer": "^1.0.5",
@@ -269,7 +269,7 @@
     "npm-run-all2": "^9.0.0",
     "pdf-parse": "^2.4.5",
     "postcss": "8.5.35",
-    "prettier": "3.10.2",
+    "prettier": "3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.0",
     "raf": "^3.4.1",
     "raw-loader": "^4.0.2",

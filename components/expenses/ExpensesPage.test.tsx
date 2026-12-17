@@ -56,7 +56,7 @@ describe('ExpensesPage', () => {
           account={
             { id: 'acc-1', slug: 'test-collective', legacyId: 1, currency: 'USD' } as ExpensesPageQuery['account']
           }
-          expenses={undefined}
+          expenses={undefined as unknown as ExpensesPageQuery['expenses']}
           direction={EXPENSE_DIRECTION.RECEIVED}
         />,
       ),

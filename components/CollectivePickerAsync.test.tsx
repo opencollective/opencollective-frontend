@@ -41,7 +41,7 @@ const setupPicker = (props: PickerProps, data: unknown) => {
   const operations: Operation[] = [];
   const link = new ApolloLink(operation => {
     operations.push(operation);
-    return Observable.of({ data });
+    return Observable.of({ data } as never);
   });
   const client = new ApolloClient({ link, cache: new InMemoryCache() });
   const picker = (pickerProps: PickerProps) => (
@@ -126,7 +126,7 @@ describe('CollectivePickerAsync', () => {
 
   it('leaves out the filters that are not set', async () => {
     const operations = renderPicker(
-      { hostCollectiveIds: null, parentCollectiveIds: [] },
+      { hostCollectiveIds: null as never, parentCollectiveIds: [] },
       { accounts: { __typename: 'AccountCollection', nodes: [account('Collective', 30)] } },
     );
 
@@ -167,7 +167,7 @@ describe('CollectivePickerAsync', () => {
     `;
     const vendor = { __typename: 'Vendor', id: 'v2-id-40', slug: 'vendor', type: 'VENDOR' };
     const getSearchVariables = (searchTerm: string) => ({ hostSlug: 'host', searchTerm });
-    const getSearchResults = data => data?.host?.vendors?.nodes;
+    const getSearchResults = (data: any) => data?.host?.vendors?.nodes;
 
     const operations = renderPicker(
       { searchQuery: vendorsQuery, getSearchVariables, getSearchResults },

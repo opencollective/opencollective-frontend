@@ -61,7 +61,7 @@ test('host admin creates a Collective with an invited admin, who joins from the 
 
   // The invitee has no session yet: they sign in with their address, complete their profile, then accept.
   const invited = await openBrowserAs(null);
-  const link = new URL(href);
+  const link = new URL(href!);
   await invited.goto(`${link.pathname}${link.search}`);
   await expect(invited).toHaveURL(/\/signin/);
   // The profile form can only be saved once it has loaded who is completing it; until then it ignores "Create

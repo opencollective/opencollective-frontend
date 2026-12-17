@@ -3763,8 +3763,6 @@
   "RemovePayoutMethod": "Auszahlungsmethode entfernen",
   "Reply": "Antworten",
   "Reports": "Berichte",
-  "reports.description": "Monatliche Berichte von Kollektiven erhalten",
-  "reports.title": "Monatliche Berichte",
   "RequestCard": "Karte anfordern",
   "RequestContributorInfo.AddressParts": "Select the parts to correct, or none for the whole address.",
   "RequestContributorInfo.Description": "Select the information {account} needs to add or correct. They will receive an email with a link to update their profile.",

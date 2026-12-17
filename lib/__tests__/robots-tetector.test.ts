@@ -12,7 +12,7 @@ describe('Robots detector', () => {
 
     it('Is fine with missing user agents', () => {
       expect(isSuspiciousUserAgent()).toBe(false);
-      expect(isSuspiciousUserAgent(null)).toBe(false);
+      expect(isSuspiciousUserAgent(null as unknown as string)).toBe(false);
       expect(isSuspiciousUserAgent('')).toBe(false);
       expect(isSuspiciousUserAgent('      ')).toBe(false);
     });

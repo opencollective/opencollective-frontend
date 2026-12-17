@@ -140,7 +140,8 @@ test.describe('Contribute with a card (Stripe card element)', { tag: STRIPE_TAG 
     await fillCardElement(await newCardElement(page), TEST_CARDS.alwaysAuthenticate);
     const created = page.waitForResponse(
       response =>
-        response.url().includes('/api/graphql/v2') && response.request().postData()?.includes('"CreateOrder"'),
+        response.url().includes('/api/graphql/v2') &&
+        (response.request().postData()?.includes('"CreateOrder"') as never),
     );
     await submit(page, 'Contribute $20').click();
     const { data } = await (await created).json();
@@ -164,7 +165,7 @@ test.describe('Contribute with a card (Stripe card element)', { tag: STRIPE_TAG 
       const scenario = graph as StripeContributionScenario;
       const { sponsors } = scenario.tiers;
       const { collective } = scenario.accounts;
-      await page.goto(`${scenario.urls.contribute}/${sponsors.slug}-${sponsors.legacyId}/checkout`);
+      await page.goto(`${scenario.urls.contribute}/${sponsors!.slug}-${sponsors!.legacyId}/checkout`);
       await page.locator('#amount button', { hasText: '$500' }).click();
       await expect(page.getByTestId('progress-step-details')).toContainText('$500.00 USD / mo.');
       await page.getByTestId('cf-next-step').click();
@@ -187,7 +188,7 @@ test.describe('Contribute with a card (Stripe card element)', { tag: STRIPE_TAG 
       await contribute(page);
       await expect(success(page)).toContainText('$500.00 USD / month');
       await expect(success(page)).toContainText(`You are now supporting ${collective.name}.`);
-      await expect(success(page)).toContainText(`${collective.name} - ${sponsors.name}`);
+      await expect(success(page)).toContainText(`${collective.name} - ${sponsors!.name}`);
     });
   });
 
@@ -209,7 +210,7 @@ test.describe('Contribute with a card (Stripe card element)', { tag: STRIPE_TAG 
       await page.getByTestId('save-credit-card-button').click();
       await expect(toast(page, 'Your payment method has been successfully added.')).toBeVisible({ timeout: 60_000 });
 
-      await page.goto(`${scenario.urls.contribute}/${sponsors.slug}-${sponsors.legacyId}/checkout`);
+      await page.goto(`${scenario.urls.contribute}/${sponsors!.slug}-${sponsors!.legacyId}/checkout`);
       await page.locator('#amount button', { hasText: '$100' }).click();
       await page.getByTestId('cf-next-step').click();
       await page.getByTestId('contribute-profile-picker').click();
@@ -226,7 +227,7 @@ test.describe('Contribute with a card (Stripe card element)', { tag: STRIPE_TAG 
       await contribute(page);
       await expect(success(page)).toContainText('$100.00 USD / month');
       await expect(success(page)).toContainText(`You are now supporting ${collective.name}.`);
-      await expect(success(page)).toContainText(`${collective.name} - ${sponsors.name}`);
+      await expect(success(page)).toContainText(`${collective.name} - ${sponsors!.name}`);
     });
   });
 });

@@ -37,12 +37,12 @@ jest.mock('../../../Avatar', () => ({
 
 jest.mock('../../../LinkCollective', () => ({
   __esModule: true,
-  default: ({ collective, children }) => <a href={`/${collective.slug}`}>{children}</a>,
+  default: ({ collective, children }: any) => <a href={`/${collective.slug}`}>{children}</a>,
 }));
 
 jest.mock('../../../AccountHoverCard', () => ({
   ...jest.requireActual('../../../AccountHoverCard'),
-  AccountHoverCard: ({ trigger }) => trigger,
+  AccountHoverCard: ({ trigger }: any) => trigger,
 }));
 
 jest.mock('../../../conversations/Thread', () => ({
@@ -55,7 +55,7 @@ jest.mock('./AcceptRejectButtons', () => ({
   default: () => <div data-testid="accept-reject-buttons" />,
 }));
 
-const renderWithIntl = ui => render(<IntlProvider locale="en">{ui}</IntlProvider>);
+const renderWithIntl = (ui: any) => render(<IntlProvider locale="en">{ui}</IntlProvider>);
 
 const ECOSYSTEMS_SNAPSHOT: EcosystemsRepositorySnapshot = {
   fullName: 'foo/bar',
@@ -251,9 +251,9 @@ describe('RepositoryInformation', () => {
     expect(screen.getByText('7 human contributors, 2 bot contributors')).toBeInTheDocument();
     expect(screen.getByText('First commit')).toBeInTheDocument();
     const firstCommitRow = screen.getByText('First commit').closest('div');
-    expect(within(firstCommitRow).getByText(/2020/)).toBeInTheDocument();
+    expect(within(firstCommitRow!).getByText(/2020/)).toBeInTheDocument();
     const lastCommitRow = screen.getByText('Last commit').closest('div');
-    expect(within(lastCommitRow).getByText(/\(.+ ago\)/)).toBeInTheDocument();
+    expect(within(lastCommitRow!).getByText(/\(.+ ago\)/)).toBeInTheDocument();
     expect(screen.getByText('Scanning APK files for URIs, endpoints & secrets.')).toBeInTheDocument();
     expect(screen.getByText('Applicant contributor')).toBeInTheDocument();
     expect(screen.getByText('Yes')).toBeInTheDocument();
@@ -300,15 +300,15 @@ describe('HostApplicationDrawer', () => {
 
     const applicationDetails = screen.getByText('Application details').closest('section');
     expect(applicationDetails).toBeInTheDocument();
-    expect(within(applicationDetails).getByText('Received in')).toBeInTheDocument();
-    expect(within(applicationDetails).getByText(/\d{1,2}:\d{2}/)).toBeInTheDocument();
-    expect(within(applicationDetails).getByText('Admins')).toBeInTheDocument();
-    expect(within(applicationDetails).getByTestId('avatar')).toBeInTheDocument();
+    expect(within(applicationDetails!).getByText('Received in')).toBeInTheDocument();
+    expect(within(applicationDetails!).getByText(/\d{1,2}:\d{2}/)).toBeInTheDocument();
+    expect(within(applicationDetails!).getByText('Admins')).toBeInTheDocument();
+    expect(within(applicationDetails!).getByTestId('avatar')).toBeInTheDocument();
     expect(screen.queryByText('Account')).not.toBeInTheDocument();
-    expect(within(applicationDetails).getByText('Description')).toBeInTheDocument();
-    expect(within(applicationDetails).getByText('A collective description')).toBeInTheDocument();
+    expect(within(applicationDetails!).getByText('Description')).toBeInTheDocument();
+    expect(within(applicationDetails!).getByText('A collective description')).toBeInTheDocument();
     // The description is no longer a separate accordion
-    expect(within(applicationDetails).getAllByText('Description')).toHaveLength(1);
+    expect(within(applicationDetails!).getAllByText('Description')).toHaveLength(1);
   });
 
   it('collapses the application request section', () => {

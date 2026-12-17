@@ -40,7 +40,7 @@ const renderComponent = (props = {}) => {
 // ─── Tests ────────────────────────────────────────────────────────────────────
 
 describe('TermsOfFiscalSponsorship - redirectToGithub', () => {
-  let fetchMock;
+  let fetchMock: any;
 
   beforeEach(() => {
     jest.clearAllMocks();
@@ -54,7 +54,7 @@ describe('TermsOfFiscalSponsorship - redirectToGithub', () => {
   });
 
   afterEach(() => {
-    delete global.fetch;
+    delete (global as { fetch?: unknown }).fetch;
   });
 
   it('renders the fiscal sponsorship checkbox, terms link and manual verification link', () => {

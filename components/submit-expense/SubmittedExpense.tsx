@@ -41,9 +41,6 @@ export function SubmittedExpense(props: SubmittedExpenseProps) {
   const showTaxFormMsg =
     isFeatureEnabled(expense?.account, 'TAX_FORMS') && includes(expense?.requiredLegalDocuments, 'US_TAX_FORM');
 
-  // The query's result has the fields the summary reads, but not the exact types of the schema
-  type SummaryProps = React.ComponentProps<typeof ExpenseSummary>;
-
   return (
     <div>
       {/* `showTaxFormMsg` is only true once the expense is loaded */}
@@ -60,10 +57,10 @@ export function SubmittedExpense(props: SubmittedExpenseProps) {
             canEditTags={false}
             isLoadingLoggedInUser={false}
             showProcessButtons={false}
-            expense={expense as typeof expense & SummaryProps['expense']}
-            host={expense?.host as SummaryProps['host']}
+            expense={expense}
+            host={expense?.host}
             isLoading={!expense}
-            collective={expense?.account as SummaryProps['collective']}
+            collective={expense?.account}
             openedItemId={undefined}
           />
         </div>

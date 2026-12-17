@@ -6,7 +6,7 @@ import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
 import expenseTypes from '../../lib/constants/expenseTypes';
 import { i18nGraphqlException } from '../../lib/errors';
-import type { Account, Amount, Currency, Expense, Host } from '../../lib/graphql/types/v2/graphql';
+import type { Account, Currency, Expense, Host } from '../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus, ExpenseType } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { cn } from '../../lib/utils';
@@ -36,6 +36,7 @@ import { Button } from '../ui/Button';
 import { useToast } from '../ui/useToast';
 import UploadedFilePreview from '../UploadedFilePreview';
 
+import type { ExpensePageExpense } from './types/ExpensePage';
 import EditExpenseDialog from './EditExpenseDialog';
 import { ExpenseAccountingCategoryPill } from './ExpenseAccountingCategoryPill';
 import ExpenseAmountBreakdown from './ExpenseAmountBreakdown';
@@ -43,7 +44,6 @@ import ExpenseAttachedFiles from './ExpenseAttachedFiles';
 import ExpenseInvoiceDownloadHelper from './ExpenseInvoiceDownloadHelper';
 import ExpenseMoreActionsButton from './ExpenseMoreActionsButton';
 import ExpenseStatusTag from './ExpenseStatusTag';
-import type { AdditionalInformationExpense } from './ExpenseSummaryAdditionalInformation';
 import ExpenseSummaryAdditionalInformation from './ExpenseSummaryAdditionalInformation';
 import ExpenseTypeTag from './ExpenseTypeTag';
 import ProcessExpenseButtons, { hasProcessButtons } from './ProcessExpenseButtons';
@@ -61,10 +61,7 @@ const CreatedByUserLink = ({ account }: { account: SummaryAccount }) => {
 type SummaryAccount = React.ComponentProps<typeof AccountHoverCard>['account'];
 
 /** Most children take the generated `Expense`. The expense queries also select some fields under aliases. */
-type SummaryExpense = AdditionalInformationExpense & {
-  amountInAccountCurrency?: Amount;
-  amountInHostCurrency?: Amount;
-};
+type SummaryExpense = ExpensePageExpense;
 
 const Spacer = () => <Span mx="6px">{'•'}</Span>;
 
@@ -80,9 +77,12 @@ const prepareDraftItems = (items: Expense['draft']['items'], expenseCurrency: Cu
 };
 
 type ExpenseSummaryProps = Omit<React.ComponentProps<typeof StyledCard>, 'onClose'> & {
-  expense?: SummaryExpense;
-  collective?: React.ComponentProps<typeof ProcessExpenseButtons>['collective'] & Account & { host?: Host };
-  host?: React.ComponentProps<typeof ProcessExpenseButtons>['host'] & Host;
+  expense?: SummaryExpense | null;
+  collective?: Omit<React.ComponentProps<typeof ProcessExpenseButtons>['collective'], 'host'> &
+    Pick<Account, 'type'> & {
+      host?: (React.ComponentProps<typeof ProcessExpenseButtons>['host'] & Pick<Host, 'type'>) | null;
+    };
+  host?: (React.ComponentProps<typeof ProcessExpenseButtons>['host'] & Pick<Host, 'type'>) | null;
   isLoading?: boolean;
   isLoadingLoggedInUser?: boolean;
   borderless?: boolean;

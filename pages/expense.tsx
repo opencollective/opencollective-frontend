@@ -143,8 +143,7 @@ export default function ExpensePage(props: InferGetServerSidePropsType<typeof ge
         <Box width={SIDE_MARGIN_WIDTH}></Box>
         <Box flex="1 1 650px" minWidth={300} maxWidth={[null, null, null, 792]} mr={[null, 2, 3, 4]} px={2}>
           <Expense
-            // `Expense` declares its own shape, which expects the nullable fields of the query to be set
-            data={data as React.ComponentProps<typeof Expense>['data']}
+            data={data}
             loading={queryResult.loading}
             error={error}
             refetch={refetch}

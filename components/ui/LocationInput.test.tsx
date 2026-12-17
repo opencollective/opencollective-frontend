@@ -17,7 +17,7 @@ jest.mock('../../lib/address', () => ({
 }));
 
 jest.mock('../InputCountry', () => {
-  return function MockInputCountry({ value, onChange }) {
+  return function MockInputCountry({ value, onChange }: { value?: string; onChange: (value: string) => void }) {
     return (
       <select data-cy="country-select" value={value || ''} onChange={e => onChange(e.target.value)}>
         <option value="">Select country</option>

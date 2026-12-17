@@ -81,7 +81,7 @@ test.describe('tier', () => {
     const { sponsors } = scenario.tiers;
     // Before the 15th, the first charge covers the current month
     await page.clock.setFixedTime(new Date('2026-05-03T12:00:00'));
-    await page.goto(`${scenario.urls.contribute}/${sponsors.slug}-${sponsors.legacyId}/checkout`);
+    await page.goto(`${scenario.urls.contribute}/${sponsors!.slug}-${sponsors!.legacyId}/checkout`);
     await expectSteps(page, { enabled: ['details'], disabled: ['profile', 'payment'] });
     await expect(page.locator('#amount button.selected')).toHaveCount(1);
 
@@ -97,16 +97,16 @@ test.describe('tier', () => {
   }) => {
     const scenario = graph as StripeContributionScenario;
     const { sponsors } = scenario.tiers;
-    const checkoutProfile = `${scenario.urls.contribute}/${sponsors.slug}-${sponsors.legacyId}/checkout/profile`;
+    const checkoutProfile = `${scenario.urls.contribute}/${sponsors!.slug}-${sponsors!.legacyId}/checkout/profile`;
 
     // The route of the previous contribution flow
-    await page.goto(`${scenario.urls.donate}/tier/${sponsors.legacyId}-${sponsors.slug}`);
+    await page.goto(`${scenario.urls.donate}/tier/${sponsors!.legacyId}-${sponsors!.slug}`);
     await expect(page.getByText('Contribution details')).toBeVisible();
     await page.getByTestId('cf-next-step').click();
     await expect(page).toHaveURL(url => url.pathname === checkoutProfile);
 
     // A slug with several parts: the tier is the last number
-    await page.goto(`${scenario.urls.contribute}/a-multipart-420-${sponsors.legacyId}/checkout`);
+    await page.goto(`${scenario.urls.contribute}/a-multipart-420-${sponsors!.legacyId}/checkout`);
     await expect(page.getByText('Contribution details')).toBeVisible();
     await page.getByTestId('cf-next-step').click();
     await expect(page).toHaveURL(url => url.pathname === checkoutProfile);

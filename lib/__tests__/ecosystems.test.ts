@@ -88,7 +88,7 @@ describe('lib/ecosystems', () => {
       const snapshot = toRepositorySnapshot({
         ...REPO_ENTRY,
         repository: {
-          ...REPO_ENTRY.repository,
+          ...REPO_ENTRY.repository!,
           commit_stats: { total_commits: 120, total_committers: 5, last_synced_commit: 'abc123' },
         },
         packages: [

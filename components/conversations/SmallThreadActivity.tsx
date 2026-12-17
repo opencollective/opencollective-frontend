@@ -2,16 +2,15 @@ import React from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useTheme } from 'styled-components';
 
-import type { Activity } from '../../lib/graphql/types/v2/graphql';
-
 import { AccountHoverCard } from '../AccountHoverCard';
 import Avatar from '../Avatar';
 import DateTime from '../DateTime';
 
 import { ACTIVITIES_INFO, getActivityColors, getActivityIcon, getActivityMessage } from './activity-helpers';
+import type { ThreadActivityData } from './ThreadActivity';
 
 type SmallThreadActivityProps = {
-  activity: Partial<Activity>;
+  activity: ThreadActivityData;
 };
 
 export default function SmallThreadActivity(props: SmallThreadActivityProps) {
@@ -43,8 +42,7 @@ export default function SmallThreadActivity(props: SmallThreadActivityProps) {
             <div className="timeline-indicator absolute -top-4 -bottom-4 left-5 -z-10 border-l" />
             {props.activity.individual ? (
               <AccountHoverCard
-                // Activities queries select the hover card fields of the individual
-                account={props.activity.individual as React.ComponentProps<typeof AccountHoverCard>['account']}
+                account={props.activity.individual}
                 trigger={
                   <div className="relative">
                     <Avatar collective={props.activity.individual} radius={40} />

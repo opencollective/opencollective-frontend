@@ -20,7 +20,7 @@ jest.mock('@apollo/client', () => {
 
 jest.mock('./ComboSelectFilter', () => ({ __esModule: true, default: () => null }));
 
-const PayeeFilter = expensePayeeFilter.filter.Component;
+const PayeeFilter = expensePayeeFilter.filter!.Component!;
 
 describe('ExpensePayeeFilter', () => {
   beforeEach(() => {

@@ -418,7 +418,6 @@ const contributePageQuery = gqlV1 /* GraphQL */ `
     Collective(slug: $slug) {
       id
       slug
-      path
       name
       type
       currency
@@ -433,7 +432,6 @@ const contributePageQuery = gqlV1 /* GraphQL */ `
       }
       parentCollective {
         id
-        name
         slug
         backgroundImageUrl
         imageUrl
@@ -457,23 +455,14 @@ const contributePageQuery = gqlV1 /* GraphQL */ `
         backers {
           id
           all
-          users
-          organizations
         }
       }
       contributors {
         id
         name
-        roles
-        isAdmin
-        isCore
         isBacker
-        since
-        description
         collectiveSlug
-        totalAmountDonated
         type
-        publicMessage
         isIncognito
         tiersIds
       }
@@ -503,8 +492,6 @@ const contributePageQuery = gqlV1 /* GraphQL */ `
             backers {
               id
               all
-              users
-              organizations
             }
           }
           contributors(limit: $nbContributorsPerContributeCard) {

@@ -49,7 +49,7 @@ const account = {
   },
 };
 
-const renderWebhooks = mocks =>
+const renderWebhooks = (mocks: any) =>
   render(
     withRequiredProviders(
       <MockedProvider mocks={mocks}>
@@ -125,12 +125,12 @@ describe('Webhooks', () => {
   });
 
   it('saves again only what failed, without creating a webhook twice', async () => {
-    const createRequest = url => ({
+    const createRequest = (url: any) => ({
       query: createWebhookMutation,
       variables: { webhook: { account: { id: 'account-1' }, activityType: 'ACTIVITY_ALL', webhookUrl: url } },
     });
-    const node = (id, url) => ({ __typename: 'Webhook', id, activityType: 'ACTIVITY_ALL', webhookUrl: url });
-    const withNodes = (...nodes) => ({
+    const node = (id: any, url: any) => ({ __typename: 'Webhook', id, activityType: 'ACTIVITY_ALL', webhookUrl: url });
+    const withNodes = (...nodes: any[]) => ({
       data: {
         account: { ...account, webhooks: { ...account.webhooks, nodes: [...account.webhooks.nodes, ...nodes] } },
       },
@@ -163,9 +163,9 @@ describe('Webhooks', () => {
 
     await screen.findByDisplayValue('example.com/hook');
     fireEvent.click(screen.getByRole('button', { name: /New Webhook/ }));
-    fireEvent.change(screen.getAllByRole('textbox').at(-1), { target: { value: 'example.com/first' } });
+    fireEvent.change(screen.getAllByRole('textbox').at(-1)!, { target: { value: 'example.com/first' } });
     fireEvent.click(screen.getByRole('button', { name: /New Webhook/ }));
-    fireEvent.change(screen.getAllByRole('textbox').at(-1), { target: { value: 'example.com/second' } });
+    fireEvent.change(screen.getAllByRole('textbox').at(-1)!, { target: { value: 'example.com/second' } });
     fireEvent.click(screen.getByRole('button', { name: /Save/ }));
 
     await waitFor(() =>

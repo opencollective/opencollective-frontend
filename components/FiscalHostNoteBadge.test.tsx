@@ -82,7 +82,7 @@ describe('Avatar flags', () => {
 
     expect(container.querySelector('svg.text-red-500')).toBeInTheDocument();
 
-    await userEvent.hover(container.firstElementChild);
+    await userEvent.hover(container.firstElementChild!);
     expect(await screen.findByText('Watch out')).toBeInTheDocument();
   });
 

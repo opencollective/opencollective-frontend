@@ -99,9 +99,9 @@ test.describe('tier accepting $0', () => {
     const scenario = graph as ContributionFlowScenario;
     await page.goto(scenario.urls.contribute);
     // The Collective's only tier comes before the custom contribution
-    await expect(page.getByTestId('contribute-title').first()).toHaveText(scenario.tiers.open.name);
+    await expect(page.getByTestId('contribute-title').first()).toHaveText(scenario.tiers.open!.name);
     await page.getByTestId('contribute-btn').first().click();
-    await expect(page).toHaveURL(new RegExp(`/contribute/[\\w-]+-${scenario.tiers.open.legacyId}/`));
+    await expect(page).toHaveURL(new RegExp(`/contribute/[\\w-]+-${scenario.tiers.open!.legacyId}/`));
 
     // Offered on the tier's default amount
     const tipContainer = page.getByTestId('platform-tip-container');
