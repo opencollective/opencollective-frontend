@@ -18,6 +18,7 @@ import { ExpenseStatus, ExpenseType } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import { objectKeys } from '@/lib/utils';
 
+import NotFound from '../NotFound';
 import { AdditionalAttachments, ExpenseItemsForm } from '../submit-expense/form/ExpenseItemsSection';
 import { FormSectionContainer } from '../submit-expense/form/FormSectionContainer';
 import { PayoutMethodFormContent } from '../submit-expense/form/PayoutMethodSection';
@@ -43,7 +44,8 @@ import { InvitationNoteSection } from './sections/InvitationNoteSection';
 import SubmitGrantFlowSteps, { Step, useExpenseFormSteps } from './SubmitGrantFlowSteps';
 
 type SubmitGrantFlowProps = {
-  account: { slug: string; name?: string | null };
+  /** When `id` is given with an `expenseId`, the flow only continues an expense of this account */
+  account: { id?: string; slug: string; name?: string | null };
   expenseId?: number | null;
   draftKey?: string;
   handleOnClose: () => void;
@@ -81,7 +83,7 @@ type SubmitGrantDialogProps = {
   loading?: boolean;
   expenseId?: number | null;
   draftKey?: string;
-  account: { slug: string; name?: string | null };
+  account: { id?: string; slug: string; name?: string | null };
   duplicateGrant?: boolean;
   onGrantSubmitted?: (grantId: number) => void;
 };
@@ -90,6 +92,7 @@ function SubmitGrantDialog(props: SubmitGrantDialogProps) {
   const router = useRouter();
   const { LoggedInUser } = useLoggedInUser();
   const [submittedGrantId, setSubmittedGrantId] = React.useState<number | null>(null);
+  const [isExpenseNotFound, setIsExpenseNotFound] = React.useState(false);
 
   const onViewAllGrantRequestsClick = React.useCallback(() => {
     if (LoggedInUser) {
@@ -130,7 +133,7 @@ function SubmitGrantDialog(props: SubmitGrantDialogProps) {
         <div className="flex h-dvh max-w-screen min-w-screen flex-col overflow-hidden sm:bg-[#F8FAFC]">
           <header className="flex min-w-screen items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-10">
             <span className="text-xl leading-7 font-bold text-slate-800">
-              {!submittedGrantId && (
+              {!submittedGrantId && !isExpenseNotFound && (
                 <FormattedMessage
                   defaultMessage="Grant request to {accountName}"
                   id="8XxCaD"
@@ -179,6 +182,8 @@ function SubmitGrantDialog(props: SubmitGrantDialogProps) {
                 draftKey={props.draftKey}
                 expenseId={props.expenseId}
                 accountSlug={props.account.slug}
+                accountId={props.account.id}
+                onExpenseNotFound={setIsExpenseNotFound}
                 duplicateGrant={props.duplicateGrant}
                 onGrantSubmitted={onGrantSubmitted}
               />
@@ -221,6 +226,8 @@ function SubmitGrantDialog(props: SubmitGrantDialogProps) {
 
 type SubmitGrantDialogContentProps = {
   accountSlug: string;
+  accountId?: string;
+  onExpenseNotFound: (notFound: boolean) => void;
   expenseId?: number | null;
   draftKey?: string;
   duplicateGrant?: boolean;
@@ -345,6 +352,16 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
     Step.INFORMATION,
   );
 
+  // The loaded expense must belong to the account of the page: an expense of another account is reported as not found
+  const loadedExpenseAccountId = expenseForm.options.expense?.account?.id;
+  const isExpenseNotFound = Boolean(
+    props.expenseId && props.accountId && loadedExpenseAccountId && loadedExpenseAccountId !== props.accountId,
+  );
+  const { onExpenseNotFound } = props;
+  React.useEffect(() => {
+    onExpenseNotFound(isExpenseNotFound);
+  }, [isExpenseNotFound, onExpenseNotFound]);
+
   const { setActiveStep } = steps;
   // The active step is always one of the headers
   const activeHeader = steps.activeHeader!;
@@ -403,6 +420,14 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
       document.querySelector(`#${firstIncompleteSection}`)?.scrollIntoView({ behavior: 'smooth' });
     }
   }, [firstIncompleteSection, nextClickCount]);
+
+  if (isExpenseNotFound) {
+    return (
+      <div className="flex w-full grow justify-center overflow-y-scroll pt-10">
+        <NotFound showAltLinks={false} />
+      </div>
+    );
+  }
 
   return (
     <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
