@@ -70,7 +70,7 @@ const COMMON_DIRECTIVES = {
     'https://js.hcaptcha.com',
     'https://*.hcaptcha.com',
     'https://challenges.cloudflare.com',
-    'https://www.google.com', // For reCAPTCHA
+    'https://www.google.com/recaptcha/', // For reCAPTCHA
     'https://plausible.io',
     'https://cdn.plaid.com/link/v2/stable/link-initialize.js',
   ],
