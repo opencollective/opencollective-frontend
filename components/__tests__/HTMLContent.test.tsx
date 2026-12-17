@@ -75,11 +75,11 @@ describe('HTMLContent', () => {
       // Text, links and images are kept
       expect(container).toHaveTextContent('x');
       expect(container).toHaveTextContent('y');
-      const link = container.querySelector('a[name="section"]');
+      const link = container.querySelector('a[name="section"]')!;
       expect(link).not.toBeNull();
       expect(link).toHaveTextContent('z');
       expect(link.getAttribute('href')).toBe('https://example.com');
-      expect(container.querySelector('img').getAttribute('src')).toBe('https://example.com/i.png');
+      expect(container.querySelector('img')!.getAttribute('src')).toBe('https://example.com/i.png');
     });
 
     it('rich text content does not keep id attributes when rendered on the server', () => {
@@ -107,9 +107,9 @@ describe('HTMLContent', () => {
       const { container } = render(withRequiredProviders(<HTMLContent content={styled} />));
       expect(container.querySelector('[style]')).toBeNull();
       expect(container.querySelector('.inset-0')).toBeNull();
-      expect(container.querySelector('a').hasAttribute('class')).toBe(false);
+      expect(container.querySelector('a')!.hasAttribute('class')).toBe(false);
       expect(container).toHaveTextContent('x');
-      expect(container.querySelector('a').getAttribute('href')).toBe('https://example.com');
+      expect(container.querySelector('a')!.getAttribute('href')).toBe('https://example.com');
 
       polyfillInterweaveSSR();
       try {
@@ -143,7 +143,7 @@ describe('HTMLContent', () => {
           <HTMLContent content={`<a id="l" name="n" href="https://example.com">link</a>`} openLinksInNewTab />,
         ),
       );
-      const link = container.querySelector('a');
+      const link = container.querySelector('a')!;
       expect(link.getAttribute('target')).toBe('_blank');
       expect(link.getAttribute('rel')).toBe('noopener noreferrer');
       expect(link.getAttribute('name')).toBe('n');

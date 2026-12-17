@@ -29,7 +29,7 @@ jest.mock('../../lib/hooks/useLoggedInUser', () => ({
 
 jest.mock('../../components/Page', () => ({
   __esModule: true,
-  default: ({ children }) => <div>{children}</div>,
+  default: ({ children }: { children?: React.ReactNode }) => <div>{children}</div>,
 }));
 
 jest.mock('../../components/collective-navbar', () => ({ __esModule: true, default: () => null }));
@@ -46,7 +46,9 @@ jest.mock('../../components/dashboard/sections/contributions/CreatePendingOrderM
 jest.mock('../../components/orders/OrderPaymentMethod', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../components/LinkCollective', () => ({
   __esModule: true,
-  default: ({ collective, children }) => <span>{children || collective?.name}</span>,
+  default: ({ collective, children }: { collective?: { name?: string }; children?: React.ReactNode }) => (
+    <span>{children || collective?.name}</span>
+  ),
 }));
 
 const account = {
