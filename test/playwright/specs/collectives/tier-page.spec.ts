@@ -54,6 +54,19 @@ test.describe('logged out', () => {
         'href',
         `${baseURL}/${collective.slug}/contribute`,
       );
+
+      // One card per tier, then the custom contribution.
+      const tiers = page.getByTestId('contribute-tier');
+      await expect(tiers).toHaveCount(2);
+      await expect(tiers.nth(0)).toContainText('Become a backer for $5.00 per month and support us');
+      await expect(tiers.nth(0).getByTestId('amount')).toContainText('$5');
+      await expect(tiers.nth(1)).toContainText('Become a sponsor for $100.00 per month and support us');
+      await expect(page.getByText('Make a custom one-time or recurring contribution.')).toBeVisible();
     });
   }
+
+  test('the ways to contribute of an unknown account are not found', async ({ page }) => {
+    await page.goto('/this-account-does-not-exist/contribute');
+    await expect(page.getByTestId('not-found')).toContainText('Page not found');
+  });
 });
