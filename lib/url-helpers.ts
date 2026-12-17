@@ -343,6 +343,20 @@ const getParentFromQuery = (query: RouterQuery): { parentSlug?: string; type?: s
 };
 
 /**
+ * Returns the slug of the account a contribution flow page is for. `eventSlug` is a route param of the
+ * `/:collectiveSlug/:verb(events|projects)/:eventSlug/order/:tierId` route only, so it is ignored on other routes.
+ */
+export const getContributionFlowAccountSlug = (query: RouterQuery): string | undefined => {
+  const eventSlug = getFirstQueryValue(query.eventSlug);
+  const verb = getFirstQueryValue(query.verb)?.toLowerCase(); // Next matches routes case-insensitively
+  if (eventSlug && verb && ['events', 'projects'].includes(verb)) {
+    return eventSlug;
+  }
+
+  return getFirstQueryValue(query.collectiveSlug);
+};
+
+/**
  * Returns true if the URL nests the account under a parent (`/:parentCollectiveSlug/(events|projects)/:slug`)
  * that is not its actual parent, or if the account is not an event/project at all.
  */

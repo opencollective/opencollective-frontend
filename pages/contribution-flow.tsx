@@ -13,7 +13,7 @@ import type {
   ContributionFlowAccountQueryVariables,
 } from '../lib/graphql/types/v2/graphql';
 import { PaymentMethodLegacyType } from '../lib/graphql/types/v2/graphql';
-import { addParentToURLIfMissing, getCollectivePageRoute } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageRoute, getContributionFlowAccountSlug } from '../lib/url-helpers';
 import { isHiddenAccount } from '@/lib/collective';
 import injectIntl from '@/lib/injectIntl';
 import type LoggedInUser from '@/lib/LoggedInUser';
@@ -49,7 +49,7 @@ class NewContributionFlowPage extends React.Component<{
   static getInitialProps({ query }: NextPageContext) {
     return {
       // Route parameters
-      collectiveSlug: query.eventSlug || query.collectiveSlug,
+      collectiveSlug: getContributionFlowAccountSlug(query),
       tierId: parseInt(query.tierId as string) || null,
       // Query parameters
       error: query.error,
