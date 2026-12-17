@@ -2,14 +2,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { gql, useMutation } from '@apollo/client';
 import type { FormikProps } from 'formik';
 import { Form, useFormikContext } from 'formik';
-import { omit, orderBy, pick } from 'lodash-es';
+import { isEmpty, mapValues, omit, orderBy, pick, pickBy } from 'lodash-es';
 import { useRouter } from 'next/router';
+import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
+import { getRequiredAddressFields } from '@/lib/address';
 import { stripPlatformUrlFromSlug, suggestSlug } from '@/lib/collective';
 import { getCurrencyForCountry } from '@/lib/currency-utils';
 import { formatErrorMessage, getErrorFromGraphqlException } from '@/lib/errors';
+import { RICH_ERROR_MESSAGES } from '@/lib/form-utils';
 import type { OrganizationSignupMutation } from '@/lib/graphql/types/v2/graphql';
 import { CountryIso, Currency } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
@@ -20,6 +23,7 @@ import { cn, parseToBoolean } from '@/lib/utils';
 import Captcha, { isCaptchaEnabled } from '../Captcha';
 import { FormField } from '../FormField';
 import { FormikZod, generateInitialValuesFromSchema } from '../FormikZod';
+import I18nAddressFields, { NewSimpleLocationFieldRenderer } from '../I18nAddressFields';
 import I18nFormatters, { getI18nLink } from '../I18nFormatters';
 import Image from '../Image';
 import { Button } from '../ui/Button';
@@ -59,21 +63,45 @@ const createOrganizationMutation = gql`
   }
 `;
 
-const createOrganizationSchema = z.object({
-  organization: z.object({
-    countryISO: z.string().min(2).max(2),
-    name: z.string().min(5).max(255),
-    slug: z.string().min(5).max(255),
-    legalName: z.string().min(5).max(255),
-    description: z.preprocess(val => (val === '' ? undefined : val), z.string().max(255).optional()),
-    website: z.preprocess(val => (val === '' ? undefined : val), z.string().url().optional()),
-    currency: z.string().length(3),
+const organizationSchema = z.object({
+  countryISO: z.string().min(2).max(2),
+  name: z.string().min(5).max(255),
+  slug: z.string().min(5).max(255),
+  legalName: z.string().min(5).max(255),
+  description: z.preprocess(val => (val === '' ? undefined : val), z.string().max(255).optional()),
+  website: z.preprocess(val => (val === '' ? undefined : val), z.string().url().optional()),
+  currency: z.string().length(3),
+  // The country of the address is `countryISO`; the fields that are required depend on it (see below)
+  location: z.object({
+    structured: z.record(z.string(), z.string().nullish()).nullish(),
   }),
-  individual: z.object({ id: z.number() }),
-  roleDescription: z.string().max(255).optional(),
 });
 
-type CreateOrganizationValuesSchema = z.infer<typeof createOrganizationSchema>;
+const getCreateOrganizationSchema = (intl: IntlShape) =>
+  z.object({
+    organization: organizationSchema.superRefine((organization, ctx) => {
+      // The address is required, as it is used on the receipts and invoices issued by the organization
+      if (!organization.countryISO) {
+        return; // The country is required, and the address fields depend on it
+      }
+
+      const structured = organization.location?.structured || {};
+      for (const field of getRequiredAddressFields(organization.countryISO)) {
+        if (!structured[field]?.trim()) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ['location', 'structured', field],
+            message: intl.formatMessage(RICH_ERROR_MESSAGES.requiredValue),
+          });
+        }
+      }
+    }),
+    individual: z.object({ id: z.number() }),
+    roleDescription: z.string().max(255).optional(),
+  });
+
+type CreateOrganizationSchema = ReturnType<typeof getCreateOrganizationSchema>;
+type CreateOrganizationValuesSchema = z.infer<CreateOrganizationSchema>;
 
 /** Keeps the hidden `individual.id` field in sync once the session is available. */
 function SyncLoggedInIndividual({
@@ -92,6 +120,7 @@ function SyncLoggedInIndividual({
 
 export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProps) {
   const intl = useIntl();
+  const createOrganizationSchema = useMemo(() => getCreateOrganizationSchema(intl), [intl]);
   const formikRef = useRef<FormikProps<CreateOrganizationValuesSchema> | null>(null);
   const countryInputRef = useRef<HTMLInputElement>(null);
   const currencyInputRef = useRef<HTMLInputElement>(null);
@@ -131,7 +160,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
       ...generateInitialValuesFromSchema(createOrganizationSchema),
       ...(LoggedInUser?.id ? { individual: { id: LoggedInUser.id } } : {}),
     }),
-    [LoggedInUser?.id],
+    [LoggedInUser?.id, createOrganizationSchema],
   );
   const handleOpenCountrySelect = useCallback(
     (open: boolean) => {
@@ -170,14 +199,20 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
     }
   }, [formikRef]);
 
-  const onSubmit = async (values: z.input<typeof createOrganizationSchema>) => {
+  const onSubmit = async (values: z.input<CreateOrganizationSchema>) => {
     const { individual, roleDescription, organization } = createOrganizationSchema.parse(values);
     try {
       setLoading(true);
+      const structuredAddress = pickBy(organization.location.structured, value => Boolean(value?.trim()));
       const result = await createOrganization({
         variables: {
           individual: 'id' in individual ? null : omit(individual, ['passwordConfirmation']),
-          organization,
+          organization: {
+            ...omit(organization, ['location']),
+            location: isEmpty(structuredAddress)
+              ? null
+              : { country: organization.countryISO, structured: structuredAddress },
+          },
           captcha: captchaResult,
           roleDescription,
           hasMoneyManagement: parseToBoolean(router.query?.active) || parseToBoolean(router.query?.hasMoneyManagement),
@@ -216,10 +251,11 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
       initialValues={initialValues}
       innerRef={formikRef}
     >
-      {({ touched, setFieldValue, isValid }) => (
+      {({ touched, errors, submitCount, values, setFieldValue, setFieldTouched }) => (
         <Form
           className="mb-6 flex max-w-xl grow flex-col items-center gap-8 px-6 sm:mb-20 sm:px-0"
           data-cy="create-organization-form"
+          noValidate
         >
           <SyncLoggedInIndividual loggedInUser={LoggedInUser} />
           <Image width={100} height={104} src="/static/images/signup/org.png" alt="Organization" />
@@ -350,6 +386,39 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
                 placeholder="e.g. Green Horizon Foundation, Inc."
                 autoComplete="organization"
               />
+              {values.organization?.countryISO && (
+                <fieldset data-cy="organization-address">
+                  <legend className="text-sm leading-normal font-medium">
+                    <FormattedMessage defaultMessage="Legal address" id="kje5uE" />
+                  </legend>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    <FormattedMessage
+                      defaultMessage="The address where your organization is registered. It is used on the receipts and invoices your organization issues."
+                      id="signup.organization.address.hint"
+                    />
+                  </p>
+                  <div className="mt-3 flex flex-col gap-3">
+                    <I18nAddressFields
+                      selectedCountry={values.organization.countryISO}
+                      value={values.organization.location?.structured || {}}
+                      prefix="organization.location.structured"
+                      requiredFields={getRequiredAddressFields(values.organization.countryISO)}
+                      Component={NewSimpleLocationFieldRenderer}
+                      fieldProps={{
+                        onBlur: (e: React.FocusEvent<HTMLInputElement>) =>
+                          setFieldTouched(`organization.location.structured.${e.target.name}`, true, false),
+                      }}
+                      onCountryChange={structured => setFieldValue('organization.location.structured', structured)}
+                      errors={pickBy(
+                        mapValues(errors.organization?.location?.structured as Record<string, string>, String),
+                        (_, field) =>
+                          Boolean(submitCount) ||
+                          Boolean((touched.organization?.location?.structured as Record<string, boolean>)?.[field]),
+                      )}
+                    />
+                  </div>
+                </fieldset>
+              )}
               <FormField
                 name="organization.name"
                 label={<FormattedMessage id="PublicName" defaultMessage="Public name" />}
@@ -410,7 +479,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
           </Card>
           <div className="grow sm:hidden" />
           <div className="flex w-full max-w-lg flex-col gap-4">
-            <Button type="submit" disabled={!isValid || (isCaptchaEnabled() && !captchaResult)} loading={loading}>
+            <Button type="submit" disabled={isCaptchaEnabled() && !captchaResult} loading={loading}>
               <FormattedMessage defaultMessage="Create Organization" id="organization.create" />
             </Button>
           </div>

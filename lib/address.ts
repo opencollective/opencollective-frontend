@@ -105,6 +105,19 @@ function parseFormatString(formatString: string): (keyof StructuredAddress)[] {
   return orderedFields;
 }
 
+/**
+ * Get the field requirements from lib-address/lite, or null if lib-address has no address format
+ * for this country (in which case all fields are returned, with only `address1` required).
+ */
+function getFieldRequirements(countryCode: string): ReturnType<typeof _typeGetCountryFields> | null {
+  const fieldRequirements = getCountryFields(countryCode) as ReturnType<typeof _typeGetCountryFields>;
+  if (!fieldRequirements || Object.values(fieldRequirements).every(requirement => requirement === undefined)) {
+    return null;
+  }
+
+  return fieldRequirements;
+}
+
 const i18nFieldLabel = (intl: IntlShape, name: string) => {
   const label = i18nLabels[name as keyof typeof i18nLabels];
   return label ? intl.formatMessage(label) : startCase(name);
@@ -124,7 +137,7 @@ export function getAddressFormFields(
   optionalFields: string[];
 } {
   // Get field requirements from lib-address/lite
-  const fieldRequirements = getCountryFields(countryCode) as ReturnType<typeof _typeGetCountryFields>;
+  const fieldRequirements = getFieldRequirements(countryCode);
   if (!fieldRequirements) {
     // Fallback to all fields with default requirements
     return {
@@ -188,4 +201,17 @@ export function getAddressFormFields(
   }
 
   return { fields, optionalFields };
+}
+
+/**
+ * Get the names of the address fields that must be filled for a country to have a complete address:
+ * the fields required by the country's address format, plus `address1` that we always require since
+ * some countries (e.g. Thailand) have only optional fields.
+ * @param countryCode - ISO 3166-1 alpha-2 country code
+ */
+export function getRequiredAddressFields(countryCode: string): (keyof StructuredAddress)[] {
+  const fieldRequirements = getFieldRequirements(countryCode);
+  return OC_ADDRESS_FIELDS.filter(
+    name => name === 'address1' || fieldRequirements?.[FIELD_NAME_MAP[name]] === 'required',
+  );
 }
