@@ -36,7 +36,10 @@ export function TransactionResult({
         <div className="flex justify-between gap-2">
           <div className="flex gap-1">
             <Badge type="outline" size="xs">
-              <Highlight content={`#${highlightFields.top.id?.[0] ?? transaction.legacyId}`} />
+              <Highlight
+                content={highlightFields.top.id?.[0] && `#${highlightFields.top.id[0]}`}
+                fallback={`#${transaction.legacyId}`}
+              />
             </Badge>
             <div>{i18nTransactionKind(intl, transaction.kind!)}</div>
           </div>
