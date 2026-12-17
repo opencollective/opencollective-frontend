@@ -1131,6 +1131,7 @@
   "contribution.paymentFee": "Payment processor fee",
   "contribution.quantity": "Quantità",
   "ContributionFlow.backToCollectivePage": "Torna alla pagina di {accountName}",
+  "ContributionFlow.ContributingAs": "Contributing as",
   "ContributionFlow.goBackToGuest": "Torna indietro per contribuire come ospite",
   "ContributionFlow.noSupportedPaymentMethods": "There is no payment provider available",
   "ContributionFlow.Payment": "Pagamento",

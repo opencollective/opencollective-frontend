@@ -1219,6 +1219,7 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
                             stepDetails={stepDetails}
                             stepSummary={stepSummary}
                             stepPayment={stepPayment}
+                            stepProfile={stepProfile}
                             currency={currency}
                             tier={tier}
                           />

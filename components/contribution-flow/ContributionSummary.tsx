@@ -19,10 +19,12 @@ import StyledLink from '../StyledLink';
 import StyledTooltip from '../StyledTooltip';
 import { Span } from '../Text';
 
+import ContributingAs from './ContributingAs';
 import type {
   ContributionFlowCollective,
   ContributionFlowStepDetails,
   ContributionFlowStepPayment,
+  ContributionFlowStepProfile,
   ContributionFlowStepSummary,
   ContributionFlowTier,
 } from './types';
@@ -63,6 +65,7 @@ const ContributionSummary = ({
   stepDetails,
   stepSummary,
   stepPayment,
+  stepProfile = null,
   currency,
   tier,
   renderTax = undefined,
@@ -71,6 +74,7 @@ const ContributionSummary = ({
   stepDetails: ContributionFlowStepDetails;
   stepSummary: ContributionFlowStepSummary | null;
   stepPayment: ContributionFlowStepPayment | null;
+  stepProfile?: ContributionFlowStepProfile | null;
   currency: string;
   tier?: Pick<ContributionFlowTier, 'name' | 'type'>;
   renderTax?:
@@ -98,6 +102,7 @@ const ContributionSummary = ({
   return (
     <Container data-cy="contribution-summary">
       <React.Fragment>
+        <ContributingAs stepProfile={stepProfile} />
         {showQuantity && (
           <AmountLine color="black.700">
             <Label>

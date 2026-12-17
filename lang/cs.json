@@ -1131,6 +1131,7 @@
   "contribution.paymentFee": "Poplatek zpracovatele platby",
   "contribution.quantity": "Množství",
   "ContributionFlow.backToCollectivePage": "Back to {accountName}'s Page",
+  "ContributionFlow.ContributingAs": "Contributing as",
   "ContributionFlow.goBackToGuest": "Vrať se a přispívej jako host",
   "ContributionFlow.noSupportedPaymentMethods": "Není k dispozici žádný poskytovatel platby",
   "ContributionFlow.Payment": "Payment",

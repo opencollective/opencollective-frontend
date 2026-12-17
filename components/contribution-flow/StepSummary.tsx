@@ -384,6 +384,7 @@ const StepSummary = ({
         stepDetails={stepDetails}
         stepSummary={data}
         stepPayment={stepPayment}
+        stepProfile={stepProfile}
         currency={currency}
         tier={tier}
         renderTax={

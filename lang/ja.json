@@ -1131,6 +1131,7 @@
   "contribution.paymentFee": "決済代行手数料",
   "contribution.quantity": "数量",
   "ContributionFlow.backToCollectivePage": "{accountName} のメインページへ移動",
+  "ContributionFlow.ContributingAs": "Contributing as",
   "ContributionFlow.goBackToGuest": "Go back to contribute as a guest",
   "ContributionFlow.noSupportedPaymentMethods": "利用可能な支払いプロバイダがありません",
   "ContributionFlow.Payment": "支払い",
