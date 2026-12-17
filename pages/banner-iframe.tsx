@@ -8,6 +8,7 @@ import Head from 'next/head';
 import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
+import { setPageCacheControl } from '../lib/cache-control';
 import { CollectiveType } from '../lib/constants/collectives';
 import { gql } from '../lib/graphql/helpers';
 import type {
@@ -16,7 +17,6 @@ import type {
   BannerTopContributorsQuery,
   BannerTopContributorsQueryVariables,
 } from '../lib/graphql/types/v2/graphql';
-import { getRequestIntl } from '../lib/i18n/request';
 import { parseToBoolean } from '../lib/utils';
 
 import TopContributors from '../components/collective-page/TopContributors';
@@ -242,10 +242,9 @@ class BannerIframe extends React.Component<BannerIframeProps> {
   static getInitialProps({ query: { collectiveSlug, id, style, useNewFormat }, req, res }: NextPageContext) {
     // Allow to be embedded as Iframe everywhere
     if (res) {
-      const { locale } = getRequestIntl(req);
       res.removeHeader('X-Frame-Options');
-      if (locale === 'en') {
-        res.setHeader('Cache-Control', 'public, s-maxage=7200');
+      if (req) {
+        setPageCacheControl(req, res, { publicCacheControl: 'public, s-maxage=7200' });
       }
     }
 
