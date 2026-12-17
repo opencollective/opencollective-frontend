@@ -1,5 +1,4 @@
 import React, { Component } from 'react';
-import type { ApolloCache, FetchResult } from '@apollo/client';
 import { gql } from '@apollo/client';
 import { themeGet } from '@styled-system/theme-get';
 import type { StaticImageData } from 'next/image';
@@ -10,13 +9,13 @@ import type { DefaultTheme } from 'styled-components';
 import { styled } from 'styled-components';
 
 // Open Collective Frontend imports
-import type { CollectiveType } from '../../lib/constants/collectives';
-import INTERVALS from '../../lib/constants/intervals';
+import { getIntervalFromGQLV2Frequency } from '../../lib/constants/intervals';
+import type { TierPageQuery } from '../../lib/graphql/types/v2/graphql';
+import { TierFrequency } from '../../lib/graphql/types/v2/graphql';
 import type LoggedInUser from '../../lib/LoggedInUser';
 import { isTierExpired } from '../../lib/tier-utils';
 import { getCollectivePageRoute } from '../../lib/url-helpers';
 import { getWebsiteUrl } from '../../lib/utils';
-import { FEATURES } from '@/lib/allowed-features';
 
 import CollectiveNavbar from '../collective-navbar';
 import { NAVBAR_CATEGORIES } from '../collective-navbar/constants';
@@ -39,7 +38,7 @@ import TierVideo from './TierVideo';
 
 import BubblesSVG from './Bubbles.svg';
 
-const generateBackground = (theme: DefaultTheme, image?: string) => {
+const generateBackground = (theme: DefaultTheme, image?: string | null) => {
   const color = theme.colors.primary[300];
   const gradient = `linear-gradient(0deg, ${theme.colors.primary[800]}, ${theme.colors.primary[400]})`;
   const imageCss = image ? `url(${image}), ` : '';
@@ -47,7 +46,7 @@ const generateBackground = (theme: DefaultTheme, image?: string) => {
 };
 
 /** The blured background image displayed under the tier description */
-const TierCover = styled.div<{ backgroundImage?: string }>`
+const TierCover = styled.div<{ backgroundImage?: string | null }>`
   width: 100%;
   height: ${Dimensions.COVER_HEIGHT}px;
   background: ${props => generateBackground(props.theme, props.backgroundImage)};
@@ -106,51 +105,17 @@ const editTierMutation = gql`
   }
 `;
 
-type TierPageCollective = {
-  id: number;
-  slug: string;
-  name: string;
-  currency?: string;
-  type: keyof typeof CollectiveType;
-  image?: string;
-  backgroundImage?: string;
-  features: Record<string, string>;
-};
-
-type TierPageTier = {
-  id: number;
-  idV2: string;
-  name: string;
-  type: string;
-  slug: string;
-  interval?: (typeof INTERVALS)[keyof typeof INTERVALS];
-  currency?: string;
-  endsAt?: string;
-  button?: string;
-  goal?: number;
-  description?: string;
-  longDescription?: string;
-  videoUrl?: string;
-  stats?: {
-    totalRecurringDonations?: number;
-    totalDonated?: number;
-  };
-};
+type TierPageTier = NonNullable<TierPageQuery['tier']>;
 
 type TierPageProps = {
   /** The collective the tier belongs to */
-  collective: TierPageCollective;
+  collective: NonNullable<TierPageTier['account']>;
   /** The actual tier */
   tier: TierPageTier;
   /** The contributors for this tier */
   contributors?: React.ComponentProps<typeof TierContributors>['contributors'];
   /** Some statistics about this tier */
-  contributorsStats: {
-    all: number;
-    collectives: number;
-    organizations: number;
-    users: number;
-  };
+  contributorsStats: React.ComponentProps<typeof TierContributors>['contributorsStats'];
   redirect?: string | null;
   /** The logged in user */
   LoggedInUser?: LoggedInUser | null;
@@ -176,39 +141,19 @@ class TierPage extends Component<TierPageProps> {
     );
   }
 
-  /**
-   * Helper to plug the `InlineEditField` with the GraphQL V2 API. Fields take a GraphQLV1 tier as input,
-   * use the GraphQLV2 API to update the tier, and update the cache for GraphQLV1 with the result.
-   */
-  getGraphQLV2Bindings(graphqlV1FieldName: string, graphqlV2FieldName: string = graphqlV1FieldName) {
-    const graphQLV1Tier = this.props.tier;
-    return {
-      prepareVariables: (tier: Record<string, unknown>, newValue: string) => ({
-        id: tier.idV2,
-        [graphqlV2FieldName]: newValue,
-      }),
-      mutationOptions: {
-        update: (cache: ApolloCache<unknown>, { data }: FetchResult<{ editTier: Record<string, unknown> }>) => {
-          const { editTier } = data!;
-          cache.modify({
-            id: cache.identify(graphQLV1Tier),
-            fields: { [graphqlV1FieldName]: () => editTier[graphqlV2FieldName] },
-          });
-        },
-      },
-    };
-  }
-
   render() {
     const { collective, tier, contributors, contributorsStats, redirect, LoggedInUser } = this.props;
     const canEdit = LoggedInUser && LoggedInUser.isAdminOfCollective(collective);
-    const isFlexibleInterval = tier.interval === INTERVALS.flexible;
-    const amountRaisedKey = tier.interval && !isFlexibleInterval ? 'totalRecurringDonations' : 'totalDonated';
-    const amountRaised = tier.stats?.[amountRaisedKey] || 0;
+    // One-time and flexible tiers have no fixed interval
+    const interval = ([TierFrequency.MONTHLY, TierFrequency.YEARLY] as TierFrequency[]).includes(tier.frequency)
+      ? getIntervalFromGQLV2Frequency(tier.frequency)
+      : null;
+    const amountRaised = (interval ? tier.stats?.recurringAmount : tier.stats?.totalAmountReceived)?.valueInCents || 0;
+    const goal = tier.goal.valueInCents;
     const shareBlock = this.renderShareBlock();
     const isPassed = isTierExpired(tier);
     const contributeQuery = redirect ? { redirect } : undefined;
-    const hasReceiveContributions = collective.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] !== 'UNSUPPORTED';
+    const hasReceiveContributions = collective.features.RECEIVE_FINANCIAL_CONTRIBUTIONS !== 'UNSUPPORTED';
 
     return (
       <Container>
@@ -216,7 +161,7 @@ class TierPage extends Component<TierPageProps> {
         <CollectiveNavbar collective={collective} selectedCategory={NAVBAR_CATEGORIES.CONTRIBUTE} isAdmin={canEdit} />
         <Container position="relative">
           <Container position="absolute" width={1} zIndex={-1} overflow="hidden">
-            <TierCover backgroundImage={collective.backgroundImage} />
+            <TierCover backgroundImage={collective.backgroundImageUrl} />
           </Container>
           <Container
             position="absolute"
@@ -248,7 +193,6 @@ class TierPage extends Component<TierPageProps> {
                     maxLength={255}
                     placeholder={<FormattedMessage id="TierPage.AddTitle" defaultMessage="Add a title" />}
                     required
-                    {...this.getGraphQLV2Bindings('name')}
                   />
                 </H1>
                 <H2
@@ -269,18 +213,11 @@ class TierPage extends Component<TierPageProps> {
                     placeholder={
                       <FormattedMessage id="TierPage.AddDescription" defaultMessage="Add a short description" />
                     }
-                    {...this.getGraphQLV2Bindings('description')}
                   />
                 </H2>
                 <Hide lg>
                   <Box my={24}>
-                    <TierVideo
-                      tier={tier}
-                      editMutation={editTierMutation}
-                      canEdit={canEdit}
-                      field="videoUrl"
-                      {...this.getGraphQLV2Bindings('videoUrl')}
-                    />
+                    <TierVideo tier={tier} editMutation={editTierMutation} canEdit={canEdit} field="videoUrl" />
                   </Box>
                 </Hide>
                 <Container display="flex" flexDirection="column-reverse" position="relative" flexWrap="wrap">
@@ -290,7 +227,6 @@ class TierPage extends Component<TierPageProps> {
                       editMutation={editTierMutation}
                       canEdit={canEdit}
                       field="longDescription"
-                      {...this.getGraphQLV2Bindings('longDescription')}
                     />
                   </div>
                 </Container>
@@ -311,9 +247,9 @@ class TierPage extends Component<TierPageProps> {
                   boxShadow="0px 8px 12px rgba(20, 20, 20, 0.16)"
                 >
                   {/** Tier progress */}
-                  {Boolean(tier.goal) && (
+                  {Boolean(goal) && (
                     <ProgressInfoContainer>
-                      {tier.goal && (
+                      {goal && (
                         <P fontSize="24px" fontWeight="700" color="black.900" lineHeight="32px" truncateOverflow mb={2}>
                           <FormattedMessage
                             id="Tier.Goal"
@@ -321,10 +257,10 @@ class TierPage extends Component<TierPageProps> {
                             values={{
                               amountWithInterval: (
                                 <FormattedMoneyAmount
-                                  amount={tier.goal}
+                                  amount={goal}
                                   currency={tier.currency}
-                                  interval={tier.interval !== INTERVALS.flexible ? tier.interval : null}
-                                  formatWithSeparators={tier.goal > 1000000}
+                                  interval={interval}
+                                  formatWithSeparators={goal > 1000000}
                                   abbreviateInterval
                                   precision={0}
                                 />
@@ -333,9 +269,9 @@ class TierPage extends Component<TierPageProps> {
                           />
                         </P>
                       )}
-                      {tier.goal && (
+                      {goal && (
                         <Box mt={1} mb={2}>
-                          <StyledProgressBar percentage={amountRaised / tier.goal} height={8} />
+                          <StyledProgressBar percentage={amountRaised / goal} height={8} />
                         </Box>
                       )}
                       {amountRaised > 0 && (
@@ -348,11 +284,11 @@ class TierPage extends Component<TierPageProps> {
                               <FormattedMoneyAmount
                                 amount={amountRaised}
                                 currency={tier.currency}
-                                interval={tier.interval !== INTERVALS.flexible ? tier.interval : null}
+                                interval={interval}
                               />
                             </P>
                           </Box>
-                          {Boolean(tier.goal && amountRaised < tier.goal) && (
+                          {Boolean(goal && amountRaised < goal) && (
                             <Box>
                               <P
                                 color="black.700"
@@ -366,9 +302,9 @@ class TierPage extends Component<TierPageProps> {
                               </P>
                               <P color="black.700" fontSize="14px" fontWeight="500" textAlign="right">
                                 <FormattedMoneyAmount
-                                  amount={tier.goal! - amountRaised}
+                                  amount={goal! - amountRaised}
                                   currency={tier.currency}
-                                  interval={tier.interval !== INTERVALS.flexible ? tier.interval : null}
+                                  interval={interval}
                                 />
                               </P>
                             </Box>
@@ -401,7 +337,7 @@ class TierPage extends Component<TierPageProps> {
                           <Link
                             href={{
                               pathname: `${getCollectivePageRoute(collective)}/contribute/${tier.slug}-${
-                                tier.id
+                                tier.legacyId
                               }/checkout`,
                               query: contributeQuery,
                             }}
@@ -426,13 +362,7 @@ class TierPage extends Component<TierPageProps> {
                   )}
                   {/** Video */}
                   <Box my={24}>
-                    <TierVideo
-                      tier={tier}
-                      editMutation={editTierMutation}
-                      canEdit={canEdit}
-                      field="videoUrl"
-                      {...this.getGraphQLV2Bindings('videoUrl')}
-                    />
+                    <TierVideo tier={tier} editMutation={editTierMutation} canEdit={canEdit} field="videoUrl" />
                   </Box>
                   {/** Share buttons (desktop only) */}
                   <Container display={['none', null, null, 'block']}>{shareBlock}</Container>
@@ -446,7 +376,7 @@ class TierPage extends Component<TierPageProps> {
             contributors={contributors}
             contributorsStats={contributorsStats}
             currency={tier.currency || collective.currency}
-            collectiveId={collective.id}
+            collectiveId={collective.legacyId}
             collectiveSlug={collective.slug}
           />
         )}
@@ -457,7 +387,7 @@ class TierPage extends Component<TierPageProps> {
           left={0}
           width={1}
           flexDirection="row"
-          justifyContent={tier.goal || amountRaised ? 'space-between' : 'center'}
+          justifyContent={goal || amountRaised ? 'space-between' : 'center'}
           background="white"
           {...({ height: [72, null, 82] } as Record<string, unknown>)}
           zIndex={9}
@@ -466,9 +396,9 @@ class TierPage extends Component<TierPageProps> {
           boxShadow="0px -3px 5px rgba(70, 70, 70, 0.15)"
         >
           {/** Tier progress */}
-          {Boolean(tier.goal || amountRaised) && (
+          {Boolean(goal || amountRaised) && (
             <ProgressInfoContainer>
-              {tier.goal && (
+              {goal && (
                 <P
                   fontSize={['12px', '14px', null]}
                   color="black.500"
@@ -481,10 +411,10 @@ class TierPage extends Component<TierPageProps> {
                     values={{
                       amountWithInterval: (
                         <FormattedMoneyAmount
-                          amount={tier.goal}
+                          amount={goal}
                           currency={tier.currency}
-                          interval={tier.interval !== INTERVALS.flexible ? tier.interval : null}
-                          formatWithSeparators={tier.goal > 1000000}
+                          interval={interval}
+                          formatWithSeparators={goal > 1000000}
                           abbreviateInterval
                           amountClassName="font-bold text-foreground"
                           precision={0}
@@ -510,7 +440,7 @@ class TierPage extends Component<TierPageProps> {
                         <FormattedMoneyAmount
                           amount={amountRaised}
                           currency={tier.currency}
-                          interval={tier.interval !== INTERVALS.flexible ? tier.interval : null}
+                          interval={interval}
                           amountClassName="font-bold text-muted-foreground"
                           formatWithSeparators={amountRaised > 1000000}
                           precision={0}
@@ -520,11 +450,11 @@ class TierPage extends Component<TierPageProps> {
                     }}
                   />
                 )}
-                {tier.goal && ` (${Math.round((amountRaised / tier.goal) * 100)}%)`}
+                {goal && ` (${Math.round((amountRaised / goal) * 100)}%)`}
               </P>
-              {tier.goal && (
+              {goal && (
                 <Box mt={1} mb={2}>
-                  <StyledProgressBar percentage={amountRaised / tier.goal} />
+                  <StyledProgressBar percentage={amountRaised / goal} />
                 </Box>
               )}
             </ProgressInfoContainer>
@@ -549,7 +479,7 @@ class TierPage extends Component<TierPageProps> {
                 ) : (
                   <Link
                     href={{
-                      pathname: `${getCollectivePageRoute(collective)}/contribute/${tier.slug}-${tier.id}/checkout`,
+                      pathname: `${getCollectivePageRoute(collective)}/contribute/${tier.slug}-${tier.legacyId}/checkout`,
                       query: contributeQuery,
                     }}
                   >
