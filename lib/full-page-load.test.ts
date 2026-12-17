@@ -69,7 +69,7 @@ describe('reloadOnFailedSameUrlNavigation', () => {
     reloadOnFailedSameUrlNavigation(assetError(), '/babel');
     reloadOnFailedSameUrlNavigation(new Error('Something else'), '/webpack');
     reloadOnFailedSameUrlNavigation(Object.assign(assetError(), { cancelled: true }), '/webpack');
-    reloadOnFailedSameUrlNavigation(undefined, undefined);
+    reloadOnFailedSameUrlNavigation(undefined as unknown as Error, undefined as unknown as string);
     expect(reload).not.toHaveBeenCalled();
   });
 });

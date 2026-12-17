@@ -25,7 +25,7 @@ const openPicker = () => {
   fireEvent.click(screen.getByRole('combobox', { name: /search or invite a user/i }));
 };
 
-const typeSearch = value => {
+const typeSearch = (value: string) => {
   fireEvent.change(screen.getByPlaceholderText(/search by name, slug or email/i), { target: { value } });
 };
 

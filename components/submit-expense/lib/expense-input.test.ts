@@ -211,18 +211,15 @@ describe('planExpenseSubmission', () => {
           attachment: { url: 'https://e.x/b' },
         },
       ];
-      expect(input({ expenseTypeOption: ExpenseType.RECEIPT, expenseItems: items }).items.map(i => i.url)).toEqual([
-        'https://e.x/a',
-        'https://e.x/b',
-      ]);
-      expect(input({ expenseTypeOption: ExpenseType.CHARGE, expenseItems: items }).items.map(i => i.url)).toEqual([
-        'https://e.x/a',
-        'https://e.x/b',
-      ]);
-      expect(input({ expenseTypeOption: ExpenseType.INVOICE, expenseItems: items }).items.map(i => i.url)).toEqual([
-        null,
-        null,
-      ]);
+      expect(
+        input({ expenseTypeOption: ExpenseType.RECEIPT, expenseItems: items }).items.map((i: any) => i.url),
+      ).toEqual(['https://e.x/a', 'https://e.x/b']);
+      expect(
+        input({ expenseTypeOption: ExpenseType.CHARGE, expenseItems: items }).items.map((i: any) => i.url),
+      ).toEqual(['https://e.x/a', 'https://e.x/b']);
+      expect(
+        input({ expenseTypeOption: ExpenseType.INVOICE, expenseItems: items }).items.map((i: any) => i.url),
+      ).toEqual([null, null]);
     });
 
     it('keeps the date of existing Grant items', () => {

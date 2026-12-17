@@ -5,7 +5,7 @@ describe('makeAmountWithYearFilter', () => {
   const filter = makeAmountWithYearFilter('totalContributed', { id: 'test', defaultMessage: 'Total Contributed' });
 
   it('adds the year to the variables', () => {
-    const out = filter.toVariables(
+    const out = filter.toVariables!(
       { type: AmountFilterType.IS_GREATER_THAN, gte: 1000, year: 2025 },
       'totalContributed',
       { currency: 'USD' },
@@ -17,7 +17,7 @@ describe('makeAmountWithYearFilter', () => {
   });
 
   it('leaves the year undefined (all time) when not set', () => {
-    const out = filter.toVariables({ type: AmountFilterType.IS_LESS_THAN, lte: 5000 }, 'totalContributed', {
+    const out = filter.toVariables!({ type: AmountFilterType.IS_LESS_THAN, lte: 5000 }, 'totalContributed', {
       currency: 'USD',
     });
 

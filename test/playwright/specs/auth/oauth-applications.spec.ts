@@ -97,11 +97,11 @@ test('user authorizes an application created in the dashboard, which gets a toke
   await expect(toast(page, `Application "${name}" created`)).toBeVisible();
   const clientIdField = page.getByTestId('oauth-app-client-id');
   await expect(clientIdField).not.toBeEmpty();
-  const clientId = (await clientIdField.textContent()).trim();
+  const clientId = (await clientIdField.textContent())!.trim();
   await page.getByTestId('show-secret-btn').click();
   const secretField = page.getByTestId('unhidden-secret');
   await expect(secretField).not.toBeEmpty();
-  const clientSecret = (await secretField.textContent()).trim();
+  const clientSecret = (await secretField.textContent())!.trim();
 
   // Like a real client's server, the stub callback answers only after the approval screen showed "Redirecting…".
   // Playwright calls wait for the pending navigation to the callback, so the page reports that text itself.
@@ -129,7 +129,7 @@ test('user authorizes an application created in the dashboard, which gets a toke
     redirecting.then(() => true),
     new Promise<boolean>(resolve => (timer = setTimeout(() => resolve(false), 15_000))),
   ]);
-  clearTimeout(timer);
+  clearTimeout(timer!);
   expect(shown, 'The approval screen shows "Redirecting…" after Authorize').toBe(true);
 
   // Redirected to the application's callback with a code and the state it passed
@@ -152,7 +152,7 @@ test('user authorizes an application created in the dashboard, which gets a toke
       client_secret: clientSecret,
       redirect_uri: CALLBACK,
       /* eslint-enable camelcase */
-    }),
+    } as never),
     signal: AbortSignal.timeout(30_000),
   });
   expect(response.status).toBe(200);

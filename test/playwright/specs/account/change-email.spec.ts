@@ -50,7 +50,7 @@ test('user changes their email from the advanced settings and confirms it from t
   });
   await page.goto(message.link);
   await expect(page.getByText('Validating your email address...')).toBeVisible();
-  releaseConfirmation();
+  releaseConfirmation!();
   await expect(page.getByText('Your email has been changed')).toBeVisible();
   await expectConfirmEmailCounted();
 

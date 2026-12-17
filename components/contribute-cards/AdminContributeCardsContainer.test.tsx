@@ -13,7 +13,7 @@ let mockOnDragEnd: (event: DragEndEvent) => void;
 // Drag and drop can't be simulated in jsdom, so we capture the handler to call it directly
 jest.mock('@dnd-kit/core', () => ({
   ...jest.requireActual('@dnd-kit/core'),
-  DndContext: ({ children, onDragEnd }) => {
+  DndContext: ({ children, onDragEnd }: { children: React.ReactNode; onDragEnd: (event: unknown) => void }) => {
     mockOnDragEnd = onDragEnd;
     return children;
   },

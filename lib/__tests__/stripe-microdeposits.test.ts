@@ -39,7 +39,7 @@ describe('lib/stripe/microdeposits', () => {
         isPaymentIntentAwaitingMicrodepositVerification({
           ...awaitingVerification,
           status: 'requires_payment_method',
-        }),
+        } as unknown as PaymentIntentResult['paymentIntent']),
       ).toBe(false);
     });
   });

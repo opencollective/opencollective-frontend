@@ -154,7 +154,7 @@ type StyledCollectiveCardProps = {
     } | null;
     location?: { country?: string | null } | null;
     settings?: unknown;
-    tags?: string[] | null;
+    tags?: (string | null)[] | null;
   };
   /** Custom tag, rendered as-is when provided */
   tag?: React.ReactNode;
@@ -246,7 +246,7 @@ const StyledCollectiveCard = ({
             <div className="flex flex-wrap gap-2">
               {collective.tags &&
                 collective.tags
-                  .filter(tag => !(IGNORED_TAGS as readonly string[]).includes(tag))
+                  .filter(tag => !(IGNORED_TAGS as readonly (string | null)[]).includes(tag))
                   .slice(0, 4)
                   .map(tag => (
                     <StyledTag key={tag} variant="rounded-right">

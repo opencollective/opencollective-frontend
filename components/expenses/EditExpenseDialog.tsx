@@ -68,6 +68,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/Tooltip';
 import { toast } from '../ui/useToast';
 
 import { editExpenseMutation, moveExpenseMutation } from './graphql/mutations';
+import type { ExpensePageExpense } from './types/ExpensePage';
 import { usePayoutMethodForm } from './usePayoutMethodForm';
 
 type EditExpenseField =
@@ -85,7 +86,7 @@ type EditExpenseField =
 
 type EditExpenseSubmit = (values: Partial<ExpenseUpdateInput>) => Promise<void>;
 
-type EditExpenseFormProps = { expense: Expense; onSubmit: EditExpenseSubmit };
+type EditExpenseFormProps = { expense: ExpensePageExpense; onSubmit: EditExpenseSubmit };
 
 const RenderFormFields = ({
   field,
@@ -118,7 +119,7 @@ const RenderFormFields = ({
   }
 };
 
-const EditPaidBy = ({ expense, handleClose }: { expense: Expense; handleClose: () => void }) => {
+const EditPaidBy = ({ expense, handleClose }: { expense: ExpensePageExpense; handleClose: () => void }) => {
   const schema = z.object({
     destinationAccount: z.object({
       id: z.string().optional(),
@@ -836,7 +837,7 @@ export default function EditExpenseDialog({
   trigger,
   showTriggerTooltip = true,
 }: {
-  expense: Expense;
+  expense: ExpensePageExpense;
   field: EditExpenseField;
   title: string;
   description?: string;

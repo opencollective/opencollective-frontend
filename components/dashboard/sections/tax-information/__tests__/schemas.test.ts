@@ -25,7 +25,7 @@ const getErrors = (schema: z.ZodTypeAny, values: Record<string, unknown>): Recor
     return {};
   }
 
-  const errors = {};
+  const errors: Record<string, string[]> = {};
   for (const issue of result.error.issues) {
     const path = issue.path.join('.');
     errors[path] = [...(errors[path] || []), issue.message];

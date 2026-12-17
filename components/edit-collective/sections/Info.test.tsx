@@ -1,10 +1,9 @@
 import React from 'react';
-import type { QueryResult } from '@apollo/client';
 import { MockedProvider } from '@apollo/client/testing';
 import { render, screen } from '@testing-library/react';
 
 import type { AddressFieldConfig } from '@/lib/address';
-import { type AccountTaxInformationQuery, AccountType } from '@/lib/graphql/types/v2/graphql';
+import { AccountType } from '@/lib/graphql/types/v2/graphql';
 import { withRequiredProviders } from '../../../test/providers';
 
 import Info, { infoSettingsDashboardQuery } from './Info';
@@ -17,7 +16,9 @@ jest.mock('../../../lib/address', () => ({
   getAddressFormFields: () => jest.fn<{ fields: AddressFieldConfig[]; optionalFields: string[] }, [string, string?]>,
 }));
 
-type AccountFromQuery = QueryResult<AccountTaxInformationQuery>['data']['account'];
+// The fixtures are partial accounts
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AccountFromQuery = any;
 
 // Build a MockedProvider mocks entry that returns the given account for Info's query
 const buildQueryMock = (account: AccountFromQuery) => ({
@@ -70,7 +71,6 @@ const waitForComponentToLoad = async () => {
 
 describe('Info - Editing currency', () => {
   it('is not allowed if the collective is active', async () => {
-    // @ts-expect-error - isActive is not in the Bot type
     renderInfo({ type: AccountType.COLLECTIVE, isActive: true, isHost: false, currency: 'USD' });
 
     await waitForComponentToLoad();
@@ -82,7 +82,6 @@ describe('Info - Editing currency', () => {
       id: 'acc2',
       slug: 'acc2',
       type: AccountType.FUND,
-      // @ts-expect-error - isActive is not in the Bot type
       isActive: true,
       isHost: false,
       currency: 'USD',
@@ -97,7 +96,6 @@ describe('Info - Editing currency', () => {
       id: 'acc3',
       slug: 'acc3',
       type: AccountType.ORGANIZATION,
-      // @ts-expect-error - isActive is not in the Bot type
       isActive: false,
       isHost: true,
       currency: 'USD',
@@ -112,7 +110,6 @@ describe('Info - Editing currency', () => {
       id: 'acc4',
       slug: 'acc4',
       type: AccountType.EVENT,
-      // @ts-expect-error - isActive is not in the Bot type
       isActive: false,
       isHost: false,
       currency: 'USD',
@@ -127,7 +124,6 @@ describe('Info - Editing currency', () => {
       id: 'acc5',
       slug: 'acc5',
       type: AccountType.PROJECT,
-      // @ts-expect-error - isActive is not in the Bot type
       isActive: false,
       isHost: false,
       currency: 'USD',
@@ -142,7 +138,6 @@ describe('Info - Editing currency', () => {
       id: 'acc6',
       slug: 'acc6',
       type: AccountType.COLLECTIVE,
-      // @ts-expect-error - isActive is not in the Bot type
       isActive: false,
       isHost: false,
       currency: 'USD',

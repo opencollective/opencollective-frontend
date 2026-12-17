@@ -15,11 +15,11 @@ import CommentForm from './CommentForm';
 
 jest.mock('next/router', () => ({
   __esModule: true,
-  withRouter: Component => Component,
+  withRouter: (Component: any) => Component,
   useRouter: () => ({ asPath: '/', query: {} }),
 }));
 
-jest.mock('../RichTextEditor', () => ({ onChange }) => (
+jest.mock('../RichTextEditor', () => ({ onChange }: any) => (
   <textarea data-testid="comment-editor" onChange={e => onChange({ target: { value: e.target.value } })} />
 ));
 
@@ -33,8 +33,8 @@ const errorLink = new ApolloLink(
 
 describe('CommentForm', () => {
   it('displays the error and does not leave an unhandled rejection when posting fails', async () => {
-    const unhandledRejections = [];
-    const onUnhandledRejection = reason => unhandledRejections.push(reason);
+    const unhandledRejections: any = [];
+    const onUnhandledRejection = (reason: any) => unhandledRejections.push(reason);
     process.on('unhandledRejection', onUnhandledRejection);
 
     try {

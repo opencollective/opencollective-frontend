@@ -160,7 +160,12 @@ describe('isNestedUnderWrongParent', () => {
 
 describe('addParentToURLIfMissing', () => {
   const project = { slug: 'docs', type: 'PROJECT', parent: { slug: 'babel' } };
-  const mockRouter = (query, asPath) => ({ query, asPath, push: jest.fn(), replace: jest.fn() });
+  const mockRouter = (query: Record<string, string>, asPath: string) => ({
+    query,
+    asPath,
+    push: jest.fn(),
+    replace: jest.fn(),
+  });
 
   it('replaces a wrong parent, keeping the whole query string', () => {
     const router = mockRouter(

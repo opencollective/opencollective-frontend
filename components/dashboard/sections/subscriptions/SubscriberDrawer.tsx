@@ -323,8 +323,7 @@ const SubscriberDrawer = ({ id, openPlanModal }: SubscriberDrawerProps) => {
                     {formatAccountType(intl, subscriber.type)}
                   </Badge>
                   <AccountStatusBadges account={subscriber} />
-                  {/* The query does not select `isActive` */}
-                  {!(subscriber as typeof subscriber & { isActive?: boolean }).isActive && (
+                  {!subscriber.isActive && (
                     <Badge size="sm">
                       <FormattedMessage id="Archived" defaultMessage="Archived" />
                     </Badge>

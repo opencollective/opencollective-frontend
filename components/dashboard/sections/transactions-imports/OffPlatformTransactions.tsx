@@ -234,7 +234,7 @@ const rowStatusFilter: FilterConfig<z.infer<typeof rowStatusFilterSchema>> = {
   },
 };
 
-const subAccountFilter: FilterConfig<z.infer<typeof subAccountFilterSchema>> = {
+export const subAccountFilter: FilterConfig<z.infer<typeof subAccountFilterSchema>> = {
   schema: subAccountFilterSchema,
   toVariables: value => ({ subAccountId: value }),
   filter: {
@@ -255,8 +255,7 @@ const subAccountFilter: FilterConfig<z.infer<typeof subAccountFilterSchema>> = {
     },
     valueRenderer: ({ value, meta }) => {
       const account = (meta!.institutionAccounts as FiltersMeta['institutionAccounts'])?.find(
-        // `accountId` is not a field of `TransactionsImportAccount`, see the query
-        account => (account as { accountId?: string }).accountId === value,
+        account => account?.id === value,
       );
       return account?.name;
     },

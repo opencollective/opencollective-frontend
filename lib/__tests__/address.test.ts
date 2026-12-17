@@ -292,7 +292,7 @@ describe('address utilities', () => {
 
     describe('UK address', () => {
       beforeEach(() => {
-        setupMocksForCountry('GB', mockCountryDataGB, mockFieldRequirementsGB);
+        setupMocksForCountry('GB', mockCountryDataGB as never, mockFieldRequirementsGB as never);
       });
 
       it('returns correct fields for UK', () => {
@@ -318,7 +318,7 @@ describe('address utilities', () => {
 
     describe('French address', () => {
       beforeEach(() => {
-        setupMocksForCountry('FR', mockCountryDataFR, mockFieldRequirementsFR);
+        setupMocksForCountry('FR', mockCountryDataFR, mockFieldRequirementsFR as never);
       });
 
       it('returns correct fields for France', () => {
@@ -336,7 +336,7 @@ describe('address utilities', () => {
 
     describe('German address', () => {
       beforeEach(() => {
-        setupMocksForCountry('DE', mockCountryDataDE, mockFieldRequirementsDE);
+        setupMocksForCountry('DE', mockCountryDataDE, mockFieldRequirementsDE as never);
       });
 
       it('returns correct fields for Germany', () => {
@@ -456,7 +456,7 @@ describe('address utilities', () => {
 
     describe('US territories', () => {
       it('handles Puerto Rico (PR)', () => {
-        setupMocksForCountry('PR', mockCountryDataPR, mockFieldRequirementsPR);
+        setupMocksForCountry('PR', mockCountryDataPR, mockFieldRequirementsPR as never);
         const result = getAddressFormFields('PR', mockIntl);
 
         expect(result.fields.length).toBeGreaterThan(0);
@@ -464,7 +464,7 @@ describe('address utilities', () => {
       });
 
       it('handles American Samoa (AS)', () => {
-        setupMocksForCountry('AS', mockCountryDataAS, mockFieldRequirementsAS);
+        setupMocksForCountry('AS', mockCountryDataAS, mockFieldRequirementsAS as never);
         const result = getAddressFormFields('AS', mockIntl);
 
         expect(result.fields.length).toBeGreaterThan(0);

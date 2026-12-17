@@ -23,7 +23,7 @@ jest.mock('@apollo/client', () => {
 });
 
 jest.mock('../../UserProvider', () => ({
-  withUser: Component => Component,
+  withUser: (Component: unknown) => Component,
 }));
 
 const collective = {

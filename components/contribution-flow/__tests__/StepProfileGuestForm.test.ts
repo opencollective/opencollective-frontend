@@ -33,7 +33,7 @@ describe('validateGuestProfile', () => {
 
   it('requires an actual address, not only a country, when the policy requires it', () => {
     const amount = details(6000e2);
-    const withLocation = location => profile({ legalName: 'Robert Smith', location });
+    const withLocation = (location: unknown) => profile({ legalName: 'Robert Smith', location });
     expect(validateGuestProfile(withLocation({ country: 'US', structured: {} }), amount, null, collective)).toBe(false);
     expect(
       validateGuestProfile(withLocation({ country: 'US', structured: { city: ' ' } }), amount, null, collective),

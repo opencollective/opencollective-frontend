@@ -7,7 +7,7 @@ import { formatAccountName } from '../../lib/collective';
 import { CollectiveType } from '../../lib/constants/collectives';
 import expenseTypes from '../../lib/constants/expenseTypes';
 import { INVITE, VIRTUAL_CARD } from '../../lib/constants/payout-method';
-import type { Account, AccountWithHost, Amount, Expense, Host } from '../../lib/graphql/types/v2/graphql';
+import type { AccountWithHost, Amount, Host } from '../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus } from '../../lib/graphql/types/v2/graphql';
 import formatCollectiveType from '../../lib/i18n/collective-type';
 import { getDashboardRoute } from '../../lib/url-helpers';
@@ -29,6 +29,7 @@ import StyledLink from '../StyledLink';
 import StyledTooltip from '../StyledTooltip';
 import { H4, P, Span } from '../Text';
 
+import type { ExpensePageAccount, ExpensePageExpense } from './types/ExpensePage';
 import EditExpenseDialog from './EditExpenseDialog';
 import PayoutMethodData from './PayoutMethodData';
 import PayoutMethodTypeWithIcon from './PayoutMethodTypeWithIcon';
@@ -97,18 +98,16 @@ const PayeeTotalPayoutSumTooltip = ({ stats }: { stats: PayeeStats }) => {
   );
 };
 
-/** The expense query selects some fields that the generated `Expense` and `Account` do not have, or under aliases */
-export type AdditionalInformationExpense = Expense & {
-  payee: Expense['payee'] & { isInvite?: boolean | null; stats?: Partial<PayeeStats> };
-};
-
 type ExpenseSummaryAdditionalInformationProps = {
-  expense?: AdditionalInformationExpense;
-  host?: Host | null;
+  expense?: ExpensePageExpense | null;
+  host?: (Pick<Host, 'id' | 'slug' | 'type'> & Partial<Pick<Host, 'name'>>) | null;
   isLoading?: boolean;
   isLoadingLoggedInUser?: boolean;
   isDraft?: boolean;
-  collective?: (Account & Partial<Pick<AccountWithHost, 'hostAgreements'>>) | null;
+  collective?:
+    | (Pick<ExpensePageAccount, 'id' | 'type' | 'name' | 'legalName' | 'slug' | 'stats'> &
+        Partial<Pick<AccountWithHost, 'hostAgreements'>>)
+    | null;
 };
 
 const ExpenseSummaryAdditionalInformation = ({
@@ -330,7 +329,7 @@ const ExpenseSummaryAdditionalInformation = ({
           <Box mb={3} data-cy="expense-summary-payout-method-type">
             <PayoutMethodTypeWithIcon
               type={
-                !expense.payoutMethod?.type && (expense.draft || expense.payee.isInvite)
+                !expense.payoutMethod?.type && expense.draft
                   ? expense.draft?.payoutMethod?.type || INVITE
                   : isCharge
                     ? VIRTUAL_CARD

@@ -9,7 +9,7 @@ import MembersWithData from './MembersWithData';
 
 jest.mock('./Member', () => ({
   __esModule: true,
-  default: ({ member, viewMode }) => (
+  default: ({ member, viewMode }: any) => (
     <div data-testid="member" data-type={member.member.type} data-name={member.member.name} data-view={viewMode}>
       {member.member.slug}:{member.stats.totalDonations}
     </div>
@@ -41,7 +41,7 @@ const renderWithLink = (
   props: Partial<React.ComponentProps<typeof MembersWithData>>,
   mapNode: (node: ReturnType<typeof makeNode>) => ReturnType<typeof makeNode> = node => node,
 ) => {
-  const calls = [];
+  const calls: any = [];
   const link = new ApolloLink(operation => {
     const { offset, limit } = operation.variables;
     calls.push(operation.variables);
@@ -117,7 +117,7 @@ describe('MembersWithData', () => {
 
   it('shows backers whose account is hidden as incognito', async () => {
     renderWithLink({ type: 'USER', memberRole: 'BACKER', limit: 10 }, node =>
-      node.id === 'm0' ? { ...node, account: null } : node,
+      node.id === 'm0' ? ({ ...node, account: null } as never) : node,
     );
     await waitFor(() => expect(screen.getAllByTestId('member')).toHaveLength(10));
     const incognito = screen.getAllByTestId('member').find(el => el.textContent.startsWith(':'));

@@ -37,7 +37,7 @@ describe('getPayeeChoice', () => {
     [PAYEE_SLUG_INVITE, PayeeKind.INVITE_NEW, null, true],
     [PAYEE_SLUG_INVITE_EXISTING_USER, PayeeKind.INVITE_EXISTING_USER, 'bob', true],
   ])('decodes %s as %s, querying %s', (payeeSlug, kind, querySlug, isInvite) => {
-    const result = choice(payeeSlug);
+    const result = choice(payeeSlug as string);
     expect(result.kind).toBe(kind);
     expect(result.querySlug).toBe(querySlug);
     expect(result.isInvite).toBe(isInvite);

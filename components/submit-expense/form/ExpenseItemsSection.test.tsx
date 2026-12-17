@@ -146,7 +146,7 @@ describe('ExpenseItemsForm', () => {
       const localDate = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
         .map(n => String(n).padStart(2, '0'))
         .join('-');
-      let values;
+      let values: { expenseItems: Record<string, unknown>[] } | undefined;
       render(
         withRequiredProviders(
           <Formik
@@ -163,7 +163,7 @@ describe('ExpenseItemsForm', () => {
         ),
       );
       fireEvent.click(screen.getByText('Add item'));
-      expect(values.expenseItems[1].incurredAt).toBe(localDate);
+      expect(values!.expenseItems[1].incurredAt).toBe(localDate);
       const input = document.getElementById('input-expenseItems.1.incurredAt') as HTMLInputElement;
       expect(input.value).toBe(localDate);
     });

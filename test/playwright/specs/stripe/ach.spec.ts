@@ -30,17 +30,17 @@ async function linkTestBankAccount(page: Page, element: FrameLocator, name?: str
     await bank.click();
     overlay = await stripeOverlayFrame(page, '[data-testid="agree-button"]', 10_000);
   }).toPass({ timeout: 60_000 });
-  await overlay.locator('[data-testid="agree-button"]').click();
-  const account = overlay.locator('[data-testid="success"]');
-  const asGuest = overlay.getByRole('button', { name: 'Continue as guest' });
+  await overlay!.locator('[data-testid="agree-button"]').click();
+  const account = overlay!.locator('[data-testid="success"]');
+  const asGuest = overlay!.getByRole('button', { name: 'Continue as guest' });
   await expect(account.or(asGuest).first()).toBeVisible({ timeout: 30_000 });
   if (await asGuest.isVisible()) {
     await asGuest.click();
   }
   await account.click();
-  await overlay.locator('[data-testid="select-button"]').click();
-  const done = overlay.locator('[data-testid="done-button"]');
-  const withoutSaving = overlay.getByRole('button', { name: 'Finish without saving' });
+  await overlay!.locator('[data-testid="select-button"]').click();
+  const done = overlay!.locator('[data-testid="done-button"]');
+  const withoutSaving = overlay!.getByRole('button', { name: 'Finish without saving' });
   await expect(done.or(withoutSaving).first()).toBeVisible({ timeout: 30_000 });
   if (await withoutSaving.isVisible()) {
     await withoutSaving.click();

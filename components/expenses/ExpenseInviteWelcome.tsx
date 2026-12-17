@@ -5,7 +5,6 @@ import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
 import {
-  type AccountHoverCardFieldsFragment,
   AccountType,
   type ExpenseInvitePayeeAccountQuery,
   type ExpenseInvitePayeeAccountQueryVariables,
@@ -29,13 +28,13 @@ type ExpenseInviteWelcomeProps = {
     id: string;
     legacyId: number;
     createdAt: Date;
-    createdByAccount?: AccountHoverCardFieldsFragment;
+    createdByAccount?: React.ComponentProps<typeof AccountHoverCard>['account'];
     draft?: {
-      recipientNote?: string;
-      payee?: { slug?: string; name?: string };
-    };
+      recipientNote?: string | null;
+      payee?: { slug?: string | null; name?: string | null } | null;
+    } | null;
     permissions: {
-      canDeclineExpenseInvite?: boolean;
+      canDeclineExpenseInvite?: boolean | null;
     };
   };
   draftKey?: string;
@@ -86,7 +85,7 @@ const isAccountInaccessibleError = (error: ApolloError | undefined) =>
  * Known gap: `Vendor` exposes neither `parent` nor `host` here, so a host admin completing a draft addressed to
  * one of the host's vendors is blocked even though the API would accept it. Vendors are not offered as invitees.
  */
-const useInvitePayeeAccess = (payeeSlug: string | undefined) => {
+const useInvitePayeeAccess = (payeeSlug: string | null | undefined) => {
   const { LoggedInUser, loadingLoggedInUser } = useLoggedInUser();
   // Also fetched for logged-out visitors: drafts created from a slug don't store the payee's name
   const { data, loading, error, refetch } = useQuery<
@@ -251,12 +250,12 @@ type ExpenseInviteRecipientNoteProps = {
     id: string;
     legacyId: number;
     createdAt: Date;
-    createdByAccount?: AccountHoverCardFieldsFragment;
+    createdByAccount?: React.ComponentProps<typeof AccountHoverCard>['account'];
     draft?: {
-      recipientNote?: string;
-    };
+      recipientNote?: string | null;
+    } | null;
     permissions: {
-      canDeclineExpenseInvite?: boolean;
+      canDeclineExpenseInvite?: boolean | null;
     };
   };
 };

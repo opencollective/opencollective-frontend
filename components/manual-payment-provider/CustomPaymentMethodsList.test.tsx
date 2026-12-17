@@ -417,7 +417,7 @@ describe('CustomPaymentMethodsList', () => {
         expect(screen.getByTestId('moving-overlay')).toBeInTheDocument();
       });
 
-      resolvePromise();
+      resolvePromise!();
 
       await waitFor(() => {
         expect(screen.queryByTestId('moving-overlay')).not.toBeInTheDocument();
