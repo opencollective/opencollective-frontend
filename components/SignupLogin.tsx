@@ -121,11 +121,18 @@ const SignupLogin: React.FC<SignupLoginProps> = ({
                 </Link>
               </div>
 
-              <div className="mt-4">
-                <span className="text-sm text-muted-foreground">Or </span>
-                <Link href="/signup" className="text-sm text-blue-800 underline hover:text-blue-700">
-                  <FormattedMessage defaultMessage="Join as an individual" id="s+BE7Y" />
-                </Link>
+              <div className="mt-4 text-sm text-muted-foreground">
+                <FormattedMessage
+                  defaultMessage="Or <Link>Join as an individual</Link>"
+                  id="6vsB2k"
+                  values={{
+                    Link: chunks => (
+                      <Link href="/signup" className="text-blue-800 underline hover:text-blue-700">
+                        {chunks}
+                      </Link>
+                    ),
+                  }}
+                />
               </div>
             </div>
           </PopoverContent>
