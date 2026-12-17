@@ -180,7 +180,7 @@ const getMainTag = (collective: SuccessToAccount) => {
 class ContributionFlowSuccess extends React.Component<
   {
     data: DataProps<NewContributionFlowOrderSuccessQuery, NewContributionFlowOrderSuccessQueryVariables>['data'];
-    collective: { slug: string };
+    collective: { id: string; slug: string };
     router: NextRouter;
     LoggedInUser: LoggedInUser;
     intl: IntlShape;
@@ -230,8 +230,9 @@ class ContributionFlowSuccess extends React.Component<
   }
 
   componentDidUpdate() {
-    if (this.state?.paymentIntentError) {
-      // Never follow the success redirect when the payment intent could not be verified.
+    if (this.state?.paymentIntentError || this.isOrderForAnotherAccount()) {
+      // Never follow the success redirect when the payment intent could not be verified,
+      // or for an order made to another account than the page's one.
       return;
     }
     const {
@@ -297,12 +298,18 @@ class ContributionFlowSuccess extends React.Component<
     }
   }
 
+  /** The success page only handles orders made to the page's account */
+  isOrderForAnotherAccount() {
+    const order = this.props.data?.order;
+    return Boolean(order && order.toAccount?.id !== this.props.collective?.id);
+  }
+
   trackSuccess() {
     if (this.state?.successTracked) {
       return;
     }
     const order = this.props.data?.order;
-    if (!order) {
+    if (!order || this.isOrderForAnotherAccount()) {
       return;
     }
     track(AnalyticsEvent.CONTRIBUTION_SUCCESS, {
@@ -468,7 +475,7 @@ class ContributionFlowSuccess extends React.Component<
 
     const loading = data.loading || !this.state?.loaded;
 
-    if (!data.loading && !order) {
+    if (!data.loading && (!order || this.isOrderForAnotherAccount())) {
       return (
         <div className="flex justify-center py-5 sm:py-6">
           <MessageBox type="warning" withIcon>
@@ -637,7 +644,7 @@ class ContributionFlowSuccess extends React.Component<
 }
 
 // GraphQL
-const orderSuccessQuery = gql`
+export const orderSuccessQuery = gql`
   query NewContributionFlowOrderSuccess($order: OrderReferenceInput!) {
     order(order: $order) {
       id
