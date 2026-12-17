@@ -67,6 +67,6 @@ test.describe('logged out', () => {
 
   test('the ways to contribute of an unknown account are not found', async ({ page }) => {
     await page.goto('/this-account-does-not-exist/contribute');
-    await expect(page.getByTestId('not-found')).toBeVisible();
+    await expect(page.getByTestId('not-found')).toContainText('Page not found');
   });
 });
