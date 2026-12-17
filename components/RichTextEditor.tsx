@@ -186,6 +186,28 @@ const TrixEditorContainer = styled.div<RichTextEditorContainerProps>`
       }
     }
 
+    /** Dialogs (link, video): Trix hardcodes light colors, adapt them to the dark theme */
+    :root.dark & .trix-dialog {
+      background: var(--popover);
+      color: var(--popover-foreground);
+      border-top-color: var(--border);
+      box-shadow: 0 0.3em 1em rgba(0, 0, 0, 0.5);
+    }
+
+    :root.dark & .trix-input--dialog {
+      background-color: var(--background);
+      color: var(--foreground);
+      border-color: var(--input);
+
+      &::placeholder {
+        color: var(--muted-foreground);
+      }
+    }
+
+    :root.dark & .trix-button--dialog {
+      color: var(--foreground);
+    }
+
     /** Hide some buttons on the simplified version */
     ${props =>
       props.version === 'simplified' &&
