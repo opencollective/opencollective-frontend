@@ -49,7 +49,7 @@ for (const [label, encode] of [
 ] as const) {
   test(`a valid sign-in link signs in and redirects to a ${label} next path`, async ({ page, scenario: graph }) => {
     const scenario = graph as IndividualScenario;
-    await page.goto(`/signin/${scenario.loginTokens.valid}?next=${encode(scenario.urls.profile)}`);
+    await page.goto(`/signin/${scenario.loginTokens!.valid}?next=${encode(scenario.urls.profile)}`);
     await expect(page).toHaveURL(scenario.urls.profile);
     await expectSignedIn(page, scenario.actors.user.email);
   });
@@ -63,7 +63,7 @@ visitorTest('an invalid sign-in token is rejected and the form is offered again'
 
 test('an expired sign-in token is rejected and the form is offered again', async ({ page, scenario: graph }) => {
   const scenario = graph as IndividualScenario;
-  await page.goto(`/signin?token=${scenario.loginTokens.expired}`);
+  await page.goto(`/signin?token=${scenario.loginTokens!.expired}`);
   await expectTokenRejected(page);
 });
 
@@ -73,7 +73,7 @@ test.describe('already signed in', () => {
   for (const kind of ['invalid', 'expired'] as const) {
     test(`an ${kind} token keeps the current session and follows next`, async ({ page, scenario: graph }) => {
       const scenario = graph as IndividualScenario;
-      const token = kind === 'invalid' ? 'InvalidToken' : scenario.loginTokens.expired;
+      const token = kind === 'invalid' ? 'InvalidToken' : scenario.loginTokens!.expired;
       await page.goto(`/signin?token=${token}&next=${scenario.urls.profile}`);
       await expect(page).toHaveURL(scenario.urls.profile);
       await expectSignedIn(page, scenario.actors.user.email);

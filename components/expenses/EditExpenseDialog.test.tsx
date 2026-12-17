@@ -7,13 +7,14 @@ import { Kind, visit } from 'graphql';
 import { IntlProvider } from 'react-intl';
 import { ThemeProvider } from 'styled-components';
 
-import type { Expense, ExpensePayoutMethodFormMethodFieldsFragment } from '../../lib/graphql/types/v2/graphql';
+import type { ExpensePayoutMethodFormMethodFieldsFragment } from '../../lib/graphql/types/v2/graphql';
 import { PayoutMethodType } from '../../lib/graphql/types/v2/graphql';
 import theme from '../../lib/theme';
 
 import { ModalProvider } from '../ModalContext';
 import { TooltipProvider } from '../ui/Tooltip';
 
+import type { ExpensePageExpense } from './types/ExpensePage';
 import EditExpenseDialog from './EditExpenseDialog';
 
 // Radix Select uses pointer capture, which JSDOM does not implement.
@@ -23,7 +24,7 @@ beforeAll(() => {
 
 const loggedInUser = {
   collective: { slug: 'payee' },
-  isAdminOfCollective: account => Boolean(account?.isAdmin),
+  isAdminOfCollective: (account: any) => Boolean(account?.isAdmin),
   hasPreviewFeatureEnabled: () => false,
 };
 
@@ -215,7 +216,7 @@ async function openDialog(scenario = createScenario()) {
           <TooltipProvider>
             <ModalProvider>
               <EditExpenseDialog
-                expense={scenario.expense as unknown as Expense}
+                expense={scenario.expense as unknown as ExpensePageExpense}
                 field="payoutMethod"
                 title="Edit payout method"
                 trigger={<button>Edit payout method</button>}
@@ -257,7 +258,7 @@ describe('editing an expense payout method', () => {
     await user.click(await screen.findByRole('radio', { name: /Replacement method/ }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(operations.some(operation => operation.operationName === 'EditExpense')).toBe(true));
-    expect(operations.find(operation => operation.operationName === 'EditExpense').variables.expense).toEqual({
+    expect(operations.find(operation => operation.operationName === 'EditExpense')!.variables.expense).toEqual({
       id: 'expense-1',
       payoutMethod: { id: 'pm-next' },
     });
@@ -272,7 +273,7 @@ describe('editing an expense payout method', () => {
     await user.click(screen.getByRole('radio', { name: /Replacement method/ }));
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(operations.some(operation => operation.operationName === 'EditExpense')).toBe(true));
-    expect(operations.find(operation => operation.operationName === 'EditExpense').variables.expense).toEqual({
+    expect(operations.find(operation => operation.operationName === 'EditExpense')!.variables.expense).toEqual({
       id: 'expense-1',
       payoutMethod: { id: 'pm-next' },
     });
@@ -286,7 +287,7 @@ describe('editing an expense payout method', () => {
     expect(await screen.findByRole('radio', { name: /Current method/ })).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(operations.find(operation => operation.operationName === 'EditExpense').variables.expense).toEqual({
+    expect(operations.find(operation => operation.operationName === 'EditExpense')!.variables.expense).toEqual({
       id: 'expense-1',
       payoutMethod: { id: 'pm-current' },
     });
@@ -300,7 +301,7 @@ describe('editing an expense payout method', () => {
     await user.click(balanceMethod);
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(operations.find(operation => operation.operationName === 'EditExpense').variables.expense).toEqual({
+    expect(operations.find(operation => operation.operationName === 'EditExpense')!.variables.expense).toEqual({
       id: 'expense-1',
       payoutMethod: { type: 'ACCOUNT_BALANCE', data: {} },
     });
@@ -328,7 +329,7 @@ describe('editing an expense payout method', () => {
   it('validates and saves a new payout method without including expense amounts', async () => {
     const { user, operations } = await openDialog();
     await user.click(await screen.findByRole('radio', { name: /New payout method/ }));
-    await user.click(screen.getAllByRole('button', { name: 'Save' }).at(-1));
+    await user.click(screen.getAllByRole('button', { name: 'Save' }).at(-1)!);
     expect(await screen.findByText('Required')).toBeInTheDocument();
     expect(operations.map(operation => operation.operationName)).not.toContain('EditExpense');
 
@@ -337,9 +338,9 @@ describe('editing an expense payout method', () => {
     await user.click(screen.getByRole('combobox', { name: 'Currency' }));
     await user.click(await screen.findByRole('option', { name: /EUR/ }));
     await user.type(screen.getByRole('textbox', { name: 'Info' }), 'Pay by check');
-    await user.click(screen.getAllByRole('button', { name: 'Save' }).at(-1));
+    await user.click(screen.getAllByRole('button', { name: 'Save' }).at(-1)!);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(operations.find(operation => operation.operationName === 'EditExpense').variables.expense).toEqual({
+    expect(operations.find(operation => operation.operationName === 'EditExpense')!.variables.expense).toEqual({
       id: 'expense-1',
       payoutMethod: { type: 'OTHER', data: { currency: 'EUR', content: 'Pay by check' }, isSaved: false },
     });
@@ -357,7 +358,7 @@ describe('editing an expense payout method', () => {
     expect(screen.getAllByRole('radio')).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(operations.find(operation => operation.operationName === 'EditExpense').variables.expense).toEqual({
+    expect(operations.find(operation => operation.operationName === 'EditExpense')!.variables.expense).toEqual({
       id: 'expense-1',
       payoutMethod: { id: 'pm-current' },
     });
@@ -390,7 +391,7 @@ describe('editing an expense payout method', () => {
       await user.click(await screen.findByRole('radio', { name: /Replacement method/ }));
       await user.click(screen.getByRole('button', { name: 'Save' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      const update = operations.find(operation => operation.operationName === 'EditExpense').variables.expense;
+      const update = operations.find(operation => operation.operationName === 'EditExpense')!.variables.expense;
       expect(update.payoutMethod).toEqual({ id: 'pm-next' });
       expect(update.tax).toEqual(scenario.expense.taxes);
       expect(update.items).toHaveLength(scenario.expense.items.length);

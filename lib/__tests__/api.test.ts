@@ -13,7 +13,7 @@ describe('get', () => {
 });
 
 describe('getGithubRepos', () => {
-  let fetchMock;
+  let fetchMock: any;
 
   beforeEach(() => {
     fetchMock = jest.fn().mockResolvedValue({
@@ -25,7 +25,7 @@ describe('getGithubRepos', () => {
   });
 
   afterEach(() => {
-    delete global.fetch;
+    delete (global as { fetch?: unknown }).fetch;
   });
 
   it('sends the token in the Authorization header', async () => {

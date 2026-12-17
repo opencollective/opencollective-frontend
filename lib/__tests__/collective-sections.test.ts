@@ -10,8 +10,8 @@ import {
 import { CollectiveType } from '../constants/collectives';
 import i18nCollectivePageSection from '../i18n-collective-page-section';
 
-const expectSectionsToContain = (sections, expectedSectionsNames) => {
-  expectedSectionsNames.forEach(section => {
+const expectSectionsToContain = (sections: any, expectedSectionsNames: any) => {
+  expectedSectionsNames.forEach((section: any) => {
     const sectionPath = getSectionPath(sections, section);
     try {
       expect(sectionPath).not.toBeNull();
@@ -21,28 +21,28 @@ const expectSectionsToContain = (sections, expectedSectionsNames) => {
   });
 };
 
-const expectSectionsToMatch = (sections, expectedSectionsNames) => {
+const expectSectionsToMatch = (sections: any, expectedSectionsNames: any) => {
   let unseenSections = cloneDeep(sections);
-  expectedSectionsNames.forEach(section => {
+  expectedSectionsNames.forEach((section: any) => {
     const sectionPath = getSectionPath(sections, section);
     try {
       expect(sectionPath).not.toBeNull();
-      unset(unseenSections, sectionPath);
+      unset(unseenSections, sectionPath!);
     } catch {
       throw new Error(`Expected sections to contain "${section}", got: ${JSON.stringify(sections)}`);
     }
   });
 
   // Remove empty sections & categories
-  unseenSections.forEach(e => {
+  unseenSections.forEach((e: any) => {
     if (e.type === 'CATEGORY') {
       e.sections = e.sections.filter(Boolean);
     }
   });
-  unseenSections = unseenSections.filter(e => e.type !== 'CATEGORY' || e.sections.length > 0);
+  unseenSections = unseenSections.filter((e: any) => e.type !== 'CATEGORY' || e.sections.length > 0);
 
   if (!isEmpty(unseenSections)) {
-    unseenSections.forEach(s => {
+    unseenSections.forEach((s: any) => {
       if (s.type === 'CATEGORY') {
         // eslint-disable-next-line no-console
         console.error('Category', s.name, s.sections);

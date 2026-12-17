@@ -79,12 +79,7 @@ export default function ExpenseDrawer({
     >
       {passesValidations ? (
         <Expense
-          // `Expense` declares its own shape, which expects the nullable fields of the query to be set
-          data={
-            (initialExpenseValues
-              ? { ...data, expense: { ...initialExpenseValues, ...data?.expense } }
-              : data) as React.ComponentProps<typeof Expense>['data']
-          }
+          data={initialExpenseValues ? { ...data, expense: { ...initialExpenseValues, ...data?.expense } } : data}
           loading={loading || (!data && !error)}
           error={error}
           refetch={refetch}

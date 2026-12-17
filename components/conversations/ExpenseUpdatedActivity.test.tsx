@@ -6,16 +6,17 @@ import { ActivityType } from '../../lib/graphql/types/v2/graphql';
 
 import { ACTIVITIES_INFO, getActivityMessage } from './activity-helpers';
 
-const renderDetails = data =>
+const renderDetails = (data: any) =>
   render(
     <IntlProvider locale="en">
       <div>{ACTIVITIES_INFO.COLLECTIVE_EXPENSE_UPDATED.renderDetails?.(data)}</div>
     </IntlProvider>,
   );
 
-const getTitle = data => getActivityMessage({ type: ActivityType.COLLECTIVE_EXPENSE_UPDATED, data })?.defaultMessage;
+const getTitle = (data: any) =>
+  getActivityMessage({ type: ActivityType.COLLECTIVE_EXPENSE_UPDATED, data })?.defaultMessage;
 
-const bankAccount = (id, city, accountNumber) => ({
+const bankAccount = (id: any, city: any, accountNumber: any) => ({
   id,
   type: 'BANK_ACCOUNT',
   name: 'Checking',

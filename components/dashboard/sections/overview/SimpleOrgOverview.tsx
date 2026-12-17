@@ -153,7 +153,7 @@ export function SimpleOrgOverview({ accountSlug }: DashboardSectionProps) {
               data-cy="transactions-table"
               innerClassName="table-fixed text-muted-foreground"
               columns={columns}
-              data={data?.transactions?.nodes || []}
+              data={data?.account?.transactions?.nodes || []}
               loading={loading}
               nbPlaceholders={data?.account.transactions.limit || 5}
               mobileTableView

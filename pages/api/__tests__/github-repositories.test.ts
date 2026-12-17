@@ -21,9 +21,9 @@ type MockResponse = {
 const makeReq = (headers: Record<string, string> = {}, query: Record<string, string> = {}) =>
   ({ headers, query }) as unknown as NextApiRequest;
 const makeRes = (): MockResponse => {
-  const headers = {};
+  const headers: Record<string, string> = {};
   return {
-    setHeader: jest.fn((key, val) => {
+    setHeader: jest.fn((key: string, val: string) => {
       headers[key] = val;
     }),
     status: jest.fn().mockReturnThis(),

@@ -57,7 +57,7 @@ describe('search results cache', () => {
       nodes: ids.map(id => ({ __typename: 'Expense', id })),
     },
   });
-  const write = (cache, offset: number, expenses) =>
+  const write = (cache: any, offset: number, expenses: any) =>
     cache.writeQuery({
       query: searchCacheTestQuery,
       variables: { offset, __infiniteScroll: true },
@@ -73,6 +73,6 @@ describe('search results cache', () => {
       query: searchCacheTestQuery,
       variables: { offset: 0, __infiniteScroll: true },
     }) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
-    expect(data.search.results.expenses.collection.nodes.map(node => node.id)).toEqual(['a', 'b', 'c']);
+    expect(data.search.results.expenses.collection.nodes.map((node: any) => node.id)).toEqual(['a', 'b', 'c']);
   });
 });

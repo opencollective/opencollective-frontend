@@ -93,12 +93,13 @@ type AccountHoverCardProps = {
   trigger: React.ReactNode;
   // Renders only the trigger when there is no account
   account?:
-    | (AccountHoverCardFieldsFragment & {
-        stats?: {
-          balanceWithBlockedFunds?: Amount | null;
-          totalPaidExpenses?: Amount | null;
-        } | null;
-      })
+    | (Partial<AccountHoverCardFieldsFragment> &
+        Pick<AccountHoverCardFieldsFragment, 'id' | 'slug' | 'type'> & {
+          stats?: {
+            balanceWithBlockedFunds?: Amount | null;
+            totalPaidExpenses?: Amount | null;
+          } | null;
+        })
     | null;
   includeAdminMembership?: {
     accountSlug?: string;

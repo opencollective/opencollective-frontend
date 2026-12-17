@@ -25,7 +25,7 @@ const intl = createIntl({ locale: 'en' });
 
 const topLevelKeys = (steps: readonly FormStep[]) => steps.flatMap(step => getValidatedValueKeys(step.fields));
 
-const errorsFor = (values, options) => {
+const errorsFor = (values: any, options: any) => {
   const result = buildFormSchema(options, intl).safeParse(values);
   const errors = {};
   if (!result.success) {
@@ -92,40 +92,40 @@ describe('form steps', () => {
 
     it('reports the step that owns an error', () => {
       const step = EXPENSE_FLOW_STEPS.find(s => s.id === ExpenseStep.EXPENSE_ITEMS);
-      expect(isStepComplete(step, form({ expenseItems: [{ description: 'Required' }] }))).toBe(false);
-      expect(isStepComplete(step, form({ title: 'Required' }))).toBe(true);
+      expect(isStepComplete(step as never, form({ expenseItems: [{ description: 'Required' }] }))).toBe(false);
+      expect(isStepComplete(step as never, form({ title: 'Required' }))).toBe(true);
     });
 
     it('reports no step as complete while loading', () => {
       const step = EXPENSE_FLOW_STEPS.find(s => s.id === ExpenseStep.EXPENSE_ITEMS);
-      expect(isStepComplete(step, form({}, { initialLoading: true }))).toBe(false);
+      expect(isStepComplete(step as never, form({}, { initialLoading: true }))).toBe(false);
     });
 
     it('scrolls to the first incomplete visible step', () => {
       const errors = { accountingCategoryId: 'Required', title: 'Required', recurrenceEndAt: 'Invalid' };
-      expect(getFirstIncompleteStep(EXPENSE_FLOW_STEPS, form(errors)).id).toBe(ExpenseStep.ADDITIONAL_DETAILS);
+      expect(getFirstIncompleteStep(EXPENSE_FLOW_STEPS, form(errors))!.id).toBe(ExpenseStep.ADDITIONAL_DETAILS);
       const withCategories = { isAccountingCategoryRequired: true, accountingCategories: [{ id: 'cat' }] };
-      expect(getFirstIncompleteStep(EXPENSE_FLOW_STEPS, form(errors, { options: withCategories })).id).toBe(
+      expect(getFirstIncompleteStep(EXPENSE_FLOW_STEPS, form(errors, { options: withCategories }))!.id).toBe(
         ExpenseStep.EXPENSE_CATEGORY,
       );
-      expect(getFirstIncompleteStep(EXPENSE_FLOW_STEPS, form({ recurrenceEndAt: 'Invalid' })).id).toBe(
+      expect(getFirstIncompleteStep(EXPENSE_FLOW_STEPS, form({ recurrenceEndAt: 'Invalid' }))!.id).toBe(
         ExpenseStep.SUMMARY,
       );
     });
 
     it('scrolls to the Grant step that owns the error', () => {
       expect(
-        getFirstIncompleteStep(GRANT_FLOW_STEPS, form({ acknowledgedHostGrantExpensePolicy: 'Required' })).id,
+        getFirstIncompleteStep(GRANT_FLOW_STEPS, form({ acknowledgedHostGrantExpensePolicy: 'Required' }))!.id,
       ).toBe(GrantStep.INSTRUCTIONS);
-      expect(getFirstIncompleteStep(GRANT_FLOW_STEPS, form({ additionalAttachments: ['Invalid url'] })).id).toBe(
+      expect(getFirstIncompleteStep(GRANT_FLOW_STEPS, form({ additionalAttachments: ['Invalid url'] }))!.id).toBe(
         GrantStep.DESCRIPTION,
       );
     });
 
     it('reports touched steps', () => {
       const step = EXPENSE_FLOW_STEPS.find(s => s.id === ExpenseStep.PAYOUT_METHOD);
-      expect(isStepTouched(step, form({}, { touched: { newPayoutMethod: { type: true } } }))).toBe(true);
-      expect(isStepTouched(step, form({}, { touched: { title: true } }))).toBe(false);
+      expect(isStepTouched(step as never, form({}, { touched: { newPayoutMethod: { type: true } } }))).toBe(true);
+      expect(isStepTouched(step as never, form({}, { touched: { title: true } }))).toBe(false);
     });
   });
 
@@ -164,7 +164,11 @@ describe('form steps', () => {
       availableReferenceCurrencies: [Currency.USD],
       expenseCurrency: Currency.USD,
     } as any;
-    const result = buildFormSchema(options, intl, EDIT_EXPENSE_STEPS[key].fields).safeParse(values);
+    const result = buildFormSchema(
+      options,
+      intl,
+      EDIT_EXPENSE_STEPS[key as keyof typeof EDIT_EXPENSE_STEPS].fields,
+    ).safeParse(values);
     const errorPaths = result.success ? [] : result.error.issues.map(issue => issue.path.join('.'));
     expect(errorPaths).toEqual(expect.arrayContaining(['newPayoutMethod.type', 'newPayoutMethod.data.currency']));
   });

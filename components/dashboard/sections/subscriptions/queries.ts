@@ -220,6 +220,7 @@ export const subscriberDrawerQuery = gql`
     account(id: $id) {
       id
       slug
+      isActive
       ...SubscriberFields
       stats {
         balance {

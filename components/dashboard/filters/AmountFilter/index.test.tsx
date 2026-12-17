@@ -5,7 +5,7 @@ describe('makeAmountFilter', () => {
   const totalContributed = makeAmountFilter('totalContributed', { id: 'test', defaultMessage: 'Total Contributed' });
 
   it('forwards meta.currency when the filter value has no currency', () => {
-    const out = totalContributed.toVariables(
+    const out = totalContributed.toVariables!(
       {
         type: AmountFilterType.IS_EQUAL_TO,
         gte: 1000,
@@ -24,7 +24,7 @@ describe('makeAmountFilter', () => {
   });
 
   it('prefers currency on the filter value over meta.currency', () => {
-    const out = totalContributed.toVariables(
+    const out = totalContributed.toVariables!(
       {
         type: AmountFilterType.IS_EQUAL_TO,
         gte: 1000,

@@ -14,10 +14,7 @@ import CommentType from '../../lib/constants/commentTypes';
 import expenseTypes from '../../lib/constants/expenseTypes';
 import { getFilesFromExpense } from '../../lib/expenses';
 import type {
-  Account,
-  AccountWithHost,
   CommentFieldsFragment,
-  Expense as ExpenseType,
   ExpensePageQuery,
   ExpensePageQueryVariables,
 } from '../../lib/graphql/types/v2/graphql';
@@ -29,6 +26,7 @@ import { getCollectivePageRoute } from '@/lib/url-helpers';
 
 import CommentForm from '../conversations/CommentForm';
 import Thread from '../conversations/Thread';
+import type { ThreadProps } from '../conversations/types';
 import { CopyID } from '../CopyId';
 import { useDrawerActionsContainer } from '../Drawer';
 import FilesViewerModal from '../FilesViewerModal';
@@ -100,31 +98,7 @@ interface ExpenseProps {
   drawerActionsContainer?: object;
   isDrawer?: boolean;
   enableKeyboardShortcuts?: boolean;
-  data?: {
-    loggedInAccount: Pick<Account, 'id' | 'slug' | 'type'>;
-    expense: React.ComponentProps<typeof ExpenseInviteWelcome> &
-      React.ComponentProps<typeof ExpenseInviteNotificationBanner> &
-      React.ComponentProps<typeof ExpenseInviteWelcome> &
-      Pick<
-        ExpenseType,
-        | 'id'
-        | 'legacyId'
-        | 'type'
-        | 'account'
-        | 'status'
-        | 'permissions'
-        | 'items'
-        | 'comments'
-        | 'activities'
-        | 'privateMessage'
-        | 'onHold'
-        | 'recurringExpense'
-        | 'requiredLegalDocuments'
-        | 'draft'
-      > & {
-        account: Pick<AccountWithHost, 'host'>;
-      };
-  };
+  data?: ExpensePageQuery;
 }
 
 function Expense(props: ExpenseProps) {
@@ -149,7 +123,7 @@ function Expense(props: ExpenseProps) {
   const [isSubmissionFlowOpen, setIsSubmissionFlowOpen] = React.useState(false);
 
   const onContinueSubmissionClick = React.useCallback(() => {
-    if (([expenseTypes.GRANT] as string[]).includes(data?.expense?.type)) {
+    if (data?.expense?.type === expenseTypes.GRANT) {
       router.push({
         pathname: `${getCollectivePageRoute(data?.expense?.account)}/grants/new`,
         query: {
@@ -182,20 +156,22 @@ function Expense(props: ExpenseProps) {
 
   const expense = data?.expense;
   const collective = expense?.account;
-  const host = expense?.host ?? collective?.host;
+  // `host` is only selected on some account types of the union
+  const host = expense?.host ?? (collective && 'host' in collective ? collective.host : undefined);
   const isDraft = expense?.status === ExpenseStatus.DRAFT;
   const isMissingReceipt =
-    [ExpenseStatus.PAID, ExpenseStatus.PROCESSING].includes(expense?.status) &&
+    (expense?.status === ExpenseStatus.PAID || expense?.status === ExpenseStatus.PROCESSING) &&
     expense?.type === expenseTypes.CHARGE &&
     expense?.permissions?.canEdit &&
-    expense?.items?.every((item: NonNullable<ExpenseType['items']>[number]) => !item.url);
+    expense?.items?.every(item => !item.url);
   const isRecurring = expense?.recurringExpense;
   const inDrawer = Boolean(drawerActionsContainer);
 
   const threadItems = React.useMemo(() => {
     const comments = expense?.comments?.nodes || [];
     const activities = expense?.activities || [];
-    return orderBy([...comments, ...activities], 'createdAt', 'asc');
+    // The comments and activities lists never contain null entries, although the generated types allow them
+    return orderBy([...comments, ...activities], 'createdAt', 'asc') as ThreadProps['items'];
   }, [expense]);
 
   const showTaxFormMsg =
@@ -316,7 +292,8 @@ function Expense(props: ExpenseProps) {
         )}
       </ExpenseHeader>
 
-      {showTaxFormMsg && <TaxFormMessage expense={expense} refetch={refetch!} />}
+      {/* `showTaxFormMsg` is only true once the expense is loaded */}
+      {showTaxFormMsg && <TaxFormMessage expense={expense!} refetch={refetch!} />}
       {/* Inviter-only "invite is on its way" banner. Hidden for the invited recipient (who can decline
           the invite), so a logged-in invitee viewing the draft without a draftKey only sees the welcome banner. */}
       {isDraft && !isRecurring && !draftKey && !expense?.permissions?.canDeclineExpenseInvite && (
@@ -367,7 +344,7 @@ function Expense(props: ExpenseProps) {
               ) : expense ? (
                 <Thread
                   collective={collective}
-                  hasMore={expense.comments?.totalCount > threadItems.length}
+                  hasMore={(expense.comments?.totalCount ?? 0) > threadItems.length}
                   items={threadItems}
                   fetchMore={fetchMoreComments}
                   onCommentDeleted={onCommentDeleted}
@@ -400,7 +377,7 @@ function Expense(props: ExpenseProps) {
             variant="small"
             items={threadItems}
             collective={host}
-            hasMore={expense?.comments?.totalCount > threadItems.length}
+            hasMore={(expense?.comments?.totalCount ?? 0) > threadItems.length}
             fetchMore={fetchMoreComments}
             onCommentDeleted={onCommentDeleted}
             loading={loading}

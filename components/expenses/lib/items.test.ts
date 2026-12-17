@@ -6,8 +6,8 @@ describe('getExpenseItemAmountV2FromNewAttrs', () => {
 
   it('builds an exchange rate from the item currency to the expense currency', () => {
     const amountV2 = getExpenseItemAmountV2FromNewAttrs(draftItem, 'USD');
-    expect(amountV2.exchangeRate.fromCurrency).toBe('EUR');
-    expect(amountV2.exchangeRate.toCurrency).toBe('USD');
+    expect(amountV2!.exchangeRate!.fromCurrency).toBe('EUR');
+    expect(amountV2!.exchangeRate!.toCurrency).toBe('USD');
   });
 
   it('lets computeExpenseAmounts total a draft item in another currency', () => {
