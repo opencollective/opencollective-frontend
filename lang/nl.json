@@ -3764,8 +3764,6 @@
   "RemovePayoutMethod": "Remove payout method",
   "Reply": "Reageren",
   "Reports": "Rapporten",
-  "reports.description": "Receive monthly reports sent by collectives",
-  "reports.title": "Maandelijkse rapporten",
   "RequestCard": "Kaart aanvragen",
   "RequestContributorInfo.AddressParts": "Select the parts to correct, or none for the whole address.",
   "RequestContributorInfo.Description": "Select the information {account} needs to add or correct. They will receive an email with a link to update their profile.",

@@ -3764,8 +3764,6 @@
   "RemovePayoutMethod": "Remove payout method",
   "Reply": "回复",
   "Reports": "报告",
-  "reports.description": "接收集体每月发送的报告",
-  "reports.title": "月度报告",
   "RequestCard": "申请卡片",
   "RequestContributorInfo.AddressParts": "Select the parts to correct, or none for the whole address.",
   "RequestContributorInfo.Description": "Select the information {account} needs to add or correct. They will receive an email with a link to update their profile.",

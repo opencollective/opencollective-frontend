@@ -14,7 +14,7 @@ jest.mock('next/router', () => {
   return {
     __esModule: true,
     default: { router, push: jest.fn(), events: router.events },
-    withRouter: Component => Component,
+    withRouter: (Component: any) => Component,
     useRouter: () => router,
   };
 });
@@ -30,7 +30,7 @@ jest.mock('../lib/errors', () => ({
   i18nGraphqlException: jest.fn(() => 'GraphQL error message'),
 }));
 
-const mockQueryState = { current: null };
+const mockQueryState: { current: unknown } = { current: null };
 
 jest.mock('@apollo/client', () => ({
   __esModule: true,
@@ -79,7 +79,7 @@ const account = {
   admins: { __typename: 'MemberCollection', nodes: [] },
 };
 
-const renderModal = ({ error = null } = {}) => {
+const renderModal = ({ error = null as Error | null } = {}) => {
   mockQueryState.current = { data: { host, account }, loading: false, error };
 
   return render(

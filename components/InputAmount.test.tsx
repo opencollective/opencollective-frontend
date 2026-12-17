@@ -80,7 +80,7 @@ describe('InputAmount', () => {
     resetMocks();
 
     const option = queryHelpers.queryByAttribute('data-value', renderResult.baseElement, 'EUR');
-    await userEvent.click(option);
+    await userEvent.click(option!);
 
     expect(onCurrencyChange).toHaveBeenNthCalledWith(1, 'EUR');
     expect(onChange).toHaveBeenCalledTimes(0);
@@ -123,7 +123,7 @@ describe('InputAmount', () => {
         exchangeRate={{
           fromCurrency: 'USD',
           toCurrency: Currency.EUR,
-          value: null,
+          value: null as never,
         }}
       />,
     );
@@ -281,7 +281,7 @@ describe('InputAmount', () => {
             onBlur={onBlur}
             id="test"
             value={undefined}
-            defaultValue={initialValue}
+            defaultValue={initialValue as never}
             currency={currency}
             {...props}
           />,
@@ -404,7 +404,7 @@ describe('InputAmount', () => {
         if (t.exchangeRate) {
           const exchangeRateInput = screen.getByTestId('test-converted-input');
           expect(exchangeRateInput).toHaveValue(exchangeRateInputValue);
-          expect(exchangeRateInput).toHaveDisplayValue(exchangeRateDisplayValue);
+          expect(exchangeRateInput).toHaveDisplayValue(exchangeRateDisplayValue!);
         }
       });
     });

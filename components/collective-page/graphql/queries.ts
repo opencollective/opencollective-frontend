@@ -10,7 +10,6 @@ export const collectivePageQuery = gqlV1 /* GraphQL */ `
       id
       idV2
       slug
-      path
       name
       hasHosting
       description
@@ -43,16 +42,12 @@ export const collectivePageQuery = gqlV1 /* GraphQL */ `
       isHost
       isIncognito
       isGuest
-      isTrustedHost
       isFirstPartyHost
       hostFeePercent
-      platformFeePercent
       platformContributionAvailable
       image
       imageUrl(height: 256)
-      canApply
       canContact
-      supportedExpenseTypes
       features {
         id
         ...NavbarFieldsV1
@@ -67,8 +62,6 @@ export const collectivePageQuery = gqlV1 /* GraphQL */ `
         backers {
           id
           all
-          users
-          organizations
         }
       }
       connectedTo: memberOf(role: "CONNECTED_COLLECTIVE", limit: 1) {
@@ -104,11 +97,6 @@ export const collectivePageQuery = gqlV1 /* GraphQL */ `
           country
         }
         settings
-        plan {
-          id
-          hostFees
-          hostFeeSharePercent
-        }
         policies {
           id
           COLLECTIVE_MINIMUM_ADMINS {
@@ -154,8 +142,6 @@ export const collectivePageQuery = gqlV1 /* GraphQL */ `
             backers {
               id
               all
-              users
-              organizations
             }
           }
           contributors(limit: $nbContributorsPerContributeCard) {
@@ -163,10 +149,6 @@ export const collectivePageQuery = gqlV1 /* GraphQL */ `
             ...ContributeCardContributorFields
           }
         }
-      }
-      plan {
-        id
-        hostedCollectives
       }
 
       ... on Event {
@@ -187,7 +169,6 @@ export const collectivePageQuery = gqlV1 /* GraphQL */ `
           description
           createdAt
           quantity
-          publicMessage
           status
           fromCollective {
             id

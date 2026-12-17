@@ -27,8 +27,9 @@ export function useAccountActions<T extends DashboardAccountsQueryFieldsFragment
     }
     const isAccountantOnly = LoggedInUser?.isAccountantOnly(account);
     const isAllowedAddFunds =
+      Boolean(account.permissions?.addFunds?.allowed) &&
       // Projects and events (the accounts with a `parent` field) always have one
-      Boolean(account.permissions?.addFunds?.allowed) && 'parent' in account ? account.parent!.isHost : account.isHost;
+      ('parent' in account ? account.parent!.isHost : account.isHost);
 
     const dashboardBaseAccount = 'parent' in account && account.parent ? account.parent : account;
 

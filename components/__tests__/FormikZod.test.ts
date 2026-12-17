@@ -7,7 +7,7 @@ describe('FormikZod', () => {
   describe('getCustomZodErrorMap', () => {
     const intl = createIntl({ locale: 'en' });
     const getMessages = (schema: z.ZodType, values: unknown) =>
-      schema.safeParse(values, { error: getCustomZodErrorMap(intl) }).error.issues.map(issue => issue.message);
+      schema.safeParse(values, { error: getCustomZodErrorMap(intl) }).error!.issues.map(issue => issue.message);
 
     it('says an unset enum is required', () => {
       const schema = z.object({ classification: z.enum(['C_CORPORATION', 'S_CORPORATION']) });

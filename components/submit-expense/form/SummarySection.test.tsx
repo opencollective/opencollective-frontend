@@ -12,10 +12,10 @@ import { RecurrenceFrequencyOption } from '../useExpenseForm';
 
 import { RecurrenceOptionBox, SummarySectionContent } from './SummarySection';
 
-const mockExchangeRates = { current: [] };
+const mockExchangeRates: { current: unknown[] } = { current: [] };
 jest.mock('@apollo/client', () => ({
   ...jest.requireActual('@apollo/client'),
-  useQuery: (query, options) =>
+  useQuery: (query: any, options: any) =>
     query.definitions[0].name.value === 'PayoutMethodExchangeRateWarning' && !options?.skip
       ? { data: { currencyExchangeRate: mockExchangeRates.current }, loading: false }
       : { data: undefined, loading: false },
@@ -239,7 +239,7 @@ describe('SummarySectionContent', () => {
     // the previous local day.
     const OriginalDateTimeFormat = Intl.DateTimeFormat;
     beforeAll(() => {
-      const DateTimeFormatWestOfUTC = function (locales, options) {
+      const DateTimeFormatWestOfUTC = function (locales: any, options: any) {
         return new OriginalDateTimeFormat(locales, {
           ...options,
           timeZone: options?.timeZone ?? 'America/Los_Angeles',
@@ -305,7 +305,7 @@ describe('SummarySectionContent', () => {
 
       const warning = screen.getByText(/Amount in your payout method currency/);
       // 100 EUR + 20% VAT = 120 EUR, at 0.9 = 108 USD
-      expect(warning.closest('[class*="mt-4"]').textContent).toContain('$108.00');
+      expect(warning.closest('[class*="mt-4"]')!.textContent).toContain('$108.00');
     });
 
     it('leaves the tax out of the estimate and of the total when the tax type is not set', () => {
@@ -338,7 +338,7 @@ describe('SummarySectionContent', () => {
       expect(screen.queryByText('Subtotal:')).not.toBeInTheDocument();
       const warning = screen.getByText(/Amount in your payout method currency/);
       // 100 EUR at 0.9 = 90 USD, without the 20% tax
-      expect(warning.closest('[class*="mt-4"]').textContent).toContain('$90.00');
+      expect(warning.closest('[class*="mt-4"]')!.textContent).toContain('$90.00');
     });
 
     it('estimates 0 instead of NaN while the invoiced total is not set', () => {
@@ -362,7 +362,7 @@ describe('SummarySectionContent', () => {
       render(withRequiredProviders(<SummarySectionContent form={form} />));
 
       const warning = screen.getByText(/Amount in your payout method currency/);
-      const text = warning.closest('[class*="mt-4"]').textContent;
+      const text = warning.closest('[class*="mt-4"]')!.textContent;
       expect(text).toContain('$0.00');
       expect(text).not.toContain('NaN');
     });
@@ -370,7 +370,7 @@ describe('SummarySectionContent', () => {
 });
 
 describe('SummarySectionContent invitee', () => {
-  const formWithInvitee = invitee =>
+  const formWithInvitee = (invitee: any) =>
     ({
       values: { recurrenceFrequency: RecurrenceFrequencyOption.NONE, expenseItems: [], title: 'Some title' },
       options: {

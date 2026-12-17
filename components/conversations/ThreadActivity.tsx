@@ -4,6 +4,7 @@ import styled, { useTheme } from 'styled-components';
 
 import type { Activity } from '../../lib/graphql/types/v2/graphql';
 
+import type { AccountHoverCard } from '../AccountHoverCard';
 import Avatar from '../Avatar';
 import DateTime from '../DateTime';
 import { Box as Container, Flex } from '../Grid';
@@ -11,6 +12,7 @@ import LinkCollective from '../LinkCollective';
 import StyledLink from '../StyledLink';
 import { Span } from '../Text';
 
+import type { ActivityTransaction } from './activity-helpers';
 import { ACTIVITIES_INFO, getActivityColors, getActivityMessage } from './activity-helpers';
 
 const ActivityParagraph = styled(Container)<{ activityColor?: string }>`
@@ -26,7 +28,10 @@ const ActivityMessage = styled.span`
   color: ${props => props.color};
 `;
 
-type ThreadActivityData = Omit<Partial<Activity>, 'account'> & {
+/** The activities queries select the hover card fields of the individual, and a few fields of the account */
+export type ThreadActivityData = Omit<Partial<Activity>, 'account' | 'individual' | 'transaction'> & {
+  transaction?: ActivityTransaction | null;
+  individual?: React.ComponentProps<typeof AccountHoverCard>['account'];
   account?: { slug?: string; host?: { slug?: string | null } | null } | null;
 };
 

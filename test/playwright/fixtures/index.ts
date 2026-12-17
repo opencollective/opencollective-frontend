@@ -83,7 +83,7 @@ const authored = base.extend<{
     }
     // A live provider answers every step, and a webhook decides the outcome: give them twice the time
     testInfo.setTimeout(testInfo.timeout * 2);
-    const { hostname } = new URL(baseURL);
+    const { hostname } = new URL(baseURL!);
     await provide([
       {
         name: 'oc_e2e_attempt',
@@ -103,7 +103,7 @@ const authored = base.extend<{
     });
   },
   storageState: async ({ session, baseURL, stripeCookies }, provide) => {
-    await provide(storageFor(session, baseURL, stripeCookies));
+    await provide(storageFor(session, baseURL!, stripeCookies));
   },
   /** This attempt's view of the shared inbox: see `helpers/mail.ts`. */
   mail: async ({ recipes }, provide, testInfo) => {
@@ -203,7 +203,7 @@ export const scenarioTest = <R extends GraphRecipe>(recipe: R, defaults: { input
       const contexts: BrowserContext[] = [];
       await provide(async actor => {
         const context = await browser.newContext({
-          storageState: storageFor(sessionOf(recipe, scenario, actor), baseURL, stripeCookies),
+          storageState: storageFor(sessionOf(recipe, scenario, actor), baseURL!, stripeCookies),
         });
         contexts.push(context);
         return context.newPage();

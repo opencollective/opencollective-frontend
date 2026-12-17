@@ -93,7 +93,7 @@ export async function completeThreeDSecure(page: Page, approve: boolean) {
   await expect(async () => {
     const button = await visibleButton();
     expect(button, `No visible 3D Secure challenge showing ${selector}`).not.toBeNull();
-    await button.click({ timeout: 5_000 });
+    await button!.click({ timeout: 5_000 });
     await expect.poll(async () => (await visibleButton()) === null, { timeout: 10_000 }).toBe(true);
   }).toPass({ timeout: 60_000 });
 }
@@ -161,7 +161,7 @@ export async function stripeOverlayFrame(page: Page, selector: string, timeout =
       { timeout, message: `No Stripe overlay showing ${selector}` },
     )
     .toBe(true);
-  return found;
+  return found!;
 }
 
 /**
@@ -187,7 +187,7 @@ export async function submitPaymentStep(page: Page, arrived: () => Promise<boole
 export async function contributionOnSuccessPage(page: Page): Promise<number> {
   await expect(page.getByTestId('order-success').first()).toContainText('Thank you!', { timeout: 60_000 });
   const id = await page.locator('[data-cy^="contribution-id-"]').first().getAttribute('data-cy');
-  return Number(id.replace('contribution-id-', ''));
+  return Number(id!.replace('contribution-id-', ''));
 }
 
 /** Submits the payment step and returns the contribution the success page shows. */

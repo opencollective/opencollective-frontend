@@ -62,7 +62,7 @@ describe('FilesViewerModal', () => {
   it('fades in the backdrop when opened from a drawer, without relying on the `window.open` global', () => {
     // `window.open` is not defined when rendering on the server
     const originalOpen = window.open;
-    window.open = undefined;
+    window.open = undefined as unknown as typeof window.open;
     try {
       render(
         withRequiredProviders(

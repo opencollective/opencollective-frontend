@@ -3764,8 +3764,6 @@
   "RemovePayoutMethod": "Remove payout method",
   "Reply": "Reply",
   "Reports": "דוחות",
-  "reports.description": "קבלת דוחות חדשיים מהקבוצות",
-  "reports.title": "דוחות חדשיים",
   "RequestCard": "בקשה להנפקת כרטיס",
   "RequestContributorInfo.AddressParts": "Select the parts to correct, or none for the whole address.",
   "RequestContributorInfo.Description": "Select the information {account} needs to add or correct. They will receive an email with a link to update their profile.",

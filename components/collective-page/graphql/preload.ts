@@ -93,9 +93,10 @@ export const preloadCollectivePageGraphqlQueries = async (
         }),
       );
     }
-    const isCollective = collective.type === CollectiveType.COLLECTIVE;
-    const isEvent = collective.type === CollectiveType.EVENT;
-    if (!isCollective && !isEvent && !collective.isHost) {
+    // Same condition as in `Hero`, the only place that displays this total
+    const isUserOrOrganization =
+      collective.type === CollectiveType.USER || collective.type === CollectiveType.ORGANIZATION;
+    if (isUserOrOrganization && !collective.isHost) {
       queries.push(
         client.query({
           query: totalCollectiveContributionsQuery,

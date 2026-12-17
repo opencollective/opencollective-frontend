@@ -51,12 +51,4 @@ export const ActivityClassesI18N = defineMessages({
     id: 'fundsEvents.description',
     defaultMessage: 'Receive emails when a fund or event is created, for tickets confirmations and events reminders.',
   },
-  'reports.title': {
-    id: 'reports.title',
-    defaultMessage: 'Monthly reports',
-  },
-  'reports.description': {
-    id: 'reports.description',
-    defaultMessage: 'Receive monthly reports sent by collectives',
-  },
 });

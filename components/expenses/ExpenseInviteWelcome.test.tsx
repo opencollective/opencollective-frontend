@@ -75,7 +75,7 @@ const cache = () =>
     },
   });
 
-const renderWithMocks = (expense, mocks) =>
+const renderWithMocks = (expense: any, mocks: any) =>
   render(
     <MockedProvider mocks={mocks} cache={cache()}>
       <IntlProvider locale="en">
@@ -84,7 +84,7 @@ const renderWithMocks = (expense, mocks) =>
     </MockedProvider>,
   );
 
-const makeUser = (memberOf = []) =>
+const makeUser = (memberOf: unknown[] = []) =>
   new LoggedInUser({ id: 1, CollectiveId: 1, collective: { id: 1, slug: 'some-user' }, memberOf });
 
 describe('ExpenseInviteWelcome', () => {

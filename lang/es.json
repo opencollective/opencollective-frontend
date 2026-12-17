@@ -3764,8 +3764,6 @@
   "RemovePayoutMethod": "Eliminar método de pago",
   "Reply": "Responder",
   "Reports": "Informes",
-  "reports.description": "Recibir informes mensuales enviados por los Colectivos",
-  "reports.title": "Informes mensuales",
   "RequestCard": "Solicitar Tarjeta",
   "RequestContributorInfo.AddressParts": "Select the parts to correct, or none for the whole address.",
   "RequestContributorInfo.Description": "Select the information {account} needs to add or correct. They will receive an email with a link to update their profile.",

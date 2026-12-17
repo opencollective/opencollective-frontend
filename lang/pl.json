@@ -3764,8 +3764,6 @@
   "RemovePayoutMethod": "Remove payout method",
   "Reply": "Reply",
   "Reports": "Raporty",
-  "reports.description": "Otrzymuj miesięczne raporty przesyłane przez zbiorki",
-  "reports.title": "Raporty miesięczne",
   "RequestCard": "Karta zgłoszenia",
   "RequestContributorInfo.AddressParts": "Select the parts to correct, or none for the whole address.",
   "RequestContributorInfo.Description": "Select the information {account} needs to add or correct. They will receive an email with a link to update their profile.",
