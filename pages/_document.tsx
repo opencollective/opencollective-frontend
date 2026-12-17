@@ -16,7 +16,7 @@ import { v4 as uuid } from 'uuid';
 
 import type { initClient } from '../lib/apollo-client';
 import { APOLLO_STATE_PROP_NAME } from '../lib/apollo-client';
-import { getTokenFromCookie } from '../lib/auth';
+import { setPageCacheControl } from '../lib/cache-control';
 import { DASHBOARD_THEME_INIT_SCRIPT } from '../lib/hooks/useDashboardTheme';
 import { getIntlProps, getLocaleMessages } from '../lib/i18n/request';
 import { parseToBoolean } from '../lib/utils';
@@ -68,16 +68,13 @@ export default class IntlDocument extends Document<IntlDocumentProps> {
 
     if (ctx.req && ctx.res) {
       ctx.res.setHeader('Vary', 'Host');
-      if (getTokenFromCookie(ctx.req)) {
-        ctx.res.setHeader('Cache-Control', 'no-store, no-cache, private, max-age=0');
-      } else if (intlProps.locale !== 'en') {
-        // Prevent server side caching of non english content
-        ctx.res.setHeader('Cache-Control', 'no-store, no-cache, max-age=0');
-      } else {
+      setPageCacheControl(ctx.req, ctx.res, {
         // When using Cloudflare, there might be a default cache
         // We're setting that for all requests to reduce the default to 1 minute
-        ctx.res.setHeader('Cache-Control', 'public, max-age=60');
-      }
+        publicCacheControl: 'public, max-age=60',
+        // Prevent server side caching of non english content
+        nonEnglishCacheControl: 'no-store, no-cache, max-age=0',
+      });
     }
 
     const sheet = new ServerStyleSheet();

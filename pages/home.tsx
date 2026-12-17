@@ -2,7 +2,7 @@ import React from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 
 import type { Context } from '../lib/apollo-client';
-import { getRequestIntl } from '../lib/i18n/request';
+import { setPageCacheControl } from '../lib/cache-control';
 import { getWhitelabelProps } from '../lib/whitelabel';
 
 import Hero from '../components/home/Hero';
@@ -52,10 +52,7 @@ export const getServerSideProps = async (context: Context) => {
   }
 
   if (res && req) {
-    const { locale } = getRequestIntl(req);
-    if (locale === 'en') {
-      res.setHeader('Cache-Control', 'public, s-maxage=3600');
-    }
+    setPageCacheControl(req, res, { publicCacheControl: 'public, s-maxage=3600' });
   }
 
   let skipDataFromTree = false;

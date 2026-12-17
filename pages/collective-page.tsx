@@ -14,7 +14,7 @@ import type { AccountType } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
 import { FEATURES, getFeatureStatus } from '@/lib/allowed-features';
-import { getRequestIntl } from '@/lib/i18n/request';
+import { setPageCacheControl } from '@/lib/cache-control';
 import { getWhitelabelRedirection } from '@/lib/whitelabel';
 
 import CollectivePageContent from '../components/collective-page';
@@ -147,10 +147,7 @@ export const getServerSideProps = async (context: Context) => {
   }
 
   if (context.res && context.req) {
-    const { locale } = getRequestIntl(context.req);
-    if (locale === 'en') {
-      context.res.setHeader('Cache-Control', 'public, s-maxage=300');
-    }
+    setPageCacheControl(context.req, context.res, { publicCacheControl: 'public, s-maxage=300' });
   }
 
   return { props };
