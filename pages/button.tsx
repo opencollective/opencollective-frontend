@@ -40,13 +40,20 @@ const CollectButton = styled.div<{ color?: string; verb?: string }>`
 
 type ButtonPageProps = { color?: string; collectiveSlug?: string; verb?: string };
 
+const BUTTON_VERBS = ['donate', 'contribute'];
+
 class ButtonPage extends React.Component<ButtonPageProps> {
   static getInitialProps({ query: { color, collectiveSlug, verb }, res }: NextPageContext) {
     // Allow to be embedded as Iframe everywhere
     if (res) {
       res.removeHeader('X-Frame-Options');
     }
-    return { color, collectiveSlug, verb };
+    // Only known colors and verbs are used for the button image
+    return {
+      color: color === 'blue' ? 'blue' : 'white',
+      collectiveSlug,
+      verb: typeof verb === 'string' && BUTTON_VERBS.includes(verb) ? verb : 'donate',
+    };
   }
 
   render() {
