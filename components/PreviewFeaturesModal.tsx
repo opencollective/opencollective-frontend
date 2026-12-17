@@ -56,13 +56,8 @@ const useTogglePreviewFeature = (feature: PreviewFeature, onManualFeatureUpdate:
           key: `earlyAccess.${feature.key}`,
           value: checked,
         },
-        update: (cache, { data }) => {
-          cache.modify({
-            id: cache.identify(LoggedInUser!.collective),
-            fields: { settings: () => data!.editAccountSetting.settings },
-          });
-          updateLoggedInUserFromCache();
-        },
+        // The mutation returns the settings of the same account: Apollo has already updated the cached user
+        update: () => updateLoggedInUserFromCache(),
       });
     }
     setLoading(false);
