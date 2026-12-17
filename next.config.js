@@ -78,7 +78,13 @@ const nextConfig = {
     // defaults, moving the cache to node_modules/.cache and keeping cache
     // generations in memory across recompiles.
     if (typeof config.cache !== 'boolean') {
-      config.cache = { ...config.cache, type: 'filesystem', compression: 'brotli' };
+      config.cache = {
+        ...config.cache,
+        type: 'filesystem',
+        compression: 'brotli',
+        // Drop entries unused for a day (webpack keeps them 60 days), to limit the size of `.next` in dev
+        ...(dev ? { maxAge: 24 * 60 * 60 * 1000 } : {}),
+      };
     }
 
     config.plugins.push(
