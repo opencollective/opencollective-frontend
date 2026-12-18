@@ -51,7 +51,7 @@ import { makePushSubpath } from '../utils';
 
 import { AccountDetails } from './community/AccountDetail';
 import { usePersonActions } from './community/common';
-import { missingInformationFilter } from './community/filters';
+import { blockedFilter, missingInformationFilter } from './community/filters';
 
 enum VendorsTab {
   ALL = 'ALL',
@@ -122,6 +122,24 @@ const dashboardVendorsQuery = gql`
             creditCount
           }
         }
+        isPrivate
+        legalName
+        location {
+          id
+          country
+          address
+          structured
+        }
+        hostBlocks(host: { slug: $slug }) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          id
+          isSource
+        }
         fiscalHostNote(host: { slug: $slug }) {
           type
           note
@@ -148,6 +166,7 @@ const dashboardVendorsQuery = gql`
     $communityTotalExpended: AmountRangeWithYearInput
     $onlyVendors: Boolean!
     $missingInformation: [MissingInformationField!]
+    $isBlocked: Boolean
     $orderBy: OrderByInput
   ) {
     account(slug: $slug) {
@@ -172,6 +191,7 @@ const dashboardVendorsQuery = gql`
       type: [ORGANIZATION]
       searchTerm: $searchTerm
       missingInformation: $missingInformation
+      isBlocked: $isBlocked
       totalContributed: $communityTotalContributed
       totalExpended: $communityTotalExpended
       limit: $limit
@@ -205,6 +225,23 @@ const dashboardVendorsQuery = gql`
             }
             creditCount
           }
+        }
+        isPrivate
+        location {
+          id
+          country
+          address
+          structured
+        }
+        hostBlocks(host: { slug: $slug }) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          id
+          isSource
         }
         fiscalHostNote(host: { slug: $slug }) {
           type
@@ -432,6 +469,7 @@ const schema = z.object({
   isArchived: boolean.optional().default(false),
   onlyVendors: boolean.optional().default(false),
   missingInformation: missingInformationFilter.schema,
+  isBlocked: blockedFilter.schema,
   totalContributed: communityTotalContributed.schema,
   totalExpended: communityTotalExpended.schema,
 });
@@ -444,6 +482,7 @@ const filters: FilterComponentConfigs<FilterValues> = {
   totalContributed: communityTotalContributed.filter,
   totalExpended: communityTotalExpended.filter,
   missingInformation: missingInformationFilter.filter,
+  isBlocked: blockedFilter.filter,
   isArchived: {
     labelMsg: defineMessage({ defaultMessage: 'Archived', id: '0HT+Ib' }),
     hide: () => true,
@@ -509,13 +548,13 @@ const Vendors = ({ accountSlug, subpath }: DashboardSectionProps) => {
       supportsTaxForm: isTaxFormsFeatureEnabled(account),
     },
   });
-  // The missing information filter and the year of the amount filters only apply to the community query
-  // (Platform Organizations tab)
+  // The missing information and blocked filters, and the year of the amount filters, only apply to the community
+  // query (Platform Organizations tab)
   const filterBarFilters: FilterComponentConfigs<FilterValues> = React.useMemo(
     () =>
       queryFilter.variables?.onlyVendors
         ? {
-            ...omit(filters, 'missingInformation'),
+            ...omit(filters, ['missingInformation', 'isBlocked']),
             totalContributed: vendorsTotalContributed.filter,
             totalExpended: vendorsTotalExpended.filter,
           }

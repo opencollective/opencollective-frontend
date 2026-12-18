@@ -72,6 +72,15 @@ export const accountExpensesQuery = gql`
         id
         ...ExpensesListFields
         account {
+          hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
             type
             note
@@ -84,6 +93,15 @@ export const accountExpensesQuery = gql`
           }
         }
         createdByAccount {
+          hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
             type
             note
@@ -115,6 +133,15 @@ export const accountExpensesQuery = gql`
         }
 
         payee {
+          hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
             type
             note
@@ -257,6 +284,15 @@ export const hostDashboardExpensesQuery = gql`
         ...ExpensesListFields
         ...ExpensesListAdminFields
         account {
+          hostBlocks(host: { slug: $hostSlug }) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) {
             type
             note
@@ -269,6 +305,15 @@ export const hostDashboardExpensesQuery = gql`
           }
         }
         createdByAccount {
+          hostBlocks(host: { slug: $hostSlug }) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) {
             type
             note
@@ -282,6 +327,15 @@ export const hostDashboardExpensesQuery = gql`
         }
 
         payee {
+          hostBlocks(host: { slug: $hostSlug }) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) {
             type
             note
@@ -563,6 +617,15 @@ export const paidDisbursementsQuery = gql`
         ...ExpensesListAdminFields
         paidAt
         account {
+          hostBlocks(host: { slug: $hostSlug }) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) {
             type
             note
@@ -575,6 +638,15 @@ export const paidDisbursementsQuery = gql`
           }
         }
         payee {
+          hostBlocks(host: { slug: $hostSlug }) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) {
             type
             note
@@ -587,6 +659,15 @@ export const paidDisbursementsQuery = gql`
           }
         }
         createdByAccount {
+          hostBlocks(host: { slug: $hostSlug }) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) {
             type
             note
@@ -600,6 +681,15 @@ export const paidDisbursementsQuery = gql`
         }
 
         paidBy {
+          hostBlocks(host: { slug: $hostSlug }) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) {
             type
             note
@@ -698,6 +788,15 @@ export const dashboardExpensesQuery = gql`
         ...ExpensesListFields
         ...ExpensesListAdminFields
         account {
+          hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
             type
             note
@@ -710,6 +809,15 @@ export const dashboardExpensesQuery = gql`
           }
         }
         createdByAccount {
+          hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
             type
             note
@@ -723,6 +831,15 @@ export const dashboardExpensesQuery = gql`
         }
 
         payee {
+          hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            isSource
+          }
           fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
             type
             note

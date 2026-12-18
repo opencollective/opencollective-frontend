@@ -33,7 +33,6 @@ interface CollectiveInterface {
   backgroundImage: String
   backgroundImageUrl(height: Int): String
   settings: JSON!
-  data: JSON @deprecated(reason: "2020-10-08: This field is not provided anymore and will return an empty object")
 
   """
   Private instructions related to an event
@@ -57,11 +56,6 @@ interface CollectiveInterface {
   Whether this account is suspended
   """
   isSuspended: Boolean!
-
-  """
-  Whether this account has a public profile that can be linked to
-  """
-  hasPublicProfile: Boolean!
   isGuest: Boolean
   canApply: Boolean
   canContact: Boolean!
@@ -74,43 +68,19 @@ interface CollectiveInterface {
   """
   List of all collectives that are related to this collective with their membership relationship. Can filter by role (BACKER/MEMBER/ADMIN/HOST)
   """
-  members(
-    limit: Int = 100
-    offset: Int = 0
-
-    """
-    Type of User: USER/ORGANIZATION
-    """
-    type: String
-    TierId: Int
-    tierSlug: String
-    role: String
-    roles: [String]
-  ): [Member]
+  members(limit: Int = 100, role: String, roles: [String]): [Member]
 
   """
   List of all collectives that this collective is a member of with their membership relationship. Can filter by role (BACKER/MEMBER/ADMIN/HOST)
   """
   memberOf(
     limit: Int
-    offset: Int
-
-    """
-    Type of collective (COLLECTIVE, EVENT, ORGANIZATION)
-    """
-    type: String
     role: String
-    roles: [String]
 
     """
     Only return memberships for active collectives (that have been approved by the host)
     """
     onlyActiveCollectives: Boolean = false
-
-    """
-    Whether incognito profiles should be included in the result. Only works if requesting user is an admin of the account.
-    """
-    includeIncognito: Boolean = true
   ): [Member]
 
   """
@@ -119,24 +89,10 @@ interface CollectiveInterface {
   contributors(limit: Int = 1000, roles: [ContributorRole]): [Contributor]
 
   """
-  List of all notifications for this collective
-  """
-  notifications(limit: Int, offset: Int, channel: String, type: String, active: Boolean): [NotificationType]
-
-  """
   Returns true if a custom contribution to Open Collective can be submitted for contributions made to this account
   """
   platformContributionAvailable: Boolean!
-  tiers(
-    id: Int
-    slug: String
-    slugs: [String]
-
-    """
-    When true (default), exclude tiers with types that are no longer supported. Use false for edit pages to show all tiers.
-    """
-    onlyValid: Boolean = true
-  ): [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
+  tiers: [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
   orders(status: OrderStatus): [OrderType]
   stats: CollectiveStatsType @deprecated(reason: "2025-07-10: Please use GraphQL V2")
 
@@ -145,13 +101,11 @@ interface CollectiveInterface {
   """
   supportedExpenseTypes: [String!]!
   twitterHandle: String @deprecated(reason: "2023-01-16: Please use socialLinks")
-  githubHandle: String @deprecated(reason: "2022-06-03: Please use repositoryUrl")
   repositoryUrl: String @deprecated(reason: "2023-01-16: Please use socialLinks")
   website: String @deprecated(reason: "2023-01-16: Please use socialLinks")
   socialLinks: [SocialLink!]!
   events(
     limit: Int
-    offset: Int
 
     """
     Include past events
@@ -163,26 +117,15 @@ interface CollectiveInterface {
     """
     includeInactive: Boolean = false
   ): [Event]
-  projects(limit: Int, offset: Int): [Project]
+  projects(limit: Int): [Project]
   paymentMethods(
-    service: String
     limit: Int
     hasBalanceAboveZero: Boolean
-
-    """
-    Only return confirmed payment methods
-    """
-    isConfirmed: Boolean = true
 
     """
     Filter on given types  (creditcard, giftcard, etc.)
     """
     type: [String]
-
-    """
-    Defines if the host "collective" payment method should be returned
-    """
-    includeHostCollectivePaymentMethod: Boolean = false
   ): [PaymentMethodType]
   connectedAccounts: [ConnectedAccountType]
 
@@ -257,24 +200,13 @@ This is a Member
 type Member {
   id: Int
   createdAt: DateString
-  transactions(limit: Int, offset: Int): [Transaction]
   collective: CollectiveInterface
   member: CollectiveInterface
   role: String
   description: String
-
-  """
-  Custom user message from member to the collective
-  """
-  publicMessage: String
   tier: Tier
   stats: StatsMemberType
   since: DateString
-
-  """
-  Whether the membership is active. Warning: this definition is subject to change.
-  """
-  isActive: Boolean!
 }
 
 """
@@ -313,15 +245,6 @@ type Tier {
   goal: Float
   endsAt: DateString
   collective: CollectiveInterface
-  orders(
-    isActive: Boolean
-
-    """
-    only return orders that have been processed (fulfilled)
-    """
-    isProcessed: Boolean
-    limit: Int
-  ): [OrderType]
 
   """
   Returns a list of all the contributors for this tier
@@ -334,85 +257,6 @@ type Tier {
   ): [Contributor]
   stats: TierStatsType
   data: JSON
-}
-
-"""
-This is an order (for donations, buying tickets, subscribing to a Tier, pledging to a Collective)
-"""
-type OrderType {
-  id: Int
-
-  """
-  quantity of items (defined by Tier)
-  """
-  quantity: Int
-
-  """
-  total amount for this order (doesn't include recurring transactions)
-  """
-  totalAmount: Float
-
-  """
-  frequency of the subscription if any (could be either null, 'month' or 'year')
-  """
-  interval: String
-  subscription: Subscription
-
-  """
-  Description of the order that will show up in the invoice
-  """
-  description: String
-
-  """
-  Custom user message to show with the order, e.g. a special dedication, "in memory of", or to add a custom one liner when RSVP for an event
-  """
-  publicMessage: String
-
-  """
-  Collective ordering (most of the time it will be the collective of the createdByUser)
-  """
-  fromCollective: CollectiveInterface
-
-  """
-  Collective that receives the order
-  """
-  collective: CollectiveInterface
-  tier: Tier
-  currency: String
-  createdAt: DateString
-
-  """
-  Current status for an order
-  """
-  status: OrderStatus
-}
-
-"""
-Subscription model
-"""
-type Subscription {
-  id: Int
-  interval: String
-}
-
-"""
-Possible statuses for an Order
-"""
-enum OrderStatus {
-  NEW
-  REQUIRE_CLIENT_CONFIRMATION
-  PAID
-  ERROR
-  PROCESSING
-  REJECTED
-  ACTIVE
-  CANCELLED
-  PENDING
-  EXPIRED
-  DISPUTED
-  REFUNDED
-  PAUSED
-  IN_REVIEW
 }
 
 "\n    A person or an entity that contributes financially or by any other mean to the mission\n    of the collective. While \"Member\" is dedicated to permissions, this type is meant\n    to surface all the public contributors.\n  "
@@ -545,11 +389,6 @@ type TierStatsType {
   How much money is given for this tier for each tier.interval (monthly/yearly). For flexible tiers, this amount is a monthly average of contributions amount, taking into account both yearly and monthly subscriptions.
   """
   totalRecurringDonations: Float
-
-  """
-  total number of people/organizations in this tier
-  """
-  totalDistinctOrders: Int
   availableQuantity: Int
 }
 
@@ -596,21 +435,57 @@ type StatsMemberType {
 }
 
 """
-This represents a Notification
+This is an order (for donations, buying tickets, subscribing to a Tier, pledging to a Collective)
 """
-type NotificationType {
+type OrderType {
   id: Int
 
   """
-  the notification type
+  quantity of items (defined by Tier)
   """
-  type: String
+  quantity: Int
 
   """
-  whether or not the notification is active
+  Description of the order that will show up in the invoice
   """
-  active: Boolean
-  webhookUrl: String
+  description: String
+
+  """
+  Custom user message to show with the order, e.g. a special dedication, "in memory of", or to add a custom one liner when RSVP for an event
+  """
+  publicMessage: String
+
+  """
+  Collective ordering (most of the time it will be the collective of the createdByUser)
+  """
+  fromCollective: CollectiveInterface
+  tier: Tier
+  createdAt: DateString
+
+  """
+  Current status for an order
+  """
+  status: OrderStatus
+}
+
+"""
+Possible statuses for an Order
+"""
+enum OrderStatus {
+  NEW
+  REQUIRE_CLIENT_CONFIRMATION
+  PAID
+  ERROR
+  PROCESSING
+  REJECTED
+  ACTIVE
+  CANCELLED
+  PENDING
+  EXPIRED
+  DISPUTED
+  REFUNDED
+  PAUSED
+  IN_REVIEW
 }
 
 """
@@ -668,33 +543,17 @@ Sanitized PaymentMethod Info (PaymentMethod model)
 type PaymentMethodType {
   id: Int
   uuid: String
-  createdAt: DateString
-
-  """
-  Will be true for gift card if claimed. Always true for other payment methods.
-  """
-  isConfirmed: Boolean
   expiryDate: DateString
   service: String
-
-  """
-  To group multiple payment methods. Used for Gift Cards
-  """
-  batch: String
   type: String
   data: JSON
   name: String
-  description: String
   monthlyLimitPerMember: Float
-  initialBalance: Float
 
   """
   Returns the balance in the currency of this paymentMethod
   """
   balance: Float
-  collective: CollectiveInterface
-  emitter: CollectiveInterface
-  limitedToHostCollectiveIds: [Int]
   orders(
     """
     Only returns orders that have an active subscription (monthly/yearly)
@@ -712,7 +571,6 @@ type ConnectedAccountType {
   service: String
   username: String
   hash: String
-  settings: JSON @deprecated(reason: "2026-06-03: This field can only be accessed in GraphQL V2")
   createdAt: DateString
   updatedAt: DateString
 
@@ -731,15 +589,7 @@ type UserDetails {
   collective: CollectiveInterface
   image: String
   email: String
-  emailWaitingForValidation: String
-  memberOf(
-    roles: [String]
-
-    """
-    Whether incognito profiles should be included in the result. Only works if requesting user is an admin of the account.
-    """
-    includeIncognito: Boolean = true
-  ): [Member]
+  memberOf: [Member]
 
   """
   Returns true if user account is limited (user can't use any feature)
@@ -1714,29 +1564,10 @@ type TAX_FORM_THRESHOLDS {
 }
 
 """
-The results from searching for collectives with pagination info
-"""
-type CollectiveSearchResults {
-  """
-  A unique identifier for this search (for caching)
-  """
-  id: String
-  collectives: [CollectiveInterface]
-  limit: Int
-  offset: Int
-  total: Int
-}
-
-"""
 Stats for the collective
 """
 type CollectiveStatsType {
   id: Int
-
-  """
-  Amount of money in cents in the currency of the collective currently available to spend
-  """
-  balanceWithBlockedFunds: Float
 
   """
   Amount of money in cents in the currency of the collective.
@@ -1775,11 +1606,6 @@ type BackersStatsType {
   Number of organizations that have given money to this collective
   """
   organizations: Int
-
-  """
-  Number of collectives that have given money to this collective
-  """
-  collectives: Int
 }
 
 """
@@ -1817,7 +1643,6 @@ type Collective implements CollectiveInterface {
   backgroundImage: String
   backgroundImageUrl(height: Int): String
   settings: JSON!
-  data: JSON @deprecated(reason: "2020-10-08: This field is not provided anymore and will return an empty object")
 
   """
   Private instructions related to an event
@@ -1845,11 +1670,6 @@ type Collective implements CollectiveInterface {
   Whether the account is verified
   """
   isVerified: Boolean!
-
-  """
-  Returns whether this user has two factor authentication enabled
-  """
-  isTwoFactorAuthEnabled: Boolean
 
   """
   Returns whether this host accepts applications for new collectives
@@ -1887,11 +1707,6 @@ type Collective implements CollectiveInterface {
   isSuspended: Boolean!
 
   """
-  Whether this account has a public profile that can be linked to
-  """
-  hasPublicProfile: Boolean!
-
-  """
   Returns whether this collective is archived
   """
   isArchived: Boolean
@@ -1919,61 +1734,31 @@ type Collective implements CollectiveInterface {
   """
   Get all the members of this collective (admins, members, backers)
   """
-  members(
-    limit: Int = 100
-    offset: Int = 0
-    type: String
-    role: String
-    TierId: Int
-    tierSlug: String
-    roles: [String]
-  ): [Member]
+  members(limit: Int = 100, role: String, roles: [String]): [Member]
 
   """
   Get all the collective this collective is a member of (as a member, backer, etc.)
   """
   memberOf(
     limit: Int
-    offset: Int
-
-    """
-    Type of collective (COLLECTIVE, EVENT, ORGANIZATION)
-    """
-    type: String
     role: String
-    roles: [String]
 
     """
     Only return memberships for active collectives (that have been approved by the host)
     """
     onlyActiveCollectives: Boolean = false
-
-    """
-    Whether incognito profiles should be included in the result. Only works if requesting user is an admin of the account.
-    """
-    includeIncognito: Boolean = true
   ): [Member]
 
   """
   All the persons and entities that contribute to this organization
   """
   contributors(limit: Int = 1000, roles: [ContributorRole]): [Contributor]
-  notifications(limit: Int, offset: Int, channel: String, type: String, active: Boolean): [NotificationType]
 
   """
   Returns true if a custom contribution to Open Collective can be submitted for contributions made to this account
   """
   platformContributionAvailable: Boolean!
-  tiers(
-    id: Int
-    slug: String
-    slugs: [String]
-
-    """
-    When true (default), exclude tiers with types that are no longer supported. Use false for edit pages to show all tiers.
-    """
-    onlyValid: Boolean = true
-  ): [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
+  tiers: [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
   orders(status: OrderStatus): [OrderType]
 
   """
@@ -1981,7 +1766,6 @@ type Collective implements CollectiveInterface {
   """
   supportedExpenseTypes: [String!]!
   twitterHandle: String @deprecated(reason: "2023-01-16: Please use socialLinks")
-  githubHandle: String @deprecated(reason: "2022-06-03: Please use repositoryUrl")
 
   """
   The URL of the repository
@@ -1991,7 +1775,6 @@ type Collective implements CollectiveInterface {
   socialLinks: [SocialLink!]!
   events(
     limit: Int
-    offset: Int
 
     """
     Include past events
@@ -2003,19 +1786,8 @@ type Collective implements CollectiveInterface {
     """
     includeInactive: Boolean = false
   ): [Event]
-  projects(limit: Int, offset: Int): [Project]
-  paymentMethods(
-    service: String
-    limit: Int
-    hasBalanceAboveZero: Boolean
-    isConfirmed: Boolean = true
-    type: [String]
-
-    """
-    Defines if the host "collective" payment method should be returned
-    """
-    includeHostCollectivePaymentMethod: Boolean = false
-  ): [PaymentMethodType]
+  projects(limit: Int): [Project]
+  paymentMethods(limit: Int, hasBalanceAboveZero: Boolean, type: [String]): [PaymentMethodType]
 
   """
   The list of connected accounts (Stripe, PayPal, etc ...). Admin only. Scope: "connectedAccounts".
@@ -2068,7 +1840,6 @@ type Event implements CollectiveInterface {
   backgroundImage: String
   backgroundImageUrl(height: Int): String
   settings: JSON!
-  data: JSON @deprecated(reason: "2020-10-08: This field is not provided anymore and will return an empty object")
 
   """
   Private instructions related to an event
@@ -2096,11 +1867,6 @@ type Event implements CollectiveInterface {
   Whether the account is verified
   """
   isVerified: Boolean!
-
-  """
-  Returns whether this user has two factor authentication enabled
-  """
-  isTwoFactorAuthEnabled: Boolean
 
   """
   Returns whether this host accepts applications for new collectives
@@ -2138,11 +1904,6 @@ type Event implements CollectiveInterface {
   isSuspended: Boolean!
 
   """
-  Whether this account has a public profile that can be linked to
-  """
-  hasPublicProfile: Boolean!
-
-  """
   Returns whether this collective is archived
   """
   isArchived: Boolean
@@ -2170,61 +1931,31 @@ type Event implements CollectiveInterface {
   """
   Get all the members of this collective (admins, members, backers)
   """
-  members(
-    limit: Int = 100
-    offset: Int = 0
-    type: String
-    role: String
-    TierId: Int
-    tierSlug: String
-    roles: [String]
-  ): [Member]
+  members(limit: Int = 100, role: String, roles: [String]): [Member]
 
   """
   Get all the collective this collective is a member of (as a member, backer, etc.)
   """
   memberOf(
     limit: Int
-    offset: Int
-
-    """
-    Type of collective (COLLECTIVE, EVENT, ORGANIZATION)
-    """
-    type: String
     role: String
-    roles: [String]
 
     """
     Only return memberships for active collectives (that have been approved by the host)
     """
     onlyActiveCollectives: Boolean = false
-
-    """
-    Whether incognito profiles should be included in the result. Only works if requesting user is an admin of the account.
-    """
-    includeIncognito: Boolean = true
   ): [Member]
 
   """
   All the persons and entities that contribute to this organization
   """
   contributors(limit: Int = 1000, roles: [ContributorRole]): [Contributor]
-  notifications(limit: Int, offset: Int, channel: String, type: String, active: Boolean): [NotificationType]
 
   """
   Returns true if a custom contribution to Open Collective can be submitted for contributions made to this account
   """
   platformContributionAvailable: Boolean!
-  tiers(
-    id: Int
-    slug: String
-    slugs: [String]
-
-    """
-    When true (default), exclude tiers with types that are no longer supported. Use false for edit pages to show all tiers.
-    """
-    onlyValid: Boolean = true
-  ): [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
+  tiers: [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
   orders(status: OrderStatus): [OrderType]
 
   """
@@ -2232,7 +1963,6 @@ type Event implements CollectiveInterface {
   """
   supportedExpenseTypes: [String!]!
   twitterHandle: String @deprecated(reason: "2023-01-16: Please use socialLinks")
-  githubHandle: String @deprecated(reason: "2022-06-03: Please use repositoryUrl")
 
   """
   The URL of the repository
@@ -2242,7 +1972,6 @@ type Event implements CollectiveInterface {
   socialLinks: [SocialLink!]!
   events(
     limit: Int
-    offset: Int
 
     """
     Include past events
@@ -2254,19 +1983,8 @@ type Event implements CollectiveInterface {
     """
     includeInactive: Boolean = false
   ): [Event]
-  projects(limit: Int, offset: Int): [Project]
-  paymentMethods(
-    service: String
-    limit: Int
-    hasBalanceAboveZero: Boolean
-    isConfirmed: Boolean = true
-    type: [String]
-
-    """
-    Defines if the host "collective" payment method should be returned
-    """
-    includeHostCollectivePaymentMethod: Boolean = false
-  ): [PaymentMethodType]
+  projects(limit: Int): [Project]
+  paymentMethods(limit: Int, hasBalanceAboveZero: Boolean, type: [String]): [PaymentMethodType]
 
   """
   The list of connected accounts (Stripe, PayPal, etc ...). Admin only. Scope: "connectedAccounts".
@@ -2319,7 +2037,6 @@ type Fund implements CollectiveInterface {
   backgroundImage: String
   backgroundImageUrl(height: Int): String
   settings: JSON!
-  data: JSON @deprecated(reason: "2020-10-08: This field is not provided anymore and will return an empty object")
 
   """
   Private instructions related to an event
@@ -2347,11 +2064,6 @@ type Fund implements CollectiveInterface {
   Whether the account is verified
   """
   isVerified: Boolean!
-
-  """
-  Returns whether this user has two factor authentication enabled
-  """
-  isTwoFactorAuthEnabled: Boolean
 
   """
   Returns whether this host accepts applications for new collectives
@@ -2389,11 +2101,6 @@ type Fund implements CollectiveInterface {
   isSuspended: Boolean!
 
   """
-  Whether this account has a public profile that can be linked to
-  """
-  hasPublicProfile: Boolean!
-
-  """
   Returns whether this collective is archived
   """
   isArchived: Boolean
@@ -2421,61 +2128,31 @@ type Fund implements CollectiveInterface {
   """
   Get all the members of this collective (admins, members, backers)
   """
-  members(
-    limit: Int = 100
-    offset: Int = 0
-    type: String
-    role: String
-    TierId: Int
-    tierSlug: String
-    roles: [String]
-  ): [Member]
+  members(limit: Int = 100, role: String, roles: [String]): [Member]
 
   """
   Get all the collective this collective is a member of (as a member, backer, etc.)
   """
   memberOf(
     limit: Int
-    offset: Int
-
-    """
-    Type of collective (COLLECTIVE, EVENT, ORGANIZATION)
-    """
-    type: String
     role: String
-    roles: [String]
 
     """
     Only return memberships for active collectives (that have been approved by the host)
     """
     onlyActiveCollectives: Boolean = false
-
-    """
-    Whether incognito profiles should be included in the result. Only works if requesting user is an admin of the account.
-    """
-    includeIncognito: Boolean = true
   ): [Member]
 
   """
   All the persons and entities that contribute to this organization
   """
   contributors(limit: Int = 1000, roles: [ContributorRole]): [Contributor]
-  notifications(limit: Int, offset: Int, channel: String, type: String, active: Boolean): [NotificationType]
 
   """
   Returns true if a custom contribution to Open Collective can be submitted for contributions made to this account
   """
   platformContributionAvailable: Boolean!
-  tiers(
-    id: Int
-    slug: String
-    slugs: [String]
-
-    """
-    When true (default), exclude tiers with types that are no longer supported. Use false for edit pages to show all tiers.
-    """
-    onlyValid: Boolean = true
-  ): [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
+  tiers: [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
   orders(status: OrderStatus): [OrderType]
 
   """
@@ -2483,7 +2160,6 @@ type Fund implements CollectiveInterface {
   """
   supportedExpenseTypes: [String!]!
   twitterHandle: String @deprecated(reason: "2023-01-16: Please use socialLinks")
-  githubHandle: String @deprecated(reason: "2022-06-03: Please use repositoryUrl")
 
   """
   The URL of the repository
@@ -2493,7 +2169,6 @@ type Fund implements CollectiveInterface {
   socialLinks: [SocialLink!]!
   events(
     limit: Int
-    offset: Int
 
     """
     Include past events
@@ -2505,19 +2180,8 @@ type Fund implements CollectiveInterface {
     """
     includeInactive: Boolean = false
   ): [Event]
-  projects(limit: Int, offset: Int): [Project]
-  paymentMethods(
-    service: String
-    limit: Int
-    hasBalanceAboveZero: Boolean
-    isConfirmed: Boolean = true
-    type: [String]
-
-    """
-    Defines if the host "collective" payment method should be returned
-    """
-    includeHostCollectivePaymentMethod: Boolean = false
-  ): [PaymentMethodType]
+  projects(limit: Int): [Project]
+  paymentMethods(limit: Int, hasBalanceAboveZero: Boolean, type: [String]): [PaymentMethodType]
 
   """
   The list of connected accounts (Stripe, PayPal, etc ...). Admin only. Scope: "connectedAccounts".
@@ -2570,7 +2234,6 @@ type Organization implements CollectiveInterface {
   backgroundImage: String
   backgroundImageUrl(height: Int): String
   settings: JSON!
-  data: JSON @deprecated(reason: "2020-10-08: This field is not provided anymore and will return an empty object")
 
   """
   Private instructions related to an event
@@ -2598,11 +2261,6 @@ type Organization implements CollectiveInterface {
   Whether the account is verified
   """
   isVerified: Boolean!
-
-  """
-  Returns whether this user has two factor authentication enabled
-  """
-  isTwoFactorAuthEnabled: Boolean
 
   """
   Returns whether this host accepts applications for new collectives
@@ -2640,11 +2298,6 @@ type Organization implements CollectiveInterface {
   isSuspended: Boolean!
 
   """
-  Whether this account has a public profile that can be linked to
-  """
-  hasPublicProfile: Boolean!
-
-  """
   Returns whether this collective is archived
   """
   isArchived: Boolean
@@ -2672,61 +2325,31 @@ type Organization implements CollectiveInterface {
   """
   Get all the members of this collective (admins, members, backers)
   """
-  members(
-    limit: Int = 100
-    offset: Int = 0
-    type: String
-    role: String
-    TierId: Int
-    tierSlug: String
-    roles: [String]
-  ): [Member]
+  members(limit: Int = 100, role: String, roles: [String]): [Member]
 
   """
   Get all the collective this collective is a member of (as a member, backer, etc.)
   """
   memberOf(
     limit: Int
-    offset: Int
-
-    """
-    Type of collective (COLLECTIVE, EVENT, ORGANIZATION)
-    """
-    type: String
     role: String
-    roles: [String]
 
     """
     Only return memberships for active collectives (that have been approved by the host)
     """
     onlyActiveCollectives: Boolean = false
-
-    """
-    Whether incognito profiles should be included in the result. Only works if requesting user is an admin of the account.
-    """
-    includeIncognito: Boolean = true
   ): [Member]
 
   """
   All the persons and entities that contribute to this organization
   """
   contributors(limit: Int = 1000, roles: [ContributorRole]): [Contributor]
-  notifications(limit: Int, offset: Int, channel: String, type: String, active: Boolean): [NotificationType]
 
   """
   Returns true if a custom contribution to Open Collective can be submitted for contributions made to this account
   """
   platformContributionAvailable: Boolean!
-  tiers(
-    id: Int
-    slug: String
-    slugs: [String]
-
-    """
-    When true (default), exclude tiers with types that are no longer supported. Use false for edit pages to show all tiers.
-    """
-    onlyValid: Boolean = true
-  ): [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
+  tiers: [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
   orders(status: OrderStatus): [OrderType]
 
   """
@@ -2734,7 +2357,6 @@ type Organization implements CollectiveInterface {
   """
   supportedExpenseTypes: [String!]!
   twitterHandle: String @deprecated(reason: "2023-01-16: Please use socialLinks")
-  githubHandle: String @deprecated(reason: "2022-06-03: Please use repositoryUrl")
 
   """
   The URL of the repository
@@ -2744,7 +2366,6 @@ type Organization implements CollectiveInterface {
   socialLinks: [SocialLink!]!
   events(
     limit: Int
-    offset: Int
 
     """
     Include past events
@@ -2756,19 +2377,8 @@ type Organization implements CollectiveInterface {
     """
     includeInactive: Boolean = false
   ): [Event]
-  projects(limit: Int, offset: Int): [Project]
-  paymentMethods(
-    service: String
-    limit: Int
-    hasBalanceAboveZero: Boolean
-    isConfirmed: Boolean = true
-    type: [String]
-
-    """
-    Defines if the host "collective" payment method should be returned
-    """
-    includeHostCollectivePaymentMethod: Boolean = false
-  ): [PaymentMethodType]
+  projects(limit: Int): [Project]
+  paymentMethods(limit: Int, hasBalanceAboveZero: Boolean, type: [String]): [PaymentMethodType]
 
   """
   The list of connected accounts (Stripe, PayPal, etc ...). Admin only. Scope: "connectedAccounts".
@@ -2821,7 +2431,6 @@ type Platform implements CollectiveInterface {
   backgroundImage: String
   backgroundImageUrl(height: Int): String
   settings: JSON!
-  data: JSON @deprecated(reason: "2020-10-08: This field is not provided anymore and will return an empty object")
 
   """
   Private instructions related to an event
@@ -2849,11 +2458,6 @@ type Platform implements CollectiveInterface {
   Whether the account is verified
   """
   isVerified: Boolean!
-
-  """
-  Returns whether this user has two factor authentication enabled
-  """
-  isTwoFactorAuthEnabled: Boolean
 
   """
   Returns whether this host accepts applications for new collectives
@@ -2891,11 +2495,6 @@ type Platform implements CollectiveInterface {
   isSuspended: Boolean!
 
   """
-  Whether this account has a public profile that can be linked to
-  """
-  hasPublicProfile: Boolean!
-
-  """
   Returns whether this collective is archived
   """
   isArchived: Boolean
@@ -2923,61 +2522,31 @@ type Platform implements CollectiveInterface {
   """
   Get all the members of this collective (admins, members, backers)
   """
-  members(
-    limit: Int = 100
-    offset: Int = 0
-    type: String
-    role: String
-    TierId: Int
-    tierSlug: String
-    roles: [String]
-  ): [Member]
+  members(limit: Int = 100, role: String, roles: [String]): [Member]
 
   """
   Get all the collective this collective is a member of (as a member, backer, etc.)
   """
   memberOf(
     limit: Int
-    offset: Int
-
-    """
-    Type of collective (COLLECTIVE, EVENT, ORGANIZATION)
-    """
-    type: String
     role: String
-    roles: [String]
 
     """
     Only return memberships for active collectives (that have been approved by the host)
     """
     onlyActiveCollectives: Boolean = false
-
-    """
-    Whether incognito profiles should be included in the result. Only works if requesting user is an admin of the account.
-    """
-    includeIncognito: Boolean = true
   ): [Member]
 
   """
   All the persons and entities that contribute to this organization
   """
   contributors(limit: Int = 1000, roles: [ContributorRole]): [Contributor]
-  notifications(limit: Int, offset: Int, channel: String, type: String, active: Boolean): [NotificationType]
 
   """
   Returns true if a custom contribution to Open Collective can be submitted for contributions made to this account
   """
   platformContributionAvailable: Boolean!
-  tiers(
-    id: Int
-    slug: String
-    slugs: [String]
-
-    """
-    When true (default), exclude tiers with types that are no longer supported. Use false for edit pages to show all tiers.
-    """
-    onlyValid: Boolean = true
-  ): [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
+  tiers: [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
   orders(status: OrderStatus): [OrderType]
 
   """
@@ -2985,7 +2554,6 @@ type Platform implements CollectiveInterface {
   """
   supportedExpenseTypes: [String!]!
   twitterHandle: String @deprecated(reason: "2023-01-16: Please use socialLinks")
-  githubHandle: String @deprecated(reason: "2022-06-03: Please use repositoryUrl")
 
   """
   The URL of the repository
@@ -2995,7 +2563,6 @@ type Platform implements CollectiveInterface {
   socialLinks: [SocialLink!]!
   events(
     limit: Int
-    offset: Int
 
     """
     Include past events
@@ -3007,19 +2574,8 @@ type Platform implements CollectiveInterface {
     """
     includeInactive: Boolean = false
   ): [Event]
-  projects(limit: Int, offset: Int): [Project]
-  paymentMethods(
-    service: String
-    limit: Int
-    hasBalanceAboveZero: Boolean
-    isConfirmed: Boolean = true
-    type: [String]
-
-    """
-    Defines if the host "collective" payment method should be returned
-    """
-    includeHostCollectivePaymentMethod: Boolean = false
-  ): [PaymentMethodType]
+  projects(limit: Int): [Project]
+  paymentMethods(limit: Int, hasBalanceAboveZero: Boolean, type: [String]): [PaymentMethodType]
 
   """
   The list of connected accounts (Stripe, PayPal, etc ...). Admin only. Scope: "connectedAccounts".
@@ -3072,7 +2628,6 @@ type Project implements CollectiveInterface {
   backgroundImage: String
   backgroundImageUrl(height: Int): String
   settings: JSON!
-  data: JSON @deprecated(reason: "2020-10-08: This field is not provided anymore and will return an empty object")
 
   """
   Private instructions related to an event
@@ -3100,11 +2655,6 @@ type Project implements CollectiveInterface {
   Whether the account is verified
   """
   isVerified: Boolean!
-
-  """
-  Returns whether this user has two factor authentication enabled
-  """
-  isTwoFactorAuthEnabled: Boolean
 
   """
   Returns whether this host accepts applications for new collectives
@@ -3142,11 +2692,6 @@ type Project implements CollectiveInterface {
   isSuspended: Boolean!
 
   """
-  Whether this account has a public profile that can be linked to
-  """
-  hasPublicProfile: Boolean!
-
-  """
   Returns whether this collective is archived
   """
   isArchived: Boolean
@@ -3174,61 +2719,31 @@ type Project implements CollectiveInterface {
   """
   Get all the members of this collective (admins, members, backers)
   """
-  members(
-    limit: Int = 100
-    offset: Int = 0
-    type: String
-    role: String
-    TierId: Int
-    tierSlug: String
-    roles: [String]
-  ): [Member]
+  members(limit: Int = 100, role: String, roles: [String]): [Member]
 
   """
   Get all the collective this collective is a member of (as a member, backer, etc.)
   """
   memberOf(
     limit: Int
-    offset: Int
-
-    """
-    Type of collective (COLLECTIVE, EVENT, ORGANIZATION)
-    """
-    type: String
     role: String
-    roles: [String]
 
     """
     Only return memberships for active collectives (that have been approved by the host)
     """
     onlyActiveCollectives: Boolean = false
-
-    """
-    Whether incognito profiles should be included in the result. Only works if requesting user is an admin of the account.
-    """
-    includeIncognito: Boolean = true
   ): [Member]
 
   """
   All the persons and entities that contribute to this organization
   """
   contributors(limit: Int = 1000, roles: [ContributorRole]): [Contributor]
-  notifications(limit: Int, offset: Int, channel: String, type: String, active: Boolean): [NotificationType]
 
   """
   Returns true if a custom contribution to Open Collective can be submitted for contributions made to this account
   """
   platformContributionAvailable: Boolean!
-  tiers(
-    id: Int
-    slug: String
-    slugs: [String]
-
-    """
-    When true (default), exclude tiers with types that are no longer supported. Use false for edit pages to show all tiers.
-    """
-    onlyValid: Boolean = true
-  ): [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
+  tiers: [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
   orders(status: OrderStatus): [OrderType]
 
   """
@@ -3236,7 +2751,6 @@ type Project implements CollectiveInterface {
   """
   supportedExpenseTypes: [String!]!
   twitterHandle: String @deprecated(reason: "2023-01-16: Please use socialLinks")
-  githubHandle: String @deprecated(reason: "2022-06-03: Please use repositoryUrl")
 
   """
   The URL of the repository
@@ -3246,7 +2760,6 @@ type Project implements CollectiveInterface {
   socialLinks: [SocialLink!]!
   events(
     limit: Int
-    offset: Int
 
     """
     Include past events
@@ -3258,19 +2771,8 @@ type Project implements CollectiveInterface {
     """
     includeInactive: Boolean = false
   ): [Event]
-  projects(limit: Int, offset: Int): [Project]
-  paymentMethods(
-    service: String
-    limit: Int
-    hasBalanceAboveZero: Boolean
-    isConfirmed: Boolean = true
-    type: [String]
-
-    """
-    Defines if the host "collective" payment method should be returned
-    """
-    includeHostCollectivePaymentMethod: Boolean = false
-  ): [PaymentMethodType]
+  projects(limit: Int): [Project]
+  paymentMethods(limit: Int, hasBalanceAboveZero: Boolean, type: [String]): [PaymentMethodType]
 
   """
   The list of connected accounts (Stripe, PayPal, etc ...). Admin only. Scope: "connectedAccounts".
@@ -3286,305 +2788,6 @@ type Project implements CollectiveInterface {
   contributionPolicy: String
   categories: [String]!
   policies: Policies!
-}
-
-"""
-Expense model
-"""
-type Expense implements Transaction {
-  id: Int
-  idV2: String
-  refundTransaction: Transaction
-  isRefund: Boolean
-  uuid: String
-  type: String
-  kind: String
-  amount: Float
-  currency: String
-  hostCurrency: String
-
-  """
-  Exchange rate between the currency of the transaction and the currency of the host (transaction.amount * transaction.hostCurrencyFxRate = transaction.amountInHostCurrency)
-  """
-  hostCurrencyFxRate: Float
-
-  """
-  Fee kept by the host in the lowest unit of the currency of the host (ie. in cents)
-  """
-  hostFeeInHostCurrency(
-    """
-    Fetch HOST_FEE transaction for retro-compatiblity.
-    """
-    fetchHostFee: Boolean = false
-  ): Float
-
-  """
-  Fee kept by the Open Collective Platform in the lowest unit of the currency of the host (ie. in cents)
-  """
-  platformFeeInHostCurrency: Float
-
-  """
-  Fee kept by the payment processor in the lowest unit of the currency of the host (ie. in cents)
-  """
-  paymentProcessorFeeInHostCurrency(
-    """
-    Fetch PAYMENT_PROCESSOR_FEE transaction for retro-compatiblity.
-    """
-    fetchPaymentProcessorFee: Boolean = false
-  ): Float
-
-  """
-  The amount paid in tax (for example VAT) for this transaction
-  """
-  taxAmount(
-    """
-    Fetch TAX transaction for retro-compatiblity.
-    """
-    fetchTax: Boolean = false
-  ): Float
-
-  """
-  If taxAmount is set, this field will contain more info about the tax
-  """
-  taxInfo: TaxInfo
-
-  """
-  Amount after fees received by the collective in the lowest unit of its own currency (ie. cents)
-  """
-  netAmountInCollectiveCurrency(
-    """
-    Fetch HOST_FEE transaction and integrate in calculation for retro-compatiblity.
-    """
-    fetchHostFee: Boolean = false
-
-    """
-    Fetch PAYMENT_PROCESSOR_FEE transaction and integrate in calculation for retro-compatiblity.
-    """
-    fetchPaymentProcessorFee: Boolean = false
-
-    """
-    Fetch TAX transaction transaction and integrate in calculation for retro-compatiblity.
-    """
-    fetchTax: Boolean = false
-  ): Float
-  amountInHostCurrency: Float
-  host: User
-  createdByUser: UserDetails
-  fromCollective: CollectiveInterface
-  usingGiftCardFromCollective: CollectiveInterface
-  collective: CollectiveInterface
-  createdAt: DateString
-  updatedAt: DateString
-  paymentMethod: PaymentMethodType
-  invoiceTemplate: String
-  description: String
-}
-
-"""
-Information about a tax
-"""
-type TaxInfo {
-  """
-  An unique identifier for this tax (GST, VAT, etc)
-  """
-  id: String!
-
-  """
-  Identifier for this tax (GST, VAT, etc)
-  """
-  type: TaxType!
-
-  """
-  Percentage applied, between 0-100
-  """
-  percentage: Int! @deprecated(reason: "Please use `rate` instead")
-
-  """
-  Percentage applied, between 0-1
-  """
-  rate: Float!
-
-  """
-  Tax ID number of the 3rd party receiving/paying the tax. Will be null if not allowed to see it.
-  """
-  idNumber: String
-
-  """
-  Whether the tax ID number is available. Contrary to `idNumber`, this field is public.
-  """
-  hasTaxIdNumber: Boolean!
-}
-
-"""
-The type of a tax like GST, VAT, etc
-"""
-enum TaxType {
-  """
-  European Value Added Tax
-  """
-  VAT
-
-  """
-  New Zealand Good and Services Tax
-  """
-  GST
-}
-
-"""
-Transaction interface
-"""
-interface Transaction {
-  id: Int
-  idV2: String
-  uuid: String
-  amount: Float
-  currency: String
-  hostCurrency: String
-  hostCurrencyFxRate: Float
-
-  """
-  Amount after fees received by the collective in the lowest unit of its own currency (ie. cents)
-  """
-  netAmountInCollectiveCurrency(
-    """
-    Fetch HOST_FEE transaction and integrate in calculation for retro-compatibility.
-    """
-    fetchHostFee: Boolean = false
-
-    """
-    Fetch PAYMENT_PROCESSOR_FEE transaction for retro-compatiblity.
-    """
-    fetchPaymentProcessorFee: Boolean = false
-  ): Float
-  amountInHostCurrency: Float
-
-  """
-  Fee kept by the host in the lowest unit of the currency of the host (ie. in cents)
-  """
-  hostFeeInHostCurrency(
-    """
-    Fetch HOST_FEE transaction for retro-compatibility.
-    """
-    fetchHostFee: Boolean = false
-  ): Float
-  platformFeeInHostCurrency: Float
-  paymentProcessorFeeInHostCurrency(
-    """
-    Fetch PAYMENT_PROCESSOR_FEE transaction for retro-compatiblity.
-    """
-    fetchPaymentProcessorFee: Boolean = false
-  ): Float
-  taxAmount: Float
-  taxInfo: TaxInfo
-  createdByUser: UserDetails
-  host: CollectiveInterface
-  paymentMethod: PaymentMethodType
-  fromCollective: CollectiveInterface
-  usingGiftCardFromCollective: CollectiveInterface
-  collective: CollectiveInterface
-  type: String
-  kind: String
-  description: String
-  createdAt: DateString
-  updatedAt: DateString
-  refundTransaction: Transaction
-  isRefund: Boolean
-  invoiceTemplate: String
-}
-
-"""
-Order model
-"""
-type Order implements Transaction {
-  id: Int
-  idV2: String
-  refundTransaction: Transaction
-  isRefund: Boolean
-  uuid: String
-  type: String
-  kind: String
-  amount: Float
-  currency: String
-  hostCurrency: String
-
-  """
-  Exchange rate between the currency of the transaction and the currency of the host (transaction.amount * transaction.hostCurrencyFxRate = transaction.amountInHostCurrency)
-  """
-  hostCurrencyFxRate: Float
-
-  """
-  Fee kept by the host in the lowest unit of the currency of the host (ie. in cents)
-  """
-  hostFeeInHostCurrency(
-    """
-    Fetch HOST_FEE transaction for retro-compatiblity.
-    """
-    fetchHostFee: Boolean = false
-  ): Float
-
-  """
-  Fee kept by the Open Collective Platform in the lowest unit of the currency of the host (ie. in cents)
-  """
-  platformFeeInHostCurrency: Float
-
-  """
-  Fee kept by the payment processor in the lowest unit of the currency of the host (ie. in cents)
-  """
-  paymentProcessorFeeInHostCurrency(
-    """
-    Fetch PAYMENT_PROCESSOR_FEE transaction for retro-compatiblity.
-    """
-    fetchPaymentProcessorFee: Boolean = false
-  ): Float
-
-  """
-  The amount paid in tax (for example VAT) for this transaction
-  """
-  taxAmount(
-    """
-    Fetch TAX transaction for retro-compatiblity.
-    """
-    fetchTax: Boolean = false
-  ): Float
-
-  """
-  If taxAmount is set, this field will contain more info about the tax
-  """
-  taxInfo: TaxInfo
-
-  """
-  Amount after fees received by the collective in the lowest unit of its own currency (ie. cents)
-  """
-  netAmountInCollectiveCurrency(
-    """
-    Fetch HOST_FEE transaction and integrate in calculation for retro-compatiblity.
-    """
-    fetchHostFee: Boolean = false
-
-    """
-    Fetch PAYMENT_PROCESSOR_FEE transaction and integrate in calculation for retro-compatiblity.
-    """
-    fetchPaymentProcessorFee: Boolean = false
-
-    """
-    Fetch TAX transaction transaction and integrate in calculation for retro-compatiblity.
-    """
-    fetchTax: Boolean = false
-  ): Float
-  amountInHostCurrency: Float
-  host: User
-  createdByUser: UserDetails
-  fromCollective: CollectiveInterface
-  usingGiftCardFromCollective: CollectiveInterface
-  collective: CollectiveInterface
-  createdAt: DateString
-  updatedAt: DateString
-  paymentMethod: PaymentMethodType
-  invoiceTemplate: String
-  description: String
-  publicMessage: String
-  order: OrderType
-  subscription: Subscription
 }
 
 """
@@ -3622,7 +2825,6 @@ type User implements CollectiveInterface {
   backgroundImage: String
   backgroundImageUrl(height: Int): String
   settings: JSON!
-  data: JSON @deprecated(reason: "2020-10-08: This field is not provided anymore and will return an empty object")
 
   """
   Private instructions related to an event
@@ -3650,11 +2852,6 @@ type User implements CollectiveInterface {
   Whether the account is verified
   """
   isVerified: Boolean!
-
-  """
-  Returns whether this user has two factor authentication enabled
-  """
-  isTwoFactorAuthEnabled: Boolean
 
   """
   Returns whether this host accepts applications for new collectives
@@ -3692,11 +2889,6 @@ type User implements CollectiveInterface {
   isSuspended: Boolean!
 
   """
-  Whether this account has a public profile that can be linked to
-  """
-  hasPublicProfile: Boolean!
-
-  """
   Returns whether this collective is archived
   """
   isArchived: Boolean
@@ -3724,61 +2916,31 @@ type User implements CollectiveInterface {
   """
   Get all the members of this collective (admins, members, backers)
   """
-  members(
-    limit: Int = 100
-    offset: Int = 0
-    type: String
-    role: String
-    TierId: Int
-    tierSlug: String
-    roles: [String]
-  ): [Member]
+  members(limit: Int = 100, role: String, roles: [String]): [Member]
 
   """
   Get all the collective this collective is a member of (as a member, backer, etc.)
   """
   memberOf(
     limit: Int
-    offset: Int
-
-    """
-    Type of collective (COLLECTIVE, EVENT, ORGANIZATION)
-    """
-    type: String
     role: String
-    roles: [String]
 
     """
     Only return memberships for active collectives (that have been approved by the host)
     """
     onlyActiveCollectives: Boolean = false
-
-    """
-    Whether incognito profiles should be included in the result. Only works if requesting user is an admin of the account.
-    """
-    includeIncognito: Boolean = true
   ): [Member]
 
   """
   All the persons and entities that contribute to this organization
   """
   contributors(limit: Int = 1000, roles: [ContributorRole]): [Contributor]
-  notifications(limit: Int, offset: Int, channel: String, type: String, active: Boolean): [NotificationType]
 
   """
   Returns true if a custom contribution to Open Collective can be submitted for contributions made to this account
   """
   platformContributionAvailable: Boolean!
-  tiers(
-    id: Int
-    slug: String
-    slugs: [String]
-
-    """
-    When true (default), exclude tiers with types that are no longer supported. Use false for edit pages to show all tiers.
-    """
-    onlyValid: Boolean = true
-  ): [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
+  tiers: [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
   orders(status: OrderStatus): [OrderType]
 
   """
@@ -3786,7 +2948,6 @@ type User implements CollectiveInterface {
   """
   supportedExpenseTypes: [String!]!
   twitterHandle: String @deprecated(reason: "2023-01-16: Please use socialLinks")
-  githubHandle: String @deprecated(reason: "2022-06-03: Please use repositoryUrl")
 
   """
   The URL of the repository
@@ -3796,7 +2957,6 @@ type User implements CollectiveInterface {
   socialLinks: [SocialLink!]!
   events(
     limit: Int
-    offset: Int
 
     """
     Include past events
@@ -3808,19 +2968,8 @@ type User implements CollectiveInterface {
     """
     includeInactive: Boolean = false
   ): [Event]
-  projects(limit: Int, offset: Int): [Project]
-  paymentMethods(
-    service: String
-    limit: Int
-    hasBalanceAboveZero: Boolean
-    isConfirmed: Boolean = true
-    type: [String]
-
-    """
-    Defines if the host "collective" payment method should be returned
-    """
-    includeHostCollectivePaymentMethod: Boolean = false
-  ): [PaymentMethodType]
+  projects(limit: Int): [Project]
+  paymentMethods(limit: Int, hasBalanceAboveZero: Boolean, type: [String]): [PaymentMethodType]
 
   """
   The list of connected accounts (Stripe, PayPal, etc ...). Admin only. Scope: "connectedAccounts".
@@ -3837,7 +2986,6 @@ type User implements CollectiveInterface {
   categories: [String]!
   policies: Policies!
   email: String
-  newsletterOptIn: Boolean
 }
 
 """
@@ -3875,7 +3023,6 @@ type Vendor implements CollectiveInterface {
   backgroundImage: String
   backgroundImageUrl(height: Int): String
   settings: JSON!
-  data: JSON @deprecated(reason: "2020-10-08: This field is not provided anymore and will return an empty object")
 
   """
   Private instructions related to an event
@@ -3903,11 +3050,6 @@ type Vendor implements CollectiveInterface {
   Whether the account is verified
   """
   isVerified: Boolean!
-
-  """
-  Returns whether this user has two factor authentication enabled
-  """
-  isTwoFactorAuthEnabled: Boolean
 
   """
   Returns whether this host accepts applications for new collectives
@@ -3945,11 +3087,6 @@ type Vendor implements CollectiveInterface {
   isSuspended: Boolean!
 
   """
-  Whether this account has a public profile that can be linked to
-  """
-  hasPublicProfile: Boolean!
-
-  """
   Returns whether this collective is archived
   """
   isArchived: Boolean
@@ -3977,61 +3114,31 @@ type Vendor implements CollectiveInterface {
   """
   Get all the members of this collective (admins, members, backers)
   """
-  members(
-    limit: Int = 100
-    offset: Int = 0
-    type: String
-    role: String
-    TierId: Int
-    tierSlug: String
-    roles: [String]
-  ): [Member]
+  members(limit: Int = 100, role: String, roles: [String]): [Member]
 
   """
   Get all the collective this collective is a member of (as a member, backer, etc.)
   """
   memberOf(
     limit: Int
-    offset: Int
-
-    """
-    Type of collective (COLLECTIVE, EVENT, ORGANIZATION)
-    """
-    type: String
     role: String
-    roles: [String]
 
     """
     Only return memberships for active collectives (that have been approved by the host)
     """
     onlyActiveCollectives: Boolean = false
-
-    """
-    Whether incognito profiles should be included in the result. Only works if requesting user is an admin of the account.
-    """
-    includeIncognito: Boolean = true
   ): [Member]
 
   """
   All the persons and entities that contribute to this organization
   """
   contributors(limit: Int = 1000, roles: [ContributorRole]): [Contributor]
-  notifications(limit: Int, offset: Int, channel: String, type: String, active: Boolean): [NotificationType]
 
   """
   Returns true if a custom contribution to Open Collective can be submitted for contributions made to this account
   """
   platformContributionAvailable: Boolean!
-  tiers(
-    id: Int
-    slug: String
-    slugs: [String]
-
-    """
-    When true (default), exclude tiers with types that are no longer supported. Use false for edit pages to show all tiers.
-    """
-    onlyValid: Boolean = true
-  ): [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
+  tiers: [Tier] @deprecated(reason: "2025-12-05: Will be deleted soon. Use GraphQL v2")
   orders(status: OrderStatus): [OrderType]
 
   """
@@ -4039,7 +3146,6 @@ type Vendor implements CollectiveInterface {
   """
   supportedExpenseTypes: [String!]!
   twitterHandle: String @deprecated(reason: "2023-01-16: Please use socialLinks")
-  githubHandle: String @deprecated(reason: "2022-06-03: Please use repositoryUrl")
 
   """
   The URL of the repository
@@ -4049,7 +3155,6 @@ type Vendor implements CollectiveInterface {
   socialLinks: [SocialLink!]!
   events(
     limit: Int
-    offset: Int
 
     """
     Include past events
@@ -4061,19 +3166,8 @@ type Vendor implements CollectiveInterface {
     """
     includeInactive: Boolean = false
   ): [Event]
-  projects(limit: Int, offset: Int): [Project]
-  paymentMethods(
-    service: String
-    limit: Int
-    hasBalanceAboveZero: Boolean
-    isConfirmed: Boolean = true
-    type: [String]
-
-    """
-    Defines if the host "collective" payment method should be returned
-    """
-    includeHostCollectivePaymentMethod: Boolean = false
-  ): [PaymentMethodType]
+  projects(limit: Int): [Project]
+  paymentMethods(limit: Int, hasBalanceAboveZero: Boolean, type: [String]): [PaymentMethodType]
 
   """
   The list of connected accounts (Stripe, PayPal, etc ...). Admin only. Scope: "connectedAccounts".
@@ -4089,16 +3183,6 @@ type Vendor implements CollectiveInterface {
   contributionPolicy: String
   categories: [String]!
   policies: Policies!
-
-  """
-  Returns whether this account has any payout methods saved
-  """
-  hasPayoutMethod: Boolean
-
-  """
-  The accounts where this vendor is visible, if empty or null applies to all collectives under the vendor host
-  """
-  visibleToAccounts: [CollectiveInterface]
 }
 
 """
@@ -4107,7 +3191,6 @@ This is a root query
 type Query {
   Collective(
     slug: String
-    id: Int
 
     """
     If false, will return null instead of an error if collective is not found
@@ -4116,139 +3199,13 @@ type Query {
   ): CollectiveInterface @deprecated(reason: "2025-07-10: Please use GraphQL V2")
   Tier(id: Int!): Tier @deprecated(reason: "2023-05-04: Please use GraphQL V2")
   LoggedInUser: UserDetails @deprecated(reason: "2025-07-10: Please use GraphQL V2")
-  allInvoices(fromCollectiveSlug: String!): [InvoiceType] @deprecated(reason: "2025-07-10: Please use GraphQL V2")
-
-  "\n    Given a collective, returns all its transactions:\n    - Debit transactions made by collective without using a gift card\n    - Debit transactions made using a gift card from collective\n    - Credit transactions made to collective\n    "
-  allTransactions(
-    CollectiveId: Int
-    collectiveSlug: String
-    type: String
-    limit: Int
-    offset: Int
-    dateFrom: String
-    dateTo: String
-    kinds: [String]
-
-    """
-    If false, only the transactions not linked to an expense (orders/refunds) will be returned
-    """
-    includeExpenseTransactions: Boolean = true
-    includeHostedCollectivesTransactions: Boolean
-  ): [Transaction] @deprecated(reason: "2025-07-10: Please use GraphQL V2")
-
-  """
-  Search for collectives. Results are returned with best matches first.
-  """
-  search(
-    """
-    Fetch collectives related to this term based on name, description, tags, slug, and location
-    """
-    term: String
-
-    """
-    Limit the search to collectives under these hosts
-    """
-    hostCollectiveIds: [Int]
-
-    """
-    Limit the search to collectives under these parent collectives
-    """
-    parentCollectiveIds: [Int]
-
-    """
-    Only return collectives of this type
-    """
-    types: [TypeOfCollective]
-
-    """
-    Filter on whether account is a host
-    """
-    isHost: Boolean
-
-    """
-    Included collectives which are archived
-    """
-    includeArchived: Boolean
-
-    """
-    Included vendors for specific host ID
-    """
-    includeVendorsForHostId: Int
-
-    """
-    Only return vendors visible to given account ids
-    """
-    vendorVisibleToAccountIds: [Int]
-
-    """
-    Include all vendors. Cannot be used together with includeVendorsForHostId. Must be root.
-    """
-    includeAllVendors: Boolean! = false
-
-    """
-    Whether to skip recent accounts (48h)
-    """
-    skipRecentAccounts: Boolean = false
-
-    """
-    Whether to skip guest accounts
-    """
-    skipGuests: Boolean = true
-
-    """
-    Limit the amount of results. Defaults to 20
-    """
-    limit: Int = 20
-    offset: Int = 0
-  ): CollectiveSearchResults @deprecated(reason: "2025-07-10: Please use GraphQL V2")
-}
-
-"""
-This represents an Invoice
-"""
-type InvoiceType {
-  slug: String
-
-  """
-  year will be set for an invoice for a single transaction. Otherwise, prefer dateFrom, dateTo
-  """
-  year: Int
-
-  """
-  month will be set for an invoice for a single transaction.
-  """
-  month: Int
-  totalAmount: Int @deprecated(reason: "2021-09-09: Not used, so we stop computing it.")
-  totalTransactions: Float
-  currency: String @deprecated(reason: "2021-09-09: Not used, so we stop returning it.")
-  host: CollectiveInterface
-  fromCollective: CollectiveInterface
-}
-
-enum TypeOfCollective {
-  COLLECTIVE
-  EVENT
-  ORGANIZATION
-  USER
-  BOT
-  PROJECT
-  FUND
-  VENDOR
-  PLATFORM
 }
 
 """
 This is the root mutation
 """
 type Mutation {
-  createCollective(collective: CollectiveInputType!): CollectiveInterface
   editCollective(collective: CollectiveInputType!): CollectiveInterface
-
-  """
-  Updates all the core contributors (role = ADMIN or MEMBER) for this collective.
-  """
-  editCoreContributors(collectiveId: Int!, members: [MemberInputType!]!): CollectiveInterface
-    @deprecated(reason: "2021-07-02: Please use inviteMember, editMember or removeMember mutations from GraphQLV2")
 }
 
 """

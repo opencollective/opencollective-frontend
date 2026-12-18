@@ -48,7 +48,7 @@ import { makePushSubpath, makeReplaceSubpath } from '../utils';
 
 import { AccountDetails } from './community/AccountDetail';
 import { usePersonActions } from './community/common';
-import { missingInformationFilter } from './community/filters';
+import { blockedFilter, missingInformationFilter } from './community/filters';
 import { peopleHostDashboardQuery } from './community/queries';
 
 const totalContributedFilter = makeAmountWithYearFilter(
@@ -263,6 +263,7 @@ enum ContributorsTab {
   CONTRIBUTORS = 'CONTRIBUTORS',
   EXPENSE_SUBMITTERS = 'EXPENSE_SUBMITTERS',
   PAYEE = 'PAYEE',
+  BLOCKED = 'BLOCKED',
 }
 
 const PAGE_SIZE = 20;
@@ -287,6 +288,7 @@ const schema = z.object({
   orderBy: sortFilter.schema,
   relation: relationTypeFilter.schema,
   missingInformation: missingInformationFilter.schema,
+  isBlocked: blockedFilter.schema,
   searchTerm: searchFilter.schema,
   account: z.string().optional(),
   totalContributed: totalContributedFilter.schema,
@@ -307,6 +309,7 @@ const filters = {
   totalContributed: totalContributedFilter.filter,
   totalExpended: totalExpendedFilter.filter,
   missingInformation: missingInformationFilter.filter,
+  isBlocked: blockedFilter.filter,
 };
 
 type ContributorsProps = DashboardSectionProps;
@@ -342,6 +345,11 @@ const PeopleDashboard = ({ accountSlug }: ContributorsProps) => {
       id: ContributorsTab.PAYEE,
       label: intl.formatMessage({ defaultMessage: 'Payees', id: 'Payees' }),
       filter: { relation: [CommunityRelationType.PAYEE] },
+    },
+    {
+      id: ContributorsTab.BLOCKED,
+      label: intl.formatMessage({ defaultMessage: 'Blocked', id: 'HostBlock.Badge' }),
+      filter: { isBlocked: true },
     },
   ];
 

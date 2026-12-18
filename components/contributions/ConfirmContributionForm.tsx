@@ -20,6 +20,7 @@ import { FEATURES, isFeatureEnabled } from '@/lib/allowed-features';
 import Container from '../Container';
 import FormattedMoneyAmount from '../FormattedMoneyAmount';
 import { Box, Flex } from '../Grid';
+import { HostBlockedAccountWarning } from '../HostBlockedAccountWarning';
 import InputAmount from '../InputAmount';
 import StyledHr from '../StyledHr';
 import StyledInput from '../StyledInput';
@@ -64,6 +65,7 @@ export const confirmContributionFieldsFragment = gql`
         bankTransfersHostFeePercent: hostFeePercent(paymentMethodType: MANUAL)
         host {
           id
+          slug
           settings
           features {
             CHARGE_HOSTING_FEES
@@ -73,6 +75,7 @@ export const confirmContributionFieldsFragment = gql`
       ... on Organization {
         host {
           id
+          slug
           settings
           features {
             CHARGE_HOSTING_FEES
@@ -257,6 +260,10 @@ export const ConfirmContributionForm = ({
       }}
     >
       <FormBodyContainer>
+        <HostBlockedAccountWarning
+          hostSlug={(order.toAccount as ConfirmContributionToAccount)['host']?.slug}
+          accountSlug={order.fromAccount?.slug}
+        />
         <P mt={3} fontSize="13px">
           <FormattedMessage
             defaultMessage="Confirm the amount of funds you have received in your host account."

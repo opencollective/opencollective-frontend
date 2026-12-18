@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { withRequiredProviders } from '../test/providers';
 
 import Avatar from './Avatar';
-import { FiscalHostNoteBadge, FiscalHostNoteBlock } from './FiscalHostNoteBadge';
+import { FiscalHostNoteBadge, FiscalHostNoteBlock, FiscalHostNoteIcon } from './FiscalHostNoteBadge';
 
 const renderBadge = (note: React.ComponentProps<typeof FiscalHostNoteBadge>['note']) =>
   render(withRequiredProviders(<FiscalHostNoteBadge note={note} />));
@@ -43,6 +43,24 @@ describe('FiscalHostNoteBadge', () => {
   });
 });
 
+describe('FiscalHostNoteIcon', () => {
+  it.each([
+    ['WARNING', 'svg.lucide-triangle-alert'],
+    ['INFO', 'svg.lucide-info'],
+    ['POSITIVE', 'svg.lucide-thumbs-up'],
+  ] as const)('uses one icon for %s notes', (type, selector) => {
+    const { container } = render(<FiscalHostNoteIcon type={type} size={14} />);
+    expect(container.querySelector(selector)).toBeInTheDocument();
+  });
+
+  it('only scales down the thumbs up', () => {
+    const { container } = render(<FiscalHostNoteIcon type="POSITIVE" size={14} />);
+    expect(container.querySelector('svg')).toHaveClass('scale-80');
+    const { container: warning } = render(<FiscalHostNoteIcon type="WARNING" size={14} />);
+    expect(warning.querySelector('svg')).not.toHaveClass('scale-80');
+  });
+});
+
 describe('FiscalHostNoteBlock', () => {
   it('renders the type, note and attribution', () => {
     render(
@@ -65,7 +83,7 @@ describe('FiscalHostNoteBlock', () => {
 });
 
 describe('Avatar flags', () => {
-  it('adds a red circle alert to a warning avatar and shows its note on hover', async () => {
+  it('adds a red icon to a warning avatar and shows its note on hover', async () => {
     const { container } = render(
       withRequiredProviders(
         <Avatar
@@ -86,7 +104,7 @@ describe('Avatar flags', () => {
     expect(await screen.findByText('Watch out')).toBeInTheDocument();
   });
 
-  it('uses a blue circle alert for info flags', () => {
+  it('uses a blue icon for info flags', () => {
     const { container } = render(
       withRequiredProviders(
         <Avatar
@@ -104,7 +122,7 @@ describe('Avatar flags', () => {
     expect(container.querySelector('svg.text-blue-500')).toBeInTheDocument();
   });
 
-  it('uses a green check for positive flags', () => {
+  it('uses a green thumbs up for positive flags', () => {
     const { container } = render(
       withRequiredProviders(
         <Avatar

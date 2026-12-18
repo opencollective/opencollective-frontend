@@ -142,6 +142,16 @@ export const dashboardOrdersQuery = gql`
           id
           ...ManagedOrderFields
           fromAccount {
+            hostBlocks(host: { slug: $slug }) {
+              reason
+              createdAt
+              createdBy {
+                id
+                name
+              }
+              id
+              isSource
+            }
             fiscalHostNote(host: { slug: $slug }) {
               type
               note
@@ -154,6 +164,16 @@ export const dashboardOrdersQuery = gql`
             }
           }
           toAccount {
+            hostBlocks(host: { slug: $slug }) {
+              reason
+              createdAt
+              createdBy {
+                id
+                name
+              }
+              id
+              isSource
+            }
             fiscalHostNote(host: { slug: $slug }) {
               type
               note
@@ -166,6 +186,16 @@ export const dashboardOrdersQuery = gql`
             }
           }
           createdByAccount {
+            hostBlocks(host: { slug: $slug }) {
+              reason
+              createdAt
+              createdBy {
+                id
+                name
+              }
+              id
+              isSource
+            }
             fiscalHostNote(host: { slug: $slug }) {
               type
               note

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, CircleAlert, CircleCheck, Info } from 'lucide-react';
+import { AlertTriangle, Info, ThumbsUp } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { cn } from '@/lib/utils';
@@ -13,6 +13,26 @@ type FiscalHostNoteLike = {
   note?: string | null;
   updatedAt?: string | null;
   updatedBy?: { name?: string | null } | null;
+};
+
+// Not a check mark for positive notes: it reads like the verification badge
+const NOTE_ICONS = { WARNING: AlertTriangle, INFO: Info, POSITIVE: ThumbsUp };
+
+/** The icon of a note level, the same everywhere */
+export const FiscalHostNoteIcon = ({
+  type,
+  size,
+  className,
+}: {
+  type: FiscalHostNoteLike['type'];
+  size: number;
+  className?: string;
+}) => {
+  const Icon = NOTE_ICONS[type];
+  // The thumbs up fills more of its box than the other icons: scaled down to look the same size
+  return (
+    <Icon aria-hidden="true" size={size} className={cn('shrink-0', type === 'POSITIVE' && 'scale-80', className)} />
+  );
 };
 
 type FiscalHostNoteBadgeProps = {
@@ -46,19 +66,20 @@ const FiscalHostNoteAttribution = ({ note, className }: { note: FiscalHostNoteLi
   );
 };
 
+/** A fiscal host note, for the dark background of tooltips */
+export const FiscalHostNoteTooltipContent = ({ note }: { note: FiscalHostNoteLike }) => (
+  <React.Fragment>
+    <HTMLContent content={note.note} className="text-sm" openLinksInNewTab />
+    <FiscalHostNoteAttribution note={note} className="mt-1 text-slate-300" />
+  </React.Fragment>
+);
+
 /** Tooltip showing a fiscal host note, wrapping the element that should trigger it. */
-export const FiscalHostNoteTooltip = ({
-  note,
-  children,
-}: {
-  note: FiscalHostNoteLike;
-  children: React.ReactElement;
-}) => (
+const FiscalHostNoteTooltip = ({ note, children }: { note: FiscalHostNoteLike; children: React.ReactElement }) => (
   <Tooltip delayDuration={100}>
     <TooltipTrigger asChild>{children}</TooltipTrigger>
     <TooltipContent className="max-w-sm text-left">
-      <HTMLContent content={note.note} className="text-sm" openLinksInNewTab />
-      <FiscalHostNoteAttribution note={note} className="mt-1 text-slate-300" />
+      <FiscalHostNoteTooltipContent note={note} />
     </TooltipContent>
   </Tooltip>
 );
@@ -81,7 +102,6 @@ export const FiscalHostNoteBadge = ({
 
   const isWarning = note.type === 'WARNING';
   const isPositive = note.type === 'POSITIVE';
-  const Icon = isWarning ? AlertTriangle : isPositive ? CircleCheck : Info;
   const label = isWarning
     ? intl.formatMessage({ defaultMessage: 'Fiscal host warning', id: 'FiscalHostNote.Warning' })
     : intl.formatMessage({ defaultMessage: 'Fiscal host note', id: 'FiscalHostNote.Title' });
@@ -98,14 +118,14 @@ export const FiscalHostNoteBadge = ({
         )}
         onClick={event => event.stopPropagation()}
       >
-        <Icon size={iconSize} aria-hidden="true" />
+        <FiscalHostNoteIcon type={note.type} size={iconSize} />
         {showLabel && <span className="text-xs font-medium">{label}</span>}
       </button>
     </FiscalHostNoteTooltip>
   );
 };
 
-/** Non-interactive indicator for the avatar overlay: a circled alert coloured by the note level. */
+/** Non-interactive indicator for the avatar overlay: the icon and colour of the note level. */
 export const FiscalHostNoteIndicator = ({
   note,
   size = 14,
@@ -134,16 +154,11 @@ export const FiscalHostNoteIndicator = ({
     );
   }
 
-  const Icon = isPositive ? CircleCheck : CircleAlert;
   return (
-    <Icon
-      aria-hidden="true"
+    <FiscalHostNoteIcon
+      type={note.type}
       size={size}
-      className={cn(
-        'shrink-0',
-        isWarning ? 'text-red-500' : isPositive ? 'text-green-500' : 'text-blue-500',
-        className,
-      )}
+      className={cn(isWarning ? 'text-red-500' : isPositive ? 'text-green-500' : 'text-blue-500', className)}
     />
   );
 };
@@ -157,7 +172,6 @@ type FiscalHostNoteBlockProps = {
 export const FiscalHostNoteBlock = ({ note, className }: FiscalHostNoteBlockProps) => {
   const isWarning = note.type === 'WARNING';
   const isPositive = note.type === 'POSITIVE';
-  const Icon = isWarning ? AlertTriangle : isPositive ? CircleCheck : Info;
 
   return (
     <div
@@ -177,7 +191,7 @@ export const FiscalHostNoteBlock = ({ note, className }: FiscalHostNoteBlockProp
           isWarning ? 'text-red-700' : isPositive ? 'text-green-700' : 'text-slate-700',
         )}
       >
-        <Icon size={14} aria-hidden="true" />
+        <FiscalHostNoteIcon type={note.type} size={14} />
         {isWarning ? (
           <FormattedMessage defaultMessage="Fiscal host warning" id="FiscalHostNote.Warning" />
         ) : (

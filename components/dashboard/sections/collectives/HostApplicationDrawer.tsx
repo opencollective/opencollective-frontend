@@ -38,6 +38,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/Tooltip';
 import { type Toast, useToast } from '../../../ui/useToast';
 
 import AcceptRejectButtons from './AcceptRejectButtons';
+import { BlockedAdminsWarning } from './BlockedAdminsWarning';
 import { HostApplicationCustomData } from './hostApplicationCustomData';
 import { hostApplicationFieldsFragment, processApplicationMutation } from './queries';
 import RepositoryInformation from './RepositoryInformation';
@@ -205,6 +206,24 @@ export default function HostApplicationDrawer({
       ) {
         hostApplication(hostApplication: $hostApplication) {
           ...HostApplicationFields
+          # Not part of the fragment: only the drawer needs it, and it is heavy on the generated types
+          account {
+            id
+            memberInvitations(role: [ADMIN]) {
+              id
+              memberAccount {
+                id
+                name
+                hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+                  reason
+                }
+                fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+                  type
+                  note
+                }
+              }
+            }
+          }
           threadComments: comments(limit: $limit, offset: $offset, orderBy: { field: CREATED_AT, direction: ASC }) {
             totalCount
             offset
@@ -369,6 +388,8 @@ export default function HostApplicationDrawer({
             <MessageBoxGraphqlError error={error} />
           ) : (
             <div className="flex flex-col gap-4">
+              {application && <BlockedAdminsWarning application={application} />}
+
               {hasLegalEntity && (
                 <Alert className="border-yellow-200 bg-yellow-50">
                   <AlertTriangle className="size-4 text-yellow-600" />

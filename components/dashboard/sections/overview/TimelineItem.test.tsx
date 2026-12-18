@@ -26,6 +26,29 @@ describe('TimelineItem', () => {
     expect(document.body.textContent).toContain('added a fiscal host note on');
   });
 
+  it.each<[string, { reason?: string }, string]>([
+    ['FISCAL_HOST_ACCOUNT_BLOCKED', { reason: 'Fraudulent invoices' }, 'blocked'],
+    ['FISCAL_HOST_ACCOUNT_UNBLOCKED', {}, 'lifted a block on'],
+    ['FISCAL_HOST_BLOCKED_CONTRIBUTION_RECORDED', {}, 'recorded a contribution from the blocked account'],
+  ])('renders %s', (type, data, message) => {
+    const activity = {
+      id: 'activity-3',
+      type,
+      createdAt: new Date().toISOString(),
+      data,
+      individual: { id: 'individual-1', name: 'Alice Admin', slug: 'alice-admin' },
+      fromAccount: { id: 'account-1', name: 'Bob Contributor', slug: 'bob-contributor' },
+      account: { id: 'host-1', name: 'Fiscal Host', slug: 'fiscal-host' },
+    } as unknown as React.ComponentProps<typeof TimelineItem>['activity'];
+
+    render(withRequiredProviders(<TimelineItem activity={activity} />));
+
+    expect(document.body.textContent).toContain(message);
+    if (data.reason) {
+      expect(screen.getByText(data.reason)).toBeInTheDocument();
+    }
+  });
+
   it('humanizes activity types that have more than one underscore', () => {
     const activity = {
       id: 'activity-2',

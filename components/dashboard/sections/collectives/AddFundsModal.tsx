@@ -55,6 +55,7 @@ import CollectivePickerAsync from '../../../CollectivePickerAsync';
 import Container from '../../../Container';
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import { Flex } from '../../../Grid';
+import { HostBlockedAccountWarning } from '../../../HostBlockedAccountWarning';
 import InputAmount from '../../../InputAmount';
 import Link from '../../../Link';
 import LinkCollective from '../../../LinkCollective';
@@ -893,6 +894,10 @@ const AddFundsModalContentWithCollective = ({
                       </div>
                     )}
                   </Field>
+                  <HostBlockedAccountWarning
+                    hostSlug={host?.slug}
+                    accountSlug={(values.fromAccount as { slug?: string } | null)?.slug}
+                  />
                 </AddFundsFormSection>
                 <AddFundsFormSection title={<FormattedMessage defaultMessage="Amounts and fees" id="bg5yQv" />}>
                   <Field

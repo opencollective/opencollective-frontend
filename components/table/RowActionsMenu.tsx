@@ -159,9 +159,12 @@ export function RowActionsMenu<TData extends RowData>({
         {(secondary?.length ?? 0) > 0 && (
           <React.Fragment>
             {(openDrawer || (primary?.length ?? 0) > 0) && <DropdownMenuSeparator />}
-            {secondary?.map(action => {
-              return <DropdownActionItem key={action.key} action={action} />;
-            })}
+            {secondary?.map((action, index) => (
+              <React.Fragment key={action.key}>
+                {action.separatorBefore && index > 0 && <DropdownMenuSeparator />}
+                <DropdownActionItem action={action} />
+              </React.Fragment>
+            ))}
           </React.Fragment>
         )}
       </DropdownMenuContent>

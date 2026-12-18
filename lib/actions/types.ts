@@ -11,6 +11,8 @@ export type Action = {
   disabled?: boolean;
   'data-cy'?: string;
   key: string;
+  /** Shows a divider above the action in dropdown menus */
+  separatorBefore?: boolean;
   tooltip?: React.ReactNode;
 };
 

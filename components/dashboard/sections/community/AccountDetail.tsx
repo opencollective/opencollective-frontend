@@ -1,10 +1,11 @@
 import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { compact, get, pick } from 'lodash-es';
-import { Archive, ArrowLeft, Flag, MailQuestionMark, Pencil } from 'lucide-react';
+import { Archive, ArrowLeft, Ban, Pencil, Store } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import type { Action } from '@/lib/actions/types';
 import { FEATURES, isFeatureEnabled, requiresUpgrade } from '@/lib/allowed-features';
 import { CollectiveType } from '@/lib/constants/collectives';
 import { i18nGraphqlException } from '@/lib/errors';
@@ -22,13 +23,10 @@ import {
   type VendorFieldsFragment,
 } from '@/lib/graphql/types/v2/graphql';
 import formatCollectiveType from '@/lib/i18n/collective-type';
-import { getCollectivePageRoute } from '@/lib/url-helpers';
 
 import { ContributionDrawer } from '@/components/contributions/ContributionDrawer';
 import ExpenseDrawer from '@/components/expenses/ExpenseDrawer';
-import { FiscalHostNoteModal } from '@/components/FiscalHostNoteModal';
 import { KYCTabPeopleDashboard } from '@/components/kyc/dashboard/KYCTabPeopleDashboard';
-import { useModal } from '@/components/ModalContext';
 import StyledModal from '@/components/StyledModal';
 import Tabs from '@/components/Tabs';
 import { Badge } from '@/components/ui/Badge';
@@ -37,17 +35,7 @@ import VendorForm from '@/components/vendors/VendorForm';
 
 import Avatar from '../../../Avatar';
 import ConfirmationModal from '../../../ConfirmationModal';
-import { CopyID } from '../../../CopyId';
-import Link from '../../../Link';
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
-import { Button } from '../../../ui/Button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '../../../ui/DropdownMenu';
 import { Skeleton } from '../../../ui/Skeleton';
 import { useToast } from '../../../ui/useToast';
 import type { DashboardContextType } from '../../DashboardContext';
@@ -71,6 +59,8 @@ import { Overview } from './tabs/Overview';
 import { PaymentRequests } from './tabs/PaymentRequests';
 import { Transactions } from './tabs/Transactions';
 import { Updates } from './tabs/Updates';
+import { useAccountActions } from './account-actions';
+import { AccountActionsMenu } from './AccountActionsMenu';
 import {
   AccountDetailView,
   getCollectiveTypeIcon,
@@ -82,7 +72,6 @@ import {
 } from './common';
 import { EditCollectiveSettingsModal } from './EditCollectiveSettingsModal';
 import { communityAccountDetailQuery } from './queries';
-import { RequestContributorInfoModal } from './RequestContributorInfoModal';
 
 const convertOrganizationMutation = gql`
   mutation ConvertOrganizationToVendor($organization: AccountReferenceInput!, $host: AccountReferenceInput!) {
@@ -127,7 +116,7 @@ export function AccountDetails(props: AccountDetailsProps) {
   );
 
   const { toast } = useToast();
-  const { showModal } = useModal();
+  const getAccountActions = useAccountActions({ hostSlug: dashboardAccount.slug });
   const [openExpenseId, setOpenExpenseId] = React.useState<number | null>(null);
   const [openContributionId, setOpenContributionId] = React.useState<number | null>(null);
   const [editVendor, setEditVendor] = React.useState<VendorFieldsFragment | null>(null);
@@ -168,9 +157,7 @@ export function AccountDetails(props: AccountDetailsProps) {
       AccountType.EVENT,
     ].includes(account.type),
   );
-  const canRequestContributorInfo = Boolean(
-    account && [AccountType.INDIVIDUAL, AccountType.ORGANIZATION].includes(account.type),
-  );
+  const isBlocked = Boolean(account && 'hostBlocks' in account && account.hostBlocks?.length);
   const isLoading = query.loading || !query.data;
   const refetch = () => query.refetch();
   const taxForms = host?.hostedLegalDocuments;
@@ -333,67 +320,61 @@ export function AccountDetails(props: AccountDetailsProps) {
     }
   }, [rawTab, props.account!.id, router]);
 
-  const moreActions = isHostedAccount ? (
-    account &&
-    'host' in account &&
-    host?.id === account.host?.id && (
-      <MoreActionsMenu collective={account} onEdit={refetch} onEditSettings={() => setEditSettingsOpen(true)}>
-        <Button size="sm" variant="outline" data-cy="more-actions-btn">
-          <FormattedMessage defaultMessage="More Actions" id="A7ugfn" />
-        </Button>
-      </MoreActionsMenu>
-    )
-  ) : (
-    <React.Fragment>
-      {account?.type === CollectiveType.VENDOR && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" data-cy="more-actions-btn">
-              <FormattedMessage defaultMessage="More Actions" id="A7ugfn" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem
-              className="cursor-pointer"
-              data-cy="actions-edit-vendor"
-              onClick={() => {
-                setEditVendor(account as unknown as VendorFieldsFragment);
-              }}
-              disabled={!host}
-            >
-              <Pencil className="mr-2" size="16" />
-              <FormattedMessage id="Edit" defaultMessage="Edit" />
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="cursor-pointer"
-              data-cy="actions-archive-vendor"
-              onClick={() => {
-                setDisplayArchiveConfirmation(true);
-              }}
-            >
-              <Archive className="mr-2" size="16" />
-              {(account as unknown as VendorFieldsFragment).isArchived ? (
-                <FormattedMessage id="collective.unarchive.confirm.btn" defaultMessage="Unarchive" />
-              ) : (
-                <FormattedMessage id="collective.archive.confirm.btn" defaultMessage="Archive" />
-              )}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-      {canBeConvertedToVendor && (
-        <Button
-          size="sm"
-          onClick={() => {
-            setDisplayConvertToVendor(true);
-          }}
-        >
-          <FormattedMessage defaultMessage="Convert to Vendor" id="ConvertToVendor" />
-        </Button>
-      )}
-    </React.Fragment>
-  );
+  const accountActions: Action[] =
+    account && canFlagAccount
+      ? getAccountActions(account as never, { url: typeof window !== 'undefined' ? window.location.href : '' })
+      : [];
+
+  const isVendor = account?.type === CollectiveType.VENDOR;
+  const vendorActions: Action[] = isVendor
+    ? [
+        {
+          key: 'edit-vendor',
+          'data-cy': 'actions-edit-vendor',
+          label: intl.formatMessage({ id: 'Edit', defaultMessage: 'Edit' }),
+          Icon: Pencil,
+          onClick: () => setEditVendor(account as unknown as VendorFieldsFragment),
+          disabled: !host,
+        },
+        {
+          key: 'archive-vendor',
+          'data-cy': 'actions-archive-vendor',
+          label: (account as unknown as VendorFieldsFragment).isArchived
+            ? intl.formatMessage({ id: 'collective.unarchive.confirm.btn', defaultMessage: 'Unarchive' })
+            : intl.formatMessage({ id: 'collective.archive.confirm.btn', defaultMessage: 'Archive' }),
+          Icon: Archive,
+          onClick: () => setDisplayArchiveConfirmation(true),
+        },
+      ]
+    : [];
+  const convertToVendorActions: Action[] = canBeConvertedToVendor
+    ? [
+        {
+          key: 'convert-to-vendor',
+          label: intl.formatMessage({ defaultMessage: 'Convert to Vendor', id: 'ConvertToVendor' }),
+          Icon: Store,
+          onClick: () => setDisplayConvertToVendor(true),
+        },
+      ]
+    : [];
+
+  const moreActions =
+    isHostedAccount && account && 'host' in account && host?.id === account.host?.id ? (
+      <MoreActionsMenu
+        collective={account}
+        onEdit={refetch}
+        onEditSettings={() => setEditSettingsOpen(true)}
+        additionalActions={accountActions}
+        mainActionKeys={['edit-settings', 'add-funds']}
+      />
+    ) : (
+      <AccountActionsMenu
+        actions={[...accountActions, ...vendorActions, ...convertToVendorActions]}
+        mainActionKeys={
+          isVendor ? ['edit-vendor', 'fiscal-host-note'] : ['request-contributor-info', 'fiscal-host-note']
+        }
+      />
+    );
 
   const tabPanel = (
     <React.Fragment>
@@ -497,6 +478,12 @@ export function AccountDetails(props: AccountDetailsProps) {
                         <KYCStatusBadge kycStatus={account && 'kycStatus' in account ? account.kycStatus : {}} />
                       )}
                     <TaxFormBadge taxForms={taxForms} host={host} onClick={() => setOpenLegalDocument(true)} />
+                    {isBlocked && (
+                      <Badge size="sm" type="error" className="gap-1" data-cy="host-blocked-badge">
+                        <Ban size={12} aria-hidden="true" />
+                        <FormattedMessage defaultMessage="Blocked" id="HostBlock.Badge" />
+                      </Badge>
+                    )}
                     {rejectedExpensesCount > 0 && (
                       <Badge size="sm" type={'error'}>
                         <FormattedMessage
@@ -525,71 +512,7 @@ export function AccountDetails(props: AccountDetailsProps) {
             )}
           </div>
         }
-        actions={
-          <React.Fragment>
-            {canFlagAccount && (
-              <Button
-                variant="outline"
-                size="sm"
-                data-cy="flag-account-btn"
-                onClick={() =>
-                  // The button is only shown with a loaded account
-                  showModal(FiscalHostNoteModal, {
-                    host: { slug: dashboardAccount.slug },
-                    account: {
-                      id: account!.id,
-                      name: account!.name,
-                      fiscalHostNote: account!.fiscalHostNote,
-                    },
-                    refetchQueries: ['CommunityAccountDetail', 'PeopleHostDashboard', 'DashboardVendors'],
-                  })
-                }
-              >
-                <Flag size={16} className="mr-1" />
-                <FormattedMessage defaultMessage="Flag account" id="FiscalHostNote.FlagAccount" />
-              </Button>
-            )}
-            {canRequestContributorInfo && (
-              <Button
-                variant="outline"
-                size="sm"
-                data-cy="request-contributor-info-btn"
-                onClick={() =>
-                  showModal(RequestContributorInfoModal, {
-                    host: { slug: dashboardAccount.slug },
-                    account: {
-                      id: account!.id,
-                      name: account!.name,
-                      legalName: account!.legalName,
-                      location: account!.location,
-                    },
-                    refetchQueries: ['CommunityAccountActivities'],
-                  })
-                }
-              >
-                <MailQuestionMark size={16} className="mr-1" />
-                <FormattedMessage defaultMessage="Request information" id="RequestContributorInfo.Title" />
-              </Button>
-            )}
-            {account?.slug && !account.isPrivate && getCollectivePageRoute(account) && (
-              <Button variant="outline" size="sm" asChild>
-                <Link href={getCollectivePageRoute(account)}>
-                  <FormattedMessage defaultMessage="View Profile" id="viewProfile" />
-                </Link>
-              </Button>
-            )}
-            <CopyID
-              tooltipLabel={<FormattedMessage defaultMessage="Copy URL" id="P8QaSQ" />}
-              value={typeof window !== 'undefined' && window.location.href}
-              className="relative inline-flex h-9 items-center justify-center gap-1 rounded-md border border-input bg-background px-3 text-sm font-medium ring-offset-background transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
-              Icon={null}
-              toastOnCopy
-            >
-              <FormattedMessage defaultMessage="Copy URL" id="P8QaSQ" />
-            </CopyID>
-            {moreActions}
-          </React.Fragment>
-        }
+        actions={moreActions}
       />
       <div className="mt-4 flex flex-grow flex-col gap-4">
         {query.error ? (
