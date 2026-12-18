@@ -24,8 +24,7 @@ import PaymentMethodsTable, { type PaymentMethod } from './PaymentMethodsTable';
 import PayoutMethodsTable from './PayoutMethodsTable';
 
 type ManagePaymentMethodsProps = {
-  /** `id` is the numeric id of GraphQL v1 collectives */
-  account: Pick<Account, 'slug' | 'type' | 'isPrivate'> & { id?: number };
+  account: Pick<Account, 'slug' | 'type' | 'isPrivate'>;
 };
 
 enum Modals {

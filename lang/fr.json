@@ -860,7 +860,6 @@
   "collective.archive.subscriptions": "Les contributions financières récurrentes seront automatiquement annulées et toutes les dépenses en attente seront marquées comme annulées.",
   "collective.archive.title": "Archiver {type, select, EVENT {cet événement} PROJECT {ce projet} FUND {ce fonds} COLLECTIVE {ce collectif} ORGANIZATION {cette organisation} other {ce compte}}",
   "collective.balance.description": "Transférer le solde restant {type, select, PROJECT {au collectif} EVENT {au collectif} other {à l'hôte fiscal}}. Le solde {type, select, EVENT {de l'événement} PROJECT {du projet} FUND {du fonds} COLLECTIVE {du collectif} other {du compte}} doit être nul pour archiver {type, select, EVENT {l'événement} PROJECT {le projet} other {ou changer d'hôte}}. {type, select, EVENT {} PROJECT {} other {Autrement, vous pouvez soumettre une dépense ou faire un don à un autre collectif pour vider le solde.}}",
-  "collective.balance.notAvailable": "L'hôte ne prend pas en charge cette fonctionnalité. Soumettez une dépense, faites un don à un autre collectif ou contactez le support si vous êtes bloqué.",
   "collective.balance.title": "Vider le solde {type, select, EVENT {de l'événement} PROJECT {du projet} FUND {du fonds} COLLECTIVE {du collectif} other {du compte}}",
   "collective.card.memberOf.count": "Contributeur à {n, plural, one {collectif} other {collectifs}}",
   "collective.card.stats.backers": "{n, plural, one {contributeur} other {contributeurs}}",

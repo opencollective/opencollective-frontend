@@ -860,7 +860,6 @@
   "collective.archive.subscriptions": "Recurring financial contributions will be automatically canceled, and all pending expenses will be marked as canceled.",
   "collective.archive.title": "Arkivera {type, select, EVENT {detta event} PROJECT {detta projekt} FUND {denna fond} COLLECTIVE {detta kollektiv} ORGANIZATION {denna organisation} other {detta konto}}",
   "collective.balance.description": "Överför resterande saldo till {type, select, PROJECT {projekt} EVENT {event} other {värd}}. {type, select, EVENT {event} PROJECT {projekt} FUND {fond} COLLECTIVE {kollektiv} other {konto}} saldo måste vara noll för att kunna arkiveras {type, select, EVENT {eventet} PROJECT {projektet} other {eller ändra värd}}. {type, select, EVENT {} PROJECT {} other {Alternativt kan du skicka in en utgift eller donera till ett annat kollektiv för att nå noll saldo.}}",
-  "collective.balance.notAvailable": "Värden stöder inte den här funktionen. Skicka in en kostnad, donera till ett annat kollektiv eller kontakta supporten.",
   "collective.balance.title": "Detta är saldo för {type, select, EVENT {events} PROJECT {projekt} FUND {fond} COLLECTIVE {kollektiv} other {konto}}",
   "collective.card.memberOf.count": "Bidragsgivare till {n, plural, one {kollektiv} other {kollektiv}}",
   "collective.card.stats.backers": "{n, plural, one {bidragsgivare} other {bidragsgivare}}",

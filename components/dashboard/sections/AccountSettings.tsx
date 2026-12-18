@@ -8,14 +8,16 @@ import { defaultBackgroundImage } from '../../../lib/constants/collectives';
 import { getErrorFromGraphqlException } from '../../../lib/errors';
 import { API_V1_CONTEXT } from '../../../lib/graphql/helpers';
 import type {
+  DashboardAccountSettingsQuery,
+  DashboardAccountSettingsQueryVariables,
   RemoveHostFromSettingsMutation,
   RemoveHostFromSettingsMutationVariables,
 } from '../../../lib/graphql/types/v2/graphql';
 import { editCollectivePageMutation } from '../../../lib/graphql/v1/mutations';
-import { editCollectivePageQuery } from '../../../lib/graphql/v1/queries';
 import useLoggedInUser from '../../../lib/hooks/useLoggedInUser';
 
 import SettingsForm from '../../edit-collective/Form';
+import { accountSettingsQuery } from '../../edit-collective/queries';
 import Loading from '../../Loading';
 import { useToast } from '../../ui/useToast';
 import { ALL_SECTIONS } from '../constants';
@@ -55,18 +57,20 @@ const AccountSettings = ({
   const [state, setState] = React.useState<SaveState>({ status: undefined, result: undefined });
   const { toast } = useToast();
 
-  const { data, loading } = useQuery(editCollectivePageQuery, {
-    // The dashboard only renders its sections once the account is loaded
-    variables: { slug: account!.slug },
-    fetchPolicy: 'network-only',
-    // Keeps the query out of server-side rendering. Not in the browser: there, Apollo returns a frozen loading state
-    // to components rendered during `ssrForceFetchDelay` (see `lib/apollo-client.ts`), and nothing renders them again
-    // when the delay ends, which left the settings sections on their loader (opencollective/opencollective#9163).
-    ssr: typeof window !== 'undefined',
-    skip: !LoggedInUser,
-    context: API_V1_CONTEXT,
-  });
-  const collective = data?.Collective;
+  const { data, loading } = useQuery<DashboardAccountSettingsQuery, DashboardAccountSettingsQueryVariables>(
+    accountSettingsQuery,
+    {
+      // The dashboard only renders its sections once the account is loaded
+      variables: { slug: account!.slug },
+      fetchPolicy: 'network-only',
+      // Keeps the query out of server-side rendering. Not in the browser: there, Apollo returns a frozen loading state
+      // to components rendered during `ssrForceFetchDelay` (see `lib/apollo-client.ts`), and nothing renders them again
+      // when the delay ends, which left the settings sections on their loader (opencollective/opencollective#9163).
+      ssr: typeof window !== 'undefined',
+      skip: !LoggedInUser,
+    },
+  );
+  const collective = data?.account;
   const [editCollective] = useMutation(editCollectivePageMutation, { context: API_V1_CONTEXT });
   const [removeHost] = useMutation<RemoveHostFromSettingsMutation, RemoveHostFromSettingsMutationVariables>(
     removeHostMutation,
@@ -81,9 +85,8 @@ const AccountSettings = ({
     try {
       await removeHost({
         variables: { account: { legacyId: accountLegacyId } },
-        // The settings use GraphQL v1, whose `Collective` is cached apart from the v2 account: refetch both
         refetchQueries: [
-          { query: editCollectivePageQuery, variables: { slug: account!.slug }, context: API_V1_CONTEXT },
+          { query: accountSettingsQuery, variables: { slug: account!.slug } },
           { query: adminPanelQuery, variables: { slug: account!.slug } },
         ],
         awaitRefetchQueries: true,
@@ -187,7 +190,12 @@ const AccountSettings = ({
         variables: { collective: CollectiveInputType },
         // It's heavy, but we need to refetch the information of the account after a mutation as fundamental
         // properties like its name or whether it's a fiscal host can change.
-        refetchQueries: [{ query: adminPanelQuery, variables: { slug: account!.slug } }],
+        refetchQueries: [
+          { query: adminPanelQuery, variables: { slug: account!.slug } },
+          { query: accountSettingsQuery, variables: { slug: account!.slug } },
+        ],
+        // The new host is only in the refetched account: wait for it before confirming
+        awaitRefetchQueries: true,
       });
       const updatedCollective = response.data.editCollective;
       setState({ ...state, status: 'saved', result: { error: null } });

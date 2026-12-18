@@ -1,7 +1,8 @@
 import React from 'react';
 
 import { getWebsiteUrl } from '../../../lib/utils';
-import { FEATURES } from '@/lib/allowed-features';
+import { FEATURES, isFeatureSupported } from '@/lib/allowed-features';
+import type { DashboardAccountSettingsQuery } from '@/lib/graphql/types/v2/graphql';
 
 import FeatureNotSupported from '@/components/FeatureNotSupported';
 
@@ -10,15 +11,18 @@ import ExportImages from '../../ExportImages';
 import { Box } from '../../Grid';
 
 type ExportProps = {
-  collective: React.ComponentProps<typeof ExportImages>['collective'] & { features: Record<string, string> };
+  collective: NonNullable<DashboardAccountSettingsQuery['account']>;
 };
 
 const Export = ({ collective }: ExportProps) => {
-  if (collective.features[FEATURES.PUBLIC_PROFILE] === 'UNSUPPORTED') {
+  if (!isFeatureSupported(collective, FEATURES.PUBLIC_PROFILE)) {
     return <FeatureNotSupported />;
   }
 
   const websiteUrl = getWebsiteUrl();
+  const tiers = (('tiers' in collective ? collective.tiers.nodes : null) ?? [])
+    .filter(tier => tier !== null)
+    .map(tier => ({ id: tier.id, slug: tier.slug ?? '', name: tier.name ?? '' }));
   const widgetCode = `<script src="${websiteUrl}/${collective.slug}/banner.js"></script>`;
   return (
     <div>
@@ -26,7 +30,7 @@ const Export = ({ collective }: ExportProps) => {
         {widgetCode}
       </Container>
       <Box my={4}>
-        <ExportImages collective={collective} />
+        <ExportImages collective={{ slug: collective.slug, tiers }} />
       </Box>
     </div>
   );

@@ -4,8 +4,12 @@ import { FormattedMessage } from 'react-intl';
 
 import { CollectiveType } from '../../../lib/constants/collectives';
 import { gql } from '../../../lib/graphql/helpers';
-import { FEATURES } from '@/lib/allowed-features';
-import type { UpdateCustomMessageMutation, UpdateCustomMessageMutationVariables } from '@/lib/graphql/types/v2/graphql';
+import { FEATURES, isFeatureSupported } from '@/lib/allowed-features';
+import type {
+  DashboardAccountSettingsQuery,
+  UpdateCustomMessageMutation,
+  UpdateCustomMessageMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import FeatureNotSupported from '@/components/FeatureNotSupported';
 
@@ -31,19 +35,13 @@ const updateCustomMessageMutation = gql`
 `;
 
 type CustomMessageProps = {
-  collective: {
-    id: number;
-    type: string;
-    features: Record<string, string>;
-    settings?: Record<string, unknown>;
-    parentCollective?: { settings?: Record<string, unknown> };
-  };
+  collective: NonNullable<DashboardAccountSettingsQuery['account']>;
 };
 
 const CustomMessage = ({ collective }: CustomMessageProps) => {
   // `settings` is an untyped JSON column, this section saves a string in `customEmailMessage`
   const thankYouMessage = (collective.settings?.customEmailMessage ||
-    collective.parentCollective?.settings?.customEmailMessage) as string | undefined;
+    ('parent' in collective ? collective.parent?.settings?.customEmailMessage : undefined)) as string | undefined;
   const [customMessage, setCustomMessage] = useState(thankYouMessage);
   const [isModified, setIsModified] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
@@ -78,7 +76,7 @@ const CustomMessage = ({ collective }: CustomMessageProps) => {
   const handleSubmit = async (message: string | undefined) => {
     await updateCustomEmailMessage({
       variables: {
-        account: { legacyId: collective.id },
+        account: { id: collective.id },
         key: 'customEmailMessage',
         value: message || '',
       },
@@ -91,7 +89,7 @@ const CustomMessage = ({ collective }: CustomMessageProps) => {
     setIsModified(true);
   };
 
-  if (collective.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] === 'UNSUPPORTED') {
+  if (!isFeatureSupported(collective, FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS)) {
     return <FeatureNotSupported />;
   }
 
