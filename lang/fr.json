@@ -1130,6 +1130,7 @@
   "contribution.paymentFee": "Frais du prestataire de paiement",
   "contribution.quantity": "Quantité",
   "ContributionFlow.backToCollectivePage": "Revenir à la page de {accountName}",
+  "ContributionFlow.ContributingAs": "Contributing as",
   "ContributionFlow.goBackToGuest": "Revenir en arrière pour contribuer en tant qu'invité",
   "ContributionFlow.noSupportedPaymentMethods": "Aucun moyen de paiement disponible",
   "ContributionFlow.Payment": "Paiement",

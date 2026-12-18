@@ -1130,6 +1130,7 @@
   "contribution.paymentFee": "Poplatok za spracovanie platby",
   "contribution.quantity": "Množstvo",
   "ContributionFlow.backToCollectivePage": "Späť na stránku používateľa {accountName}",
+  "ContributionFlow.ContributingAs": "Contributing as",
   "ContributionFlow.goBackToGuest": "Vrátiť sa späť a prispieť ako hosť",
   "ContributionFlow.noSupportedPaymentMethods": "Nie je k dispozícii žiadny poskytovateľ platieb",
   "ContributionFlow.Payment": "Platba",

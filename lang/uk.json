@@ -1130,6 +1130,7 @@
   "contribution.paymentFee": "Комісія обробника платежу",
   "contribution.quantity": "Кількість",
   "ContributionFlow.backToCollectivePage": "Повернутися на сторінку {accountName}",
+  "ContributionFlow.ContributingAs": "Contributing as",
   "ContributionFlow.goBackToGuest": "Повернутися до здійснення внеску в ролі гостя",
   "ContributionFlow.noSupportedPaymentMethods": "Немає доступного постачальника платежу",
   "ContributionFlow.Payment": "Платіж",

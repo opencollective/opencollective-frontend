@@ -1130,6 +1130,7 @@
   "contribution.paymentFee": "עמלות טיפול בתשלום",
   "contribution.quantity": "כמות",
   "ContributionFlow.backToCollectivePage": "Back to {accountName}'s Page",
+  "ContributionFlow.ContributingAs": "Contributing as",
   "ContributionFlow.goBackToGuest": "חזרה לתרומה כאורח",
   "ContributionFlow.noSupportedPaymentMethods": "לא עודכן אמצעי תשלום",
   "ContributionFlow.Payment": "תשלום",

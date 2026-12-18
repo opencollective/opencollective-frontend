@@ -9,6 +9,7 @@ import { require2FAForAdmins } from '../../lib/policies';
 import Container from '../Container';
 import { TwoFactorAuthRequiredMessage } from '../TwoFactorAuthRequiredMessage';
 
+import ContributingAs from './ContributingAs';
 import PaymentMethodList from './PaymentMethodList';
 import type {
   ContributionFlowCollective,
@@ -68,6 +69,7 @@ const StepPayment = ({
 
   return (
     <Container width={1} border={['1px solid #DCDEE0', 'none']} borderRadius={15}>
+      <ContributingAs stepProfile={stepProfile} className="mb-2 px-4 sm:px-0" />
       <PaymentMethodList
         host={collective.host}
         toAccount={collective}

@@ -1130,6 +1130,7 @@
   "contribution.paymentFee": "Комиссия обработки платежа",
   "contribution.quantity": "Количество",
   "ContributionFlow.backToCollectivePage": "Back to {accountName}'s Page",
+  "ContributionFlow.ContributingAs": "Contributing as",
   "ContributionFlow.goBackToGuest": "Вернуться, чтобы внести свой вклад в качестве гостя",
   "ContributionFlow.noSupportedPaymentMethods": "Нет доступных платежных провайдеров",
   "ContributionFlow.Payment": "Оплата",

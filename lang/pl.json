@@ -1130,6 +1130,7 @@
   "contribution.paymentFee": "Opłata za przetwarzanie płatności",
   "contribution.quantity": "Ilość",
   "ContributionFlow.backToCollectivePage": "Wróć do strony {accountName}",
+  "ContributionFlow.ContributingAs": "Contributing as",
   "ContributionFlow.goBackToGuest": "Wróć do wsparcia jako gość",
   "ContributionFlow.noSupportedPaymentMethods": "Nie ma dostępnego dostawcy płatności",
   "ContributionFlow.Payment": "Płatność",
