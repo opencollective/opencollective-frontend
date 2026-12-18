@@ -12,7 +12,6 @@ import Document, { Head, Html, Main, NextScript } from 'next/document';
 import Script from 'next/script';
 import { createIntl, createIntlCache } from 'react-intl';
 import { ServerStyleSheet } from 'styled-components';
-import { v4 as uuid } from 'uuid';
 
 import type { initClient } from '../lib/apollo-client';
 import { APOLLO_STATE_PROP_NAME } from '../lib/apollo-client';
@@ -20,7 +19,7 @@ import { setPageCacheControl } from '../lib/cache-control';
 import { DASHBOARD_THEME_INIT_SCRIPT } from '../lib/hooks/useDashboardTheme';
 import { getIntlProps, getLocaleMessages } from '../lib/i18n/request';
 import { parseToBoolean } from '../lib/utils';
-import { getCSPHeader } from '../server/content-security-policy';
+import { CSP_NONCE_HEADER } from '../server/content-security-policy';
 
 import { SSRIntlProvider } from '../components/intl/SSRIntlProvider';
 
@@ -37,8 +36,6 @@ try {
     Sentry.captureException(e);
   }
 }
-
-const cspHeader = getCSPHeader();
 
 const cache = createIntlCache();
 
@@ -90,12 +87,9 @@ export default class IntlDocument extends Document<IntlDocumentProps> {
       exclusions: process.env.CLIENT_ANALYTICS_EXCLUSIONS,
     };
 
-    // On server-side, add a CSP header
-    let requestNonce;
-    if (ctx.res && cspHeader) {
-      requestNonce = uuid();
-      ctx.res.setHeader(cspHeader.key, cspHeader.value.replace('__OC_REQUEST_NONCE__', requestNonce));
-    }
+    // `proxy.ts` sets the Content Security Policy header and passes its nonce on to us
+    const nonceHeader = ctx.req?.headers[CSP_NONCE_HEADER];
+    const requestNonce = typeof nonceHeader === 'string' ? nonceHeader : undefined;
 
     const apolloClient = ctx.req?.apolloClient;
 
