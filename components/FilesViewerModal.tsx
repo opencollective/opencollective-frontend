@@ -397,9 +397,12 @@ export default function FilesViewerModal({
           </React.Fragment>
         )}
 
+        {/* `scrollbar-gutter: stable` keeps the width the same whether the scrollbar shows or not. Otherwise
+            `PDFViewer`, which sizes pages from this width, can loop: a page just too tall shows the scrollbar,
+            gets narrower and shorter, hides the scrollbar, gets wider again... making the PDF blink. */}
         {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
         <div
-          className="z-3000 flex max-h-screen w-full justify-center overflow-y-auto px-4 py-16"
+          className="z-3000 flex max-h-screen w-full [scrollbar-gutter:stable] justify-center overflow-y-auto px-4 py-16"
           onClick={e => {
             if (e.target === e.currentTarget) {
               onClose();
