@@ -1,6 +1,7 @@
 import {
   addParentToURLIfMissing,
   getCollectivePageRoute,
+  getContributionFlowAccountSlug,
   getDashboardMeRedirect,
   getProfileCompletionRoute,
   getWrongParentRedirect,
@@ -333,5 +334,82 @@ describe('getDashboardMeRedirect', () => {
   it('falls back to the user dashboard for an unexpected path, never to the same URL', () => {
     expect(getDashboardMeRedirect('/dashboard/meow/expenses', 'jane')).toBe('/dashboard/jane');
     expect(getDashboardMeRedirect('/other/me', 'jane')).toBe('/dashboard/jane');
+  });
+});
+
+describe('getContributionFlowAccountSlug', () => {
+  it('uses the account of the path on the contribution routes', () => {
+    expect(getContributionFlowAccountSlug({ collectiveSlug: 'babel', verb: 'donate' }, '/babel/donate')).toBe('babel');
+    expect(
+      getContributionFlowAccountSlug(
+        { collectiveSlug: 'babel', verb: 'donate', eventSlug: 'other' },
+        '/babel/donate?eventSlug=other',
+      ),
+    ).toBe('babel');
+    expect(
+      getContributionFlowAccountSlug(
+        { collectiveSlug: 'babel', verb: 'contribute', tierId: '12', eventSlug: 'other' },
+        '/babel/contribute/support-12/checkout?eventSlug=other',
+      ),
+    ).toBe('babel');
+  });
+
+  it('uses the account of the path on routes with `events` but no `eventSlug` param', () => {
+    // `/:collectiveSlug/:verb(...|events)/tier/:tierId-:tierSlug?`
+    expect(
+      getContributionFlowAccountSlug(
+        { collectiveSlug: 'babel', verb: 'events', tierId: '12', eventSlug: 'other' },
+        '/babel/events/tier/12-support?eventSlug=other',
+      ),
+    ).toBe('babel');
+    // `/embed/:collectiveSlug/contribute/:tierSlug?-:tierId`: no `verb` route param either
+    expect(
+      getContributionFlowAccountSlug(
+        { collectiveSlug: 'babel', tierId: '12', verb: 'events', eventSlug: 'other' },
+        '/embed/babel/contribute/support-12?verb=events&eventSlug=other',
+      ),
+    ).toBe('babel');
+  });
+
+  it('ignores `eventSlug` without the path of the page', () => {
+    expect(getContributionFlowAccountSlug({ collectiveSlug: 'babel', verb: 'events', eventSlug: 'meetup' })).toBe(
+      'babel',
+    );
+  });
+
+  it('uses the event or project of the legacy `/:collectiveSlug/:verb(events|projects)/:eventSlug/order` route', () => {
+    expect(
+      getContributionFlowAccountSlug(
+        { collectiveSlug: 'babel', verb: 'events', eventSlug: 'meetup', tierId: '12' },
+        '/babel/events/meetup/order/12',
+      ),
+    ).toBe('meetup');
+    expect(
+      getContributionFlowAccountSlug(
+        { collectiveSlug: 'babel', verb: 'projects', eventSlug: 'docs', tierId: '12', step: 'payment' },
+        '/babel/projects/docs/order/12/payment?amount=10',
+      ),
+    ).toBe('docs');
+    expect(
+      getContributionFlowAccountSlug(
+        { collectiveSlug: 'babel', verb: 'Events', eventSlug: 'Meetup', tierId: '12' },
+        '/babel/Events/Meetup/order/12',
+      ),
+    ).toBe('Meetup');
+  });
+
+  it('uses the first value of a repeated param', () => {
+    expect(
+      getContributionFlowAccountSlug({ collectiveSlug: ['babel', 'other'], verb: 'donate' }, '/babel/donate'),
+    ).toBe('babel');
+  });
+
+  it('sends an account that is not an event of the path account to its own page', () => {
+    // `/:collectiveSlug/:verb(events)/tier/:tierId` has no `eventSlug` route param
+    const query = { collectiveSlug: 'babel', verb: 'events', eventSlug: 'other', tierId: '12' };
+    const router = { query, asPath: '/babel/events/tier/12?eventSlug=other', push: jest.fn(), replace: jest.fn() };
+    addParentToURLIfMissing(router, { slug: 'other', type: 'COLLECTIVE' }, '/donate');
+    expect(router.replace).toHaveBeenCalled();
+    expect(router.replace.mock.calls[0][0]).toMatch(/^\/other\/donate/);
   });
 });

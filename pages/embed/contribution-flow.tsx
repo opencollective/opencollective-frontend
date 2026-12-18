@@ -13,7 +13,7 @@ import type {
   ContributionFlowAccountQueryVariables,
 } from '../../lib/graphql/types/v2/graphql';
 import { PaymentMethodLegacyType } from '../../lib/graphql/types/v2/graphql';
-import { addParentToURLIfMissing } from '../../lib/url-helpers';
+import { addParentToURLIfMissing, getContributionFlowAccountSlug } from '../../lib/url-helpers';
 import { isHiddenAccount } from '@/lib/collective';
 import injectIntl from '@/lib/injectIntl';
 import type LoggedInUser from '@/lib/LoggedInUser';
@@ -52,7 +52,7 @@ class EmbedContributionFlowPage extends React.Component<{
 
     return {
       // Route parameters
-      collectiveSlug: query.eventSlug || query.collectiveSlug,
+      collectiveSlug: getContributionFlowAccountSlug(query),
       tierId: parseInt(query.tierId as string) || null,
       // Query parameters
       error: query.error,
