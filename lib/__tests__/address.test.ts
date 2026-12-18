@@ -562,7 +562,7 @@ describe('address utilities', () => {
       ['US', mockCountryDataUS, mockFieldRequirementsUS],
       ['FR', mockCountryDataFR, mockFieldRequirementsFR],
     ])('matches the required fields of getAddressFormFields for %s', (countryCode, countryData, fieldRequirements) => {
-      setupMocksForCountry(countryCode, countryData, fieldRequirements);
+      setupMocksForCountry(countryCode, countryData, fieldRequirements as typeof mockFieldRequirementsUS);
       const expected = getAddressFormFields(countryCode, mockIntl)
         .fields.filter(f => f.required)
         .map(f => f.name);
