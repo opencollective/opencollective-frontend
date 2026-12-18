@@ -46,10 +46,10 @@ class NewContributionFlowPage extends React.Component<{
   LoggedInUser: LoggedInUser;
   data: DataValue<ContributionFlowAccountQuery, ContributionFlowAccountQueryVariables>;
 }> {
-  static getInitialProps({ query }: NextPageContext) {
+  static getInitialProps({ query, asPath }: NextPageContext) {
     return {
       // Route parameters
-      collectiveSlug: getContributionFlowAccountSlug(query),
+      collectiveSlug: getContributionFlowAccountSlug(query, asPath),
       tierId: parseInt(query.tierId as string) || null,
       // Query parameters
       error: query.error,
