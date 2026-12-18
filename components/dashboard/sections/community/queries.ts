@@ -87,6 +87,7 @@ export const peopleHostDashboardQuery = gql`
             id
             name
           }
+          id
           isSource
         }
         fiscalHostNote(host: { slug: $slug }) {
@@ -256,6 +257,7 @@ export const communityAccountDetailQuery = gql`
           id
           name
         }
+        id
         isSource
       }
       fiscalHostNote(host: { slug: $hostSlug }) {
@@ -288,6 +290,7 @@ export const communityAccountDetailQuery = gql`
                   id
                   name
                 }
+                id
                 isSource
               }
               fiscalHostNote(host: { slug: $hostSlug }) {

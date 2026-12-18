@@ -78,6 +78,7 @@ export const hostApplicationFieldsFragment = gql`
                 id
                 name
               }
+              id
               isSource
             }
             fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
@@ -381,6 +382,7 @@ export const hostedCollectiveFieldsFragment = gql`
             id
             name
           }
+          id
           isSource
         }
         fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
@@ -410,6 +412,7 @@ export const hostedCollectiveFieldsFragment = gql`
               id
               name
             }
+            id
             isSource
           }
           fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
@@ -539,6 +542,7 @@ export const hostedCollectivesQuery = gql`
               id
               name
             }
+            id
             isSource
           }
           fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
@@ -571,6 +575,7 @@ export const hostedCollectiveDetailQuery = gql`
           id
           name
         }
+        id
         isSource
       }
       fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {

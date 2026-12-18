@@ -149,6 +149,7 @@ export const dashboardOrdersQuery = gql`
                 id
                 name
               }
+              id
               isSource
             }
             fiscalHostNote(host: { slug: $slug }) {
@@ -170,6 +171,7 @@ export const dashboardOrdersQuery = gql`
                 id
                 name
               }
+              id
               isSource
             }
             fiscalHostNote(host: { slug: $slug }) {
@@ -191,6 +193,7 @@ export const dashboardOrdersQuery = gql`
                 id
                 name
               }
+              id
               isSource
             }
             fiscalHostNote(host: { slug: $slug }) {

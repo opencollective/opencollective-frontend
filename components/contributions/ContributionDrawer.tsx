@@ -93,6 +93,7 @@ const contributionDrawerQuery = gql`
             id
             name
           }
+          id
           isSource
         }
         fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
@@ -122,6 +123,7 @@ const contributionDrawerQuery = gql`
             id
             name
           }
+          id
           isSource
         }
         fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {

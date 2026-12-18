@@ -8,7 +8,7 @@ import { useAccountActions } from './account-actions';
 // The modal imports an ESM only address library that Jest can't load
 jest.mock('./RequestContributorInfoModal', () => ({ RequestContributorInfoModal: () => null }));
 
-const getKeys = account => {
+const getKeys = (account: Parameters<ReturnType<typeof useAccountActions>>[0]) => {
   const { result } = renderHook(() => useAccountActions({ hostSlug: 'host' }), {
     wrapper: ({ children }) => withRequiredProviders(<React.Fragment>{children}</React.Fragment>),
   });
@@ -29,7 +29,7 @@ describe('useAccountActions', () => {
   });
 
   it('offers to unblock the account that was picked', () => {
-    expect(getKeys({ ...individual, hostBlocks: [{ isSource: true }] })).toContain('host-block:Unblock');
+    expect(getKeys({ ...individual, hostBlocks: [{ id: 'block_1', isSource: true }] })).toContain('host-block:Unblock');
   });
 
   it('offers to block the person behind an incognito profile', () => {
@@ -38,7 +38,7 @@ describe('useAccountActions', () => {
 
   it('offers no block action on accounts blocked through another, or vendors', () => {
     for (const account of [
-      { ...individual, hostBlocks: [{ isSource: false }] },
+      { ...individual, hostBlocks: [{ id: 'block_2', isSource: false }] },
       { ...individual, type: 'VENDOR' },
     ]) {
       expect(getKeys(account).join()).not.toContain('host-block');

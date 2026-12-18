@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom';
 
 import React from 'react';
-import { MockedProvider } from '@apollo/client/testing';
+import { MockedProvider, type MockedResponse } from '@apollo/client/testing';
 import { render, screen, waitFor } from '@testing-library/react';
 
 import { withRequiredProviders } from '../test/providers';
@@ -15,7 +15,7 @@ const mock = (hostBlocks: { reason: string }[]) => {
   return { request: { query: hostBlockedAccountWarningQuery, variables: { slug: 'org-x', hostSlug: 'host' } }, result };
 };
 
-const renderWarning = (mocks, accountSlug?: string) =>
+const renderWarning = (mocks: MockedResponse[], accountSlug?: string) =>
   render(
     withRequiredProviders(
       <MockedProvider mocks={mocks}>

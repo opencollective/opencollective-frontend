@@ -137,6 +137,7 @@ const dashboardVendorsQuery = gql`
             id
             name
           }
+          id
           isSource
         }
         fiscalHostNote(host: { slug: $slug }) {
@@ -239,6 +240,7 @@ const dashboardVendorsQuery = gql`
             id
             name
           }
+          id
           isSource
         }
         fiscalHostNote(host: { slug: $slug }) {

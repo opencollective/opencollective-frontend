@@ -2,13 +2,13 @@ import '@testing-library/jest-dom';
 
 import React from 'react';
 import { MockedProvider } from '@apollo/client/testing';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { withRequiredProviders } from '../test/providers';
 
 import { DashboardContext } from './dashboard/DashboardContext';
-import { AccountHoverCard } from './AccountHoverCard';
+import { AccountHoverCard, hostFiscalHostNoteQuery } from './AccountHoverCard';
 import Avatar from './Avatar';
 
 const account = {
@@ -25,10 +25,32 @@ const avatar = (
   </span>
 );
 
-const renderInDashboard = (ui: React.ReactNode, { hostSlug = 'host' } = {}) =>
+const blockMock = {
+  request: { query: hostFiscalHostNoteQuery, variables: { accountSlug: 'ana', hostSlug: 'host' } },
+  result: {
+    data: {
+      account: {
+        __typename: 'Individual',
+        id: 'acc_1',
+        hostBlocks: [
+          {
+            __typename: 'HostBlock',
+            reason: 'Fraud',
+            createdAt: '2026-01-01T00:00:00Z',
+            createdBy: { __typename: 'Individual', id: 'u_1', name: 'Hana' },
+            isSource: true,
+          },
+        ],
+        fiscalHostNote: null,
+      },
+    },
+  },
+};
+
+const renderInDashboard = (ui: React.ReactNode, { hostSlug = 'host' as string | null } = {}) =>
   render(
     withRequiredProviders(
-      <MockedProvider>
+      <MockedProvider mocks={[blockMock]}>
         <DashboardContext.Provider
           value={{ account: hostSlug ? { slug: hostSlug } : undefined } as React.ContextType<typeof DashboardContext>}
         >
@@ -50,7 +72,14 @@ describe('flags on the avatar of a hover card', () => {
   it('has no tooltip when the hover card shows the same information', async () => {
     renderInDashboard(<AccountHoverCard account={account} trigger={avatar} />);
     await hoverAvatar();
-    await expect(screen.findByRole('tooltip', undefined, { timeout: 400 })).rejects.toThrow();
+    // The hover card shows the block instead
+    await waitFor(
+      () => {
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+        expect(screen.getByText(/Fraud/)).toBeInTheDocument();
+      },
+      { timeout: 4000 },
+    );
     // The icon stays
     expect(document.querySelector('[data-cy="avatar-blocked"]')).toBeInTheDocument();
   });

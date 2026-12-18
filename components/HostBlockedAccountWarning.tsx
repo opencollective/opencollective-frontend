@@ -29,6 +29,8 @@ export const HostBlockedAccountWarning = ({
   const { data } = useQuery(hostBlockedAccountWarningQuery, {
     variables: { slug: accountSlug, hostSlug },
     skip: !accountSlug || !hostSlug,
+    // Blocks change often: show what is cached, but check
+    fetchPolicy: 'cache-and-network',
   });
   const block = data?.account?.hostBlocks?.[0];
 

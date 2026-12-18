@@ -22,7 +22,7 @@ type ActionableAccount = {
   isPrivate?: boolean | null;
   isIncognito?: boolean | null;
   location?: { country?: string | null; address?: string | null; structured?: Record<string, unknown> | null } | null;
-  hostBlocks?: Array<{ isSource: boolean }> | null;
+  hostBlocks?: Array<{ id: string; isSource: boolean }> | null;
   fiscalHostNote?: { type: 'WARNING' | 'INFO' | 'POSITIVE'; note?: string | null } | null;
 };
 
@@ -48,7 +48,7 @@ export function useAccountActions({ hostSlug }: { hostSlug: string }) {
       const host = { slug: hostSlug };
       const isPersonOrOrganization = (
         [CollectiveType.USER, 'INDIVIDUAL', CollectiveType.ORGANIZATION] as string[]
-      ).includes(account.type);
+      ).includes(account.type ?? '');
       const isBlocked = Boolean(account.hostBlocks?.length);
       // Blocked through another account: that one must be unblocked instead
       const isBlockSource = Boolean(account.hostBlocks?.some(block => block.isSource));
@@ -87,6 +87,7 @@ export function useAccountActions({ hostSlug }: { hostSlug: string }) {
                 isIncognito: account.isIncognito,
               },
               isBlocked: isBlockSource,
+              blockId: account.hostBlocks?.find(block => block.isSource)?.id,
               refetchQueries,
             }),
         });

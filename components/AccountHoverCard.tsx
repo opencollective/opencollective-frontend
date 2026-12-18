@@ -149,7 +149,7 @@ const userContextualMembershipsQuery = gql`
   }
 `;
 
-const hostFiscalHostNoteQuery = gql`
+export const hostFiscalHostNoteQuery = gql`
   query HostFiscalHostNote($accountSlug: String!, $hostSlug: String!) {
     account(slug: $accountSlug) {
       id
@@ -160,6 +160,7 @@ const hostFiscalHostNoteQuery = gql`
           id
           name
         }
+        id
         isSource
       }
       fiscalHostNote(host: { slug: $hostSlug }) {
@@ -418,8 +419,8 @@ export const AccountHoverCard = ({
   const accountUrl = context?.getProfileUrl?.(account) || getCollectivePageRoute(account);
   const legalName = account.legalName !== account.name && account.legalName;
   return (
-    // In a host context the card shows the blocks and notes, which the avatars would repeat in their own tooltip
-    <HideAvatarFlagsTooltipContext.Provider value={Boolean(noteHostSlug) && !isVendor}>
+    // When the card shows the blocks and notes, the avatars would repeat them in their own tooltip
+    <HideAvatarFlagsTooltipContext.Provider value={Boolean(hostBlock || fiscalHostNote) && !isVendor}>
       {/* HoverCard currently disabled for Vendors (need to fix styling, appropriate links, etc) */}
       <HoverCard open={open && !isVendor} onOpenChange={setOpen}>
         <HoverCardTrigger onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave} asChild>

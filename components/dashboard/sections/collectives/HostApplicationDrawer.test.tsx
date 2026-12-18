@@ -343,7 +343,7 @@ describe('HostApplicationDrawer', () => {
 
 describe('HostApplicationDrawer blocked admins warning', () => {
   const block = { reason: 'Fraud', createdAt: '2026-01-01T00:00:00.000Z', createdBy: null, isSource: true };
-  const admin = (id: string, name: string, hostBlocks = []) => ({
+  const admin = (id: string, name: string, hostBlocks: (typeof block)[] = []) => ({
     id,
     type: 'USER',
     slug: id,
@@ -352,19 +352,24 @@ describe('HostApplicationDrawer blocked admins warning', () => {
     hostBlocks,
   });
 
-  const application = ({ admins = [], invited = [], status = HostApplicationStatus.PENDING }) => ({
-    ...baseApplication,
-    status,
-    account: {
-      ...baseApplication.account,
-      admins: { totalCount: admins.length, nodes: admins.map(account => ({ id: `member_${account.id}`, account })) },
-      memberInvitations: invited.map(memberAccount => ({
-        id: `invitation_${memberAccount.id}`,
-        role: 'ADMIN',
-        memberAccount,
-      })),
-    },
-  });
+  const application = ({
+    admins = [] as ReturnType<typeof admin>[],
+    invited = [] as ReturnType<typeof admin>[],
+    status = HostApplicationStatus.PENDING,
+  }) =>
+    ({
+      ...baseApplication,
+      status,
+      account: {
+        ...baseApplication.account,
+        admins: { totalCount: admins.length, nodes: admins.map(account => ({ id: `member_${account.id}`, account })) },
+        memberInvitations: invited.map(memberAccount => ({
+          id: `invitation_${memberAccount.id}`,
+          role: 'ADMIN',
+          memberAccount,
+        })),
+      },
+    }) as unknown as typeof baseApplication;
 
   const getWarning = () => document.querySelector<HTMLElement>('[data-cy="host-application-blocked-admins"]');
 

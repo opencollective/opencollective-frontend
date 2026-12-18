@@ -11,7 +11,7 @@ describe('blockedFilter', () => {
 
   it('shows the value as yes or no', () => {
     const intl = createIntl({ locale: 'en' });
-    expect(blockedFilter.filter.valueRenderer!({ intl, value: true })).toBe('Yes');
-    expect(blockedFilter.filter.valueRenderer!({ intl, value: false })).toBe('No');
+    expect(blockedFilter.filter!.valueRenderer!({ intl, value: true })).toBe('Yes');
+    expect(blockedFilter.filter!.valueRenderer!({ intl, value: false })).toBe('No');
   });
 });

@@ -799,7 +799,7 @@ interface Account {
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
 
@@ -1246,26 +1246,6 @@ interface Account {
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
-
-  """
-  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
-  """
-  activePaypalSubscriptionsCount(
-    """
-    The fiscal host receiving the subscriptions
-    """
-    host: AccountReferenceInput!
-  ): Int
-
-  """
-  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
-  """
-  activeVirtualCardsCount(
-    """
-    The fiscal host that issued the cards
-    """
-    host: AccountReferenceInput!
-  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -3808,7 +3788,7 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -4237,26 +4217,6 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
-  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
-  """
-  activePaypalSubscriptionsCount(
-    """
-    The fiscal host receiving the subscriptions
-    """
-    host: AccountReferenceInput!
-  ): Int
-
-  """
-  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
-  """
-  activeVirtualCardsCount(
-    """
-    The fiscal host that issued the cards
-    """
-    host: AccountReferenceInput!
-  ): Int
-
-  """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
   """
   hostBlocks(
@@ -4467,6 +4427,16 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   EXPERIMENTAL (this may change or be removed)
   """
   hostContributionsReport(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): HostExpensesReports
+
+  """
+  The accounts that blocking the given account would block for this host: the account (or the person behind it, if incognito) first, then its related accounts. Only for the host admins. An incognito profile can only be picked by the hosts that it contributed to. Scope: "host", and "incognito" to pick an incognito profile.
+  """
+  blockableAccounts(
+    """
+    The account to block
+    """
+    account: AccountReferenceInput!
+  ): [HostBlockableAccount!]!
 
   """
   Applications for this host. Scope: "applications".
@@ -8118,6 +8088,11 @@ type AccountPermissions {
   Whether the current user can download this account's payment receipts
   """
   canDownloadPaymentReceipts: Permission!
+
+  """
+  Whether the current user can delete this account (same rule as the `deleteAccount` mutation)
+  """
+  delete: Permission!
 }
 
 type Permission {
@@ -8278,6 +8253,10 @@ type TransactionsAmountGroup {
 A block set by a fiscal host that applies to an account. Only visible to admins of the host.
 """
 type HostBlock {
+  """
+  Identifies this block. Pass it to `unblockAccountForHost` to make sure that it is this block that is lifted.
+  """
+  id: ID!
   reason: String!
   createdAt: DateTime!
 
@@ -8292,9 +8271,9 @@ type HostBlock {
   isSource: Boolean!
 
   """
-  The account the host picked. This is the one to unblock.
+  The account the host picked. This is the one to unblock. Null if it is a private account that the user cannot see.
   """
-  sourceAccount: Account!
+  sourceAccount: Account
 }
 
 """
@@ -9577,6 +9556,23 @@ type HostExpensesReportNode {
   accountingCategory: AccountingCategory
   amount: Amount!
   count: Int!
+}
+
+"""
+An account that a fiscal host can block, with what blocking it can pause. Only for the host admins.
+"""
+type HostBlockableAccount {
+  account: Account!
+
+  """
+  Active PayPal subscriptions of the account to the host, that blocking it can pause
+  """
+  activePaypalSubscriptionsCount: Int!
+
+  """
+  Virtual cards of the account issued by the host, that blocking it can freeze
+  """
+  activeVirtualCardsCount: Int!
 }
 
 """
@@ -11628,7 +11624,7 @@ type Bot implements Account {
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -12057,26 +12053,6 @@ type Bot implements Account {
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
-
-  """
-  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
-  """
-  activePaypalSubscriptionsCount(
-    """
-    The fiscal host receiving the subscriptions
-    """
-    host: AccountReferenceInput!
-  ): Int
-
-  """
-  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
-  """
-  activeVirtualCardsCount(
-    """
-    The fiscal host that issued the cards
-    """
-    host: AccountReferenceInput!
-  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -12772,7 +12748,7 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -13201,26 +13177,6 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
-
-  """
-  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
-  """
-  activePaypalSubscriptionsCount(
-    """
-    The fiscal host receiving the subscriptions
-    """
-    host: AccountReferenceInput!
-  ): Int
-
-  """
-  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
-  """
-  activeVirtualCardsCount(
-    """
-    The fiscal host that issued the cards
-    """
-    host: AccountReferenceInput!
-  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -14511,7 +14467,7 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -14940,26 +14896,6 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
-
-  """
-  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
-  """
-  activePaypalSubscriptionsCount(
-    """
-    The fiscal host receiving the subscriptions
-    """
-    host: AccountReferenceInput!
-  ): Int
-
-  """
-  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
-  """
-  activeVirtualCardsCount(
-    """
-    The fiscal host that issued the cards
-    """
-    host: AccountReferenceInput!
-  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -15959,7 +15895,7 @@ type Individual implements Account {
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -16386,26 +16322,6 @@ type Individual implements Account {
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
-
-  """
-  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
-  """
-  activePaypalSubscriptionsCount(
-    """
-    The fiscal host receiving the subscriptions
-    """
-    host: AccountReferenceInput!
-  ): Int
-
-  """
-  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
-  """
-  activeVirtualCardsCount(
-    """
-    The fiscal host that issued the cards
-    """
-    host: AccountReferenceInput!
-  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -17442,7 +17358,7 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -17869,26 +17785,6 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
-
-  """
-  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
-  """
-  activePaypalSubscriptionsCount(
-    """
-    The fiscal host receiving the subscriptions
-    """
-    host: AccountReferenceInput!
-  ): Int
-
-  """
-  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
-  """
-  activeVirtualCardsCount(
-    """
-    The fiscal host that issued the cards
-    """
-    host: AccountReferenceInput!
-  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -18993,7 +18889,7 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -19422,26 +19318,6 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
-
-  """
-  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
-  """
-  activePaypalSubscriptionsCount(
-    """
-    The fiscal host receiving the subscriptions
-    """
-    host: AccountReferenceInput!
-  ): Int
-
-  """
-  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
-  """
-  activeVirtualCardsCount(
-    """
-    The fiscal host that issued the cards
-    """
-    host: AccountReferenceInput!
-  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -20246,7 +20122,7 @@ type Vendor implements Account & AccountWithContributions {
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -20675,26 +20551,6 @@ type Vendor implements Account & AccountWithContributions {
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
-
-  """
-  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
-  """
-  activePaypalSubscriptionsCount(
-    """
-    The fiscal host receiving the subscriptions
-    """
-    host: AccountReferenceInput!
-  ): Int
-
-  """
-  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
-  """
-  activeVirtualCardsCount(
-    """
-    The fiscal host that issued the cards
-    """
-    host: AccountReferenceInput!
-  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -24707,7 +24563,7 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -25136,26 +24992,6 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
-
-  """
-  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
-  """
-  activePaypalSubscriptionsCount(
-    """
-    The fiscal host receiving the subscriptions
-    """
-    host: AccountReferenceInput!
-  ): Int
-
-  """
-  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
-  """
-  activeVirtualCardsCount(
-    """
-    The fiscal host that issued the cards
-    """
-    host: AccountReferenceInput!
-  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -26013,7 +25849,7 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   ): OrderCollection!
 
   """
-  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account.
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
   """
   paymentReceipts: [PaymentReceipt!]!
   webhooks(
@@ -26442,26 +26278,6 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
-
-  """
-  Active PayPal subscriptions of this account to the given fiscal host, that blocking it can pause. Only visible to the host admins.
-  """
-  activePaypalSubscriptionsCount(
-    """
-    The fiscal host receiving the subscriptions
-    """
-    host: AccountReferenceInput!
-  ): Int
-
-  """
-  Virtual cards of the given fiscal host held by this account, that blocking it can freeze. Only visible to the host admins.
-  """
-  activeVirtualCardsCount(
-    """
-    The fiscal host that issued the cards
-    """
-    host: AccountReferenceInput!
-  ): Int
 
   """
   The blocks of the given fiscal host that apply to this account, only visible to its admins
@@ -27854,7 +27670,7 @@ type Mutation {
     expense: ExpenseUpdateInput!
 
     """
-    Edit draft without submiting it
+    When true, a draft is never submitted: its author saves changes to the draft, other users go through the regular edit permissions. The invitee or holder of the draft key cannot change the payee, payout method or payee location this way.
     """
     isDraftEdit: Boolean! = false
 
@@ -29735,7 +29551,7 @@ type Mutation {
   removeFiscalHostNote(input: RemoveFiscalHostNoteInput!): Boolean!
 
   """
-  Block an account for a fiscal host, with the related accounts listed. Returns the blocked accounts the user can see, or those that can be blocked on a dry run. Scope: "host".
+  Block an account for a fiscal host, with the related accounts listed. Reports what was blocked, paused and frozen, and what failed to be. Use `Host.blockableAccounts` to list those that can be blocked. Requires 2FA, if enabled. Scope: "host", plus "orders" to pause PayPal subscriptions, "virtualCards" to freeze virtual cards and "incognito" to block an incognito profile.
   """
   blockAccountForHost(
     host: AccountReferenceInput!
@@ -29743,12 +29559,7 @@ type Mutation {
     reason: String!
 
     """
-    Only return the accounts to be blocked
-    """
-    dryRun: Boolean = false
-
-    """
-    Related accounts to block as well, among those returned by a dry run. Only `account` is blocked by default.
+    Related accounts to block as well, among those returned by `Host.blockableAccounts`. Only `account` is blocked by default.
     """
     relatedAccounts: [AccountReferenceInput!]
 
@@ -29758,7 +29569,7 @@ type Mutation {
     pausePaypalSubscriptions: Boolean = false
 
     """
-    Pause the virtual cards of the blocked accounts issued by this host. They stay paused after an unblock.
+    Pause the virtual cards of the blocked accounts issued by this host. They are resumed on unblock.
     """
     freezeVirtualCards: Boolean = false
 
@@ -29766,12 +29577,20 @@ type Mutation {
     Set to email `account` that it is blocked, with this message, and again when it is unblocked. The `reason` is not shared. Blocks are silent by default.
     """
     notificationMessage: String
-  ): [Account!]!
+  ): BlockAccountForHostResult!
 
   """
-  Lift a block set with `blockAccountForHost`. The account is emailed if it was told about the block. Scope: "host".
+  Lift a block set with `blockAccountForHost`, resuming what it paused. Call it again to retry what could not be resumed. The account is emailed if it was told about the block. Requires 2FA, if enabled. Scope: "host", plus "orders" and "virtualCards" to resume PayPal subscriptions and virtual cards that the block paused.
   """
-  unblockAccountForHost(host: AccountReferenceInput!, account: AccountReferenceInput!): Boolean!
+  unblockAccountForHost(
+    host: AccountReferenceInput!
+    account: AccountReferenceInput!
+
+    """
+    The `id` of the block that is lifted, as seen by the user. Refused if it changed since, e.g. if it was lifted and set again.
+    """
+    block: ID
+  ): UnblockAccountForHostResult!
 
   """
   Create a new vendor for given host
@@ -30107,7 +29926,7 @@ input AccountUpdateInput {
   """
   The legacy id of the account. Exactly one of `id` or `legacyId` must be provided.
   """
-  legacyId: Int
+  legacyId: Int @deprecated(reason: "2026-12-14: use id. Only for callers still on GraphQL v1 data")
   name: String
   legalName: String
 
@@ -32681,6 +32500,75 @@ input RemoveFiscalHostNoteInput {
   The account the note is about
   """
   account: AccountReferenceInput!
+}
+
+"""
+The result of blocking an account for a fiscal host
+"""
+type BlockAccountForHostResult {
+  """
+  The blocked accounts that the user can see
+  """
+  accounts: [BlockedAccountOutcome!]!
+
+  """
+  PayPal subscriptions that were paused, among all the blocked accounts
+  """
+  pausedPaypalSubscriptionsCount: Int!
+
+  """
+  PayPal subscriptions that could not be paused, among all the blocked accounts. They are still active.
+  """
+  failedPaypalSubscriptionsCount: Int!
+
+  """
+  Virtual cards that were frozen, among all the blocked accounts
+  """
+  frozenVirtualCardsCount: Int!
+
+  """
+  Virtual cards that could not be frozen, among all the blocked accounts
+  """
+  failedVirtualCardsCount: Int!
+}
+
+"""
+What blocking did to the contributions and cards of one blocked account
+"""
+type BlockedAccountOutcome {
+  account: Account!
+
+  """
+  PayPal subscriptions of the account that were paused
+  """
+  pausedPaypalSubscriptionsCount: Int!
+
+  """
+  PayPal subscriptions of the account that could not be paused, still active
+  """
+  failedPaypalSubscriptionsCount: Int!
+
+  """
+  Virtual cards of the account that were frozen
+  """
+  frozenVirtualCardsCount: Int!
+
+  """
+  Virtual cards of the account that could not be frozen
+  """
+  failedVirtualCardsCount: Int!
+}
+
+type UnblockAccountForHostResult {
+  """
+  PayPal subscriptions paused by the block that are still paused. Call `unblockAccountForHost` again to retry.
+  """
+  notResumedPaypalSubscriptionsCount: Int!
+
+  """
+  Virtual cards frozen by the block that are still frozen. Call `unblockAccountForHost` again to retry.
+  """
+  notResumedVirtualCardsCount: Int!
 }
 
 input VendorCreateInput {
