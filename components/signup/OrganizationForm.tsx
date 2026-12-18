@@ -410,10 +410,15 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
                       }}
                       onCountryChange={structured => setFieldValue('organization.location.structured', structured)}
                       errors={pickBy(
-                        mapValues(errors.organization?.location?.structured as Record<string, string>, String),
+                        mapValues(
+                          errors.organization?.location?.structured as unknown as Record<string, string>,
+                          String,
+                        ),
                         (_, field) =>
                           Boolean(submitCount) ||
-                          Boolean((touched.organization?.location?.structured as Record<string, boolean>)?.[field]),
+                          Boolean(
+                            (touched.organization?.location?.structured as unknown as Record<string, boolean>)?.[field],
+                          ),
                       )}
                     />
                   </div>
