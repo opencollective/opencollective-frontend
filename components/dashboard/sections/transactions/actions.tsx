@@ -1,7 +1,7 @@
 import { useContext } from 'react';
 import { gql, useMutation } from '@apollo/client';
 import { compact } from 'lodash-es';
-import { Download, ExternalLink, Filter, MinusCircle, Undo2 } from 'lucide-react';
+import { Download, ExternalLink, FileText, Filter, MinusCircle, Undo2 } from 'lucide-react';
 import type React from 'react';
 import { useIntl } from 'react-intl';
 
@@ -14,7 +14,7 @@ import type {
 import { PaymentMethodService } from '../../../../lib/graphql/types/v2/graphql';
 import { useAsyncCall } from '../../../../lib/hooks/useAsyncCall';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
-import { saveInvoice } from '../../../../lib/transactions';
+import { saveHostContributionInvoice, saveInvoice } from '../../../../lib/transactions';
 import { TransactionKind } from '@/lib/constants/transactions';
 
 import { useModal } from '../../../ModalContext';
@@ -25,7 +25,8 @@ import { HostRefundChargeModal } from './HostRefundChargeModal';
 import TransactionRejectModal from './TransactionRejectModal';
 import type { TransactionsTableQueryNode } from './types';
 
-type TransactionActionKey = 'refund' | 'reject' | 'view-payment-processor' | 'view-transactions' | 'download';
+type TransactionActionKey =
+  'refund' | 'reject' | 'view-payment-processor' | 'view-transactions' | 'download' | 'download-host-invoice';
 
 type UseTransactionActionsOptions = {
   resetFilters?: ((filters: Record<string, unknown>, redirectTo?: string) => void) | null;
@@ -81,6 +82,7 @@ export function useTransactionActions<T extends TransactionsTableQueryNode | Tra
     refundTransactionMutation,
   );
   const { callWith: downloadInvoiceWith } = useAsyncCall(saveInvoice, { useErrorToast: true });
+  const { callWith: downloadHostInvoiceWith } = useAsyncCall(saveHostContributionInvoice, { useErrorToast: true });
   const excludedActions = new Set(excludeActions);
 
   const getActions: GetActions<T> = (
@@ -130,6 +132,25 @@ export function useTransactionActions<T extends TransactionsTableQueryNode | Tra
       const download = downloadInvoiceWith(params);
       return download();
     };
+
+    const handleDownloadHostInvoice = async () => {
+      const download = downloadHostInvoiceWith({
+        hostSlug: transaction.host!.slug, // The action is filtered out without a host
+        transactionUuid: transaction.id,
+        createdAt: transaction.createdAt,
+      });
+      return download();
+    };
+
+    // Invoices are issued by the fiscal host, for contributions that were not refunded
+    const canGenerateHostInvoice = Boolean(
+      isFiscalHostAdmin &&
+      transaction.host?.slug &&
+      transaction.kind === TransactionKind.CONTRIBUTION &&
+      !transaction.isRefund &&
+      !transaction.isRefunded &&
+      transaction.permissions.canDownloadInvoice,
+    );
 
     return {
       primary: [
@@ -230,6 +251,13 @@ export function useTransactionActions<T extends TransactionsTableQueryNode | Tra
           onClick: handleDownloadInvoice,
           if: Boolean(transaction?.permissions.canDownloadInvoice),
           Icon: Download,
+        },
+        {
+          key: 'download-host-invoice',
+          label: intl.formatMessage({ defaultMessage: 'Generate invoice', id: 'x6PUVE' }),
+          onClick: handleDownloadHostInvoice,
+          if: canGenerateHostInvoice,
+          Icon: FileText,
         },
       ].filter(action => !excludedActions.has(action.key as TransactionActionKey) && (action.if ?? true)),
     };

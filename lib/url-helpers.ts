@@ -60,6 +60,10 @@ export const transactionInvoiceURL = (transactionUUID: string) => {
   return `${PDF_SERVICE_URL}/receipts/transaction/${transactionUUID}/receipt.pdf`;
 };
 
+export const hostContributionInvoiceUrl = (hostSlug: string, transactionUuid: string) => {
+  return `${PDF_SERVICE_URL}/invoices/${encodeURIComponent(hostSlug)}/transaction/${encodeURIComponent(transactionUuid)}/invoice.pdf`;
+};
+
 export const expenseInvoiceUrl = (expenseId: string | number) => {
   return `${PDF_SERVICE_URL}/expenses/${expenseId}/invoice.pdf`;
 };

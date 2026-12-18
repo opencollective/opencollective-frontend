@@ -14,12 +14,18 @@ import type {
   TransactionType,
 } from './graphql/types/v2/graphql';
 import { i18nTaxType } from './i18n/taxes';
-import { get as fetch } from './api';
+import { fetchFromPDFService, get as fetch } from './api';
 import { formatCurrency } from './currency-utils';
 import { toIsoDateStr } from './date-utils';
 import { createError, ERROR } from './errors';
 import { getFromLocalStorage, LOCAL_STORAGE_KEYS } from './local-storage';
-import { collectiveInvoiceURL, expenseInvoiceUrl, PDF_SERVICE_URL, transactionInvoiceURL } from './url-helpers';
+import {
+  collectiveInvoiceURL,
+  expenseInvoiceUrl,
+  hostContributionInvoiceUrl,
+  PDF_SERVICE_URL,
+  transactionInvoiceURL,
+} from './url-helpers';
 
 type Amount = {
   valueInCents: NonNullable<GraphQLAmount['valueInCents']>;
@@ -357,4 +363,33 @@ export const saveInvoice = async ({
 
   const filename = getFilename({ fromCollectiveSlug, toCollectiveSlug, transactionUuid, dateFrom, dateTo, createdAt });
   return saveAs(blob, filename);
+};
+
+/**
+ * Generates and saves the invoice that a fiscal host issues for a contribution (as opposed to the receipt
+ * issued by the collective). Requires a logged in user that can download the transaction's invoice.
+ */
+export const saveHostContributionInvoice = async ({
+  hostSlug,
+  transactionUuid,
+  createdAt,
+}: {
+  hostSlug: string;
+  transactionUuid: string;
+  createdAt?: string;
+}) => {
+  let blob;
+  try {
+    // Unlike `fetch`, this rejects with the PDF service's error message on non-2xx responses
+    blob = await fetchFromPDFService(hostContributionInvoiceUrl(hostSlug, transactionUuid));
+  } catch (e) {
+    throw e instanceof TypeError ? createError(ERROR.NETWORK) : e;
+  }
+
+  if (blob?.type !== 'application/pdf') {
+    throw createError(ERROR.UNKNOWN);
+  }
+
+  const createdAtString = (createdAt ? new Date(createdAt) : new Date()).toISOString().slice(0, 10); // UTC date
+  return saveAs(blob, `${hostSlug}_invoice_${createdAtString}_${transactionUuid}.pdf`);
 };
