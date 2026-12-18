@@ -1,0 +1,132 @@
+# Open Collective
+
+> Open Collective is a platform where communities raise and spend money in full transparency. Balances, contributions, expenses and transactions of public accounts are available through a public GraphQL API.
+
+Use the GraphQL v2 API to read data, not the web pages: it returns exactly the fields you ask for. Public data needs no account and no token.
+
+- Endpoint: `https://api.opencollective.com/graphql/v2`
+- An account is identified by its slug, the first part of its URL: `webpack` for https://opencollective.com/webpack
+
+## Identify your client
+
+This tells us what the API is used for, and how to reach you if something goes wrong:
+
+- Send a clear `User-Agent`: the name of your application or agent, its version and a URL or email to contact you, not the default of your HTTP library. Example: `ExampleBudgetBot/1.0 (+https://example.com/bot)`
+- Name your GraphQL operations after what they do: `query TopContributors { ... }`, not `query { ... }` or `query Query1 { ... }`
+
+## Requests
+
+GET, with the URL-encoded query in `query`:
+
+```
+https://api.opencollective.com/graphql/v2?query=query%20AccountName%7Baccount(slug%3A%22webpack%22)%7Bname%7D%7D
+```
+
+POST, with a JSON body:
+
+```
+curl https://api.opencollective.com/graphql/v2 \
+  -H 'Content-Type: application/json' \
+  -H 'User-Agent: ExampleBudgetBot/1.0 (+https://example.com/bot)' \
+  -d '{"query": "query AccountName($slug: String) { account(slug: $slug) { name } }", "variables": {"slug": "webpack"}}'
+```
+
+## Common queries
+
+Balance:
+
+```graphql
+query AccountBalance {
+  account(slug: "webpack") {
+    name
+    stats {
+      balance { value currency }
+    }
+  }
+}
+```
+
+Top contributors, largest total first:
+
+```graphql
+query TopContributors {
+  account(slug: "webpack") {
+    ... on AccountWithContributions {
+      contributors(limit: 5, roles: [BACKER]) {
+        totalCount
+        nodes {
+          account { name slug type }
+          totalAmountContributed { value currency }
+        }
+      }
+    }
+  }
+}
+```
+
+Latest paid expenses, newest first:
+
+```graphql
+query LatestPaidExpenses {
+  expenses(
+    account: { slug: "webpack" }
+    status: [PAID]
+    orderBy: { field: PAID_AT, direction: DESC }
+    limit: 5
+  ) {
+    totalCount
+    nodes {
+      publicId
+      description
+      paidAt
+      amountV2 { value currency }
+      payee { name slug }
+    }
+  }
+}
+```
+
+Several of these can go in one operation. Collections take `limit` and `offset` and return `totalCount`.
+
+## Schema
+
+- Full schema (SDL, about 700 KB: download it and search in it): https://raw.githubusercontent.com/opencollective/opencollective-api/main/server/graphql/schemaV2.graphql
+- One type, by introspection:
+
+```graphql
+query ExpenseTypeFields {
+  __type(name: "Expense") {
+    fields {
+      name
+      description
+      args { name type { name kind ofType { name } } }
+      type { name kind ofType { name } }
+    }
+  }
+}
+```
+
+## Good practices
+
+- Check `errors` in every response, also when the status is 200: an unknown account returns 200, with `account: null` and an entry in `errors`.
+- After a 429, wait for the number of seconds in `Retry-After` before the next request. Send requests one after the other, not in parallel.
+- Keep the results you already have and ask only for what is new, for example with `dateFrom` on `transactions`. On `expenses`, `dateFrom` is the creation date, not the payment date. Do not poll.
+- Prefer one large page to many small ones: `limit` goes up to 1,000 on most collections.
+- Pass values in `variables`, not inside the query text, so that the operation stays the same from one request to the next.
+- Do not use fields marked `@deprecated` in the schema: the reason says what to use instead.
+- Keep tokens in the `Personal-Token` header, never in a URL, and send requests that have a token with POST.
+- Read the `currency` next to each amount, and do not add up amounts in different currencies.
+
+## Rate limits
+
+- Without a token: 10 requests per minute per IP address.
+- With a personal token, in the `Personal-Token` header: 100 requests per minute.
+- Over the limit, the API answers 429 with a `Retry-After` header.
+
+## Docs
+
+- [Developer documentation](https://developers.opencollective.com/welcome): access, first queries, every query and mutation
+- [Access](https://developers.opencollective.com/access): authentication and limits
+- [Personal tokens](https://documentation.opencollective.com/development/personal-tokens): how to create one
+- [Platform documentation, llms.txt](https://documentation.opencollective.com/llms.txt): index for AI agents, how the platform works
+- [Terms of Service](https://opencollective.com/tos)
