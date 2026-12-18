@@ -14,6 +14,7 @@ type SaveRecoveryCodesModalProps = {
 
 export function SaveRecoveryCodesModal(props: SaveRecoveryCodesModalProps) {
   const { showConfirmationModal } = useModal();
+  const finishButtonRef = React.useRef<HTMLButtonElement>(null);
 
   const downloadCodes = () =>
     saveAs(
@@ -33,6 +34,8 @@ export function SaveRecoveryCodesModal(props: SaveRecoveryCodesModalProps) {
       variant: 'destructive',
       type: 'confirm',
       onConfirm: () => props.onClose(),
+      // Return focus to the recovery codes dialog when the confirmation is cancelled
+      onCloseFocusRef: finishButtonRef,
     });
 
   return (
@@ -64,7 +67,11 @@ export function SaveRecoveryCodesModal(props: SaveRecoveryCodesModalProps) {
             <DownloadIcon size={16} />
             <FormattedMessage defaultMessage="Download codes" id="TvWROv" />
           </Button>
-          <Button onClick={confirmFinish} data-cy="add-two-factor-auth-confirm-recovery-codes-button">
+          <Button
+            ref={finishButtonRef}
+            onClick={confirmFinish}
+            data-cy="add-two-factor-auth-confirm-recovery-codes-button"
+          >
             <FormattedMessage id="TwoFactorAuth.Setup.Form.FinishSetup" defaultMessage="Finish setup" />
           </Button>
         </DialogFooter>
