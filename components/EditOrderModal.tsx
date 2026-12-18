@@ -1,5 +1,6 @@
 import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
+import type { SetupIntentResult } from '@stripe/stripe-js';
 import { useFormik } from 'formik';
 import { get, pick, startCase } from 'lodash-es';
 import { useRouter } from 'next/router';
@@ -61,6 +62,42 @@ const i18nReasons = defineMessages({
 });
 
 export type EditOrderActions = 'cancel' | 'editAmount' | 'editPlatformTip' | 'editPaymentMethod' | 'editAddedFunds';
+
+/**
+ * Stores the Stripe setup started from this browser, so that the return from a Stripe redirect
+ * only finalizes a payment method setup that was started here.
+ */
+const PENDING_STRIPE_SETUP_STORAGE_KEY = 'oc-edit-order-pending-stripe-setup';
+
+type PendingStripeSetup = { setupIntentId: string; stripeAccount: string; orderId: string };
+
+const savePendingStripeSetup = (pendingSetup: PendingStripeSetup) => {
+  try {
+    window.sessionStorage.setItem(PENDING_STRIPE_SETUP_STORAGE_KEY, JSON.stringify(pendingSetup));
+  } catch {
+    // Storage may be unavailable (e.g. disabled by the browser)
+  }
+};
+
+const clearPendingStripeSetup = () => {
+  try {
+    window.sessionStorage.removeItem(PENDING_STRIPE_SETUP_STORAGE_KEY);
+  } catch {
+    // Storage may be unavailable (e.g. disabled by the browser)
+  }
+};
+
+/** Returns the pending Stripe setup (if any) and removes it from the storage */
+const popPendingStripeSetup = (): PendingStripeSetup | null => {
+  try {
+    const value = window.sessionStorage.getItem(PENDING_STRIPE_SETUP_STORAGE_KEY);
+    return value ? JSON.parse(value) : null;
+  } catch {
+    return null;
+  } finally {
+    clearPendingStripeSetup();
+  }
+};
 
 type EditOrderModalProps = BaseModalProps & {
   order: any;
@@ -596,16 +633,29 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
         returnUrl.searchParams.set('stripeAccount', option.setupIntent!.stripeAccount);
         returnUrl.searchParams.set('action', 'editPaymentMethod');
 
-        const setupResponse = await option.stripe!.confirmSetup({
-          clientSecret: option.setupIntent!.client_secret!,
-          elements: option.elements!,
-          redirect: 'if_required',
-          confirmParams: {
-            expand: ['payment_method'],
-            // eslint-disable-next-line camelcase
-            return_url: returnUrl.href,
-          },
+        savePendingStripeSetup({
+          setupIntentId: option.setupIntent!.id,
+          stripeAccount: option.setupIntent!.stripeAccount,
+          orderId: props.order.id,
         });
+
+        let setupResponse: SetupIntentResult;
+        try {
+          setupResponse = await option.stripe!.confirmSetup({
+            clientSecret: option.setupIntent!.client_secret!,
+            elements: option.elements!,
+            redirect: 'if_required',
+            confirmParams: {
+              expand: ['payment_method'],
+              // eslint-disable-next-line camelcase
+              return_url: returnUrl.href,
+            },
+          });
+        } finally {
+          // The setup completed (or failed) without a redirect: a successful one is finalized below
+          clearPendingStripeSetup();
+        }
+
         if (setupResponse.error) {
           toast({ variant: 'error', message: setupResponse.error.message });
           handleClose();
@@ -688,7 +738,15 @@ function EditPaymentMethodModal(props: EditOrderModalProps) {
       router.query.setup_intent &&
       router.query.redirect_status === 'succeeded'
     ) {
-      onPaymentMethodSetup();
+      // Only finalize a payment method setup started in this browser
+      const pendingSetup = popPendingStripeSetup();
+      if (
+        pendingSetup?.setupIntentId === router.query.setup_intent &&
+        pendingSetup?.stripeAccount === router.query.stripeAccount &&
+        pendingSetup?.orderId === router.query.orderId
+      ) {
+        onPaymentMethodSetup();
+      }
     }
   }, [router.query.orderId, router.query.stripeAccount, router.query.setup_intent, router.query.redirect_status]);
 
