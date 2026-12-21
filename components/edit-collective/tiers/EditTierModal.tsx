@@ -1149,7 +1149,7 @@ function EditTierForm({
           try {
             const result = await submitFormMutation({
               // Validation requires the name and types, and edited tiers have an id
-              variables: { tier, account: { legacyId: collective.id } } as
+              variables: { tier, account: { slug: collective.slug } } as
                 EditTierMutationVariables | CreateTierMutationVariables,
             });
             onUpdate?.(result);

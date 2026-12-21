@@ -40,12 +40,12 @@ const unarchiveAccountMutation = gql`
 
 type ArchiveCollectiveProps = {
   collective: Parameters<typeof hasAccountMoneyManagement>[0] & {
-    id: number;
+    id: string;
     slug: string;
     type: string;
-    name: string;
+    name?: string | null;
     isArchived?: boolean;
-    stats: { balance: number };
+    stats?: { balance: { valueInCents?: number | null } } | null;
   };
 };
 
@@ -74,11 +74,11 @@ const ArchiveCollective = ({ collective }: ArchiveCollectiveProps) => {
     adminPanelMutationParams,
   );
 
-  const handleArchiveCollective = async ({ id }: { id: number }) => {
+  const handleArchiveCollective = async ({ id }: { id: string }) => {
     setModal({ type: 'Archive', show: false });
     try {
       setArchiveStatus({ ...archiveStatus, processing: true });
-      await archiveAccount({ variables: { account: { legacyId: id } } });
+      await archiveAccount({ variables: { account: { id } } });
       setArchiveStatus({
         ...archiveStatus,
         processing: false,
@@ -90,11 +90,11 @@ const ArchiveCollective = ({ collective }: ArchiveCollectiveProps) => {
     }
   };
 
-  const handleUnarchiveCollective = async ({ id }: { id: number }) => {
+  const handleUnarchiveCollective = async ({ id }: { id: string }) => {
     setModal({ type: 'Unarchive', show: false });
     try {
       setArchiveStatus({ ...archiveStatus, processing: true });
-      await unarchiveAccount({ variables: { account: { legacyId: id } } });
+      await unarchiveAccount({ variables: { account: { id } } });
       setArchiveStatus({
         ...archiveStatus,
         processing: false,
@@ -106,7 +106,7 @@ const ArchiveCollective = ({ collective }: ArchiveCollectiveProps) => {
     }
   };
 
-  const hasBalance = collective.stats.balance > 0;
+  const hasBalance = (collective.stats?.balance.valueInCents ?? 0) > 0;
   const hasMoneyManagement = hasAccountMoneyManagement(collective);
 
   const closeModal = () => setModal({ ...modal, show: false });

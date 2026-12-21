@@ -2,7 +2,7 @@ import React from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import type { FormikErrors } from 'formik';
 import { useFormik } from 'formik';
-import { cloneDeep, filter, get, isNil, set, size } from 'lodash-es';
+import { cloneDeep, get, isNil, set } from 'lodash-es';
 import type { MessageValue } from 'react-intl';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
@@ -17,6 +17,7 @@ import { FEATURES, isFeatureSupported, requiresUpgrade } from '@/lib/allowed-fea
 import type {
   CollectiveSettingsEditQuery,
   CollectiveSettingsEditQueryVariables,
+  DashboardAccountSettingsQuery,
   EditAccountContributionPolicyMutation,
   EditAccountContributionPolicyMutationVariables,
   EditAccountSettingMutation,
@@ -52,6 +53,7 @@ import { RadioGroup, RadioGroupItem } from '../../ui/RadioGroup';
 import { Switch } from '../../ui/Switch';
 import { useToast } from '../../ui/useToast';
 import { editAccountSettingsMutation } from '../mutations';
+import { accountSettingsQuery } from '../queries';
 
 import { collectiveSettingsEditQuery } from './EditCollectivePage';
 import SettingsSectionTitle from './SettingsSectionTitle';
@@ -236,18 +238,7 @@ type PoliciesFormValues = {
 };
 
 type PoliciesProps = {
-  collective: {
-    id: number;
-    slug: string;
-    name: string;
-    type: string;
-    currency?: string;
-    contributionPolicy?: string;
-    hasHosting?: boolean;
-    members?: Array<{ role: string }>;
-    settings?: Record<string, unknown>;
-    features: Record<string, string>;
-  };
+  collective: NonNullable<DashboardAccountSettingsQuery['account']>;
 };
 
 const Policies = ({ collective }: PoliciesProps) => {
@@ -257,7 +248,7 @@ const Policies = ({ collective }: PoliciesProps) => {
   const hasLoadedCategories = React.useRef(false);
   const { toast } = useToast();
   const hasMoneyManagement = hasAccountMoneyManagement(collective);
-  const hasHosting = collective.hasHosting;
+  const hasHosting = 'hasHosting' in collective ? collective.hasHosting : undefined;
   const { account } = React.useContext(DashboardContext);
   const isUpgradeRequiredForChartOfAccounts = requiresUpgrade(account, FEATURES.CHART_OF_ACCOUNTS);
   const isUpgradeRequiredForTaxForms = requiresUpgrade(account, FEATURES.TAX_FORMS);
@@ -277,8 +268,11 @@ const Policies = ({ collective }: PoliciesProps) => {
   const [editContributionPolicy, { loading: isSubmittingContributionPolicy, error: contributionPolicyError }] =
     useMutation<EditAccountContributionPolicyMutation, EditAccountContributionPolicyMutationVariables>(
       editContributionPolicyMutation,
-      // The form reads `collective` from this v1 query
-      { refetchQueries: ['EditCollectivePage'], awaitRefetchQueries: true },
+      // The form reads `collective` from this query
+      {
+        refetchQueries: [{ query: accountSettingsQuery, variables: { slug: collective.slug } }],
+        awaitRefetchQueries: true,
+      },
     );
   const [editSetting, { loading: isSubmittingSetting, error: settingError }] = useMutation<
     EditAccountSettingMutation,
@@ -293,7 +287,7 @@ const Policies = ({ collective }: PoliciesProps) => {
 
   // Data and data handling
   const collectiveContributionFilteringCategories = get(data, 'account.settings.moderation.rejectedCategories', null);
-  const collectiveContributionPolicy = get(collective, 'contributionPolicy', null);
+  const collectiveContributionPolicy = 'contributionPolicy' in collective ? collective.contributionPolicy : null;
   // `settings` is an untyped JSON column, these are the types of the values this form saves
   const collectiveDisableExpenseSubmission = get(
     collective,
@@ -304,7 +298,7 @@ const Policies = ({ collective }: PoliciesProps) => {
     string,
     boolean
   >;
-  const numberOfAdmins = size(filter(collective.members, m => m.role === 'ADMIN'));
+  const numberOfAdmins = collective.admins.totalCount ?? 0;
   const policies = omitDeep(data?.account?.policies || {}, ['__typename']);
 
   const selectOptions = React.useMemo(() => {
@@ -326,7 +320,7 @@ const Policies = ({ collective }: PoliciesProps) => {
     },
     async onSubmit(values) {
       const { contributionPolicy, disablePublicExpenseSubmission, expenseTypes, policies } = values;
-      const accountReference = { legacyId: collective.id };
+      const accountReference = { id: collective.id };
 
       try {
         // One after the other, the contribution policy last because it refetches the collective
@@ -345,18 +339,14 @@ const Policies = ({ collective }: PoliciesProps) => {
         await Promise.all([
           updateCategories({
             variables: {
-              account: {
-                legacyId: collective.id,
-              },
+              account: accountReference,
               key: 'moderation',
               value: { rejectedCategories: selectedRejectCategories },
             },
           }),
           setPolicies({
             variables: {
-              account: {
-                legacyId: collective.id,
-              },
+              account: accountReference,
               policies,
             },
           }),
@@ -440,7 +430,7 @@ const Policies = ({ collective }: PoliciesProps) => {
       {error && <MessageBoxGraphqlError error={error} />}
       <form onSubmit={formik.handleSubmit} className="space-y-12">
         <Container>
-          {collective.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] !== 'UNSUPPORTED' && (
+          {isFeatureSupported(collective, FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS) && (
             <Container mb={4}>
               <SettingsSectionTitle>
                 <FormattedMessage defaultMessage="Contributions" id="Contributions" />

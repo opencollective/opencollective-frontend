@@ -859,7 +859,6 @@
   "collective.archive.subscriptions": "Recurring financial contributions will be automatically canceled, and all pending expenses will be marked as canceled.",
   "collective.archive.title": "归档{type, select, EVENT {此活动} PROJECT {此项目} FUND {此资金} COLLECTIVE {此集体} ORGANIZATION {此组织} other {此账号}}",
   "collective.balance.description": "转账余额到 {type, select, PROJECT {集体} EVENT {集体} other {财政主机}} {type, select, EVENT {事件} PROJECT {项目} FUND {基金} COLLECTIVE {集体} other {帐户}} 余额必须为零才能存档 {type, select, EVENT {事件} PROJECT {项目} other {或更改主机}} {type, select, EVENT {} PROJECT {} other {或者你可以提交一笔费用或捐赠给另一个集体以零余额}}",
-  "collective.balance.notAvailable": "主管未开启这项功能的支持。你可以捐款财政余额给其他社群，或在遇到阻碍时与支持人员联系。",
   "collective.balance.title": "空的{type, select, EVENT {事件} PROJECT {项目} FUND {资金} COLLECTIVE {集体} other {账号}}余额",
   "collective.card.memberOf.count": "贡献给 {n, plural, one {集体} other {集体}}",
   "collective.card.stats.backers": "{n, plural, one {支持者} other {支持者}}",
