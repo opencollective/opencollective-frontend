@@ -123,7 +123,7 @@
     "react-verification-input": "4.2.2",
     "react-window": "2.5.6",
     "recharts": "3.11.3",
-    "redis": "6.3.1",
+    "redis": "6.4.0",
     "sanitize-html": "2.18.2",
     "slugify": "1.6.9",
     "spdx-license-list": "6.12.0",
