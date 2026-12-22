@@ -6,6 +6,7 @@ import { FormattedMessage } from 'react-intl';
 import Turnstile from 'react-turnstile';
 
 import { getEnvVar } from '../lib/env-utils';
+import { useIsDarkModeActive } from '../lib/hooks/useDashboardTheme';
 import useRecaptcha from '../lib/hooks/useRecaptcha';
 import { getTurnstileErrorCode, isVisitorSideTurnstileError } from '../lib/turnstile-errors';
 import { parseToBoolean } from '../lib/utils';
@@ -104,6 +105,7 @@ const Captcha = React.forwardRef<HCaptcha, CaptchaProps>(
     const handleVerify = (obj: CaptchaResult) => {
       onVerify({ ...obj, provider });
     };
+    const captchaTheme = useIsDarkModeActive() ? 'dark' : 'light';
     const reportedTurnstileErrorCodes = React.useRef(new Set<string>());
     const handleError = (err: unknown) => {
       Sentry.captureException(err);
@@ -147,6 +149,7 @@ const Captcha = React.forwardRef<HCaptcha, CaptchaProps>(
           sitekey={HCAPTCHA_SITEKEY}
           onVerify={token => handleVerify({ provider, token })}
           onError={handleError}
+          theme={captchaTheme}
         />
       );
     } else if (provider === PROVIDERS.RECAPTCHA && RECAPTCHA_SITE_KEY) {
@@ -159,7 +162,7 @@ const Captcha = React.forwardRef<HCaptcha, CaptchaProps>(
           onError={handleTurnstileError}
           appearance="execute"
           refreshExpired="auto"
-          theme="light"
+          theme={captchaTheme}
           {...props}
         />
       );

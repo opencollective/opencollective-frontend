@@ -12,14 +12,14 @@ import { P } from './Text';
 
 const GlobalWarningContainer = styled.div`
   width: 100;
-  background: #ffffc2;
+  background: ${props => props.theme.colors.yellow[100]};
   font-weight: 400;
   font-size: 14px;
   line-height: 20px;
   text-align: center;
   padding: 14px;
-  border-top: 1px solid #eaeaec;
-  color: #0c2d66;
+  border-top: 1px solid ${props => props.theme.colors.black[200]};
+  color: ${props => props.theme.colors.blue[900]};
 `;
 
 /**

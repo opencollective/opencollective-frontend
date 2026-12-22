@@ -77,7 +77,7 @@ const ThreadActivity = ({ activity }: { activity: ThreadActivityData }) => {
                 }}
               />
             </div>
-            <Span color="#4b5563" fontSize="12px">
+            <Span color="black.700" fontSize="12px">
               <FormattedMessage
                 defaultMessage="on {date}"
                 id="mzGohi"

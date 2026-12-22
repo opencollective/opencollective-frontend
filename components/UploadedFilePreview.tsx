@@ -104,7 +104,7 @@ const UploadedFilePreview = ({
   fileSize = undefined,
   fileType = undefined,
   showFileName = undefined,
-  border = '1px solid #dcdee0',
+  border = '1px solid',
   openFileViewer = undefined,
   ...props
 }: UploadedFilePreviewProps) => {
@@ -127,14 +127,14 @@ const UploadedFilePreview = ({
   } else if (!url && props.onClick) {
     content = (
       <React.Fragment>
-        <FileTextIcon color="#dcdee0" size="60%" />
-        <DownloadIcon color="#b3b3b3" size="30%" />
+        <FileTextIcon className="text-neutral-300" size="60%" />
+        <DownloadIcon className="text-neutral-400" size="30%" />
       </React.Fragment>
     );
   } else if (!url) {
-    content = <FileText color="#dcdee0" size="60%" />;
+    content = <FileText className="text-neutral-300" size="60%" />;
   } else if (isText) {
-    content = <FileTextIcon color="#dcdee0" size="60%" />;
+    content = <FileTextIcon className="text-neutral-300" size="60%" />;
   } else if (isPdf) {
     content = <Image src="/static/images/mime-pdf.png" width={244} height={289} alt={alt || fileName || 'PDF file'} />;
   } else {
@@ -171,7 +171,13 @@ const UploadedFilePreview = ({
 
   return (
     <MainContainer color="black.700" {...props} maxWidth={size} {...getContainerAttributes()}>
-      <CardContainer size={size} maxHeight={maxHeight} title={fileName ?? undefined} border={border}>
+      <CardContainer
+        size={size}
+        maxHeight={maxHeight}
+        title={fileName ?? undefined}
+        border={border}
+        borderColor="black.300"
+      >
         {content}
       </CardContainer>
       {showFileName && (

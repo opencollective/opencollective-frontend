@@ -58,7 +58,7 @@ const DetailColumnHeader = styled.div`
   line-height: 14px;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: #c4c7cc;
+  color: ${props => props.theme.colors.black[400]};
 `;
 
 const ButtonsContainer = styled.div.attrs<{ 'data-cy'?: string }>({ 'data-cy': 'expense-actions' })`
@@ -362,7 +362,7 @@ const ExpenseBudgetItem = ({
                         {' • '}
                         {expense.comments?.totalCount}
                         &nbsp;
-                        <CommentIcon size={14} color="#4D4F51" />
+                        <CommentIcon size={14} className="text-slate-700" />
                       </React.Fragment>
                     )}
                   </React.Fragment>

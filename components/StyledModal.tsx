@@ -16,7 +16,7 @@ import WarnIfUnsavedChanges from './WarnIfUnsavedChanges';
 
 const Header = styled(Container)`
   font-size: 20px;
-  color: #090a0a;
+  color: ${props => props.theme.colors.black[900]};
   font-weight: 600;
   display: flex;
   text-shadow: none;
@@ -37,7 +37,7 @@ const Divider = styled.div<DividerProps>`
   ${margin}
   width: 100%;
   height: 1px;
-  background-color: #e1e4e6;
+  background-color: ${props => props.theme.colors.black[300]};
   ${props =>
     props.isFullWidth &&
     css`
@@ -49,7 +49,7 @@ const Divider = styled.div<DividerProps>`
 const CloseIcon = styled(X)`
   height: 20px;
   width: 20px;
-  color: #76777a;
+  color: ${props => props.theme.colors.black[600]};
   vertical-align: middle;
   cursor: pointer;
 `;

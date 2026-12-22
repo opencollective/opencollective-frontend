@@ -19,7 +19,7 @@ const LinksContainer = styled.div`
   a {
     text-decoration-line: underline;
     text-underline-offset: 3px;
-    color: #323334;
+    color: ${props => props.theme.colors.black[800]};
   }
   a:hover {
     color: #DC5F7D;

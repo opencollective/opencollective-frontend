@@ -73,7 +73,7 @@ const Home = ({ accountSlug, account }: DashboardSectionProps) => {
           {({ dismiss }: { dismiss: () => void }) => (
             <Alert className="relative mb-8 flex items-start gap-4 fade-in">
               <Image
-                className="block h-12 w-12 xl:hidden"
+                className="block h-12 w-12 xl:hidden dark:invert"
                 alt="Illustration of plant"
                 width={48}
                 height={48}
@@ -82,7 +82,7 @@ const Home = ({ accountSlug, account }: DashboardSectionProps) => {
               <div>
                 <div className="mb-2 flex items-start gap-3">
                   <Image
-                    className="hidden h-12 w-12 xl:block"
+                    className="hidden h-12 w-12 xl:block dark:invert"
                     alt="Illustration of plant"
                     width={48}
                     height={48}

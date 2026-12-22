@@ -72,7 +72,7 @@ const CollapseBtn = styled.div<CollapseBtnProps>`
   justify-content: center;
   align-items: center;
   border-radius: 50%;
-  border: 1px solid #dcdee0;
+  border: 1px solid ${props => props.theme.colors.black[300]};
 
   svg {
     stroke-width: 1.5;

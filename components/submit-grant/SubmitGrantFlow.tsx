@@ -127,7 +127,7 @@ function SubmitGrantDialog(props: SubmitGrantDialogProps) {
           props.handleOnClose?.();
         }}
       >
-        <div className="flex h-dvh max-w-screen min-w-screen flex-col overflow-hidden sm:bg-[#F8FAFC]">
+        <div className="flex h-dvh max-w-screen min-w-screen flex-col overflow-hidden sm:bg-slate-50">
           <header className="flex min-w-screen items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-10">
             <span className="text-xl leading-7 font-bold text-slate-800">
               {!submittedGrantId && (
@@ -192,7 +192,7 @@ function SubmitGrantDialog(props: SubmitGrantDialogProps) {
             )}
           </main>
           {submittedGrantId && (
-            <DialogFooter className="z-30 flex justify-center border-t bg-[#BBE0FF] p-4 text-sm leading-5 text-[#184090] sm:justify-center sm:px-0">
+            <DialogFooter className="z-30 flex justify-center border-t bg-blue-200 p-4 text-sm leading-5 text-blue-900 sm:justify-center sm:px-0">
               <FormattedMessage
                 defaultMessage="To view your requests: <link>View All Grants</link>"
                 id="aomx++"
@@ -415,7 +415,7 @@ function SubmitGrantDialogContent(props: SubmitGrantDialogContentProps) {
             <div className="px-4 pb-4">
               <FormContainer activeHeader={steps.activeHeaderName!} onVisibleSectionChange={onVisibleSectionChange} />
             </div>
-            <div className="sticky bottom-0 z-20 sm:bg-[#F8FAFC]">
+            <div className="sticky bottom-0 z-20 sm:bg-slate-50">
               <div className="flex justify-between px-4 py-4">
                 {activeHeader.previousButtonMessage ? (
                   <Button variant="outline" onClick={onBackStepClick} disabled={expenseForm.isSubmitting}>

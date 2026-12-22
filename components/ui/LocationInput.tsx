@@ -124,8 +124,8 @@ const LocationInput = ({ value, onChange, placeholder }: LocationInputProps) => 
               display: flex;
               flex-direction: column;
               margin-top: 1.25em;
-              background-color: #FFF;
-              border: 1px solid oklch(0.929 0.013 255.508);
+              background-color: var(--popover);
+              border: 1px solid var(--border);
               border-radius: 10px;
               margin-left: -1em;
               margin-right: -1em;
@@ -137,7 +137,7 @@ const LocationInput = ({ value, onChange, placeholder }: LocationInputProps) => 
               cursor: pointer;
               padding: 8px 12px;
               &:hover {
-                background-color: oklch(96.8% 0.007 247.896);
+                background-color: var(--accent);
               }
             }
           `}</style>

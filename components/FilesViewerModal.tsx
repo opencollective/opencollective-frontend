@@ -152,10 +152,10 @@ const StyledArrowButton = styled.button<{
       ${props.direction === 'left' ? 'left: 0' : 'right: 0'};
     `}
   &:hover {
-    background: ${themeGet('colors.primary.700')};
+    background: ${themeGet('colors.primary.600')};
   }
   &:focus {
-    background: ${themeGet('colors.primary.700')};
+    background: ${themeGet('colors.primary.600')};
   }
 `;
 

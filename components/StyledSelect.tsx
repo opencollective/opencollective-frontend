@@ -192,7 +192,7 @@ const getComponents = (components: StyledSelectProps['components'], useSearchIco
 /**
  * Adapts react-select's colors to the dark theme.
  */
-const getDarkSelectTheme =
+export const getDarkSelectTheme =
   (selectTheme: StyledSelectProps['theme'], theme: DefaultTheme) => (baseTheme: ReactSelectTheme) => {
     const base = typeof selectTheme === 'function' ? selectTheme(baseTheme) : { ...baseTheme, ...selectTheme };
     const { black, white, primary, red } = theme.colors;

@@ -725,7 +725,7 @@ const VendorForm = ({ vendor, host, onSuccess, onCancel, isModal, supportsTaxFor
               {!props.hidePayoutMethod && (
                 <React.Fragment>
                   <div className="mt-3 grow">
-                    <p className="mb-2 text-[#4D4F51]">
+                    <p className="mb-2 text-slate-700">
                       <FormattedMessage
                         id="OptionalFieldLabel"
                         defaultMessage="{field} (optional)"

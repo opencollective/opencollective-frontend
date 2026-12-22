@@ -112,7 +112,7 @@ const MembershipLine = ({ user, membership, closeDrawer }: MembershipLineProps) 
           <Tooltip>
             <TooltipTrigger>
               <Link
-                className="flex h-7 w-7 items-center justify-center rounded-md border bg-white text-slate-950 opacity-0 transition-all group-hover:opacity-100 hover:border-white hover:bg-slate-900 hover:text-white"
+                className="flex h-7 w-7 items-center justify-center rounded-md border bg-white text-slate-950 opacity-0 transition-all group-hover:opacity-100 hover:border-white hover:bg-slate-900 hover:text-slate-50"
                 href={getDashboardRoute(membership.collective)}
                 onClick={closeDrawer}
               >
@@ -305,7 +305,8 @@ const ProfileMenuMemberships = ({ user, closeDrawer }: ProfileMenuMembershipsPro
                               justifyContent="center"
                               alignItems="center"
                               borderRadius="100%"
-                              border="1px solid #C4C7CC"
+                              border="1px solid"
+                              borderColor="black.400"
                               mr="16px"
                               width="24px"
                               height="24px"

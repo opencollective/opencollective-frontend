@@ -220,15 +220,11 @@ export const CustomPaymentMethodInstructions = ({
         </p>
       )}
       {qrCodeData && (
-        <div
-          className={cn(
-            'relative mt-6 overflow-hidden rounded-xl border border-oc-blue-tints-050 bg-oc-blue-tints-050 p-4 sm:p-5',
-          )}
-        >
+        <div className={cn('relative mt-6 overflow-hidden rounded-xl border border-blue-50 bg-blue-50 p-4 sm:p-5')}>
           <div className="relative grid gap-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-start md:gap-8">
             <div className="min-w-0 py-3 text-start">
               <div className="mb-3 flex items-start gap-2.5">
-                <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-oc-blue-tints-700" aria-hidden />
+                <Smartphone className="mt-0.5 h-5 w-5 shrink-0 text-blue-700" aria-hidden />
                 <h3 className="text-base font-semibold text-gray-900">
                   <FormattedMessage defaultMessage="Scan to pay" id="eE6omW" />
                 </h3>
@@ -244,7 +240,7 @@ export const CustomPaymentMethodInstructions = ({
                   href={EPC_QR_WIKI}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex max-w-full items-center gap-1.5 text-xs text-gray-500 underline decoration-gray-400/50 underline-offset-2 transition-colors hover:text-oc-blue-tints-700 hover:decoration-oc-blue-tints-700/40"
+                  className="inline-flex max-w-full items-center gap-1.5 text-xs text-gray-500 underline decoration-gray-400/50 underline-offset-2 transition-colors hover:text-blue-700 hover:decoration-blue-700/40"
                 >
                   <CircleHelp className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
                   <FormattedMessage defaultMessage="Learn more about EPC QR" id="7SKbnh" />
@@ -252,7 +248,8 @@ export const CustomPaymentMethodInstructions = ({
               </p>
             </div>
             <div className="flex justify-center md:justify-end">
-              <div className="rounded-lg border border-gray-200/80 bg-white p-4 shadow-sm">
+              {/* Keep a white margin around the QR code in dark mode, scanners need it */}
+              <div className="rounded-lg border border-gray-200/80 bg-white p-4 shadow-sm dark:bg-[#fff]">
                 <QRCodeSVG value={qrCodeData} size={192} level="L" data-cy="qr-code" />
               </div>
             </div>

@@ -89,7 +89,7 @@ const DetailColumnHeader = styled.div`
   line-height: 14px;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: #c4c7cc;
+  color: ${props => props.theme.colors.black[400]};
   margin-bottom: 2px;
 `;
 

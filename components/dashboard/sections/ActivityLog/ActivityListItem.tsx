@@ -13,12 +13,12 @@ const MetadataContainer = styled.div`
   display: flex;
   align-items: center;
   grid-gap: 8px;
-  color: #4d4f51;
+  color: ${props => props.theme.colors.black[700]};
   a {
-    color: #4d4f51;
+    color: ${props => props.theme.colors.black[700]};
     text-decoration: none;
     &:hover {
-      color: #4e5052;
+      color: ${props => props.theme.colors.black[800]};
     }
   }
 `;

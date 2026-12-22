@@ -98,7 +98,7 @@ const AcceptRejectButtons = ({
                 setAction('APPROVE');
                 onApprove();
               }}
-              className="border-[#51E094] text-[#256643] hover:bg-[#51E094] hover:text-white"
+              className="border-green-400 text-green-800 hover:bg-green-400 hover:text-white"
             >
               <Check size={14} className="inline-block" />
               &nbsp; <FormattedMessage id="actions.approve" defaultMessage="Approve" />

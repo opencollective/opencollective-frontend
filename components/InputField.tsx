@@ -123,7 +123,7 @@ const InputFieldContainer = styled.div`
 `;
 
 const HelpBlock = styled(Box)`
-  color: #737373;
+  color: ${props => props.theme.colors.black[600]};
   font-size: 0.75rem;
 `;
 

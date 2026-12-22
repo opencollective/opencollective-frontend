@@ -62,7 +62,7 @@ const CollapseBtn = styled.div<{ size?: number | string; ml?: number }>`
   justify-content: center;
   align-items: center;
   border-radius: 50%;
-  border: 1px solid #dcdee0;
+  border: 1px solid ${themeGet('colors.black.300')};
 
   svg {
     stroke-width: 1.5;
@@ -151,7 +151,7 @@ const EntryContainer = styled.div<EntryContainerProps>`
     ${props =>
       props.withBorderLeft &&
       css`
-        border-left: 1px solid #dcdee0;
+        border-left: 1px solid ${themeGet('colors.black.300')};
         padding-left: 8px;
 
         &:focus-within,

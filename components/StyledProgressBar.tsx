@@ -47,7 +47,7 @@ type Props = {
 const StyledProgressBar = ({
   percentage,
   color = 'green.500',
-  backgroundColor = 'rgba(9, 10, 10, 0.04)',
+  backgroundColor = 'black.100',
   height = 4,
   borderRadius = 16,
 }: Props) => {

@@ -35,7 +35,7 @@ export const DropdownArrow = styled('div')`
 
   &::before {
     border-width: 0 1.5em 1em 1.5em;
-    border-color: transparent transparent white transparent;
+    border-color: transparent transparent ${props => props.theme.colors.white.full} transparent;
     filter: drop-shadow(0 0 0 grey);
     content: '';
     margin: auto;

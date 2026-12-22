@@ -20,7 +20,7 @@ type StepVisualProps = {
 const Circle = styled.svg<StepVisualProps>`
   circle {
     fill: ${themeGet('colors.white.full')};
-    stroke: #c4c7cc;
+    stroke: ${themeGet('colors.black.400')};
     stroke-width: 1px;
 
     ${props =>
@@ -55,6 +55,7 @@ const Circle = styled.svg<StepVisualProps>`
 
   text {
     font-size: 14px;
+    fill: ${themeGet('colors.black.900')};
     ${props =>
       !props.disabled &&
       css`
@@ -70,7 +71,7 @@ const Bubble = styled(Flex)<StepVisualProps>`
   width: 34px;
   border-radius: 16px;
   cursor: default;
-  color: #c4c7cc;
+  color: ${themeGet('colors.black.400')};
   background: ${themeGet('colors.white.full')};
   transition:
     box-shadow 0.3s,
@@ -135,7 +136,7 @@ const SeparatorLine = styled((props: SeparatorLineProps & React.ComponentProps<t
   flex-shrink: 1;
   line {
     stroke-width: 1;
-    stroke: #c4c7cc;
+    stroke: ${themeGet('colors.black.400')};
     transition: stroke 0.3s;
   }
 
@@ -163,7 +164,7 @@ const StepsOuter = styled(Flex)`
   padding: 12px 16px;
 
   @media (max-width: 640px) {
-    background: #f5f7fa;
+    background: ${themeGet('colors.black.50')};
   }
 `;
 
@@ -215,11 +216,11 @@ const PieProgress = styled(Box)<PieProps>`
     `}
 `;
 
-const PieShadow = styled(Box)<PieProps & { bgColor?: string }>`
+const PieShadow = styled(Box)<PieProps>`
   width: 100%;
   height: 100%;
   ${props => css`
-    border: ${props.pieSize / 10}px solid ${props.bgColor};
+    border: ${props.pieSize / 10}px solid ${themeGet('colors.black.300')};
   `}
   border-radius: 50%;
 `;
@@ -231,7 +232,7 @@ const PieHalfCircle = styled(Box)<PieProps>`
   left: 0;
   top: 0;
   ${props => css`
-    border: ${props.pieSize / 10}px solid #3498db;
+    border: ${props.pieSize / 10}px solid ${themeGet('colors.primary.500')};
     clip: rect(0, ${props.pieSize / 2}px, ${props.pieSize}px, 0);
   `}
   border-radius: 50%;
@@ -330,7 +331,6 @@ const StepsProgress = ({
   const mobileNextStepIdx = mobileNextStepName ? steps.findIndex(step => step.name === mobileNextStepName) : -1;
   const mobileNextStep = mobileNextStepIdx !== -1 && steps[mobileNextStepIdx];
   const progress = allCompleted ? 100 : (100 / steps.length) * (mobileStepIdx + 1);
-  const bgColor = '#D9DBDD';
   const pieSize = 56;
 
   return (
@@ -361,7 +361,7 @@ const StepsProgress = ({
                   <PieHalfCircleLeft progress={progress} pieSize={pieSize} />
                   <PieHalfCircleRight progress={progress} pieSize={pieSize} />
                 </PieProgress>
-                <PieShadow pieSize={pieSize} bgColor={bgColor} />
+                <PieShadow pieSize={pieSize} />
               </PieProgressWrapper>
               <P color="black.700" fontSize="12px">
                 <FormattedMessage

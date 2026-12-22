@@ -13,6 +13,7 @@ import type {
   ExpenseReferenceInput,
 } from '@/lib/graphql/types/v2/graphql';
 import { ExpenseType, PaymentMethodService } from '@/lib/graphql/types/v2/graphql';
+import { useIsDarkModeActive } from '@/lib/hooks/useDashboardTheme';
 import { getPaymentMethodName } from '@/lib/payment_method_label';
 import { getPaymentMethodIcon, getPaymentMethodMetadata } from '@/lib/payment-method-utils';
 import { confirmPayment } from '@/lib/stripe/confirm-payment';
@@ -86,11 +87,12 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
     setSelectedPaymentMethodId(savedPaymentMethods?.length ? savedPaymentMethods[0].id : 'new-payment-method');
   }, [savedPaymentMethods, selectedPaymentMethodId, loading]);
 
+  const isDark = useIsDarkModeActive();
   const options: StripeElementsOptions = {
     // The payment intent is loaded before the elements are rendered (see the `loading` check)
     clientSecret: paymentIntent?.client_secret as string | undefined,
     appearance: {
-      theme: 'stripe',
+      theme: isDark ? 'night' : 'stripe',
       variables: {
         fontFamily: 'Inter, sans-serif',
       },
