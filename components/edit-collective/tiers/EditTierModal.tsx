@@ -691,7 +691,7 @@ const EditModalActionsContainer = styled(Flex)`
 `;
 
 const FieldDescription = styled.div`
-  color: ${props => props.theme.colors.black[600]};
+  color: var(--color-neutral-500);
   font-size: 0.75rem;
 `;
 

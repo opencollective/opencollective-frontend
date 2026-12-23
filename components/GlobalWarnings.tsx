@@ -1,6 +1,6 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
-import { styled } from 'styled-components';
+import { css, styled } from 'styled-components';
 
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 import { getDashboardRoute } from '../lib/url-helpers';
@@ -20,6 +20,15 @@ const GlobalWarningContainer = styled.div`
   padding: 14px;
   border-top: 1px solid ${props => props.theme.colors.black[200]};
   color: ${props => props.theme.colors.blue[900]};
+
+  /** The default link color is not readable on the dark yellow background */
+  ${props =>
+    props.theme.isDark &&
+    css`
+      a {
+        color: ${props.theme.colors.blue[700]};
+      }
+    `}
 `;
 
 /**

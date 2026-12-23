@@ -58,7 +58,7 @@ const DetailColumnHeader = styled.div`
   line-height: 14px;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: ${props => props.theme.colors.black[400]};
+  color: ${({ theme }) => (theme.isDark ? theme.colors.black[500] : theme.colors.black[400])};
 `;
 
 const ButtonsContainer = styled.div.attrs<{ 'data-cy'?: string }>({ 'data-cy': 'expense-actions' })`

@@ -104,7 +104,7 @@ const UploadedFilePreview = ({
   fileSize = undefined,
   fileType = undefined,
   showFileName = undefined,
-  border = '1px solid',
+  border,
   openFileViewer = undefined,
   ...props
 }: UploadedFilePreviewProps) => {
@@ -175,8 +175,8 @@ const UploadedFilePreview = ({
         size={size}
         maxHeight={maxHeight}
         title={fileName ?? undefined}
-        border={border}
-        borderColor="black.300"
+        border={border ?? '1px solid'}
+        borderColor={border ? undefined : 'black.300'}
       >
         {content}
       </CardContainer>
