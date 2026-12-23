@@ -23,9 +23,11 @@ jest.mock('@apollo/client', () => {
   };
 });
 
+let mockLoggedInUser: { isHostAdmin: () => boolean } | null = null;
+
 jest.mock('../../lib/hooks/useLoggedInUser', () => ({
   __esModule: true,
-  default: () => ({ LoggedInUser: null }),
+  default: () => ({ LoggedInUser: mockLoggedInUser }),
 }));
 
 jest.mock('../../lib/hooks/useQueryFilter', () => ({
@@ -47,6 +49,7 @@ jest.mock('./ExpenseInfoSidebar', () => () => null);
 describe('ExpensesPage', () => {
   beforeEach(() => {
     useQueryMock.mockClear();
+    mockLoggedInUser = null;
   });
 
   it('uses cache-and-network so newly submitted expenses appear without a manual refresh', () => {
@@ -65,5 +68,25 @@ describe('ExpensesPage', () => {
     const expensesCall = useQueryMock.mock.calls.find(call => call[0] === expensesPageQuery);
     expect(expensesCall).toBeDefined();
     expect(expensesCall?.[1]).toEqual(expect.objectContaining({ fetchPolicy: 'cache-and-network' }));
+  });
+
+  it.each([
+    ['host admins', { isHostAdmin: () => true }, true],
+    ['other users', { isHostAdmin: () => false }, false],
+    ['logged out users', null, false],
+  ])('sets includeSecurityChecks for %s', (_, user, includeSecurityChecks) => {
+    mockLoggedInUser = user;
+    render(
+      withRequiredProviders(
+        <Expenses
+          account={{ id: 'acc-1', slug: 'test-collective', legacyId: 1 } as ExpensesPageQuery['account']}
+          expenses={undefined as unknown as ExpensesPageQuery['expenses']}
+          direction={EXPENSE_DIRECTION.RECEIVED}
+        />,
+      ),
+    );
+
+    const expensesCall = useQueryMock.mock.calls.find(call => call[0] === expensesPageQuery);
+    expect(expensesCall?.[1].variables).toEqual(expect.objectContaining({ includeSecurityChecks }));
   });
 });
