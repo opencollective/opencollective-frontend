@@ -56,7 +56,7 @@ export function normalizeLocation(href: string): string {
 
   // Only keep the parameters that are used in the reports
   for (const param of [...url.searchParams.keys()]) {
-    if (!/^(utm_\w+|ref|source|status)$/.test(param)) {
+    if (!/^(utm_\w+|gclid|msclkid|ref|source|status)$/.test(param)) {
       url.searchParams.delete(param);
     }
   }
