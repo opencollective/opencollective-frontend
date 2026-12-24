@@ -41,7 +41,6 @@ import injectIntl from '@/lib/injectIntl';
 import type LoggedInUser from '@/lib/LoggedInUser';
 
 import { getI18nLink, I18nBold } from '../../components/I18nFormatters';
-import Image from '../../components/Image';
 import Loading from '../../components/Loading';
 import MessageBox from '../../components/MessageBox';
 import StyledLink from '../../components/StyledLink';
@@ -49,6 +48,7 @@ import { withUser } from '../../components/UserProvider';
 
 import { isValidExternalRedirect } from '../../pages/external-redirect';
 import Avatar from '../Avatar';
+import { SkateboardRide } from '../illustrations/SkateboardRide';
 import Link from '../Link';
 import { CustomPaymentMethodInstructions } from '../manual-payment-provider/CustomPaymentMethodInstructions';
 import { getManualPaymentProviderIconComponent } from '../manual-payment-provider/ManualPaymentProviderIcon';
@@ -349,11 +349,7 @@ class ContributionFlowSuccess extends React.Component<
 
     return (
       <div className="flex flex-col justify-center p-2">
-        {callsToAction.length >= 2 && (
-          <div className="mx-auto mb-4 max-w-full">
-            <Image alt="" width={216} height={152} src="/static/images/success-illustration.jpg" />
-          </div>
-        )}
+        {callsToAction.length >= 2 && <SkateboardRide className="mx-auto mb-4 w-[216px] max-w-full" />}
         {callsToAction.map((type, idx) => (
           <SuccessCTA
             key={type}
