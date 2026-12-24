@@ -58,11 +58,11 @@ import SettingsSectionTitle from './SettingsSectionTitle';
 const EXPENSE_POLICY_MAX_LENGTH = 16000; // max in database is ~15,500
 const CONTRIBUTION_POLICY_MAX_LENGTH = 3000; // 600 words * 5 characters average length word
 
-// Statutory US tax form threshold post-2026, used as the placeholder shown when no
-// custom threshold is set. Mirrors US_TAX_FORM_THRESHOLD_POST_2026 in the API; when the
-// policy is unset the API falls back to this value, so the UI only displays it as a hint
-// and never persists it unless the host explicitly sets a threshold.
-const DEFAULT_US_TAX_FORM_THRESHOLD_POST_2026 = 2000e2; // $2,000
+// Current statutory US tax form threshold (2027: $2,100), mirroring `getDefaultUSTaxFormThreshold`
+// in the API. When the policy is unset, the API applies its own year-based default. This value is
+// shown as the input placeholder, and it is also saved as the host's custom threshold when they pick
+// "Collect over a threshold" or clear the amount input. Update it when the IRS publishes a new figure.
+const DEFAULT_US_TAX_FORM_THRESHOLD = 2100e2; // $2,100
 
 const editContributionPolicyMutation = gql`
   mutation EditAccountContributionPolicy($account: AccountUpdateInput!) {
@@ -1257,7 +1257,7 @@ const Policies = ({ collective }: PoliciesProps) => {
                     if (value === 'ALWAYS') {
                       set(newPolicies, 'TAX_FORM_THRESHOLDS.US', 0);
                     } else {
-                      set(newPolicies, 'TAX_FORM_THRESHOLDS.US', DEFAULT_US_TAX_FORM_THRESHOLD_POST_2026);
+                      set(newPolicies, 'TAX_FORM_THRESHOLDS.US', DEFAULT_US_TAX_FORM_THRESHOLD);
                     }
                     formik.setFieldValue('policies', newPolicies);
                   }}
@@ -1284,7 +1284,7 @@ const Policies = ({ collective }: PoliciesProps) => {
                       disabled={isUpgradeRequiredForTaxForms || isSettingPolicies}
                       currency={data?.account?.currency || collective.currency || 'USD'}
                       currencyDisplay="CODE"
-                      placeholder={`${DEFAULT_US_TAX_FORM_THRESHOLD_POST_2026 / 100}.00`}
+                      placeholder={`${DEFAULT_US_TAX_FORM_THRESHOLD / 100}.00`}
                       value={
                         isNil(formik.values.policies?.TAX_FORM_THRESHOLDS?.US)
                           ? undefined
@@ -1295,7 +1295,7 @@ const Policies = ({ collective }: PoliciesProps) => {
                         set(
                           newPolicies,
                           'TAX_FORM_THRESHOLDS.US',
-                          !isNil(value) ? value : DEFAULT_US_TAX_FORM_THRESHOLD_POST_2026,
+                          !isNil(value) ? value : DEFAULT_US_TAX_FORM_THRESHOLD,
                         );
                         formik.setFieldValue('policies', newPolicies);
                       }}
@@ -1340,7 +1340,7 @@ const Policies = ({ collective }: PoliciesProps) => {
                     if (value === 'ALWAYS') {
                       set(newPolicies, 'TAX_FORM_THRESHOLDS.NON_US', 0);
                     } else {
-                      set(newPolicies, 'TAX_FORM_THRESHOLDS.NON_US', DEFAULT_US_TAX_FORM_THRESHOLD_POST_2026);
+                      set(newPolicies, 'TAX_FORM_THRESHOLDS.NON_US', DEFAULT_US_TAX_FORM_THRESHOLD);
                     }
                     formik.setFieldValue('policies', newPolicies);
                   }}
@@ -1367,7 +1367,7 @@ const Policies = ({ collective }: PoliciesProps) => {
                       disabled={isUpgradeRequiredForTaxForms || isSettingPolicies}
                       currency={data?.account?.currency || collective.currency || 'USD'}
                       currencyDisplay="CODE"
-                      placeholder={`${DEFAULT_US_TAX_FORM_THRESHOLD_POST_2026 / 100}.00`}
+                      placeholder={`${DEFAULT_US_TAX_FORM_THRESHOLD / 100}.00`}
                       value={
                         isNil(formik.values.policies?.TAX_FORM_THRESHOLDS?.NON_US)
                           ? undefined
@@ -1378,7 +1378,7 @@ const Policies = ({ collective }: PoliciesProps) => {
                         set(
                           newPolicies,
                           'TAX_FORM_THRESHOLDS.NON_US',
-                          !isNil(value) ? value : DEFAULT_US_TAX_FORM_THRESHOLD_POST_2026,
+                          !isNil(value) ? value : DEFAULT_US_TAX_FORM_THRESHOLD,
                         );
                         formik.setFieldValue('policies', newPolicies);
                       }}
