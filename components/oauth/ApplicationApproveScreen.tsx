@@ -132,6 +132,7 @@ const fetchAuthorize = (
   codeChallenge: string | null | undefined = null,
   codeChallengeMethod: string | null | undefined = null,
   allowed = false,
+  silent = false,
 ) => {
   const authorizeParams = new URLSearchParams({
     /* eslint-disable camelcase */
@@ -153,6 +154,11 @@ const fetchAuthorize = (
     if (scopes && scopes.length > 0) {
       // OAuth 2.0 specifies space-delimited scopes
       authorizeParams.set('scope', scopes.join(' '));
+    }
+
+    if (silent) {
+      // From OpenID Connect: the API answers `consent_required` if the user has not authorized the application yet
+      authorizeParams.set('prompt', 'none');
     }
   }
 
@@ -206,7 +212,7 @@ export const ApplicationApproveScreen = ({
     call: callAuthorize,
     loading,
     error,
-  } = useAsyncCall(async (allowed = true) => {
+  } = useAsyncCall(async (allowed = true, silent = false) => {
     if (isDisplayedInFrame()) {
       setFrameCheck('framed');
       setRedirecting(false);
@@ -223,6 +229,7 @@ export const ApplicationApproveScreen = ({
         codeChallenge,
         codeChallengeMethod,
         allowed,
+        silent,
       );
     } catch {
       setRedirecting(false); // To show errors with autoApprove
@@ -241,6 +248,9 @@ export const ApplicationApproveScreen = ({
       }
     } else {
       setRedirecting(false); // To show errors with autoApprove
+      if (body['error'] === 'consent_required') {
+        return; // The user has to choose on this screen
+      }
       throw new Error(body['error_description'] || body['error']);
     }
   });
@@ -254,7 +264,7 @@ export const ApplicationApproveScreen = ({
 
     setFrameCheck('ok');
     if (autoApprove) {
-      callAuthorize();
+      callAuthorize(true, true);
     }
   }, []);
 

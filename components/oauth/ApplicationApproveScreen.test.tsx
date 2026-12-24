@@ -68,7 +68,24 @@ describe('ApplicationApproveScreen', () => {
     expect(params.get('client_id')).toBe('client-id-1');
     expect(params.get('scope')).toBe('email');
     expect(params.get('allowed')).toBeNull();
+    expect(params.get('prompt')).toBeNull();
     expect(options.method).toBe('POST');
+  });
+
+  it('tells the API when it approves without a click, and shows the screen if the API wants one', async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ error: 'consent_required', error_description: 'Not authorized yet' }), // eslint-disable-line camelcase
+    });
+    renderScreen({ autoApprove: true });
+
+    const authorizeButton = await screen.findByRole('button', { name: 'Authorize' });
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Not authorized yet/)).not.toBeInTheDocument();
+    await userEvent.click(authorizeButton);
+
+    const prompts = fetchMock.mock.calls.map(([url]) => new URLSearchParams(url.split('?')[1]).get('prompt'));
+    expect(prompts).toEqual(['none', null]);
   });
 
   describe('when the page is displayed inside a frame', () => {
