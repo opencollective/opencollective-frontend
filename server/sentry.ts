@@ -2,6 +2,7 @@
 // client side thanks to the webpack config in next.config.js
 import type { Scope } from '@sentry/browser';
 import * as Sentry from '@sentry/nextjs';
+import { pick } from 'lodash-es';
 
 type NextContext = {
   req?: {
@@ -34,7 +35,7 @@ const updateScopeWithNextContext = (scope: Scope, ctx?: NextContext): void => {
       scope.setTag('ssr', true);
       scope.setExtra('url', req!.url);
       scope.setExtra('method', req!.method);
-      scope.setExtra('headers', req!.headers);
+      scope.setExtra('headers', pick(req!.headers, ['host', 'user-agent', 'accept-language']));
       scope.setExtra('params', req!.params);
       scope.setExtra('query', req!.query);
     }
