@@ -26,7 +26,8 @@ export function structureQueryValues(queryValues: object) {
     // Check and extract 'mainKey' and 'subKey' from a structured key format 'mainKey[subKey]'
     const match = key.match(/^(\w+)\[(\w+)]$/);
 
-    if (match) {
+    // Reserved names are not filters: keep them flat
+    if (match && !(match[1] in Object.prototype)) {
       const [, mainKey, subKey] = match;
       setWith(nestedValues, [mainKey, subKey], value, Object);
     } else {
