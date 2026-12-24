@@ -35,6 +35,18 @@ describe('normalizeLocation', () => {
     );
   });
 
+  it('only keeps the parameters used in the reports', () => {
+    expect(
+      normalizeLocation('https://opencollective.com/webpack?utm_source=email&page=2&ref=blog&source=footer&q=test'),
+    ).toBe('https://opencollective.com/webpack?utm_source=email&ref=blog&source=footer');
+
+    expect(normalizeLocation('https://opencollective.com/webpack?page=2&gclid=test')).toBe(
+      'https://opencollective.com/webpack?gclid=test',
+    );
+
+    expect(normalizeLocation('https://opencollective.com/webpack?page=2')).toBe('https://opencollective.com/webpack');
+  });
+
   it('handles tokens', () => {
     expect(normalizeLocation('https://opencollective.com/signin/:token')).toBe(
       'https://opencollective.com/signin/[token]',

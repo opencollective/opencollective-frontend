@@ -17,6 +17,11 @@ export const requiresFullPageLoad = (url: string): boolean => {
 
 /** `routeChangeStart` handler: leaves the app for these paths and aborts the client-side navigation */
 export const forceFullPageLoad = (url: string) => {
+  // No page matches such a path
+  if (url.startsWith('//')) {
+    Router.events.emit('routeChangeError'); // Stops the NProgress indicator
+    throw new IgnorableError(`Invalid path ${url}`);
+  }
   if (requiresFullPageLoad(url)) {
     window.location.assign(url);
     Router.events.emit('routeChangeError'); // Stops the NProgress indicator if the user cancels the page unload

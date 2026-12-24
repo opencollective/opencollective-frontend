@@ -91,7 +91,8 @@ export default function ContributionsTable<S extends z.ZodObject<z.ZodRawShape>>
     action: EditOrderActions | null;
   }>({
     order: router.query.orderId ? { id: router.query.orderId as string } : null,
-    action: (router.query.action as EditOrderActions) ?? null,
+    // Stripe comes back to this page with this action, the only one to open from the URL
+    action: router.query.action === 'editPaymentMethod' ? 'editPaymentMethod' : null,
   });
 
   // If editOrderId is in URL, open it directly

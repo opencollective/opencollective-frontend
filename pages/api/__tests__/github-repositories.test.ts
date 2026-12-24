@@ -72,14 +72,14 @@ describe('/api/github-repositories proxy', () => {
     expect(calledUrl.toString()).not.toContain('access_token=victim-session-jwt');
   });
 
-  it('always includes api_key in the URL', async () => {
+  it('calls the API without URL parameters', async () => {
     const req = makeReq({ authorization: 'Bearer some-token' });
     const res = makeRes();
 
     await handler(req, res as unknown as NextApiResponse);
 
     const [calledUrl] = fetchMock.mock.calls[0];
-    expect(new URL(calledUrl.toString()).searchParams.get('api_key')).toBe('test-api-key');
+    expect(calledUrl.toString()).toBe('http://api.test/github-repositories');
   });
 
   it('returns the JSON from the API with the correct status', async () => {

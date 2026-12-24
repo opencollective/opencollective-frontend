@@ -15,6 +15,15 @@ const constructRoutePath = (href: string | NextLinkProps['href']) => {
   }
 };
 
+/** Removes the tabs and line breaks from the path: browsers ignore them */
+const cleanHref = (href: NextLinkProps['href']): NextLinkProps['href'] => {
+  if (typeof href === 'string') {
+    return href.replace(/[\t\r\n]/g, '');
+  } else {
+    return href?.pathname ? { ...href, pathname: href.pathname.replace(/[\t\r\n]/g, '') } : href;
+  }
+};
+
 type LinkProps = {
   children: React.ReactNode;
   tabIndex?: number;
@@ -57,7 +66,7 @@ const Link = ({ href, children, className, openInNewTab, innerRef, onClick, titl
   } else {
     return (
       <NextLink
-        href={href}
+        href={cleanHref(href)}
         title={title}
         onClick={onClick}
         className={className}

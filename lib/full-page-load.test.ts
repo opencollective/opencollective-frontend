@@ -38,6 +38,11 @@ describe('forceFullPageLoad', () => {
     expect(Router.events.emit).toHaveBeenCalledWith('routeChangeError');
   });
 
+  it('refuses a path that starts with two slashes', () => {
+    expect(() => forceFullPageLoad('//webpack')).toThrow(IgnorableError);
+    expect(Router.events.emit).toHaveBeenCalledWith('routeChangeError');
+  });
+
   it('lets other navigations through', () => {
     expect(() => forceFullPageLoad('/dashboard')).not.toThrow();
     expect(Router.events.emit).not.toHaveBeenCalled();

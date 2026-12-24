@@ -1,5 +1,4 @@
 import React from 'react';
-import { create, Mode } from '@transferwise/approve-api-action-helpers';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { addAuthTokenToHeader } from '../../../../lib/api';
@@ -53,18 +52,20 @@ export function usePayWiseBatch() {
 
   return React.useCallback(
     async ({ expenseIds, hostId }: { expenseIds: string[]; hostId: string }): Promise<boolean> => {
-      const request = create({
-        mode: process.env.WISE_ENVIRONMENT === 'production' ? Mode.PRODUCTION : Mode.SANDBOX,
-      });
-      // The Wise helper sends the same headers again when the Wise approval is done, 2FA code included
-      const payBatch = (headers = {}) =>
-        request(`${getWebsiteUrl()}/api/services/transferwise/pay-batch`, {
-          method: 'POST',
-          body: JSON.stringify({ expenseIds, hostId }),
-          headers: { ...addAuthTokenToHeader(), ...headers },
-        });
-
       try {
+        // Loaded on demand: only needed to pay, and it adds its own listeners to the page
+        const { create, Mode } = await import('@transferwise/approve-api-action-helpers');
+        const request = create({
+          mode: process.env.WISE_ENVIRONMENT === 'production' ? Mode.PRODUCTION : Mode.SANDBOX,
+        });
+        // The Wise helper sends the same headers again when the Wise approval is done, 2FA code included
+        const payBatch = (headers = {}) =>
+          request(`${getWebsiteUrl()}/api/services/transferwise/pay-batch`, {
+            method: 'POST',
+            body: JSON.stringify({ expenseIds, hostId }),
+            headers: { ...addAuthTokenToHeader(), ...headers },
+          });
+
         try {
           await payBatch();
         } catch (e) {

@@ -12,7 +12,10 @@ jest.mock('trix', () => ({
       attachments: { preview: { caption: {} } },
       dompurify: { ADD_TAGS: [], ADD_ATTR: [] },
     },
-    HTMLSanitizer: { setHTML: jest.fn() },
+    HTMLSanitizer: Object.assign(
+      jest.fn(() => ({ forbiddenElements: ['script', 'iframe', 'form', 'noscript', 'style'] })),
+      { setHTML: jest.fn() },
+    ),
     Attachment: jest.fn(data => data),
   },
 }));
@@ -210,6 +213,17 @@ describe('RichTextEditor', () => {
       expect(Trix.config.dompurify.ADD_ATTR).toContain('referrerpolicy');
     });
 
+    it('patches the sanitizer once, whatever the number of editors', () => {
+      const { ref } = renderEditor();
+      const Trix = require('trix').default; // eslint-disable-line @typescript-eslint/no-require-imports
+      ref.current!.trixBeforeInitialize();
+      const { setHTML } = Trix.HTMLSanitizer;
+
+      ref.current!.trixBeforeInitialize();
+
+      expect(Trix.HTMLSanitizer.setHTML).toBe(setHTML);
+    });
+
     it('passes iframe attributes through Trix allowedAttributes whitelist', () => {
       const { ref } = renderEditor();
       const originalSetHTML = jest.fn();
@@ -228,9 +242,63 @@ describe('RichTextEditor', () => {
         '<iframe referrerpolicy="strict-origin-when-cross-origin"/>',
         expect.objectContaining({
           allowedAttributes: expect.arrayContaining(['referrerpolicy', 'allowfullscreen', 'frameborder']),
-          forbiddenElements: ['script', 'form', 'noscript'],
+          forbiddenElements: ['script', 'form', 'noscript', 'style'],
         }),
       );
+    });
+  });
+
+  describe('attachments', () => {
+    const youtube = '<iframe src="https://www.youtube-nocookie.com/embed/G2IWYXxO324?showinfo=0"></iframe>';
+    const podcast = '<iframe src="https://anchor.fm/my-podcast/embed/episodes/my-episode-e123abc"></iframe>';
+    const style = '<style>p { color: red }</style>';
+    const unsupportedContents = [
+      `${youtube}${style}`,
+      `<svg>${style}</svg>`,
+      `${youtube}<iframe src="https://example.com/embed/"></iframe>`,
+      '<iframe src="/embed/"></iframe>',
+      '<iframe src="https://www.youtube-nocookie.com.example.com/embed/"></iframe>',
+    ];
+
+    it('renders embeds, without styles or iframes of other websites', () => {
+      const { ref } = renderEditor();
+      const Trix = jest.requireActual('trix');
+      Object.assign(ref.current!, { Trix });
+      ref.current!.trixBeforeInitialize();
+
+      const render = (html: string) => {
+        const element = document.createElement('figure');
+        Trix.HTMLSanitizer.setHTML(element, html);
+        return element;
+      };
+
+      expect(render(youtube).innerHTML).toBe(youtube);
+      expect(render(podcast).innerHTML).toBe(podcast);
+      for (const content of unsupportedContents) {
+        const element = render(content);
+        expect(element.querySelector('style')).toBeNull();
+        expect(element.querySelector('iframe:not([src^="https://www.youtube-nocookie.com/embed/"])')).toBeNull();
+      }
+    });
+
+    it('only keeps embeds and our own images', () => {
+      const { ref } = renderEditor();
+      const isKept = (values: Record<string, unknown>) => {
+        const remove = jest.fn();
+        const attachment = { attachment: { attributes: { values } }, remove };
+        ref.current!.handleAttachmentAdd(Object.assign(new Event('trix-attachment-add'), { attachment }));
+        return !remove.mock.calls.length;
+      };
+
+      const url = 'https://opencollective-production.s3.us-west-1.amazonaws.com/test.png';
+      expect(isKept({ content: youtube })).toBe(true);
+      expect(isKept({ content: podcast })).toBe(true);
+      expect(isKept({ url })).toBe(true);
+      expect(isKept({ url: 'https://example.com/test.png' })).toBe(false);
+      for (const content of [...unsupportedContents, [youtube, style]]) {
+        expect(isKept({ content })).toBe(false);
+        expect(isKept({ content, url })).toBe(false);
+      }
     });
   });
 });

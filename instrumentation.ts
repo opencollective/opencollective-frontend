@@ -11,6 +11,8 @@ export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME === 'nodejs' || process.env.NEXT_RUNTIME === 'edge') {
     Sentry.init({
       ...defaultConfig,
+      // The cookies and headers of the request are not needed in the events
+      integrations: [Sentry.requestDataIntegration({ include: { cookies: false, headers: false } })],
     });
   }
 }

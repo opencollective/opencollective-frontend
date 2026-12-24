@@ -234,6 +234,11 @@ const nextConfig = {
   },
   async headers() {
     return [
+      // Browser features that neither our pages nor the frames they embed use
+      {
+        source: '/(.*?)',
+        headers: [{ key: 'Permissions-Policy', value: 'camera=(), geolocation=(), microphone=()' }],
+      },
       // Prevent indexing of non-production deployments
       {
         source: '/(.*?)',

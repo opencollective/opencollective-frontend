@@ -1132,7 +1132,9 @@ class ContributionFlow extends React.Component<ContributionFlowProps, Contributi
                 <Box as="form" ref={this.formRef} onSubmit={e => e.preventDefault()} maxWidth="100%">
                   {(error || backendError) && (
                     <MessageBox type="error" withIcon mb={3} data-cy="contribution-flow-error">
-                      {formatErrorMessage(this.props.intl, error) || backendError}
+                      {/* `backendError` only tells that the payment failed: the details are in a toast */}
+                      {formatErrorMessage(this.props.intl, error) ||
+                        this.props.intl.formatMessage({ defaultMessage: 'Payment failed', id: 'qV+TFm' })}
                     </MessageBox>
                   )}
                   {pastEvent && (
