@@ -21,6 +21,8 @@ import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import { cn } from '@/lib/utils';
 
 import I18nFormatters, { getI18nLink } from '@/components/I18nFormatters';
+import { CarrierPigeon } from '@/components/illustrations/CarrierPigeon';
+import { WinkingFace } from '@/components/illustrations/WinkingFace';
 import Image from '@/components/Image';
 import { Card, CardContent } from '@/components/ui/Card';
 
@@ -211,9 +213,9 @@ export function EmailVerificationSteps({ step, nextStep, nextActionFlow }: Signu
           data-cy="signup-form"
         >
           {step === SignupSteps.VERIFY_OTP ? (
-            <Image width={100} height={116} src="/static/images/signup/pidgeon.png" alt="Pidgeon" />
+            <CarrierPigeon format="portrait" alt="Pidgeon" className="w-[100px]" />
           ) : (
-            <Image width={64} height={101} src="/static/images/signup/face.png" alt="Face" />
+            <WinkingFace className="w-[64px]" />
           )}
           <div className="flex flex-col gap-2 px-3 text-center">
             {step === SignupSteps.VERIFY_OTP ? (
