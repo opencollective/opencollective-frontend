@@ -177,7 +177,6 @@ export const AnimatedIllustration = ({
     };
   }, [status]);
 
-  // `contain-layout`: pieces can fly out of the picture without making the page scroll sideways
   return (
     <div
       ref={ref}
@@ -199,7 +198,11 @@ export const AnimatedIllustration = ({
           aria-hidden
           className={cn('pointer-events-none absolute inset-0 contain-layout', !isPlaying && 'invisible')}
         >
-          <PuppetContext.Provider value={puppet}>{children}</PuppetContext.Provider>
+          {/* With `contain-layout`, pieces can fly out of the picture without making the page scroll sideways. Firefox
+              ignores it for absolutely positioned children, hence this second box. */}
+          <div className="relative size-full">
+            <PuppetContext.Provider value={puppet}>{children}</PuppetContext.Provider>
+          </div>
         </div>
       )}
     </div>
