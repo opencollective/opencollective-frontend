@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './error-illustrations.css' layer(components);
 
 @plugin 'tailwindcss-animate';
 @plugin '@tailwindcss/typography';

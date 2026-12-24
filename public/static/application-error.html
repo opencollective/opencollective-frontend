@@ -6,6 +6,7 @@
     <title>Open Collective - Application Error</title>
     <link rel="stylesheet" href="styles/app.css"/>
     <link rel="stylesheet" href="styles/fallback-error-page.css"/>
+    <link rel="stylesheet" href="styles/error-illustrations.css"/>
   </head>
   <body>
     <header>
@@ -13,7 +14,25 @@
       <img alt="Open Collective" src="images/logotype.svg" alt="" />
     </header>
     <div class="content">
-      <img src="images/unexpected-error.png" />
+      <!-- Same markup as `UnexpectedErrorIllustration` in components/ErrorIllustrations.tsx -->
+      <div class="error-scene error-scene-unexpected" aria-hidden="true">
+        <img alt="" class="error-scene-layer unexpected-puddle" src="images/error-pages/puddle.webp" />
+        <div class="error-scene-layer">
+          <img alt="" class="unexpected-drop" src="images/error-pages/drop.webp" />
+          <img alt="" class="unexpected-drop" src="images/error-pages/drop.webp" />
+          <img alt="" class="unexpected-drop" src="images/error-pages/drop.webp" />
+        </div>
+        <div class="error-scene-layer unexpected-startle">
+          <img alt="" class="error-scene-layer" src="images/error-pages/storm-bird.svg" />
+          <div class="error-scene-layer error-scene-blink unexpected-eye">
+            <img alt="" class="error-scene-layer" src="images/error-pages/storm-bird-eye.svg" />
+            <img alt="" class="error-scene-layer unexpected-pupil" src="images/error-pages/storm-bird-pupil.svg" />
+          </div>
+          <img alt="" class="error-scene-layer unexpected-umbrella" src="images/error-pages/umbrella.svg" />
+        </div>
+        <img alt="" class="unexpected-nut" src="images/error-pages/nut.svg" />
+        <img alt="" class="error-scene-layer unexpected-cloud" src="images/error-pages/cloud.webp" />
+      </div>
       <h1>Something went wrong...</h1>
       <p style="margin-bottom: 24px;">We are working on fixing the problem.</p>
       <p style="font-size: 16px; margin-bottom: 16px;">Here are some helpful links:</p>

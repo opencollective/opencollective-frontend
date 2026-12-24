@@ -1,29 +1,9 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
-import { styled } from 'styled-components';
 
 import Link from './Link';
 
-const LinksContainer = styled.div`
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  font-size: 16px;
-  font-style: normal;
-  font-weight: 400;
-  font-size: 16px;
-  line-height: 26px;
-  text-align: center;
-  flex-wrap: wrap;
-
-  a {
-    text-decoration-line: underline;
-    text-underline-offset: 3px;
-    color: #323334;
-  }
-  a:hover {
-    color: #DC5F7D;
-`;
+const LINK_CLASS = 'text-foreground underline underline-offset-4 transition-colors hover:text-primary';
 
 type ErrorFallbackLinksProps = {
   showHome?: boolean;
@@ -42,25 +22,27 @@ export const ErrorFallbackLinks = ({
   showSupport = true,
 }: ErrorFallbackLinksProps) => {
   return (
-    <LinksContainer>
+    <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
       {showHome && (
-        <Link href="https://opencollective.com/">
+        <Link href="https://opencollective.com/" className={LINK_CLASS}>
           <FormattedMessage id="home" defaultMessage="Home" />
         </Link>
       )}
-      <Link href="https://opencollective.com/discover">
-        {showDiscover && <FormattedMessage id="menu.discover" defaultMessage="Discover" />}
-      </Link>
+      {showDiscover && (
+        <Link href="https://opencollective.com/discover" className={LINK_CLASS}>
+          <FormattedMessage id="menu.discover" defaultMessage="Discover" />
+        </Link>
+      )}
       {showDocumentation && (
-        <Link href="https://documentation.opencollective.com">
+        <Link href="https://documentation.opencollective.com" className={LINK_CLASS}>
           <FormattedMessage id="menu.documentation" defaultMessage="Documentation" />
         </Link>
       )}
       {showSupport && (
-        <Link href="mailto:support@opencollective.com">
+        <Link href="mailto:support@opencollective.com" className={LINK_CLASS}>
           <FormattedMessage id="community.support" defaultMessage="Support" />
         </Link>
       )}
-    </LinksContainer>
+    </div>
   );
 };
