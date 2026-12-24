@@ -274,6 +274,23 @@ const TrixEditorContainer = styled.div<RichTextEditorContainerProps>`
 
 const SUPPORTED_IFRAME_URLS = { youTube: 'https://www.youtube-nocookie.com/embed/', anchorFm: 'https://anchor.fm/' };
 
+/** The origins that the API keeps in stored content, see api/server/lib/sanitize-html.ts */
+const SUPPORTED_IFRAME_ORIGINS = ['https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://anchor.fm'];
+
+const isSupportedIframe = (element: Element): boolean =>
+  element instanceof HTMLIFrameElement && SUPPORTED_IFRAME_ORIGINS.some(origin => element.src.startsWith(`${origin}/`));
+
+/** Returns true if the only element of the HTML is an iframe for a supported service */
+const isEmbed = (html: unknown): boolean => {
+  if (typeof html !== 'string') {
+    return false;
+  }
+
+  const { head, body } = new DOMParser().parseFromString(html, 'text/html');
+  const elements = [...head.children, ...body.children];
+  return elements.length === 1 && isSupportedIframe(elements[0]);
+};
+
 /** The parts of the Trix editor API used by this component (the `trix` package ships no types) */
 type TrixEditor = {
   loadHTML: (html: string) => void;
@@ -304,7 +321,10 @@ type TrixLib = {
     attachments: { preview: { caption: unknown } };
     dompurify: { ADD_TAGS?: string[]; ADD_ATTR?: string[] };
   };
-  HTMLSanitizer: { setHTML: (element: unknown, html: string, options?: Record<string, unknown>) => void };
+  HTMLSanitizer: {
+    new (html: string): { forbiddenElements: string[] };
+    setHTML: (element: Element, html: string, options?: Record<string, unknown>) => void;
+  };
   Attachment: new (data: { contentType: string; content: string }) => unknown;
 };
 
@@ -469,12 +489,24 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
       'height',
     ];
 
-    this.Trix.HTMLSanitizer.setHTML = function (element: unknown, html: string, options?: Record<string, unknown>) {
+    // Trix keeps adding elements to its own list (e.g. `style`): extend it rather than replace it
+    const forbiddenElements = new htmlSanitizer('').forbiddenElements.filter(tagName => tagName !== 'iframe');
+
+    this.Trix.HTMLSanitizer.setHTML = function (element: Element, html: string, options?: Record<string, unknown>) {
       options = options || {};
-      options.forbiddenElements = ['script', 'form', 'noscript']; // explicitly omitting iframe
+      options.forbiddenElements = forbiddenElements;
       options.allowedAttributes = iframeAllowedAttributes;
       options.purifyOptions = originalDomPurifyConfig;
-      originalSetHTML.apply(htmlSanitizer, [element, html, options]);
+
+      // Render in a separate document first, to only keep the supported iframes
+      const container = document.implementation.createHTMLDocument('').createElement('div');
+      originalSetHTML.apply(htmlSanitizer, [container, html, options]);
+      container.querySelectorAll('iframe').forEach(iframe => {
+        if (!isSupportedIframe(iframe)) {
+          iframe.remove();
+        }
+      });
+      element.replaceChildren(...container.childNodes);
     };
   };
 
@@ -643,11 +675,10 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
   handleAttachmentAdd = (e: Event) => {
     const { attachment } = e as Event & { attachment: TrixAttachment };
     const attachmentContent = get(attachment, 'attachment.attributes.values.content');
-    const isEmbedAttachment =
-      attachmentContent?.includes(`<iframe src="${SUPPORTED_IFRAME_URLS.youTube}`) ||
-      attachmentContent?.includes(`<iframe src="${SUPPORTED_IFRAME_URLS.anchorFm}`);
-
-    if (isEmbedAttachment) {
+    if (attachmentContent) {
+      if (!isEmbed(attachmentContent)) {
+        attachment.remove();
+      }
       return;
     } else if (!attachment.file) {
       // Nothing to upload if there's no file
