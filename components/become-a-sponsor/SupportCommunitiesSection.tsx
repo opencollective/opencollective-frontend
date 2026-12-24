@@ -1,8 +1,8 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
-import NextIllustration from '../collectives/HomeNextIllustration';
 import { Box, Flex } from '../Grid';
+import { StretchingPlants } from '../illustrations/StretchingPlants';
 import { H2, P } from '../Text';
 
 const SupportCommunities = () => (
@@ -26,13 +26,9 @@ const SupportCommunities = () => (
             defaultMessage="Support communities and help them grow."
           />
         </H2>
-        <NextIllustration
-          {...({ display: [null, 'none'] } as Record<string, unknown>)}
-          src="/static/images/become-a-sponsor/supportCommunities-illustration.png"
-          width={576}
-          height={405}
-          alt="Communities and their supporters"
-        />
+        <Box display={[null, 'none']}>
+          <StretchingPlants />
+        </Box>
       </Box>
       <Box width={['304px', '306px', '437px', null, '536px']}>
         <P
@@ -54,13 +50,7 @@ const SupportCommunities = () => (
       width={['324px', null, '478px', null, '576px']}
       height={['220px', null, '355px', null, '405px']}
     >
-      <NextIllustration
-        {...({ display: [null, 'block'] } as Record<string, unknown>)}
-        src="/static/images/become-a-sponsor/supportCommunities-illustration.png"
-        width={576}
-        height={405}
-        alt="Communities and their supporters"
-      />
+      <StretchingPlants />
     </Box>
   </Flex>
 );

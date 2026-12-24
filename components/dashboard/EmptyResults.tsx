@@ -2,7 +2,7 @@ import React from 'react';
 import { ListX } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
-import Image from '../Image';
+import { SearchingEye } from '../illustrations/SearchingEye';
 import { Button } from '../ui/Button';
 
 export function EmptyResults({
@@ -38,14 +38,13 @@ export function EmptyResults({
     <div className="flex flex-col items-center gap-6 py-6 sm:py-12" data-cy="zero-results-message">
       <div className="relative flex items-center justify-center rounded-full">
         <div className={'absolute inset-0 m-2 rounded-full bg-slate-50'} />
-        <Image
-          alt="No results found illustration with a magnifying glass."
-          className="z-10 sm:h-40 sm:w-40 dark:hue-rotate-180 dark:invert"
-          src="/static/images/no-results.png"
-          height={imageSize}
-          width={imageSize}
-          style={{ height: imageSize, width: imageSize }}
-        />
+        <div className="z-10 dark:hue-rotate-180 dark:invert" style={{ width: imageSize }}>
+          <SearchingEye
+            alt="No results found illustration with a magnifying glass."
+            sizes={`${imageSize}px`}
+            autoPlay={false}
+          />
+        </div>
       </div>
       <h3 className="text-2xl text-foreground">
         {hasFilters ? (

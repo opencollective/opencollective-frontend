@@ -15,7 +15,7 @@ import EditTags from '../EditTags';
 import { FormField } from '../FormField';
 import { FormikZod } from '../FormikZod';
 import I18nFormatters, { getI18nLink } from '../I18nFormatters';
-import Image from '../Image';
+import { ProudBird } from '../illustrations/ProudBird';
 import { Button } from '../ui/Button';
 import { Card, CardContent } from '../ui/Card';
 import { InputGroup } from '../ui/Input';
@@ -129,7 +129,7 @@ export function CollectiveForm({ nextStep, setCreatedAccount }: SignupStepProps)
           className="mb-6 flex max-w-xl grow flex-col items-center gap-8 px-6 sm:mb-20 sm:w-xl sm:px-0"
           data-cy="create-collective-form"
         >
-          <Image width={100} height={104} src="/static/images/signup/org.png" alt="Collective" />
+          <ProudBird alt="Collective" className="w-[100px]" />
           <div className="flex flex-col gap-2 px-3 text-center">
             <React.Fragment>
               <h1 className="text-xl font-bold sm:text-3xl sm:leading-10">

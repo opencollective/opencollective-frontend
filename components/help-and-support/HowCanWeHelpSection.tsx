@@ -1,8 +1,8 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
-import NextIllustration from '../collectives/HomeNextIllustration';
 import { Box, Flex } from '../Grid';
+import { SignalingBird } from '../illustrations/SignalingBird';
 import { MainDescription, MainTitle } from '../marketing/Text';
 
 const HowCanWeHelp = () => {
@@ -14,14 +14,8 @@ const HowCanWeHelp = () => {
       px="16px"
       mt="22px"
     >
-      <Box>
-        <NextIllustration
-          alt="How Open Collective works"
-          src="/static/images/help-and-support/top-illustration.png"
-          width={286}
-          height={200}
-          loading="eager"
-        />
+      <Box minWidth={0}>
+        <SignalingBird className="w-[286px] max-w-full" />
       </Box>
       <Flex
         flexDirection="column"

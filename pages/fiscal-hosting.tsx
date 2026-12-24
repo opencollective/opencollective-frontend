@@ -6,7 +6,13 @@ import { cn } from '@/lib/utils';
 
 import Page from '../components/Page';
 import I18nFormatters from '@/components/I18nFormatters';
-import Image from '@/components/Image';
+import { BalancingBirds } from '@/components/illustrations/BalancingBirds';
+import { CheckingBird } from '@/components/illustrations/CheckingBird';
+import { LookoutBird } from '@/components/illustrations/LookoutBird';
+import { LoopingBird } from '@/components/illustrations/LoopingBird';
+import { NotaryBird } from '@/components/illustrations/NotaryBird';
+import { SingingBird } from '@/components/illustrations/SingingBird';
+import { WateringBird } from '@/components/illustrations/WateringBird';
 import Link from '@/components/Link';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/Accordion';
 import { Alert, AlertDescription } from '@/components/ui/Alert';
@@ -14,28 +20,17 @@ import { Button } from '@/components/ui/Button';
 
 type SectionCardProps = {
   className?: string;
-  imgSrc: string;
-  imgWidth: number;
-  imgHeight: number;
+  illustration: React.ReactNode;
   footer?: React.ReactNode;
   children: React.ReactNode;
 };
 
-const SectionCard = ({ className, imgSrc, imgWidth, imgHeight, footer, children }: SectionCardProps) => {
+const SectionCard = ({ className, illustration, footer, children }: SectionCardProps) => {
   return (
     <section className={cn('!mx-auto !my-12 max-w-6xl rounded-3xl p-12', className)}>
       <div className="mx-auto max-w-5xl">
         <div className="flex flex-col items-start gap-10 md:flex-row md:items-start md:gap-16">
-          <div className="w-full max-w-[260px] shrink-0">
-            <Image
-              src={imgSrc}
-              width={imgWidth}
-              height={imgHeight}
-              alt=""
-              className="w-full"
-              style={{ height: undefined }}
-            />
-          </div>
+          <div className="w-full max-w-[260px] shrink-0">{illustration}</div>
           <div className="flex-1">{children}</div>
         </div>
         {footer && <div className="mt-5">{footer}</div>}
@@ -99,12 +94,7 @@ export const FindAFiscalHost = ({ showLinkToFiscalHostingPage = false }) => {
   const intl = useIntl();
 
   return (
-    <SectionCard
-      className="bg-[hsla(34,89%,96%)]"
-      imgSrc="/static/images/fiscal-hosting/find.png"
-      imgWidth={500}
-      imgHeight={500}
-    >
+    <SectionCard className="bg-[hsla(34,89%,96%)]" illustration={<LookoutBird />}>
       <h2 className="mb-4 text-3xl font-bold tracking-tight text-oc sm:text-4xl">
         <FormattedMessage defaultMessage="How to find a Fiscal Host?" id="fiscalHosting.findHost.title" />
       </h2>
@@ -189,16 +179,7 @@ const FiscalHostingPage = () => {
       {/* ── Hero ──────────────────────────────────────────────────────────── */}
       <section className="mt-16 px-4 pb-12">
         <div className="mx-auto flex max-w-5xl flex-col items-center text-center">
-          <div className="max-w-[320px]">
-            <Image
-              src="/static/images/fiscal-hosting/hero.png"
-              width={639}
-              height={619}
-              priority
-              alt=""
-              style={{ height: undefined }}
-            />
-          </div>
+          <WateringBird className="max-w-[320px]" priority />
 
           <h1 className="mb-6 text-4xl font-extrabold tracking-tight text-oc sm:text-5xl md:text-6xl">
             <FormattedMessage defaultMessage="Fiscal Hosting" id="editCollective.fiscalHosting" />
@@ -218,12 +199,7 @@ const FiscalHostingPage = () => {
 
       <div className="px-4 pb-20">
         {/* ── What is a fiscal host? ────────────────────────────────────────── */}
-        <SectionCard
-          className="bg-blue-50"
-          imgSrc="/static/images/become-a-host/whoAreFiscalHost-illustration.png"
-          imgWidth={676}
-          imgHeight={432}
-        >
+        <SectionCard className="bg-blue-50" illustration={<LoopingBird />}>
           <h2 className="mb-4 text-3xl font-bold tracking-tight text-oc sm:text-4xl">
             <FormattedMessage defaultMessage="What is a fiscal host?" id="fiscalHosting.whatIsFiscalHost" />
           </h2>
@@ -255,12 +231,7 @@ const FiscalHostingPage = () => {
         </SectionCard>
 
         {/* ── Why would you need fiscal hosting? ───────────────────────────── */}
-        <SectionCard
-          className="bg-[hsl(54,91%,95%)]"
-          imgSrc="/static/images/fiscal-hosting/legal.png"
-          imgWidth={500}
-          imgHeight={500}
-        >
+        <SectionCard className="bg-[hsl(54,91%,95%)]" illustration={<NotaryBird />}>
           <h2 className="mb-4 text-3xl font-bold tracking-tight text-oc sm:text-4xl">
             <FormattedMessage defaultMessage="Why would you need fiscal hosting?" id="fiscalHosting.whyNeed.title" />
           </h2>
@@ -304,12 +275,7 @@ const FiscalHostingPage = () => {
         </SectionCard>
 
         {/* ── How does fiscal hosting operate? ─────────────────────────────── */}
-        <SectionCard
-          className="bg-[hsl(0,73%,97%)]"
-          imgSrc="/static/images/fiscal-hosting/birds-nurturing.png"
-          imgWidth={500}
-          imgHeight={738}
-        >
+        <SectionCard className="bg-[hsl(0,73%,97%)]" illustration={<BalancingBirds />}>
           <h2 className="mb-4 text-3xl font-bold tracking-tight text-oc sm:text-4xl">
             <FormattedMessage defaultMessage="How does fiscal hosting operate?" id="fiscalHosting.howOperate.title" />
           </h2>
@@ -365,9 +331,7 @@ const FiscalHostingPage = () => {
         {/* ── What is a Collective? ─────────────────────────────────────────── */}
         <SectionCard
           className="bg-[hsl(113,53%,97%)]"
-          imgSrc="/static/images/fiscal-hosting/music.png"
-          imgWidth={500}
-          imgHeight={500}
+          illustration={<SingingBird />}
           footer={
             <Alert>
               <InfoIcon size={16} />
@@ -404,12 +368,7 @@ const FiscalHostingPage = () => {
         </SectionCard>
 
         {/* ── What are Certified Fiscal Hosts? ─────────────────────────────── */}
-        <SectionCard
-          className="bg-[hsl(264,100%,98%)]"
-          imgSrc="/static/images/fiscal-hosting/certified.png"
-          imgWidth={500}
-          imgHeight={500}
-        >
+        <SectionCard className="bg-[hsl(264,100%,98%)]" illustration={<CheckingBird />}>
           <h2 className="mb-4 text-3xl font-bold tracking-tight text-oc sm:text-4xl">
             <FormattedMessage
               defaultMessage="What are Certified Fiscal Hosts?"

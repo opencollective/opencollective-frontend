@@ -25,7 +25,7 @@ import { FormField } from '../FormField';
 import { FormikZod, generateInitialValuesFromSchema } from '../FormikZod';
 import I18nAddressFields, { NewSimpleLocationFieldRenderer } from '../I18nAddressFields';
 import I18nFormatters, { getI18nLink } from '../I18nFormatters';
-import Image from '../Image';
+import { ProudBird } from '../illustrations/ProudBird';
 import { Button } from '../ui/Button';
 import { Card, CardContent } from '../ui/Card';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '../ui/Command';
@@ -258,7 +258,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
           noValidate
         >
           <SyncLoggedInIndividual loggedInUser={LoggedInUser} />
-          <Image width={100} height={104} src="/static/images/signup/org.png" alt="Organization" />
+          <ProudBird alt="Organization" className="w-[100px]" />
           <div className="flex flex-col gap-2 px-3 text-center">
             <React.Fragment>
               <h1 className="text-xl font-bold sm:text-3xl sm:leading-10">

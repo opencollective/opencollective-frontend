@@ -1,6 +1,7 @@
 import React from 'react';
 import { defineMessages, FormattedMessage } from 'react-intl';
 
+import { PaintIn } from '@/components/illustrations/PaintIn';
 import Image from '@/components/Image';
 import { Card, CardContent, CardFooter } from '@/components/ui/Card';
 import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } from '@/components/ui/Carousel';
@@ -62,7 +63,7 @@ const Testimonials = ({ testimonials }: { testimonials: Testimonial[] }) => {
   return (
     <section className="relative pt-16 pb-30">
       <div className="absolute inset-0 overflow-hidden">
-        <div className="mx-auto h-full max-w-[1400px]">
+        <PaintIn duration={2000} className="mx-auto h-full max-w-[1400px]">
           <Image
             className="h-full w-full object-contain"
             alt=""
@@ -71,7 +72,7 @@ const Testimonials = ({ testimonials }: { testimonials: Testimonial[] }) => {
             height={1743}
             style={{ height: undefined }}
           />
-        </div>
+        </PaintIn>
       </div>
 
       <div className="relative mx-auto max-w-7xl px-4">

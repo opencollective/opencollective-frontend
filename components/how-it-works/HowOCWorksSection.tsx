@@ -1,9 +1,9 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
-import NextIllustration from '../collectives/HomeNextIllustration';
 import Container from '../Container';
 import { Box, Flex } from '../Grid';
+import { GrowingPlant } from '../illustrations/GrowingPlant';
 import Link from '../Link';
 import { MainTitle } from '../marketing/Text';
 import StyledButton from '../StyledButton';
@@ -26,12 +26,10 @@ const HowOCWorks = () => {
         </MainTitle>
       </Box>
       <Box ml={[null, '6px', '40px', null, '84px']} width={['288px', '306px', '458px', null, '558px']}>
-        <NextIllustration
-          alt="How Open Collective works"
-          src="/static/images/how-it-works/howItWorks-illustration.png"
-          width={558}
-          height={462}
-        />
+        {/* The picture has no margins: this is the paper around it */}
+        <div className="p-[9.3%_7.1%_11.9%_6.6%]">
+          <GrowingPlant alt="How Open Collective works" />
+        </div>
       </Box>
       <Container display="flex" flexDirection="column" alignItems={['center', null, 'flex-start']}>
         <Box

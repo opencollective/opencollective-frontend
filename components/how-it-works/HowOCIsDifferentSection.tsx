@@ -4,8 +4,11 @@ import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 import { display } from 'styled-system';
 
-import NextIllustration from '../collectives/HomeNextIllustration';
 import { Box, Flex } from '../Grid';
+import { BouncingBall } from '../illustrations/BouncingBall';
+import { NoddingBirds } from '../illustrations/NoddingBirds';
+import { WatchfulJugs } from '../illustrations/WatchfulJugs';
+import { WavingPlant } from '../illustrations/WavingPlant';
 import { SectionTitle } from '../marketing/Text';
 import { H3, P } from '../Text';
 
@@ -62,12 +65,7 @@ const HowOCIsDifferent = () => {
         width={1}
       >
         <Box width={['288px', '392px', null, null, '558px']} mr={[null, null, 3, null, 5]}>
-          <NextIllustration
-            width={558}
-            height={418}
-            src="/static/images/how-it-works/transparentByDesign-illustration.png"
-            alt="Transparent by design"
-          />
+          <WatchfulJugs />
         </Box>
         <Box width={['288px', '264px', '358px', null, '472px']} textAlign={['center', 'left']} ml={[null, 2, null, 5]}>
           <Title>
@@ -89,12 +87,7 @@ const HowOCIsDifferent = () => {
         width={1}
       >
         <Box width={['288px', '392px', null, null, '558px']} ml={[null, null, 3, null, 5]}>
-          <NextIllustration
-            width={558}
-            height={429}
-            src="/static/images/how-it-works/builtWithResilient-illustration.png"
-            alt="Built with resilience in mind"
-          />
+          <BouncingBall />
         </Box>
         <Box width={['288px', '264px', '358px', null, '472px']} textAlign={['center', 'left']} mr={[null, 2, null, 5]}>
           <Title>
@@ -116,12 +109,7 @@ const HowOCIsDifferent = () => {
         width={1}
       >
         <Box width={['288px', '392px', null, null, '558px']} height={[null, '323px']} mr={[null, null, 3, null, 5]}>
-          <NextIllustration
-            width={555}
-            height={452}
-            src={'/static/images/how-it-works/openIsBetter-illustration.png'}
-            alt="Open is better"
-          />
+          <WavingPlant className="max-w-[555px]" />
         </Box>
         <Box width={['288px', '264px', '358px', null, '472px']} textAlign={['center', 'left']} ml={[null, 4, 0, 5]}>
           <Title>
@@ -143,12 +131,7 @@ const HowOCIsDifferent = () => {
         width={1}
       >
         <Box width={['288px', '392px', null, null, '558px']} height={[null, '323px']} ml={[null, null, 3, null, 5]}>
-          <NextIllustration
-            width={555}
-            height={452}
-            src={'/static/images/how-it-works/moneyManagement-illustration.png'}
-            alt="Hassle-free money management"
-          />
+          <NoddingBirds className="max-w-[555px]" />
         </Box>
         <Box width={['288px', '264px', '358px', null, '472px']} textAlign={['center', 'left']} mr={[null, 4, 0, 5]}>
           <Title>
