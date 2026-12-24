@@ -192,7 +192,10 @@ const PersonalTokenSettings = ({ backPath, id }: { backPath: string; id: string 
                     // Validated to have at least 3 characters
                     name: result.data!.updatePersonalToken.name as string,
                     expiresAt: stripTime(result.data!.updatePersonalToken.expiresAt),
-                    scope: (currentToken.scope || []).map(scope => ({ value: scope, label: scope })),
+                    scope: (result.data!.updatePersonalToken.scope || []).map(scope => ({
+                      value: scope,
+                      label: scope,
+                    })),
                   },
                 });
               } catch (e) {
