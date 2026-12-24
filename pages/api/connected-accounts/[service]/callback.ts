@@ -16,7 +16,6 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
   }
 
   const apiUrl = new URL(`${process.env.API_URL}/connected-accounts/${service}/callback`);
-  apiUrl.searchParams.set('api_key', String(process.env.API_KEY));
   apiUrl.searchParams.set('code', String(req.query.code));
   apiUrl.searchParams.set('context', String(req.query.context));
   apiUrl.searchParams.set('CollectiveId', String(req.query.CollectiveId));

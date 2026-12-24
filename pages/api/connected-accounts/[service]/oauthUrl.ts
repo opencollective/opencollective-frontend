@@ -16,7 +16,6 @@ export default async function handle(req: NextApiRequest, res: NextApiResponse) 
   }
 
   const apiUrl = new URL(`${process.env.API_URL}/connected-accounts/${service}/oauthUrl`);
-  apiUrl.searchParams.set('api_key', String(process.env.API_KEY));
 
   const validQueryParams = ['redirect', 'CollectiveId', 'context'];
   validQueryParams.forEach(param => {

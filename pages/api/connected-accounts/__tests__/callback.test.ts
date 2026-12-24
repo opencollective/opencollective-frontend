@@ -74,11 +74,12 @@ describe('connected-accounts callback proxy', () => {
     const [calledUrl] = fetchSpy.mock.calls[0];
     const url = new URL(calledUrl);
 
-    expect(url.searchParams.get('code')).toBe('github-code-123');
-    expect(url.searchParams.get('state')).toBe('my-state-uuid');
-    expect(url.searchParams.get('context')).toBe('createCollective');
-    expect(url.searchParams.get('CollectiveId')).toBe('my-org');
-    expect(url.searchParams.get('api_key')).toBe('test-api-key');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      code: 'github-code-123',
+      state: 'my-state-uuid',
+      context: 'createCollective',
+      CollectiveId: 'my-org',
+    });
   });
 
   it('does NOT forward access_token to the API (security regression)', async () => {

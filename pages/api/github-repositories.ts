@@ -8,7 +8,7 @@ const FORWARDED_HEADERS = ['accept', 'content-type', 'authorization', 'user-agen
 // next.js export
 // ts-unused-exports:disable-next-line
 export default async function handle(req: NextApiRequest, res: NextApiResponse) {
-  const apiUrl = new URL(`${process.env.API_URL}/github-repositories?api_key=${process.env.API_KEY}`);
+  const apiUrl = new URL(`${process.env.API_URL}/github-repositories`);
 
   const result = await fetch(apiUrl, {
     method: 'GET',
