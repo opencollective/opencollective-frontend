@@ -3,15 +3,19 @@ import '@testing-library/jest-dom';
 import React from 'react';
 import { InMemoryCache } from '@apollo/client';
 import { MockedProvider } from '@apollo/client/testing';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 import { ThemeProvider } from 'styled-components';
 
+import { getStripe } from '../../../lib/stripe';
 import theme from '../../../lib/theme';
 
+import { toast } from '../../ui/useToast';
 import ContributionFlowSuccess, { orderSuccessQuery } from '../ContributionFlowSuccess';
 
 jest.mock('../../../lib/analytics/plausible', () => ({ track: jest.fn() }));
+jest.mock('../../../lib/stripe', () => ({ getStripe: jest.fn() }));
+jest.mock('../../ui/useToast', () => ({ ...jest.requireActual('../../ui/useToast'), toast: jest.fn() }));
 
 const PAGE_ACCOUNT = { id: 'page-account-id', slug: 'page-account' };
 
@@ -72,7 +76,7 @@ const buildOrder = ({
   },
 });
 
-const renderSuccessPage = (order: ReturnType<typeof buildOrder>) => {
+const renderSuccessPage = (order: ReturnType<typeof buildOrder>, query: Record<string, string> = {}) => {
   const mocks = [
     {
       request: { query: orderSuccessQuery, variables: { order: { id: 'order-id' } } },
@@ -85,7 +89,7 @@ const renderSuccessPage = (order: ReturnType<typeof buildOrder>) => {
       AccountWithParent: ['Event', 'Project'],
     },
   });
-  const router = { query: { OrderId: 'order-id' }, push: jest.fn() };
+  const router = { query: { OrderId: 'order-id', ...query }, push: jest.fn() };
   return {
     router,
     ...render(
@@ -120,5 +124,23 @@ describe('ContributionFlowSuccess', () => {
     renderSuccessPage(buildOrder());
     expect(await screen.findByText('Thank you! 🎉')).toBeInTheDocument();
     expect(screen.queryByText("This contribution doesn't exist")).not.toBeInTheDocument();
+  });
+
+  it('goes back to the payment step when the payment failed, with the reason in a toast', async () => {
+    const paymentIntent = {
+      status: 'requires_payment_method',
+      last_payment_error: { message: 'Your card was declined.' }, // eslint-disable-line camelcase
+    };
+    (getStripe as jest.Mock).mockResolvedValue({ retrievePaymentIntent: async () => ({ paymentIntent }) });
+    const { router } = renderSuccessPage(buildOrder(), { payment_intent_client_secret: 'secret' }); // eslint-disable-line camelcase
+
+    await waitFor(() => expect(router.push).toHaveBeenCalled());
+    await act(async () => {}); // The page updates again after that
+    expect(router.push).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith({ variant: 'error', message: 'Your card was declined.', duration: 30_000 });
+    const url = new URL(router.push.mock.calls[0][0]);
+    expect(url.pathname).toBe('/receiving-collective/donate/payment');
+    expect(url.searchParams.get('error')).toBe('payment_failed');
   });
 });

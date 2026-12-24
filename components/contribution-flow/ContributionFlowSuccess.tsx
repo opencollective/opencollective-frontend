@@ -54,6 +54,7 @@ import { CustomPaymentMethodInstructions } from '../manual-payment-provider/Cust
 import { getManualPaymentProviderIconComponent } from '../manual-payment-provider/ManualPaymentProviderIcon';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { toast } from '../ui/useToast';
 
 import { orderSuccessFragment } from './graphql/fragments';
 import PublicMessageForm from './ContributionFlowPublicMessage';
@@ -263,6 +264,11 @@ class ContributionFlowSuccess extends React.Component<
           : null;
 
       if (stripeErrorMessage) {
+        if (this.hasPaymentFailed) {
+          return;
+        }
+
+        this.hasPaymentFailed = true;
         const tierSlug = order.tier?.slug;
 
         const path = tierSlug
@@ -270,7 +276,7 @@ class ContributionFlowSuccess extends React.Component<
           : `/${order.toAccount!.slug}/donate/payment`;
 
         const url = new URL(path, window.location.origin);
-        url.searchParams.set('error', stripeErrorMessage);
+        url.searchParams.set('error', 'payment_failed');
         url.searchParams.set('interval', getIntervalFromGQLV2Frequency(order.frequency!));
         url.searchParams.set('amount', order.amount.value!.toString());
         url.searchParams.set('contributeAs', order.fromAccount!.slug);
@@ -283,6 +289,7 @@ class ContributionFlowSuccess extends React.Component<
           );
         }
 
+        toast({ variant: 'error', message: stripeErrorMessage, duration: 30_000 }); // The page only has a generic message
         this.props.router.push(url.toString());
         return;
       }
@@ -297,6 +304,9 @@ class ContributionFlowSuccess extends React.Component<
       }
     }
   }
+
+  /** Set when leaving the page, which can still update after that */
+  hasPaymentFailed = false;
 
   /** The success page only handles orders made to the page's account */
   isOrderForAnotherAccount() {
