@@ -1,10 +1,10 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
-import NextIllustration from '../collectives/HomeNextIllustration';
 import Container from '../Container';
 import { Box, Flex } from '../Grid';
 import { getI18nLink } from '../I18nFormatters';
+import { BirdConductor } from '../illustrations/BirdConductor';
 import Link from '../Link';
 import { MainDescription, MainTitle } from '../marketing/Text';
 import StyledButton from '../StyledButton';
@@ -26,12 +26,7 @@ const FiscalSponsorship = () => {
         </MainTitle>
       </Box>
       <Box ml={[null, '6px', '40px', null, '84px']} width={['288px', '324px', '478px', null, '558px']} my={3}>
-        <NextIllustration
-          alt="Fiscal sponsorship illustration"
-          src="/static/images/become-a-host/fiscalSponsorship-illustration.png"
-          width={558}
-          height={414}
-        />
+        <BirdConductor />
       </Box>
       <Container display="flex" flexDirection="column" alignItems={['center', null, 'flex-start']}>
         <Box

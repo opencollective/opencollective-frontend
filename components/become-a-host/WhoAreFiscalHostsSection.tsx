@@ -6,6 +6,7 @@ import NextIllustration from '../collectives/HomeNextIllustration';
 import Container from '../Container';
 import { Box, Flex } from '../Grid';
 import { getI18nLink } from '../I18nFormatters';
+import { LoopingBird } from '../illustrations/LoopingBird';
 import Link from '../Link';
 import { SectionTitle } from '../marketing/Text';
 import { H3, P } from '../Text';
@@ -117,12 +118,7 @@ const WhoAreFiscalHosts = () => {
           width={['222.74px', null, null, null, '330px']}
           height={['142.48px']}
         >
-          <NextIllustration
-            src="/static/images/become-a-host/whoAreFiscalHost-illustration.png"
-            alt="Who are Fiscal Hosts illustration"
-            width={222.73}
-            height={142.33}
-          />
+          <LoopingBird className="w-[222.73px] max-w-full" alt="Who are Fiscal Hosts illustration" />
         </Box>
       </Container>
       <Flex
