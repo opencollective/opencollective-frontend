@@ -148,6 +148,8 @@ type HostApplicationDrawerProps = {
   onClose: () => void;
   applicationId?: string | null;
   hostSlug?: string;
+  /** The applicant, when the drawer is opened on its page and not on the page of the host */
+  accountSlug?: string;
   /** Lets the applicant withdraw a pending application */
   onWithdraw?: () => Promise<void>;
 };
@@ -157,6 +159,7 @@ export default function HostApplicationDrawer({
   onClose,
   applicationId,
   hostSlug,
+  accountSlug,
   onWithdraw,
 }: HostApplicationDrawerProps) {
   const { LoggedInUser } = useLoggedInUser();
@@ -262,6 +265,8 @@ export default function HostApplicationDrawer({
   const customData = application?.customData;
 
   const isHostAdmin = LoggedInUser?.isAdminOfCollective?.(host);
+  // The application comes from the URL: it may not be one of the account of this page
+  const canProcess = accountSlug ? account?.slug === accountSlug : host?.slug === hostSlug;
 
   // Comparing an unset value is `false`, which is what we want while loading or without the policy
   const requiresMinimumNumberOfAdmins = (host?.policies?.COLLECTIVE_MINIMUM_ADMINS?.numberOfAdmins as number) > 1;
@@ -563,7 +568,7 @@ export default function HostApplicationDrawer({
           )}
         </div>
 
-        {application?.status === HostApplicationStatus.PENDING && account && (
+        {application?.status === HostApplicationStatus.PENDING && account && canProcess && (
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t p-4">
             <AcceptRejectButtons
               collective={account}

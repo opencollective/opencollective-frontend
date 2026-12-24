@@ -105,6 +105,7 @@ export default function HostApplicationRequests({
       )}
 
       <HostApplicationDrawer
+        accountSlug={accountSlug}
         open={!!queryFilter.values.hostApplicationId}
         onClose={() => queryFilter.setFilter('hostApplicationId', null, false)}
         applicationId={queryFilter.values.hostApplicationId}

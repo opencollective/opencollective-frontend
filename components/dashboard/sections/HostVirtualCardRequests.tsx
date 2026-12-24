@@ -247,6 +247,7 @@ export default function HostVirtualCardRequests({ accountSlug: hostSlug }: Dashb
           <Pagination queryFilter={queryFilter} total={query.data?.virtualCardRequests.totalCount} />
 
           <VirtualCardRequestDrawer
+            hostSlug={hostSlug}
             open={!!queryFilter.values.virtualCardRequest}
             onClose={() => queryFilter.setFilter('virtualCardRequest', undefined, false)}
             // The drawer query is skipped while closed, and it is only open when a request is selected

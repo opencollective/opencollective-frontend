@@ -165,7 +165,10 @@ const baseApplication = {
   threadComments: { totalCount: 0, offset: 0, limit: 100, nodes: [] },
 };
 
-const renderDrawer = (application = baseApplication, { open = true } = {}) => {
+const renderDrawer = (
+  application = baseApplication,
+  props: Partial<React.ComponentProps<typeof HostApplicationDrawer>> = {},
+) => {
   (useQuery as jest.Mock).mockReturnValue({
     data: { hostApplication: application },
     loading: false,
@@ -177,7 +180,7 @@ const renderDrawer = (application = baseApplication, { open = true } = {}) => {
   return render(
     <IntlProvider locale="en">
       <TooltipProvider delayDuration={0}>
-        <HostApplicationDrawer open={open} onClose={jest.fn()} applicationId="app_1" />
+        <HostApplicationDrawer open onClose={jest.fn()} applicationId="app_1" hostSlug="opensource" {...props} />
       </TooltipProvider>
     </IntlProvider>,
   );
@@ -332,6 +335,20 @@ describe('HostApplicationDrawer', () => {
 
     expect(screen.getByText('Approved')).toBeInTheDocument();
     expect(screen.queryByTestId('accept-reject-buttons')).not.toBeInTheDocument();
+  });
+
+  it('only shows the approve/reject footer on the pages of the host and of the applicant', () => {
+    const hasFooter = (props: Parameters<typeof renderDrawer>[1]) => {
+      const { unmount } = renderDrawer(baseApplication, props);
+      const footer = screen.queryByTestId('accept-reject-buttons');
+      unmount();
+      return Boolean(footer);
+    };
+
+    expect(hasFooter({ hostSlug: 'opensource' })).toBe(true);
+    expect(hasFooter({ hostSlug: 'another-host' })).toBe(false);
+    expect(hasFooter({ accountSlug: 'test-collective' })).toBe(true);
+    expect(hasFooter({ accountSlug: 'another-collective' })).toBe(false);
   });
 
   it('keeps the close-drawer test hook', () => {

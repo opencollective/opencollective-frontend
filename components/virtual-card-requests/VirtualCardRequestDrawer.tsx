@@ -145,6 +145,7 @@ function VirtualCardRequestDrawerActions({ virtualCardRequest }: { virtualCardRe
 
 type VirtualCardRequestDrawerProps = {
   virtualCardRequestId: number;
+  hostSlug: string;
   open: boolean;
   onClose: () => void;
 };
@@ -166,6 +167,9 @@ export function VirtualCardRequestDrawer(props: VirtualCardRequestDrawerProps) {
 
   const { loading, error, data } = query;
   const virtualCardRequest = data?.virtualCardRequest;
+  // The request comes from the URL: it may not be one of the host of this page
+  const canProcess =
+    virtualCardRequest?.status === VirtualCardRequestStatus.PENDING && virtualCardRequest.host?.slug === props.hostSlug;
   // The query selects `account`, `assignee`, `currency`, `host`, `spendingLimitAmount` and `status` of every request, so the `!` below are safe
 
   return (
@@ -174,7 +178,7 @@ export function VirtualCardRequestDrawer(props: VirtualCardRequestDrawerProps) {
       open={props.open}
       onClose={props.onClose}
       data-cy="virtual-card-request-drawer"
-      showActionsContainer={virtualCardRequest?.status === VirtualCardRequestStatus.PENDING}
+      showActionsContainer={canProcess}
     >
       {loading ? (
         <Loading />
@@ -257,7 +261,7 @@ export function VirtualCardRequestDrawer(props: VirtualCardRequestDrawerProps) {
               <InfoListItem className="sm:col-span-2" value={<StripeVirtualCardComplianceStatement />} />
             </InfoList>
 
-            <VirtualCardRequestDrawerActions virtualCardRequest={virtualCardRequest} />
+            {canProcess && <VirtualCardRequestDrawerActions virtualCardRequest={virtualCardRequest} />}
           </React.Fragment>
         )
       )}
