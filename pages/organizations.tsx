@@ -1,7 +1,6 @@
 import React from 'react';
 import { defineMessage, FormattedMessage } from 'react-intl';
 
-import NextIllustration from '../components/collectives/HomeNextIllustration';
 import { MainDescription } from '../components/marketing/Text';
 import Page from '../components/Page';
 import type { IFeatureSection } from '@/components/home/solutions/Features';
@@ -9,6 +8,7 @@ import Features from '@/components/home/solutions/Features';
 import { JoinCTAButtons } from '@/components/home/solutions/JoinCTAButtons';
 import type { Testimonial } from '@/components/home/solutions/Testimonials';
 import Testimonials from '@/components/home/solutions/Testimonials';
+import { TeachingBird } from '@/components/illustrations/TeachingBird';
 import Image from '@/components/Image';
 
 const featureHighlights = [
@@ -809,15 +809,8 @@ const Organizations = () => {
           <JoinCTAButtons onPage="solutions" />
 
           <div className="mt-4 mb-4">
-            <NextIllustration
-              display="block"
-              width={1035}
-              height={1035}
-              className="-my-10 h-[512px] w-[512px] overflow-hidden"
-              alt="Organizations illustration"
-              src="/static/images/birds.png"
-              loading="eager"
-            />
+            {/* The buttons above are over its blank margin: it's clipped to keep them clickable */}
+            <TeachingBird className="-my-10 w-full max-w-[512px] [clip-path:inset(24px_0_0)]" />
           </div>
         </div>
       </div>
