@@ -25,7 +25,11 @@ function json2csv(json: Record<string, unknown>[]): string {
       `"${Object.values(row)
         .map(td => {
           if (typeof td === 'string') {
-            return td.replace(/"/g, '""').replace(/\n/g, '  ');
+            // With a leading quote, spreadsheets show these cells as text
+            return td
+              .replace(/^[\s=+\-@]/, "'$&")
+              .replace(/"/g, '""')
+              .replace(/\n/g, '  ');
           } else {
             return `${td || ''}`;
           }
