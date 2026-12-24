@@ -328,6 +328,9 @@ type TrixLib = {
   Attachment: new (data: { contentType: string; content: string }) => unknown;
 };
 
+/** Trix is shared by all the editors: its sanitizer must only be patched once */
+let patchedSetHTML: TrixLib['HTMLSanitizer']['setHTML'] | undefined;
+
 type RichTextEditorState = {
   id: string | undefined;
   value: string;
@@ -465,6 +468,10 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
     // Trix strips attributes in sanitizeElement() before DOMPurify runs, using allowedAttributes (default:
     // style, href, src, width, height, language, class). DOMPurify ADD_ATTR alone is not enough.
     const originalSetHTML = this.Trix.HTMLSanitizer.setHTML;
+    if (originalSetHTML === patchedSetHTML) {
+      return;
+    }
+
     const originalDomPurifyConfig = this.Trix.config.dompurify;
     const htmlSanitizer = this.Trix.HTMLSanitizer;
     const iframeAllowedAttributes = [
@@ -508,6 +515,7 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
       });
       element.replaceChildren(...container.childNodes);
     };
+    patchedSetHTML = this.Trix.HTMLSanitizer.setHTML;
   };
 
   trixInitialize = (event: Event) => {

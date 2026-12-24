@@ -213,6 +213,17 @@ describe('RichTextEditor', () => {
       expect(Trix.config.dompurify.ADD_ATTR).toContain('referrerpolicy');
     });
 
+    it('patches the sanitizer once, whatever the number of editors', () => {
+      const { ref } = renderEditor();
+      const Trix = require('trix').default; // eslint-disable-line @typescript-eslint/no-require-imports
+      ref.current!.trixBeforeInitialize();
+      const { setHTML } = Trix.HTMLSanitizer;
+
+      ref.current!.trixBeforeInitialize();
+
+      expect(Trix.HTMLSanitizer.setHTML).toBe(setHTML);
+    });
+
     it('passes iframe attributes through Trix allowedAttributes whitelist', () => {
       const { ref } = renderEditor();
       const originalSetHTML = jest.fn();
