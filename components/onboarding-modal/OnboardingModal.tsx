@@ -21,6 +21,8 @@ import StyledModal, { ModalBody, ModalFooter, ModalHeader } from '../../componen
 import { H1, P } from '../../components/Text';
 
 import { Box, Flex } from '../Grid';
+import { SkateboardRide } from '../illustrations/SkateboardRide';
+import { SproutingCity } from '../illustrations/SproutingCity';
 import Image from '../Image';
 
 import OnboardingContentBox from './OnboardingContentBox';
@@ -90,19 +92,17 @@ const FormWithStyles = styled(Form)`
   justify-content: space-between;
 `;
 
-const params: Record<number, { height: number; src: string }> = {
-  0: {
-    height: 114,
-    src: '/static/images/create-collective/onboardingWelcomeIllustration.png',
-  },
-  1: {
-    height: 112,
-    src: '/static/images/create-collective/onboardingAdminsIllustration.png',
-  },
-  2: {
-    height: 119,
-    src: '/static/images/create-collective/onboardingContactIllustration.png',
-  },
+const illustrations: Record<number, React.ReactNode> = {
+  0: <SproutingCity alt="OnBoarding" className="w-40" />,
+  1: <SkateboardRide isFlipped alt="OnBoarding" className="w-40" />,
+  2: (
+    <Image
+      alt="OnBoarding"
+      width={160}
+      height={119}
+      src="/static/images/create-collective/onboardingContactIllustration.png"
+    />
+  ),
 };
 
 const messages = defineMessages({
@@ -249,10 +249,6 @@ class OnboardingModal extends React.Component<OnboardingModalProps, OnboardingMo
     }
   };
 
-  getStepParams = <K extends 'height' | 'src'>(step: number, param: K) => {
-    return params[step][param];
-  };
-
   onClose = () => {
     this.props.setShowOnboardingModal(false);
     this.props.router.push(`/${this.props.collective.slug}`);
@@ -347,12 +343,7 @@ class OnboardingModal extends React.Component<OnboardingModalProps, OnboardingMo
                     <FormWithStyles>
                       <ResponsiveModalBody>
                         <Flex flexDirection="column" alignItems="center">
-                          <Image
-                            alt="OnBoarding"
-                            width={160}
-                            height={this.getStepParams(step, 'height')}
-                            src={this.getStepParams(step, 'src')}
-                          />
+                          {illustrations[step]}
                           <OnboardingContentBox
                             slug={collective.slug}
                             step={step}
