@@ -4,7 +4,6 @@ import { clsx } from 'clsx';
 import { useFormik } from 'formik';
 import { omit } from 'lodash-es';
 import { ArrowLeft, ArrowRight, Check, Info, Minus, Receipt, Shapes } from 'lucide-react';
-import Image from 'next/image';
 import { defineMessages, FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '@/lib/errors';
@@ -41,7 +40,7 @@ import {
   PlatformSubscriptionFeatureTitles,
   PlatformSubscriptionTierDescription,
   PlatformSubscriptionTierFeatures,
-  PlatformSubscriptionTierImage,
+  PlatformSubscriptionTierIllustration,
   PlatformSubscriptionTiers,
   PlatformSubscriptionTierTagLine,
   PlatformSubscriptionTierTitles,
@@ -396,11 +395,13 @@ type PlatformSubscriptionTierCardProps = {
   isCurrent?: boolean;
   includePrice?: boolean;
   includePackageDetails?: boolean;
+  /** Otherwise, the illustration only moves when it's hovered */
+  autoPlayIllustration?: boolean;
   children?: React.ReactNode;
 };
 
 export function PlatformSubscriptionTierCard(props: PlatformSubscriptionTierCardProps) {
-  const imgSrc = PlatformSubscriptionTierImage[props.tier];
+  const Illustration = PlatformSubscriptionTierIllustration[props.tier];
   const titleMessage = PlatformSubscriptionTierTitles[props.tier];
   const tagLineMessage = PlatformSubscriptionTierTagLine[props.tier];
   const descriptionMessage = PlatformSubscriptionTierDescription[props.tier];
@@ -408,14 +409,9 @@ export function PlatformSubscriptionTierCard(props: PlatformSubscriptionTierCard
   return (
     <div className="pt-0 pb-5">
       <div className={cn('relative mx-auto flex justify-center')}>
-        <Image
-          src={imgSrc}
-          height={512}
-          width={512}
-          className="!size-40 dark:mb-3 dark:rounded-2xl dark:bg-slate-900 dark:p-3"
-          alt=""
-          aria-hidden
-        />
+        <div className="dark:mb-3 dark:rounded-2xl dark:bg-slate-900 dark:p-3">
+          <Illustration className="size-40 dark:size-34" autoPlay={Boolean(props.autoPlayIllustration)} />
+        </div>
       </div>
       <div className="flex justify-center text-2xl font-bold">
         <FormattedMessage {...titleMessage} />
