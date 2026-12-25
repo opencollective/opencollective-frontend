@@ -40,33 +40,38 @@
   transition: transform 0.2s ease-out;
 }
 
-/* ---- 404: looking for the page everywhere, except right behind ---- */
+/* ---- 404: the trail goes cold ---- */
 
 .error-scene-not-found {
-  --gaze-range-x: 11;
-  --gaze-range-y: 3;
   max-width: 420px;
-  aspect-ratio: 520 / 446;
+  aspect-ratio: 620 / 500;
 }
 
 .error-scene-not-found * {
-  --u: calc(100cqw / 520);
+  --u: calc(100cqw / 620);
 }
 
-.not-found-boat {
-  transform-origin: 26% 58%;
+/* Bird prints, alternating the left and right foot */
+.not-found-track {
+  left: calc((var(--x) - 20) * var(--u));
+  top: calc((var(--y) - 20) * var(--u));
+  width: calc(40 * var(--u));
+  max-width: none;
+  height: auto;
+  rotate: var(--angle);
 }
 
-.not-found-light {
-  transform-origin: 57.3% 34.8%;
+.not-found-track:nth-child(even) {
+  scale: -1 1;
 }
 
-.not-found-eye {
-  transform-origin: 35.2% 21.7%;
-}
-
-.not-found-page {
-  transform-origin: 18% 82%;
+.not-found-feather {
+  left: calc(392 * var(--u));
+  top: calc(58 * var(--u));
+  width: calc(184 * var(--u));
+  max-width: none;
+  height: auto;
+  transform: rotate(-6deg);
 }
 
 /* ---- 500: stormy weather, with a chance of loose parts ---- */
@@ -122,29 +127,15 @@
     animation: error-scene-blink 5.5s 1.5s infinite;
   }
 
-  /* 404 */
-  .not-found-sea {
-    animation: not-found-sea 5s ease-in-out infinite alternate;
+  /* 404: the prints are made one by one, the feather falls when they stop, and everything fades before a new walk */
+  .not-found-wash {
+    animation: not-found-wash 7s ease-in-out infinite alternate;
   }
-  .not-found-boat {
-    animation: not-found-boat 3.2s ease-in-out infinite alternate;
+  .not-found-track {
+    animation: not-found-track 14s var(--delay) linear infinite backwards;
   }
-  .not-found-light {
-    animation:
-      not-found-light-on 0.9s 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.1) backwards,
-      not-found-light-search 7s 1.2s ease-in-out infinite;
-  }
-  .not-found-code {
-    animation: not-found-code 0.9s 1s linear backwards;
-  }
-  .not-found-pupil {
-    animation: not-found-pupil 9s 1s ease-in-out infinite;
-  }
-  .not-found-page {
-    animation: not-found-page 4s ease-in-out infinite alternate;
-  }
-  .not-found-ripples {
-    animation: not-found-ripples 4s ease-in-out infinite alternate;
+  .not-found-feather {
+    animation: not-found-feather 14s linear infinite;
   }
 
   /* 500: the nut sets the pace, everything on this 10s loop reacts to it */
@@ -187,47 +178,39 @@
   97.5% { transform: scaleY(0.08); }
 }
 
-@keyframes not-found-sea {
-  from { transform: translateX(-0.9%); }
-  to { transform: translateX(0.9%); }
+@keyframes not-found-wash {
+  from { transform: scale(1); }
+  to { transform: scale(1.02) rotate(0.6deg); }
 }
 
-@keyframes not-found-boat {
-  from { transform: translateY(0.5%) rotate(-1.4deg); }
-  to { transform: translateY(-0.7%) rotate(1.4deg); }
+@keyframes not-found-track {
+  0% { opacity: 0; transform: scale(0.7); }
+  1%, 56% { opacity: 1; transform: scale(1); }
+  62%, 100% { opacity: 0; transform: scale(1); }
 }
 
-@keyframes not-found-light-on {
-  from { opacity: 0; transform: scale(0.1); }
-}
-
-@keyframes not-found-light-search {
-  0%, 100% { transform: rotate(0); }
-  30% { transform: rotate(-3deg) scale(1.02); }
-  70% { transform: rotate(3.5deg) scale(0.98); }
-}
-
-@keyframes not-found-code {
-  from { clip-path: inset(0 28% 0 0); }
-  to { clip-path: inset(0 7% 0 0); }
-}
-
-/* Follows the light, then suspects something in the back */
-@keyframes not-found-pupil {
-  0%, 42% { transform: translate(calc(8 * var(--u)), calc(1 * var(--u))); }
-  46%, 58% { transform: translate(calc(-11 * var(--u)), calc(2 * var(--u))); }
-  62%, 70% { transform: translate(0, 0); }
-  74%, 100% { transform: translate(calc(8 * var(--u)), calc(1 * var(--u))); }
-}
-
-@keyframes not-found-page {
-  from { transform: translate(calc(-2 * var(--u)), calc(3 * var(--u))) rotate(-5deg); }
-  to { transform: translate(calc(5 * var(--u)), calc(-3 * var(--u))) rotate(6deg); }
-}
-
-@keyframes not-found-ripples {
-  from { transform: translateX(calc(-3 * var(--u))); }
-  to { transform: translateX(calc(4 * var(--u))); }
+/* Rocks like a cradle on the way down, then leaves with the breeze */
+@keyframes not-found-feather {
+  0% { opacity: 0; }
+  29% { opacity: 0; transform: translate(calc(67.1 * var(--u)), calc(-163.8 * var(--u))) rotate(-24.1deg); }
+  30.5% { transform: translate(calc(62.6 * var(--u)), calc(-153.1 * var(--u))) rotate(-22.9deg); }
+  32% { opacity: 1; transform: translate(calc(23.4 * var(--u)), calc(-133.1 * var(--u))) rotate(-12.3deg); }
+  33.5% { transform: translate(calc(-24.6 * var(--u)), calc(-124 * var(--u))) rotate(0.6deg); }
+  35% { transform: translate(calc(-53.3 * var(--u)), calc(-122.8 * var(--u))) rotate(8.4deg); }
+  36.5% { transform: translate(calc(-48.8 * var(--u)), calc(-112.3 * var(--u))) rotate(7.2deg); }
+  38% { transform: translate(calc(-17.9 * var(--u)), calc(-95.1 * var(--u))) rotate(-1.2deg); }
+  39.5% { transform: translate(calc(18.3 * var(--u)), calc(-85.9 * var(--u))) rotate(-10.9deg); }
+  41% { transform: translate(calc(38.5 * var(--u)), calc(-81.9 * var(--u))) rotate(-16.4deg); }
+  42.5% { transform: translate(calc(34 * var(--u)), calc(-71.5 * var(--u))) rotate(-15.2deg); }
+  44% { transform: translate(calc(11.9 * var(--u)), calc(-57 * var(--u))) rotate(-9.2deg); }
+  45.5% { transform: translate(calc(-11.4 * var(--u)), calc(-47.7 * var(--u))) rotate(-2.9deg); }
+  47% { transform: translate(calc(-22.1 * var(--u)), calc(-40.9 * var(--u))) rotate(-0deg); }
+  48.5% { transform: translate(calc(-17.3 * var(--u)), calc(-30.7 * var(--u))) rotate(-1.3deg); }
+  50% { transform: translate(calc(-4.9 * var(--u)), calc(-19 * var(--u))) rotate(-4.7deg); }
+  51.5% { transform: translate(calc(3.2 * var(--u)), calc(-9.6 * var(--u))) rotate(-6.9deg); }
+  53% { transform: translate(0, 0) rotate(-6deg); }
+  84% { opacity: 1; transform: translate(0, 0) rotate(-6deg); }
+  92%, 100% { opacity: 0; transform: translate(calc(80 * var(--u)), calc(-46 * var(--u))) rotate(-24deg); }
 }
 
 @keyframes unexpected-cloud {

@@ -74,7 +74,7 @@ const Layer = ({ src, className, isInk }: { src: string; className?: string; isI
 );
 
 /** Part of the scene that has its own canvas, positioned in CSS */
-const Prop = ({ src, className }: { src: string; className: string }) => (
+const Prop = ({ src, className, style }: { src: string; className: string; style?: React.CSSProperties }) => (
   <Image
     src={`/static/images/error-pages/${src}`}
     alt=""
@@ -84,36 +84,63 @@ const Prop = ({ src, className }: { src: string; className: string }) => (
     loading="eager"
     draggable={false}
     className={className}
+    style={style}
   />
 );
 
+/** Position of the bird prints on the canvas, in the order they are made */
+const TRACKS = [
+  { x: 54, y: 304, angle: 107 },
+  { x: 117, y: 297, angle: 92 },
+  { x: 177, y: 317, angle: 90 },
+  { x: 235, y: 289, angle: 77 },
+  { x: 298, y: 301, angle: 88 },
+  { x: 357, y: 277, angle: 88 },
+  { x: 414, y: 307, angle: 112 },
+  { x: 477, y: 319, angle: 133 },
+  { x: 473, y: 376, angle: -143 },
+  { x: 438, y: 427, angle: -118 },
+  { x: 378, y: 408, angle: -67 },
+  { x: 315, y: 392, angle: -40 },
+  { x: 328, y: 328, angle: 13 },
+  { x: 319, y: 265, angle: 10 },
+  { x: 362, y: 218, angle: 41 },
+  { x: 387, y: 160, angle: 39 },
+];
+
+/** The print where the trail comes across itself */
+const CROSSING_INDEX = 12;
+
+/** When a print is made, in seconds. The walker hesitates when it meets its own trail. */
+const getTrackDelay = (index: number) => 0.22 * index + (index >= CROSSING_INDEX ? 0.6 : 0);
+
 /**
- * 404: a bird looks for the page with a spyglass, while the page floats around right behind it.
+ * 404: a trail that wanders, comes across itself, and stops where a feather lands. It is symbolic on purpose: visitors
+ * don't need to know what a "404" is.
  */
-export const NotFoundIllustration = ({ className }: { className?: string }) => {
-  const { sceneRef, eyeRef } = useGaze();
-  return (
-    <div ref={sceneRef} role="img" aria-label="404" className={cn('error-scene error-scene-not-found', className)}>
-      <Layer src="sea.webp" className="not-found-sea" />
-      <div className="error-scene-layer not-found-boat">
-        <div className="error-scene-layer not-found-light">
-          <Layer src="light.webp" />
-          <Layer src="404.svg" className="not-found-code" />
-        </div>
-        <Layer src="boat.webp" />
-        <Layer isInk src="sailor.svg" />
-        <div ref={eyeRef} className="error-scene-layer error-scene-blink not-found-eye">
-          <Layer isInk src="sailor-eye.svg" />
-          <div className="error-scene-layer error-scene-gaze">
-            <Layer isInk src="sailor-pupil.svg" className="error-scene-idle not-found-pupil" />
-          </div>
-        </div>
-      </div>
-      <Layer src="page-ripples.svg" className="not-found-ripples" />
-      <Layer src="page.svg" className="not-found-page" />
+export const NotFoundIllustration = ({ className }: { className?: string }) => (
+  <div aria-hidden className={cn('error-scene error-scene-not-found', className)}>
+    <Layer src="wash.webp" className="not-found-wash" />
+    <div className="error-scene-layer">
+      {TRACKS.map(({ x, y, angle }, index) => (
+        <Prop
+          key={`${x}-${y}`}
+          src="track.svg"
+          className="not-found-track"
+          style={
+            {
+              '--x': x,
+              '--y': y,
+              '--angle': `${angle}deg`,
+              '--delay': `${getTrackDelay(index).toFixed(2)}s`,
+            } as React.CSSProperties
+          }
+        />
+      ))}
     </div>
-  );
-};
+    <Prop src="feather.svg" className="not-found-feather" />
+  </div>
+);
 
 /**
  * 500 and other unexpected errors: a bird waits for the storm to pass, when a loose nut falls from the cloud.
