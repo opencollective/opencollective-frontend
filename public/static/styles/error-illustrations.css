@@ -1,0 +1,281 @@
+/*
+  Animated watercolor illustrations for the 404 and 500 pages.
+
+  Plain CSS rather than Tailwind utilities, because it is shared between `components/ErrorIllustrations.tsx` (through
+  `app.css`) and `application-error.html`, which is served without any build step or JavaScript when the app is down.
+
+  How it works:
+  - A scene is a stack of images that all share the same canvas, so layers need no positioning.
+  - `--u` is one canvas pixel, so that distances scale with the scene.
+  - Layers get out of their canvas when they move: the parent of a scene needs `overflow-x: clip`.
+  - What's outside of the `prefers-reduced-motion` query is the still version of the illustration.
+*/
+
+.error-scene {
+  position: relative;
+  width: 100%;
+  margin: 0 auto;
+  container-type: inline-size;
+  user-select: none;
+  pointer-events: none;
+}
+
+.error-scene * {
+  position: absolute;
+}
+
+.error-scene-layer {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+/* The pupil follows the cursor: --gaze-x and --gaze-y go from -1 to 1 (see `useGaze`) */
+.error-scene-gaze {
+  transform: translate(
+    calc(var(--gaze-x, 0) * var(--gaze-range-x) * var(--u)),
+    calc(var(--gaze-y, 0) * var(--gaze-range-y) * var(--u))
+  );
+  transition: transform 0.2s ease-out;
+}
+
+/* ---- 404: the trail goes cold ---- */
+
+.error-scene-not-found {
+  max-width: 420px;
+  aspect-ratio: 620 / 500;
+}
+
+.error-scene-not-found * {
+  --u: calc(100cqw / 620);
+}
+
+/* Bird prints, alternating the left and right foot */
+.not-found-track {
+  left: calc((var(--x) - 20) * var(--u));
+  top: calc((var(--y) - 20) * var(--u));
+  width: calc(40 * var(--u));
+  max-width: none;
+  height: auto;
+  rotate: var(--angle);
+}
+
+.not-found-track:nth-child(even) {
+  scale: -1 1;
+}
+
+.not-found-feather {
+  left: calc(392 * var(--u));
+  top: calc(58 * var(--u));
+  width: calc(184 * var(--u));
+  max-width: none;
+  height: auto;
+  transform: rotate(-6deg);
+}
+
+/* ---- 500: stormy weather, with a chance of loose parts ---- */
+
+.error-scene-unexpected {
+  --gaze-range-x: 13;
+  --gaze-range-y: 5;
+  max-width: 420px;
+  aspect-ratio: 900 / 740;
+}
+
+.error-scene-unexpected * {
+  --u: calc(100cqw / 900);
+}
+
+.unexpected-umbrella {
+  transform-origin: 63.9% 75.4%;
+}
+
+.unexpected-eye {
+  transform-origin: 70% 64%;
+}
+
+.unexpected-puddle {
+  transform-origin: 20.5% 94.8%;
+}
+
+.unexpected-drop {
+  top: 0;
+  left: calc(var(--x) * var(--u));
+  width: calc(var(--size) * var(--u));
+  max-width: none;
+  height: auto;
+  transform: translateY(calc(var(--rest) * var(--u)));
+  transform-origin: 50% 100%;
+}
+
+.unexpected-drop:nth-of-type(1) { --x: 80; --size: 40; --from: 215; --rest: 420; --to: 648; }
+.unexpected-drop:nth-of-type(2) { --x: 152; --size: 46; --from: 290; --rest: 560; --to: 644; }
+.unexpected-drop:nth-of-type(3) { --x: 232; --size: 37; --from: 290; --rest: 470; --to: 650; }
+
+.unexpected-nut {
+  top: 0;
+  left: 0;
+  width: calc(58 * var(--u));
+  max-width: none;
+  height: auto;
+  transform: translate(calc(853.9 * var(--u)), calc(662 * var(--u))) rotate(940deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .error-scene-blink {
+    animation: error-scene-blink 5.5s 1.5s infinite;
+  }
+
+  /* 404: the prints are made one by one, the feather falls when they stop, and everything fades before a new walk */
+  .not-found-wash {
+    animation: not-found-wash 7s ease-in-out infinite alternate;
+  }
+  .not-found-track {
+    animation: not-found-track 14s var(--delay) linear infinite backwards;
+  }
+  .not-found-feather {
+    animation: not-found-feather 14s linear infinite;
+  }
+
+  /* 500: the nut sets the pace, everything on this 10s loop reacts to it */
+  .unexpected-nut {
+    animation: unexpected-nut 10s linear infinite;
+  }
+  .unexpected-umbrella {
+    animation: unexpected-umbrella 10s ease-in-out infinite;
+  }
+  .unexpected-startle {
+    animation: unexpected-startle 10s ease-out infinite;
+  }
+  .unexpected-pupil {
+    animation: unexpected-pupil 10s ease-in-out infinite;
+  }
+  .unexpected-cloud {
+    animation: unexpected-cloud 6s ease-in-out infinite alternate;
+  }
+  .unexpected-puddle {
+    animation: unexpected-puddle 1.2s ease-in-out infinite alternate;
+  }
+  .unexpected-drop {
+    animation: unexpected-drop 2.1s linear infinite backwards;
+  }
+  .unexpected-drop:nth-of-type(2) {
+    animation-delay: 0.7s;
+  }
+  .unexpected-drop:nth-of-type(3) {
+    animation-delay: 1.4s;
+  }
+
+  /* Idle eye movements stop while the bird is looking at the cursor */
+  .error-scene[data-gazing] .error-scene-idle {
+    animation: none;
+  }
+}
+
+@keyframes error-scene-blink {
+  0%, 95%, 100% { transform: scaleY(1); }
+  97.5% { transform: scaleY(0.08); }
+}
+
+@keyframes not-found-wash {
+  from { transform: scale(1); }
+  to { transform: scale(1.02) rotate(0.6deg); }
+}
+
+@keyframes not-found-track {
+  0% { opacity: 0; transform: scale(0.7); }
+  1%, 56% { opacity: 1; transform: scale(1); }
+  62%, 100% { opacity: 0; transform: scale(1); }
+}
+
+/* Rocks like a cradle on the way down, then leaves with the breeze */
+@keyframes not-found-feather {
+  0% { opacity: 0; }
+  29% { opacity: 0; transform: translate(calc(67.1 * var(--u)), calc(-163.8 * var(--u))) rotate(-24.1deg); }
+  30.5% { transform: translate(calc(62.6 * var(--u)), calc(-153.1 * var(--u))) rotate(-22.9deg); }
+  32% { opacity: 1; transform: translate(calc(23.4 * var(--u)), calc(-133.1 * var(--u))) rotate(-12.3deg); }
+  33.5% { transform: translate(calc(-24.6 * var(--u)), calc(-124 * var(--u))) rotate(0.6deg); }
+  35% { transform: translate(calc(-53.3 * var(--u)), calc(-122.8 * var(--u))) rotate(8.4deg); }
+  36.5% { transform: translate(calc(-48.8 * var(--u)), calc(-112.3 * var(--u))) rotate(7.2deg); }
+  38% { transform: translate(calc(-17.9 * var(--u)), calc(-95.1 * var(--u))) rotate(-1.2deg); }
+  39.5% { transform: translate(calc(18.3 * var(--u)), calc(-85.9 * var(--u))) rotate(-10.9deg); }
+  41% { transform: translate(calc(38.5 * var(--u)), calc(-81.9 * var(--u))) rotate(-16.4deg); }
+  42.5% { transform: translate(calc(34 * var(--u)), calc(-71.5 * var(--u))) rotate(-15.2deg); }
+  44% { transform: translate(calc(11.9 * var(--u)), calc(-57 * var(--u))) rotate(-9.2deg); }
+  45.5% { transform: translate(calc(-11.4 * var(--u)), calc(-47.7 * var(--u))) rotate(-2.9deg); }
+  47% { transform: translate(calc(-22.1 * var(--u)), calc(-40.9 * var(--u))) rotate(-0deg); }
+  48.5% { transform: translate(calc(-17.3 * var(--u)), calc(-30.7 * var(--u))) rotate(-1.3deg); }
+  50% { transform: translate(calc(-4.9 * var(--u)), calc(-19 * var(--u))) rotate(-4.7deg); }
+  51.5% { transform: translate(calc(3.2 * var(--u)), calc(-9.6 * var(--u))) rotate(-6.9deg); }
+  53% { transform: translate(0, 0) rotate(-6deg); }
+  84% { opacity: 1; transform: translate(0, 0) rotate(-6deg); }
+  92%, 100% { opacity: 0; transform: translate(calc(80 * var(--u)), calc(-46 * var(--u))) rotate(-24deg); }
+}
+
+@keyframes unexpected-cloud {
+  from { transform: translateX(calc(-7 * var(--u))); }
+  to { transform: translateX(calc(9 * var(--u))); }
+}
+
+/* Rolls out of the cloud, down the umbrella, and bounces next to the bird */
+@keyframes unexpected-nut {
+  0% { transform: translate(calc(480 * var(--u)), calc(150 * var(--u))) rotate(-160deg); }
+  10% { transform: translate(calc(495 * var(--u)), calc(146 * var(--u))) rotate(-120deg); }
+  12% { transform: translate(calc(534.5 * var(--u)), calc(133.1 * var(--u))) rotate(0deg); }
+  13.9% { transform: translate(calc(540.7 * var(--u)), calc(132.9 * var(--u))) rotate(13deg); }
+  15.8% { transform: translate(calc(556.1 * var(--u)), calc(132.5 * var(--u))) rotate(44deg); }
+  17.7% { transform: translate(calc(579.2 * var(--u)), calc(134.5 * var(--u))) rotate(92deg); }
+  19.6% { transform: translate(calc(608.7 * var(--u)), calc(142.2 * var(--u))) rotate(154deg); }
+  21.4% { transform: translate(calc(643.9 * var(--u)), calc(153.9 * var(--u))) rotate(231deg); }
+  23.3% { transform: translate(calc(683.5 * var(--u)), calc(172.4 * var(--u))) rotate(320deg); }
+  25.2% { transform: translate(calc(725.4 * var(--u)), calc(199.4 * var(--u))) rotate(423deg); }
+  27.1% { transform: translate(calc(766.8 * var(--u)), calc(236.9 * var(--u))) rotate(538deg); }
+  29% { transform: translate(calc(802.3 * var(--u)), calc(287.7 * var(--u))) rotate(665deg); }
+  30.1% { transform: translate(calc(808.8 * var(--u)), calc(327.6 * var(--u))) rotate(693deg); }
+  31.2% { transform: translate(calc(815.2 * var(--u)), calc(384.9 * var(--u))) rotate(721deg); }
+  32.2% { transform: translate(calc(821.7 * var(--u)), calc(459.8 * var(--u))) rotate(749deg); }
+  33.3% { transform: translate(calc(828.2 * var(--u)), calc(552.2 * var(--u))) rotate(777deg); }
+  34.4% { transform: translate(calc(834.7 * var(--u)), calc(662 * var(--u))) rotate(805deg); }
+  35.4% { transform: translate(calc(838 * var(--u)), calc(632.3 * var(--u))) rotate(826deg); }
+  36.4% { transform: translate(calc(841.3 * var(--u)), calc(617.4 * var(--u))) rotate(846deg); }
+  37.4% { transform: translate(calc(844.6 * var(--u)), calc(617.4 * var(--u))) rotate(867deg); }
+  38.4% { transform: translate(calc(847.9 * var(--u)), calc(632.3 * var(--u))) rotate(888deg); }
+  39.4% { transform: translate(calc(851.2 * var(--u)), calc(662 * var(--u))) rotate(909deg); }
+  39.9% { transform: translate(calc(852.1 * var(--u)), calc(658.3 * var(--u))) rotate(919deg); }
+  40.4% { transform: translate(calc(853 * var(--u)), calc(658.3 * var(--u))) rotate(929deg); }
+  40.9% { transform: translate(calc(853.9 * var(--u)), calc(662 * var(--u))) rotate(940deg); }
+  94% { opacity: 1; transform: translate(calc(853.9 * var(--u)), calc(662 * var(--u))) rotate(940deg); }
+  98%, 100% { opacity: 0; transform: translate(calc(853.9 * var(--u)), calc(662 * var(--u))) rotate(940deg); }
+}
+
+@keyframes unexpected-umbrella {
+  0%, 12%, 100% { transform: rotate(0); }
+  28% { transform: rotate(1deg); }
+  31% { transform: rotate(-1.8deg); }
+  36% { transform: rotate(0.8deg); }
+  55% { transform: rotate(-1.2deg); }
+  78% { transform: rotate(1.2deg); }
+}
+
+@keyframes unexpected-startle {
+  0%, 34.4%, 38%, 100% { transform: translateY(0); }
+  36% { transform: translateY(calc(-12 * var(--u))); }
+}
+
+@keyframes unexpected-pupil {
+  0%, 14%, 72%, 100% { transform: translate(0, 0); }
+  20%, 29% { transform: translate(calc(9 * var(--u)), calc(-1 * var(--u))); }
+  34%, 60% { transform: translate(calc(13 * var(--u)), calc(13 * var(--u))); }
+}
+
+@keyframes unexpected-puddle {
+  from { transform: scale(1); }
+  to { transform: scale(1.03, 1.08); }
+}
+
+@keyframes unexpected-drop {
+  0% { transform: translateY(calc(var(--from) * var(--u))); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  64% { opacity: 1; transform: translateY(calc(var(--to) * var(--u))); }
+  72%, 100% { opacity: 0; transform: translateY(calc(var(--to) * var(--u))) scale(1.9, 0.2); }
+}
