@@ -38,11 +38,12 @@ export type ActivityForDisplay = {
   account?: (NonNullable<LinkedAccount> & { parent?: LinkedAccount }) | null;
   host?: LinkedAccount;
   expense?:
-    | (Partial<Pick<Expense, 'id' | 'legacyId' | 'description'>> & {
-        amountV2?: Partial<Expense['amountV2']> | null;
-        payee?: LinkedAccount;
-        account?: LinkedAccount;
-      })
+    | (Pick<Expense, 'legacyId'> &
+        Partial<Pick<Expense, 'id' | 'description'>> & {
+          amountV2?: Partial<Expense['amountV2']> | null;
+          payee?: LinkedAccount;
+          account?: LinkedAccount;
+        })
     | null;
   order?:
     | (Partial<Pick<Order, 'legacyId' | 'description'>> & {
@@ -156,8 +157,7 @@ export const getActivityVariables = (
           collective={activity.expense.account as React.ComponentProps<typeof LinkExpense>['collective']}
           expense={activity.expense}
           title={activity.expense.description}
-          // `LinkExpense` passes `legacyId` (a number) when the expense has one, which activity expenses do
-          onClick={options?.onClickExpense as (expenseId: string | number) => void}
+          onClick={options?.onClickExpense}
         >
           {msg || `#${activity.expense.legacyId}`}
         </LinkExpense>

@@ -13,10 +13,9 @@ type LinkExpenseProps = {
     };
   };
   expense: {
-    id?: string | number;
-    legacyId?: number;
+    legacyId: number;
   };
-  onClick?: (expenseId: string | number) => void;
+  onClick?: (expenseId: number) => void;
   children: React.ReactNode;
 
   title?: string;
@@ -28,15 +27,13 @@ const LinkExpense = ({ collective, expense, onClick, className, ...props }: Link
   const parentCollectiveSlugRoute = collective.parent?.slug
     ? `/${collective.parent.slug}/${getCollectiveTypeForUrl(collective)}`
     : '';
-  const expenseId = expense.legacyId || expense.id;
-  const href = `${parentCollectiveSlugRoute}/${collective.slug}/expenses/${expenseId}`;
+  const href = `${parentCollectiveSlugRoute}/${collective.slug}/expenses/${expense.legacyId}`;
 
   const clickProps = onClick
     ? {
         onClick: (e: React.MouseEvent<HTMLAnchorElement>) => {
           e.preventDefault();
-          // An expense has a `legacyId` or an `id`
-          onClick(expenseId!);
+          onClick(expense.legacyId);
         },
       }
     : {};
