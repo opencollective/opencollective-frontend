@@ -1,14 +1,21 @@
 // @deprecated: Use `useGetExpenseActions` instead
 
 import React from 'react';
+import { useLazyQuery } from '@apollo/client';
 import { Paypal as PaypalIcon } from '@styled-icons/fa-brands/Paypal';
 import { University as OtherIcon } from '@styled-icons/fa-solid/University';
 import { get, includes, isNil } from 'lodash-es';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 
 import { PayoutMethodType } from '../../lib/constants/payout-method';
 import { getAmountInCents } from '../../lib/currency-utils';
-import type { Amount } from '../../lib/graphql/types/v2/graphql';
+import { i18nGraphqlException } from '../../lib/errors';
+import { gql } from '../../lib/graphql/helpers';
+import type {
+  Amount,
+  PayExpenseButtonSecurityChecksQuery,
+  PayExpenseButtonSecurityChecksQueryVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import useKeyboardKey, { P } from '../../lib/hooks/useKeyboardKey';
 import expenseTypes from '@/lib/constants/expenseTypes';
 
@@ -17,9 +24,24 @@ import StyledTooltip from '../StyledTooltip';
 import { Span } from '../Text';
 import type { ButtonProps } from '../ui/Button';
 import { Button } from '../ui/Button';
+import { useToast } from '../ui/useToast';
 
 import PayExpenseModal from './PayExpenseModal';
 import SecurityChecksModal, { expenseRequiresSecurityConfirmation } from './SecurityChecksModal';
+
+const payExpenseButtonSecurityChecksQuery = gql`
+  query PayExpenseButtonSecurityChecks($expense: ExpenseReferenceInput!) {
+    expense(expense: $expense) {
+      id
+      securityChecks {
+        level
+        message
+        scope
+        details
+      }
+    }
+  }
+`;
 
 type DisabledMessageExpense = {
   type?: string | null;
@@ -132,9 +154,39 @@ const PayExpenseButton = ({
   const [hasSecurityModal, showSecurityModal] = React.useState(false);
   const disabledMessage = getDisabledMessage(expense, collective, host, expense.payoutMethod);
   const isDisabled = Boolean(disabled || disabledMessage);
-  const requiresSecurityCheck = expenseRequiresSecurityConfirmation(expense);
+  const intl = useIntl();
+  const { toast } = useToast();
+  const [fetchSecurityChecks, { data: securityChecksData, loading: isLoadingSecurityChecks }] = useLazyQuery<
+    PayExpenseButtonSecurityChecksQuery,
+    PayExpenseButtonSecurityChecksQueryVariables
+  >(payExpenseButtonSecurityChecksQuery, { fetchPolicy: 'network-only' });
 
-  const handleClick = () => (requiresSecurityCheck ? showSecurityModal(true) : showModal(true));
+  // `null` means that there are no checks to show, `undefined` that the parent query did not select them
+  const hasSecurityChecksField = expense.securityChecks !== undefined;
+  const checkedExpense = hasSecurityChecksField ? expense : securityChecksData?.expense;
+
+  const handleClick = async () => {
+    let expenseToCheck: React.ComponentProps<typeof SecurityChecksModal>['expense'] = expense;
+    if (!hasSecurityChecksField) {
+      if (isLoadingSecurityChecks) {
+        return;
+      }
+
+      // Fail closed: the pay modal is not opened if the checks can't be loaded
+      const result = await fetchSecurityChecks({ variables: { expense: { id: expense.id } } });
+      if (result.error || !result.data?.expense) {
+        toast({ variant: 'error', message: i18nGraphqlException(intl, result.error) });
+        return;
+      }
+      expenseToCheck = result.data.expense;
+    }
+
+    if (expenseRequiresSecurityConfirmation(expenseToCheck)) {
+      showSecurityModal(true);
+    } else {
+      showModal(true);
+    }
+  };
 
   useKeyboardKey({
     keyMatch: P,
@@ -147,7 +199,14 @@ const PayExpenseButton = ({
   });
 
   const button = (
-    <Button variant="outlineSuccess" data-cy="pay-button" {...props} disabled={isDisabled} onClick={handleClick}>
+    <Button
+      variant="outlineSuccess"
+      data-cy="pay-button"
+      {...props}
+      loading={props.loading || isLoadingSecurityChecks}
+      disabled={isDisabled}
+      onClick={handleClick}
+    >
       <PayoutMethodTypeIcon type={expense.payoutMethod?.type} host={host} size={12} />
       <Span ml="6px">
         <FormattedMessage id="actions.goToPay" defaultMessage="Go to Pay" />
@@ -178,12 +237,12 @@ const PayExpenseButton = ({
         />
       </React.Fragment>
     );
-  } else if (hasSecurityModal) {
+  } else if (hasSecurityModal && checkedExpense) {
     return (
       <React.Fragment>
         {button}
         <SecurityChecksModal
-          expense={expense}
+          expense={checkedExpense}
           onConfirm={() => {
             showModal(true);
             showSecurityModal(false);
