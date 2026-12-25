@@ -81,7 +81,7 @@ const ReceiptsLoadingPlaceholder = () => (
   <div className="flex flex-col gap-1">
     <div className="flex items-center gap-3">
       <Skeleton className="h-6 w-24 shrink-0" />
-      <hr className="flex-1 border-t border-[#C4C7CC]" />
+      <hr className="flex-1 border-t border-slate-300" />
     </div>
     {Array.from({ length: 3 }, (_, i) => (
       <div key={i} className="my-3 flex items-center rounded-lg border bg-card px-6 py-3">
@@ -187,7 +187,7 @@ const MonthlyReceipts = ({ invoices }: MonthlyReceiptsProps) => {
               <h3 className="shrink-0 text-base leading-6 font-medium text-foreground">
                 <FormattedDate value={new Date(Number(year), Number(month) - 1)} month="long" year="numeric" />
               </h3>
-              <hr className="w-3/5 flex-1 border-t border-[#C4C7CC] sm:w-4/5" />
+              <hr className="w-3/5 flex-1 border-t border-slate-300 sm:w-4/5" />
             </div>
             {byMonthYear[monthYear].map(invoice => (
               <ReceiptCard
@@ -220,7 +220,7 @@ const YearSummary = ({ invoices, year }: YearSummaryProps) => {
   const yearDateTo = dayjs.utc(`${year}-12-31`).endOf('day').toISOString();
 
   return (
-    <div className="rounded-lg border border-blue-100 bg-blue-50 p-4 dark:border-blue-900/40 dark:bg-blue-950/20">
+    <div className="rounded-lg border border-blue-100 bg-blue-50 p-4">
       <div className="mb-3 flex items-center gap-2">
         <h3 className="text-sm font-semibold tracking-wide uppercase">
           <FormattedMessage
@@ -239,7 +239,7 @@ const YearSummary = ({ invoices, year }: YearSummaryProps) => {
           return (
             <div
               key={host.slug}
-              className="flex flex-col items-start justify-between gap-3 rounded-lg border border-blue-100 bg-white px-5 py-3 sm:flex-row sm:items-center dark:border-blue-900/40 dark:bg-card"
+              className="flex flex-col items-start justify-between gap-3 rounded-lg border border-blue-100 bg-white px-5 py-3 sm:flex-row sm:items-center"
             >
               <div className="flex items-center">
                 <Avatar collective={host} borderRadius="16px" mr={3} size="48px" />

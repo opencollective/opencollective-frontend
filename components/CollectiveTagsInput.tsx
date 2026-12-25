@@ -11,13 +11,14 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import type { ContainerProps, InputProps, MultiValueProps, OptionProps } from 'react-select';
 import { components as ReactSelectComponents } from 'react-select';
 import CreatableSelect from 'react-select/creatable';
+import { useTheme } from 'styled-components';
 
 import { IGNORED_TAGS } from '../lib/constants/collectives';
 import { gql } from '../lib/graphql/helpers';
 import type { SearchTagsQuery, SearchTagsQueryVariables } from '../lib/graphql/types/v2/graphql';
-import colors from '../lib/theme/colors';
 
 import { Flex } from './Grid';
+import { getDarkSelectTheme } from './StyledSelect';
 import StyledTag from './StyledTag';
 import { Span } from './Text';
 
@@ -111,6 +112,8 @@ function CollectiveTagsInput({
   suggestedTags?: string[];
 }) {
   const intl = useIntl();
+  const theme = useTheme();
+  const { colors } = theme;
   const [searchTags, { loading: fetching, data }] = useLazyQuery<SearchTagsQuery, SearchTagsQueryVariables>(
     searchTagsQuery,
   );
@@ -224,6 +227,7 @@ function CollectiveTagsInput({
             isLoading={loading}
             // react-select passes a new (mutable) array, typed as readonly
             onChange={selectedOptions => setSelected(selectedOptions as TagOption[])}
+            theme={theme.isDark ? getDarkSelectTheme(undefined, theme) : undefined}
             styles={{
               menuPortal: styles => ({ ...styles, zIndex: 9999, pointerEvents: 'auto' }),
               menu: styles => ({ ...styles, fontSize: '14px' }),
@@ -244,7 +248,8 @@ function CollectiveTagsInput({
             <StyledTag
               m="4px"
               variant="rounded-right"
-              style={{ cursor: 'grabbing', color: 'black' }}
+              color="black.900"
+              style={{ cursor: 'grabbing' }}
               maxHeight="none"
               backgroundColor="black.200"
               closeButtonProps={true}

@@ -118,7 +118,7 @@ const ExpenseInviteNotificationBanner = (props: ExpenseInviteNotificationBannerP
   return (
     <StyledCard py={3} px="26px" mb={4} borderStyle={'solid'} data-cy="expense-draft-banner">
       <Flex flexDirection={['column', null, 'row']} alignItems="center">
-        <Image alt="" src="/static/images/pidgeon.png" width={132} height={132} />
+        <Image alt="" src="/static/images/pidgeon.png" width={132} height={132} className="dark:invert" />
         <Flex ml={[0, 2]} maxWidth="448px" flexDirection="column">
           <H4 mb="10px" fontWeight="500">
             <FormattedMessage id="InviteOnItsWay" defaultMessage="Your invite is on its way" />

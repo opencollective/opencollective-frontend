@@ -5,7 +5,7 @@ import { Span } from '../Text';
 
 const EmojiLabel = styled(Span)`
   outline: 0;
-  border: 1px solid #dadada;
+  border: 1px solid ${props => props.theme.colors.black[300]};
   border-style: solid;
   border-width: 1px;
   border-radius: 100px;

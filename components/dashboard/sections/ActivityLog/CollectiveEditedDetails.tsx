@@ -107,7 +107,7 @@ const AddedValue = styled.div`
 
 const DiffedKey = styled.span`
   font-weight: bold;
-  border-right: 1px solid #e9e9e9;
+  border-right: 1px solid ${props => props.theme.colors.black[300]};
   padding-right: 8px;
   margin-right: 8px;
   padding-top: 9px;

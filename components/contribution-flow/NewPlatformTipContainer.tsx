@@ -292,7 +292,14 @@ export function NewPlatformTipContainer(props: NewPlatformTipContainerProps) {
     const tipAmount = formatCurrency(props.value ?? 0, props.currency as Currency, { locale: intl.locale });
 
     return (
-      <StyledCard mt={3} p={[16, 32]} mx={[16, 'none']} borderRadius={15} bg="#F9FAFB" data-cy="platform-tip-container">
+      <StyledCard
+        mt={3}
+        p={[16, 32]}
+        mx={[16, 'none']}
+        borderRadius={15}
+        bg="black.50"
+        data-cy="platform-tip-container"
+      >
         <Flex justifyContent="space-between" alignItems="center">
           <P fontSize="14px" lineHeight="20px" color="black.700">
             <FormattedMessage
@@ -310,7 +317,7 @@ export function NewPlatformTipContainer(props: NewPlatformTipContainerProps) {
   }
 
   return (
-    <StyledCard mt={3} p={[16, 32]} mx={[16, 'none']} borderRadius={15} bg="#F9FAFB">
+    <StyledCard mt={3} p={[16, 32]} mx={[16, 'none']} borderRadius={15} bg="black.50">
       <NewPlatformTipSelector {...props} />
     </StyledCard>
   );

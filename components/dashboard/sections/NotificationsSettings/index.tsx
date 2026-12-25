@@ -137,7 +137,8 @@ const GroupSettings = ({
               fontSize="11px"
               lineHeight="16px"
               backgroundColor="black.50"
-              border="1px solid #C3C6CB"
+              border="1px solid"
+              borderColor="black.400"
               mr={2}
               p="4px 8px"
             >

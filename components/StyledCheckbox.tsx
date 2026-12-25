@@ -23,9 +23,9 @@ const CustomCheckbox = styled.span`
   align-items: center;
   position: absolute;
   cursor: pointer;
-  border: 1px solid #dcdee0;
+  border: 1px solid ${themeGet('colors.black.300')};
   border-radius: 4px;
-  background-color: white;
+  background-color: ${themeGet('colors.white.full')};
   transition: background-color 0.2s;
 
   svg {
@@ -89,8 +89,8 @@ const CheckboxContainer = styled.div<CheckboxContainerProps>`
   /* Disabled */
   input:disabled {
     & ~ ${CustomCheckbox} {
-      background: #f7f8fa;
-      border: 1px solid #e8e9eb;
+      background: ${themeGet('colors.black.50')};
+      border: 1px solid ${themeGet('colors.black.200')};
       cursor: not-allowed;
       svg {
         fill: ${themeGet('colors.primary.200')};

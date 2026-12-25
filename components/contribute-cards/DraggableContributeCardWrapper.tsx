@@ -15,8 +15,8 @@ const MainContainer = styled.div<{ isDragging?: boolean; isDragOverlay?: boolean
   ${props =>
     props.isDragging &&
     css`
-      outline: 1px solid #99c9ff;
-      background: #f0f8ff;
+      outline: 1px solid ${props => props.theme.colors.primary[300]};
+      background: ${props => props.theme.colors.primary[50]};
       border-radius: 16px;
       & > * {
         opacity: 0;

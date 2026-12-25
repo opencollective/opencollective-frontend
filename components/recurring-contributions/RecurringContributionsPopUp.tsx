@@ -53,7 +53,7 @@ const PopUpMenu = styled(Flex)`
   position: absolute;
   bottom: 0;
   z-index: 998;
-  background: white;
+  background: ${props => props.theme.colors.white.full};
   border-radius: 8px;
   box-shadow: 0px 2px 7px rgba(0, 0, 0, 0.5);
   min-height: 180px;

@@ -366,7 +366,7 @@ const TransactionItem = ({
           ([CONTRIBUTION, ADDED_FUNDS, PLATFORM_TIP] as Array<string | null | undefined>).includes(
             transaction.kind,
           ) && (
-            <Container borderTop={['1px solid #E8E9EB', 'none']} mt={3} pt={[2, 0]}>
+            <Container borderTop={['1px solid', 'none']} borderColor="black.200" mt={3} pt={[2, 0]}>
               <KindTag>
                 {i18nTransactionKind(intl, transaction.kind!)}
                 {Boolean(order?.legacyId) && ` #${order!.legacyId}`}

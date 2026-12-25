@@ -139,7 +139,7 @@ const Avatar = ({
     name = collective.name;
     if (collective.isIncognito) {
       child = <EyeOff size={typeof radius === 'number' ? (radius <= 24 ? radius * 0.5 : radius * 0.4) : 16} />;
-      Object.assign(styleProps, { backgroundColor: 'black.900', color: 'white' });
+      Object.assign(styleProps, { backgroundColor: 'black.900', color: 'white.full' });
     } else if (collective.isGuest && shouldUseDefaultGuestAvatar(collective.name)) {
       src = defaultImage.GUEST;
     } else if (useIcon) {
