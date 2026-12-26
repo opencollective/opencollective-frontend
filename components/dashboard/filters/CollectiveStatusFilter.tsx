@@ -55,10 +55,12 @@ export const collectiveStatusFilter: FilterConfig<CollectiveStatusFilterValue> =
       );
       return <ComboSelectFilter options={options} {...props} />;
     },
-    valueRenderer: ({ value, intl }) => intl.formatMessage(CollectiveStatusMessages[value]),
+    // Value renderers always receive `intl`, and only set values
+    valueRenderer: ({ value, intl }) => intl!.formatMessage(CollectiveStatusMessages[value!]),
   },
   toVariables: value => {
-    switch (value) {
+    // Unset filters are omitted from the variables
+    switch (value!) {
       case COLLECTIVE_STATUS.ACTIVE:
         return { isFrozen: false, isUnhosted: false };
       case COLLECTIVE_STATUS.FROZEN:

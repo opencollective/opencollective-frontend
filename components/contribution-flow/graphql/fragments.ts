@@ -118,6 +118,7 @@ export const orderSuccessFragment = gql`
     frequency
     data
     platformTipEligible
+    paymentReference
     manualPaymentProvider {
       id
       type
@@ -125,6 +126,7 @@ export const orderSuccessFragment = gql`
       instructions
       icon
       accountDetails
+      referenceTemplate
     }
     amount {
       value

@@ -6,15 +6,18 @@ import { getLocaleMessages, getPreloadedLocaleMessages } from '../../lib/i18n/re
 import { useSSRIntlContext } from './SSRIntlProvider';
 
 const LocaleContext = React.createContext<{
-  setLocale(l: string);
+  setLocale(l: string): void;
   locale: string;
-}>(null);
+}>(
+  // No default value: the context is only used under the IntlProvider of the app
+  null!,
+);
 
 export function useLocaleContext() {
   return React.useContext(LocaleContext);
 }
 
-export default function IntlProvider({ children, locale }) {
+export default function IntlProvider({ children, locale }: { children: React.ReactNode; locale: string }) {
   const [selectedLocale, setSelectedLocale] = React.useState(locale);
   const [messages, setMessages] = React.useState(getPreloadedLocaleMessages(locale));
   // SSR only: contains the messages used during this render

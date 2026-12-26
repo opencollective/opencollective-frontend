@@ -6,6 +6,10 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { checkUserExistence, signin } from '../../lib/api';
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type {
+  ResendDraftExpenseInviteMutation,
+  ResendDraftExpenseInviteMutationVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import { useAsyncCall } from '../../lib/hooks/useAsyncCall';
 import { getWebsiteUrl } from '../../lib/utils';
 
@@ -25,10 +29,19 @@ const resendDraftExpenseInviteMutation = gql`
   }
 `;
 
-const ResendDraftInviteButton = ({ expense }) => {
+type InviteBannerExpense = {
+  id?: string;
+  legacyId?: number;
+  permissions?: { canVerifyDraftExpense?: boolean | null };
+};
+
+const ResendDraftInviteButton = ({ expense }: { expense: InviteBannerExpense }) => {
   const { toast } = useToast();
   const intl = useIntl();
-  const [resendDraftInvite, { loading, error, data }] = useMutation(resendDraftExpenseInviteMutation);
+  const [resendDraftInvite, { loading, error, data }] = useMutation<
+    ResendDraftExpenseInviteMutation,
+    ResendDraftExpenseInviteMutationVariables
+  >(resendDraftExpenseInviteMutation);
   const success = !error && data?.resendDraftExpenseInvite?.id;
 
   return (
@@ -37,7 +50,7 @@ const ResendDraftInviteButton = ({ expense }) => {
       buttonSize="tiny"
       mr={1}
       loading={loading}
-      disabled={success}
+      disabled={Boolean(success)}
       onClick={async () => {
         try {
           await resendDraftInvite({ variables: { expense: pick(expense, ['id', 'legacyId']) } });
@@ -62,7 +75,7 @@ const ResendDraftInviteButton = ({ expense }) => {
   );
 };
 
-const ResendSignInEmailButton = ({ createdUser }) => {
+const ResendSignInEmailButton = ({ createdUser }: { createdUser: { email: string } }) => {
   const { loading, call, error, data } = useAsyncCall(async () => {
     const userExists = await checkUserExistence(createdUser.email);
     if (userExists) {
@@ -95,7 +108,12 @@ const ResendSignInEmailButton = ({ createdUser }) => {
   );
 };
 
-const ExpenseInviteNotificationBanner = props => {
+type ExpenseInviteNotificationBannerProps = {
+  expense: InviteBannerExpense & { draft?: { payee?: { email?: string | null; name?: string | null } | null } | null };
+  createdUser?: { email: string } | null;
+};
+
+const ExpenseInviteNotificationBanner = (props: ExpenseInviteNotificationBannerProps) => {
   const canResendEmail = Boolean(props.expense.permissions?.canVerifyDraftExpense);
   return (
     <StyledCard py={3} px="26px" mb={4} borderStyle={'solid'} data-cy="expense-draft-banner">

@@ -16,6 +16,26 @@ const expenseStatusFilterSchema = isMulti(z.nativeEnum(ExpenseStatusFilterEnum))
 
 type ExpenseStatusFilterValue = z.infer<typeof expenseStatusFilterSchema>;
 
+/**
+ * The API can't combine `READY_TO_PAY` with other statuses. When the user picks `READY_TO_PAY`, the other statuses
+ * are cleared, and picking another status clears `READY_TO_PAY`.
+ */
+export const getExclusiveExpenseStatusSelection = (
+  previous: ExpenseStatusFilterValue,
+  next: ExpenseStatusFilterValue,
+): ExpenseStatusFilterValue => {
+  if (!next || next.length <= 1 || !next.includes(ExpenseStatusFilterEnum.READY_TO_PAY)) {
+    return next;
+  }
+
+  const added = next.filter(status => !previous?.includes(status));
+  if (added.includes(ExpenseStatusFilterEnum.READY_TO_PAY)) {
+    return [ExpenseStatusFilterEnum.READY_TO_PAY];
+  }
+
+  return next.filter(status => status !== ExpenseStatusFilterEnum.READY_TO_PAY);
+};
+
 export type ExpenseStatusFilterMeta = {
   hideExpensesMetaStatuses?: boolean;
 };
@@ -24,6 +44,8 @@ function ExpenseStatusFilter({
   meta,
   valueRenderer,
   intl,
+  value,
+  onChange,
   ...props
 }: FilterComponentProps<ExpenseStatusFilterValue, ExpenseStatusFilterMeta>) {
   return (
@@ -31,8 +53,11 @@ function ExpenseStatusFilter({
       isMulti
       options={Object.values(omit(ExpenseStatusFilterEnum, ExpenseStatusFilterEnum.UNVERIFIED))
         .filter(value => !meta?.hideExpensesMetaStatuses || !(ExpenseMetaStatuses as readonly string[]).includes(value))
-        .map(value => ({ label: valueRenderer({ intl, value }), value }))
+        // The filter config always sets `valueRenderer`
+        .map(value => ({ label: valueRenderer!({ intl, value }), value }))
         .sort(sortSelectOptions)}
+      value={value}
+      onChange={newValue => onChange(getExclusiveExpenseStatusSelection(value, newValue))}
       {...props}
     />
   );
@@ -46,14 +71,17 @@ export const expenseStatusFilter: FilterConfig<ExpenseStatusFilterValue> & {
     static: true,
     labelMsg: defineMessage({ id: 'expense.status', defaultMessage: 'Status' }),
     Component: ExpenseStatusFilter,
-    valueRenderer: ({ intl, value }) => i18nExpenseStatus(intl, value),
+    // Value renderers always receive `intl`, and only set values
+    valueRenderer: ({ intl, value }) => i18nExpenseStatus(intl!, value!),
   },
-  toVariables: value => {
+  toVariables: rawValue => {
+    // Values coming from older URLs may still combine READY_TO_PAY with other statuses
+    const value = getExclusiveExpenseStatusSelection([], rawValue);
     return isEmpty(value)
       ? undefined
-      : value.includes(ExpenseStatusFilterEnum.PENDING)
+      : value!.includes(ExpenseStatusFilterEnum.PENDING)
         ? {
-            status: uniq([...value, ExpenseStatusFilterEnum.UNVERIFIED]), // include "Unverified" as "PENDING"
+            status: uniq([...value!, ExpenseStatusFilterEnum.UNVERIFIED]), // include "Unverified" as "PENDING"
           }
         : { status: value };
   },

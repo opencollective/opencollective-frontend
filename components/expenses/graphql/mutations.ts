@@ -16,8 +16,12 @@ export const editExpenseMutation = gql`
 `;
 
 export const editExpenseCategoryMutation = gql`
-  mutation EditExpenseCategory($expenseId: String!, $category: AccountingCategoryReferenceInput) {
-    editExpense(expense: { id: $expenseId, accountingCategory: $category }) {
+  mutation EditExpenseCategory(
+    $expenseId: String!
+    $category: AccountingCategoryReferenceInput
+    $isDraftEdit: Boolean
+  ) {
+    editExpense(expense: { id: $expenseId, accountingCategory: $category }, isDraftEdit: $isDraftEdit) {
       id
       valuesByRole {
         id

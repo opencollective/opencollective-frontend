@@ -11,7 +11,17 @@ import { FEATURES, isFeatureEnabled } from '@/lib/allowed-features';
 import { getAccountReferenceInput } from '@/lib/collective';
 import type { GraphQLV1Collective } from '@/lib/custom_typings/GraphQLV1';
 import { i18nGraphqlException } from '@/lib/errors';
-import type { Account, TransactionsImport } from '@/lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  AccountReferenceInput,
+  EditTransactionsImportAssignmentsMutation,
+  EditTransactionsImportAssignmentsMutationVariables,
+  SetBankAccountBalanceAccountingCategoryMutation,
+  SetBankAccountBalanceAccountingCategoryMutationVariables,
+  TransactionsImport,
+  TransactionsImportAccount,
+  TransactionsImportBalanceCategoriesFieldsFragment,
+} from '@/lib/graphql/types/v2/graphql';
 import type { PlaidDialogStatus } from '@/lib/hooks/usePlaidConnectDialog';
 
 import {
@@ -134,7 +144,7 @@ export const TransactionsImportAssignmentsForm = ({
   isDeleting,
 }: {
   transactionsImport: Pick<TransactionsImport, 'id' | 'type' | 'institutionAccounts'> & {
-    connectedAccount?: Pick<TransactionsImport['connectedAccount'], 'id'>;
+    connectedAccount?: Pick<NonNullable<TransactionsImport['connectedAccount']>, 'id'> | null;
     account: Pick<TransactionsImport['account'], 'legacyId'>;
     assignments: Array<{
       importedAccountId: string;
@@ -155,19 +165,27 @@ export const TransactionsImportAssignmentsForm = ({
   const intl = useIntl();
   const { toast } = useToast();
   const { account: dashboardAccount } = React.useContext(DashboardContext);
-  const [editTransactionsImportAssignments] = useMutation(editTransactionsImportAssignmentsMutation);
-  const [setBankAccountBalanceCategory] = useMutation(setBankAccountBalanceCategoryMutation);
+  const [editTransactionsImportAssignments] = useMutation<
+    EditTransactionsImportAssignmentsMutation,
+    EditTransactionsImportAssignmentsMutationVariables
+  >(editTransactionsImportAssignmentsMutation);
+  const [setBankAccountBalanceCategory] = useMutation<
+    SetBankAccountBalanceAccountingCategoryMutation,
+    SetBankAccountBalanceAccountingCategoryMutationVariables
+  >(setBankAccountBalanceCategoryMutation);
   const [savingBalanceCategoryAccountId, setSavingBalanceCategoryAccountId] = React.useState<string | null>(null);
   const hasBalanceCategoriesPreview = useHasBalanceCategoriesPreview();
   const hasChartOfAccounts =
     hasBalanceCategoriesPreview && isFeatureEnabled(dashboardAccount, FEATURES.CHART_OF_ACCOUNTS);
   // Watch the cache: the modal only gets a snapshot of the import
-  const watchedImport = useFragment({
+  const watchedImport = useFragment<TransactionsImportBalanceCategoriesFieldsFragment>({
     fragment: transactionsImportBalanceCategoriesFragment,
     from: { __typename: 'TransactionsImport', id: transactionsImport.id },
   });
-  const institutionAccounts =
-    (watchedImport.complete && watchedImport.data?.institutionAccounts) || transactionsImport.institutionAccounts || [];
+  // The API builds the list from the accounts stored on the import, it has no `null` entries
+  const institutionAccounts = ((watchedImport.complete && watchedImport.data?.institutionAccounts) ||
+    transactionsImport.institutionAccounts ||
+    []) as TransactionsImportAccount[];
   const onBalanceCategoryChange = async (importedAccountId: string, option: { value: string } | null) => {
     setSavingBalanceCategoryAccountId(importedAccountId);
     try {
@@ -196,7 +214,8 @@ export const TransactionsImportAssignmentsForm = ({
               id: transactionsImport.id,
               assignments: values.map(assignment => ({
                 importedAccountId: assignment.importedAccountId,
-                accounts: assignment.accounts.map(getAccountReferenceInput),
+                // There is a reference for each account, as none is empty
+                accounts: assignment.accounts.map(getAccountReferenceInput) as AccountReferenceInput[],
               })),
             },
           });
@@ -293,7 +312,7 @@ export const TransactionsImportAssignmentsForm = ({
                               { account: account.name },
                             )}
                             disabled={isSubmitting}
-                            onChange={value => {
+                            onChange={(value: readonly AccountOption[] | null) => {
                               setValues(updateValues(values, account.id, value));
                             }}
                             truncationThreshold={30}

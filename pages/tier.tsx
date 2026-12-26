@@ -6,9 +6,9 @@ import { useRouter } from 'next/router';
 import { getSSRQueryHelpers } from '../lib/apollo-client';
 import { getCollectivePageMetadata, isHiddenAccount } from '../lib/collective';
 import { CollectiveType } from '../lib/constants/collectives';
-import { API_V1_CONTEXT } from '../lib/graphql/helpers';
+import type { TierPageQuery, TierPageQueryVariables } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
-import { addParentToURLIfMissing, getCollectivePageRoute } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageRoute, getWrongParentRedirect } from '../lib/url-helpers';
 import { getWebsiteUrl } from '../lib/utils';
 
 import CollectiveThemeProvider from '../components/CollectiveThemeProvider';
@@ -27,24 +27,40 @@ type TierPageProps = {
   redirect: string | string[] | null;
 };
 
-const getPageMetaData = (pageProps: TierPageProps, data) => {
+type Contributor = NonNullable<NonNullable<NonNullable<TierPageQuery['tier']>['contributors']['nodes']>[number]>;
+
+/** Adapts a contributor to the props of the contributor cards, which still use the field names of the API v1 */
+const getCardContributor = ({ account, totalAmountContributed, ...contributor }: Contributor) => ({
+  ...contributor,
+  description: contributor.description ?? undefined,
+  publicMessage: contributor.publicMessage ?? undefined,
+  roles: contributor.roles?.filter(role => role !== null) ?? [],
+  name: account?.name ?? '',
+  type: account?.type ?? '',
+  isIncognito: account?.isIncognito ?? false,
+  // Incognito contributors are never linked to their profile
+  collectiveSlug: account?.isIncognito ? '' : (account?.slug ?? ''),
+  collectiveId: account?.isIncognito ? undefined : account?.legacyId,
+  totalAmountDonated: totalAmountContributed.valueInCents ?? 0,
+});
+
+const getPageMetaData = (pageProps: TierPageProps, data: TierPageQuery | undefined) => {
   let canonicalURL;
-  const tier = data?.Tier;
-  const collective = tier?.collective;
+  const tier = data?.tier;
+  const collective = tier?.account;
   const baseMetadata = getCollectivePageMetadata();
   const { collectiveType, collectiveSlug, parentCollectiveSlug, tierId, tierSlug } = pageProps;
 
   if (collective) {
-    const collective = tier.collective;
-    canonicalURL = `${getWebsiteUrl()}${getCollectivePageRoute(collective)}/contribute/${tier.slug}-${tier.id}`;
+    canonicalURL = `${getWebsiteUrl()}${getCollectivePageRoute(collective)}/contribute/${tier.slug}-${tier.legacyId}`;
     return {
       ...baseMetadata,
       title: `${collective.name} - ${tier.name}`,
-      description: tier.description || collective.description || collective.longDescription,
-      twitterHandle: collective.twitterHandle || get(collective, 'parentCollective.twitterHandle'),
+      description: tier.description || collective.description,
+      twitterHandle: collective.twitterHandle || get(collective, 'parent.twitterHandle'),
       canonicalURL,
     };
-  } else if (([CollectiveType.EVENT, CollectiveType.PROJECT] as string[]).includes(collectiveType)) {
+  } else if (([CollectiveType.EVENT, CollectiveType.PROJECT] as (string | null)[]).includes(collectiveType)) {
     canonicalURL = `${getWebsiteUrl()}/${parentCollectiveSlug}/${collectiveType}/${collectiveSlug}/contribute/${tierSlug}-${tierId}`;
   } else {
     canonicalURL = `${getWebsiteUrl()}/${collectiveSlug}/contribute/${tierSlug}-${tierId}`;
@@ -53,9 +69,8 @@ const getPageMetaData = (pageProps: TierPageProps, data) => {
   return { ...baseMetadata, title: 'Tier', canonicalURL };
 };
 
-const tierPageQueryHelpers = getSSRQueryHelpers<{ tierId: number }, TierPageProps>({
+const tierPageQueryHelpers = getSSRQueryHelpers<TierPageQueryVariables, TierPageProps, TierPageQuery>({
   query: tierPageQuery,
-  context: API_V1_CONTEXT,
   getVariablesFromContext: ({ query: { tierId } }) => ({ tierId: Number(tierId) }),
   getPropsFromContext: ({
     query: { parentCollectiveSlug, collectiveSlug, tierId, tierSlug, redirect, collectiveType },
@@ -69,6 +84,13 @@ const tierPageQueryHelpers = getSSRQueryHelpers<{ tierId: number }, TierPageProp
     collectiveType: (collectiveType as string) || null,
     redirect: redirect || null,
   }),
+  getRedirectFromContext: ({ query }, data) =>
+    getWrongParentRedirect(
+      query,
+      get(data, 'tier.account'),
+      `/contribute/${query.tierSlug || 'tier'}-${query.tierId}`,
+      ['verb', 'tierSlug', 'tierId'],
+    ),
 });
 
 // next.js export
@@ -84,7 +106,12 @@ const TierPage = (pageProps: InferGetServerSidePropsType<typeof getServerSidePro
   const { LoggedInUser } = useLoggedInUser();
   const { collectiveSlug, tierId, tierSlug, redirect } = pageProps;
   const { data, error, loading } = tierPageQueryHelpers.useQuery(pageProps);
-  const collective = data?.Tier?.collective;
+  const tier = data?.tier;
+  const collective = tier?.account;
+  const contributors = React.useMemo(
+    () => tier?.contributors.nodes?.filter(contributor => contributor !== null).map(getCardContributor),
+    [tier],
+  );
 
   React.useEffect(() => {
     if (collective) {
@@ -95,7 +122,7 @@ const TierPage = (pageProps: InferGetServerSidePropsType<typeof getServerSidePro
   if (!loading) {
     if (error) {
       return <ErrorPage data={data} error={error} />;
-    } else if (!data?.Tier || !collective || collectiveSlug !== collective.slug || isHiddenAccount(collective)) {
+    } else if (!tier || !collective || collectiveSlug !== collective.slug || isHiddenAccount(collective)) {
       return <ErrorPage data={data} error={{ type: 'NOT_FOUND' }} />;
     }
   }
@@ -107,13 +134,17 @@ const TierPage = (pageProps: InferGetServerSidePropsType<typeof getServerSidePro
           <Loading />
         </div>
       ) : (
-        <CollectiveThemeProvider collective={data.Tier.collective}>
+        <CollectiveThemeProvider collective={collective}>
           <TierPageContent
             LoggedInUser={LoggedInUser}
-            collective={data.Tier.collective}
-            tier={data.Tier}
-            contributors={data.Tier.contributors}
-            contributorsStats={data.Tier.stats.contributors}
+            collective={collective!}
+            tier={tier!}
+            contributors={contributors}
+            contributorsStats={{
+              all: tier!.contributors.totalCount || 0,
+              users: tier!.individualContributors.totalCount || 0,
+              organizations: tier!.organizationContributors.totalCount || 0,
+            }}
             redirect={Array.isArray(redirect) ? redirect[0] : redirect}
           />
         </CollectiveThemeProvider>

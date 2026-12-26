@@ -6,7 +6,7 @@ import { HostContributionsReportList } from './HostContributionsReportList';
 import { HostContributionsReportView } from './HostContributionsReportView';
 
 export function HostContributionsReports(props: DashboardSectionProps) {
-  if (props.subpath[0]) {
+  if (props.subpath![0]) {
     return <HostContributionsReportView {...props} />;
   }
 

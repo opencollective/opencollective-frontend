@@ -1,5 +1,4 @@
 import React from 'react';
-import type { CellContext, ColumnDef } from '@tanstack/react-table';
 import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 
@@ -16,6 +15,8 @@ import VirtualCard, { ActionsButton } from '../edit-collective/VirtualCard';
 import { Grid } from '../Grid';
 import StyledTag from '../StyledTag';
 import { DataTable } from '../table/DataTable';
+import type { CellContext, ColumnDef } from '../table/tableFeatures';
+import { createColumnHelper } from '../table/tableFeatures';
 import { P } from '../Text';
 import { TableActionsButton } from '../ui/Table';
 import { toast } from '../ui/useToast';
@@ -31,7 +32,11 @@ type VirtualCardsTableMeta = {
   onDeleteRefetchQuery?: string;
 };
 
-const tableColumns: ColumnDef<GraphQLVirtualCard>[] = [
+type HoverCardAccount = React.ComponentProps<typeof AccountHoverCard>['account'];
+
+const columnHelper = createColumnHelper<GraphQLVirtualCard>();
+
+const tableColumns: ColumnDef<GraphQLVirtualCard>[] = columnHelper.columns([
   {
     accessorKey: 'account',
     header: () => <FormattedMessage defaultMessage="Account" id="TwyMau" />,
@@ -39,7 +44,8 @@ const tableColumns: ColumnDef<GraphQLVirtualCard>[] = [
       const account = cell.getValue();
       return (
         <AccountHoverCard
-          account={account}
+          // Callers select the AccountHoverCardFields fragment on the card account
+          account={account as HoverCardAccount}
           trigger={
             <div className="flex items-center gap-2">
               <Avatar collective={account} radius={24} />
@@ -71,17 +77,18 @@ const tableColumns: ColumnDef<GraphQLVirtualCard>[] = [
   {
     accessorKey: 'remainingLimit',
     header: () => <FormattedMessage id="VirtualCards.AvailableBalance" defaultMessage="Available Balance" />,
-    cell: ({ row, table }) => {
+    cell: ({ row, table }: CellContext<GraphQLVirtualCard>) => {
       const vc = row.original;
+      // Virtual cards always have a currency, a remaining limit and a spending limit
       const meta = table.options.meta as VirtualCardsTableMeta;
       return (
         <div className="text-slate-500 italic">
           {getAvailableLimitShortString(
             meta.intl,
-            vc.currency,
-            vc.remainingLimit,
-            vc.spendingLimitAmount,
-            vc.spendingLimitInterval,
+            vc.currency!,
+            vc.remainingLimit!,
+            vc.spendingLimitAmount!,
+            vc.spendingLimitInterval!,
             {
               AvailableAmount: v => <span className="font-medium text-slate-950 not-italic">{v}</span>,
               AmountSeparator: v => <span>&nbsp;{v}&nbsp;</span>,
@@ -134,7 +141,7 @@ const tableColumns: ColumnDef<GraphQLVirtualCard>[] = [
     accessorKey: 'actions',
     meta: { className: 'w-14' },
     header: () => '',
-    cell: ({ row, table }: CellContext<GraphQLVirtualCard, string>) => {
+    cell: ({ row, table }: CellContext<GraphQLVirtualCard>) => {
       const meta = table.options.meta as VirtualCardsTableMeta;
       return (
         // Stop click propagation to prevent the row from being clicked
@@ -154,7 +161,7 @@ const tableColumns: ColumnDef<GraphQLVirtualCard>[] = [
       );
     },
   },
-];
+]);
 
 type VirtualCardsTableProps = {
   host: Host;
@@ -169,9 +176,9 @@ export default function VirtualCardsTable(props: VirtualCardsTableProps) {
   const intl = useIntl();
   const [isTableView, setIsTableView] = React.useState(true);
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
-  const [selectedVirtualCard, setSelectedVirtualCard] = React.useState<GraphQLVirtualCard>(null);
+  const [selectedVirtualCard, setSelectedVirtualCard] = React.useState<GraphQLVirtualCard | null>(null);
   useWindowResize(() => setIsTableView(window.innerWidth > 1024));
-  const openVirtualCardDrawer = virtualCard => {
+  const openVirtualCardDrawer = (virtualCard: GraphQLVirtualCard) => {
     setIsDrawerOpen(true);
     setSelectedVirtualCard(virtualCard);
   };

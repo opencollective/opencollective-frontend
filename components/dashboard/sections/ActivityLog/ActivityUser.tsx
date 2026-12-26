@@ -1,11 +1,11 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
-import type { Activity } from '../../../../lib/graphql/types/v2/graphql';
-
 import Avatar from '../../../Avatar';
 
-const Username = ({ individual, avatarSize }) => {
+import type { ActivityForDisplay } from './ActivityDescription';
+
+const Username = ({ individual, avatarSize }: { individual: ActivityForDisplay['individual']; avatarSize: number }) => {
   return !individual ? (
     <span className="truncate">
       <FormattedMessage id="user.Unknown" defaultMessage="Unknown" />
@@ -23,7 +23,7 @@ export const ActivityUser = ({
   showBy = false,
   avatarSize = 24,
 }: {
-  activity: Activity;
+  activity: Pick<ActivityForDisplay, 'isSystem' | 'individual'>;
   showBy?: boolean;
   avatarSize?: number;
 }) => {

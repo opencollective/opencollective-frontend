@@ -4,7 +4,11 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import type { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../../lib/filters/filter-types';
-import type { Account, DashboardOrdersQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  DashboardOrdersQuery,
+  DashboardOrdersQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { AccountOrdersFilter, OppositeAccountScope } from '../../../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
@@ -76,7 +80,7 @@ const IncomingContributionsForHosted = ({ accountSlug }: DashboardSectionProps) 
     manualPaymentProviders: account.manualPaymentProviders ?? account.host?.manualPaymentProviders ?? undefined,
   };
 
-  const queryFilter = useQueryFilter({
+  const queryFilter = useQueryFilter<typeof schema, DashboardOrdersQueryVariables, FilterMeta>({
     schema,
     toVariables,
     meta: filterMeta,
@@ -99,17 +103,20 @@ const IncomingContributionsForHosted = ({ accountSlug }: DashboardSectionProps) 
     [views, viewCounts],
   );
 
-  const { data, loading, error, refetch } = useQuery(dashboardOrdersQuery, {
-    variables: {
-      slug: accountSlug,
-      filter: 'INCOMING',
-      ...(hasIncomingOutgoingReorg && { oppositeAccountScope: OppositeAccountScope.EXTERNAL }),
-      includeIncognito: true,
-      includeChildrenAccounts: true,
-      ...queryFilter.variables,
+  const { data, loading, error, refetch } = useQuery<DashboardOrdersQuery, DashboardOrdersQueryVariables>(
+    dashboardOrdersQuery,
+    {
+      variables: {
+        slug: accountSlug,
+        filter: AccountOrdersFilter.INCOMING,
+        ...(hasIncomingOutgoingReorg && { oppositeAccountScope: OppositeAccountScope.EXTERNAL }),
+        includeIncognito: true,
+        includeChildrenAccounts: true,
+        ...queryFilter.variables,
+      },
+      fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
     },
-    fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
-  });
+  );
 
   // Add dynamic values to meta
   queryFilter.meta = {

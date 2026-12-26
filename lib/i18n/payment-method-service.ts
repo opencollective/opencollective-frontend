@@ -1,5 +1,5 @@
 import { startCase } from 'lodash-es';
-import { defineMessages } from 'react-intl';
+import { defineMessages, type IntlShape } from 'react-intl';
 
 import { WebsiteName } from '../../components/I18nFormatters';
 
@@ -16,9 +16,10 @@ const i18nPaymentMethodServiceLabels = defineMessages({
  * Service names are not meant to be translated (Stripe in Spanish is still Stripe). This helper
  * simply returns the service display name with the right capitalization.
  */
-export const i18nPaymentMethodService = (intl, service) => {
-  if (i18nPaymentMethodServiceLabels[service]) {
-    return intl.formatMessage(i18nPaymentMethodServiceLabels[service]);
+export const i18nPaymentMethodService = (intl: IntlShape, service: string) => {
+  const message = i18nPaymentMethodServiceLabels[service as keyof typeof i18nPaymentMethodServiceLabels];
+  if (message) {
+    return intl.formatMessage(message);
   }
 
   switch (service) {

@@ -7,9 +7,10 @@ import { getSSRQueryHelpers } from '../lib/apollo-client';
 import { isHiddenAccount, shouldIndexAccountOnSearchEngines } from '../lib/collective';
 import { ERROR } from '../lib/errors';
 import { gql } from '../lib/graphql/helpers';
+import type { CommentFieldsFragment, UpdatePageQuery, UpdatePageQueryVariables } from '../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
 import { stripHTML } from '../lib/html';
-import { addParentToURLIfMissing, getCollectivePageCanonicalURL } from '../lib/url-helpers';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
 import { FEATURES, getFeatureStatus } from '@/lib/allowed-features';
 
 import CollectiveNavbar from '../components/collective-navbar';
@@ -111,15 +112,15 @@ const updatePageQuery = gql`
   ${accountNavbarFieldsFragment}
 `;
 
-type UpdatePageArgs = {
-  collectiveSlug: string;
-  updateSlug: string;
-};
+type UpdatePageArgs = Pick<UpdatePageQueryVariables, 'collectiveSlug' | 'updateSlug'>;
 
-const updatePageSSRQueryHelpers = getSSRQueryHelpers({
+const updatePageSSRQueryHelpers = getSSRQueryHelpers<UpdatePageQueryVariables, UpdatePageArgs, UpdatePageQuery>({
   query: updatePageQuery,
   getPropsFromContext: ctx => pick(ctx.query, ['collectiveSlug', 'updateSlug']) as UpdatePageArgs,
-  getVariablesFromContext: (ctx, props) => props,
+  // The props are the route parameters, always set
+  getVariablesFromContext: (ctx, props) => props as UpdatePageArgs,
+  getRedirectFromContext: ({ query }, data) =>
+    getWrongParentRedirect(query, data.account, `/updates/${query.updateSlug}`, ['updateSlug']),
 });
 
 // next.js export
@@ -137,7 +138,7 @@ export default function UpdatePage(props: InferGetServerSidePropsType<typeof get
   const { account, update } = queryResult?.data || {};
   const comments = get(update, 'comments.nodes', []);
   const totalCommentsCount = get(update, 'comments.totalCount', 0);
-  const [replyingToComment, setReplyingToComment] = useState(null);
+  const [replyingToComment, setReplyingToComment] = useState<CommentFieldsFragment | null>(null);
 
   React.useEffect(() => {
     if (LoggedInUser) {
@@ -157,13 +158,13 @@ export default function UpdatePage(props: InferGetServerSidePropsType<typeof get
           return prev;
         }
 
-        const newValues = {};
+        const newValues: Partial<UpdatePageQuery> = {};
 
-        newValues['update'] = {
-          ...prev.update,
+        newValues.update = {
+          ...prev.update!,
           comments: {
-            ...fetchMoreResult.update.comments,
-            nodes: [...prev.update.comments.nodes, ...fetchMoreResult.update.comments.nodes],
+            ...fetchMoreResult.update!.comments,
+            nodes: [...prev.update!.comments!.nodes!, ...fetchMoreResult.update!.comments!.nodes!],
           },
         };
 
@@ -182,7 +183,7 @@ export default function UpdatePage(props: InferGetServerSidePropsType<typeof get
     <Page
       collective={account}
       title={update.title}
-      description={stripHTML(update.summary)}
+      description={stripHTML(update.summary!)}
       canonicalURL={`${getCollectivePageCanonicalURL(account)}/updates/${updateSlug}`}
       metaTitle={`${update.title} - ${account.name}`}
       noRobots={!shouldIndexAccountOnSearchEngines(account)}
@@ -212,7 +213,8 @@ export default function UpdatePage(props: InferGetServerSidePropsType<typeof get
                   collective={account}
                   hasMore={comments.length < totalCommentsCount}
                   fetchMore={fetchMoreComments}
-                  items={comments}
+                  // The API returns no null comments in the list
+                  items={comments as NonNullable<(typeof comments)[number]>[]}
                   onCommentDeleted={() => queryResult.refetch()}
                   getClickedComment={setReplyingToComment}
                 />

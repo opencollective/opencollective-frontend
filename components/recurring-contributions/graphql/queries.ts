@@ -60,6 +60,13 @@ export const managedOrderFieldsFragment = gql`
       id
       name
     }
+    pendingTierChange {
+      requestedAt
+      tier {
+        id
+        name
+      }
+    }
     tax {
       id
       type
@@ -229,4 +236,13 @@ export const manageContributionsQuery = gql`
   }
   ${accountNavbarFieldsFragment}
   ${managedOrderFieldsFragment}
+`;
+
+export const cancelRecurringContributionMutation = gql`
+  mutation CancelRecurringContribution($order: OrderReferenceInput!, $reason: String!, $reasonCode: String!) {
+    cancelOrder(order: $order, reason: $reason, reasonCode: $reasonCode) {
+      id
+      status
+    }
+  }
 `;

@@ -1,7 +1,8 @@
 import React from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 
-import { getRequestIntl } from '../lib/i18n/request';
+import type { Context } from '../lib/apollo-client';
+import { setPageCacheControl } from '../lib/cache-control';
 import { getWhitelabelProps } from '../lib/whitelabel';
 
 import Hero from '../components/home/Hero';
@@ -41,7 +42,7 @@ export const HomePage = () => {
 
 // next.js export
 // ts-unused-exports:disable-next-line
-export const getServerSideProps = async context => {
+export const getServerSideProps = async (context: Context) => {
   const { req, res } = context;
 
   const whitelabel = getWhitelabelProps(context);
@@ -51,10 +52,7 @@ export const getServerSideProps = async context => {
   }
 
   if (res && req) {
-    const { locale } = getRequestIntl(req);
-    if (locale === 'en') {
-      res.setHeader('Cache-Control', 'public, s-maxage=3600');
-    }
+    setPageCacheControl(req, res, { publicCacheControl: 'public, s-maxage=3600' });
   }
 
   let skipDataFromTree = false;

@@ -4,7 +4,11 @@ import { Shield } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
 import { gql } from '@/lib/graphql/helpers';
-import type { AccountReferenceInput } from '@/lib/graphql/types/v2/graphql';
+import type {
+  AccountAdminKycModalQuery,
+  AccountAdminKycModalQueryVariables,
+  AccountReferenceInput,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { AccountHoverCard, accountHoverCardFieldsFragment } from '@/components/AccountHoverCard';
 import Avatar from '@/components/Avatar';
@@ -46,7 +50,7 @@ type AccountAdminKYCModalProps = {
 } & BaseModalProps;
 
 export function AccountAdminKYCModal({ account: accountRef, host, open, setOpen }: AccountAdminKYCModalProps) {
-  const { data } = useQuery(accountAdminKycQuery, {
+  const { data } = useQuery<AccountAdminKycModalQuery, AccountAdminKycModalQueryVariables>(accountAdminKycQuery, {
     variables: {
       accountId: accountRef.id as string | undefined,
       accountSlug: accountRef.slug as string | undefined,
@@ -97,12 +101,16 @@ export function AccountAdminKYCModal({ account: accountRef, host, open, setOpen 
             </h4>
             <ul className="flex flex-col gap-3">
               {adminMembers.map(member => {
-                const adminAccount = member.account;
-                const kycStatus = adminAccount?.kycVerifications?.nodes?.[0]?.status;
+                const adminAccount = member!.account;
+                // KYC verifications are only selected on individuals
+                const kycStatus =
+                  adminAccount && 'kycVerifications' in adminAccount
+                    ? adminAccount.kycVerifications?.nodes?.[0]?.status
+                    : undefined;
                 return (
-                  <li key={member.id} className="flex items-center justify-between gap-3">
+                  <li key={member!.id} className="flex items-center justify-between gap-3">
                     <AccountHoverCard
-                      account={adminAccount}
+                      account={adminAccount!}
                       trigger={
                         <div className="flex items-center gap-2 truncate">
                           <Avatar collective={adminAccount} radius={20} />

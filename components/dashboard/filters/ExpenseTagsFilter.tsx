@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { FilterComponentProps, FilterConfig } from '../../../lib/filters/filter-types';
 import { isMulti } from '../../../lib/filters/schemas';
 import { gql } from '../../../lib/graphql/helpers';
+import type { ExpenseTagsQuery, ExpenseTagsQueryVariables } from '../../../lib/graphql/types/v2/graphql';
 
 import ComboSelectFilter from './ComboSelectFilter';
 
@@ -24,12 +25,14 @@ export const expenseTagFilter: FilterConfig<ExpenseTagFilterValue> = {
     Component: ExpenseTagsFilter,
     valueRenderer: ({ value, intl }) => {
       if (value === UNTAGGED_VALUE) {
-        return intl.formatMessage(untaggedLabel);
+        // Value renderers always receive `intl`
+        return intl!.formatMessage(untaggedLabel);
       }
       return value;
     },
   },
-  toVariables: value => ({ tags: value.includes(UNTAGGED_VALUE) ? null : value }),
+  // Unset filters are omitted from the variables
+  toVariables: value => ({ tags: value!.includes(UNTAGGED_VALUE) ? null : value }),
 };
 
 export const expenseTagsQuery = gql`
@@ -56,19 +59,20 @@ function ExpenseTagsFilter({
   const { onChange, value } = props;
   const [options, setOptions] = React.useState<{ label: string; value: string }[]>([]);
 
-  const [search, { loading, data }] = useLazyQuery(expenseTagsQuery, {
+  const [search, { loading, data }] = useLazyQuery<ExpenseTagsQuery, ExpenseTagsQueryVariables>(expenseTagsQuery, {
     fetchPolicy: 'cache-first',
     notifyOnNetworkStatusChange: true,
   });
 
+  // The pages using this filter set `meta`
   const accountVariables = React.useMemo(
     () =>
-      meta.accountSlug
-        ? { account: { slug: meta.accountSlug } }
-        : meta.hostSlug
-          ? { host: { slug: meta.hostSlug } }
+      meta!.accountSlug
+        ? { account: { slug: meta!.accountSlug } }
+        : meta!.hostSlug
+          ? { host: { slug: meta!.hostSlug } }
           : {},
-    [meta.hostSlug, meta.accountSlug],
+    [meta!.hostSlug, meta!.accountSlug],
   );
 
   const [isSearching, setIsSearching] = React.useState(false);
@@ -100,7 +104,8 @@ function ExpenseTagsFilter({
 
   React.useEffect(() => {
     if (!loading && data?.tagStats?.nodes) {
-      setOptions(data.tagStats.nodes.map(({ tag }) => ({ label: tag, value: tag })));
+      // The API returns no `null` tag stats
+      setOptions(data.tagStats.nodes.map(node => ({ label: node!.tag, value: node!.tag })));
     }
   }, [loading, data]);
 
@@ -109,7 +114,7 @@ function ExpenseTagsFilter({
   // "Untagged" is mutually exclusive with other tags (the API doesn't support both).
   // When selecting "Untagged", deselect other tags; when selecting a tag, deselect "Untagged".
   const handleChange = React.useCallback(
-    (newValue: string[]) => {
+    (newValue: string[] | undefined) => {
       // No conflict: cleared, single selection, or no "Untagged" in the mix
       if (!Array.isArray(newValue) || newValue.length <= 1 || !newValue.includes(UNTAGGED_VALUE)) {
         onChange(newValue);

@@ -99,7 +99,7 @@ export default function ApplyToHostCard(props: {
               </div>
             )}
           </Box>
-          {props.host.description !== null && props.host.description.length !== 0 && (
+          {props.host.description !== null && props.host.description!.length !== 0 && (
             <React.Fragment>
               <Flex mx={3} pt={3} alignItems="center">
                 <Span

@@ -34,7 +34,7 @@ export const accountTrustLevelFilter: FilterConfig<AccountTrustLevelFilterValue>
     Component: ({ intl, ...props }) => {
       const options = useMemo(
         () =>
-          Object.keys(TRUST_LEVELS).map(value => ({
+          Object.values(TRUST_LEVELS).map(value => ({
             label: intl.formatMessage(AccountTrustLevelMessages[value]),
             value,
           })),
@@ -42,14 +42,16 @@ export const accountTrustLevelFilter: FilterConfig<AccountTrustLevelFilterValue>
       );
       return <ComboSelectFilter options={options} isMulti {...props} />;
     },
-    valueRenderer: ({ value, intl }) => intl.formatMessage(AccountTrustLevelMessages[value]),
+    // Value renderers always receive `intl`, and only set values
+    valueRenderer: ({ value, intl }) => intl!.formatMessage(AccountTrustLevelMessages[value!]),
   },
   toVariables: value => {
-    const variables = {};
-    if (value.includes(TRUST_LEVELS.VERIFIED)) {
+    const variables: { isVerified?: boolean; isFirstPartyHost?: boolean } = {};
+    // Unset filters are omitted from the variables
+    if (value!.includes(TRUST_LEVELS.VERIFIED)) {
       variables['isVerified'] = true;
     }
-    if (value.includes(TRUST_LEVELS.FIRST_PARTY)) {
+    if (value!.includes(TRUST_LEVELS.FIRST_PARTY)) {
       variables['isFirstPartyHost'] = true;
     }
     return variables;

@@ -18,7 +18,7 @@ export const CSV_DELIMITERS = [',', ';', '\t', '|'] as const;
 export const DEFAULT_ASSIGNMENT_ACCOUNT_ID = '__default__';
 
 type CommonColumnSettings = {
-  target: string;
+  target: string | undefined;
 };
 
 type AmountColumnSettings = CommonColumnSettings & {

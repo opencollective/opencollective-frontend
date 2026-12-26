@@ -43,10 +43,20 @@ const InputGroup = React.forwardRef<
       className,
     )}
   >
-    {prepend && <div className={cn('bg-slate-50 px-3 py-2', prependClassName)}>{prepend}</div>}
+    {prepend && (
+      <div
+        className={cn(
+          'min-w-0 overflow-hidden bg-slate-50 px-3 py-2 text-ellipsis whitespace-nowrap',
+          prependClassName,
+        )}
+        title={typeof prepend === 'string' ? prepend : undefined}
+      >
+        {prepend}
+      </div>
+    )}
 
     <input
-      className="mx-3 my-2 w-full bg-inherit outline-hidden file:border-0 file:bg-transparent file:text-sm file:font-medium"
+      className="mx-3 my-2 min-w-16 flex-1 bg-inherit outline-hidden file:border-0 file:bg-transparent file:text-sm file:font-medium"
       ref={ref}
       {...props}
     />

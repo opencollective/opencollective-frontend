@@ -4,7 +4,12 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
-import type { VirtualCardRequest } from '../../lib/graphql/types/v2/graphql';
+import type {
+  RejectVirtualCardRequestMutation,
+  RejectVirtualCardRequestMutationVariables,
+  VirtualCardRequest,
+  VirtualCardRequestQueryVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import { VirtualCardRequestStatus } from '../../lib/graphql/types/v2/graphql';
 import { i18nVirtualCardRequestStatus } from '../../lib/i18n/virtual-card-request';
 import { getSpendingLimitShortString } from '../../lib/i18n/virtual-card-spending-limit';
@@ -63,7 +68,7 @@ const virtualCardRequestQuery = gql`
   ${accountHoverCardFieldsFragment}
 `;
 
-const rejectVirtualCardRequestMutation = gql`
+export const rejectVirtualCardRequestMutation = gql`
   mutation RejectVirtualCardRequest($virtualCardRequest: VirtualCardRequestReferenceInput!) {
     rejectVirtualCardRequest(virtualCardRequest: $virtualCardRequest) {
       id
@@ -75,10 +80,14 @@ const rejectVirtualCardRequestMutation = gql`
 function VirtualCardRequestDrawerActions({ virtualCardRequest }: { virtualCardRequest: VirtualCardRequest }) {
   const intl = useIntl();
   const { toast } = useToast();
+  // The query selects `account`, `host` and `spendingLimitAmount` of every request, so the `!` below are safe
 
   const [isVirtualCardModalOpen, setIsVirtualCardModalOpen] = React.useState(false);
 
-  const [rejectRequestMutation, rejectRequestMutationResult] = useMutation(rejectVirtualCardRequestMutation, {
+  const [rejectRequestMutation, rejectRequestMutationResult] = useMutation<
+    RejectVirtualCardRequestMutation,
+    RejectVirtualCardRequestMutationVariables
+  >(rejectVirtualCardRequestMutation, {
     variables: {
       virtualCardRequest: {
         id: virtualCardRequest.id,
@@ -117,13 +126,13 @@ function VirtualCardRequestDrawerActions({ virtualCardRequest }: { virtualCardRe
       </DrawerActions>
       {isVirtualCardModalOpen && (
         <EditVirtualCardModal
-          host={virtualCardRequest.host}
-          collective={virtualCardRequest.account}
+          host={virtualCardRequest.host!}
+          collective={virtualCardRequest.account!}
           onClose={() => setIsVirtualCardModalOpen(false)}
           onSuccess={() => setIsVirtualCardModalOpen(false)}
           virtualCardRequest={virtualCardRequest}
           virtualCard={{
-            spendingLimitAmount: virtualCardRequest.spendingLimitAmount.valueInCents,
+            spendingLimitAmount: virtualCardRequest.spendingLimitAmount!.valueInCents,
             spendingLimitInterval: virtualCardRequest.spendingLimitInterval,
             name: virtualCardRequest.purpose,
             assignee: virtualCardRequest.assignee,
@@ -136,24 +145,32 @@ function VirtualCardRequestDrawerActions({ virtualCardRequest }: { virtualCardRe
 
 type VirtualCardRequestDrawerProps = {
   virtualCardRequestId: number;
+  hostSlug: string;
   open: boolean;
   onClose: () => void;
 };
 
 export function VirtualCardRequestDrawer(props: VirtualCardRequestDrawerProps) {
   const intl = useIntl();
-  const query = useQuery<{ virtualCardRequest: VirtualCardRequest }>(virtualCardRequestQuery, {
-    skip: !props.open,
+  const query = useQuery<{ virtualCardRequest: VirtualCardRequest }, VirtualCardRequestQueryVariables>(
+    virtualCardRequestQuery,
+    {
+      skip: !props.open,
 
-    variables: {
-      virtualCardRequest: {
-        legacyId: props.virtualCardRequestId,
+      variables: {
+        virtualCardRequest: {
+          legacyId: props.virtualCardRequestId,
+        },
       },
     },
-  });
+  );
 
   const { loading, error, data } = query;
   const virtualCardRequest = data?.virtualCardRequest;
+  // The request comes from the URL: it may not be one of the host of this page
+  const canProcess =
+    virtualCardRequest?.status === VirtualCardRequestStatus.PENDING && virtualCardRequest.host?.slug === props.hostSlug;
+  // The query selects `account`, `assignee`, `currency`, `host`, `spendingLimitAmount` and `status` of every request, so the `!` below are safe
 
   return (
     <Drawer
@@ -161,7 +178,7 @@ export function VirtualCardRequestDrawer(props: VirtualCardRequestDrawerProps) {
       open={props.open}
       onClose={props.onClose}
       data-cy="virtual-card-request-drawer"
-      showActionsContainer={virtualCardRequest?.status === VirtualCardRequestStatus.PENDING}
+      showActionsContainer={canProcess}
     >
       {loading ? (
         <Loading />
@@ -186,7 +203,7 @@ export function VirtualCardRequestDrawer(props: VirtualCardRequestDrawerProps) {
                         : 'error'
                   }
                 >
-                  {i18nVirtualCardRequestStatus(intl, virtualCardRequest?.status)}
+                  {i18nVirtualCardRequestStatus(intl, virtualCardRequest.status!)}
                 </StyledTag>
               }
               onClose={props.onClose}
@@ -201,7 +218,7 @@ export function VirtualCardRequestDrawer(props: VirtualCardRequestDrawerProps) {
                     className="flex items-center gap-2 font-medium hover:underline"
                     withHoverCard
                   >
-                    <Avatar collective={virtualCardRequest.account} radius={24} /> {virtualCardRequest.account.name}
+                    <Avatar collective={virtualCardRequest.account} radius={24} /> {virtualCardRequest.account!.name}
                   </LinkCollective>
                 }
               />
@@ -212,9 +229,9 @@ export function VirtualCardRequestDrawer(props: VirtualCardRequestDrawerProps) {
                     collective={virtualCardRequest.assignee}
                     className="flex items-center gap-2 font-medium hover:underline"
                     withHoverCard
-                    hoverCardProps={{ includeAdminMembership: { accountSlug: virtualCardRequest.account.slug } }}
+                    hoverCardProps={{ includeAdminMembership: { accountSlug: virtualCardRequest.account!.slug } }}
                   >
-                    <Avatar collective={virtualCardRequest.assignee} radius={24} /> {virtualCardRequest.assignee.name}
+                    <Avatar collective={virtualCardRequest.assignee} radius={24} /> {virtualCardRequest.assignee!.name}
                   </LinkCollective>
                 }
               />
@@ -222,9 +239,9 @@ export function VirtualCardRequestDrawer(props: VirtualCardRequestDrawerProps) {
                 title={<FormattedMessage id="VirtualCards.SpendingLimit" defaultMessage="Spending Limit" />}
                 value={getSpendingLimitShortString(
                   intl,
-                  virtualCardRequest.currency,
-                  virtualCardRequest.spendingLimitAmount,
-                  virtualCardRequest.spendingLimitInterval,
+                  virtualCardRequest.currency!,
+                  virtualCardRequest.spendingLimitAmount!,
+                  virtualCardRequest.spendingLimitInterval!,
                   {
                     LimitAmount: v => <span className="text-slate-600 italic">{v}</span>,
                     LimitInterval: v => <span className="text-slate-600 italic">{v}</span>,
@@ -244,7 +261,7 @@ export function VirtualCardRequestDrawer(props: VirtualCardRequestDrawerProps) {
               <InfoListItem className="sm:col-span-2" value={<StripeVirtualCardComplianceStatement />} />
             </InfoList>
 
-            <VirtualCardRequestDrawerActions virtualCardRequest={virtualCardRequest} />
+            {canProcess && <VirtualCardRequestDrawerActions virtualCardRequest={virtualCardRequest} />}
           </React.Fragment>
         )
       )}

@@ -74,7 +74,7 @@ export const ModalHeader = ({ children, onClose, hideCloseIcon, ...props }: Moda
 ModalHeader.displayName = 'Header';
 
 type CollectiveModalHeaderProps = {
-  collective?: { name?: string };
+  collective?: { name?: string | null };
   customText?: React.ReactNode;
   preText?: React.ReactNode;
 } & React.ComponentProps<typeof ModalHeader>;
@@ -92,7 +92,7 @@ export const CollectiveModalHeader = ({
     <div className="flex items-center gap-2 text-xl font-bold">
       {preText}
       <Avatar collective={collective} radius={32} />
-      <p>{customText || collective.name}</p>
+      <p>{customText || collective!.name}</p>
     </div>
   </ModalHeader>
 );

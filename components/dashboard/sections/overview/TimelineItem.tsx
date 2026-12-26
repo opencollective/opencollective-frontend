@@ -10,15 +10,17 @@ import { getCollectivePageRoute } from '../../../../lib/url-helpers';
 
 import { AvatarWithLink } from '../../../AvatarWithLink';
 import DateTime from '../../../DateTime';
+import { FiscalHostNoteBadge } from '../../../FiscalHostNoteBadge';
 import HTMLContent from '../../../HTMLContent';
 import Link from '../../../Link';
 import StyledLink from '../../../StyledLink';
 import { Skeleton } from '../../../ui/Skeleton';
 import { getActivityVariables } from '../ActivityLog/ActivityDescription';
+import { ADDRESS_PARTS, RequestedContributorInfoList } from '../community/contributor-info-fields';
 
 dayjs.extend(relativeTime);
 
-type TimelineActivity = TimelineQuery['account']['feed'][0];
+type TimelineActivity = NonNullable<NonNullable<NonNullable<TimelineQuery['account']>['feed']>[number]>;
 
 type ActivityListItemProps = {
   activity?: TimelineActivity;
@@ -30,9 +32,51 @@ const ActivityContent = ({
   activity,
   contentKey,
 }: {
-  activity: TimelineActivity;
-  contentKey?: 'conversation' | 'update';
+  activity?: TimelineActivity;
+  contentKey?: 'conversation' | 'update' | 'fiscalHostNote' | 'contributorInfoRequest' | 'hostBlock';
 }) => {
+  if (contentKey === 'contributorInfoRequest') {
+    // Only manual requests from the host expose their details (`sanitizeActivityData`)
+    const entry = (activity?.data?.hosts as { missingFields?: string[]; addressParts?: string[] }[])?.[0];
+    const message = activity?.data?.message as string | undefined;
+    if (!activity?.data?.isManual || !entry) {
+      return null;
+    }
+
+    const addressParts = ADDRESS_PARTS.filter(part => entry.addressParts?.includes(part.key));
+    return (
+      <div className="mt-4 space-y-2 rounded-xl bg-slate-50 p-4 text-sm">
+        <RequestedContributorInfoList
+          legalName={Boolean(entry.missingFields?.includes('legalName'))}
+          address={Boolean(entry.missingFields?.includes('address'))}
+          addressParts={addressParts}
+        />
+        {message && <p className="whitespace-pre-line text-muted-foreground">{message}</p>}
+      </div>
+    );
+  }
+  if (contentKey === 'hostBlock') {
+    // The reason is only returned to host admins
+    const reason = activity?.data?.reason as string | undefined;
+    return reason ? <div className="mt-4 rounded-xl bg-slate-50 p-4 text-sm">{reason}</div> : null;
+  }
+  if (contentKey === 'fiscalHostNote') {
+    const note = activity?.data?.note as string | undefined;
+    if (!note) {
+      return null;
+    }
+
+    const noteType = (activity?.data?.noteType as 'WARNING' | 'INFO' | 'POSITIVE') || 'INFO';
+    return (
+      <div className="mt-4 space-y-2 rounded-xl bg-slate-50 p-4">
+        <div className="flex items-center gap-2 text-sm font-medium">
+          <FiscalHostNoteBadge note={{ type: noteType, note }} />
+          <FormattedMessage defaultMessage="Fiscal host note" id="FiscalHostNote.Title" />
+        </div>
+        <HTMLContent fontSize="14px" lineHeight="20px" content={note} />
+      </div>
+    );
+  }
   if (!contentKey) {
     return null;
   }
@@ -69,15 +113,19 @@ const TimelineItem = ({ activity, openExpense }: ActivityListItemProps) => {
   const isLoading = !activity;
   const isLastWeek = dayjs(activity?.createdAt).isAfter(dayjs().subtract(1, 'week'));
 
-  const timelineMessage = ActivityTimelineMessageI18n[activity?.type];
-  const i18nMsg = timelineMessage || ActivityDescriptionI18n[activity?.type];
+  const timelineMessage = ActivityTimelineMessageI18n[activity?.type as string]; // no message is found while loading
+  // The descriptions have no `avatar` or `content`
+  const i18nMsg = (timelineMessage ||
+    ActivityDescriptionI18n[activity?.type as keyof typeof ActivityDescriptionI18n]) as
+    typeof timelineMessage | undefined;
   const hasTimeLineMessage = Boolean(timelineMessage);
+  // A message is only found with an activity
   const description = i18nMsg
-    ? intl.formatMessage(i18nMsg, getActivityVariables(intl, activity, { onClickExpense: openExpense }))
-    : capitalize(activity?.type.replace('_', ' '));
+    ? intl.formatMessage(i18nMsg, getActivityVariables(intl, activity!, { onClickExpense: openExpense }))
+    : capitalize(activity?.type.replaceAll('_', ' '));
 
   // Pick which account to use as the avatar
-  let avatar = 'individual';
+  let avatar: 'individual' | 'fromAccount' | 'account' = 'individual';
   if (i18nMsg?.avatar) {
     avatar = i18nMsg.avatar;
   }
@@ -91,7 +139,7 @@ const TimelineItem = ({ activity, openExpense }: ActivityListItemProps) => {
         {isLoading ? (
           <Skeleton className="h-8 w-8 shrink-0 rounded-full" />
         ) : (
-          hasTimeLineMessage && <AvatarWithLink size={32} account={activity[avatar]} />
+          hasTimeLineMessage && <AvatarWithLink size={32} account={activity[avatar]!} />
         )}
         {isLoading ? (
           <Skeleton className="h-4 w-80" />

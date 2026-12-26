@@ -26,7 +26,7 @@ type CategorizationRulesListProps = {
 
 export function CategorizationRulesList(props: CategorizationRulesListProps) {
   const formikContext = useFormikContext();
-  const rules = get(formikContext.values, 'rules', []);
+  const rules: ContributionCategorizationRule[] = get(formikContext.values, 'rules', []);
 
   const handleDragEnd = (event: DragEndEvent) => {
     const { active, over } = event;
@@ -92,7 +92,7 @@ export function CategorizationRulesList(props: CategorizationRulesListProps) {
   return (
     <div className="space-y-4">
       <DndContext collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <SortableContext items={rules.map(r => r.id)} strategy={verticalListSortingStrategy}>
+        <SortableContext items={rules.map(r => r.id!)} strategy={verticalListSortingStrategy}>
           <div className="space-y-4">
             {rules.map((rule, index) => (
               <RuleCard

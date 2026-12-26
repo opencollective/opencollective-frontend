@@ -21,11 +21,11 @@ export const searchFilter: FilterConfig<z.infer<typeof searchFilterSchema>> = {
   },
 };
 
-function SearchFilter({ value, labelMsg, onChange, highlighted }: FilterComponentProps<string>) {
+function SearchFilter({ value, labelMsg, onChange, highlighted }: FilterComponentProps<string | undefined>) {
   const intl = useIntl();
   const [input, setInput] = React.useState(value);
   const debouncedOnChange = React.useMemo(() => debounce(onChange, 500), [onChange]);
-  const inputRef = React.useRef(null);
+  const inputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     // Only update text filter input from outside when it is not focused
@@ -46,7 +46,8 @@ function SearchFilter({ value, labelMsg, onChange, highlighted }: FilterComponen
       <Input
         className={clsx('h-9 w-[150px] rounded-full pr-9 pl-8 lg:w-[200px]')}
         ref={inputRef}
-        placeholder={intl.formatMessage(labelMsg)}
+        // Set by the filter config
+        placeholder={intl.formatMessage(labelMsg!)}
         value={input || ''}
         onChange={e => {
           setInput(e.target.value);

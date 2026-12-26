@@ -9,7 +9,13 @@ import { getI18nLink } from '../I18nFormatters';
 import MessageBox from '../MessageBox';
 import { Button } from '../ui/Button';
 
-export default function TaxFormMessage({ expense, refetch }) {
+export default function TaxFormMessage({
+  expense,
+  refetch,
+}: {
+  expense: { payee: React.ComponentProps<typeof TaxInformationFormDialog>['account'] };
+  refetch: () => void;
+}) {
   const { LoggedInUser } = useLoggedInUser();
   const [hasTaxInformationForm, setHasTaxInformationForm] = React.useState(false);
 

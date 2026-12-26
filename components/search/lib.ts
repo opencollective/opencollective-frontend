@@ -1,4 +1,6 @@
 import React, { useCallback } from 'react';
+import type { ApolloError } from '@apollo/client';
+import type { GraphQLFormattedError } from 'graphql';
 
 import { CollectiveType } from '@/lib/constants/collectives';
 import type { Comment, HostApplication, Order, Update } from '@/lib/graphql/types/v2/graphql';
@@ -17,12 +19,33 @@ import { ALL_SECTIONS } from '../dashboard/constants';
 import { DashboardContext } from '../dashboard/DashboardContext';
 import { useWorkspace } from '../WorkspaceProvider';
 
-import { SearchEntity } from './filters';
+import { SEARCH_ENTITY_RESULT_FIELDS, SearchEntity } from './filters';
 import type { SearchEntityNodeMap, SearchHighlights } from './types';
 import { useRecentlyVisited } from './useRecentlyVisited';
 
+/**
+ * Orders the nodes of a page by their explicit score (`scores` field of the search results), best first. Scores are
+ * transported independently of highlights by every backend. Keeps the received order when a node has no score (e.g.
+ * an older cached response) and between equal scores.
+ */
+export function sortNodesByScore<N extends { id?: string }>(
+  nodes: N[] | undefined,
+  scores: ReadonlyArray<{ id: string; score: number }> | undefined,
+): N[] | undefined {
+  if (!nodes || !scores?.length) {
+    return nodes;
+  }
+
+  const scoreById = new Map(scores.map(({ id, score }) => [id, score]));
+  if (!nodes.every(node => scoreById.has(node.id!))) {
+    return nodes;
+  }
+
+  return [...nodes].sort((a, b) => scoreById.get(b.id!)! - scoreById.get(a.id!)!);
+}
+
 export function getHighlightsFields<T extends string>(
-  highlights: SearchHighlights,
+  highlights: SearchHighlights | null | undefined,
   topFields: readonly T[],
 ): {
   others: Record<string, string[]>;
@@ -69,7 +92,11 @@ export function useGetLinkProps() {
           const account = data;
           const peopleProfileLink = getProfileUrl(account);
           let href: string;
-          if (account.type === CollectiveType.VENDOR && 'parent' in account && account.parent.slug === workspace.slug) {
+          if (
+            account.type === CollectiveType.VENDOR &&
+            'parent' in account &&
+            account.parent!.slug === workspace.slug
+          ) {
             href = getDashboardRoute(workspace, `vendors/${account.id}`);
           } else if (peopleProfileLink) {
             href = peopleProfileLink;
@@ -102,7 +129,7 @@ export function useGetLinkProps() {
             (workspace?.isHost && 'host' in transaction && transaction.host?.slug === workspace.slug)
           ) {
             href = getDashboardRoute(workspace, `host-transactions?openTransactionId=${transaction.legacyId}`);
-          } else if (transaction.account.slug === workspace.slug) {
+          } else if (transaction.account!.slug === workspace.slug) {
             href = getDashboardRoute(workspace, `transactions?openTransactionId=${transaction.legacyId}`);
           } else if (LoggedInUser?.isRoot) {
             href = getDashboardRoute(
@@ -116,7 +143,7 @@ export function useGetLinkProps() {
         },
         [SearchEntity.COMMENTS]: data => {
           const comment = data;
-          return { href: getCommentUrl(comment as Comment, LoggedInUser) };
+          return { href: getCommentUrl(comment as Comment, LoggedInUser!) };
         },
         [SearchEntity.ORDERS]: (data, entity) => {
           const order = data;
@@ -135,7 +162,7 @@ export function useGetLinkProps() {
         [SearchEntity.HOST_APPLICATIONS]: (data, entity) => {
           const hostApplication = data;
           return {
-            href: getHostApplicationDashboardUrl(hostApplication as HostApplication, LoggedInUser),
+            href: getHostApplicationDashboardUrl(hostApplication as HostApplication, LoggedInUser!),
             onClick: () => addToRecent({ id: hostApplication.id, entity }),
           };
         },
@@ -153,3 +180,34 @@ export function useGetLinkProps() {
 
   return { getLinkProps };
 }
+
+/**
+ * Errors to show for the selected tab: errors of other entities only affect their own tab count, so that one failing
+ * entity (e.g. a search too broad for PostgreSQL) doesn't hide the results of the others. The "All" tab shows them all.
+ */
+export const getVisibleErrors = (
+  error: ApolloError | undefined,
+  entity: SearchEntity,
+): Array<{ key: string; error: ApolloError | { graphQLErrors: GraphQLFormattedError[] } }> => {
+  if (!error) {
+    return [];
+  } else if (!error.graphQLErrors?.length) {
+    return [{ key: 'network', error }]; // Network error
+  }
+
+  const field =
+    entity === SearchEntity.ALL
+      ? null
+      : // Entities without results fields (e.g. dashboard tools) have no entry, which gives undefined
+        (SEARCH_ENTITY_RESULT_FIELDS as Partial<Record<SearchEntity, string>>)[entity];
+  return error.graphQLErrors
+    .filter(graphQLError => {
+      const [root, results, errorField] = graphQLError.path || [];
+      const isEntityError = root === 'search' && results === 'results' && Boolean(errorField);
+      return !field || !isEntityError || errorField === field;
+    })
+    .map(graphQLError => ({
+      key: `${graphQLError.path?.join('.')}-${graphQLError.message}`,
+      error: { graphQLErrors: [graphQLError] },
+    }));
+};

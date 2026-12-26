@@ -1,16 +1,23 @@
 import React, { useContext } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
-import { compact, isEmpty, pick } from 'lodash-es';
+import { compact, isEmpty, omit, pick } from 'lodash-es';
 import { AlertTriangle, PlusIcon, User } from 'lucide-react';
 import { useRouter } from 'next/router';
+import type { IntlShape } from 'react-intl';
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
-import type { FilterComponentConfigs, Views } from '@/lib/filters/filter-types';
+import type { GetActions } from '@/lib/actions/types';
+import type { FilterComponentConfigs, FiltersToVariables, Views } from '@/lib/filters/filter-types';
 import { boolean, limit, offset } from '@/lib/filters/schemas';
 import { gql } from '@/lib/graphql/helpers';
-import type { DashboardVendorsQuery, DashboardVendorsQueryVariables } from '@/lib/graphql/types/v2/graphql';
-import { AccountType } from '@/lib/graphql/types/v2/graphql';
+import type {
+  DashboardVendorsQuery,
+  DashboardVendorsQueryVariables,
+  SetVendorArchiveMutation,
+  SetVendorArchiveMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
+import { AccountType, CommunityRelationType, LegalDocumentType } from '@/lib/graphql/types/v2/graphql';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 import { formatCommunityRelation } from '@/lib/i18n/community-relation';
 
@@ -24,6 +31,7 @@ import { i18nWithColon } from '../../I18nFormatters';
 import MessageBoxGraphqlError from '../../MessageBoxGraphqlError';
 import StyledModal from '../../StyledModal';
 import { actionsColumn, DataTable } from '../../table/DataTable';
+import type { ColumnDef } from '../../table/tableFeatures';
 import { Button } from '../../ui/Button';
 import { getEffectiveVendorPolicyLabel } from '../../vendors/common';
 import type { VendorFieldsFragment } from '../../vendors/queries';
@@ -32,15 +40,18 @@ import VendorForm from '../../vendors/VendorForm';
 import { DashboardContext } from '../DashboardContext';
 import DashboardHeader from '../DashboardHeader';
 import { makeAmountFilter } from '../filters/AmountFilter';
+import { makeAmountWithYearFilter } from '../filters/AmountFilter/AmountWithYearFilter';
 import { Filterbar } from '../filters/Filterbar';
 import { Pagination } from '../filters/Pagination';
 import { searchFilter } from '../filters/SearchFilter';
 import { buildSortFilter } from '../filters/SortFilter';
+import { isTaxFormsFeatureEnabled } from '../menu-items';
 import type { DashboardSectionProps } from '../types';
 import { makePushSubpath } from '../utils';
 
 import { AccountDetails } from './community/AccountDetail';
 import { usePersonActions } from './community/common';
+import { blockedFilter, missingInformationFilter } from './community/filters';
 
 enum VendorsTab {
   ALL = 'ALL',
@@ -111,6 +122,34 @@ const dashboardVendorsQuery = gql`
             creditCount
           }
         }
+        isPrivate
+        legalName
+        location {
+          id
+          country
+          address
+          structured
+        }
+        hostBlocks(host: { slug: $slug }) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          id
+          isSource
+        }
+        fiscalHostNote(host: { slug: $slug }) {
+          type
+          note
+          updatedAt
+          updatedBy {
+            id
+            name
+            slug
+          }
+        }
       }
     }
   }
@@ -123,7 +162,11 @@ const dashboardVendorsQuery = gql`
     $offset: Int = 0
     $totalContributed: AmountRangeInput
     $totalExpended: AmountRangeInput
+    $communityTotalContributed: AmountRangeWithYearInput
+    $communityTotalExpended: AmountRangeWithYearInput
     $onlyVendors: Boolean!
+    $missingInformation: [MissingInformationField!]
+    $isBlocked: Boolean
     $orderBy: OrderByInput
   ) {
     account(slug: $slug) {
@@ -147,8 +190,10 @@ const dashboardVendorsQuery = gql`
       host: { slug: $slug }
       type: [ORGANIZATION]
       searchTerm: $searchTerm
-      totalContributed: $totalContributed
-      totalExpended: $totalExpended
+      missingInformation: $missingInformation
+      isBlocked: $isBlocked
+      totalContributed: $communityTotalContributed
+      totalExpended: $communityTotalExpended
       limit: $limit
       offset: $offset
       orderBy: $orderBy
@@ -181,6 +226,33 @@ const dashboardVendorsQuery = gql`
             creditCount
           }
         }
+        isPrivate
+        location {
+          id
+          country
+          address
+          structured
+        }
+        hostBlocks(host: { slug: $slug }) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          id
+          isSource
+        }
+        fiscalHostNote(host: { slug: $slug }) {
+          type
+          note
+          updatedAt
+          updatedBy {
+            id
+            name
+            slug
+          }
+        }
       }
     }
   }
@@ -201,25 +273,32 @@ const sortFilter = buildSortFilter({
   },
 });
 
-const getColumns = ({ isVendor, host }) => {
-  return [
+type VendorsAccount = NonNullable<DashboardVendorsQuery['account']>;
+type VendorsHost = NonNullable<Extract<VendorsAccount, { host?: unknown }>['host']>;
+type ManagedVendor = NonNullable<NonNullable<NonNullable<VendorsHost['vendors']>['nodes']>[number]>;
+type PlatformOrganization = NonNullable<NonNullable<NonNullable<DashboardVendorsQuery['community']>['nodes']>[number]>;
+type VendorRow = ManagedVendor | PlatformOrganization;
+
+const getColumns = ({ isVendor, host }: { isVendor: boolean; host: VendorsHost | null | undefined }) => {
+  return compact<ColumnDef<VendorRow>>([
     {
       header: () => <FormattedMessage defaultMessage="Vendor" id="dU1t5Z" />,
       accessorKey: 'vendor',
       cell: ({ row, table }) => {
-        const { intl } = table.options.meta;
+        const { intl } = table.options.meta as { intl: IntlShape }; // set by `DataTable`
         const vendor = row.original;
-        const contact = vendor.vendorInfo?.contact;
+        const vendorInfo = 'vendorInfo' in vendor ? vendor.vendorInfo : undefined;
+        const contact = vendorInfo?.contact;
         return (
           <div className="flex items-center gap-1">
             <Avatar collective={vendor} size={24} className="mr-1" />
-            {vendor.name}
+            {vendor.name || vendor.legalName || vendor.slug}
             {contact && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <a
                     href={`mailto:${contact.email}`}
-                    aria-label={contact.name}
+                    aria-label={contact.name ?? undefined}
                     className="inline-flex text-muted-foreground"
                     onClick={event => event.stopPropagation()}
                   >
@@ -234,7 +313,7 @@ const getColumns = ({ isVendor, host }) => {
                 </TooltipContent>
               </Tooltip>
             )}
-            {vendor.vendorInfo?.taxFormRequired && isEmpty(vendor.vendorInfo?.taxFormUrl) && (
+            {vendorInfo?.taxFormRequired && isEmpty(vendorInfo?.taxFormUrl) && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
@@ -258,7 +337,8 @@ const getColumns = ({ isVendor, host }) => {
       header: () => <FormattedMessage defaultMessage="Visible to" id="zJePa1" />,
       accessorKey: 'canBeUsedWithAccounts',
       cell: ({ cell }) => {
-        const canBeUsedWithAccounts = cell.getValue();
+        const canBeUsedWithAccounts = cell.getValue() as  // the accessor's field, which has no null entries
+          NonNullable<NonNullable<ManagedVendor['canBeUsedWithAccounts']>[number]>[] | null | undefined;
 
         if (!canBeUsedWithAccounts?.length) {
           return (
@@ -281,8 +361,8 @@ const getColumns = ({ isVendor, host }) => {
       header: () => <FormattedMessage defaultMessage="Who can use" id="56SUDL" />,
       accessorKey: 'useVendorPolicy',
       cell: ({ row, table }) => {
-        const { intl } = table.options.meta;
-        const vendor = row.original;
+        const { intl } = table.options.meta as { intl: IntlShape }; // set by `DataTable`
+        const vendor = row.original as ManagedVendor; // this column is only shown for vendors
         const { label, isInherited } = getEffectiveVendorPolicyLabel(vendor, host, intl);
         return (
           <div className="text-sm">
@@ -300,12 +380,15 @@ const getColumns = ({ isVendor, host }) => {
       accessorKey: 'relations',
       header: () => <FormattedMessage defaultMessage="Roles" id="c35gM5" />,
       cell: ({ row, table }) => {
-        const { intl } = table.options.meta;
+        const { intl } = table.options.meta as { intl: IntlShape }; // set by `DataTable`
         const account = row.original;
         const relations = compact([
           account.type === 'VENDOR' && 'VENDOR',
           ...(account.communityStats?.relations || []),
-        ]).filter((relation, _, relations) => !(relation === 'EXPENSE_SUBMITTER' && relations.includes('PAYEE')));
+        ]).filter(
+          (relation, _, relations) =>
+            !(relation === 'EXPENSE_SUBMITTER' && relations.includes(CommunityRelationType.PAYEE)),
+        );
         return (
           <div className="flex flex-wrap gap-1 align-middle">
             {relations.map(role => (
@@ -335,7 +418,7 @@ const getColumns = ({ isVendor, host }) => {
 
         return (
           <div className="text-sm">
-            <FormattedMoneyAmount amount={Math.abs(total.valueInCents)} currency={total.currency} />
+            <FormattedMoneyAmount amount={Math.abs(total.valueInCents!)} currency={total.currency} />
             <span className="ml-1 text-muted-foreground">({count})</span>
           </div>
         );
@@ -356,27 +439,27 @@ const getColumns = ({ isVendor, host }) => {
 
         return (
           <div className="text-sm">
-            <FormattedMoneyAmount amount={Math.abs(total.valueInCents)} currency={total.currency} />
+            <FormattedMoneyAmount amount={Math.abs(total.valueInCents!)} currency={total.currency} />
             <span className="ml-1 text-muted-foreground">({count})</span>
           </div>
         );
       },
     },
     actionsColumn,
-  ].filter(Boolean);
+  ]);
 };
 
 const PAGE_SIZE = 20;
 
-const totalContributed = makeAmountFilter(
-  'totalContributed',
-  defineMessage({ defaultMessage: 'Total Contributed', id: 'TotalContributed' }),
-);
+const totalContributedMessage = defineMessage({ defaultMessage: 'Total Contributed', id: 'TotalContributed' });
+const totalExpendedMessage = defineMessage({ defaultMessage: 'Total Expended', id: 'TotalExpended' });
 
-const totalExpended = makeAmountFilter(
-  'totalExpended',
-  defineMessage({ defaultMessage: 'Total Expended', id: 'TotalExpended' }),
-);
+// Managed vendors (`vendors` field): plain amount range
+const vendorsTotalContributed = makeAmountFilter('totalContributed', totalContributedMessage);
+const vendorsTotalExpended = makeAmountFilter('totalExpended', totalExpendedMessage);
+// Platform organizations (`community` query): amount range with an optional year
+const communityTotalContributed = makeAmountWithYearFilter('communityTotalContributed', totalContributedMessage);
+const communityTotalExpended = makeAmountWithYearFilter('communityTotalExpended', totalExpendedMessage);
 
 const schema = z.object({
   limit: limit.default(PAGE_SIZE),
@@ -385,8 +468,10 @@ const schema = z.object({
   orderBy: sortFilter.schema,
   isArchived: boolean.optional().default(false),
   onlyVendors: boolean.optional().default(false),
-  totalContributed: totalContributed.schema,
-  totalExpended: totalExpended.schema,
+  missingInformation: missingInformationFilter.schema,
+  isBlocked: blockedFilter.schema,
+  totalContributed: communityTotalContributed.schema,
+  totalExpended: communityTotalExpended.schema,
 });
 
 type FilterValues = z.infer<typeof schema>;
@@ -394,8 +479,10 @@ type FilterValues = z.infer<typeof schema>;
 const filters: FilterComponentConfigs<FilterValues> = {
   orderBy: sortFilter.filter,
   searchTerm: searchFilter.filter,
-  totalContributed: totalContributed.filter,
-  totalExpended: totalExpended.filter,
+  totalContributed: communityTotalContributed.filter,
+  totalExpended: communityTotalExpended.filter,
+  missingInformation: missingInformationFilter.filter,
+  isBlocked: blockedFilter.filter,
   isArchived: {
     labelMsg: defineMessage({ defaultMessage: 'Archived', id: '0HT+Ib' }),
     hide: () => true,
@@ -406,16 +493,24 @@ const filters: FilterComponentConfigs<FilterValues> = {
   },
 };
 
-const toVariables = {
-  totalContributed: totalContributed.toVariables,
-  totalExpended: totalExpended.toVariables,
+// Both variable sets are provided: the active tab only uses one of them (`vendors` or `community`)
+const toVariables: Partial<FiltersToVariables<FilterValues, DashboardVendorsQueryVariables>> = {
+  // The amount filters all define `toVariables`
+  totalContributed: (value, key, meta) => ({
+    ...vendorsTotalContributed.toVariables!(value, key, meta),
+    ...communityTotalContributed.toVariables!(value, key, meta),
+  }),
+  totalExpended: (value, key, meta) => ({
+    ...vendorsTotalExpended.toVariables!(value, key, meta),
+    ...communityTotalExpended.toVariables!(value, key, meta),
+  }),
   orderBy: sortFilter.toVariables,
 };
 
 const Vendors = ({ accountSlug, subpath }: DashboardSectionProps) => {
   const intl = useIntl();
   const router = useRouter();
-  const id = React.useMemo(() => subpath[0], [subpath]);
+  const id = React.useMemo(() => subpath![0], [subpath]);
   const { account } = useContext(DashboardContext);
   const [createEditVendor, setCreateEditVendor] = React.useState<VendorFieldsFragment | boolean>(false);
   const views: Views<FilterValues> = [
@@ -450,26 +545,42 @@ const Vendors = ({ accountSlug, subpath }: DashboardSectionProps) => {
     meta: {
       intl,
       currency: account?.currency,
+      supportsTaxForm: isTaxFormsFeatureEnabled(account),
     },
   });
+  // The missing information and blocked filters, and the year of the amount filters, only apply to the community
+  // query (Platform Organizations tab)
+  const filterBarFilters: FilterComponentConfigs<FilterValues> = React.useMemo(
+    () =>
+      queryFilter.variables?.onlyVendors
+        ? {
+            ...omit(filters, ['missingInformation', 'isBlocked']),
+            totalContributed: vendorsTotalContributed.filter,
+            totalExpended: vendorsTotalExpended.filter,
+          }
+        : filters,
+    [queryFilter.variables?.onlyVendors],
+  );
   const {
     data,
     previousData,
     refetch,
     loading: queryLoading,
     error: queryError,
-  } = useQuery<DashboardVendorsQuery>(dashboardVendorsQuery, {
+  } = useQuery<DashboardVendorsQuery, DashboardVendorsQueryVariables>(dashboardVendorsQuery, {
     variables: {
       slug: accountSlug,
       ...queryFilter.variables,
-    },
+    } as DashboardVendorsQueryVariables, // `onlyVendors` has a default in the schema
     fetchPolicy: 'cache-and-network',
   });
 
   const pushSubpath = React.useMemo(() => makePushSubpath(router), [router]);
-  const [archiveVendor] = useMutation(setVendorArchiveMutation);
+  const [archiveVendor] = useMutation<SetVendorArchiveMutation, SetVendorArchiveMutationVariables>(
+    setVendorArchiveMutation,
+  );
   const handleArchiveToggle = React.useCallback(
-    async vendor => {
+    async (vendor: Pick<VendorFieldsFragment, 'id' | 'isArchived'>) => {
       await archiveVendor({
         variables: { vendor: pick(vendor, ['id']), archive: !vendor.isArchived },
         refetchQueries: ['CommunityAccountDetail', 'DashboardVendors'],
@@ -478,7 +589,7 @@ const Vendors = ({ accountSlug, subpath }: DashboardSectionProps) => {
     },
     [archiveVendor, refetch],
   );
-  const handleDrawer = (vendor: VendorFieldsFragment | string | undefined) => {
+  const handleDrawer = (vendor: Pick<VendorFieldsFragment, 'publicId'> | string | undefined) => {
     if (vendor) {
       pushSubpath(typeof vendor === 'string' ? vendor : vendor.publicId);
     } else {
@@ -497,18 +608,20 @@ const Vendors = ({ accountSlug, subpath }: DashboardSectionProps) => {
     () => (queryFilter.variables?.onlyVendors ? AccountType.VENDOR : AccountType.ORGANIZATION),
     [queryFilter.variables],
   );
-  const host = (data || previousData)?.account?.['host'];
+  const vendorsAccount = (data || previousData)?.account;
+  const host = vendorsAccount && 'host' in vendorsAccount ? vendorsAccount.host : undefined;
   const columns = React.useMemo(
     () => getColumns({ isVendor: expectedAccountType === AccountType.VENDOR, host }),
     [expectedAccountType, host],
   );
-  const tableData = React.useMemo(
-    () =>
-      expectedAccountType === AccountType.VENDOR
-        ? (data || previousData)?.account?.['host']?.['vendors']
-        : (data || previousData)?.community,
-    [expectedAccountType, data, previousData],
-  );
+  const tableData = React.useMemo(() => {
+    const vendorsAccount = (data || previousData)?.account;
+    return expectedAccountType === AccountType.VENDOR
+      ? vendorsAccount && 'host' in vendorsAccount
+        ? vendorsAccount.host?.vendors
+        : undefined
+      : (data || previousData)?.community;
+  }, [expectedAccountType, data, previousData]);
   const loading = queryLoading;
   const error = queryError;
 
@@ -516,7 +629,7 @@ const Vendors = ({ accountSlug, subpath }: DashboardSectionProps) => {
     return (
       <div className="h-full">
         <AccountDetails
-          account={{ id: subpath[0] }}
+          account={{ id: subpath![0] }}
           host={account}
           onClose={() => pushSubpath('')}
           expectedAccountType={expectedAccountType}
@@ -548,20 +661,22 @@ const Vendors = ({ accountSlug, subpath }: DashboardSectionProps) => {
           )
         }
       />
-      <Filterbar {...queryFilter} hideCounts />
+      <Filterbar {...queryFilter} filters={filterBarFilters} hideCounts />
       {error ? (
         <MessageBoxGraphqlError error={error} />
       ) : (
         <React.Fragment>
           <DataTable
             columns={columns}
-            data={tableData?.nodes}
+            // The collections have no null entries
+            data={(tableData?.nodes || []) as VendorRow[]}
             emptyMessage={() => <FormattedMessage id="NoVendors" defaultMessage="No vendors" />}
             loading={loading}
             onClickRow={row => {
-              handleDrawer(row.original as unknown as VendorFieldsFragment);
+              handleDrawer(row.original);
             }}
-            getActions={getActions}
+            // The actions only read fields that vendors have too
+            getActions={getActions as GetActions<VendorRow>}
             mobileTableView
           />
           <Pagination queryFilter={queryFilter} total={tableData?.totalCount} />
@@ -570,8 +685,8 @@ const Vendors = ({ accountSlug, subpath }: DashboardSectionProps) => {
       {createEditVendor && (
         <StyledModal onClose={() => setCreateEditVendor(false)}>
           <VendorForm
-            host={host}
-            supportsTaxForm={host.requiredLegalDocuments.includes('US_TAX_FORM')}
+            host={host!}
+            supportsTaxForm={host!.requiredLegalDocuments.includes(LegalDocumentType.US_TAX_FORM)}
             onSuccess={() => {
               setCreateEditVendor(false);
               refetch();

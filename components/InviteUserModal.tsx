@@ -42,7 +42,7 @@ export const InviteUserModalTrigger = ({
   onAddMember,
   initialValue,
 }: InviteUserModalTriggerProps) => {
-  const formikRef = useRef<FormikProps<InviteUsersModalValuesSchema>>(undefined);
+  const formikRef = useRef<FormikProps<InviteUsersModalValuesSchema> | null>(null);
   const [open, setOpen] = useState(false);
 
   const handleSubmit = (values: InviteUsersModalValuesSchema) => {
@@ -72,7 +72,8 @@ export const InviteUserModalTrigger = ({
         <FormikZod<InviteUsersModalValuesSchema>
           schema={memberInfoSchema}
           onSubmit={handleSubmit}
-          initialValues={initialValue || {}}
+          // The form starts empty without an initial value
+          initialValues={(initialValue || {}) as InviteUsersModalValuesSchema}
           innerRef={formikRef}
         >
           {({ submitForm }) => (

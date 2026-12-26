@@ -5,6 +5,11 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { boolean } from '../../../../lib/filters/schemas';
+import type {
+  HostReportsQuery,
+  HostReportsQueryVariables,
+  TransactionsTableQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 
 import Loading from '../../../Loading';
@@ -21,6 +26,7 @@ import DashboardHeader from '../../DashboardHeader';
 import ExportTransactionsCSVModal from '../../ExportTransactionsCSVModal';
 import type { DashboardSectionProps } from '../../types';
 import {
+  type FilterMeta as HostTransactionsFilterMeta,
   schema as hostTransactionsSchema,
   toVariables as hostTransactionsToVariables,
 } from '../transactions/HostTransactions';
@@ -45,7 +51,7 @@ enum TestLayout {
 }
 
 const HostTransactionReport = ({ accountSlug: hostSlug, subpath }: DashboardSectionProps) => {
-  const variables = deserializeReportSlug(subpath[0]);
+  const variables = deserializeReportSlug(subpath![0]);
 
   const { account } = React.useContext(DashboardContext);
   const intl = useIntl();
@@ -59,7 +65,7 @@ const HostTransactionReport = ({ accountSlug: hostSlug, subpath }: DashboardSect
 
   const [layout, setLayout] = React.useState(TestLayout.AMOUNT);
 
-  const { loading, error, data } = useQuery(hostReportQuery, {
+  const { loading, error, data } = useQuery<HostReportsQuery, HostReportsQueryVariables>(hostReportQuery, {
     variables: {
       hostSlug,
       ...variables,
@@ -72,7 +78,11 @@ const HostTransactionReport = ({ accountSlug: hostSlug, subpath }: DashboardSect
   const [displayExportCSVModal, setDisplayExportCSVModal] = React.useState(false);
 
   // Query filter for the export transactions modal and for linking to the host transactions page with filters applied
-  const hostTransactionsQueryFilter = useQueryFilter({
+  const hostTransactionsQueryFilter = useQueryFilter<
+    typeof hostTransactionsSchema,
+    TransactionsTableQueryVariables,
+    HostTransactionsFilterMeta
+  >({
     schema: hostTransactionsSchema,
     toVariables: hostTransactionsToVariables,
     filters: {},
@@ -92,7 +102,7 @@ const HostTransactionReport = ({ accountSlug: hostSlug, subpath }: DashboardSect
 
   const showCreditDebit = layout === TestLayout.DEBITCREDIT;
   const currentRawReport =
-    data?.host?.hostTransactionsReports?.nodes[0]?.[queryFilter.values.isHost ? 'operationalFunds' : 'managedFunds'];
+    data?.host?.hostTransactionsReports?.nodes![0]?.[queryFilter.values.isHost ? 'operationalFunds' : 'managedFunds'];
 
   const report = buildReport(currentRawReport, {
     filter: { isHost: queryFilter.values.isHost },
@@ -107,7 +117,7 @@ const HostTransactionReport = ({ accountSlug: hostSlug, subpath }: DashboardSect
       </MessageBox>
     );
   }
-  const navigateToReport = reportSlug => {
+  const navigateToReport = (reportSlug: string) => {
     // Updating the URL without changing any filters (e.g. isHost that controls selected tab)
     queryFilter.setFilters({}, `/dashboard/${hostSlug}/reports/transactions/${reportSlug}`);
   };
@@ -118,7 +128,7 @@ const HostTransactionReport = ({ accountSlug: hostSlug, subpath }: DashboardSect
           title={<FormattedMessage id="TransactionReports" defaultMessage="Transaction Reports" />}
           titleRoute={`/dashboard/${hostSlug}/reports/transactions`}
           subpathTitle={
-            <ReportPeriodSelector value={subpath[0]} onChange={navigateToReport} meta={queryFilter.meta} intl={intl} />
+            <ReportPeriodSelector value={subpath![0]} onChange={navigateToReport} meta={queryFilter.meta} intl={intl} />
           }
           actions={
             <div className="flex items-center gap-2">
@@ -190,7 +200,13 @@ const HostTransactionReport = ({ accountSlug: hostSlug, subpath }: DashboardSect
 
 export default HostTransactionReport;
 
-const PreviewFeatureConfigButton = ({ layout, setLayout }) => {
+const PreviewFeatureConfigButton = ({
+  layout,
+  setLayout,
+}: {
+  layout: TestLayout;
+  setLayout: (layout: TestLayout) => void;
+}) => {
   React.useEffect(() => {
     const localStorageLayout = localStorage.getItem('host-reports-layout');
     if (localStorageLayout) {

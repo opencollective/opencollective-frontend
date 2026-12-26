@@ -6,9 +6,10 @@ const { withSentryConfig } = require('@sentry/nextjs');
 const CopyPlugin = require('copy-webpack-plugin');
 const { WebpackManifestPlugin } = require('webpack-manifest-plugin');
 const path = require('path');
-const { SENTRY_APPLICATION_KEY } = require('./sentry.constants');
-require('./env');
-const { REWRITES } = require('./rewrites');
+const { SENTRY_APPLICATION_KEY } = require('./sentry.constants.ts');
+require('./env.ts');
+const { REWRITES } = require('./rewrites.ts');
+const { IMAGE_QUALITIES } = require('./lib/constants/image-qualities.ts');
 
 /** Limit static/page-data workers on memory-constrained CI/Vercel (see scripts/build_next.sh). */
 function getBuildWorkerCpus() {
@@ -52,7 +53,10 @@ const nextConfig = {
     },
   },
   images: {
-    disableStaticImages: true,
+    qualities: IMAGE_QUALITIES,
+    // Leave `images.loader` unset: `loader: 'custom'` would turn off the `/_next/image` endpoint, which
+    // the `NEXT_IMAGES_URL` deployment serves.
+    ...(process.env.NEXT_IMAGES_URL ? { loaderFile: './lib/image-loader.ts' } : {}),
   },
   outputFileTracingIncludes: {
     '/_document': ['./.next/language-manifest.json'],
@@ -80,8 +84,6 @@ const nextConfig = {
     config.plugins.push(
       // Ignore __tests__
       new webpack.IgnorePlugin({ resourceRegExp: /[\\/]__tests__[\\/]/ }),
-      // Only include our supported locales
-      new webpack.ContextReplacementPlugin(/moment[\\/]locale$/, /en|fr|es|ja/),
       // Set extra environment variables accessible through process.env.*
       // Will be replaced by webpack by their values!
       new webpack.EnvironmentPlugin({
@@ -147,7 +149,8 @@ const nextConfig = {
             to: path.join(__dirname, 'public/static/cmaps'),
           },
           {
-            from: path.join(reactPdfPdfjsDir, 'build/pdf.worker.min.mjs'),
+            // The legacy build bundles polyfills (e.g. `Promise.withResolvers`) for browsers like Safari < 17.4
+            from: path.join(reactPdfPdfjsDir, 'legacy/build/pdf.worker.min.mjs'),
             to: path.join(__dirname, 'public/static/scripts/pdf.worker.min.mjs'),
             info: { minimized: true },
           },
@@ -191,21 +194,6 @@ const nextConfig = {
       use: ['raw-loader', 'markdown-loader'],
     });
 
-    // Configuration for images
-    config.module.rules.unshift({
-      test: /\.(jpg|gif|png|svg)$/,
-      use: {
-        loader: 'file-loader',
-        options: {
-          publicPath: '/_next/static/images/',
-          outputPath: 'static/images/',
-          name: '[name]-[hash].[ext]',
-          esModule: false,
-        },
-      },
-      include: [path.resolve(__dirname, 'public')],
-    });
-
     // Configuration for static/marketing pages
     config.module.rules.unshift({
       test: /public[\\/].*\.(html)$/,
@@ -213,18 +201,6 @@ const nextConfig = {
       options: {
         esModule: false,
       },
-    });
-
-    // Load images in base64 (only for very small assets; larger files become URLs)
-    config.module.rules.push({
-      test: /\.(svg|png|jpg|gif)$/,
-      use: {
-        loader: 'url-loader',
-        options: {
-          limit: 8192,
-        },
-      },
-      include: [path.resolve(__dirname, 'components')],
     });
 
     if (['ci', 'e2e'].includes(process.env.OC_ENV)) {
@@ -258,6 +234,11 @@ const nextConfig = {
   },
   async headers() {
     return [
+      // Browser features that neither our pages nor the frames they embed use
+      {
+        source: '/(.*?)',
+        headers: [{ key: 'Permissions-Policy', value: 'camera=(), geolocation=(), microphone=()' }],
+      },
       // Prevent indexing of non-production deployments
       {
         source: '/(.*?)',
@@ -393,21 +374,19 @@ const nextConfig = {
 let exportedConfig = nextConfig;
 
 if (process.env.SENTRY_AUTH_TOKEN) {
-  exportedConfig = withSentryConfig(
-    {
-      ...nextConfig,
-      sentry: {
-        hideSourceMaps: true,
-      },
+  exportedConfig = withSentryConfig(nextConfig, {
+    org: 'open-collective',
+    project: 'oc-frontend',
+    authToken: process.env.SENTRY_AUTH_TOKEN,
+    applicationKey: SENTRY_APPLICATION_KEY,
+    silent: true,
+    // By default only `static/chunks/pages/**` and `static/chunks/app/**` are uploaded, so frames in shared
+    // chunks (`static/chunks/<id>-<hash>.js`, `appCommon`, `main`) stay minified in Sentry.
+    widenClientFileUpload: true,
+    sourcemaps: {
+      deleteSourcemapsAfterUpload: true,
     },
-    {
-      org: 'open-collective',
-      project: 'oc-frontend',
-      authToken: process.env.SENTRY_AUTH_TOKEN,
-      applicationKey: SENTRY_APPLICATION_KEY,
-      silent: true,
-    },
-  );
+  });
 } else if (process.env.OC_ENV === 'production') {
   // eslint-disable-next-line no-console
   console.warn('[!!! WARNING !!!] SENTRY_AUTH_TOKEN not found. Skipping Sentry configuration.');

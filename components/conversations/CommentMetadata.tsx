@@ -8,7 +8,7 @@ import DateTime from '../DateTime';
 import LinkCollective from '../LinkCollective';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/Tooltip';
 
-const formatPrivateNoteLabel = msg => {
+const formatPrivateNoteLabel = (msg: React.ReactNode) => {
   return (
     <Tooltip key="private-note">
       <TooltipTrigger className="cursor-help underline decoration-slate-400 decoration-dashed">{msg}</TooltipTrigger>
@@ -23,9 +23,9 @@ export const CommentMetadata = ({
   comment,
   withoutAvatar = false,
 }: {
-  withoutAvatar: boolean;
+  withoutAvatar?: boolean;
   comment: Pick<Comment, 'createdAt' | 'type'> & {
-    account?: { slug: string };
+    account?: { slug: string; host?: { slug?: string | null } | null } | null;
     fromAccount?: React.ComponentProps<typeof Avatar>['collective'];
   };
 }) => {
@@ -46,7 +46,10 @@ export const CommentMetadata = ({
             className="truncate font-medium text-slate-800"
             hoverCardProps={{
               hoverCardContentProps: { side: 'top' },
-              includeAdminMembership: { accountSlug: comment.account?.slug, hostSlug: comment.account?.['host']?.slug },
+              includeAdminMembership: {
+                accountSlug: comment.account?.slug,
+                hostSlug: comment.account?.host?.slug ?? undefined,
+              },
             }}
           >
             {comment.fromAccount?.name || <FormattedMessage id="profile.incognito" defaultMessage="Incognito" />}

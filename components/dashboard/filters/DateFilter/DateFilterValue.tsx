@@ -1,4 +1,5 @@
 import React from 'react';
+import type { IntlShape } from 'react-intl';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nDateFilterLabel } from '../../../../lib/i18n/date-filter';
@@ -6,14 +7,14 @@ import { i18nDateFilterLabel } from '../../../../lib/i18n/date-filter';
 import type { DateFilterValueType } from './schema';
 import { DateFilterType } from './schema';
 
-const OneLineDate = ({ value }) => {
+const OneLineDate = ({ value }: { value?: string }) => {
   // Passing timeZone="utc" to FormattedDate means that we will not convert this date to the local users timezone,
   // since they have already decided what timezone to use when setting this date.
   // Otherwise, the date would be converted to the local users timezone, which would be incorrect.
   return value ? <FormattedDate timeZone="utc" dateStyle={'medium'} value={value} /> : null;
 };
 
-const getMessage = (intl, dateRange: DateFilterValueType) => {
+const getMessage = (intl: IntlShape, dateRange: NonNullable<DateFilterValueType>) => {
   switch (dateRange.type) {
     case DateFilterType.IN_LAST_PERIOD:
       return (
@@ -88,7 +89,8 @@ const getMessage = (intl, dateRange: DateFilterValueType) => {
  */
 export const DateFilterValue = ({ value }: { value: DateFilterValueType }) => {
   const intl = useIntl();
-  const message = getMessage(intl, value);
+  // Value renderers only get set values
+  const message = getMessage(intl, value!);
   const isUTC = value?.tz === 'UTC';
   if (!isUTC) {
     return <div>{message}</div>;

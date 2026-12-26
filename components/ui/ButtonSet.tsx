@@ -15,7 +15,7 @@ export function ButtonSet<OptionValue>({
   error,
   disabled,
   className,
-  getKey = (value: OptionValue) => value.toString(),
+  getKey = (value: OptionValue) => (value as { toString: () => string }).toString(),
 }: {
   options: Array<{ value: OptionValue; label: React.ReactElement | React.ReactNode }>;
   selected: OptionValue;

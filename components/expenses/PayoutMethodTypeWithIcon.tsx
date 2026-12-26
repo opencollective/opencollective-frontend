@@ -20,7 +20,7 @@ interface PayoutMethodTypeWithIconProps {
   fontWeight?: string;
   color?: string;
   iconSize?: string | number;
-  name?: string;
+  name?: string | null;
 }
 
 /**

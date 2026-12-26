@@ -1,15 +1,21 @@
 import React, { useContext, useEffect } from 'react';
 import { gql, useQuery } from '@apollo/client';
-import { isEmpty } from 'lodash-es';
+import { compact, isEmpty } from 'lodash-es';
 import { useRouter } from 'next/router';
+import type { IntlShape } from 'react-intl';
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import { FEATURES, isFeatureEnabled } from '@/lib/allowed-features';
 import { hasAccountMoneyManagement } from '@/lib/collective';
-import type { FilterConfig } from '@/lib/filters/filter-types';
+import type { FilterConfig, FiltersToVariables } from '@/lib/filters/filter-types';
 import { integer, isMulti } from '@/lib/filters/schemas';
-import type { PeopleHostDashboardQuery, PeopleHostDashboardQueryVariables } from '@/lib/graphql/types/v2/graphql';
+import type {
+  PeopleHostDashboardQuery,
+  PeopleHostDashboardQueryVariables,
+  PeopleRouterAccountQuery,
+  PeopleRouterAccountQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { AccountType, CommunityRelationType } from '@/lib/graphql/types/v2/graphql';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 import { formatCommunityRelation } from '@/lib/i18n/community-relation';
@@ -23,31 +29,34 @@ import { CopyID } from '../../CopyId';
 import FormattedMoneyAmount from '../../FormattedMoneyAmount';
 import MessageBoxGraphqlError from '../../MessageBoxGraphqlError';
 import { actionsColumn, DataTable } from '../../table/DataTable';
+import type { ColumnDef } from '../../table/tableFeatures';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/Tooltip';
 import { DashboardContext } from '../DashboardContext';
 import DashboardHeader from '../DashboardHeader';
 import { EmptyResults } from '../EmptyResults';
 import ExportContributorsCSVButton from '../ExportContributorsCSVButton';
-import { makeAmountFilter } from '../filters/AmountFilter';
+import { makeAmountWithYearFilter } from '../filters/AmountFilter/AmountWithYearFilter';
 import ComboSelectFilter from '../filters/ComboSelectFilter';
 import { Filterbar } from '../filters/Filterbar';
 import { hostedAccountFilter } from '../filters/HostedAccountFilter';
 import { Pagination } from '../filters/Pagination';
 import { searchFilter } from '../filters/SearchFilter';
 import { buildSortFilter } from '../filters/SortFilter';
+import { isTaxFormsFeatureEnabled } from '../menu-items';
 import type { DashboardSectionProps } from '../types';
 import { makePushSubpath, makeReplaceSubpath } from '../utils';
 
 import { AccountDetails } from './community/AccountDetail';
 import { usePersonActions } from './community/common';
+import { blockedFilter, missingInformationFilter } from './community/filters';
 import { peopleHostDashboardQuery } from './community/queries';
 
-const totalContributedFilter = makeAmountFilter(
+const totalContributedFilter = makeAmountWithYearFilter(
   'totalContributed',
   defineMessage({ defaultMessage: 'Total Contributed', id: 'TotalContributed' }),
 );
 
-const totalExpendedFilter = makeAmountFilter(
+const totalExpendedFilter = makeAmountWithYearFilter(
   'totalExpended',
   defineMessage({ defaultMessage: 'Total Expended', id: 'TotalExpended' }),
 );
@@ -61,19 +70,21 @@ const relationTypeFilter: FilterConfig<z.infer<typeof RelationTypeSchema>> = {
       <ComboSelectFilter
         isMulti
         options={Object.values(CommunityRelationType)
-          .map(value => ({ label: valueRenderer({ intl, value }), value }))
+          .map(value => ({ label: valueRenderer!({ intl, value }), value }))
           .sort(sortSelectOptions)}
         {...props}
       />
     ),
     valueRenderer: ({ intl, value }) => {
-      return formatCommunityRelation(intl, value);
+      return formatCommunityRelation(intl!, value!);
     },
   },
 };
 
-const getColumns = ({ intl, hasKYCFeature }) => {
-  const account = {
+type PersonRow = NonNullable<NonNullable<NonNullable<PeopleHostDashboardQuery['community']>['nodes']>[number]>;
+
+const getColumns = ({ intl, hasKYCFeature }: { intl: IntlShape; hasKYCFeature: boolean }) => {
+  const account: ColumnDef<PersonRow> = {
     accessorKey: 'account',
     header: intl.formatMessage({ defaultMessage: 'Account', id: 'TwyMau' }),
     meta: {
@@ -83,9 +94,9 @@ const getColumns = ({ intl, hasKYCFeature }) => {
       const account = row.original;
       const legalName = account.legalName !== account.name && account.legalName;
       return (
-        <div className="flex items-center overflow-hidden text-nowrap">
-          <Avatar size={24} collective={account} mr={2} />
-          <span className="truncate">{account.name || account.slug}</span>
+        <div className="flex items-center text-nowrap">
+          <Avatar size={24} collective={account} />
+          <span className="ml-2 truncate">{account.name || account.slug}</span>
 
           {legalName && <span className="ml-1 truncate text-muted-foreground">{`(${legalName})`}</span>}
         </div>
@@ -93,14 +104,14 @@ const getColumns = ({ intl, hasKYCFeature }) => {
     },
   };
 
-  const email = {
+  const email: ColumnDef<PersonRow> = {
     accessorKey: 'email',
     header: intl.formatMessage({ defaultMessage: 'Email', id: 'Email' }),
     meta: {
       className: 'max-w-64',
     },
     cell: ({ cell }) => {
-      const email = cell.getValue();
+      const email = cell.getValue() as string | null | undefined; // the accessor's field
       return email ? (
         <div className="flex items-center gap-1">
           <Tooltip delayDuration={100}>
@@ -125,16 +136,17 @@ const getColumns = ({ intl, hasKYCFeature }) => {
     },
   };
 
-  const country = {
+  const country: ColumnDef<PersonRow> = {
     accessorKey: 'country',
     header: intl.formatMessage({ defaultMessage: 'Country', id: 'collective.country.label' }),
     cell: ({ row }) => {
       const account = row.original;
+      const location = 'location' in account ? account.location : undefined;
       return (
         <span className="text-sm whitespace-nowrap">
-          {account.location?.country ? (
+          {location?.country ? (
             <React.Fragment>
-              {getFlagEmoji(account.location.country)} {getCountryDisplayName(intl, account.location.country)}
+              {getFlagEmoji(location.country)} {getCountryDisplayName(intl, location.country)}
             </React.Fragment>
           ) : (
             <span className="text-muted-foreground">—</span>
@@ -144,14 +156,15 @@ const getColumns = ({ intl, hasKYCFeature }) => {
     },
   };
 
-  const relations = {
+  const relations: ColumnDef<PersonRow> = {
     accessorKey: 'relations',
     header: intl.formatMessage({ defaultMessage: 'Roles', id: 'c35gM5' }),
     cell: ({ row }) => {
       const account = row.original;
       const relations =
         account?.communityStats?.relations?.filter(
-          (relation, _, relations) => !(relation === 'EXPENSE_SUBMITTER' && relations.includes('PAYEE')),
+          (relation, _, relations) =>
+            !(relation === CommunityRelationType.EXPENSE_SUBMITTER && relations.includes(CommunityRelationType.PAYEE)),
         ) || [];
       return (
         <div className="flex flex-wrap gap-1 align-middle">
@@ -160,7 +173,7 @@ const getColumns = ({ intl, hasKYCFeature }) => {
               key={role}
               className="inline-flex items-center gap-0.5 rounded-md bg-transparent px-2 py-1 align-middle text-xs font-medium text-nowrap text-muted-foreground ring-1 ring-slate-300 ring-inset"
             >
-              {formatCommunityRelation(intl, role)}
+              {formatCommunityRelation(intl, role!)}
             </div>
           ))}
         </div>
@@ -168,7 +181,7 @@ const getColumns = ({ intl, hasKYCFeature }) => {
     },
   };
 
-  const expenses = {
+  const expenses: ColumnDef<PersonRow> = {
     accessorKey: 'expenses',
     header: intl.formatMessage({ defaultMessage: 'Total Expenses', id: 'TotalExpenses' }),
     cell: ({ row }) => {
@@ -184,7 +197,7 @@ const getColumns = ({ intl, hasKYCFeature }) => {
       return (
         <div className="text-sm">
           <FormattedMoneyAmount
-            amount={Math.abs(total.valueInCents)}
+            amount={Math.abs(total.valueInCents!)}
             currency={total.currency}
             showCurrencyCode={false}
           />
@@ -194,7 +207,7 @@ const getColumns = ({ intl, hasKYCFeature }) => {
     },
   };
 
-  const contributions = {
+  const contributions: ColumnDef<PersonRow> = {
     accessorKey: 'contributions',
     header: intl.formatMessage({ defaultMessage: 'Total Contributions', id: 'TotalContributions' }),
     cell: ({ row }) => {
@@ -210,7 +223,7 @@ const getColumns = ({ intl, hasKYCFeature }) => {
       return (
         <div className="text-sm">
           <FormattedMoneyAmount
-            amount={Math.abs(total.valueInCents)}
+            amount={Math.abs(total.valueInCents!)}
             currency={total.currency}
             showCurrencyCode={false}
           />
@@ -220,18 +233,28 @@ const getColumns = ({ intl, hasKYCFeature }) => {
     },
   };
 
-  let kycColumn = null;
+  let kycColumn: ColumnDef<PersonRow> | null = null;
   if (hasKYCFeature) {
     kycColumn = {
       accessorKey: 'kycStatus',
       header: 'KYC',
       cell: ({ row }) => {
-        return <IndividualKYCStatus kycStatus={row.original.kycStatus} />;
+        // Rows always carry `kycStatus` when the KYC column is shown
+        return <IndividualKYCStatus kycStatus={('kycStatus' in row.original ? row.original.kycStatus : undefined)!} />;
       },
     };
   }
 
-  return [account, email, kycColumn, country, relations, expenses, contributions, actionsColumn].filter(Boolean);
+  return compact<ColumnDef<PersonRow>>([
+    account,
+    email,
+    kycColumn,
+    country,
+    relations,
+    expenses,
+    contributions,
+    actionsColumn,
+  ]);
 };
 
 enum ContributorsTab {
@@ -240,6 +263,7 @@ enum ContributorsTab {
   CONTRIBUTORS = 'CONTRIBUTORS',
   EXPENSE_SUBMITTERS = 'EXPENSE_SUBMITTERS',
   PAYEE = 'PAYEE',
+  BLOCKED = 'BLOCKED',
 }
 
 const PAGE_SIZE = 20;
@@ -263,12 +287,14 @@ const schema = z.object({
   offset: integer.default(0),
   orderBy: sortFilter.schema,
   relation: relationTypeFilter.schema,
+  missingInformation: missingInformationFilter.schema,
+  isBlocked: blockedFilter.schema,
   searchTerm: searchFilter.schema,
   account: z.string().optional(),
   totalContributed: totalContributedFilter.schema,
   totalExpended: totalExpendedFilter.schema,
 });
-const toVariables = {
+const toVariables: Partial<FiltersToVariables<z.infer<typeof schema>, PeopleHostDashboardQueryVariables>> = {
   account: hostedAccountFilter.toVariables,
   totalContributed: totalContributedFilter.toVariables,
   totalExpended: totalExpendedFilter.toVariables,
@@ -276,11 +302,14 @@ const toVariables = {
 };
 const filters = {
   orderBy: sortFilter.filter,
-  relation: relationTypeFilter.filter,
+  // Keep the (static) search first: the filterbar order follows the keys of this object when the page is re-mounted
   searchTerm: searchFilter.filter,
+  relation: relationTypeFilter.filter,
   account: hostedAccountFilter.filter,
   totalContributed: totalContributedFilter.filter,
   totalExpended: totalExpendedFilter.filter,
+  missingInformation: missingInformationFilter.filter,
+  isBlocked: blockedFilter.filter,
 };
 
 type ContributorsProps = DashboardSectionProps;
@@ -317,14 +346,19 @@ const PeopleDashboard = ({ accountSlug }: ContributorsProps) => {
       label: intl.formatMessage({ defaultMessage: 'Payees', id: 'Payees' }),
       filter: { relation: [CommunityRelationType.PAYEE] },
     },
+    {
+      id: ContributorsTab.BLOCKED,
+      label: intl.formatMessage({ defaultMessage: 'Blocked', id: 'HostBlock.Badge' }),
+      filter: { isBlocked: true },
+    },
   ];
 
-  const queryFilter = useQueryFilter({
+  const queryFilter = useQueryFilter<typeof schema, PeopleHostDashboardQueryVariables>({
     views,
     schema,
     toVariables,
     filters,
-    meta: { hostSlug: accountSlug, currency: account?.currency },
+    meta: { hostSlug: accountSlug, currency: account?.currency, supportsTaxForm: isTaxFormsFeatureEnabled(account) },
   });
 
   const {
@@ -335,10 +369,11 @@ const PeopleDashboard = ({ accountSlug }: ContributorsProps) => {
     variables: {
       slug: accountSlug,
       ...queryFilter.variables,
-    },
+    } as PeopleHostDashboardQueryVariables, // the schema has defaults for the pagination
   });
 
-  const contributors = data?.community?.nodes || [];
+  // The collection has no null entries
+  const contributors = (data?.community?.nodes || []) as PersonRow[];
   const loading = queryLoading;
   const error = queryError;
 
@@ -379,10 +414,7 @@ const PeopleDashboard = ({ accountSlug }: ContributorsProps) => {
         <EmptyResults hasFilters={queryFilter.hasFilters} onResetFilters={() => queryFilter.resetFilters({})} />
       ) : (
         <div className="flex flex-col gap-4">
-          <DataTable<
-            PeopleHostDashboardQuery['community']['nodes'][number],
-            PeopleHostDashboardQuery['community']['nodes'][number]
-          >
+          <DataTable<PersonRow>
             loading={loading}
             columns={columns}
             data={contributors}
@@ -416,13 +448,16 @@ const PeopleRouter = ({ accountSlug, subpath }: ContributorsProps) => {
   const router = useRouter();
   const pushSubpath = makePushSubpath(router);
   const replaceSubpath = makeReplaceSubpath(router);
-  const id = subpath[0];
+  const id = subpath![0];
   const { account } = useContext(DashboardContext);
 
-  const { data: accountData } = useQuery(peopleRouterAccountQuery, {
-    variables: { id },
-    skip: isEmpty(id),
-  });
+  const { data: accountData } = useQuery<PeopleRouterAccountQuery, PeopleRouterAccountQueryVariables>(
+    peopleRouterAccountQuery,
+    {
+      variables: { id },
+      skip: isEmpty(id),
+    },
+  );
 
   useEffect(() => {
     const mainProfilePublicId = accountData?.account?.mainProfile?.publicId;
@@ -435,7 +470,7 @@ const PeopleRouter = ({ accountSlug, subpath }: ContributorsProps) => {
     return (
       <div className="h-full">
         <AccountDetails
-          account={{ id: subpath[0] }}
+          account={{ id: subpath![0] }}
           host={account}
           onClose={() => pushSubpath('')}
           expectedAccountType={AccountType.INDIVIDUAL}

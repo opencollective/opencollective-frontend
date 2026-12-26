@@ -3,6 +3,7 @@ import { gql, useMutation, useQuery } from '@apollo/client';
 import { Form } from 'formik';
 import { groupBy, map, omit, pick } from 'lodash-es';
 import { Lock, Unlock } from 'lucide-react';
+import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
@@ -12,12 +13,18 @@ import { standardizeExpenseItemIncurredAt } from '../../../../lib/expenses';
 import type {
   Account,
   AccountingCategory,
+  ExpenseAttachedFileInput,
+  ExpenseCreateInput,
   Host,
+  HostCreateExpenseModalPayeeSelectQuery,
+  HostCreateExpenseModalPayeeSelectQueryVariables,
+  HostCreateExpenseMutation,
+  HostCreateExpenseMutationVariables,
   TransactionsImport,
   TransactionsImportRow,
   TransactionsImportStats,
 } from '../../../../lib/graphql/types/v2/graphql';
-import { Currency, ExpenseType } from '../../../../lib/graphql/types/v2/graphql';
+import { Currency, ExpenseType, PayoutMethodType } from '../../../../lib/graphql/types/v2/graphql';
 import formatCollectiveType from '../../../../lib/i18n/collective-type';
 import { i18nExpenseType } from '../../../../lib/i18n/expense';
 import { isValidUrl } from '../../../../lib/utils';
@@ -79,10 +86,13 @@ const PayeeSelect = ({
   ...props
 }: {
   host: Pick<Account, 'id' | 'legacyId'>;
-  forAccount: Account;
+  forAccount?: Account | null;
 } & React.ComponentProps<typeof CollectivePickerAsync>) => {
   const intl = useIntl();
-  const { data, loading } = useQuery(hostCreateExpenseModalPayeeSelectQuery, {
+  const { data, loading } = useQuery<
+    HostCreateExpenseModalPayeeSelectQuery,
+    HostCreateExpenseModalPayeeSelectQueryVariables
+  >(hostCreateExpenseModalPayeeSelectQuery, {
     variables: {
       hostId: host.id,
       forAccount: getAccountReferenceInput(forAccount),
@@ -96,7 +106,7 @@ const PayeeSelect = ({
       label: formatCollectiveType(intl, type, accounts.length),
       options: accounts.map(account => ({
         value: account,
-        label: <DefaultCollectiveLabel value={account} />,
+        label: <DefaultCollectiveLabel value={account as Parameters<typeof DefaultCollectiveLabel>[0]['value']} />,
       })),
     };
   });
@@ -149,9 +159,9 @@ const hostExpenseFormValuesSchema = z
   .object({
     type: z.enum(Object.values(SUPPORTED_EXPENSE_TYPES) as [ExpenseType, ...ExpenseType[]]),
     description: z.string().min(3),
-    payee: z.object({}),
-    account: z.object({}),
-    accountingCategory: z.object({}).optional().nullable(),
+    payee: z.looseObject({}),
+    account: z.looseObject({}),
+    accountingCategory: z.looseObject({}).optional().nullable(),
     balanceAccountingCategory: z.object({ value: z.string() }).optional().nullable(),
     incurredAt: z.string(),
     amount: z.object({ valueInCents: z.number(), currency: z.nativeEnum(Currency) }),
@@ -172,27 +182,32 @@ const hostExpenseFormValuesSchema = z
 
 type FormValuesSchema = z.infer<typeof hostExpenseFormValuesSchema>;
 
-const getInitialValues = (importRow: TransactionsImportRow, account): FormValuesSchema => {
+const getInitialValues = (
+  importRow: TransactionsImportRow | undefined,
+  account: PossiblyArray<Pick<Account, 'id' | 'slug' | 'name' | 'type'>> | null | undefined,
+): FormValuesSchema => {
   const defaultAccount = !Array.isArray(account) ? account : account.length === 1 ? account[0] : null;
   const matchedBankAccountCategory = importRow?.institutionAccount?.balanceAccountingCategory;
+  // The required fields start empty (`null`, see guard list) and are checked by the schema before submitting
   return {
-    type: null,
+    type: null!,
     description: importRow?.description || '',
-    payee: null,
+    payee: null!,
     account: pick(defaultAccount, ['id', 'slug', 'name', 'type', 'imageUrl']),
     accountingCategory: null,
     balanceAccountingCategory: matchedBankAccountCategory
       ? getBalanceAccountingCategoryOption(matchedBankAccountCategory)
       : null,
-    incurredAt: standardizeExpenseItemIncurredAt(importRow?.date),
+    incurredAt: standardizeExpenseItemIncurredAt(importRow?.date)!,
     amount: {
-      valueInCents: Math.abs(importRow?.amount.valueInCents) || 0,
-      currency: importRow?.amount.currency || account?.currency || null,
+      valueInCents: Math.abs(importRow?.amount.valueInCents ?? 0) || 0,
+      // Some callers pass an account with its currency, lists of accounts don't have one
+      currency: importRow?.amount.currency || (account as { currency?: Currency } | undefined)?.currency || null!,
     },
   };
 };
 
-const getExpenseTypeOption = (intl, value) => ({ label: i18nExpenseType(intl, value), value });
+const getExpenseTypeOption = (intl: IntlShape, value: ExpenseType) => ({ label: i18nExpenseType(intl, value), value });
 
 export const HostCreateExpenseModal = ({
   setOpen,
@@ -207,7 +222,7 @@ export const HostCreateExpenseModal = ({
       nodes: Array<Pick<AccountingCategory, 'id' | 'code' | 'name' | 'friendlyName' | 'expensesTypes'>>;
     };
   };
-  account?: PossiblyArray<Pick<Account, 'id' | 'slug' | 'name' | 'type'>>;
+  account?: PossiblyArray<Pick<Account, 'id' | 'slug' | 'name' | 'type'>> | null;
   transactionsImport?: Pick<TransactionsImport, 'id' | 'source' | 'csvConfig'>;
   transactionsImportRow?: TransactionsImportRow;
 } & BaseModalProps) => {
@@ -217,7 +232,9 @@ export const HostCreateExpenseModal = ({
     accountSlug: !Array.isArray(account) ? account?.slug : account.length === 1 ? account[0]?.slug : undefined,
   });
   const matchedBankAccountCategory = transactionsImportRow?.institutionAccount?.balanceAccountingCategory;
-  const [createExpense, { client }] = useMutation(hostCreateExpenseMutation);
+  const [createExpense, { client }] = useMutation<HostCreateExpenseMutation, HostCreateExpenseMutationVariables>(
+    hostCreateExpenseMutation,
+  );
   const { toast } = useToast();
   const expenseTypeOptions = React.useMemo(
     () => SUPPORTED_EXPENSE_TYPES.map(value => getExpenseTypeOption(intl, value)),
@@ -243,18 +260,22 @@ export const HostCreateExpenseModal = ({
               const embedFileInItems = [ExpenseType.RECEIPT, ExpenseType.CHARGE].includes(values.type);
               const result = await createExpense({
                 variables: {
-                  account: getAccountReferenceInput(values.account),
+                  // The schema requires an account and a payee, which always have an `id`, `legacyId` or `slug`
+                  account: getAccountReferenceInput(values.account)!,
                   transactionsImportRow: transactionsImportRow && { id: transactionsImportRow.id },
                   balanceAccountingCategory: values.balanceAccountingCategory
                     ? { id: values.balanceAccountingCategory.value }
                     : null,
                   expense: {
-                    ...pick(values, ['description', 'type']),
-                    accountingCategory: values.accountingCategory && pick(values.accountingCategory, ['id']),
-                    payee: getAccountReferenceInput(values.payee),
+                    // The schema requires both, `z.infer` only says so in strict mode
+                    ...(pick(values, ['description', 'type']) as Pick<ExpenseCreateInput, 'description' | 'type'>),
+                    // The select stores an accounting category, the schema doesn't describe its fields
+                    accountingCategory:
+                      values.accountingCategory && pick(values.accountingCategory as AccountingCategory, ['id']),
+                    payee: getAccountReferenceInput(values.payee)!,
                     currency: host.currency,
                     payoutMethod: {
-                      type: 'OTHER',
+                      type: PayoutMethodType.OTHER,
                       isSaved: false,
                       data: {
                         content: `Transaction import${transactionsImport?.source ? ` from ${transactionsImport.source} (#${transactionsImport.id})` : ''}`,
@@ -270,7 +291,10 @@ export const HostCreateExpenseModal = ({
                       },
                     ],
                     attachedFiles:
-                      embedFileInItems || !values['attachedFile'] ? [] : [pick(values['attachedFile'], ['url'])],
+                      embedFileInItems || !values['attachedFile']
+                        ? []
+                        : // The schema requires the `url` of an attached file
+                          [pick(values['attachedFile'] as ExpenseAttachedFileInput, ['url'])],
                   },
                 },
               });
@@ -281,15 +305,18 @@ export const HostCreateExpenseModal = ({
 
               // Update row in cache
               client.cache.modify({
-                id: client.cache.identify(transactionsImportRow),
-                fields: { expense: () => result.data.createExpense },
+                // Without a row there's no id, and nothing is modified
+                id: client.cache.identify(transactionsImportRow ?? {}),
+                fields: { expense: () => result.data!.createExpense },
               });
 
               // Update transactions import stats
-              client.cache.modify({
+              client.cache.modify<{ stats: TransactionsImportStats }>({
                 id: client.cache.identify(host),
                 fields: {
-                  stats: (stats: TransactionsImportStats): TransactionsImportStats => {
+                  stats: (value): TransactionsImportStats => {
+                    // The stats are embedded in their parent (not normalized), so the cache never stores a reference here
+                    const stats = value as TransactionsImportStats;
                     return {
                       ...stats,
                       imported: stats.imported + 1,
@@ -374,9 +401,10 @@ export const HostCreateExpenseModal = ({
                                     defaultMessage="The initial amount was {amount}"
                                     id="+EJXC5"
                                     values={{
+                                      // `hasChangedAmount` requires a row with an amount
                                       amount: formatCurrency(
-                                        Math.abs(transactionsImportRow.amount.valueInCents),
-                                        transactionsImportRow.amount.currency,
+                                        Math.abs(transactionsImportRow!.amount.valueInCents!),
+                                        transactionsImportRow!.amount.currency!,
                                         { locale: intl.locale },
                                       ),
                                     }}
@@ -388,8 +416,8 @@ export const HostCreateExpenseModal = ({
                                     className="p-0 text-xs"
                                     onClick={() => {
                                       setFieldValue('amount', {
-                                        valueInCents: Math.abs(transactionsImportRow.amount.valueInCents),
-                                        currency: transactionsImportRow.amount.currency,
+                                        valueInCents: Math.abs(transactionsImportRow!.amount.valueInCents!),
+                                        currency: transactionsImportRow!.amount.currency,
                                       });
                                       setIsAmountLocked(true);
                                     }}
@@ -435,7 +463,7 @@ export const HostCreateExpenseModal = ({
                             disabled={field.disabled || account.length === 1}
                             error={field.error}
                             collectives={account}
-                            onChange={({ value }) => setFieldValue(field.name, value)}
+                            onChange={({ value }: { value: unknown }) => setFieldValue(field.name, value)}
                             onBlur={() => setFieldTouched(field.name, true)}
                           />
                         ) : (
@@ -445,7 +473,7 @@ export const HostCreateExpenseModal = ({
                             disabled={field.disabled || Boolean(account)}
                             error={field.error}
                             onBlur={() => setFieldTouched(field.name, true)}
-                            onChange={({ value }) => setFieldValue(field.name, value)}
+                            onChange={({ value }: { value: unknown }) => setFieldValue(field.name, value)}
                             hostCollectiveIds={[host.legacyId]}
                             preload
                           />
@@ -461,7 +489,7 @@ export const HostCreateExpenseModal = ({
                           inputId={field.id}
                           error={field.error}
                           onBlur={() => setFieldTouched(field.name, true)}
-                          onChange={({ value }) => setFieldValue(field.name, value)}
+                          onChange={({ value }: { value: unknown }) => setFieldValue(field.name, value)}
                           host={host}
                           forAccount={values.account as Account}
                           disabled={field.disabled}
@@ -469,7 +497,7 @@ export const HostCreateExpenseModal = ({
                         />
                       )}
                     </StyledInputFormikField>
-                    {host?.accountingCategories?.totalCount > 0 && (
+                    {(host?.accountingCategories?.totalCount ?? 0) > 0 && (
                       <StyledInputFormikField
                         name="accountingCategory"
                         label={
@@ -485,7 +513,7 @@ export const HostCreateExpenseModal = ({
                             kind="EXPENSE"
                             host={host}
                             disabled={!values.account}
-                            account={values.account as null | Account}
+                            account={values.account as Account}
                             expenseType={values.type}
                             expenseValues={values}
                             selectedCategory={field.value}
@@ -511,7 +539,7 @@ export const HostCreateExpenseModal = ({
                               inputId={field.id}
                               value={field.value}
                               disabled={Boolean(matchedBankAccountCategory)}
-                              context={{ accountSlug: values.account?.['slug'] }}
+                              context={{ accountSlug: (values.account as Account | undefined)?.slug }}
                               menuPortalTarget={null}
                               onChange={value => setFieldValue(field.name, value)}
                             />

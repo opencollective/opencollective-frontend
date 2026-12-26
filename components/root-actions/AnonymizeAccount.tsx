@@ -5,6 +5,7 @@ import { useIntl } from 'react-intl';
 import { getAccountReferenceInput } from '../../lib/collective';
 import { i18nGraphqlException } from '../../lib/errors';
 import { gql } from '../../lib/graphql/helpers';
+import type { AnonymizeAccountMutation, AnonymizeAccountMutationVariables } from '../../lib/graphql/types/v2/graphql';
 
 import CollectivePickerAsync from '../CollectivePickerAsync';
 import ConfirmationModal from '../ConfirmationModal';
@@ -14,6 +15,8 @@ import StyledInputField from '../StyledInputField';
 import StyledLink from '../StyledLink';
 import { Button } from '../ui/Button';
 import { useToast } from '../ui/useToast';
+
+import type { PickerAccount, PickerOption } from './types';
 
 const anonymizeAccountMutation = gql`
   mutation AnonymizeAccount($account: AccountReferenceInput!) {
@@ -25,13 +28,16 @@ const anonymizeAccountMutation = gql`
 
 export const AnonymizeAccount = () => {
   const [showModal, setShowModal] = React.useState(false);
-  const [selectedAccount, setSelectedAccount] = React.useState(null);
-  const [_anonymizeAccount, { loading }] = useMutation(anonymizeAccountMutation);
+  const [selectedAccount, setSelectedAccount] = React.useState<PickerAccount | null | undefined>(null);
+  const [_anonymizeAccount, { loading }] = useMutation<AnonymizeAccountMutation, AnonymizeAccountMutationVariables>(
+    anonymizeAccountMutation,
+  );
   const { toast } = useToast();
   const intl = useIntl();
   const isValid = Boolean(selectedAccount);
   const anonymizeAccount = () =>
-    _anonymizeAccount({ variables: { account: getAccountReferenceInput(selectedAccount) } });
+    // The button is disabled until an account is selected, so there is always a reference
+    _anonymizeAccount({ variables: { account: getAccountReferenceInput(selectedAccount)! } });
 
   return (
     <div>
@@ -52,7 +58,7 @@ export const AnonymizeAccount = () => {
               skipGuests={false}
               includeArchived
               collective={selectedAccount}
-              onChange={option => setSelectedAccount(option?.value)}
+              onChange={(option: PickerOption | null) => setSelectedAccount(option?.value)}
             />
           )}
         </StyledInputField>
@@ -70,7 +76,7 @@ export const AnonymizeAccount = () => {
           continueHandler={async () => {
             try {
               await anonymizeAccount();
-              toast({ variant: 'success', message: `Account ${selectedAccount.slug} has been anonymized` });
+              toast({ variant: 'success', message: `Account ${selectedAccount!.slug} has been anonymized` });
               setShowModal(false);
               setSelectedAccount(null);
             } catch (e) {

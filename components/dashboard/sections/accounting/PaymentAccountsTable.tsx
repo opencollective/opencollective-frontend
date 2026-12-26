@@ -4,7 +4,17 @@ import { Banknote, CreditCard, Info, Landmark, Wallet } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../../../lib/errors';
-import type { AccountingCategory, ManualPaymentProvider } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  AccountingCategory,
+  PaymentAccountsQuery,
+  PaymentAccountsQueryVariables,
+  SetConnectedAccountBalanceAccountingCategoryMutation,
+  SetConnectedAccountBalanceAccountingCategoryMutationVariables,
+  SetManualPaymentProviderBalanceAccountingCategoryMutation,
+  SetManualPaymentProviderBalanceAccountingCategoryMutationVariables,
+  SetTransactionsImportAccountBalanceAccountingCategoryMutation,
+  SetTransactionsImportAccountBalanceAccountingCategoryMutationVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { ManualPaymentProviderType } from '../../../../lib/graphql/types/v2/graphql';
 
 import { getManualPaymentProviderIconComponent } from '@/components/manual-payment-provider/ManualPaymentProviderIcon';
@@ -158,11 +168,15 @@ const setTransactionsImportAccountBalanceCategoryMutation = gql`
 
 const SUPPORTED_SERVICES = ['stripe', 'paypal', 'transferwise'];
 
-const SERVICE_LABELS = { stripe: 'Stripe', paypal: 'PayPal', transferwise: 'Wise' };
+const SERVICE_LABELS: Record<string, string> = { stripe: 'Stripe', paypal: 'PayPal', transferwise: 'Wise' };
 
-const SERVICE_ICONS = { stripe: CreditCard, paypal: Wallet, transferwise: Wallet };
+const SERVICE_ICONS: Record<string, typeof CreditCard> = { stripe: CreditCard, paypal: Wallet, transferwise: Wallet };
 
-const getCategoryOption = (category: Pick<AccountingCategory, 'id' | 'code' | 'name'> | null) =>
+type PaymentAccountsHost = NonNullable<PaymentAccountsQuery['host']>;
+
+type PaymentProvider = NonNullable<NonNullable<PaymentAccountsHost['manualPaymentProviders']>[number]>;
+
+const getCategoryOption = (category: Pick<AccountingCategory, 'id' | 'code' | 'name'> | null | undefined) =>
   category ? { value: category.id, label: `${category.code} - ${category.name}` } : null;
 
 const isAuthorizationExpired = (authorizationExpiresAt?: string | null) =>
@@ -183,7 +197,7 @@ const PaymentAccountRow = ({
   subtitle: React.ReactNode;
   extra?: React.ReactNode;
   value: ReturnType<typeof getCategoryOption>;
-  options: ReturnType<typeof getCategoryOption>[];
+  options: NonNullable<ReturnType<typeof getCategoryOption>>[];
   onChange: (option: { value: string } | null) => void;
   disabled: boolean;
 }) => (
@@ -220,26 +234,45 @@ const PaymentAccountRow = ({
 export const PaymentAccountsTable = ({ hostSlug, isAdmin }: { hostSlug: string; isAdmin: boolean }) => {
   const intl = useIntl();
   const { toast } = useToast();
-  const { data, loading, error } = useQuery(paymentAccountsQuery, { variables: { hostSlug } });
-  const [setConnectedAccountCategory] = useMutation(setConnectedAccountBalanceCategoryMutation);
-  const [setManualProviderCategory] = useMutation(setManualPaymentProviderBalanceCategoryMutation);
-  const [setBankAccountCategory] = useMutation(setTransactionsImportAccountBalanceCategoryMutation);
-  const [instructionsProvider, setInstructionsProvider] = React.useState<ManualPaymentProvider | null>(null);
+  const { data, loading, error } = useQuery<PaymentAccountsQuery, PaymentAccountsQueryVariables>(paymentAccountsQuery, {
+    variables: { hostSlug },
+  });
+  const [setConnectedAccountCategory] = useMutation<
+    SetConnectedAccountBalanceAccountingCategoryMutation,
+    SetConnectedAccountBalanceAccountingCategoryMutationVariables
+  >(setConnectedAccountBalanceCategoryMutation);
+  const [setManualProviderCategory] = useMutation<
+    SetManualPaymentProviderBalanceAccountingCategoryMutation,
+    SetManualPaymentProviderBalanceAccountingCategoryMutationVariables
+  >(setManualPaymentProviderBalanceCategoryMutation);
+  const [setBankAccountCategory] = useMutation<
+    SetTransactionsImportAccountBalanceAccountingCategoryMutation,
+    SetTransactionsImportAccountBalanceAccountingCategoryMutationVariables
+  >(setTransactionsImportAccountBalanceCategoryMutation);
+  const [instructionsProvider, setInstructionsProvider] = React.useState<PaymentProvider | null>(null);
 
   const categoryOptions = React.useMemo(
-    () => (data?.host?.balanceAccountingCategories?.nodes || []).map(getCategoryOption),
+    () =>
+      // The API returns no `null` categories, so every option is set
+      (data?.host?.balanceAccountingCategories?.nodes || []).map(getCategoryOption) as NonNullable<
+        ReturnType<typeof getCategoryOption>
+      >[],
     [data],
   );
 
   const connectedAccounts = (data?.host?.connectedAccounts || [])
-    .filter(ca => SUPPORTED_SERVICES.includes(ca.service))
-    .toSorted((a, b) => SUPPORTED_SERVICES.indexOf(a.service) - SUPPORTED_SERVICES.indexOf(b.service));
+    // The API returns no `null` connected accounts, and every connected account has a service
+    .filter(ca => SUPPORTED_SERVICES.includes(ca!.service!))
+    .toSorted((a, b) => SUPPORTED_SERVICES.indexOf(a!.service!) - SUPPORTED_SERVICES.indexOf(b!.service!));
   const manualPaymentProviders = data?.host?.manualPaymentProviders || [];
   const bankImports = (data?.host?.transactionsImports?.nodes || []).filter(
-    transactionsImport => transactionsImport.institutionAccounts?.length && transactionsImport.connectedAccount,
+    transactionsImport => transactionsImport!.institutionAccounts?.length && transactionsImport!.connectedAccount,
   );
 
-  const handleMutation = async (mutate, variables) => {
+  const handleMutation = async <TVariables,>(
+    mutate: (options: { variables: TVariables }) => Promise<unknown>,
+    variables: TVariables,
+  ) => {
     try {
       await mutate({ variables });
       toast({ variant: 'success', message: intl.formatMessage({ id: 'saved', defaultMessage: 'Saved' }) });
@@ -287,16 +320,16 @@ export const PaymentAccountsTable = ({ hostSlug, isAdmin }: { hostSlug: string; 
             <TableBody>
               {connectedAccounts.map(connectedAccount => (
                 <PaymentAccountRow
-                  key={connectedAccount.id}
-                  icon={SERVICE_ICONS[connectedAccount.service] || Banknote}
-                  label={SERVICE_LABELS[connectedAccount.service] || connectedAccount.service}
+                  key={connectedAccount!.id}
+                  icon={SERVICE_ICONS[connectedAccount!.service!] || Banknote}
+                  label={SERVICE_LABELS[connectedAccount!.service!] || connectedAccount!.service}
                   subtitle={<FormattedMessage defaultMessage="Payment provider" id="A1faeX" />}
-                  value={getCategoryOption(connectedAccount.balanceAccountingCategory)}
+                  value={getCategoryOption(connectedAccount!.balanceAccountingCategory)}
                   options={categoryOptions}
                   disabled={!isAdmin}
                   onChange={option =>
                     handleMutation(setConnectedAccountCategory, {
-                      connectedAccount: { id: connectedAccount.id },
+                      connectedAccount: { id: connectedAccount!.id },
                       accountingCategory: option ? { id: option.value } : null,
                     })
                   }
@@ -304,19 +337,19 @@ export const PaymentAccountsTable = ({ hostSlug, isAdmin }: { hostSlug: string; 
               ))}
               {manualPaymentProviders.map(provider => (
                 <PaymentAccountRow
-                  key={provider.id}
-                  icon={getManualPaymentProviderIconComponent(provider, Landmark)}
-                  label={provider.name}
+                  key={provider!.id}
+                  icon={getManualPaymentProviderIconComponent(provider!, Landmark)!} // Never `null` with a fallback
+                  label={provider!.name}
                   subtitle={
                     <React.Fragment>
-                      {provider.type === ManualPaymentProviderType.BANK_TRANSFER ? (
+                      {provider!.type === ManualPaymentProviderType.BANK_TRANSFER ? (
                         <FormattedMessage defaultMessage="Bank Transfer" id="Aj4Xx4" />
                       ) : (
                         <FormattedMessage defaultMessage="Custom payment method" id="K4k2dj" />
                       )}
                       <span aria-hidden="true">&middot;</span>
                       <FormattedMessage defaultMessage="Manual payment provider" id="iFJgfz" />
-                      {provider.instructions && (
+                      {provider!.instructions && (
                         <Button
                           variant="ghost"
                           size="icon-xs"
@@ -332,41 +365,42 @@ export const PaymentAccountsTable = ({ hostSlug, isAdmin }: { hostSlug: string; 
                       )}
                     </React.Fragment>
                   }
-                  value={getCategoryOption(provider.balanceAccountingCategory)}
+                  value={getCategoryOption(provider!.balanceAccountingCategory)}
                   options={categoryOptions}
                   disabled={!isAdmin}
                   onChange={option =>
                     handleMutation(setManualProviderCategory, {
-                      manualPaymentProvider: { id: provider.id },
+                      manualPaymentProvider: { id: provider!.id },
                       accountingCategory: option ? { id: option.value } : null,
                     })
                   }
                 />
               ))}
               {bankImports.flatMap(transactionsImport =>
-                transactionsImport.institutionAccounts.map(institutionAccount => {
-                  const assignments = transactionsImport.assignments || [];
+                // The imports without institution accounts are filtered out above
+                transactionsImport!.institutionAccounts!.map(institutionAccount => {
+                  const assignments = transactionsImport!.assignments || [];
                   const assignment =
-                    assignments.find(a => a.importedAccountId === institutionAccount.id) ||
-                    assignments.find(a => a.importedAccountId === '__default__');
+                    assignments.find(a => a!.importedAccountId === institutionAccount!.id) ||
+                    assignments.find(a => a!.importedAccountId === '__default__');
                   const assignedAccounts = assignment?.accounts || [];
                   return (
                     <PaymentAccountRow
-                      key={`${transactionsImport.id}-${institutionAccount.id}`}
+                      key={`${transactionsImport!.id}-${institutionAccount!.id}`}
                       icon={Landmark}
                       label={
-                        institutionAccount.mask
-                          ? `${institutionAccount.name} ••${institutionAccount.mask}`
-                          : institutionAccount.name
+                        institutionAccount!.mask
+                          ? `${institutionAccount!.name} ••${institutionAccount!.mask}`
+                          : institutionAccount!.name
                       }
                       subtitle={
                         <React.Fragment>
-                          <span className="max-w-64 truncate" title={transactionsImport.source}>
-                            {transactionsImport.source}
+                          <span className="max-w-64 truncate" title={transactionsImport!.source}>
+                            {transactionsImport!.source}
                           </span>
                           <span aria-hidden="true">&middot;</span>
                           <FormattedMessage defaultMessage="Connected Bank Accounts" id="qPhmMo" />
-                          {isAuthorizationExpired(transactionsImport.connectedAccount?.authorizationExpiresAt) && (
+                          {isAuthorizationExpired(transactionsImport!.connectedAccount?.authorizationExpiresAt) && (
                             <Badge size="sm" type="warning">
                               <FormattedMessage defaultMessage="Expired" id="transactions.import.status.expired" />
                             </Badge>
@@ -384,12 +418,12 @@ export const PaymentAccountsTable = ({ hostSlug, isAdmin }: { hostSlug: string; 
                                   <span className="inline-flex flex-wrap items-center gap-2">
                                     {assignedAccounts.map(assignedAccount => (
                                       <AccountHoverCard
-                                        key={assignedAccount.id}
-                                        account={assignedAccount}
+                                        key={assignedAccount!.id}
+                                        account={assignedAccount!}
                                         trigger={
                                           <span className="inline-flex cursor-pointer items-center gap-1">
-                                            <Avatar collective={assignedAccount} radius={16} />
-                                            {assignedAccount.name}
+                                            <Avatar collective={assignedAccount!} radius={16} />
+                                            {assignedAccount!.name}
                                           </span>
                                         }
                                       />
@@ -401,13 +435,13 @@ export const PaymentAccountsTable = ({ hostSlug, isAdmin }: { hostSlug: string; 
                           </div>
                         )
                       }
-                      value={getCategoryOption(institutionAccount.balanceAccountingCategory)}
+                      value={getCategoryOption(institutionAccount!.balanceAccountingCategory)}
                       options={categoryOptions}
                       disabled={!isAdmin}
                       onChange={option =>
                         handleMutation(setBankAccountCategory, {
-                          transactionsImport: { id: transactionsImport.id },
-                          importedAccountId: institutionAccount.id,
+                          transactionsImport: { id: transactionsImport!.id },
+                          importedAccountId: institutionAccount!.id,
                           accountingCategory: option ? { id: option.value } : null,
                         })
                       }

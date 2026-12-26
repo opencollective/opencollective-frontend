@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Table } from '@tanstack/react-table';
+import type { RowData } from '@tanstack/react-table';
 import { clsx } from 'clsx';
 import { RotateCcw, Settings2 } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -15,8 +15,10 @@ import {
   DropdownMenuTrigger,
 } from '../ui/DropdownMenu';
 
-export function ColumnToggleDropdown<TData>({ table }: { table: Table<TData> }) {
-  const { hasDefaultColumnVisibility, setColumnVisibility, defaultColumnVisibility } = table.options.meta;
+import type { Table } from './tableFeatures';
+
+export function ColumnToggleDropdown<TData extends RowData>({ table }: { table: Table<TData> }) {
+  const { hasDefaultColumnVisibility, setColumnVisibility, defaultColumnVisibility } = table.options.meta!; // DataTable always sets the table meta
   const intl = useIntl();
 
   return (
@@ -58,7 +60,8 @@ export function ColumnToggleDropdown<TData>({ table }: { table: Table<TData> }) 
           className={'gap-2'}
           onSelect={e => {
             e.preventDefault();
-            setColumnVisibility(defaultColumnVisibility);
+            // The menu is only rendered when DataTable gets defaultColumnVisibility, and it always sets setColumnVisibility alongside
+            setColumnVisibility!(defaultColumnVisibility!);
           }}
           disabled={hasDefaultColumnVisibility}
         >

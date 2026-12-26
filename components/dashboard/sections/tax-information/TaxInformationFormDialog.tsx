@@ -5,9 +5,20 @@ import Avatar from '../../../Avatar';
 import LinkCollective from '../../../LinkCollective';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../../ui/Dialog';
 
+import type { AccountFromTaxInformationQuery } from './queries';
 import { TaxInformationForm } from './TaxInformationForm';
 
-export const TaxInformationFormDialog = ({ account, open, onOpenChange, onSuccess }) => {
+export const TaxInformationFormDialog = ({
+  account,
+  open,
+  onOpenChange,
+  onSuccess,
+}: {
+  account: AccountFromTaxInformationQuery;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSuccess?: () => void;
+}) => {
   const intl = useIntl();
   const [isFormDirty, setIsFormDirty] = React.useState(false);
 
@@ -18,7 +29,7 @@ export const TaxInformationFormDialog = ({ account, open, onOpenChange, onSucces
     }
   }, [open]);
 
-  const handleOpenChange = isOpen => {
+  const handleOpenChange = (isOpen: boolean) => {
     if (isOpen) {
       onOpenChange(true);
     } else if (

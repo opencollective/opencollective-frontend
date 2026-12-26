@@ -13,7 +13,10 @@ import { Box } from './Grid';
  * @param {array|object} options: an options iterable
  * @param {string|function} keyGetter: a key to get value from, or an extract func
  */
-const getKeyExtractor = (options, keyGetter) => {
+const getKeyExtractor = (
+  options: RadioListProps['options'],
+  keyGetter: RadioListProps['keyGetter'],
+): ((item: RadioListProps['value'], key?: string) => string) => {
   if (typeof keyGetter === 'function') {
     return item => keyGetter(item).toString();
   } else if (typeof keyGetter === 'string') {
@@ -21,7 +24,8 @@ const getKeyExtractor = (options, keyGetter) => {
   } else if (Array.isArray(options)) {
     return item => item.toString();
   } else {
-    return (_item, key) => key.toString();
+    // The key is only provided when `options` is iterated as an object
+    return (_item, key) => key!.toString();
   }
 };
 
@@ -47,14 +51,14 @@ const RadioInput = styled.input`
  *  JSON representation of the item will be used. This can have very bad performances
  *  impact, so we should avoid using it.
  */
-const getItems = (options, keyGetter) => {
+const getItems = (options: RadioListProps['options'], keyGetter: RadioListProps['keyGetter']) => {
   const keyExtractor = getKeyExtractor(options, keyGetter);
 
-  return Object.keys(options).reduce(
-    (items, key) =>
+  return Object.entries(options).reduce<Array<{ key: string; value: RadioListProps['value'] }>>(
+    (items, [key, value]) =>
       items.concat({
-        key: keyExtractor(options[key], key),
-        value: options[key],
+        key: keyExtractor(value, key),
+        value,
       }),
     [],
   );
@@ -183,7 +187,7 @@ const StyledRadioList = ({
                     event.stopPropagation();
                     const target = event.target;
                     const selectedItem = find(items, item => item.key === target.value);
-                    onChange({ type: 'fieldset', name, key: selectedItem.key, value: selectedItem.value });
+                    onChange({ type: 'fieldset', name, key: selectedItem!.key, value: selectedItem!.value });
                     setSelected(target.value);
                   }}
                 />

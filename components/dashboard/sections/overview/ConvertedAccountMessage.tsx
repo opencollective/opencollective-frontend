@@ -33,22 +33,27 @@ const accountConversionsQuery = gql`
   }
 `;
 
-const shouldDisplayConvertedAccountMessage = (activity: AccountConversionsQuery['activities']['nodes'][0]) => {
+export const shouldDisplayConvertedAccountMessage = (
+  activity: NonNullable<AccountConversionsQuery['activities']['nodes']>[number] | undefined,
+) => {
   if (!activity) {
     return false;
   }
 
+  // Time elapsed since the conversion: `now - createdAt`, positive for a past activity
+  const elapsedSinceConversion = (unit: 'hour' | 'month') => dayjs().diff(dayjs(activity.createdAt), unit);
+
   if (activity.type === 'COLLECTIVE_CONVERTED_TO_ORGANIZATION') {
     if (activity.individual) {
-      // Show a message for up to 24 hours after the conversion
-      return dayjs(activity.createdAt).diff(dayjs(), 'hour') < 48;
+      // Show a message for up to 48 hours after the conversion
+      return elapsedSinceConversion('hour') < 48;
     } else {
       // Only show a message for up to 1 month after the auto-conversion.
       // TODO: Remove this after February 2026
-      return dayjs(activity.createdAt).diff(dayjs(), 'month') < 1;
+      return elapsedSinceConversion('month') < 1;
     }
   } else if (activity.type === 'ORGANIZATION_CONVERTED_TO_COLLECTIVE') {
-    return dayjs(activity.createdAt).diff(dayjs(), 'hour') < 48;
+    return elapsedSinceConversion('hour') < 48;
   }
 
   return false;
@@ -75,7 +80,7 @@ export function ConvertedAccountMessage({
 
   return (
     <DismissibleMessage messageId={HELP_MESSAGE.ORGANIZATION_CONVERTED} accountId={account.legacyId}>
-      {({ dismiss }) => (
+      {({ dismiss }: { dismiss: () => void }) => (
         <div className="mb-6 rounded-lg border bg-blue-50 p-4 dark:bg-blue-950/20">
           <div className="flex items-start gap-3">
             <Info className="mt-0.5 h-5 w-5 shrink-0" />
@@ -84,7 +89,7 @@ export function ConvertedAccountMessage({
                 <FormattedMessage defaultMessage="Your account has been updated" id="f4xu6H" />
               </AlertTitle>
               <AlertDescription className="mt-1">
-                {latestConversionActivity.type === 'ORGANIZATION_CONVERTED_TO_COLLECTIVE' ? (
+                {latestConversionActivity!.type === 'ORGANIZATION_CONVERTED_TO_COLLECTIVE' ? (
                   <FormattedMessage
                     defaultMessage="Your Account has been converted to a Collective. If this was a mistake, you can convert it back to an Organization in the <Link>Advanced Settings</Link>."
                     id="av1hiP"
@@ -96,8 +101,8 @@ export function ConvertedAccountMessage({
                       }),
                     }}
                   />
-                ) : latestConversionActivity.type === 'COLLECTIVE_CONVERTED_TO_ORGANIZATION' ? (
-                  latestConversionActivity.individual ? (
+                ) : latestConversionActivity!.type === 'COLLECTIVE_CONVERTED_TO_ORGANIZATION' ? (
+                  latestConversionActivity!.individual ? (
                     <FormattedMessage
                       defaultMessage="Your Collective has been converted to an Organization. If this was a mistake, you can convert it back in the <Link>Advanced Settings</Link>."
                       id="DTqaGq"

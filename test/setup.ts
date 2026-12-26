@@ -74,7 +74,7 @@ global.ResizeObserver = jest.fn().mockImplementation(() => ({
 }));
 
 // For OTPLib
-global.TextDecoder = TextDecoder;
+global.TextDecoder = TextDecoder as unknown as typeof global.TextDecoder;
 global.TextEncoder = TextEncoder;
 
 // JSDOM doesn't implement scrollIntoView

@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Row, Table } from '@tanstack/react-table';
+import type { RowData } from '@tanstack/react-table';
 import { MoreHorizontal, PanelRightOpen } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
@@ -19,6 +19,8 @@ import {
   DropdownMenuTrigger,
 } from '../ui/DropdownMenu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/Tooltip';
+
+import type { Row, Table } from './tableFeatures';
 
 function DropdownActionItemContent({ action }: { action: Action }) {
   return (
@@ -59,13 +61,17 @@ export function DropdownActionItem({ action }: { action: Action }) {
 
   return item;
 }
-interface RowActionsMenuProps<TData> {
+interface RowActionsMenuProps<TData extends RowData> {
   table: Table<TData>;
   row: Row<TData>;
-  actionsMenuTriggerRef: React.MutableRefObject<HTMLButtonElement>;
+  actionsMenuTriggerRef?: React.MutableRefObject<HTMLButtonElement>;
 }
 
-export function RowActionsMenu<TData>({ row, actionsMenuTriggerRef, table }: RowActionsMenuProps<TData>) {
+export function RowActionsMenu<TData extends RowData>({
+  row,
+  actionsMenuTriggerRef,
+  table,
+}: RowActionsMenuProps<TData>) {
   const { LoggedInUser } = useLoggedInUser();
   const hasQuickActionsPreviewEnabled = LoggedInUser?.hasPreviewFeatureEnabled(
     PREVIEW_FEATURE_KEYS.TABLE_QUICK_ACTIONS,
@@ -74,7 +80,7 @@ export function RowActionsMenu<TData>({ row, actionsMenuTriggerRef, table }: Row
   if (!row.original) {
     return null;
   }
-  const { getActions, openDrawer, showQuickActions } = table.options.meta;
+  const { getActions, openDrawer, showQuickActions } = table.options.meta!; // DataTable always sets the table meta
   const hasQuickActionsEnabled = showQuickActions || hasQuickActionsPreviewEnabled;
 
   if (!getActions) {
@@ -91,7 +97,7 @@ export function RowActionsMenu<TData>({ row, actionsMenuTriggerRef, table }: Row
   const quickActions =
     hasQuickActionsEnabled && primary
       ? primary
-          .filter(a => a.Icon && !a.disabled) // only actions with Icons can be rendered as quick-actions, and should not be disabled
+          .filter((a): a is Action & { Icon: NonNullable<Action['Icon']> } => Boolean(a.Icon && !a.disabled)) // only actions with Icons can be rendered as quick-actions, and should not be disabled
           .slice(0, 2) // only show the first 2 primary actions
       : [];
 
@@ -141,21 +147,24 @@ export function RowActionsMenu<TData>({ row, actionsMenuTriggerRef, table }: Row
             <FormattedMessage defaultMessage="View details" id="MnpUD7" />
           </DropdownMenuItem>
         )}
-        {primary?.length > 0 && (
+        {(primary?.length ?? 0) > 0 && (
           <React.Fragment>
             {openDrawer && <DropdownMenuSeparator />}
-            {primary.map(action => (
+            {primary?.map(action => (
               <DropdownActionItem key={action.key} action={action} />
             ))}
           </React.Fragment>
         )}
 
-        {secondary?.length > 0 && (
+        {(secondary?.length ?? 0) > 0 && (
           <React.Fragment>
-            {(openDrawer || primary?.length > 0) && <DropdownMenuSeparator />}
-            {secondary.map(action => {
-              return <DropdownActionItem key={action.key} action={action} />;
-            })}
+            {(openDrawer || (primary?.length ?? 0) > 0) && <DropdownMenuSeparator />}
+            {secondary?.map((action, index) => (
+              <React.Fragment key={action.key}>
+                {action.separatorBefore && index > 0 && <DropdownMenuSeparator />}
+                <DropdownActionItem action={action} />
+              </React.Fragment>
+            ))}
           </React.Fragment>
         )}
       </DropdownMenuContent>

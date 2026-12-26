@@ -71,6 +71,26 @@ export const hostApplicationFieldsFragment = gql`
             imageUrl
             ...AccountHoverCardFields
             emails
+            hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+              reason
+              createdAt
+              createdBy {
+                id
+                name
+              }
+              id
+              isSource
+            }
+            fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+              type
+              note
+              updatedAt
+              updatedBy {
+                id
+                name
+                slug
+              }
+            }
           }
         }
       }
@@ -128,6 +148,7 @@ export const hostApplicationsMetadataQuery = gql`
 export const hostApplicationsQuery = gql`
   query HostApplications(
     $hostSlug: String!
+    $includeFiscalHostNote: Boolean! = false
     $limit: Int
     $offset: Int
     $orderBy: ChronologicalOrderInput
@@ -162,6 +183,8 @@ export const hostApplicationsQuery = gql`
 
 export const processApplicationMutation = gql`
   mutation ProcessHostApplication(
+    $hostSlug: String
+    $includeFiscalHostNote: Boolean! = false
     $host: AccountReferenceInput
     $account: AccountReferenceInput
     $hostApplication: HostApplicationReferenceInput
@@ -194,6 +217,43 @@ export const processApplicationMutation = gql`
   ${hostApplicationFieldsFragment}
 `;
 
+/**
+ * Fields of the children table of a hosted account (projects, events). Not part of `HostedCollectiveFields`, whose
+ * list rows only count the children (opencollective/opencollective#9086).
+ */
+export const hostedCollectiveChildFieldsFragment = gql`
+  fragment HostedCollectiveChildFields on Account {
+    id
+    publicId
+    slug
+    name
+    type
+    stats {
+      id
+      balance {
+        valueInCents
+        currency
+      }
+    }
+    ... on AccountWithHost {
+      hostFeesStructure
+      hostFeePercent
+      approvedAt
+    }
+    members(role: [ADMIN]) {
+      nodes {
+        id
+        account {
+          id
+          ...AccountHoverCardFields
+          emails
+        }
+      }
+    }
+  }
+  ${accountHoverCardFieldsFragment}
+`;
+
 export const hostedCollectiveFieldsFragment = gql`
   fragment HostedCollectiveFields on Account {
     id
@@ -202,6 +262,10 @@ export const hostedCollectiveFieldsFragment = gql`
     name
     slug
     website
+    socialLinks {
+      type
+      url
+    }
     type
     currency
     imageUrl(height: 96)
@@ -296,35 +360,11 @@ export const hostedCollectiveFieldsFragment = gql`
       startsAt
       endsAt
     }
+    # List rows only count the children by type, see HostedCollectiveChildFields
     childrenAccounts {
       nodes {
         id
-        publicId
-        slug
-        name
         type
-        stats {
-          id
-          balance {
-            valueInCents
-            currency
-          }
-        }
-        ... on AccountWithHost {
-          hostFeesStructure
-          hostFeePercent
-          approvedAt
-        }
-        members(role: [ADMIN]) {
-          nodes {
-            id
-            account {
-              id
-              ...AccountHoverCardFields
-              emails
-            }
-          }
-        }
       }
     }
     memberInvitations(role: [ADMIN]) {
@@ -335,6 +375,26 @@ export const hostedCollectiveFieldsFragment = gql`
         id
         emails
         ...AccountHoverCardFields
+        hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          id
+          isSource
+        }
+        fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+          type
+          note
+          updatedAt
+          updatedBy {
+            id
+            name
+            slug
+          }
+        }
       }
     }
     members(role: [ADMIN]) {
@@ -345,6 +405,26 @@ export const hostedCollectiveFieldsFragment = gql`
           id
           ...AccountHoverCardFields
           emails
+          hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            id
+            isSource
+          }
+          fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
         }
       }
     }
@@ -388,6 +468,7 @@ export const hostedCollectivesMetadataQuery = gql`
 export const hostedCollectivesQuery = gql`
   query HostedCollectives(
     $hostSlug: String!
+    $includeFiscalHostNote: Boolean! = false
     $limit: Int!
     $offset: Int!
     $sort: OrderByInput
@@ -454,6 +535,26 @@ export const hostedCollectivesQuery = gql`
         nodes {
           id
           unhostedAt(host: { slug: $hostSlug })
+          hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            reason
+            createdAt
+            createdBy {
+              id
+              name
+            }
+            id
+            isSource
+          }
+          fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+            type
+            note
+            updatedAt
+            updatedBy {
+              id
+              name
+              slug
+            }
+          }
           ...HostedCollectiveFields
         }
       }
@@ -464,10 +565,36 @@ export const hostedCollectivesQuery = gql`
 `;
 
 export const hostedCollectiveDetailQuery = gql`
-  query HostedCollectiveDetail($id: String!) {
+  query HostedCollectiveDetail($id: String!, $hostSlug: String, $includeFiscalHostNote: Boolean! = false) {
     account(id: $id) {
       id
+      hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+        reason
+        createdAt
+        createdBy {
+          id
+          name
+        }
+        id
+        isSource
+      }
+      fiscalHostNote(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
+        type
+        note
+        updatedAt
+        updatedBy {
+          id
+          name
+          slug
+        }
+      }
       ...HostedCollectiveFields
+      childrenAccounts {
+        nodes {
+          id
+          ...HostedCollectiveChildFields
+        }
+      }
       transactions(limit: 10, offset: 0, kind: [ADDED_FUNDS, CONTRIBUTION, EXPENSE]) {
         nodes {
           id
@@ -534,10 +661,13 @@ export const hostedCollectiveDetailQuery = gql`
   }
 
   ${hostedCollectiveFieldsFragment}
+  ${hostedCollectiveChildFieldsFragment}
 `;
 
 export const allCollectivesQuery = gql`
   query AllCollectives(
+    $hostSlug: String
+    $includeFiscalHostNote: Boolean! = false
     $limit: Int!
     $offset: Int!
     $sort: OrderByInput

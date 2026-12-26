@@ -29,14 +29,7 @@ const StackedAvatars = ({
     <div className="flex items-center">
       {displayed.map(account => (
         <div key={account.id || account.slug} className="flex items-center first:ml-0!" style={{ marginLeft }}>
-          <LinkCollective
-            collective={account}
-            withHoverCard={Boolean(withHoverCard)}
-            hoverCardProps={{
-              includeAdminMembership:
-                typeof withHoverCard === 'object' && withHoverCard.includeAdminMembership ? account.slug : false,
-            }}
-          >
+          <LinkCollective collective={account} withHoverCard={Boolean(withHoverCard)}>
             <Avatar
               collective={account}
               radius={imageSize}

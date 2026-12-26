@@ -25,7 +25,10 @@ export function OrderResult({
       <div className="overflow-hidden">
         <div className="mb-1 flex gap-1">
           <Badge type="outline" size="xs">
-            <Highlight content={`#${highlightFields.top.id?.[0] || order.legacyId}`} />
+            <Highlight
+              content={highlightFields.top.id?.[0] && `#${highlightFields.top.id[0]}`}
+              fallback={`#${order.legacyId}`}
+            />
           </Badge>
           <div className="truncate">
             <FormattedMessage
@@ -33,14 +36,15 @@ export function OrderResult({
               id="HV6RkT"
               values={{
                 fromAccount: <span className="text-foreground">{order.fromAccount?.name || 'Incognito'}</span>,
-                toAccount: <span className="text-foreground">{order.toAccount.name}</span>,
+                toAccount: <span className="text-foreground">{order.toAccount!.name}</span>,
               }}
             />
           </div>
         </div>
 
         <Highlight
-          content={highlightFields.top.description?.[0] || order.description}
+          content={highlightFields.top.description?.[0]}
+          fallback={order.description}
           className="block truncate font-medium text-muted-foreground"
         />
         {otherHighlight && (

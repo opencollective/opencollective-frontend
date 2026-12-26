@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef } from 'react';
 import { useMutation, useQuery } from '@apollo/client';
 import { getApplicableTaxesForCountry, TaxType } from '@opencollective/taxes';
 import type { FormikProps } from 'formik';
@@ -12,8 +12,14 @@ import { API_V1_CONTEXT, gql } from '../../../lib/graphql/helpers';
 import { Currency as CurrencyOptions } from '@/lib/constants/currency';
 import { VAT_OPTIONS } from '@/lib/constants/vat';
 import dayjs from '@/lib/dayjs';
-import { loadGoogleMaps } from '@/lib/google-maps';
-import type { Account, AccountUpdateInput, Currency } from '@/lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  Currency,
+  EditAccountMutation,
+  EditAccountMutationVariables,
+  InfoSettingsDashboardQuery,
+  InfoSettingsDashboardQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { AccountType } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import formatCollectiveType from '@/lib/i18n/collective-type';
@@ -201,31 +207,30 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
   const intl = useIntl();
   const { showConfirmationModal } = useModal();
   const { refetchLoggedInUser } = useLoggedInUser();
-  const formikRef = useRef<FormikProps<FormValuesSchema>>(undefined);
-  const [isLoadingGoogleMaps, setIsLoadingGoogleMaps] = useState(true);
+  const formikRef = useRef<FormikProps<FormValuesSchema>>(null);
   const { toast } = useToast();
-  const { data, loading } = useQuery(infoSettingsDashboardQuery, {
-    variables: { id: accountFromParent.id },
-  });
-  const [updateAccount, { loading: submitting }] = useMutation(editAccountMutation, {
-    refetchQueries: [
-      {
-        query: collectivePageQuery,
-        context: API_V1_CONTEXT,
-        variables: getCollectivePageQueryVariables(accountFromParent.slug),
-      },
-    ],
-  });
+  const { data, loading } = useQuery<InfoSettingsDashboardQuery, InfoSettingsDashboardQueryVariables>(
+    infoSettingsDashboardQuery,
+    {
+      variables: { id: accountFromParent.id },
+    },
+  );
+  const [updateAccount, { loading: submitting }] = useMutation<EditAccountMutation, EditAccountMutationVariables>(
+    editAccountMutation,
+    {
+      refetchQueries: [
+        {
+          query: collectivePageQuery,
+          context: API_V1_CONTEXT,
+          variables: getCollectivePageQueryVariables(accountFromParent.slug),
+        },
+      ],
+    },
+  );
 
-  const account = data?.account;
+  // Undefined while loading and when the query fails. The form is only rendered once loaded, and throws without it.
+  const account = data?.account as NonNullable<InfoSettingsDashboardQuery['account']>;
   const exampleBaseUrl = account?.isPrivate ? `${process.env.WEBSITE_URL}/dashboard` : process.env.WEBSITE_URL;
-
-  // Load Google Maps for address autocomplete. Individuals use a simplified location input.
-  useEffect(() => {
-    if (account && account.type !== INDIVIDUAL) {
-      loadGoogleMaps().finally(() => setIsLoadingGoogleMaps(false));
-    }
-  }, [account]);
 
   const initialValues = useMemo(
     () =>
@@ -240,14 +245,22 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
               ...Object.keys(individualShape.shape),
             ]),
             privateInstructions: get(account, 'data.privateInstructions'),
-            endsAt: account.endsAt && dayjs(account.endsAt).format('YYYY-MM-DDTHH:mm:ss'),
-            startsAt: account.startsAt && dayjs(account.startsAt).format('YYYY-MM-DDTHH:mm:ss'),
+            // Only events have these dates
+            endsAt:
+              'endsAt' in account ? account.endsAt && dayjs(account.endsAt).format('YYYY-MM-DDTHH:mm:ss') : undefined,
+            startsAt:
+              'startsAt' in account
+                ? account.startsAt && dayjs(account.startsAt).format('YYYY-MM-DDTHH:mm:ss')
+                : undefined,
           },
     [account],
   );
 
   const onSubmit = async (values: FormValuesSchema) => {
-    const diff = omitDeepBy(values, (value, key) => isEqual(value, get(account, key)) || isUndefined(value));
+    const diff = omitDeepBy(
+      values,
+      (value: unknown, key: string) => isEqual(value, get(account, key)) || isUndefined(value),
+    );
     if (diff.settings) {
       diff.settings = pick(diff.settings, ['VAT', 'GST', 'features.publicProfile']);
     }
@@ -257,10 +270,11 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
         isNil(date)
           ? null
           : dayjs
-              .tz(date, values['timezone'] || 'UTC')
+              // Only events have a timezone
+              .tz(date, (values as z.infer<typeof eventShape>)['timezone'] || 'UTC')
               .utc()
               .toISOString();
-      const variables: { account: AccountUpdateInput } = {
+      const variables: EditAccountMutationVariables = {
         account: {
           id: account.id,
           ...diff,
@@ -330,12 +344,14 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
     <FormikZod<FormValuesSchema>
       schema={formSchema}
       onSubmit={onSubmit}
-      initialValues={initialValues}
+      // Empty without an account, as while loading, when the form isn't rendered
+      initialValues={initialValues as FormValuesSchema}
       innerRef={formikRef}
     >
       {({ setFieldValue, values, dirty }) => {
         const taxes = getApplicableTaxesForCountry(
-          values.location?.country || get(account, 'location.country') || get(account, 'host.location.country'),
+          // Without any country there are no applicable taxes
+          (values.location?.country || get(account, 'location.country') || get(account, 'host.location.country'))!,
         );
         const isPublicProfileEnabled = values.settings?.features?.publicProfile !== false;
         return (
@@ -432,21 +448,18 @@ const Info = ({ account: accountFromParent }: { account: Pick<Account, 'id' | 's
               }
             >
               {({ field }) =>
+                // Individuals use a simplified location input, without the Google Maps address autocomplete
                 account.type !== INDIVIDUAL ? (
-                  isLoadingGoogleMaps ? (
-                    <Skeleton className="h-10 w-full" />
-                  ) : (
-                    <LocationInput
-                      className="w-full"
-                      {...field}
-                      onChange={location => setFieldValue(field.name, location)}
-                    />
-                  )
+                  <LocationInput
+                    className="w-full"
+                    {...field}
+                    onChange={(location: object | null) => setFieldValue(field.name, location)}
+                  />
                 ) : (
                   <UserLocationInput
                     {...field}
                     location={field.value}
-                    onChange={location => setFieldValue(field.name, location)}
+                    onChange={(location: object | null) => setFieldValue(field.name, location)}
                   />
                 )
               }

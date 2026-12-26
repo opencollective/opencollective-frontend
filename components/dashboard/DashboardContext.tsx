@@ -3,15 +3,25 @@ import React from 'react';
 import { ALL_SECTIONS } from './constants';
 
 export type DashboardContextType = {
-  selectedSection: string;
+  selectedSection: string | null;
   subpath: string[];
   expandedSection: string | null;
   setExpandedSection: (section: string | null) => void;
   account: any;
-  activeSlug: string | null;
-  defaultSlug: string | null;
-  setDefaultSlug: (slug: string | null) => void;
-  getProfileUrl: (account: { id: string; slug: string; type: string; publicId: string }) => string | null;
+  activeSlug: string | null | undefined;
+  defaultSlug: string | null | undefined;
+  setDefaultSlug: (slug: string | undefined) => void;
+  getProfileUrl: (
+    account:
+      | {
+          id?: string | number;
+          slug?: string | null;
+          type?: string | null;
+          publicId?: string;
+        }
+      | null
+      | undefined,
+  ) => string | null;
 };
 
 export const DashboardContext = React.createContext<DashboardContextType>({

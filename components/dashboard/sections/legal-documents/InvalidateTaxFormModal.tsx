@@ -3,7 +3,14 @@ import { gql, useMutation } from '@apollo/client';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../../../lib/errors';
-import type { Account, Host, LegalDocumentFieldsFragment } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  EditLegalDocumentStatusMutation,
+  EditLegalDocumentStatusMutationVariables,
+  Host,
+  LegalDocumentFieldsFragment,
+} from '../../../../lib/graphql/types/v2/graphql';
+import { LegalDocumentRequestStatus } from '../../../../lib/graphql/types/v2/graphql';
 
 import LinkCollective from '../../../LinkCollective';
 import type { BaseModalProps } from '../../../ModalContext';
@@ -40,7 +47,10 @@ export const InvalidateTaxFormModal = ({
   const intl = useIntl();
   const [message, setMessage] = React.useState('');
   const { toast } = useToast();
-  const [editLegalDocumentStatus, { loading }] = useMutation(editLegalDocumentStatusMutation);
+  const [editLegalDocumentStatus, { loading }] = useMutation<
+    EditLegalDocumentStatusMutation,
+    EditLegalDocumentStatusMutationVariables
+  >(editLegalDocumentStatusMutation);
   const onTextChange = React.useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => setMessage(e.target.value),
     [setMessage],
@@ -62,7 +72,7 @@ export const InvalidateTaxFormModal = ({
                 variables: {
                   id: legalDocument.id,
                   host: { id: host.id },
-                  status: 'INVALID',
+                  status: LegalDocumentRequestStatus.INVALID,
                   message,
                 },
               });

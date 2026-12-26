@@ -7,6 +7,11 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { i18nGraphqlException } from '../../../lib/errors';
 import { gql } from '../../../lib/graphql/helpers';
 import { FEATURES, requiresUpgrade } from '@/lib/allowed-features';
+import type {
+  DashboardQuery,
+  FiscalHostSettingsUpdateMutation,
+  FiscalHostSettingsUpdateMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { DashboardContext } from '@/components/dashboard/DashboardContext';
 import { FormField } from '@/components/FormField';
@@ -44,7 +49,7 @@ const editAccountMutation = gql`
   }
 `;
 
-const getInitialValues = account => {
+const getInitialValues = (account: object) => {
   return {
     hostFees: Boolean(get(account, 'host.hostFeePercent')),
     hostFeePercent: get(account, 'host.hostFeePercent'),
@@ -54,10 +59,13 @@ const getInitialValues = account => {
   };
 };
 
-const FiscalHost = ({ account }) => {
+const FiscalHost = ({ account }: { account: Pick<NonNullable<DashboardQuery['account']>, 'id' | 'isPrivate'> }) => {
   const intl = useIntl();
   const { toast } = useToast();
-  const [updateAccount, { loading: submitting }] = useMutation(editAccountMutation);
+  const [updateAccount, { loading: submitting }] = useMutation<
+    FiscalHostSettingsUpdateMutation,
+    FiscalHostSettingsUpdateMutationVariables
+  >(editAccountMutation);
 
   const { account: accountFromDashboardQuery } = React.useContext(DashboardContext);
   const isUpgradeRequiredForSettingHostFee = requiresUpgrade(accountFromDashboardQuery, FEATURES.CHARGE_HOSTING_FEES);

@@ -11,12 +11,12 @@ import { Button } from './ui/Button';
 /**
  * Gets the font size in px for the signature. The longer the text, the smaller the font.
  */
-const getFontSizeInPx = (text, maxSize) => {
+const getFontSizeInPx = (text: string, maxSize: number) => {
   const maxTextLength = 150; // This is not the real max length (as defined in `components/dashboard/sections/tax-information/common.ts`), but the length that corresponds to the minimum font size.
   return scaleValue(maxTextLength - text.length, [0, maxTextLength], [8, Math.min(maxSize, 32)], true);
 };
 
-const SignatureWithCustomFont = ({ signerName, maxSize }) => {
+const SignatureWithCustomFont = ({ signerName, maxSize }: { signerName: string; maxSize: number }) => {
   const fontSize = React.useMemo(() => getFontSizeInPx(signerName, maxSize), [signerName, maxSize]);
   return (
     <div className="text-center font-signature" style={{ fontSize }}>
@@ -28,8 +28,17 @@ const SignatureWithCustomFont = ({ signerName, maxSize }) => {
 /**
  * A box where users can click to sign.
  */
-export const SignatureInput = ({ isSigned, signerName, onChange, values, error }) => {
-  const [signedValues, setSignedValues] = React.useState(null);
+type SignatureInputProps = {
+  isSigned: boolean;
+  signerName: string;
+  onChange: (isSigned: boolean) => void;
+  /** The signature is invalidated when these values change */
+  values: unknown;
+  error?: unknown;
+};
+
+export const SignatureInput = ({ isSigned, signerName, onChange, values, error }: SignatureInputProps) => {
+  const [signedValues, setSignedValues] = React.useState<unknown>(null);
   const { ref, width, height } = useElementSize({ defaultWidth: 440 });
 
   // Invalidate the signature if the values change

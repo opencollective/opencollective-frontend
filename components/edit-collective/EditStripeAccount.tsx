@@ -4,7 +4,16 @@ import { useRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '@/lib/errors';
-import type { Account, ConnectedAccount, EditStripeAccountQuery } from '@/lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  ConnectedAccount,
+  DeleteStripeConnectedAccountMutation,
+  DeleteStripeConnectedAccountMutationVariables,
+  EditStripeAccountQuery,
+  EditStripeAccountQueryVariables,
+  StripeOAuthUrlMutation,
+  StripeOAuthUrlMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { ConnectedAccountBalanceCategoryPicker } from '../accounting/BalanceAccountingCategoryPicker';
 import { ConnectedAccountsTable } from '../ConnectedAccountsTable';
@@ -59,11 +68,20 @@ const EditStripeAccount = ({ collective }: { collective: Pick<Account, 'slug'> }
   const router = useRouter();
   const intl = useIntl();
   const { toast } = useToast();
-  const { data, loading, refetch } = useQuery<EditStripeAccountQuery>(editStripeAccountQuery, {
-    variables: { slug: collective.slug },
-  });
-  const [getStripeOAuthUrl, { loading: connecting }] = useMutation(getStripeOAuthUrlMutation);
-  const [deleteStripeAccount] = useMutation(deleteStripeAccountMutation);
+  const { data, loading, refetch } = useQuery<EditStripeAccountQuery, EditStripeAccountQueryVariables>(
+    editStripeAccountQuery,
+    {
+      variables: { slug: collective.slug },
+    },
+  );
+  const [getStripeOAuthUrl, { loading: connecting }] = useMutation<
+    StripeOAuthUrlMutation,
+    StripeOAuthUrlMutationVariables
+  >(getStripeOAuthUrlMutation);
+  const [deleteStripeAccount] = useMutation<
+    DeleteStripeConnectedAccountMutation,
+    DeleteStripeConnectedAccountMutationVariables
+  >(deleteStripeAccountMutation);
   const connectedAccounts = data?.account?.connectedAccounts;
 
   const handleConnect = async () => {
@@ -72,7 +90,7 @@ const EditStripeAccount = ({ collective }: { collective: Pick<Account, 'slug'> }
       const { data } = await getStripeOAuthUrl({
         variables: { account: { slug: collective.slug }, redirect },
       });
-      window.location.href = data.getStripeOAuthUrl;
+      window.location.href = data!.getStripeOAuthUrl;
     } catch (e) {
       toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
     }
@@ -80,7 +98,8 @@ const EditStripeAccount = ({ collective }: { collective: Pick<Account, 'slug'> }
 
   const handleDisconnect = async (connectedAccount: Partial<ConnectedAccount>) => {
     try {
-      await deleteStripeAccount({ variables: { id: connectedAccount.id } });
+      // The table disconnects the accounts of the query, which have an id
+      await deleteStripeAccount({ variables: { id: connectedAccount.id! } });
       await refetch();
     } catch (e) {
       toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
@@ -117,7 +136,7 @@ const EditStripeAccount = ({ collective }: { collective: Pick<Account, 'slug'> }
             disconnect={handleDisconnect}
             reconnect={handleConnect}
           />
-          <ConnectedAccountBalanceCategoryPicker hostSlug={collective.slug} connectedAccount={connectedAccounts[0]} />
+          <ConnectedAccountBalanceCategoryPicker hostSlug={collective.slug} connectedAccount={connectedAccounts[0]!} />
         </div>
       )}
     </React.Fragment>

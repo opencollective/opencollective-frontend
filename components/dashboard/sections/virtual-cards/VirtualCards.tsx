@@ -7,7 +7,10 @@ import { z } from 'zod';
 import { CollectiveType } from '../../../../lib/constants/collectives';
 import type { FilterComponentConfigs, FiltersToVariables } from '../../../../lib/filters/filter-types';
 import { integer, isMulti } from '../../../../lib/filters/schemas';
-import type { AccountVirtualCardsQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  AccountVirtualCardsQuery,
+  AccountVirtualCardsQueryVariables,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { VirtualCardStatus } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import { sortSelectOptions } from '../../../../lib/utils';
@@ -61,25 +64,30 @@ const filters: FilterComponentConfigs<FilterValues> = {
         {...props}
       />
     ),
-    valueRenderer: ({ value, intl }) => intl.formatMessage(VirtualCardStatusI18n[value]),
+    // Rendered with `intl` and a value
+    valueRenderer: ({ value, intl }) => intl!.formatMessage(VirtualCardStatusI18n[value!]),
   },
 };
 
 const VitualCards = ({ accountSlug }: DashboardSectionProps) => {
-  const queryFilter = useQueryFilter({
+  const queryFilter = useQueryFilter<typeof schema, AccountVirtualCardsQueryVariables>({
     schema,
     toVariables,
     filters,
   });
-  const { loading, data } = useQuery(accountVirtualCardsQuery, {
-    variables: {
-      slug: accountSlug,
-      ...queryFilter.variables,
+  const { loading, data } = useQuery<AccountVirtualCardsQuery, AccountVirtualCardsQueryVariables>(
+    accountVirtualCardsQuery,
+    {
+      // `limit` and `offset` have schema defaults, so the filter variables always include them
+      variables: {
+        slug: accountSlug,
+        ...queryFilter.variables,
+      } as AccountVirtualCardsQueryVariables,
+      returnPartialData: true,
     },
-    returnPartialData: true,
-  });
+  );
 
-  const { account } = data || {};
+  const account = data?.account;
   const allowRequestVirtualCard = get(account, 'host.settings.virtualcards.requestcard');
 
   return (
@@ -100,9 +108,11 @@ const VitualCards = ({ accountSlug }: DashboardSectionProps) => {
         }
         actions={
           allowRequestVirtualCard &&
-          account?.isApproved && (
+          account &&
+          'isApproved' in account &&
+          account.isApproved && (
             <RequestVirtualCardBtn collective={account} host={account.host}>
-              {btnProps => (
+              {(btnProps: { onClick: () => void }) => (
                 <Button className="" {...btnProps}>
                   <FormattedMessage id="VirtualCards.RequestCardButton" defaultMessage="Request card" />
                 </Button>
@@ -111,7 +121,7 @@ const VitualCards = ({ accountSlug }: DashboardSectionProps) => {
           )
         }
       >
-        {data?.account.host?.settings?.virtualcards?.policy && (
+        {data && 'host' in data.account! && data.account.host?.settings?.virtualcards?.policy && (
           <Accordion type="single" collapsible className="max-w-prose">
             <AccordionItem className="border-b-0" value="item-1">
               <AccordionTrigger>
@@ -133,7 +143,7 @@ const VitualCards = ({ accountSlug }: DashboardSectionProps) => {
 
       <Filterbar {...queryFilter} />
 
-      {!loading && !data?.account?.virtualCards.nodes.length ? (
+      {!loading && !data?.account?.virtualCards!.nodes!.length ? (
         <EmptyResults
           entityType="VIRTUAL_CARDS"
           hasFilters={queryFilter.hasFilters}
@@ -144,20 +154,26 @@ const VitualCards = ({ accountSlug }: DashboardSectionProps) => {
       ) : (
         <React.Fragment>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {data?.account?.virtualCards.nodes.map(virtualCard => (
+            {data?.account?.virtualCards!.nodes!.map(virtualCard => (
               <VirtualCard
-                host={data.account.host}
-                canEditVirtualCard={virtualCard.data.status === 'active'}
+                // The card is typed with the full schema types, the query selects what it renders
+                host={
+                  ('host' in data.account! ? data.account.host : undefined) as React.ComponentProps<
+                    typeof VirtualCard
+                  >['host']
+                }
+                // The API returns no `null` cards
+                canEditVirtualCard={virtualCard!.data.status === 'active'}
                 canPauseOrResumeVirtualCard
                 canDeleteVirtualCard
-                confirmOnPauseCard={data.account.type === CollectiveType.COLLECTIVE}
-                key={virtualCard.id}
-                virtualCard={virtualCard}
+                confirmOnPauseCard={data.account!.type === CollectiveType.COLLECTIVE}
+                key={virtualCard!.id}
+                virtualCard={virtualCard! as React.ComponentProps<typeof VirtualCard>['virtualCard']}
                 onDeleteRefetchQuery="AccountVirtualCards"
               />
             ))}
           </div>
-          <Pagination queryFilter={queryFilter} total={data?.account?.virtualCards.totalCount} />
+          <Pagination queryFilter={queryFilter} total={data?.account?.virtualCards!.totalCount as number} />
         </React.Fragment>
       )}
     </div>

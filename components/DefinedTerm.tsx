@@ -25,6 +25,8 @@ export const Terms = {
   ESTIMATED_BUDGET: 'ESTIMATED_BUDGET',
   EXPENSE_TYPE: 'EXPENSE_TYPE',
   TOTAL_RAISED: 'TOTAL_RAISED',
+  FUND_TOTAL_RAISED: 'FUND_TOTAL_RAISED',
+  FUND_TOTAL_DISBURSED: 'FUND_TOTAL_DISBURSED',
   TOTAL_INCOME: 'TOTAL_INCOME',
   BALANCE: 'BALANCE',
 } as const;
@@ -65,6 +67,14 @@ const TranslatedTerms = defineMessages({
   [Terms.TOTAL_RAISED]: {
     id: 'budgetSection-raised',
     defaultMessage: 'Total raised',
+  },
+  [Terms.FUND_TOTAL_RAISED]: {
+    id: 'budgetSection-raised',
+    defaultMessage: 'Total raised',
+  },
+  [Terms.FUND_TOTAL_DISBURSED]: {
+    id: 'budgetSection-disbursed',
+    defaultMessage: 'Total disbursed',
   },
   [Terms.TOTAL_INCOME]: {
     id: 'budgetSection-income',
@@ -119,6 +129,14 @@ const TranslatedDefinitions = defineMessages({
     id: 'budgetSection-raised-definition',
     defaultMessage: 'Total net amount available to spend after fees.',
   },
+  [Terms.FUND_TOTAL_RAISED]: {
+    id: 'budgetSection-fund-raised-definition',
+    defaultMessage: 'Total amount contributed to this fund, before fees.',
+  },
+  [Terms.FUND_TOTAL_DISBURSED]: {
+    id: 'budgetSection-fund-disbursed-definition',
+    defaultMessage: 'Total amount distributed by this fund, including fees.',
+  },
   [Terms.TOTAL_INCOME]: {
     id: 'budgetSection-total-income-definition',
     defaultMessage: 'Net all time, including host fees and direct contributions.',
@@ -129,13 +147,13 @@ const TranslatedDefinitions = defineMessages({
   },
 });
 
-const GiftCardLearnMoreLink = msg => (
+const GiftCardLearnMoreLink = (msg: React.ReactNode) => (
   <Link href="https://documentation.opencollective.com/giving-to-collectives/giving-as-a-company/gift-cards">
     {msg}
   </Link>
 );
 
-const PlatformTipsLearnMoreLink = chunks => (
+const PlatformTipsLearnMoreLink = (chunks: React.ReactNode) => (
   <a
     href="https://documentation.opencollective.com/giving-to-collectives/platform-tips"
     target="_blank"
@@ -146,7 +164,7 @@ const PlatformTipsLearnMoreLink = chunks => (
   </a>
 );
 
-const HostFeeLearnMoreLink = chunks => (
+const HostFeeLearnMoreLink = (chunks: React.ReactNode) => (
   <a
     href="https://documentation.opencollective.com/collectives/choosing-a-fiscal-host"
     target="_blank"
@@ -157,16 +175,16 @@ const HostFeeLearnMoreLink = chunks => (
   </a>
 );
 
-const TranslationParams = {
+const TranslationParams: Partial<Record<string, Record<string, (chunks: React.ReactNode) => React.ReactNode>>> = {
   [Terms.GIFT_CARD]: {
     'learn-more-link': GiftCardLearnMoreLink,
   },
   [Terms.PLATFORM_TIPS]: {
-    b: chunks => <strong>{chunks}</strong>,
+    b: (chunks: React.ReactNode) => <strong>{chunks}</strong>,
     LearnMoreLink: PlatformTipsLearnMoreLink,
   },
   [Terms.ADMINISTRATIVE_CONTRIBUTION]: {
-    b: chunks => <strong>{chunks}</strong>,
+    b: (chunks: React.ReactNode) => <strong>{chunks}</strong>,
     LearnMoreLink: HostFeeLearnMoreLink,
   },
   [Terms.HOST_FEE]: {
@@ -220,7 +238,10 @@ const DefinedTerm = ({
       </TooltipTrigger>
       <TooltipContent className="max-w-sm text-left text-xs leading-snug">
         <React.Fragment>
-          {intl.formatMessage(TranslatedDefinitions[term], TranslationParams[term])}
+          {
+            // Rich-text message descriptors do not type their values; see the `as never` idiom in `lib/errors`
+            intl.formatMessage(TranslatedDefinitions[term], TranslationParams[term] as never)
+          }
           {extraTooltipContent}
         </React.Fragment>
       </TooltipContent>

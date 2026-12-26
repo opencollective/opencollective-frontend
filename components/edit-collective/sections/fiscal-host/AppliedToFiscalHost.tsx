@@ -19,7 +19,8 @@ import StyledLink from '../../../StyledLink';
 
 type AppliedToFiscalHostProps = {
   collectiveSlug: string;
-  editCollectiveMutation: (collective: { id: number; HostCollectiveId?: number }) => Promise<void>;
+  /** Withdraws the pending application */
+  onWithdraw: () => Promise<void>;
 };
 
 export default function AppliedToFiscalHost(props: AppliedToFiscalHostProps) {
@@ -56,7 +57,7 @@ export default function AppliedToFiscalHost(props: AppliedToFiscalHostProps) {
 
   const collective = query.data?.account;
   const host = collective && 'host' in collective ? collective.host : null;
-  const hostMembership = get(collective, 'members.nodes', []).find(m => m.role === 'HOST');
+  const hostMembership = get(collective, 'members.nodes', []).find(m => m!.role === 'HOST');
 
   if (query.loading) {
     return <Loading />;
@@ -95,7 +96,11 @@ export default function AppliedToFiscalHost(props: AppliedToFiscalHostProps) {
         </MessageBox>
       </div>
       <div className="mt-4">
-        <HostApplicationRequests accountSlug={collective?.slug} editCollectiveMutation={props.editCollectiveMutation} />
+        <HostApplicationRequests
+          // The query succeeded, so the account is loaded
+          accountSlug={collective?.slug as string}
+          onWithdraw={props.onWithdraw}
+        />
       </div>
     </React.Fragment>
   );

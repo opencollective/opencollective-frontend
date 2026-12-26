@@ -28,7 +28,8 @@ export function HostApplicationResult({
       <div className="flex-1 overflow-hidden">
         <div className="flex items-center gap-2">
           <Highlight
-            content={highlightFields.top.name?.[0] ?? hostApplication.account.name}
+            content={highlightFields.top.name?.[0]}
+            fallback={hostApplication.account.name}
             className="truncate font-medium"
           />
           <Badge type="outline" size="xs">

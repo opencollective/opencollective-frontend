@@ -1,10 +1,23 @@
 import React from 'react';
 import { useFormikContext } from 'formik';
-import { pick } from 'lodash-es';
+import { isPlainObject } from 'lodash-es';
 
 import { captureMessage } from '../server/sentry';
 
 import { ERROR_CLASS_NAME } from './StyledInputFormikField';
+
+/**
+ * Returns the paths of the fields that have an error, e.g. `['location.country', 'items.0.amount']`.
+ */
+const getErrorPaths = (errors: unknown, prefix = ''): string[] => {
+  if (Array.isArray(errors) || isPlainObject(errors)) {
+    return Object.entries(errors as Record<string, unknown>).flatMap(([key, value]) =>
+      getErrorPaths(value, prefix ? `${prefix}.${key}` : key),
+    );
+  } else {
+    return errors ? [prefix] : [];
+  }
+};
 
 /**
  * A component that will focus the first formik error field each time the form is submitted.
@@ -20,7 +33,8 @@ export const FocusFirstFormikError = ({ children }: { children: React.ReactNode 
     const errorField = document.querySelector(`.${ERROR_CLASS_NAME}`);
     if (!errorField) {
       captureMessage('FocusFirstFormikError: No error field found', {
-        extra: { formik: JSON.stringify(pick(formik, ['errors', 'values', 'touched', 'submitCount'])) },
+        // Only the paths of the errors: the form values can hold private data
+        extra: { errorPaths: getErrorPaths(formik.errors), submitCount: formik.submitCount },
       });
 
       return;

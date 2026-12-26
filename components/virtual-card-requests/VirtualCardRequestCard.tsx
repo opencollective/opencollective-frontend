@@ -65,11 +65,12 @@ export default function VirtualCardRequestCard(props: VirtualCardRequestCardProp
           <DateTime value={virtualCardRequest.createdAt} />
         </Box>
         <P mb={2}>
+          {/* A virtual card request always has a currency and a spending limit */}
           {getSpendingLimitShortString(
             intl,
-            virtualCardRequest.currency,
-            virtualCardRequest.spendingLimitAmount,
-            virtualCardRequest.spendingLimitInterval,
+            virtualCardRequest.currency!,
+            virtualCardRequest.spendingLimitAmount!,
+            virtualCardRequest.spendingLimitInterval!,
             {
               LimitAmount: I18nBold,
               LimitInterval: v => (

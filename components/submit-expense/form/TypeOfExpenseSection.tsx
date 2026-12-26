@@ -5,23 +5,22 @@ import { pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { CollectiveType } from '../../../lib/constants/collectives';
-import { ExpenseLockableFields, ExpenseType } from '../../../lib/graphql/types/v2/graphql';
+import type { UploadFileResult } from '../../../lib/graphql/types/v2/graphql';
+import { ExpenseLockableFields, ExpenseStatus, ExpenseType } from '../../../lib/graphql/types/v2/graphql';
 import { attachmentDropzoneParams } from '../../expenses/lib/attachments';
-import {
-  PAYEE_SLUG_INVITE,
-  PAYEE_SLUG_INVITE_EXISTING_USER,
-  PAYEE_SLUG_INVITE_SOMEONE,
-} from '../../expenses/lib/constants';
+import { getPayeeChoice } from '../lib/payee-choice';
+import type { Attachment } from '../lib/types';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 
 import { FormField } from '@/components/FormField';
 
 import { MemoizedDropzone } from '../../Dropzone';
+import MessageBox from '../../MessageBox';
 import { Label } from '../../ui/Label';
 import { RadioGroup, RadioGroupCard } from '../../ui/RadioGroup';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/Tabs';
 import { useToast } from '../../ui/useToast';
-import { Step } from '../SubmitExpenseFlowSteps';
+import { getExpenseStepHeading, Step } from '../SubmitExpenseFlowSteps';
 import type { ExpenseForm } from '../useExpenseForm';
 import { YesNoOption } from '../useExpenseForm';
 
@@ -65,7 +64,8 @@ export const TypeOfExpenseSection = memoWithGetFormProps(function TypeOfExpenseS
 
   return (
     <FormSectionContainer
-      step={Step.TYPE_OF_EXPENSE}
+      id={Step.TYPE_OF_EXPENSE}
+      {...getExpenseStepHeading(Step.TYPE_OF_EXPENSE)}
       inViewChange={props.inViewChange}
       title={<FormattedMessage defaultMessage="Select the type of expense" id="hT+uK/" />}
     >
@@ -191,6 +191,17 @@ function InvoiceFormOptionWrapper() {
   return <InvoiceFormOption {...InvoiceFormOption.getFormProps(form)} />;
 }
 
+function isCompletingDraftWithInvoice(form: ExpenseForm): boolean {
+  const { expense, loggedInAccount } = form.options;
+  if (expense?.status !== ExpenseStatus.DRAFT || !expense.draft?.invoiceFile) {
+    return false;
+  }
+
+  // The inviter editing their own draft is not "discarding the invoice provided with the invitation"
+  const isDraftAuthor = Boolean(loggedInAccount && loggedInAccount.id === expense.createdByAccount?.id);
+  return !isDraftAuthor;
+}
+
 function getInvoiceFormProps(form: ExpenseForm) {
   return {
     setFieldValue: form.setFieldValue,
@@ -198,6 +209,8 @@ function getInvoiceFormProps(form: ExpenseForm) {
     isSubmitting: form.isSubmitting,
     ...pick(form.options, ['isAdminOfPayee', 'payee']),
     ...pick(form.values, ['invoiceFile', 'hasInvoiceOption', 'expenseTypeOption', 'invoiceInfo', 'payeeSlug']),
+    /** The invitee completes a draft that came with an invoice, which choosing "No" discards */
+    hasDraftInvoiceFile: isCompletingDraftWithInvoice(form),
   };
 }
 
@@ -212,21 +225,22 @@ export const InvoiceFormOption = memoWithGetFormProps(function InvoiceFormOption
   const { setFieldValue } = props;
 
   const onGraphQLSuccess = React.useCallback(
-    uploadResults => {
+    (uploadResults: UploadFileResult[]) => {
       setFieldValue('invoiceFile', uploadResults[0].file);
     },
     [setFieldValue],
   );
 
   const onSuccess = React.useCallback(
-    files => {
+    // The Dropzone passes a single uploaded file here (`isMulti={false}`), which is indexed like a list below
+    (files: Record<number, Attachment> | null) => {
       setFieldValue('invoiceFile', files ? files[0] : null);
     },
     [setFieldValue],
   );
 
   const onReject = React.useCallback(
-    msg => {
+    (msg: string | string[]) => {
       toast({ variant: 'error', message: msg });
     },
     [toast],
@@ -277,11 +291,7 @@ export const InvoiceFormOption = memoWithGetFormProps(function InvoiceFormOption
         <TabsContent value={YesNoOption.YES}>
           <div className="space-y-4">
             <FormField
-              required={
-                ![PAYEE_SLUG_INVITE, PAYEE_SLUG_INVITE_SOMEONE, PAYEE_SLUG_INVITE_EXISTING_USER].includes(
-                  props.payeeSlug,
-                )
-              }
+              required={!getPayeeChoice({ payeeSlug: props.payeeSlug }).isInvite}
               disabled={props.isSubmitting}
               name="invoiceFile"
               isPrivate
@@ -321,7 +331,15 @@ export const InvoiceFormOption = memoWithGetFormProps(function InvoiceFormOption
             />
           </div>
         </TabsContent>
-        <TabsContent value={YesNoOption.NO}>
+        <TabsContent value={YesNoOption.NO} className="space-y-4">
+          {props.hasDraftInvoiceFile && (
+            <MessageBox type="warning">
+              <FormattedMessage
+                defaultMessage='The invoice provided with this invitation will not be included in the expense. Select "Yes, I have an invoice" to keep it.'
+                id="expense.draftInvoiceDiscardedWarning"
+              />
+            </MessageBox>
+          )}
           <FormField
             disabled={props.isSubmitting}
             name="invoiceInfo"

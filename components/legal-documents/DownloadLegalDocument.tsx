@@ -15,7 +15,7 @@ export const DownloadLegalDocument = ({
   account,
 }: {
   legalDocument: LegalDocument;
-  account: Account;
+  account: Pick<Account, 'name'>;
   children: (props: { download: () => Promise<void>; isDownloading: boolean }) => React.ReactNode;
 }) => {
   const intl = useIntl();

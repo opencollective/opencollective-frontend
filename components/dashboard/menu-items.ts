@@ -28,14 +28,17 @@ import {
   UserX,
   Wallet,
 } from 'lucide-react';
+import type { IntlShape } from 'react-intl';
 
 import hasFeature, { FEATURES, isFeatureEnabled, isFeatureSupported } from '../../lib/allowed-features';
 import { hasAccountMoneyManagement, isIndividualAccount, isOrganizationAccount } from '../../lib/collective';
 import { isOneOfTypes, isType } from '../../lib/collective-sections';
 import { CollectiveType } from '../../lib/constants/collectives';
-import { ExpenseType } from '../../lib/graphql/types/v2/graphql';
+import { canUseAsyncExports } from '../../lib/export-requests';
+import { ExpenseType, LegalDocumentType } from '../../lib/graphql/types/v2/graphql';
 import { PREVIEW_FEATURE_KEYS } from '../../lib/preview-features';
 import type { DashboardQuery } from '@/lib/graphql/types/v2/graphql';
+import type LoggedInUser from '@/lib/LoggedInUser';
 
 import { ALL_SECTIONS, ROOT_SECTIONS, SECTION_LABELS } from './constants';
 
@@ -48,7 +51,7 @@ export type PageMenuItem = {
   section: string;
   if?: boolean;
 };
-type GroupMenuItem = {
+export type GroupMenuItem = {
   type: 'group';
   label: string;
   Icon: LucideIcon;
@@ -112,16 +115,42 @@ function shouldIncludeMenuItemWithLegacyFallback(
   featureKey: (typeof FEATURES)[keyof typeof FEATURES],
   fallback: boolean,
 ) {
-  return 'platformSubscription' in account && account.platformSubscription
+  // Callers run once the account is loaded, `in` would throw otherwise
+  return 'platformSubscription' in account! && account.platformSubscription
     ? isFeatureSupported(account, featureKey)
     : fallback;
 }
 
-export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
+const hasUsTaxFormRequirement = (account: DashboardQuery['account']): boolean =>
+  Boolean(hasAccountMoneyManagement(account)) &&
+  Boolean('host' in account! && account.host?.requiredLegalDocuments?.includes(LegalDocumentType.US_TAX_FORM));
+
+/** Whether the Tax Forms menu item is shown for the (host) account of the dashboard (feature supported, even if disabled) */
+const isTaxFormsFeatureSupported = (account: DashboardQuery['account']): boolean =>
+  shouldIncludeMenuItemWithLegacyFallback(account, FEATURES.TAX_FORMS, hasUsTaxFormRequirement(account));
+
+/** Whether the Tax Forms feature is actually enabled (active or available) for the (host) account of the dashboard */
+export const isTaxFormsFeatureEnabled = (account: DashboardQuery['account']): boolean =>
+  'platformSubscription' in account! && account.platformSubscription
+    ? isFeatureEnabled(account, FEATURES.TAX_FORMS)
+    : hasUsTaxFormRequirement(account);
+
+type GetMenuItemsParams = {
+  intl: IntlShape;
+  account: DashboardQuery['account'] | undefined;
+  LoggedInUser: LoggedInUser | null | undefined;
+};
+
+export function getMenuItems(
+  params: GetMenuItemsParams & { account: NonNullable<DashboardQuery['account']> },
+): MenuItem[];
+export function getMenuItems(params: GetMenuItemsParams): MenuItem[] | null;
+export function getMenuItems({ intl, account, LoggedInUser }: GetMenuItemsParams): MenuItem[] | null {
   if (!account) {
     return null;
   }
-  const isRootProfile = account.type === 'ROOT' && LoggedInUser?.isRoot;
+  // The platform admin pseudo-account is not part of the query's types
+  const isRootProfile = (account.type as string) === 'ROOT' && LoggedInUser?.isRoot;
   if (isRootProfile) {
     return ROOT_MENU;
   }
@@ -133,7 +162,10 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
   const isAccountantOnly = LoggedInUser?.isAccountantOnly(account);
   const isCommunityManagerOnly = LoggedInUser?.isCommunityManagerOnly(account);
   const hasMoneyManagement = hasAccountMoneyManagement(account);
-  const hasHosting = account.hasHosting;
+  const hasHosting = 'hasHosting' in account ? account.hasHosting : undefined;
+  // `FEATURES` values are typed as plain strings, so can't index the generated type
+  const features = account.features as Record<string, string | null | undefined>;
+  const platformSubscription = 'platformSubscription' in account ? account.platformSubscription : undefined;
   const isSimpleIndividual = isIndividual && !hasHosting;
   const isSimpleOrganization = isOrganization && !hasMoneyManagement;
   const isHostedType = isOneOfTypes(account, [COLLECTIVE, FUND, EVENT, PROJECT]);
@@ -141,12 +173,12 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
     PREVIEW_FEATURE_KEYS.SIDEBAR_REORG_INCOMING_OUTGOING,
   );
 
-  const hasIssuedGrantRequests = account.issuedGrantRequests?.totalCount > 0;
-  const hasReceivedGrantRequests = account.receivedGrantRequests?.totalCount > 0;
+  const hasIssuedGrantRequests = Number(account.issuedGrantRequests?.totalCount) > 0;
+  const hasReceivedGrantRequests = Number(account.receivedGrantRequests?.totalCount) > 0;
   const showReceivedGrantRequests =
     hasReceivedGrantRequests ||
     (!isIndividual && !hasMoneyManagement && Boolean(account.supportedExpenseTypes?.includes?.(ExpenseType.GRANT)));
-  const isReceiveContributionsSupported = account.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] !== 'UNSUPPORTED';
+  const isReceiveContributionsSupported = features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] !== 'UNSUPPORTED';
 
   const items: MenuItem[] = [
     {
@@ -373,13 +405,13 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
         {
           label: intl.formatMessage({ id: 'HostApplications.Applications', defaultMessage: 'Applications' }),
           section: ALL_SECTIONS.HOST_APPLICATIONS,
-          if: account.features[FEATURES.RECEIVE_HOST_APPLICATIONS] !== 'UNSUPPORTED',
+          if: features[FEATURES.RECEIVE_HOST_APPLICATIONS] !== 'UNSUPPORTED',
         },
       ],
     },
     {
       section: ALL_SECTIONS.HOST_AGREEMENTS,
-      if: shouldIncludeMenuItemWithLegacyFallback(account, FEATURES.AGREEMENTS, hasHosting && !isIndividual),
+      if: shouldIncludeMenuItemWithLegacyFallback(account, FEATURES.AGREEMENTS, Boolean(hasHosting && !isIndividual)),
       Icon: Signature,
       label: intl.formatMessage({ id: 'Agreements', defaultMessage: 'Agreements' }),
     },
@@ -410,11 +442,7 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
       section: ALL_SECTIONS.HOST_TAX_FORMS,
       Icon: FileText,
       label: intl.formatMessage({ defaultMessage: 'Tax Forms', id: 'skSw4d' }),
-      if: shouldIncludeMenuItemWithLegacyFallback(
-        account,
-        FEATURES.TAX_FORMS,
-        hasMoneyManagement && Boolean(account.host?.requiredLegalDocuments?.includes('US_TAX_FORM')),
-      ),
+      if: isTaxFormsFeatureSupported(account),
     },
     {
       if:
@@ -477,7 +505,7 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
       Icon: HeartHandshake,
     },
     {
-      if: !isIndividual && !isAccountantOnly && account.features[FEATURES.UPDATES] !== 'UNSUPPORTED',
+      if: !isIndividual && !isAccountantOnly && features[FEATURES.UPDATES] !== 'UNSUPPORTED',
       section: ALL_SECTIONS.UPDATES,
       Icon: Megaphone,
     },
@@ -500,7 +528,8 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
     {
       if:
         isHostedType &&
-        hasFeature(account.host, FEATURES.VIRTUAL_CARDS) &&
+        hasFeature('host' in account ? account.host : undefined, FEATURES.VIRTUAL_CARDS) &&
+        'isApproved' in account &&
         account.isApproved &&
         !isCommunityManagerOnly &&
         !isAccountantOnly,
@@ -524,7 +553,7 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
         },
         {
           section: ALL_SECTIONS.COLLECTIVE_PAGE,
-          if: !isAccountantOnly && account.features[FEATURES.PUBLIC_PROFILE] === 'ACTIVE',
+          if: !isAccountantOnly && features[FEATURES.PUBLIC_PROFILE] === 'ACTIVE',
         },
         // Host sections
         ...(hasMoneyManagement
@@ -532,7 +561,7 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
               {
                 section: ALL_SECTIONS.PLATFORM_SUBSCRIPTION,
                 label: intl.formatMessage({ defaultMessage: 'Platform Billing', id: 'beRXFK' }),
-                if: hasMoneyManagement || account.platformSubscription,
+                if: Boolean(hasMoneyManagement || platformSubscription),
               },
               {
                 section: ALL_SECTIONS.FISCAL_HOSTING,
@@ -589,7 +618,7 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
         // Payments / Payouts
         {
           section: ALL_SECTIONS.PAYMENT_METHODS,
-          if: ['ACTIVE', 'AVAILABLE'].includes(account.features.USE_PAYMENT_METHODS) && !isAccountantOnly,
+          if: ['ACTIVE', 'AVAILABLE'].includes(features.USE_PAYMENT_METHODS as string) && !isAccountantOnly,
         },
         {
           section: ALL_SECTIONS.PAYMENT_RECEIPTS,
@@ -613,7 +642,7 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
           section: ALL_SECTIONS.COLLECTIVE_GOALS,
           if:
             !isAccountantOnly &&
-            account.features[FEATURES.COLLECTIVE_GOALS] !== 'UNSUPPORTED' &&
+            features[FEATURES.COLLECTIVE_GOALS] !== 'UNSUPPORTED' &&
             (!isUndefined(account.settings?.collectivePage?.showGoals) ||
               isOneOfTypes(account, [COLLECTIVE, PROJECT]) ||
               (isOrganization && hasMoneyManagement && !hasHosting)),
@@ -633,14 +662,11 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
           if:
             isOneOfTypes(account, [COLLECTIVE, PROJECT, FUND]) &&
             !isAccountantOnly &&
-            account.features[FEATURES.PUBLIC_PROFILE] === 'ACTIVE',
+            features[FEATURES.PUBLIC_PROFILE] === 'ACTIVE',
         },
         {
           section: ALL_SECTIONS.EXPORTS,
-          if:
-            isOneOfTypes(account, [ORGANIZATION]) &&
-            hasMoneyManagement &&
-            LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.ASYNC_EXPORTS),
+          if: canUseAsyncExports(LoggedInUser, account),
         },
         {
           section: ALL_SECTIONS.FOR_DEVELOPERS,
@@ -669,10 +695,16 @@ export const getMenuItems = ({ intl, account, LoggedInUser }): MenuItem[] => {
             ...item,
             subMenu: item.subMenu
               .filter(item => ('if' in item ? Boolean(item['if']) : true))
-              .map(item => ({ ...item, label: item.label || intl.formatMessage(SECTION_LABELS[item.section]) })),
+              .map(item => ({
+                ...item,
+                label: item.label || intl.formatMessage(SECTION_LABELS[item.section as keyof typeof SECTION_LABELS]),
+              })),
           };
         }
-        return { ...item, label: item.label || intl.formatMessage(SECTION_LABELS[item.section]) };
+        return {
+          ...item,
+          label: item.label || intl.formatMessage(SECTION_LABELS[item.section as keyof typeof SECTION_LABELS]),
+        };
       })
   );
-};
+}

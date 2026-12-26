@@ -68,14 +68,11 @@ const makeInvoice = (
   hostSlug = 'osc',
   hostName = 'Open Source Collective',
 ): InvoiceData => ({
-  slug: `${hostSlug}-${year}-${month}`,
   year,
   month,
-  totalAmount: 10000,
   totalTransactions: 3,
-  currency: 'USD',
-  fromCollective: { id: 1, slug: COLLECTIVE_SLUG },
-  host: { id: 10, slug: hostSlug, name: hostName, imageUrl: '' },
+  fromAccount: { id: 'acc-1', slug: COLLECTIVE_SLUG },
+  host: { id: `host-${hostSlug}`, slug: hostSlug, name: hostName, imageUrl: '' },
 });
 
 // Two 2023 invoices (different months, same host)
@@ -90,9 +87,9 @@ const RECENT_INVOICE = makeInvoice(RECENT_YEAR, LAST_MONTH);
 const buildQueryMock = (invoices: InvoiceData[]) => ({
   request: {
     query: invoicesQuery,
-    variables: { fromCollectiveSlug: COLLECTIVE_SLUG },
+    variables: { slug: COLLECTIVE_SLUG },
   },
-  result: { data: { allInvoices: invoices } },
+  result: { data: { account: { id: 'acc-1', paymentReceipts: invoices } } },
 });
 
 const renderPaymentReceipts = (invoices: InvoiceData[]) => {

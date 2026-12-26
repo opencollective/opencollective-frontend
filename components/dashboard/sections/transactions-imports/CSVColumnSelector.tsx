@@ -7,7 +7,19 @@ import { Button } from '../../../ui/Button';
 import { DropdownMenu, DropdownMenuTrigger } from '../../../ui/DropdownMenu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../ui/Select';
 
-export const CSVColumnSelector = ({ label, selected, columns, onChange, SettingsDropdownMenuContent = null }) => {
+export const CSVColumnSelector = ({
+  label,
+  selected,
+  columns,
+  onChange,
+  SettingsDropdownMenuContent = null,
+}: {
+  label: string;
+  selected: string | undefined;
+  columns: string[];
+  onChange: (value: string) => void;
+  SettingsDropdownMenuContent?: React.ComponentType | null;
+}) => {
   return (
     <div className="flex items-stretch">
       <div className="relative flex items-center rounded-tl-md rounded-bl-md border border-r-0 border-neutral-200 bg-neutral-100 px-3 text-sm font-medium text-neutral-700">

@@ -11,8 +11,11 @@ import { Button } from '../ui/Button';
 import SettingsSectionTitle from './sections/SettingsSectionTitle';
 import { ConvertToCollectiveModal } from './ConvertToCollectiveModal';
 
-const getBlockReason = (account, collective): 'MONEY_MANAGEMENT' | 'HOSTING' | 'ZERO_BALANCE' | null => {
-  if (collective.stats.balance > 0) {
+const getBlockReason = (
+  account: React.ContextType<typeof DashboardContext>['account'],
+  collective: GraphQLV1Collective,
+): 'MONEY_MANAGEMENT' | 'HOSTING' | 'ZERO_BALANCE' | null => {
+  if (collective.stats!.balance! > 0) {
     return 'ZERO_BALANCE';
   } else if (hasAccountMoneyManagement(account)) {
     return 'MONEY_MANAGEMENT';

@@ -9,6 +9,14 @@ import { z } from 'zod';
 import { i18nGraphqlException } from '../../lib/errors';
 import { API_V1_CONTEXT } from '../../lib/graphql/helpers';
 import { editCollectivePageQuery } from '../../lib/graphql/v1/queries';
+import type {
+  AccountInfoForLeaveHostQuery,
+  AccountInfoForLeaveHostQueryVariables,
+  ActiveFiscalHostQuery,
+  Host,
+  LeaveHostMutation,
+  LeaveHostMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import FormattedMoneyAmount from '../FormattedMoneyAmount';
 import { FormikZod } from '../FormikZod';
@@ -72,34 +80,48 @@ const LeaveHostFormSchemaWithRecurringContributions = LeaveHostFormSchema.merge(
 );
 
 export const getPortabilitySummary = (
-  account,
+  account: AccountInfoForLeaveHostQuery['account'] | undefined,
 ): {
   totalCount: number;
   yearlyAmount: number;
 } => {
-  const allStats = get(account, 'stats.activeRecurringContributionsBreakdown', []);
+  const allStats = get(account, 'stats.activeRecurringContributionsBreakdown', []) as NonNullable<
+    NonNullable<NonNullable<AccountInfoForLeaveHostQuery['account']>['stats']>['activeRecurringContributionsBreakdown']
+  >;
   if (!allStats.length) {
     return { totalCount: 0, yearlyAmount: 0 };
   }
 
   const totalCount = sum(allStats.map(({ count }) => count));
-  const yearlyAmount = allStats.reduce((acc, { label, amount }) => {
+  // The API only breaks down monthly and yearly contributions, with their amount: the accumulator is always a number
+  const yearlyAmount = allStats.reduce<number | undefined>((acc, { label, amount }) => {
     if (label === 'yearly') {
-      return acc + amount.valueInCents;
+      return acc! + amount.valueInCents!;
     } else if (label === 'monthly') {
-      return acc + amount.valueInCents * 12;
+      return acc! + amount.valueInCents! * 12;
     }
-  }, 0);
+  }, 0)!;
 
   return { totalCount, yearlyAmount };
 };
 
-export const LeaveHostModal = ({ account, host, onClose }) => {
+type LeaveHostModalProps = {
+  account: Pick<NonNullable<ActiveFiscalHostQuery['account']>, 'slug' | 'name' | 'type' | 'currency'>;
+  host: Pick<Host, 'name'>;
+  onClose: () => void;
+};
+
+export const LeaveHostModal = ({ account, host, onClose }: LeaveHostModalProps) => {
   const variables = { slug: account.slug };
   const { toast } = useToast();
   const intl = useIntl();
-  const { loading, error, data } = useQuery(leaveHostQuery, { variables });
-  const [removeHost, { loading: submitting }] = useMutation(leaveHostMutation);
+  const { loading, error, data } = useQuery<AccountInfoForLeaveHostQuery, AccountInfoForLeaveHostQueryVariables>(
+    leaveHostQuery,
+    { variables },
+  );
+  const [removeHost, { loading: submitting }] = useMutation<LeaveHostMutation, LeaveHostMutationVariables>(
+    leaveHostMutation,
+  );
   const portabilitySummary = getPortabilitySummary(data?.account);
   return (
     <StyledModal onClose={onClose}>
@@ -112,10 +134,15 @@ export const LeaveHostModal = ({ account, host, onClose }) => {
         <MessageBoxGraphqlError error={error} />
       ) : (
         <FormikZod
-          schema={portabilitySummary.totalCount ? LeaveHostFormSchemaWithRecurringContributions : LeaveHostFormSchema}
+          // Without recurring contributions, the other values are not validated
+          schema={
+            (portabilitySummary.totalCount
+              ? LeaveHostFormSchemaWithRecurringContributions
+              : LeaveHostFormSchema) as typeof LeaveHostFormSchemaWithRecurringContributions
+          }
           initialValues={
             {
-              accountId: data.account.id,
+              accountId: data!.account!.id,
               messageForContributors: '',
               pauseContributions: true,
             } as z.infer<typeof LeaveHostFormSchemaWithRecurringContributions>
@@ -279,7 +306,7 @@ export const LeaveHostModal = ({ account, host, onClose }) => {
                     loading={submitting}
                     data-cy="continue"
                     className="min-w-[100px]"
-                    disabled={portabilitySummary.totalCount && !values.messageForContributors}
+                    disabled={Boolean(portabilitySummary.totalCount && !values.messageForContributors)}
                   >
                     <FormattedMessage
                       id="collective.editHost.leave"

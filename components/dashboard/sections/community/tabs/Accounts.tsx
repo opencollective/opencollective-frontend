@@ -5,17 +5,25 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import formatAccountType from '@/lib/i18n/account-type';
 
 import Avatar from '@/components/Avatar';
-import type { HostedCollectivesDataTableMeta } from '@/components/dashboard/sections/collectives/common';
 import { cols } from '@/components/dashboard/sections/collectives/common';
 import FormattedMoneyAmount from '@/components/FormattedMoneyAmount';
 import { DataTable } from '@/components/table/DataTable';
+import type { ColumnDef, TableMeta } from '@/components/table/tableFeatures';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 import type { AccountDetailData } from '../queries';
 
+// The main account is listed first, followed by its children
+type AccountRow = (
+  | NonNullable<AccountDetailData>
+  | NonNullable<NonNullable<NonNullable<AccountDetailData['childrenAccounts']>['nodes']>[number]>
+) & {
+  __isMain?: boolean;
+};
+
 type AccountsProps = {
-  account?: AccountDetailData;
+  account?: AccountDetailData | null;
   host?: { id?: string } | null;
   loading?: boolean;
   onEdit?: () => void;
@@ -24,7 +32,7 @@ type AccountsProps = {
 const nameColumn = {
   accessorKey: 'account',
   header: () => <FormattedMessage id="Fields.name" defaultMessage="Name" />,
-  cell: ({ row }) => {
+  cell: ({ row }: { row: { original: AccountRow } }) => {
     const rowAccount = row.original;
     return (
       <div className="flex items-center gap-2">
@@ -38,7 +46,7 @@ const nameColumn = {
 const typeColumn = {
   accessorKey: 'type',
   header: () => null,
-  cell: ({ row, table }) => {
+  cell: ({ row, table }: { row: { original: AccountRow }; table: { options: { meta?: unknown } } }) => {
     const { intl } = table.options.meta as { intl: IntlShape };
     const rowAccount = row.original;
     return (
@@ -84,14 +92,16 @@ export function Accounts({ account, host, loading, onEdit }: AccountsProps) {
           </span>
         )}
       </div>
-      <DataTable
+      <DataTable<AccountRow>
         innerClassName="text-muted-foreground"
-        columns={[nameColumn, typeColumn, cols.hostedSince, cols.balance, cols.actions]}
-        data={rows}
+        // The shared columns are typed for any row (`ColumnDef<any>`)
+        columns={[nameColumn, typeColumn, cols.hostedSince, cols.balance, cols.actions] as ColumnDef<AccountRow>[]}
+        // Collection nodes are database rows, never `null`
+        data={rows as AccountRow[]}
         loading={loading}
         mobileTableView
         compact
-        meta={{ intl, host, onEdit } as unknown as HostedCollectivesDataTableMeta}
+        meta={{ intl, host, onEdit } as unknown as TableMeta<AccountRow>}
       />
     </div>
   );

@@ -5,18 +5,18 @@ import { cloneDeep } from 'lodash-es';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import locales from '../../lib/constants/locales.js';
+import locales from '../../lib/constants/locales';
 
 import { getLocaleTranslationStats } from './translation-stats.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-const generateLocalesForJsFile = locales => {
+const generateLocalesForJsFile = (locales: Record<string, unknown>) => {
   return `export default ${JSON.stringify(locales)};`;
 };
 
 function main() {
-  const newLocales = cloneDeep(locales);
+  const newLocales: Record<string, (typeof locales)[keyof typeof locales]> = cloneDeep(locales);
 
   for (const localeCode of Object.keys(newLocales)) {
     const stats = getLocaleTranslationStats(localeCode);
@@ -29,7 +29,7 @@ function main() {
     newLocales[localeCode].completion = `${stats.completionPercent}%`;
   }
 
-  const filePath = path.join(__dirname, '../../lib/constants/locales.js');
+  const filePath = path.join(__dirname, '../../lib/constants/locales.ts');
   const fileContent = fs.readFileSync(filePath, 'utf8');
   const contentStart = fileContent.indexOf('export default');
   if (contentStart === -1) {

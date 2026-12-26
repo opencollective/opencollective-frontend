@@ -4,7 +4,17 @@ import { getTaxFormPDFServiceUrl } from '../../../../lib/url-helpers';
 
 import FilesViewerModal from '../../../FilesViewerModal';
 
-export const TaxFormPreviewModal = ({ type, values, onOpenChange }) => {
+import type { TaxFormType } from './common';
+
+export const TaxFormPreviewModal = ({
+  type,
+  values,
+  onOpenChange,
+}: {
+  type: TaxFormType;
+  values: unknown;
+  onOpenChange: (open: boolean) => void;
+}) => {
   const url = getTaxFormPDFServiceUrl(type, values, { isFinal: false });
   return (
     <FilesViewerModal

@@ -26,7 +26,7 @@ type SubmittedExpenseListItemProps = {
   expense: ExpensePageExpenseFieldsFragment;
   className?: string;
   onClick: () => void;
-  onDuplicateClick: (expenseId: number) => void;
+  onDuplicateClick?: (expenseId: number) => void;
 };
 
 const I18nMessages = defineMessages<{
@@ -84,12 +84,12 @@ export function SubmittedExpenseListItem(props: SubmittedExpenseListItemProps) {
       <AccountHoverCard
         account={props.expense.payee}
         trigger={
-          <span className="inline-flex" title={props.expense.payee.name}>
+          <span className="inline-flex" title={props.expense.payee.name ?? undefined}>
             &nbsp;
             <LinkCollective noTitle className="inline-flex hover:underline" collective={props.expense.payee}>
               <Avatar collective={props.expense.payee} radius={16} />
               &nbsp;
-              {truncate(props.expense.payee.name, { length: 40 })}
+              {truncate(props.expense.payee.name ?? undefined, { length: 40 })}
             </LinkCollective>
             &nbsp;
           </span>

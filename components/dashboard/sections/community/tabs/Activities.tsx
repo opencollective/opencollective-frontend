@@ -5,42 +5,82 @@ import { z } from 'zod';
 
 import { getAccountReferenceInput } from '@/lib/collective';
 import { integer } from '@/lib/filters/schemas';
+import type {
+  AccountReferenceInput,
+  CommunityAccountActivitiesQuery,
+  CommunityAccountActivitiesQueryVariables,
+  CommunityAccountDetailActivityFieldsFragment,
+  HostedAccountActivitiesQuery,
+  HostedAccountActivitiesQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 
 import { InfoTooltipIcon } from '@/components/InfoTooltipIcon';
 import MessageBoxGraphqlError from '@/components/MessageBoxGraphqlError';
 
+import type { DashboardContextType } from '../../../DashboardContext';
 import { Pagination } from '../../../filters/Pagination';
 import TimelineItem from '../../overview/TimelineItem';
-import { communityAccountActivitiesQuery } from '../queries';
+import { isHostedAccountData } from '../common';
+import { type AccountDetailData, communityAccountActivitiesQuery, hostedAccountActivitiesQuery } from '../queries';
 
-export function Activities({ account, host, setOpenExpenseId }) {
+type ActivitiesProps = {
+  account?: AccountDetailData | null;
+  host?: DashboardContextType['account'];
+  setOpenExpenseId: (id: number) => void;
+};
+
+export function Activities({ account, host, setOpenExpenseId }: ActivitiesProps) {
   const pagination = useQueryFilter({
     schema: z.object({ limit: integer.default(15), offset: integer.default(0) }),
     filters: {},
     skipRouter: true,
   });
 
-  const { data, loading, error } = useQuery(communityAccountActivitiesQuery, {
-    variables: {
-      accountId: account?.id,
-      host: getAccountReferenceInput(host),
-      ...pagination.variables,
-    },
-    skip: !account || !host,
-  });
+  const isHostedAccount = isHostedAccountData(account);
+  const variables = {
+    // Both queries are skipped without an account or a host
+    accountId: account?.id as string,
+    host: getAccountReferenceInput(host) as AccountReferenceInput,
+    ...pagination.variables,
+  };
 
+  const communityQuery = useQuery<CommunityAccountActivitiesQuery, Partial<CommunityAccountActivitiesQueryVariables>>(
+    communityAccountActivitiesQuery,
+    {
+      variables,
+      skip: !account || !host || isHostedAccount,
+    },
+  );
+  const hostedQuery = useQuery<HostedAccountActivitiesQuery, Partial<HostedAccountActivitiesQueryVariables>>(
+    hostedAccountActivitiesQuery,
+    {
+      variables,
+      skip: !account || !host || !isHostedAccount,
+    },
+  );
+
+  const { loading, error } = isHostedAccount ? hostedQuery : communityQuery;
   if (error) {
     return <MessageBoxGraphqlError error={error} />;
   }
 
-  const activities = (data?.account?.communityStats?.activities.nodes || []).map(activity => ({
+  // Both queries select the same fragment, and nodes are database rows
+  const rawActivities = (
+    isHostedAccount
+      ? hostedQuery.data?.activities?.nodes || []
+      : communityQuery.data?.account?.communityStats?.activities!.nodes || []
+  ) as CommunityAccountDetailActivityFieldsFragment[];
+  const activities = rawActivities.map(activity => ({
     ...activity,
     individual: activity.individual?.mainProfile ?? activity.individual,
     fromAccount: activity.fromAccount?.mainProfile ?? activity.fromAccount,
     account: activity.account?.mainProfile ?? activity.account,
   }));
-  const total = data?.account?.communityStats?.activities.totalCount;
+  const total = isHostedAccount
+    ? hostedQuery.data?.activities?.totalCount
+    : // The API always returns the collection of a loaded account
+      communityQuery.data?.account?.communityStats?.activities!.totalCount;
   return (
     <div className="flex flex-col gap-4">
       <h1 className="flex items-center font-medium">
@@ -63,11 +103,17 @@ export function Activities({ account, host, setOpenExpenseId }) {
           </div>
         ) : (
           activities.map(activity => (
-            <TimelineItem key={activity.id} activity={activity} openExpense={id => setOpenExpenseId(id)} />
+            <TimelineItem
+              key={activity.id}
+              // Same activity fields as the timeline query, except that `isIncognito` is not selected here
+              activity={activity as React.ComponentProps<typeof TimelineItem>['activity']}
+              openExpense={id => setOpenExpenseId(id)}
+            />
           ))
         )}
       </div>
-      <Pagination queryFilter={pagination} total={total} />
+      {/* `Pagination` handles an `undefined` total while loading */}
+      <Pagination queryFilter={pagination} total={total as number} />
     </div>
   );
 }

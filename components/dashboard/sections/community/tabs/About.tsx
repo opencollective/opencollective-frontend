@@ -15,7 +15,7 @@ import type { AccountDetailData } from '../queries';
 import HeroSocialLinks from '../SocialLinks';
 
 type AboutProps = {
-  account?: AccountDetailData;
+  account?: AccountDetailData | null;
 };
 
 export function About({ account }: AboutProps) {
@@ -54,7 +54,7 @@ export function About({ account }: AboutProps) {
               )
             }
           />
-          {account?.tags?.length > 0 && (
+          {account?.tags && account.tags.length > 0 && (
             <DataListItem
               label={<FormattedMessage defaultMessage="Tags" id="Tags" />}
               value={
@@ -78,7 +78,7 @@ export function About({ account }: AboutProps) {
               }
             />
           )}
-          {account?.socialLinks?.length > 0 && (
+          {account?.socialLinks && account.socialLinks.length > 0 && (
             <DataListItem
               label={<FormattedMessage defaultMessage="Social Links" id="3bLmoU" />}
               value={<HeroSocialLinks className="size-6" socialLinks={account.socialLinks} />}
@@ -96,14 +96,15 @@ export function About({ account }: AboutProps) {
       {admins.length > 0 && (
         <DashboardContentCard title={<FormattedMessage defaultMessage="Team" id="Team" />}>
           <div className="flex flex-wrap gap-4">
+            {/* Members are database rows with an account */}
             {admins.map(admin => (
               <LinkCollective
-                key={admin.id}
-                collective={admin.account}
+                key={admin!.id}
+                collective={admin!.account}
                 className="flex items-center gap-2 text-sm font-medium text-foreground hover:underline"
                 withHoverCard
               >
-                <Avatar collective={admin.account} radius={24} /> {admin.account.name}
+                <Avatar collective={admin!.account} radius={24} /> {admin!.account!.name}
               </LinkCollective>
             ))}
           </div>

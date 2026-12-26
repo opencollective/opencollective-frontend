@@ -1,35 +1,27 @@
 import React from 'react';
-import { gql, useMutation } from '@apollo/client';
 import { Formik, useFormikContext } from 'formik';
-import { get, isEmpty, omit, pick, truncate } from 'lodash-es';
+import { get, isEmpty, isEqual, omit, pick, truncate } from 'lodash-es';
 import { BadgeCheck, Pencil, ShieldAlert, Trash2 } from 'lucide-react';
 import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { AccountTypesWithHost, CollectiveType } from '../../../lib/constants/collectives';
 import { i18nGraphqlException } from '../../../lib/errors';
-import {
-  type EditPayoutMethodMutation,
-  type EditPayoutMethodMutationVariables,
-  ExpenseStatus,
-  type SavePayoutMethodMutation,
-  type SavePayoutMethodMutationVariables,
-} from '../../../lib/graphql/types/v2/graphql';
-import { ExpenseType, PayoutMethodType } from '../../../lib/graphql/types/v2/graphql';
-import {
-  NEW_PAYOUT_METHOD_ID,
-  PAYEE_SLUG_CREATE_LEGAL_ENTITY,
-  PAYEE_SLUG_FIND_ACCOUNT_I_ADMINISTER,
-  PAYEE_SLUG_NEW_VENDOR,
-  PAYEE_SLUG_VENDOR,
-} from '@/components/expenses/lib/constants';
+import type { PayoutMethod } from '../../../lib/graphql/types/v2/graphql';
+import { ExpenseStatus, ExpenseType, PayoutMethodType } from '../../../lib/graphql/types/v2/graphql';
+import { getPayeeChoice, getPayeeKind, PayeeKind } from '../lib/payee-choice';
+import { getPayoutMethodFieldName, type PayoutMethodSubmissionError } from '../lib/payout-method-submission-error';
+import { getLastUsedPayoutMethod } from '../lib/reconcile';
+import { NEW_PAYOUT_METHOD_ID } from '@/components/expenses/lib/constants';
 import type { PayPalSupportedCurrencies } from '@/lib/constants/currency';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import i18nPayoutMethodType from '@/lib/i18n/payout-method-type';
+import { areNamesMatching } from '@/lib/name-matching';
 import { objectKeys } from '@/lib/utils';
 
 import { ComboSelect } from '@/components/ComboSelect';
 import DateTime from '@/components/DateTime';
+import type { usePayoutMethodForm } from '@/components/expenses/usePayoutMethodForm';
 import { FormField } from '@/components/FormField';
 import { useModal } from '@/components/ModalContext';
 import { Badge } from '@/components/ui/Badge';
@@ -45,23 +37,107 @@ import { Button } from '../../ui/Button';
 import { RadioGroup, RadioGroupCard } from '../../ui/RadioGroup';
 import { useToast } from '../../ui/useToast';
 import { PayoutMethodDetailsContainer } from '../PayoutMethodDetails';
-import { Step } from '../SubmitExpenseFlowSteps';
+import { getExpenseStepHeading, Step } from '../SubmitExpenseFlowSteps';
 import { type ExpenseForm } from '../useExpenseForm';
+import type { ExpenseFormActions } from '../useExpenseFormActions';
 
 import { FormSectionContainer } from './FormSectionContainer';
 import { memoWithGetFormProps } from './helper';
-import { updateAccountLegalNameMutation } from './mutations';
 import { privateInfoYouAndHost, privateInfoYouCollectiveAndHost } from './PrivateInfoMessages';
 
 const getPayoutMethodHTMLId = (payoutMethodId: string) => `payout-method-option-${payoutMethodId}`;
+
+/** Scrolls to a payout method, as it might end up in a different place after being saved */
+const scrollToPayoutMethod = (payoutMethodId: string) => {
+  setTimeout(() => {
+    document
+      .getElementById(getPayoutMethodHTMLId(payoutMethodId))
+      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 100);
+};
+
+/**
+ * Shown in the payout method that made the expense submission fail (e.g. Wise rejected its details).
+ * Scrolls to itself and, when given the form fields prefix, flags and focuses the fields the API rejected.
+ */
+const PayoutMethodSubmissionErrorNotice = ({
+  error,
+  fieldsPrefix,
+}: {
+  error: PayoutMethodSubmissionError;
+  fieldsPrefix?: string;
+}) => {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const { setFieldError, setFieldTouched, values, errors } = useFormikContext();
+  // The rejected fields, with the value the API rejected. Set once the fields are rendered.
+  const [rejectedFields, setRejectedFields] = React.useState<{ name: string; message: string; value: unknown }[]>([]);
+  const valuesRef = React.useRef(values);
+  valuesRef.current = values;
+
+  React.useEffect(() => {
+    ref.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    const fieldNames = !fieldsPrefix
+      ? []
+      : error.fields.map(f => `${fieldsPrefix}.${getPayoutMethodFieldName(f.path)}`);
+    if (!fieldNames.length) {
+      return;
+    }
+
+    // Bank account fields load asynchronously: wait for the first one to be rendered
+    let attempts = 0;
+    const interval = setInterval(() => {
+      const firstInput = document.getElementById(`input-${fieldNames[0]}`) || document.getElementById(fieldNames[0]);
+      if (firstInput || ++attempts > 50) {
+        clearInterval(interval);
+        error.fields.forEach((field, idx) => setFieldTouched(fieldNames[idx], true, false));
+        setRejectedFields(
+          error.fields.map((field, idx) => ({
+            name: fieldNames[idx],
+            message: field.message,
+            value: get(valuesRef.current, fieldNames[idx]),
+          })),
+        );
+        firstInput?.focus();
+      }
+    }, 100);
+
+    return () => clearInterval(interval);
+  }, [error, fieldsPrefix, setFieldTouched]);
+
+  // Validation replaces all the form errors: keep showing each server error until its own field changes
+  React.useEffect(() => {
+    for (const field of rejectedFields) {
+      if (isEqual(get(values, field.name), field.value) && get(errors, field.name) !== field.message) {
+        setFieldError(field.name, field.message);
+      }
+    }
+  }, [rejectedFields, values, errors, setFieldError]);
+
+  return (
+    <div ref={ref} className="scroll-m-8">
+      <MessageBox type="error" data-cy="payout-method-submission-error">
+        <div className="mb-1 font-bold">
+          <FormattedMessage
+            defaultMessage="The expense could not be submitted because of the payout method details. Please review them and submit again."
+            id="PayoutMethodSubmissionError.title"
+          />
+        </div>
+        <div>{error.message}</div>
+      </MessageBox>
+    </div>
+  );
+};
 
 type PayoutMethodSectionProps = {
   inViewChange: (inView: boolean, entry: IntersectionObserverEntry) => void;
 } & ReturnType<typeof getFormProps>;
 
-function getFormProps(form: ExpenseForm) {
+type PayoutMethodFormContext = ExpenseForm | ReturnType<typeof usePayoutMethodForm>;
+
+function getFormProps(form: PayoutMethodFormContext) {
   return {
-    ...pick(form, ['setFieldTouched', 'setFieldValue', 'initialLoading', 'refresh', 'isSubmitting']),
+    ...pick(form, ['setFieldTouched', 'setFieldValue', 'setStatus', 'initialLoading', 'actions', 'isSubmitting']),
+    payoutMethodSubmissionError: get(form.status, 'payoutMethodError') as PayoutMethodSubmissionError | undefined,
     ...pick(form.values, ['payeeSlug', 'payoutMethodId', 'expenseTypeOption']),
     ...pick(form.startOptions, ['isInlineEdit']),
     ...pick(form.options, [
@@ -87,7 +163,8 @@ export const PayoutMethodSection = memoWithGetFormProps(function PayoutMethodSec
   const { inViewChange, ...rest } = props;
   return (
     <FormSectionContainer
-      step={Step.PAYOUT_METHOD}
+      id={Step.PAYOUT_METHOD}
+      {...getExpenseStepHeading(Step.PAYOUT_METHOD)}
       inViewChange={inViewChange}
       title={<FormattedMessage defaultMessage="Select a payout method" id="Ri4REE" />}
     >
@@ -100,15 +177,20 @@ export const PayoutMethodSection = memoWithGetFormProps(function PayoutMethodSec
 export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMethodFormContent(
   props: ReturnType<typeof getFormProps>,
 ) {
-  const [lastUsedPayoutMethod, setLastUsedPayoutMethod] =
-    React.useState<ExpenseForm['options']['payoutMethods'][number]>(null);
-  const [isLoading, setIsLoading] = React.useState(true);
+  const isLoading = props.initialLoading;
+  const lastUsedPayoutMethod = React.useMemo(
+    () =>
+      getLastUsedPayoutMethod(
+        { payoutMethods: props.payoutMethods, recentlySubmittedExpenses: props.recentlySubmittedExpenses },
+        props.payeeSlug,
+      ),
+    [props.payoutMethods, props.recentlySubmittedExpenses, props.payeeSlug],
+  );
   const { LoggedInUser } = useLoggedInUser();
 
-  const isLoadingPayee = props.payeeSlug && !props.payeeSlug.startsWith('__') && props.payee?.slug !== props.payeeSlug;
-  const isPickingProfileAdministered = [PAYEE_SLUG_FIND_ACCOUNT_I_ADMINISTER, PAYEE_SLUG_CREATE_LEGAL_ENTITY].includes(
-    props.payeeSlug,
-  );
+  const payeeChoice = getPayeeChoice({ payeeSlug: props.payeeSlug });
+  const isLoadingPayee = payeeChoice.kind === PayeeKind.ACCOUNT && props.payee?.slug !== props.payeeSlug;
+  const isPickingProfileAdministered = payeeChoice.isAdministeredAccountPicker;
 
   const payoutMethods = React.useMemo(() => {
     if (!props.payoutMethods) {
@@ -122,59 +204,26 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
     return [lastUsedPayoutMethod, ...(props.payoutMethods?.filter(p => p.id !== lastUsedPayoutMethod.id) || [])];
   }, [props.payoutMethods, lastUsedPayoutMethod]);
 
-  const { setFieldValue, setFieldTouched, refresh } = props;
-  React.useEffect(() => {
-    const lastSubmittedExpenseByPayee = (props.recentlySubmittedExpenses?.nodes || [])
-      .filter(e => e && e.payee.slug === props.payeeSlug && e.payoutMethod?.id)
-      .find(() => true);
-    const lastUsedPayoutMethodId = lastSubmittedExpenseByPayee?.payoutMethod?.id;
-    const lastUsed = lastUsedPayoutMethodId && (props.payoutMethods || []).find(p => p.id === lastUsedPayoutMethodId);
+  // The selection defaults to the last used payout method, or the first one (see the form reconcile rules)
+  const { setFieldValue, setFieldTouched, setStatus } = props;
 
-    if (lastUsed) {
-      setLastUsedPayoutMethod(lastUsed);
-    } else {
-      setLastUsedPayoutMethod(null);
-    }
-
-    const expensePayoutMethodId = props.expense?.payoutMethod?.id;
-    const isEditingExistingExpensePayoutMethod =
-      expensePayoutMethodId &&
-      (props.payeeSlug === props.expense?.payee?.slug || (props.isInlineEdit && !props.payeeSlug));
-
-    if (!isEditingExistingExpensePayoutMethod) {
-      if (!props.payoutMethodId && lastUsed) {
-        setFieldValue('payoutMethodId', lastUsed?.id);
-      } else if (
-        props.payoutMethodId !== NEW_PAYOUT_METHOD_ID &&
-        (!props.payoutMethodId || !payoutMethods.some(p => p.id === props.payoutMethodId))
-      ) {
-        setFieldValue('payoutMethodId', payoutMethods.at(0)?.id ?? '');
-      }
-    }
-
-    if (!props.initialLoading) {
-      setIsLoading(false);
-    }
-  }, [
-    props.initialLoading,
-    props.isInlineEdit,
-    props.payeeSlug,
-    props.recentlySubmittedExpenses,
-    props.expense?.payee?.slug,
-    props.expense?.payoutMethod?.id,
-    setFieldValue,
-    props.payoutMethodId,
-    props.payoutMethods,
-    payoutMethods,
-  ]);
+  // Once the payout method is fixed, the error from the previous submission no longer applies
+  const onPayoutMethodSaved = React.useCallback(
+    (payoutMethodId: string) => {
+      setStatus?.(undefined);
+      scrollToPayoutMethod(payoutMethodId);
+    },
+    [setStatus],
+  );
 
   const isNewPayoutMethodSelected = !isLoadingPayee && props.payoutMethodId === NEW_PAYOUT_METHOD_ID;
-  const isVendor = props.payeeSlug === PAYEE_SLUG_VENDOR || props.payee?.type === CollectiveType.VENDOR;
+  const isVendor = payeeChoice.kind === PayeeKind.VENDOR_PICKER || props.payee?.type === CollectiveType.VENDOR;
   const hasInviteeInfo =
     props.invitee &&
     (('email' in props.invitee && props.invitee.email) ||
       ('slug' in props.invitee && props.invitee.slug) ||
-      ('organization' in props.invitee && props.invitee.organization?.slug));
+      // Only the organization invitee has an `organization`
+      ('organization' in props.invitee && (props.invitee.organization as { slug?: string } | undefined)?.slug));
   const hasPayeeOrInviteeInfo = props.payee || hasInviteeInfo;
   const payeeIsCollectiveFamilyType =
     props.payee && (AccountTypesWithHost as readonly string[]).includes(props.payee.type);
@@ -182,33 +231,8 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
   const hasSuitablePayoutMethodOption = payoutMethods?.length > 0;
   const payeeHostIsTrusted = props.payee && 'host' in props.payee && props.payee.host?.isTrustedHost;
 
-  const onPaymentMethodDeleted = React.useCallback(
-    async deletedPayoutMethodId => {
-      if (deletedPayoutMethodId === props.payoutMethodId) {
-        setFieldValue('payoutMethodId', '');
-      }
-      await refresh();
-    },
-    [props.payoutMethodId, refresh, setFieldValue],
-  );
-
-  const onPaymentMethodEdited = React.useCallback(
-    async newPayoutMethodId => {
-      await refresh();
-      setFieldValue('payoutMethodId', newPayoutMethodId);
-      // Scroll to the payout method, as it might end up in a different place
-      setTimeout(() => {
-        const payoutMethodElement = document.getElementById(getPayoutMethodHTMLId(newPayoutMethodId));
-        if (payoutMethodElement) {
-          payoutMethodElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }, 100);
-    },
-    [refresh, setFieldValue],
-  );
-
   if (isVendor && !props.isHostAdmin) {
-    if (!props.payee || props.payee?.['hasPayoutMethod']) {
+    if (!props.payee || ('hasPayoutMethod' in props.payee && props.payee.hasPayoutMethod)) {
       return (
         <MessageBox type="info">
           <FormattedMessage defaultMessage="The vendor payout method is managed by the host." id="KnF5xM" />
@@ -231,6 +255,19 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
 
   return (
     <div>
+      {/* The API only pays a vendor with a saved payout method: host admins must save it before submitting */}
+      {isVendor &&
+        props.payee &&
+        props.payee.slug === props.payeeSlug &&
+        !('hasPayoutMethod' in props.payee && props.payee.hasPayoutMethod) && (
+          <MessageBox type="warning" mb={3} fontSize="12px">
+            <FormattedMessage
+              defaultMessage="This vendor doesn't have a saved payout method. Add one below and save it before submitting."
+              id="cAq31L"
+            />
+          </MessageBox>
+        )}
+
       {/* Cross-host scenario messages */}
       {payeeIsCollectiveFamilyType && !payeeIsSameHost && (
         <React.Fragment>
@@ -276,7 +313,7 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
       !isLoadingPayee &&
       !isPickingProfileAdministered &&
       !isVendor &&
-      props.payeeSlug !== PAYEE_SLUG_NEW_VENDOR &&
+      payeeChoice.kind !== PayeeKind.NEW_VENDOR &&
       !props.isAdminOfPayee &&
       !props.isAdminOfPayeeHost &&
       !(props.expense?.status === ExpenseStatus.DRAFT && !props.loggedInAccount) ? (
@@ -293,7 +330,7 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
             />
           )}
         </MessageBox>
-      ) : props.payeeSlug === PAYEE_SLUG_NEW_VENDOR ? (
+      ) : payeeChoice.kind === PayeeKind.NEW_VENDOR ? (
         <MessageBox type="info">
           <FormattedMessage defaultMessage="Save the vendor information to create a payout method" id="E8oTcs" />
         </MessageBox>
@@ -314,15 +351,23 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
                 payoutMethod={p}
                 payeeSlug={props.payeeSlug}
                 payee={props.payee}
+                host={props.host}
                 isChecked={p.id === props.payoutMethodId}
                 isEditable
-                onPaymentMethodDeleted={onPaymentMethodDeleted}
-                onPaymentMethodEdited={onPaymentMethodEdited}
+                submissionError={
+                  props.payoutMethodSubmissionError?.payoutMethodId === p.id ? props.payoutMethodSubmissionError : null
+                }
+                actions={props.actions}
+                onPayoutMethodSaved={onPayoutMethodSaved}
                 setNameMismatchReason={reason => setFieldValue('payoutMethodNameDiscrepancyReason', reason)}
-                refresh={props.refresh}
                 account={props.account}
                 disableWarningMessages={
-                  payeeIsCollectiveFamilyType && !LoggedInUser.isAdminOfCollective(props.payee['host'])
+                  // A logged out user is not an admin
+                  payeeIsCollectiveFamilyType &&
+                  !LoggedInUser?.isAdminOfCollective(
+                    (props.payee as { host?: Parameters<NonNullable<typeof LoggedInUser>['isAdminOfCollective']>[0] })
+                      .host,
+                  )
                 }
                 disableNameMismatchWarning={payeeIsCollectiveFamilyType && !payeeIsSameHost}
                 isPaypalConnectEnabled={props['isPaypalConnectEnabled']}
@@ -336,7 +381,7 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
           )}
 
           {!(isLoading || isLoadingPayee) &&
-            props.newPayoutMethodTypes?.length > 0 &&
+            (props.newPayoutMethodTypes?.length ?? 0) > 0 &&
             !(isVendor && payoutMethods.length > 0) &&
             (!payeeIsCollectiveFamilyType ||
               // Cross-host: let an admin of the recipient host add a new payout method on the host
@@ -371,7 +416,19 @@ export const PayoutMethodFormContent = memoWithGetFormProps(function PayoutMetho
   );
 }, getFormProps);
 
-function generatePayoutMethodName(intl: IntlShape, type: PayoutMethodType, data) {
+type PayoutMethodNameData = {
+  content?: string;
+  email?: string;
+  accountHolderName?: string;
+  currency?: string;
+  details?: Record<string, string | undefined>;
+};
+
+function generatePayoutMethodName(
+  intl: IntlShape,
+  type: PayoutMethodType | null | undefined,
+  data: PayoutMethodNameData,
+) {
   switch (type) {
     case PayoutMethodType.PAYPAL:
       return data.email;
@@ -395,17 +452,20 @@ function generatePayoutMethodName(intl: IntlShape, type: PayoutMethodType, data)
   }
 }
 
-export function NewPayoutMethodOptionWrapper(props?: Partial<NewPayoutMethodOptionProps>) {
-  const form = useFormikContext() as ExpenseForm;
-  return <NewPayoutMethodOption {...props} {...NewPayoutMethodOption.getFormProps(form)} />;
+function NewPayoutMethodOptionWrapper() {
+  const form = useFormikContext() as PayoutMethodFormContext;
+  return <NewPayoutMethodOption {...NewPayoutMethodOption.getFormProps(form)} />;
 }
 
-type NewPayoutMethodOptionProps = ReturnType<typeof getNewPayoutMethodOptionFormProps>;
+type NewPayoutMethodOptionProps = Omit<ReturnType<typeof getNewPayoutMethodOptionFormProps>, 'submissionError'> & {
+  submissionError?: PayoutMethodSubmissionError;
+};
 
-function getNewPayoutMethodOptionFormProps(form: ExpenseForm) {
+function getNewPayoutMethodOptionFormProps(form: PayoutMethodFormContext) {
   return {
-    ...pick(form, ['setFieldValue', 'setFieldTouched', 'validateForm', 'refresh', 'isSubmitting']),
+    ...pick(form, ['setFieldValue', 'setFieldTouched', 'validateForm', 'actions', 'isSubmitting']),
     ...pick(form.values, ['newPayoutMethod', 'payeeSlug']),
+    submissionError: get(form.status, 'payoutMethodError') as PayoutMethodSubmissionError | undefined,
     ...pick(form.options, [
       'account',
       'newPayoutMethodTypes',
@@ -419,13 +479,15 @@ function getNewPayoutMethodOptionFormProps(form: ExpenseForm) {
 }
 
 // eslint-disable-next-line prefer-arrow-callback
-const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMethodOption(props: NewPayoutMethodOptionProps) {
+export const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMethodOption(
+  props: NewPayoutMethodOptionProps,
+) {
   const intl = useIntl();
   const { toast } = useToast();
   const [creatingPayoutMethod, setIsCreatingPayoutMethod] = React.useState(false);
   const disabled = props.isSubmitting;
 
-  const { setFieldValue, setFieldTouched, validateForm, refresh } = props;
+  const { setFieldValue, setFieldTouched, validateForm, actions } = props;
 
   const isNewPaypalConnect = props.isPaypalConnectEnabled && props.newPayoutMethod?.type === PayoutMethodType.PAYPAL;
 
@@ -434,22 +496,6 @@ const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMethodOptio
   const payeeHost = props.payee && 'host' in props.payee ? props.payee.host : null;
   const isCrossHostPayee = Boolean(payeeHost && props.host && payeeHost.id !== props.host.id);
   const payoutMethodAccount = isCrossHostPayee ? payeeHost : props.payee;
-
-  const [createPayoutMethod] = useMutation<SavePayoutMethodMutation, SavePayoutMethodMutationVariables>(
-    gql`
-      mutation SavePayoutMethod($payoutMethod: PayoutMethodInput!, $payeeSlug: String!) {
-        createPayoutMethod(payoutMethod: $payoutMethod, account: { slug: $payeeSlug }) {
-          id
-        }
-      }
-    `,
-    {
-      variables: {
-        payoutMethod: { ...props.newPayoutMethod },
-        payeeSlug: isCrossHostPayee ? payeeHost.slug : props.payeeSlug,
-      },
-    },
-  );
 
   const onSaveButtonClick = React.useCallback(async () => {
     try {
@@ -461,7 +507,8 @@ const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMethodOptio
           setFieldTouched('payoutMethodNameDiscrepancyReason');
         }
 
-        for (const k of objectKeys(formErrors.newPayoutMethod)) {
+        // `newPayoutMethod` errors are undefined when only the discrepancy reason has an error
+        for (const k of objectKeys(formErrors.newPayoutMethod ?? {})) {
           setFieldTouched(`newPayoutMethod.${k}`);
         }
 
@@ -474,11 +521,7 @@ const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMethodOptio
         return;
       }
       setIsCreatingPayoutMethod(true);
-      const response = await createPayoutMethod();
-      const newPayoutMethodId = response.data.createPayoutMethod.id;
-      await refresh();
-      setFieldValue('payoutMethodId', newPayoutMethodId);
-      setFieldValue('newPayoutMethod', { data: {} });
+      await actions.savePayoutMethod({ ...props.newPayoutMethod });
       toast({
         variant: 'success',
         message: intl.formatMessage({ defaultMessage: 'Payout method created', id: 'RHYtWe' }),
@@ -488,23 +531,14 @@ const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMethodOptio
     } finally {
       setIsCreatingPayoutMethod(false);
     }
-  }, [createPayoutMethod, intl, props.newPayoutMethod, refresh, setFieldTouched, setFieldValue, toast, validateForm]);
+  }, [actions, intl, props.newPayoutMethod, props.isPaypalConnectEnabled, setFieldTouched, toast, validateForm]);
 
   const onPaypalConnectSuccess = React.useCallback(
     async ({ payoutMethodId }: { payoutMethodId: string }) => {
       try {
         setIsCreatingPayoutMethod(true);
-        await refresh();
-        setFieldValue('payoutMethodId', payoutMethodId);
-        setFieldValue('newPayoutMethod', { data: {} });
-
-        // Scroll to the payout method, as it might end up in a different place
-        setTimeout(() => {
-          const payoutMethodElement = document.getElementById(getPayoutMethodHTMLId(payoutMethodId));
-          if (payoutMethodElement) {
-            payoutMethodElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }
-        }, 100);
+        await actions.selectConnectedPayoutMethod(payoutMethodId);
+        scrollToPayoutMethod(payoutMethodId);
 
         toast({
           variant: 'success',
@@ -518,7 +552,7 @@ const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMethodOptio
         setIsCreatingPayoutMethod(false);
       }
     },
-    [intl, setFieldValue, toast, refresh],
+    [intl, toast, actions],
   );
 
   const onPaypalConnectError = React.useCallback(
@@ -530,7 +564,7 @@ const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMethodOptio
 
   const newPayoutMethodComboOptions = React.useMemo(
     () =>
-      props.newPayoutMethodTypes.map(m => ({
+      props.newPayoutMethodTypes!.map(m => ({
         value: m,
         label: i18nPayoutMethodType(intl, m),
       })),
@@ -538,7 +572,7 @@ const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMethodOptio
   );
 
   const onPayoutMethodTypeChange = React.useCallback(
-    value => {
+    (value: string) => {
       setFieldValue('newPayoutMethod.data', {});
       setFieldValue('newPayoutMethod.type', value as PayoutMethodType);
     },
@@ -548,19 +582,22 @@ const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMethodOptio
   const isLegalNameFuzzyMatched = React.useMemo(() => {
     const accountHolderName: string = (props.newPayoutMethod.data?.accountHolderName ?? '')?.trim();
     const payeeLegalName: string = props.payee?.legalName ?? props.payee?.name ?? '';
-    return !accountHolderName || accountHolderName.toLowerCase() === payeeLegalName.trim().toLowerCase();
+    return !accountHolderName || areNamesMatching(accountHolderName, payeeLegalName);
   }, [props.newPayoutMethod.data?.accountHolderName, props.payee?.legalName, props.payee?.name]);
 
   const hasLegalNameMismatch =
     props.newPayoutMethod.data?.accountHolderName?.length &&
     props.newPayoutMethod.type === PayoutMethodType.BANK_ACCOUNT &&
     props.payeeSlug &&
-    !props.payeeSlug.startsWith('__') &&
+    getPayeeKind(props.payeeSlug) === PayeeKind.ACCOUNT &&
     props.payeeSlug === props.payee?.slug &&
     !isLegalNameFuzzyMatched;
 
   return (
     <div className="space-y-3 p-2">
+      {props.submissionError?.payoutMethodId === NEW_PAYOUT_METHOD_ID && !creatingPayoutMethod && (
+        <PayoutMethodSubmissionErrorNotice error={props.submissionError} fieldsPrefix="newPayoutMethod" />
+      )}
       {creatingPayoutMethod ? (
         <Skeleton className="h-6 w-full" />
       ) : (
@@ -653,7 +690,7 @@ const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMethodOptio
           {isNewPaypalConnect ? (
             <PaypalConnectButton
               className="w-full"
-              accountId={payoutMethodAccount.id}
+              accountId={payoutMethodAccount!.id}
               onSuccess={onPaypalConnectSuccess}
               onError={onPaypalConnectError}
               loading={creatingPayoutMethod}
@@ -680,22 +717,28 @@ const NewPayoutMethodOption = memoWithGetFormProps(function NewPayoutMethodOptio
 }, getNewPayoutMethodOptionFormProps);
 
 type PayoutMethodRadioGroupItemProps = {
-  payoutMethod: ExpenseForm['options']['payoutMethods'][number];
-  payee: ExpenseForm['options']['payee'];
-  payeeSlug: ExpenseForm['values']['payeeSlug'];
-  host?: ExpenseForm['options']['host'];
+  // The expense page query selects the expense's own payout method without these two dates
+  payoutMethod: NonNullable<ReturnType<typeof getFormProps>['payoutMethods']>[number] &
+    Partial<Pick<PayoutMethod, 'createdAt' | 'updatedAt'>>;
+  payee: ReturnType<typeof getFormProps>['payee'];
+  payeeSlug: ReturnType<typeof getFormProps>['payeeSlug'];
+  host?: ReturnType<typeof getFormProps>['host'];
   isChecked?: boolean;
   isEditable?: boolean;
   isSubmitting?: boolean;
   archived?: boolean;
   /** Hide quick actions to correct missing currency or mismatch name */
-  disableWarningMessages?: boolean;
+  disableWarningMessages?: boolean | null;
   /** Hide the legal name mismatch warning (e.g. cross-host payments where the payout method belongs to the recipient Host, not the payee) */
-  disableNameMismatchWarning?: boolean;
-  onPaymentMethodDeleted: (deletedPayoutMethodId) => void;
-  onPaymentMethodEdited: (newPayoutMethodId: string) => void;
+  disableNameMismatchWarning?: boolean | null;
+  /** The payout method mutations, which resync and select their result */
+  actions: Pick<
+    ExpenseFormActions,
+    'savePayoutMethod' | 'selectConnectedPayoutMethod' | 'removePayoutMethod' | 'updateLegalName'
+  >;
+  /** Called once the payout method was edited or reconnected */
+  onPayoutMethodSaved?: (payoutMethodId: string) => void;
   setNameMismatchReason?: (reason: string) => void;
-  refresh?: () => void;
   Component?: React.ComponentType<{
     value?: string;
     showSubcontent?: boolean;
@@ -703,7 +746,9 @@ type PayoutMethodRadioGroupItemProps = {
     subContent: React.ReactNode;
   }>;
   moreActions?: React.ReactNode;
-  account?: ExpenseForm['options']['account'];
+  /** The error that made the expense submission fail because of this payout method's details */
+  submissionError?: PayoutMethodSubmissionError | null;
+  account?: ReturnType<typeof getFormProps>['account'];
   isPaypalConnectEnabled?: boolean;
 };
 
@@ -727,13 +772,13 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
   const isLegalNameFuzzyMatched = React.useMemo(() => {
     const accountHolderName: string = props.payoutMethod.data?.accountHolderName ?? '';
     const payeeLegalName: string = props.payee?.legalName ?? props.payee?.name ?? '';
-    return accountHolderName.trim().toLowerCase() === payeeLegalName.trim().toLowerCase();
+    return areNamesMatching(accountHolderName, payeeLegalName);
   }, [props.payoutMethod.data?.accountHolderName, props.payee?.legalName, props.payee?.name]);
 
   const hasLegalNameMismatch =
     props.payoutMethod.type === PayoutMethodType.BANK_ACCOUNT &&
     props.payeeSlug &&
-    !props.payeeSlug.startsWith('__') &&
+    getPayeeKind(props.payeeSlug) === PayeeKind.ACCOUNT &&
     props.payeeSlug === props.payee?.slug &&
     !isLegalNameFuzzyMatched;
   const isOpen = props.isChecked;
@@ -743,21 +788,19 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
   const [keepNameDifferent, setKeepNameDifferent] = React.useState(false);
   const [legalNameUpdated, setLegalNameUpdated] = React.useState(false);
 
-  const [submitLegalNameMutation, { loading }] = useMutation(updateAccountLegalNameMutation, {
-    variables: {
-      account: {
-        id: props.payee?.id,
-        legalName: props.payoutMethod.data?.accountHolderName,
-      },
-    },
-    onCompleted: () => {
-      props.refresh?.();
-    },
-  });
+  // The details were rejected on submission: open the editor so they can be fixed
+  React.useEffect(() => {
+    if (props.submissionError && isEditable) {
+      setIsEditingPayoutMethod(true);
+    }
+  }, [props.submissionError, isEditable]);
 
+  const [loading, setLoading] = React.useState(false);
+  const { actions, onPayoutMethodSaved } = props;
   const onUpdateLegalNameToMatch = React.useCallback(async () => {
     try {
-      await submitLegalNameMutation();
+      setLoading(true);
+      await actions.updateLegalName(props.payee?.id as string, props.payoutMethod.data?.accountHolderName);
       setLegalNameUpdated(true);
       toast({
         variant: 'success',
@@ -765,34 +808,15 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
       });
     } catch (e) {
       toast({ variant: 'error', message: i18nGraphqlException(intl, e) });
+    } finally {
+      setLoading(false);
     }
-  }, [submitLegalNameMutation, toast, intl]);
-
-  // Connect/edit/delete callbacks
-  const [deletePayoutMethod] = useMutation(gql`
-    mutation DeletePayoutMethod($payoutMethodId: String!) {
-      removePayoutMethod(payoutMethodId: $payoutMethodId) {
-        id
-      }
-    }
-  `);
-
-  const [editPayoutMethod] = useMutation<EditPayoutMethodMutation, EditPayoutMethodMutationVariables>(gql`
-    mutation EditPayoutMethod($payoutMethod: PayoutMethodInput!) {
-      editPayoutMethod(payoutMethod: $payoutMethod) {
-        id
-        name
-        data
-        isSaved
-        type
-      }
-    }
-  `);
+  }, [actions, props.payee?.id, props.payoutMethod.data?.accountHolderName, toast, intl]);
 
   const { showConfirmationModal } = useModal();
 
   const onDeleteClick = React.useCallback(
-    e => {
+    (e: React.SyntheticEvent) => {
       e.stopPropagation();
       e.preventDefault();
       showConfirmationModal({
@@ -818,12 +842,7 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
         children: <PayoutMethodLabel showIcon payoutMethod={props.payoutMethod} />,
         onConfirm: async () => {
           try {
-            await deletePayoutMethod({
-              variables: {
-                payoutMethodId: props.payoutMethod?.id,
-              },
-            });
-            await props.onPaymentMethodDeleted(props.payoutMethod.id);
+            await actions.removePayoutMethod(props.payoutMethod.id);
             toast({
               variant: 'success',
               message: props.payoutMethod?.canBeDeleted ? (
@@ -845,30 +864,27 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
         variant: 'destructive',
       });
     },
-    [intl, deletePayoutMethod, props, showConfirmationModal, toast],
+    [intl, actions, props.payoutMethod, showConfirmationModal, toast],
   );
 
-  const onEditClick = React.useCallback(e => {
+  const onEditClick = React.useCallback((e: React.SyntheticEvent) => {
     e.stopPropagation();
     e.preventDefault();
     setIsEditingPayoutMethod(true);
   }, []);
 
-  const { onPaymentMethodEdited } = props;
   const onSaveClick = React.useCallback(
-    async values => {
+    async (values: { editingPayoutMethod: Parameters<typeof actions.savePayoutMethod>[0] }) => {
       try {
         setIsLoadingEditPayoutMethod(true);
-        const response = await editPayoutMethod({
-          variables: {
-            payoutMethod: pick(values.editingPayoutMethod, ['id', 'isSaved', 'name', 'data', 'type']),
-          },
-        });
+        const payoutMethodId = await actions.savePayoutMethod(
+          pick(values.editingPayoutMethod, ['id', 'isSaved', 'name', 'data', 'type']),
+        );
         toast({
           variant: 'success',
           message: <FormattedMessage defaultMessage="Payout Method edit successfully" id="cFfn2l" />,
         });
-        await onPaymentMethodEdited(response.data.editPayoutMethod.id);
+        onPayoutMethodSaved?.(payoutMethodId);
         setIsEditingPayoutMethod(false);
         return CONFIRMATION_MODAL_TERMINATE;
       } catch (e) {
@@ -880,19 +896,20 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
         setIsLoadingEditPayoutMethod(false);
       }
     },
-    [editPayoutMethod, intl, onPaymentMethodEdited, toast],
+    [actions, intl, onPayoutMethodSaved, toast],
   );
 
   return (
     <Formik
       onSubmit={onSaveClick}
+      enableReinitialize // Pick up resynced data for the same payout method
       initialValues={{
         editingPayoutMethod: {
           ...omit(props.payoutMethod, ['__typename']),
         },
       }}
     >
-      {({ setFieldTouched, setFieldValue, values, submitForm }) => (
+      {({ setFieldTouched, setFieldValue, values, submitForm, resetForm }) => (
         <CardComponent
           id={getPayoutMethodHTMLId(props.payoutMethod.id)}
           value={props.payoutMethod.id}
@@ -907,6 +924,12 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
                   <Skeleton className="h-6 w-full" />
                 ) : (
                   <div className="space-y-2">
+                    {props.submissionError && (
+                      <PayoutMethodSubmissionErrorNotice
+                        error={props.submissionError}
+                        fieldsPrefix="editingPayoutMethod"
+                      />
+                    )}
                     <PayoutMethodForm
                       required
                       alwaysSave
@@ -951,6 +974,7 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
                     disabled={isLoadingEditPayoutMethod || props.isSubmitting}
                     variant="secondary"
                     onClick={() => {
+                      resetForm();
                       setIsEditingPayoutMethod(false);
                     }}
                   >
@@ -960,7 +984,7 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
                   props.isPaypalConnectEnabled &&
                   !values.editingPayoutMethod.isVerified ? (
                     <PaypalConnectButton
-                      accountId={payoutMethodAccount.id}
+                      accountId={payoutMethodAccount!.id}
                       payoutMethodId={values.editingPayoutMethod.id}
                       onSuccess={async ({ payoutMethodId }) => {
                         try {
@@ -969,7 +993,8 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
                           const hasCreatedNewPayoutMethod = values.editingPayoutMethod.id !== payoutMethodId;
                           setIsLoadingEditPayoutMethod(true);
                           setIsEditingPayoutMethod(false);
-                          await onPaymentMethodEdited(payoutMethodId);
+                          await actions.selectConnectedPayoutMethod(payoutMethodId);
+                          onPayoutMethodSaved?.(payoutMethodId);
                           toast({
                             variant: 'success',
                             title: (
@@ -1003,7 +1028,7 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
                           'data.currency',
                         ) as unknown as (typeof PayPalSupportedCurrencies)[number]
                       }
-                      alias={get(values.editingPayoutMethod, 'name')}
+                      alias={get(values.editingPayoutMethod, 'name') as string | undefined}
                     />
                   ) : (
                     <Button loading={isLoadingEditPayoutMethod} onClick={submitForm}>
@@ -1016,19 +1041,21 @@ export const PayoutMethodRadioGroupItem = function PayoutMethodRadioGroupItem(pr
               <div className="relative rounded-xl bg-muted p-4 text-sm text-muted-foreground">
                 <div>
                   <FormattedMessage defaultMessage="Connected on" id="jOD/TD" />{' '}
-                  <DateTime value={props.payoutMethod.createdAt} dateStyle="medium" />
+                  {/* `archived` is only set by `PayoutMethodsTable`, whose methods select both dates */}
+                  <DateTime value={props.payoutMethod.createdAt!} dateStyle="medium" />
                 </div>
                 <div>
                   <FormattedMessage defaultMessage="Last update" id="transactions.import.lastUpdate" />{' '}
-                  <DateTime value={props.payoutMethod.updatedAt} dateStyle="medium" />
+                  <DateTime value={props.payoutMethod.updatedAt!} dateStyle="medium" />
                 </div>
               </div>
             ) : (
               <div className="flex flex-col gap-4">
+                {props.submissionError && <PayoutMethodSubmissionErrorNotice error={props.submissionError} />}
                 <PayoutMethodDetailsContainer
                   payoutMethod={props.payoutMethod}
                   maxItems={3}
-                  className={props.archived && 'text-gray-500!'}
+                  className={props.archived ? 'text-gray-500!' : undefined}
                   privateMessage={
                     props.account?.policies?.COLLECTIVE_ADMINS_CAN_SEE_PAYOUT_METHODS
                       ? privateInfoYouCollectiveAndHost

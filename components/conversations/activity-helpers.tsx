@@ -13,16 +13,47 @@ import { UserMinus as UnapprovedIcon } from '@styled-icons/feather/UserMinus';
 import { SyncAlt as MoveIcon } from '@styled-icons/material/SyncAlt';
 import { Update as UpdateIcon } from '@styled-icons/material/Update';
 import { AlertCircleIcon, AlertOctagonIcon, InfoIcon, Lock as LockIcon } from 'lucide-react';
+import type { MessageDescriptor } from 'react-intl';
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
+import type { DefaultTheme } from 'styled-components';
 
 import { renderDetailsString } from '../../lib/transactions';
-import { ExpenseStatus, type Transaction } from '@/lib/graphql/types/v2/graphql';
+import { type Activity, ExpenseStatus } from '@/lib/graphql/types/v2/graphql';
+
+import type { ExpensePageExpense } from '../expenses/types/ExpensePage';
+
+import {
+  getExpenseUpdatedIcon,
+  getExpenseUpdatedMessage,
+  isSystemExpenseUpdate,
+  renderExpenseUpdatedActivityDetails,
+} from './ExpenseUpdatedActivity';
+
+/** The `data` of an activity, a JSON object whose content depends on the activity type */
+type ActivityData = Activity['data'];
+
+/** The transaction of an activity, as the expense page query selects it */
+export type ActivityTransaction = NonNullable<NonNullable<ExpensePageExpense['activities']>[number]>['transaction'];
+
+type ExpenseTransactionRendererProps = {
+  activity?: { transaction?: ActivityTransaction | null };
+};
+
+type ActivityInfo = {
+  type: 'info' | 'success' | 'error' | 'warning';
+  icon: React.ComponentType<{ size?: number | string; color?: string }>;
+  message: MessageDescriptor;
+  // Declared as methods so that callbacks can narrow the type of `data`
+  getMessage?(data: ActivityData): MessageDescriptor | null;
+  getIcon?(data: ActivityData): React.ComponentType<{ size?: number | string; color?: string }> | null;
+  renderDetails?(data: ActivityData): React.ReactNode;
+  DataRenderer?: React.ComponentType<ExpenseTransactionRendererProps>;
+};
 
 /**
  * Defines activities display metadata.
- * **All** keys must have a matching entry in `MESSAGES` below.
  */
-export const ACTIVITIES_INFO = {
+export const ACTIVITIES_INFO: Record<string, ActivityInfo> = {
   COLLECTIVE_EXPENSE_CREATED: {
     type: 'info',
     icon: PlusIcon,
@@ -70,8 +101,14 @@ export const ACTIVITIES_INFO = {
       id: 'Expense.Activity.Updated',
       defaultMessage: 'Expense updated',
     }),
-    renderDetails: ({ previousData, expense }) => {
-      if (previousData?.status !== ExpenseStatus.PENDING && expense?.status === ExpenseStatus.PENDING) {
+    getMessage: getExpenseUpdatedMessage,
+    getIcon: getExpenseUpdatedIcon,
+    renderDetails: (data: ActivityData) => {
+      const { previousData, expense } = data || {};
+      if (isSystemExpenseUpdate(data)) {
+        // Tax form and payout method changes don't modify the expense itself
+        return renderExpenseUpdatedActivityDetails(data);
+      } else if (previousData?.status !== ExpenseStatus.PENDING && expense?.status === ExpenseStatus.PENDING) {
         return (
           <FormattedMessage
             defaultMessage="The expense has been modified and re-submitted for approval by the collective."
@@ -123,7 +160,15 @@ export const ACTIVITIES_INFO = {
       id: 'Expense.Activity.Processing',
       defaultMessage: 'Expense processing',
     }),
-    renderDetails: ({ estimatedDelivery, reference, payoutResponse }) => {
+    renderDetails: ({
+      estimatedDelivery,
+      reference,
+      payoutResponse,
+    }: {
+      estimatedDelivery?: string;
+      reference?: string;
+      payoutResponse?: { payout_batch_id?: string };
+    }) => {
       const batchId = payoutResponse?.payout_batch_id;
       if (!estimatedDelivery && !reference && !batchId) {
         return null;
@@ -167,8 +212,10 @@ export const ACTIVITIES_INFO = {
       id: 'Expense.Activity.Error',
       defaultMessage: 'Expense error',
     }),
-    renderDetails: ({ error }) => {
-      const message = error?.message || (
+    renderDetails: ({ error }: { error?: { name?: string; message?: string; details?: { issue: string }[] } }) => {
+      // `error` holds the API-sanitized summary (see `sanitizeActivityData`); newer rows written by
+      // provider webhooks may only carry an error name.
+      const message = error?.message || error?.name || (
         <FormattedMessage defaultMessage="An unknown error occurred" id="Error.Unknown" />
       );
       let details = null;
@@ -284,8 +331,8 @@ export const ACTIVITIES_INFO = {
   },
 };
 
-export const getActivityColors = (activityType, theme) => {
-  switch (ACTIVITIES_INFO[activityType]?.type) {
+export const getActivityColors = (activityType: string | undefined, theme: DefaultTheme) => {
+  switch (activityType ? ACTIVITIES_INFO[activityType]?.type : undefined) {
     case 'info':
       return { text: theme.colors.blue[500], border: theme.colors.blue[500] };
     case 'success':
@@ -297,32 +344,36 @@ export const getActivityColors = (activityType, theme) => {
   }
 };
 
-export const getActivityIcon = (activity, theme, size = 18) => {
-  const IconComponent = ACTIVITIES_INFO[activity.type]?.icon || UpdateIcon;
+export const getActivityIcon = (activity: Partial<Pick<Activity, 'type' | 'data'>>, theme: DefaultTheme, size = 18) => {
+  const activityInfo = activity.type ? ACTIVITIES_INFO[activity.type] : undefined;
+  const IconComponent = activityInfo?.getIcon?.(activity.data) || activityInfo?.icon || UpdateIcon;
   const colors = getActivityColors(activity.type, theme);
   return <IconComponent size={size} color={colors.border} />;
 };
 
-export const isSupportedActivity = activity => {
-  return Object.prototype.hasOwnProperty.call(ACTIVITIES_INFO, activity.type);
+/** The title of the activity, which can depend on its data (e.g. tax form or payout method changes) */
+export const getActivityMessage = (
+  activity: Partial<Pick<Activity, 'type' | 'data'>> | undefined,
+): MessageDescriptor | undefined => {
+  const activityInfo = activity?.type ? ACTIVITIES_INFO[activity.type] : undefined;
+  return activityInfo?.getMessage?.(activity!.data) || activityInfo?.message;
 };
 
-interface ExpenseTransactionRendererProps {
-  activity?: {
-    transaction: Pick<Transaction, 'type'> & Parameters<typeof renderDetailsString>[0];
-  };
-}
+export const isSupportedActivity = (activity: Partial<Pick<Activity, 'type'>>) => {
+  return Object.prototype.hasOwnProperty.call(ACTIVITIES_INFO, activity.type!);
+};
 
 function ExpenseTransactionRenderer({ activity }: ExpenseTransactionRendererProps) {
   const intl = useIntl();
-  if (!activity.transaction) {
+  if (!activity?.transaction) {
     return null;
   }
 
   return (
     <div className="mt-1 flex flex-col gap-1 text-xs">
       {renderDetailsString({
-        ...activity.transaction,
+        // The activities queries select the fields of the transaction that are needed to render the details
+        ...(activity.transaction as Omit<Parameters<typeof renderDetailsString>[0], 'intl' | 'isCredit'>),
         isCredit: activity.transaction.type === 'CREDIT',
         intl,
       })}

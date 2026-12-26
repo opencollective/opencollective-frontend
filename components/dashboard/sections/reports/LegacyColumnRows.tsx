@@ -8,6 +8,7 @@ import { TransactionKind } from '../../../../lib/graphql/types/v2/graphql';
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import { InfoTooltipIcon } from '../../../InfoTooltipIcon';
 
+import type { ReportRow } from './report-builder/build-report';
 import { TransactionReportRowLabel } from './TransactionRowLabel';
 
 const legacyColumnHelpMessage = defineMessage<{ readonly date: MessageValue; readonly kind: string }>({
@@ -16,7 +17,11 @@ const legacyColumnHelpMessage = defineMessage<{ readonly date: MessageValue; rea
   id: 'YDaVYt',
 });
 
-const legacyColumns = [
+const legacyColumns: {
+  amountKey: 'platformFee' | 'paymentProcessorFee' | 'hostFee' | 'taxAmount';
+  kind: TransactionKind;
+  migrationDate: string;
+}[] = [
   {
     amountKey: 'platformFee',
     kind: TransactionKind.HOST_FEE_SHARE,
@@ -42,7 +47,15 @@ const legacyColumns = [
 /**
  * This component renders the legacy columns as rows in the transaction report.
  */
-export function LegacyColumnRows({ parentRow, currency, showCreditDebit }) {
+export function LegacyColumnRows({
+  parentRow,
+  currency,
+  showCreditDebit,
+}: {
+  parentRow: ReportRow;
+  currency?: string;
+  showCreditDebit: boolean;
+}) {
   const intl = useIntl();
   const displayedLegacyColumns = legacyColumns
     .map(col => ({

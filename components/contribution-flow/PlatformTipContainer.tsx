@@ -34,11 +34,11 @@ export const enum PlatformTipOption {
 }
 
 type PlatformTipInputProps = {
-  value: number;
+  value: number | null;
   selectedOption: PlatformTipOption;
   amount: number;
   currency: string;
-  onChange: (selectedOption: PlatformTipOption, value?: number) => void;
+  onChange: (selectedOption: PlatformTipOption, value: number | null) => void;
   disabled: boolean;
 };
 
@@ -88,7 +88,7 @@ function PlatformTipInput(props: PlatformTipInputProps) {
   );
 
   const onOtherChange = React.useCallback(
-    value => {
+    (value: number | null) => {
       onChange(selectedOption, value);
     },
     [onChange, selectedOption],
@@ -121,7 +121,7 @@ function PlatformTipInput(props: PlatformTipInputProps) {
         selected={selectedOption}
         onChange={onOptionChange}
       >
-        {({ item }) => options[item as number].label}
+        {({ item }) => options[item].label}
       </StyledButtonSet>
       {selectedOption === PlatformTipOption.OTHER && (
         <Flex mt={3} justifyContent="flex-end">
@@ -141,11 +141,11 @@ function PlatformTipInput(props: PlatformTipInputProps) {
 }
 
 type PlatformTipContainerProps = {
-  value: number;
+  value: number | null;
   selectedOption: PlatformTipOption;
   amount: number;
   currency: string;
-  onChange: (selectedOption: PlatformTipOption, value?: number) => void;
+  onChange: (selectedOption: PlatformTipOption, value: number | null) => void;
   step: string;
 };
 

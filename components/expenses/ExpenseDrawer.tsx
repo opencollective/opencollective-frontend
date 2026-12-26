@@ -1,11 +1,13 @@
 import React from 'react';
 import { useApolloClient, useQuery } from '@apollo/client';
 
+import type { ExpensePageQuery, ExpensePageQueryVariables } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { usePrevious } from '../../lib/hooks/usePrevious';
 import { PREVIEW_FEATURE_KEYS } from '../../lib/preview-features';
 
 import { getVariablesFromQuery } from '../../pages/expense';
+import { DashboardContext } from '../dashboard/DashboardContext';
 import { EmptyResults } from '../dashboard/EmptyResults';
 import { Drawer } from '../Drawer';
 
@@ -14,7 +16,7 @@ import Expense from './Expense';
 
 type ExpenseDrawerProps = {
   handleClose: () => void;
-  openExpenseLegacyId?: number;
+  openExpenseLegacyId?: number | null;
   initialExpenseValues?: any;
   /**
    * A set of rules that the expense must pass to be displayed in the drawer, used to address
@@ -34,15 +36,25 @@ export default function ExpenseDrawer({
 }: ExpenseDrawerProps) {
   const client = useApolloClient();
   const { LoggedInUser } = useLoggedInUser();
+  const { account: dashboardAccount } = React.useContext(DashboardContext);
   const prevExpenseId = usePrevious(openExpenseLegacyId);
   const id = openExpenseLegacyId || prevExpenseId;
 
-  const { data, loading, error, refetch, fetchMore } = useQuery(expensePageQuery, {
-    variables: id ? getVariablesFromQuery({ ExpenseId: id }) : undefined,
-    skip: !id,
+  const { data, loading, error, refetch, fetchMore } = useQuery<ExpensePageQuery, ExpensePageQueryVariables>(
+    expensePageQuery,
+    {
+      variables: id
+        ? {
+            ...getVariablesFromQuery({ ExpenseId: id }),
+            hostSlug: dashboardAccount?.slug,
+            includeFiscalHostNote: Boolean(dashboardAccount?.slug),
+          }
+        : undefined,
+      skip: !id,
 
-    fetchPolicy: 'cache-and-network',
-  });
+      fetchPolicy: 'cache-and-network',
+    },
+  );
   const hasKeyboardShortcutsEnabled = LoggedInUser?.hasPreviewFeatureEnabled(PREVIEW_FEATURE_KEYS.KEYBOARD_SHORTCUTS);
   const passesValidations = React.useMemo(() => {
     if (!validate || (!data?.expense && !loading && !error)) {

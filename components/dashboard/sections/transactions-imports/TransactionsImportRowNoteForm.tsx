@@ -5,7 +5,12 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { updateTransactionsImportRowsMutation } from './lib/graphql';
 import { i18nGraphqlException } from '@/lib/errors';
-import type { TransactionsImportRow } from '@/lib/graphql/types/v2/graphql';
+import type {
+  TransactionsImportRow,
+  UpdateTransactionsImportRowMutation,
+  UpdateTransactionsImportRowMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
+import { TransactionsImportRowAction } from '@/lib/graphql/types/v2/graphql';
 
 import { Button } from '@/components/ui/Button';
 import { Label } from '@/components/ui/Label';
@@ -19,7 +24,10 @@ export const TransactionsImportRowNoteForm = ({
   row: Pick<TransactionsImportRow, 'id' | 'note'>;
   autoFocus?: boolean;
 }) => {
-  const [updateRows, { loading }] = useMutation(updateTransactionsImportRowsMutation);
+  const [updateRows, { loading }] = useMutation<
+    UpdateTransactionsImportRowMutation,
+    UpdateTransactionsImportRowMutationVariables
+  >(updateTransactionsImportRowsMutation);
   const [newText, setNewText] = React.useState(row.note || '');
   const { toast } = useToast();
   const intl = useIntl();
@@ -47,7 +55,7 @@ export const TransactionsImportRowNoteForm = ({
           onClick={async () => {
             try {
               const result = await updateRows({
-                variables: { rows: [{ id: row.id, note: newText }], action: 'UPDATE_ROWS' },
+                variables: { rows: [{ id: row.id, note: newText }], action: TransactionsImportRowAction.UPDATE_ROWS },
               });
               const responseText = get(result, 'data.updateTransactionsImportRows.rows.0.note');
               if (typeof responseText === 'string') {

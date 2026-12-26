@@ -10,7 +10,12 @@ import { getDateFromValue, toIsoDateStr } from '../../../../lib/date-utils';
 import { i18nGraphqlException } from '../../../../lib/errors';
 import { getCollectivePageRoute, getDashboardRoute } from '../../../../lib/url-helpers';
 import { formatDate } from '../../../../lib/utils';
-import type { UpdateViewQuery, UpdateViewQueryVariables } from '@/lib/graphql/types/v2/graphql';
+import type {
+  DashboardDeleteUpdateMutation,
+  DashboardDeleteUpdateMutationVariables,
+  UpdateViewQuery,
+  UpdateViewQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import HTMLContent from '../../../HTMLContent';
 import Link from '../../../Link';
@@ -41,7 +46,7 @@ const LoadingBody = () => (
   </div>
 );
 
-const SingleUpdateView = ({ updateId }) => {
+const SingleUpdateView = ({ updateId }: { updateId: string }) => {
   const intl = useIntl();
   const router = useRouter();
   const { toast } = useToast();
@@ -53,7 +58,9 @@ const SingleUpdateView = ({ updateId }) => {
     },
   });
 
-  const [deleteUpdate] = useMutation(deleteUpdateMutation);
+  const [deleteUpdate] = useMutation<DashboardDeleteUpdateMutation, DashboardDeleteUpdateMutationVariables>(
+    deleteUpdateMutation,
+  );
 
   const refetchQueries = getRefetchQueries(account);
   const update = data?.update;
@@ -185,7 +192,8 @@ const SingleUpdateView = ({ updateId }) => {
                     {update.makePublicOn && (
                       <SideColumnItem>
                         <FormattedMessage id="Update.MakePublicOn" defaultMessage="Automatically make public on" />
-                        {toIsoDateStr(getDateFromValue(update.makePublicOn))}
+                        {/* A truthy `makePublicOn` is an ISO string, which always gives a Date */}
+                        {toIsoDateStr(getDateFromValue(update.makePublicOn)!)}
                       </SideColumnItem>
                     )}
                     {!update.isChangelog && (
@@ -195,7 +203,7 @@ const SingleUpdateView = ({ updateId }) => {
                         ) : (
                           <FormattedMessage defaultMessage="Who should be notified?" id="+JC301" />
                         )}
-                        {UpdateNotificationAudienceLabels[update.notificationAudience]}
+                        {update.notificationAudience && UpdateNotificationAudienceLabels[update.notificationAudience]}
                       </SideColumnItem>
                     )}
                   </div>

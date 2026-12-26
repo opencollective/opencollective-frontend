@@ -29,11 +29,11 @@ export const TransactionsImportRowDetails = ({
             values={{
               amount: (
                 <FormattedMoneyAmount
-                  amount={Math.abs(transactionsImportRow.amount.valueInCents)}
+                  amount={Math.abs(transactionsImportRow.amount.valueInCents!)}
                   currency={transactionsImportRow.amount.currency}
                 />
               ),
-              type: transactionsImportRow.amount.valueInCents < 0 ? 'DEBIT' : 'CREDIT',
+              type: transactionsImportRow.amount.valueInCents! < 0 ? 'DEBIT' : 'CREDIT',
               date: <DateTime value={transactionsImportRow.date} />,
             }}
           />,

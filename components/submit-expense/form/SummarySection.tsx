@@ -7,11 +7,17 @@ import { AtSign, Building, Contact, Globe, Lock, Mail } from 'lucide-react';
 import { FormattedDate, FormattedMessage, useIntl } from 'react-intl';
 
 import { CollectiveType } from '../../../lib/constants/collectives';
+import type {
+  AccountHoverCardFieldsFragment,
+  Currency,
+  PayoutMethodExchangeRateWarningQuery,
+  PayoutMethodExchangeRateWarningQueryVariables,
+} from '../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus, ExpenseType } from '../../../lib/graphql/types/v2/graphql';
 import { RecurringExpenseIntervals } from '../../../lib/i18n/expense';
 import { i18nTaxType } from '../../../lib/i18n/taxes';
 import { getExpenseExchangeRateWarningOrError, getTaxAmount, isTaxRateValid } from '../../expenses/lib/utils';
-import type { AccountHoverCardFieldsFragment } from '@/lib/graphql/types/v2/graphql';
+import { generateGrantTitle } from '../lib/expense-input';
 
 import { I18nBold } from '@/components/I18nFormatters';
 import { Separator } from '@/components/ui/Separator';
@@ -34,8 +40,8 @@ import { Label } from '../../ui/Label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/Select';
 import UploadedFilePreview from '../../UploadedFilePreview';
 import { PayoutMethodDetailsContainer } from '../PayoutMethodDetails';
-import { Step } from '../SubmitExpenseFlowSteps';
-import { type ExpenseForm, generateGrantTitle, RecurrenceFrequencyOption, YesNoOption } from '../useExpenseForm';
+import { getExpenseStepHeading, Step } from '../SubmitExpenseFlowSteps';
+import { type ExpenseForm, RecurrenceFrequencyOption, YesNoOption } from '../useExpenseForm';
 
 import { FormSectionContainer } from './FormSectionContainer';
 
@@ -45,13 +51,15 @@ type SummarySectionProps = {
 };
 export function SummarySection(props: SummarySectionProps) {
   return (
-    <FormSectionContainer step={Step.SUMMARY} inViewChange={props.inViewChange}>
+    <FormSectionContainer id={Step.SUMMARY} {...getExpenseStepHeading(Step.SUMMARY)} inViewChange={props.inViewChange}>
       <SummarySectionContent form={props.form} />
     </FormSectionContainer>
   );
 }
 
 export function SummarySectionContent(props: { form: ExpenseForm }) {
+  // The total is not set while the items are incomplete
+  const invoicedTotal = props.form.options.totalInvoicedInExpenseCurrency ?? 0;
   return (
     <React.Fragment>
       <div className="rounded-md border border-gray-300 p-4 text-sm">
@@ -80,12 +88,19 @@ export function SummarySectionContent(props: { form: ExpenseForm }) {
             <PayoutMethodExchangeRateWarning
               expenseCurrency={props.form.options.expenseCurrency}
               payoutMethodCurrency={props.form.options.payoutMethod?.data?.currency}
-              totalInvoicedInExpenseCurrency={props.form.options.totalInvoicedInExpenseCurrency}
+              totalInvoicedInExpenseCurrency={
+                props.form.values.hasTax &&
+                props.form.options.taxType &&
+                props.form.values.tax &&
+                isTaxRateValid(props.form.values.tax.rate)
+                  ? invoicedTotal + getTaxAmount(invoicedTotal, props.form.values.tax)
+                  : invoicedTotal
+              }
             />
           )}
       </div>
 
-      {props.form.values.additionalAttachments?.length > 0 && (
+      {(props.form.values.additionalAttachments?.length ?? 0) > 0 && (
         <div className="mt-4 rounded-md border border-gray-300 p-4 text-sm">
           <AdditionalAttachmentsSection additionalAttachments={props.form.values.additionalAttachments} />
         </div>
@@ -161,8 +176,8 @@ const SummaryHeader = React.memo(function SummaryHeader(props: {
             <FormattedMessage defaultMessage="Expense Type" id="wbd643" />
           </span>
         )}
-        {props.tags?.length > 0 &&
-          props.tags.map(tag => (
+        {(props.tags?.length ?? 0) > 0 &&
+          props.tags!.map(tag => (
             <span
               key={tag}
               className="rounded-xl rounded-ss-none rounded-es-none bg-slate-100 px-3 py-1 text-xs text-slate-800"
@@ -208,10 +223,8 @@ const SummaryHeader = React.memo(function SummaryHeader(props: {
 });
 
 const ExpenseItemsSection = React.memo(function ExpenseItemSection(
-  props: Required<
-    Pick<ExpenseForm['values'], 'hasTax' | 'tax' | 'expenseItems'> &
-      Pick<ExpenseForm['options'], 'expenseCurrency' | 'totalInvoicedInExpenseCurrency' | 'taxType'>
-  >,
+  props: Pick<ExpenseForm['values'], 'hasTax' | 'tax' | 'expenseItems'> &
+    Pick<ExpenseForm['options'], 'expenseCurrency' | 'totalInvoicedInExpenseCurrency' | 'taxType'>,
 ) {
   const intl = useIntl();
 
@@ -221,7 +234,7 @@ const ExpenseItemsSection = React.memo(function ExpenseItemSection(
         <FormattedMessage defaultMessage="Items" id="Fields.items" />
       </Label>
       <div role="list">
-        {props.expenseItems.map((ei, i) => (
+        {props.expenseItems!.map((ei, i) => (
           <div
             role="listitem"
             key={ei.key ?? i}
@@ -247,14 +260,16 @@ const ExpenseItemsSection = React.memo(function ExpenseItemSection(
                     </span>
                   )}
                 </div>
-                <div className="text-xs">{ei.incurredAt && <DateTime value={ei.incurredAt} dateStyle="medium" />}</div>
+                <div className="text-xs">
+                  {ei.incurredAt && <DateTime value={ei.incurredAt} dateStyle="medium" timeZone="UTC" />}
+                </div>
               </div>
               <div className="text-right">
                 <FormattedMoneyAmount
                   amount={
                     props.expenseCurrency !== ei.amount?.currency
                       ? ei.amount?.exchangeRate?.value
-                        ? Math.round(ei.amount?.valueInCents * ei.amount?.exchangeRate.value)
+                        ? Math.round(ei.amount!.valueInCents! * ei.amount!.exchangeRate.value)
                         : null
                       : ei.amount?.valueInCents
                   }
@@ -262,15 +277,15 @@ const ExpenseItemsSection = React.memo(function ExpenseItemSection(
                   showCurrencyCode
                   amountClassName="font-bold"
                 />
-                {props.expenseCurrency !== ei.amount.currency && (
+                {props.expenseCurrency !== ei.amount!.currency && (
                   <div className="mt-1 text-xs">
                     <AmountWithExchangeRateInfo
                       amount={ei.amount as React.ComponentProps<typeof AmountWithExchangeRateInfo>['amount']}
                       invertIconPosition
                       {...getExpenseExchangeRateWarningOrError(
                         intl,
-                        ei.amount.exchangeRate,
-                        ei.amount.referenceExchangeRate,
+                        ei.amount!.exchangeRate,
+                        ei.amount!.referenceExchangeRate,
                       )}
                     />
                   </div>
@@ -303,13 +318,13 @@ const AdditionalAttachmentsSection = React.memo(function AdditionalAttachmentsSe
         <FormattedMessage defaultMessage="Attachments" id="Expense.Attachments" />
       </Label>
       <div className="flex flex-wrap gap-4">
-        {props.additionalAttachments.map(at => (
+        {props.additionalAttachments!.map(at => (
           <div key={typeof at === 'string' ? at : at.id}>
             <UploadedFilePreview
               size={60}
               url={typeof at === 'string' ? at : at.url}
               border="none"
-              showFileName={typeof at === 'string' ? false : at?.name}
+              showFileName={typeof at === 'string' ? false : Boolean(at?.name)}
               fileName={typeof at === 'string' ? null : at?.name}
               fileSize={typeof at === 'string' ? null : at?.size}
             />
@@ -354,15 +369,15 @@ const InvoiceSection = React.memo(function InvoiceSection(props: {
 });
 
 const SummaryItemsTotal = React.memo(function SummaryItemsTotal(
-  props: Required<
-    Pick<ExpenseForm['values'], 'hasTax' | 'tax'> &
-      Pick<ExpenseForm['options'], 'expenseCurrency' | 'totalInvoicedInExpenseCurrency' | 'taxType'>
-  >,
+  props: Pick<ExpenseForm['values'], 'hasTax' | 'tax'> &
+    Pick<ExpenseForm['options'], 'expenseCurrency' | 'totalInvoicedInExpenseCurrency' | 'taxType'>,
 ) {
   const intl = useIntl();
+  // Without a tax type the tax can't be displayed, so it is also left out of the total
+  const tax = props.hasTax && props.taxType ? props.tax : null;
   return (
     <React.Fragment>
-      {props.hasTax && props.tax && (
+      {tax && props.taxType && (
         <React.Fragment>
           <div>
             <FormattedMessage defaultMessage="Subtotal:" id="WWhVAU" />
@@ -377,17 +392,15 @@ const SummaryItemsTotal = React.memo(function SummaryItemsTotal(
           </div>
         </React.Fragment>
       )}
-      {props.hasTax && props.tax && (
+      {tax && props.taxType && (
         <React.Fragment>
           <span className="captilize">
             {i18nTaxType(intl, props.taxType, 'short')}
-            {isTaxRateValid(props.tax.rate) && ` (${round(props.tax.rate * 100, 2)}%)`}:
+            {isTaxRateValid(tax.rate) && ` (${round(tax.rate * 100, 2)}%)`}:
           </span>
           <div>
             <FormattedMoneyAmount
-              amount={
-                !isTaxRateValid(props.tax.rate) ? null : getTaxAmount(props.totalInvoicedInExpenseCurrency, props.tax)
-              }
+              amount={!isTaxRateValid(tax.rate) ? null : getTaxAmount(props.totalInvoicedInExpenseCurrency, tax)}
               precision={2}
               currency={props.expenseCurrency}
               showCurrencyCode
@@ -403,8 +416,8 @@ const SummaryItemsTotal = React.memo(function SummaryItemsTotal(
         <div>
           <FormattedMoneyAmount
             amount={
-              props.hasTax && props.tax && isTaxRateValid(props.tax.rate)
-                ? getTaxAmount(props.totalInvoicedInExpenseCurrency, props.tax) + props.totalInvoicedInExpenseCurrency
+              tax && isTaxRateValid(tax.rate)
+                ? getTaxAmount(props.totalInvoicedInExpenseCurrency, tax) + props.totalInvoicedInExpenseCurrency!
                 : props.totalInvoicedInExpenseCurrency
             }
             precision={2}
@@ -445,8 +458,8 @@ const WhoIsPayingSummarySection = React.memo(function WhoIsPayingSummarySection(
             </div>
             <div className="mt-2">
               <FormattedMoneyAmount
-                amount={props.account.stats.balance.valueInCents}
-                currency={props.account.stats.balance.currency}
+                amount={props.account.stats!.balance.valueInCents}
+                currency={props.account.stats!.balance.currency}
               />
             </div>
           </div>
@@ -455,17 +468,17 @@ const WhoIsPayingSummarySection = React.memo(function WhoIsPayingSummarySection(
               {props.account?.admins?.nodes &&
                 props.account.admins.nodes.slice(0, 3).map(admin => (
                   <AccountHoverCard
-                    key={admin.id}
-                    account={admin.account}
+                    key={admin!.id}
+                    account={admin!.account}
                     trigger={
                       <span>
-                        <Avatar collective={admin.account} radius={24} />
+                        <Avatar collective={admin!.account} radius={24} />
                       </span>
                     }
                   />
                 ))}
-              {props.account?.admins?.totalCount > 3 && (
-                <div className="pl-2 text-slate-600">+{props.account?.admins.totalCount - 3}</div>
+              {(props.account?.admins?.totalCount ?? 0) > 3 && (
+                <div className="pl-2 text-slate-600">+{(props.account?.admins?.totalCount ?? 0) - 3}</div>
               )}
             </div>
           </div>
@@ -516,9 +529,9 @@ const WhoIsGettingPaidSummarySection = React.memo(function WhoIsGettingPaidSumma
             <div className="mt-2 flex items-center gap-2">
               <Mail size={14} /> {props.invitee.email || <Skeleton className="h-3.5 w-full" />}
             </div>
-            {'name' in props.invitee && props.invitee.name && (
+            {'organization' in props.invitee && props.invitee.organization?.name && (
               <div className="mt-2 flex items-center gap-2">
-                <Building size={14} /> {props.invitee.name}
+                <Building size={14} /> {props.invitee.organization.name}
               </div>
             )}
             {'organization' in props.invitee && props.invitee.organization.slug && (
@@ -730,8 +743,8 @@ export function RecurrenceOptionBox(props: { form: ExpenseForm }) {
 }
 
 type PayoutMethodExchangeRateWarningProps = {
-  expenseCurrency: string;
-  payoutMethodCurrency: string;
+  expenseCurrency: string | undefined;
+  payoutMethodCurrency: string | undefined;
   totalInvoicedInExpenseCurrency: number;
 };
 
@@ -739,15 +752,19 @@ function PayoutMethodExchangeRateWarning(props: PayoutMethodExchangeRateWarningP
   const exchangeRateRequests = React.useMemo(
     () => [
       {
-        fromCurrency: props.expenseCurrency,
-        toCurrency: props.payoutMethodCurrency,
+        // The query below is skipped unless both currencies are set
+        fromCurrency: props.expenseCurrency as Currency,
+        toCurrency: props.payoutMethodCurrency as Currency,
         date: dayjs.utc().toDate(),
       },
     ],
     [props.expenseCurrency, props.payoutMethodCurrency],
   );
 
-  const exchangeRateQuery = useQuery(
+  const exchangeRateQuery = useQuery<
+    PayoutMethodExchangeRateWarningQuery,
+    PayoutMethodExchangeRateWarningQueryVariables
+  >(
     gql`
       query PayoutMethodExchangeRateWarning($exchangeRateRequests: [CurrencyExchangeRateRequest!]!) {
         currencyExchangeRate(requests: $exchangeRateRequests) {

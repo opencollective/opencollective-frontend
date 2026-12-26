@@ -52,7 +52,8 @@ type RichTextEditorProps = RichTextEditorContainerProps & {
   /** A name for the input */
   inputName?: string;
   /** Change this prop to force a re-render of the component */
-  reset?: boolean;
+  /** Any value that changes between renders resets the editor (the comment id is used as a sentinel) */
+  reset?: boolean | number | string;
   /** If true, max text length will be displayed at the bottom right */
   showCount?: boolean;
   /** Max length of the text */
@@ -153,9 +154,9 @@ const TrixEditorContainer = styled.div<RichTextEditorContainerProps>`
 
     .trix-button-group {
       border-radius: 6px;
-      border-color: #c4c7cc;
+      border-color: ${props => props.theme.colors.black[400]};
       margin-bottom: 0;
-      background: white;
+      background: ${props => props.theme.colors.white.full};
       &:not(:first-child) {
         margin-left: min(1.5vw, 10px);
       }
@@ -178,6 +179,33 @@ const TrixEditorContainer = styled.div<RichTextEditorContainerProps>`
       &.trix-active::before {
         margin: 4px; // Use this to reduce the icons size
       }
+
+      /* Toolbar icons are black SVG images: make them light on the dark theme */
+      :root.dark &::before {
+        filter: invert(1);
+      }
+    }
+
+    /** Dialogs (link, video): Trix hardcodes light colors, adapt them to the dark theme */
+    :root.dark & .trix-dialog {
+      background: var(--popover);
+      color: var(--popover-foreground);
+      border-top-color: var(--border);
+      box-shadow: 0 0.3em 1em rgba(0, 0, 0, 0.5);
+    }
+
+    :root.dark & .trix-input--dialog {
+      background-color: var(--background);
+      color: var(--foreground);
+      border-color: var(--input);
+
+      &::placeholder {
+        color: var(--muted-foreground);
+      }
+    }
+
+    :root.dark & .trix-button--dialog {
+      color: var(--foreground);
     }
 
     /** Hide some buttons on the simplified version */
@@ -246,8 +274,65 @@ const TrixEditorContainer = styled.div<RichTextEditorContainerProps>`
 
 const SUPPORTED_IFRAME_URLS = { youTube: 'https://www.youtube-nocookie.com/embed/', anchorFm: 'https://anchor.fm/' };
 
+/** The origins that the API keeps in stored content, see api/server/lib/sanitize-html.ts */
+const SUPPORTED_IFRAME_ORIGINS = ['https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://anchor.fm'];
+
+const isSupportedIframe = (element: Element): boolean =>
+  element instanceof HTMLIFrameElement && SUPPORTED_IFRAME_ORIGINS.some(origin => element.src.startsWith(`${origin}/`));
+
+/** Returns true if the only element of the HTML is an iframe for a supported service */
+const isEmbed = (html: unknown): boolean => {
+  if (typeof html !== 'string') {
+    return false;
+  }
+
+  const { head, body } = new DOMParser().parseFromString(html, 'text/html');
+  const elements = [...head.children, ...body.children];
+  return elements.length === 1 && isSupportedIframe(elements[0]);
+};
+
+/** The parts of the Trix editor API used by this component (the `trix` package ships no types) */
+type TrixEditor = {
+  loadHTML: (html: string) => void;
+  insertAttachment: (attachment: unknown) => void;
+  getDocument: () => {
+    toString: () => string;
+    getCommonAttributesAtRange: (range: number[]) => { href?: string };
+  };
+  getSelectedRange: () => number[];
+  setSelectedRange: (range: number[]) => void;
+  canActivateAttribute: (name: string) => boolean;
+  activateAttribute: (name: string, value: string) => void;
+};
+
+type TrixEditorElement = HTMLElement & { editor: TrixEditor; toolbarElement: HTMLElement };
+
+type TrixAttachment = {
+  file?: File;
+  attachment?: { attributes?: { values?: { content?: string; url?: string } } };
+  remove: () => void;
+  setUploadProgress: (progress: number) => void;
+  setAttributes: (attributes: Record<string, string>) => void;
+};
+
+type TrixLib = {
+  config: {
+    blockAttributes: Record<string, unknown>;
+    attachments: { preview: { caption: unknown } };
+    dompurify: { ADD_TAGS?: string[]; ADD_ATTR?: string[] };
+  };
+  HTMLSanitizer: {
+    new (html: string): { forbiddenElements: string[] };
+    setHTML: (element: Element, html: string, options?: Record<string, unknown>) => void;
+  };
+  Attachment: new (data: { contentType: string; content: string }) => unknown;
+};
+
+/** Trix is shared by all the editors: its sanitizer must only be patched once */
+let patchedSetHTML: TrixLib['HTMLSanitizer']['setHTML'] | undefined;
+
 type RichTextEditorState = {
-  id: string;
+  id: string | undefined;
   value: string;
   text: string;
   error: any;
@@ -263,16 +348,15 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
     toolbarTop: 0,
     toolbarOffsetY: -62, // Default Trix toolbar height
     inputName: 'content',
-    toolbarBackgroundColor: 'white',
-    version: 'default',
+    toolbarBackgroundColor: 'var(--color-white)',
+    version: 'default' as const,
     'data-cy': 'RichTextEditor',
     videoEmbedEnabled: false,
   };
 
-  constructor(props) {
-    super(props);
-    this.editorRef = React.createRef();
-    this.mainContainerRef = React.createRef();
+  // `defaultProps` provide the required `version` and `data-cy`: the constructor accepts the props as passed in JSX
+  constructor(props: React.JSX.LibraryManagedAttributes<typeof RichTextEditor, RichTextEditorProps>) {
+    super(props as RichTextEditorProps);
     this.state = { id: props.id, error: null, value: this.prepareHTML(props.defaultValue), text: '' };
     this.isReady = false;
 
@@ -292,7 +376,7 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
     }
   }
 
-  componentDidUpdate(oldProps) {
+  componentDidUpdate(oldProps: RichTextEditorProps) {
     if (!this.isReady) {
       this.initialize();
     } else if (oldProps.reset !== this.props.reset) {
@@ -303,21 +387,23 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
   componentWillUnmount() {
     document.removeEventListener('trix-before-initialize', this.trixBeforeInitialize);
     if (this.isReady) {
-      this.editorRef.current.removeEventListener('trix-change', this.handleChange);
-      this.editorRef.current.removeEventListener('trix-attachment-add', this.handleAttachmentAdd);
-      this.editorRef.current.removeEventListener('trix-attachment-add', this.handleFileAccept);
-      this.editorRef.current.removeEventListener('trix-action-invoke', this.trixActionInvoke);
-      this.editorRef.current.removeEventListener('trix-initialize', this.trixInitialize);
+      // `isReady` is only set once the editor element is mounted, and refs are detached after unmounting
+      const editorElement = this.editorRef.current!;
+      editorElement.removeEventListener('trix-change', this.handleChange);
+      editorElement.removeEventListener('trix-attachment-add', this.handleAttachmentAdd);
+      editorElement.removeEventListener('trix-attachment-add', this.handleFileAccept);
+      editorElement.removeEventListener('trix-action-invoke', this.trixActionInvoke);
+      editorElement.removeEventListener('trix-initialize', this.trixInitialize);
       this.isReady = false;
     }
   }
 
-  private editorRef = null;
-  private mainContainerRef = null;
+  private editorRef = React.createRef<TrixEditorElement>();
+  private mainContainerRef = React.createRef<HTMLDivElement>();
   private isReady: boolean = false;
-  private Trix;
+  private Trix!: TrixLib;
 
-  prepareHTML(html: string): string {
+  prepareHTML(html?: string): string {
     if (!html) {
       return '';
     }
@@ -335,27 +421,28 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
       }
     });
 
-    return htmlDoc.querySelector('body').innerHTML;
+    return htmlDoc.querySelector('body')!.innerHTML; // The parsed document always has a body
   }
 
   getEditor() {
-    return this.editorRef.current.editor;
+    return this.editorRef.current!.editor; // Only called once the editor is mounted
   }
 
   initialize = async () => {
-    if (this.Trix && this.editorRef.current) {
+    const editorElement = this.editorRef.current;
+    if (this.Trix && editorElement) {
       // Listen for changes
-      this.editorRef.current.addEventListener('trix-change', this.handleChange, false);
-      this.editorRef.current.addEventListener('trix-attachment-add', this.handleAttachmentAdd);
-      this.editorRef.current.addEventListener('trix-file-accept', this.handleFileAccept);
-      this.editorRef.current.addEventListener('trix-action-invoke', this.trixActionInvoke);
-      this.editorRef.current.addEventListener('trix-initialize', this.trixInitialize);
+      editorElement.addEventListener('trix-change', this.handleChange, false);
+      editorElement.addEventListener('trix-attachment-add', this.handleAttachmentAdd);
+      editorElement.addEventListener('trix-file-accept', this.handleFileAccept);
+      editorElement.addEventListener('trix-action-invoke', this.trixActionInvoke);
+      editorElement.addEventListener('trix-initialize', this.trixInitialize);
 
       // Component ready!
       this.isReady = true;
 
       // Set initial value for text
-      this.setState({ text: this.editorRef.current.innerText });
+      this.setState({ text: editorElement.innerText });
     }
   };
 
@@ -381,6 +468,10 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
     // Trix strips attributes in sanitizeElement() before DOMPurify runs, using allowedAttributes (default:
     // style, href, src, width, height, language, class). DOMPurify ADD_ATTR alone is not enough.
     const originalSetHTML = this.Trix.HTMLSanitizer.setHTML;
+    if (originalSetHTML === patchedSetHTML) {
+      return;
+    }
+
     const originalDomPurifyConfig = this.Trix.config.dompurify;
     const htmlSanitizer = this.Trix.HTMLSanitizer;
     const iframeAllowedAttributes = [
@@ -405,23 +496,36 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
       'height',
     ];
 
-    this.Trix.HTMLSanitizer.setHTML = function (element, html, options) {
+    // Trix keeps adding elements to its own list (e.g. `style`): extend it rather than replace it
+    const forbiddenElements = new htmlSanitizer('').forbiddenElements.filter(tagName => tagName !== 'iframe');
+
+    this.Trix.HTMLSanitizer.setHTML = function (element: Element, html: string, options?: Record<string, unknown>) {
       options = options || {};
-      options.forbiddenElements = ['script', 'form', 'noscript']; // explicitly omitting iframe
+      options.forbiddenElements = forbiddenElements;
       options.allowedAttributes = iframeAllowedAttributes;
       options.purifyOptions = originalDomPurifyConfig;
-      originalSetHTML.apply(htmlSanitizer, [element, html, options]);
+
+      // Render in a separate document first, to only keep the supported iframes
+      const container = document.implementation.createHTMLDocument('').createElement('div');
+      originalSetHTML.apply(htmlSanitizer, [container, html, options]);
+      container.querySelectorAll('iframe').forEach(iframe => {
+        if (!isSupportedIframe(iframe)) {
+          iframe.remove();
+        }
+      });
+      element.replaceChildren(...container.childNodes);
     };
+    patchedSetHTML = this.Trix.HTMLSanitizer.setHTML;
   };
 
-  trixInitialize = event => {
+  trixInitialize = (event: Event) => {
     if (this.props.videoEmbedEnabled) {
       this.injectTrixEmbedButton(event);
     }
     // Some special handling for links
     if (this.mainContainerRef.current) {
       // We must listen when the user presses the 'Enter' key and when the user clicks the 'Link' button as well
-      const linkInput = this.mainContainerRef.current.querySelector("[data-trix-input][name='href']");
+      const linkInput = this.mainContainerRef.current.querySelector<HTMLInputElement>("[data-trix-input][name='href']");
       linkInput?.addEventListener('keydown', e => {
         if (e.key === 'Enter') {
           this.handleLink();
@@ -433,7 +537,7 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
     }
   };
 
-  injectTrixEmbedButton = e => {
+  injectTrixEmbedButton = (e: Event) => {
     const videoEmbedButton = `<button type="button" tabindex="-1" data-trix-action="x-video-dialog-open" title="Attach Video" class="trix-button trix-button--icon trix-button--video-attach">Attach Video</button>`;
     const videoEmbedDialog = `
       <div class="trix-dialog" data-trix-dialog="video-url" data-trix-dialog-attribute="video">
@@ -445,33 +549,36 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
         </div>
         <strong>Note: Only YouTube links are supported.</strong>
       </div>`;
-    const { toolbarElement } = e.target;
-    const attachFilesButton = toolbarElement.querySelector('[data-trix-action=attachFiles]');
+    // The event is dispatched by the `trix-editor` element, whose toolbar is generated by Trix
+    const { toolbarElement } = e.target as TrixEditorElement;
+    const attachFilesButton = toolbarElement.querySelector('[data-trix-action=attachFiles]')!;
     attachFilesButton.insertAdjacentHTML('afterend', videoEmbedButton);
-    const trixDialog = toolbarElement.querySelector('.trix-dialog--link');
+    const trixDialog = toolbarElement.querySelector('.trix-dialog--link')!;
     trixDialog.insertAdjacentHTML('afterend', videoEmbedDialog);
   };
 
-  trixActionInvoke = e => {
-    const { toolbarElement } = e.target;
-    if (e.actionName === 'x-video-dialog-open') {
-      const attachVideoDialog = toolbarElement.querySelector('[data-trix-dialog=video-url]');
-      const attachVideoDialogInput = toolbarElement.querySelector('.trix-input--dialog-embed');
+  trixActionInvoke = (e: Event) => {
+    // The event is dispatched by the `trix-editor` element, whose toolbar (and video dialog) is generated by Trix
+    const { toolbarElement } = e.target as TrixEditorElement;
+    const { actionName } = e as Event & { actionName: string };
+    if (actionName === 'x-video-dialog-open') {
+      const attachVideoDialog = toolbarElement.querySelector('[data-trix-dialog=video-url]')!;
+      const attachVideoDialogInput = toolbarElement.querySelector('.trix-input--dialog-embed')!;
       if (attachVideoDialog.getAttribute('data-trix-active') === '') {
         attachVideoDialog.removeAttribute('data-trix-active');
       } else {
         attachVideoDialog.setAttribute('data-trix-active', '');
         attachVideoDialogInput.removeAttribute('disabled');
       }
-    } else if (e.actionName === 'x-add-embed') {
-      const embedLink = toolbarElement.querySelector('.trix-input--dialog-embed').value?.trim();
+    } else if (actionName === 'x-add-embed') {
+      const embedLink = toolbarElement.querySelector<HTMLInputElement>('.trix-input--dialog-embed')!.value?.trim();
       if (embedLink) {
         this.embedIframe(embedLink);
 
-        const attachVideoDialog = toolbarElement.querySelector('[data-trix-dialog=video-url]');
+        const attachVideoDialog = toolbarElement.querySelector('[data-trix-dialog=video-url]')!;
 
         // Clear input
-        attachVideoDialog.querySelector('.trix-input--dialog-embed').value = '';
+        attachVideoDialog.querySelector<HTMLInputElement>('.trix-input--dialog-embed')!.value = '';
 
         // Close dialog
         if (attachVideoDialog.getAttribute('data-trix-active') === '') {
@@ -481,7 +588,7 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
     }
   };
 
-  constructVideoEmbedURL = (service, id) => {
+  constructVideoEmbedURL = (service?: string, id?: string) => {
     if (service === 'youtube') {
       return `${SUPPORTED_IFRAME_URLS.youTube}${id}`;
     } else if (service === 'anchorFm') {
@@ -491,7 +598,7 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
     }
   };
 
-  parseServiceLink = videoLink => {
+  parseServiceLink = (videoLink: string): { service?: string; id?: string } => {
     const regexps = {
       youtube: new RegExp(
         '(?:https?://)?(?:www\\.)?youtu(?:\\.be/|be\\.com/\\S*(?:watch|embed|shorts)(?:(?:(?=/[^&\\s?]+(?!\\S))/)|(?:\\S*v=|v/)))([^&\\s?]+)',
@@ -499,7 +606,7 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
       ),
       anchorFm: /^(http|https)?:\/\/(www\.)?anchor\.fm\/([^/]+)(\/embed)?(\/episodes\/)?([^/]+)?\/?$/, // TODO: moved to https://podcasters.spotify.com
     };
-    for (const service in regexps) {
+    for (const service of Object.keys(regexps) as Array<keyof typeof regexps>) {
       const matches = regexps[service].exec(videoLink);
       if (matches) {
         if (service === 'anchorFm') {
@@ -515,15 +622,16 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
     return {};
   };
 
-  embedIframe = videoLink => {
+  embedIframe = (videoLink: string) => {
     const { id, service } = this.parseServiceLink(videoLink);
     const embedLink = this.constructVideoEmbedURL(service, id);
     const Trix = this.Trix;
     if (embedLink) {
       const sanitizedLink = embedLink.replace(/["\\]/g, ''); // Small security enhancement, prevents going out of `src`
       const videoServices = ['youtube', 'vimeo'];
-      let attachmentData;
-      if (videoServices.includes(service)) {
+      let attachmentData: { contentType: string; content: string };
+      // `embedLink` is only built for a known service
+      if (videoServices.includes(service as string)) {
         attachmentData = {
           contentType: '--embed-iframe-video',
           content: `<iframe src="${sanitizedLink}?showinfo=0" width="100%" height="394" frameborder="0" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"/>`,
@@ -539,13 +647,14 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
     }
   };
 
-  handleChange = e => {
+  // The `trix-change` event is forwarded as is to `onChange`, whose type declares a React change event
+  handleChange = (e: { target: unknown }) => {
     // Trigger content formatters
     this.autolink();
 
     // Notify parent function
     if (this.props.onChange) {
-      this.props.onChange(e);
+      this.props.onChange(e as React.ChangeEvent<HTMLInputElement>);
     }
 
     // Reset errors
@@ -555,35 +664,35 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
 
     // If showing count, we have to store the text value in state
     if (this.props.showCount) {
-      this.setState({ text: e.target.innerText });
+      this.setState({ text: (e.target as HTMLElement).innerText });
     }
   };
 
-  handleFileAccept = e => {
-    if (!/^image\//.test(e.file.type)) {
+  handleFileAccept = (e: Event) => {
+    const { file } = e as Event & { file: File };
+    if (!/^image\//.test(file.type)) {
       alert('You can only upload images.');
       e.preventDefault();
-    } else if (e.file.size > 4000000) {
+    } else if (file.size > 4000000) {
       // Prevent attaching files > 4MB
       alert('This file is too big (max: 4mb).');
       e.preventDefault();
     }
   };
 
-  handleAttachmentAdd = e => {
-    const { attachment } = e;
+  handleAttachmentAdd = (e: Event) => {
+    const { attachment } = e as Event & { attachment: TrixAttachment };
     const attachmentContent = get(attachment, 'attachment.attributes.values.content');
-    const isEmbedAttachment =
-      attachmentContent?.includes(`<iframe src="${SUPPORTED_IFRAME_URLS.youTube}`) ||
-      attachmentContent?.includes(`<iframe src="${SUPPORTED_IFRAME_URLS.anchorFm}`);
-
-    if (isEmbedAttachment) {
+    if (attachmentContent) {
+      if (!isEmbed(attachmentContent)) {
+        attachment.remove();
+      }
       return;
     } else if (!attachment.file) {
       // Nothing to upload if there's no file
       const url = get(attachment, 'attachment.attributes.values.url');
 
-      if (!/https:\/\/opencollective-(production|staging)\.s3[.-]us-west-1\.amazonaws\.com/.test(url)) {
+      if (!/https:\/\/opencollective-(production|staging)\.s3[.-]us-west-1\.amazonaws\.com/.test(url as string)) {
         attachment.remove(); // Remove unknown stuff, usually when copy-pasting HTML
       }
 
@@ -596,8 +705,8 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
 
     this.props.setUploading?.(true);
 
-    const onProgress = progress => attachment.setUploadProgress(progress);
-    const onSuccess = fileURL => {
+    const onProgress = (progress: number) => attachment.setUploadProgress(progress);
+    const onSuccess = (fileURL: string) => {
       this.props.setUploading?.(false);
       attachment.setAttributes({ url: fileURL, href: fileURL });
     };
@@ -606,16 +715,16 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
       this.setState({ error: 'File upload failed' });
       attachment.remove();
     };
-    uploadImageWithXHR(attachment.file, this.props.kind, { onProgress, onSuccess, onFailure });
+    uploadImageWithXHR(attachment.file, this.props.kind!, { onProgress, onSuccess, onFailure });
     return e;
   };
 
   handleLink = () => {
-    const urlInput = this.mainContainerRef.current?.querySelector("[data-trix-input][name='href']");
+    const urlInput = this.mainContainerRef.current?.querySelector<HTMLInputElement>("[data-trix-input][name='href']");
     const urlInputValue = urlInput?.value?.trim();
 
     // Ignore missing input or empty values
-    if (!urlInputValue) {
+    if (!urlInput || !urlInputValue) {
       return;
     }
 
@@ -628,10 +737,28 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
 
   /** Automatically create anchors with hrefs for links */
   autolink() {
+    // Applying a link synchronously fires another `trix-change`, which calls `autolink` again. Skip these
+    // nested calls: `applyAutolinks` already loops over every URL, and nesting once per URL overflows the stack
+    // when the content has many links.
+    if (this.isAutolinking) {
+      return;
+    }
+
+    this.isAutolinking = true;
+    try {
+      this.applyAutolinks();
+    } finally {
+      this.isAutolinking = false;
+    }
+  }
+
+  private isAutolinking = false;
+
+  private applyAutolinks() {
     const linkRegex = new RegExp(`(https?://\\S+\\.\\S+)\\s`, 'ig');
     const editor = this.getEditor();
     const content = editor.getDocument().toString();
-    let match;
+    let match: RegExpExecArray | null;
     while ((match = linkRegex.exec(content))) {
       const url = match[1];
       if (isURL(url)) {
@@ -656,14 +783,14 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
    * https://github.com/github/cmark-gfm/blob/36c1553d2a1f04dc1628e76b18490edeff78b8d0/extensions/autolink.c#L37
    * https://github.com/vmg/redcarpet/blob/92a7b3ae2241b862e9bf45e0af3cf53ebdfb0afb/ext/redcarpet/autolink.c#L58
    */
-  autolinkDelimiter = url => {
+  autolinkDelimiter = (url: string) => {
     let lastCharacterPosition = url.length;
 
     while (lastCharacterPosition > 0) {
       const lastCharacterIndex = lastCharacterPosition - 1;
       const closingPair = url[lastCharacterIndex];
 
-      let openingPair;
+      let openingPair: string | undefined;
       if (closingPair === ')') {
         openingPair = '(';
       } else if (closingPair === ']') {
@@ -711,7 +838,7 @@ export default class RichTextEditor extends React.Component<RichTextEditorProps,
   };
 
   /** A trix helper that will apply func in range then restore base range when it's done */
-  updateInRange(editor, range, offset = 0, updateFunc) {
+  updateInRange(editor: TrixEditor, range: number[], offset = 0, updateFunc: () => void) {
     const baseRange = editor.getSelectedRange();
     editor.setSelectedRange(range);
     updateFunc();

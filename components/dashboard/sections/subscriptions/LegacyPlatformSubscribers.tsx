@@ -3,7 +3,11 @@ import { useQuery } from '@apollo/client';
 import { FormattedMessage } from 'react-intl';
 
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
-import type { SubscriberFieldsFragment } from '@/lib/graphql/types/v2/graphql';
+import type {
+  SubscriberFieldsFragment,
+  SubscribersQuery,
+  SubscribersQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { DataTable } from '../../../table/DataTable';
@@ -17,20 +21,21 @@ import { subscribersQuery } from './queries';
 import SubscriberPlanModal from './SubscriberPlanModal';
 
 const LegacyPlatformSubscribers = () => {
-  const queryFilter = useQueryFilter({
+  const queryFilter = useQueryFilter<typeof schema, SubscribersQueryVariables>({
     filters,
     schema,
     toVariables,
     meta: { currency: 'USD' },
   });
 
-  const { data, error, loading } = useQuery(subscribersQuery, {
-    variables: { ...queryFilter.variables, plan: ['LEGACY'] },
+  const { data, error, loading } = useQuery<SubscribersQuery, SubscribersQueryVariables>(subscribersQuery, {
+    // `limit` and `offset` have schema defaults, so the filter variables always include them
+    variables: { ...queryFilter.variables, plan: ['LEGACY'] } as SubscribersQueryVariables,
 
     fetchPolicy: 'network-only',
   });
 
-  const [showPlanModal, setShowPlanModal] = React.useState<SubscriberFieldsFragment>(null);
+  const [showPlanModal, setShowPlanModal] = React.useState<SubscriberFieldsFragment | null>(null);
 
   return (
     <div className="flex flex-col gap-4">
@@ -39,7 +44,7 @@ const LegacyPlatformSubscribers = () => {
       <Filterbar {...queryFilter} />
       {error ? (
         <MessageBoxGraphqlError error={error} />
-      ) : !loading && !data.accounts?.nodes?.length ? (
+      ) : !loading && !data!.accounts?.nodes?.length ? (
         <EmptyResults hasFilters={queryFilter.hasFilters} onResetFilters={() => queryFilter.resetFilters({})} />
       ) : (
         <React.Fragment>
@@ -53,7 +58,8 @@ const LegacyPlatformSubscribers = () => {
               cols.lastTransactionAt,
               cols.actions,
             ]}
-            data={data?.accounts?.nodes || []}
+            // The API returns no `null` accounts
+            data={(data?.accounts?.nodes || []) as SubscriberFieldsFragment[]}
             loading={loading}
             mobileTableView
             compact
@@ -62,7 +68,7 @@ const LegacyPlatformSubscribers = () => {
             }}
             getRowDataCy={row => `account-${row.original.slug}`}
           />
-          <Pagination queryFilter={queryFilter} total={data?.accounts?.totalCount} />
+          <Pagination queryFilter={queryFilter} total={data?.accounts?.totalCount as number} />
         </React.Fragment>
       )}
       {!!showPlanModal && (

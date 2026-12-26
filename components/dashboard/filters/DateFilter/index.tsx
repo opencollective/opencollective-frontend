@@ -1,5 +1,6 @@
 import React from 'react';
 import { CornerDownRight } from 'lucide-react';
+import type { IntlShape } from 'react-intl';
 import { defineMessage, useIntl } from 'react-intl';
 import type { z } from 'zod';
 
@@ -12,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { DateFilterValue } from './DateFilterValue';
 import { DateInput } from './DateInput';
 import { DateRangeInput } from './DateRangeInput';
-import type { DateFilterValueType } from './schema';
+import type { DateFilterDraft, DateFilterValueType } from './schema';
 import { dateFilterSchema, DateFilterType, dateToVariables, Period } from './schema';
 import { Timezonepicker } from './TimezonePicker';
 
@@ -56,7 +57,11 @@ export const orderCreateDateFilter: FilterConfig<z.infer<typeof dateFilterSchema
   },
 };
 
-const renderOptions = (value: DateFilterValueType, setValue: (val: DateFilterValueType) => void, intl) => {
+const renderOptions = (
+  value: NonNullable<DateFilterValueType>,
+  setValue: (val: DateFilterDraft) => void,
+  intl: IntlShape,
+) => {
   switch (value.type) {
     case DateFilterType.IN_LAST_PERIOD:
       return (
@@ -119,17 +124,22 @@ function DateFilter({
   onChange: (value: DateFilterValueType) => void;
 }) {
   const intl = useIntl();
-  value = value ?? {
-    type: DateFilterType.IN_LAST_PERIOD,
-    period: Period.DAYS,
-  };
+  value =
+    value ??
+    // No `number` yet: see `DateFilterDraft`
+    ({
+      type: DateFilterType.IN_LAST_PERIOD,
+      period: Period.DAYS,
+    } as NonNullable<DateFilterValueType>);
+  // `onChange` is typed with validated values, but drafts go through it too
+  const setDraft = (draft: DateFilterDraft) => onChange(draft as DateFilterValueType);
 
   return (
     <div className="flex flex-col gap-2 p-2">
       <Select
         defaultValue={value.type}
         onValueChange={(type: DateFilterType) => {
-          onChange({ ...value, type });
+          setDraft({ ...value, type });
         }}
       >
         <SelectTrigger className="w-full">
@@ -148,8 +158,8 @@ function DateFilter({
         </SelectContent>
       </Select>
 
-      {renderOptions(value, onChange, intl)}
-      <Timezonepicker value={value.tz} onChange={tz => onChange({ ...value, tz })} />
+      {renderOptions(value, setDraft, intl)}
+      <Timezonepicker value={value.tz} onChange={tz => setDraft({ ...value!, tz })} />
     </div>
   );
 }

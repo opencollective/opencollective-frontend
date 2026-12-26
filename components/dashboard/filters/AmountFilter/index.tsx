@@ -13,12 +13,18 @@ import { AmountFilterValue } from './AmountFilterValue';
 import type { AmountFilterValueType } from './schema';
 import { amountFilterSchema, AmountFilterType } from './schema';
 
-function amountToVariables(value: z.infer<typeof amountFilterSchema>, _key?: string, meta?: { currency?: string }) {
-  const currency = value.currency || meta?.currency || undefined;
+export function amountToVariables(
+  value: z.infer<typeof amountFilterSchema>,
+  _key?: string,
+  meta?: { currency?: string },
+) {
+  // Only called for set values: unset filters are omitted from the variables
+  const amount = value!;
+  const currency = amount.currency || meta?.currency || undefined;
   return {
     amount: {
-      gte: 'gte' in value ? { valueInCents: value.gte, currency } : undefined,
-      lte: 'lte' in value ? { valueInCents: value.lte, currency } : undefined,
+      gte: 'gte' in amount ? { valueInCents: amount.gte, currency } : undefined,
+      lte: 'lte' in amount ? { valueInCents: amount.lte, currency } : undefined,
     },
   };
 }
@@ -28,9 +34,17 @@ const toStr = (number?: number | null) => (number ? number / 100 : undefined);
 const stringToCents = z.coerce
   .number()
   .transform(num => Math.round(num * 100))
-  .pipe(z.number().int().catch(null));
+  // `catch` types its input as unknown, while `pipe` wants the number it receives from the transform
+  .pipe(z.number().int().nullable().catch(null) as z.ZodType<number | null, number>);
 
-const NumberInput = ({ value, onChangeValue, ...props }) => {
+const NumberInput = ({
+  value,
+  onChangeValue,
+  ...props
+}: Omit<React.ComponentProps<typeof Input>, 'value'> & {
+  value?: number;
+  onChangeValue: (value: number | null) => void;
+}) => {
   return (
     <Input
       type="number"
@@ -42,11 +56,23 @@ const NumberInput = ({ value, onChangeValue, ...props }) => {
   );
 };
 
+/** A value being edited: it can be incomplete (or hold `null` amounts) until the schema validates it on apply */
+type AmountFilterDraft = {
+  type?: AmountFilterType;
+  gte?: number | null;
+  lte?: number | null;
+  currency?: string;
+  year?: number;
+};
+
 export const renderOptions = (
-  value: AmountFilterValueType,
+  value: NonNullable<AmountFilterValueType>,
   onChange: (tmpValue: AmountFilterValueType) => void,
-  meta,
+  meta?: { currency?: string },
 ) => {
+  // `onChange` is typed with validated values, but drafts go through it too
+  const setDraft = (draft: AmountFilterDraft) => onChange(draft as AmountFilterValueType);
+
   switch (value.type) {
     case AmountFilterType.IS_EQUAL_TO:
       return (
@@ -54,7 +80,7 @@ export const renderOptions = (
           <CornerDownRight size={16} className="ml-2 shrink-0 text-primary" />
           <NumberInput
             value={value.gte}
-            onChangeValue={gte => onChange({ ...value, gte, lte: gte, currency: meta?.currency })}
+            onChangeValue={gte => setDraft({ ...value, gte, lte: gte, currency: meta?.currency })}
             autoFocus
           />
         </div>
@@ -65,7 +91,7 @@ export const renderOptions = (
           <CornerDownRight size={16} className="ml-2 shrink-0 text-primary" />
           <NumberInput
             value={value.gte}
-            onChangeValue={gte => onChange({ ...value, gte, currency: meta?.currency })}
+            onChangeValue={gte => setDraft({ ...value, gte, currency: meta?.currency })}
             autoFocus
           />
         </div>
@@ -76,7 +102,7 @@ export const renderOptions = (
           <CornerDownRight size={16} className="ml-2 shrink-0 text-primary" />
           <NumberInput
             value={value.lte}
-            onChangeValue={lte => onChange({ ...value, lte, currency: meta?.currency })}
+            onChangeValue={lte => setDraft({ ...value, lte, currency: meta?.currency })}
             autoFocus
           />
         </div>
@@ -89,7 +115,7 @@ export const renderOptions = (
             <CornerDownRight size={16} className="ml-2 shrink-0 text-primary" />
             <NumberInput
               value={value.gte}
-              onChangeValue={gte => onChange({ ...value, gte, currency: meta?.currency })}
+              onChangeValue={gte => setDraft({ ...value, gte, currency: meta?.currency })}
               autoFocus
             />
           </div>
@@ -97,7 +123,7 @@ export const renderOptions = (
             <CornerDownRight size={16} className="ml-2 shrink-0 text-primary" />
             <NumberInput
               value={value.lte}
-              onChangeValue={lte => onChange({ ...value, lte, currency: meta?.currency })}
+              onChangeValue={lte => setDraft({ ...value, lte, currency: meta?.currency })}
             />
           </div>
         </div>
@@ -118,11 +144,16 @@ const AmountFilter = React.memo(
     meta?: { currency?: string };
   }) => {
     const intl = useIntl();
-    value = value ?? { type: AmountFilterType.IS_EQUAL_TO, currency: meta?.currency };
+    // No amount yet: see `AmountFilterDraft`
+    value =
+      value ?? ({ type: AmountFilterType.IS_EQUAL_TO, currency: meta?.currency } as NonNullable<AmountFilterValueType>);
 
     return (
       <div className="flex flex-col gap-2 p-3">
-        <Select defaultValue={value.type} onValueChange={(type: AmountFilterType) => onChange({ type })}>
+        <Select
+          defaultValue={value.type}
+          onValueChange={(type: AmountFilterType) => onChange({ type } as AmountFilterValueType)}
+        >
           <SelectTrigger className="w-full">
             <SelectValue />
           </SelectTrigger>

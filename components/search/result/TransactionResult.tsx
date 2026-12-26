@@ -36,9 +36,12 @@ export function TransactionResult({
         <div className="flex justify-between gap-2">
           <div className="flex gap-1">
             <Badge type="outline" size="xs">
-              <Highlight content={`#${highlightFields.top.id?.[0] ?? transaction.legacyId}`} />
+              <Highlight
+                content={highlightFields.top.id?.[0] && `#${highlightFields.top.id[0]}`}
+                fallback={`#${transaction.legacyId}`}
+              />
             </Badge>
-            <div>{i18nTransactionKind(intl, transaction.kind)}</div>
+            <div>{i18nTransactionKind(intl, transaction.kind!)}</div>
           </div>
           <span className="font-medium text-foreground">
             <FormattedMoneyAmount
@@ -51,13 +54,13 @@ export function TransactionResult({
 
         <div className="overflow-hidden">
           <div className="flex items-center gap-2 truncate text-muted-foreground">
-            <span className="text-foreground">{transaction.account.name}</span>
+            <span className="text-foreground">{transaction.account!.name}</span>
             {transaction.type === 'DEBIT' ? (
               <ArrowRight className="!size-4" />
             ) : (
               <ArrowLeft className="!size-4 text-green-600" />
             )}
-            <span className="text-foreground">{transaction.oppositeAccount.name}</span>
+            <span className="text-foreground">{transaction.oppositeAccount!.name}</span>
           </div>
           {otherHighlight && (
             <div className="truncate">

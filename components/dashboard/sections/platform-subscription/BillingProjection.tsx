@@ -64,7 +64,7 @@ export function BillingProjection(props: BillingProjectionProps) {
   const subscription = account && 'platformSubscription' in account ? account.platformSubscription : null;
   const currentPlan = subscription?.plan;
   const billedSubscriptions = billing?.base?.subscriptions ?? [];
-  const hasHosting = Boolean(account?.['hasHosting']);
+  const hasHosting = Boolean(account && 'hasHosting' in account && account.hasHosting);
 
   if (!billing || !currentPlan) {
     return null;
@@ -98,15 +98,16 @@ export function BillingProjection(props: BillingProjectionProps) {
       )}
       <div className="rounded-md border px-6 py-4">
         {billedSubscriptions.map((sub, idx) => (
-          <div key={sub.startDate} className="flex items-center justify-between border-b py-4">
+          // The API returns no `null` subscriptions
+          <div key={sub!.startDate} className="flex items-center justify-between border-b py-4">
             <div>
               <div className="flex gap-2 text-sm leading-5 font-medium">
                 <FormattedMessage
                   defaultMessage="{dateFrom} to {dateTo}"
                   id="76YT3Y"
                   values={{
-                    dateFrom: <FormattedDate timeZone="UTC" dateStyle="medium" value={sub.startDate} />,
-                    dateTo: <FormattedDate timeZone="UTC" dateStyle="medium" value={sub.endDate} />,
+                    dateFrom: <FormattedDate timeZone="UTC" dateStyle="medium" value={sub!.startDate} />,
+                    dateTo: <FormattedDate timeZone="UTC" dateStyle="medium" value={sub!.endDate} />,
                   }}
                 />
                 {idx === 0 && (
@@ -115,13 +116,13 @@ export function BillingProjection(props: BillingProjectionProps) {
                   </Badge>
                 )}
               </div>
-              <div className="text-xs leading-4 text-slate-700">{sub.title}</div>
+              <div className="text-xs leading-4 text-slate-700">{sub!.title}</div>
             </div>
             <div className="flex gap-2 font-bold">
               <FormattedMoneyAmount
                 showCurrencyCode={false}
-                amount={sub.amount.valueInCents}
-                currency={sub.amount.currency}
+                amount={sub!.amount.valueInCents}
+                currency={sub!.amount.currency}
               />
               <Tooltip>
                 <TooltipTrigger>
@@ -167,8 +168,8 @@ export function BillingProjection(props: BillingProjectionProps) {
           <div className="flex gap-2 font-bold">
             <FormattedMoneyAmount
               showCurrencyCode={false}
-              amount={billing.additional.amounts.expensesPaid.valueInCents}
-              currency={billing.additional.amounts.expensesPaid.currency}
+              amount={billing.additional.amounts!.expensesPaid.valueInCents}
+              currency={billing.additional.amounts!.expensesPaid.currency}
             />
             <Tooltip>
               <TooltipTrigger>
@@ -227,8 +228,8 @@ export function BillingProjection(props: BillingProjectionProps) {
             <div className="flex gap-2 font-bold">
               <FormattedMoneyAmount
                 showCurrencyCode={false}
-                amount={billing.additional.amounts.activeCollectives.valueInCents}
-                currency={billing.additional.amounts.activeCollectives.currency}
+                amount={billing.additional.amounts!.activeCollectives.valueInCents}
+                currency={billing.additional.amounts!.activeCollectives.currency}
               />
               <Tooltip>
                 <TooltipTrigger>

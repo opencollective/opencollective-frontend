@@ -11,13 +11,13 @@ const ProvidersRegexs = {
 export const supportedVideoProviders = Object.keys(ProvidersRegexs);
 
 /** Get provider name, or returns null if URL is null or not supported */
-const getProvider = url => {
+const getProvider = (url?: string | null) => {
   if (!url) {
     return null;
   }
 
   return supportedVideoProviders.find(providerName => {
-    return ProvidersRegexs[providerName].test(url);
+    return ProvidersRegexs[providerName as keyof typeof ProvidersRegexs].test(url);
   });
 };
 
@@ -43,7 +43,7 @@ const ResponsiveIframe = styled(({ src, iframeProps, ...props }) => (
 
 interface VideoPlayerProps {
   /** URL of the video */
-  url?: string;
+  url?: string | null;
   /** Rendered when the video is not supported. */
   placeholder?: React.ReactNode;
 }
@@ -61,7 +61,7 @@ const VideoPlayer = React.memo(({ url, placeholder = null }: VideoPlayerProps) =
   const provider = getProvider(url);
 
   if (provider === 'YouTube') {
-    const youtubeId = ProvidersRegexs.YouTube.exec(url)[1];
+    const youtubeId = ProvidersRegexs.YouTube.exec(url!)![1]; // `getProvider` matched this regex on `url`
     if (youtubeId) {
       // youtube-nocookie is a special enpoint that don't send any cookie to the
       // users until they actually start playing the video. It's better for privacy
@@ -75,7 +75,7 @@ const VideoPlayer = React.memo(({ url, placeholder = null }: VideoPlayerProps) =
       );
     }
   } else if (provider === 'Vimeo') {
-    const vimeoId = ProvidersRegexs.Vimeo.exec(url)[3];
+    const vimeoId = ProvidersRegexs.Vimeo.exec(url!)![3]; // `getProvider` matched this regex on `url`
     if (vimeoId) {
       return <ResponsiveIframe src={`https://player.vimeo.com/video/${vimeoId}?color=145ECC/`} />;
     }

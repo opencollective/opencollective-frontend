@@ -4,7 +4,12 @@ import { get } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import type { GetActions } from '../../../../lib/actions/types';
-import type { Account, LegalDocumentFieldsFragment } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  LegalDocumentDrawerQuery,
+  LegalDocumentDrawerQueryVariables,
+  LegalDocumentFieldsFragment,
+} from '../../../../lib/graphql/types/v2/graphql';
 import formatCollectiveType from '../../../../lib/i18n/collective-type';
 import { i18nExpenseType } from '../../../../lib/i18n/expense';
 import { getCollectivePageRoute, getDashboardRoute } from '../../../../lib/url-helpers';
@@ -72,11 +77,19 @@ export default function LegalDocumentDrawer({
   getActions,
 }: Readonly<LegalDocumentDrawerProps>) {
   const intl = useIntl();
-  const dropdownTriggerRef = React.useRef(undefined);
-  const { data, loading } = useQuery(legalDocumentDrawerQuery, {
-    variables: { hostId: host.id, accountId: get(document, 'account.id') },
-    skip: !document,
-  });
+  const dropdownTriggerRef = React.useRef<HTMLButtonElement>(null);
+  const { data, loading } = useQuery<LegalDocumentDrawerQuery, LegalDocumentDrawerQueryVariables>(
+    legalDocumentDrawerQuery,
+    {
+      // Skipped without a `document`
+      variables: { hostId: host.id, accountId: get(document, 'account.id')! },
+      skip: !document,
+    },
+  );
+  // Collection nodes are database rows, never `null`
+  const expenses = data?.expenses.nodes as NonNullable<
+    NonNullable<LegalDocumentDrawerQuery['expenses']['nodes']>[number]
+  >[];
 
   return (
     <Sheet open={open} onOpenChange={onClose} data-cy="legal-document-drawer">
@@ -84,7 +97,8 @@ export default function LegalDocumentDrawer({
         <SheetContent className="text-sm">
           <DrawerHeader
             dropdownTriggerRef={dropdownTriggerRef}
-            actions={getActions(document, dropdownTriggerRef)}
+            // The trigger is a button, which `getActions` only uses to restore focus
+            actions={getActions(document, dropdownTriggerRef as React.MutableRefObject<HTMLElement>)}
             entityName={intl.formatMessage({ defaultMessage: 'Tax form', id: 'TaxForm' })}
             entityIdentifier={<CopyID value={document.publicId}>{document.publicId}</CopyID>}
             entityLabel={
@@ -137,11 +151,11 @@ export default function LegalDocumentDrawer({
               <div>
                 {loading ? (
                   <LoadingPlaceholder height={200} />
-                ) : !data?.expenses.nodes.length ? (
+                ) : !expenses?.length ? (
                   <FormattedMessage defaultMessage="No expenses" id="expenses.empty" />
                 ) : (
                   <ul className="list-inside list-disc">
-                    {data?.expenses.nodes.map(expense => (
+                    {expenses.map(expense => (
                       <li key={expense.id}>
                         <FormattedMessage
                           defaultMessage="{date}: <ExpenseLink>{amount} {expenseType}</ExpenseLink> to {account}"
@@ -158,8 +172,9 @@ export default function LegalDocumentDrawer({
                               : chunks => chunks,
                             amount: (
                               <FormattedMoneyAmount
-                                amount={expense.amountV2.valueInCents}
-                                currency={expense.amountV2.currency}
+                                // The API always resolves `amountV2` for an expense
+                                amount={expense.amountV2!.valueInCents}
+                                currency={expense.amountV2!.currency}
                               />
                             ),
                             expenseType: i18nExpenseType(intl, expense.type),
@@ -184,7 +199,7 @@ export default function LegalDocumentDrawer({
                         />
                       </li>
                     ))}
-                    {data.expenses.totalCount > data.expenses.nodes.length && (
+                    {data!.expenses.totalCount! > expenses.length && (
                       <li>
                         <Link
                           className="text-primary underline"
@@ -200,7 +215,7 @@ export default function LegalDocumentDrawer({
                           <FormattedMessage
                             defaultMessage="...and {count} more"
                             id="AndMoreExpenses"
-                            values={{ count: data.expenses.totalCount - data.expenses.nodes.length }}
+                            values={{ count: data!.expenses.totalCount! - expenses.length }}
                           />
                         </Link>
                       </li>

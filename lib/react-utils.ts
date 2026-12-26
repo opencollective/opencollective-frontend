@@ -6,13 +6,13 @@ import { cn } from './utils';
  * Merge react refs.
  * Adapted from https://github.com/smooth-code/react-merge-refs
  */
-export const mergeRefs = refs => {
-  return value => {
+export const mergeRefs = <T>(refs: Array<React.Ref<T> | undefined>) => {
+  return (value: T | null) => {
     refs.forEach(ref => {
       if (typeof ref === 'function') {
         ref(value);
       } else if (ref) {
-        ref.current = value;
+        (ref as React.MutableRefObject<T | null>).current = value; // Object refs are writable at runtime
       }
     });
   };
@@ -29,18 +29,19 @@ export function elementFromClass<K extends keyof React.JSX.IntrinsicElements>(
 
 export function elementFromClass<T>(type: T, className: string): T;
 
-export function elementFromClass(type, className) {
+export function elementFromClass(type: React.ElementType, className: string) {
   const render = (
     {
       children,
       className: propsClassName,
       ...props
     }: Parameters<typeof React.createElement>[1] & { children: React.ReactNode; className?: string },
-    ref,
+    ref: React.Ref<unknown>,
   ) => {
     children = Array.isArray(children) ? children : [children];
     return React.createElement(type, { ...props, className: cn(className, propsClassName), ref }, ...children);
   };
-  render.displayName = typeof type === 'string' ? type : type.name;
+  // Components that aren't tags are functions or objects, `name` is read on them
+  render.displayName = typeof type === 'string' ? type : (type as { name?: string }).name!;
   return React.forwardRef(render);
 }

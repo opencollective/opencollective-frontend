@@ -77,7 +77,7 @@ export const toVariables: FiltersToVariables<FilterValues, GraphQLQueryVariables
   chargeDate: orderChargeDateFilter.toVariables,
   date: orderCreateDateFilter.toVariables,
   amount: amountFilter.toVariables,
-  paymentMethodId: ids => ({ paymentMethod: ids.map(id => ({ id })) }),
+  paymentMethodId: ids => ({ paymentMethod: ids!.map(id => ({ id })) }), // Only called with a value
   paymentMethod: paymentMethodFilter.toVariables,
   accountingCategory: value => ({ accountingCategory: value }),
 };
@@ -93,30 +93,32 @@ export const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
     Component: ({ valueRenderer, intl, ...props }) => (
       <ComboSelectFilter
         options={Object.values(OrderStatus)
-          .map(value => ({ label: valueRenderer({ intl, value }), value }))
+          // The filter dropdown always provides the renderer
+          .map(value => ({ label: valueRenderer!({ intl, value }), value }))
           .sort(sortSelectOptions)}
         isMulti
         {...props}
       />
     ),
-    valueRenderer: ({ intl, value }) => i18nOrderStatus(intl, value),
+    valueRenderer: ({ intl, value }) => i18nOrderStatus(intl!, value!), // Rendered with `intl` and a value
   },
   frequency: {
     labelMsg: defineMessage({ id: 'Frequency', defaultMessage: 'Frequency' }),
     Component: ({ valueRenderer, intl, ...props }) => (
       <ComboSelectFilter
         options={Object.values(ContributionFrequency)
-          .map(value => ({ label: valueRenderer({ value, intl }), value }))
+          // The filter dropdown always provides the renderer
+          .map(value => ({ label: valueRenderer!({ value, intl }), value }))
           .sort(sortSelectOptions)}
         isMulti
         {...props}
       />
     ),
-    valueRenderer: ({ value, intl }) => i18nFrequency(intl, value),
+    valueRenderer: ({ value, intl }) => i18nFrequency(intl!, value!), // Rendered with `intl` and a value
   },
   paymentMethodId: {
     labelMsg: defineMessage({ defaultMessage: 'Payment Method', id: 'paymentmethod.label' }),
-    valueRenderer: ({ value }) => value.split('-')[0],
+    valueRenderer: ({ value }) => value!.split('-')[0],
   },
   paymentMethod: paymentMethodFilter.filter,
   accountingCategory: accountingCategoryFilter.filter,

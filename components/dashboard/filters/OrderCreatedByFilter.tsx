@@ -6,7 +6,12 @@ import { z } from 'zod';
 import type { FilterComponentProps, FilterConfig } from '@/lib/filters/filter-types';
 import { isMulti } from '@/lib/filters/schemas';
 import { gql } from '@/lib/graphql/helpers';
-import type { AccountHoverCardFieldsFragment, ExpectedFundsFilter, HostContext } from '@/lib/graphql/types/v2/graphql';
+import type {
+  CreatedByFilterSearchQuery,
+  CreatedByFilterSearchQueryVariables,
+  ExpectedFundsFilter,
+  HostContext,
+} from '@/lib/graphql/types/v2/graphql';
 
 import { accountHoverCardFieldsFragment } from '../../AccountHoverCard';
 import type { FilterValues as OrderFilterValues } from '../sections/contributions/filters';
@@ -47,8 +52,12 @@ export type OrderCreatedByFilterMeta = {
 
 const schema = isMulti(z.string()).optional();
 
-const resultNodeToOption = (account: Partial<AccountHoverCardFieldsFragment>) => ({
-  label: <AccountRenderer account={account as AccountHoverCardFieldsFragment & { slug: string }} inOptionsList />,
+type SearchResultNode = NonNullable<
+  NonNullable<CreatedByFilterSearchQuery['orders']['createdByUsers']['nodes']>[number]
+>;
+
+const resultNodeToOption = (account: SearchResultNode) => ({
+  label: <AccountRenderer account={account} inOptionsList />,
   keywords: [account.name],
   value: account.slug,
 });
@@ -64,43 +73,48 @@ function OrderCreatedByFilter({
   values,
   ...props
 }: FilterComponentProps<z.infer<typeof schema>, OrderCreatedByFilterMeta, RequiredFilterValueTypes>) {
-  const [options, setOptions] = React.useState<{ label: React.ReactNode; keywords: string[]; value: string }[]>([]);
-  const [search, { loading, data }] = useLazyQuery(createdByFilterSearchQuery, {
-    fetchPolicy: 'cache-first',
-    notifyOnNetworkStatusChange: true,
-  });
+  const [options, setOptions] = React.useState<ReturnType<typeof resultNodeToOption>[]>([]);
+  const [search, { loading, data }] = useLazyQuery<CreatedByFilterSearchQuery, CreatedByFilterSearchQueryVariables>(
+    createdByFilterSearchQuery,
+    {
+      fetchPolicy: 'cache-first',
+      notifyOnNetworkStatusChange: true,
+    },
+  );
 
+  // The pages using this filter set `meta`, and the filter bar always passes `values`
   const searchFunc = React.useCallback(
     (searchTerm: string) => {
       search({
         variables: {
-          account: { slug: meta.accountSlug },
+          account: { slug: meta!.accountSlug },
           searchTerm: searchTerm || undefined,
-          hostContext: values.hostContext,
-          expectedFundsFilter: values.expectedFundsFilter,
-          status: values.status,
+          hostContext: values!.hostContext,
+          expectedFundsFilter: values!.expectedFundsFilter,
+          status: values!.status,
         },
       });
     },
-    [meta.accountSlug, search, values.hostContext, values.expectedFundsFilter, values.status],
+    [meta!.accountSlug, search, values!.hostContext, values!.expectedFundsFilter, values!.status],
   );
 
   // Load initial options on mount
   React.useEffect(() => {
     search({
       variables: {
-        account: { slug: meta.accountSlug },
+        account: { slug: meta!.accountSlug },
         searchTerm: undefined,
-        hostContext: values.hostContext,
-        expectedFundsFilter: values.expectedFundsFilter,
-        status: values.status,
+        hostContext: values!.hostContext,
+        expectedFundsFilter: values!.expectedFundsFilter,
+        status: values!.status,
       },
     });
-  }, [meta.accountSlug, search, values.hostContext, values.expectedFundsFilter, values.status]);
+  }, [meta!.accountSlug, search, values!.hostContext, values!.expectedFundsFilter, values!.status]);
 
   React.useEffect(() => {
     if (!loading && data?.orders?.createdByUsers?.nodes) {
-      setOptions(data.orders.createdByUsers.nodes.map(resultNodeToOption));
+      // The API returns no `null` list or nodes
+      setOptions(data.orders.createdByUsers.nodes!.map(node => resultNodeToOption(node!)));
     }
   }, [loading, data]);
 
@@ -112,7 +126,9 @@ export const orderCreatedByFilter: FilterConfig<z.infer<typeof schema>> = {
   filter: {
     labelMsg: defineMessage({ defaultMessage: 'Created by', id: 'Agreement.createdBy' }),
     Component: OrderCreatedByFilter,
-    valueRenderer: ({ value, ...props }) => <AccountRenderer account={{ slug: value }} {...props} />,
+    // Value renderers only get set values
+    valueRenderer: ({ value, ...props }) => <AccountRenderer account={{ slug: value! }} {...props} />,
   },
-  toVariables: (values, key) => ({ [key]: values.map(slug => ({ slug })) }),
+  // Unset filters are omitted from the variables
+  toVariables: (values, key) => ({ [key]: values!.map(slug => ({ slug })) }),
 };

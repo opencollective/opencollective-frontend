@@ -64,12 +64,27 @@ type PayWithPaypalButtonProps = {
   subscriptionStartDate?: string;
 };
 
+type PaypalActions = {
+  subscription: { create: (options: Record<string, unknown>) => Promise<string> };
+  order: { create: (options: Record<string, unknown>) => Promise<string> };
+};
+
+type PaypalButtonOptions = {
+  env: string | undefined;
+  style: Record<string, unknown>;
+  onError: () => void;
+  intent: 'subscription' | 'authorize' | null;
+  createSubscription: ((data: unknown, actions: PaypalActions) => Promise<string>) | null;
+  createOrder: ((data: unknown, actions: PaypalActions) => Promise<string>) | null;
+  onApprove: ((data: { subscriptionID?: string; orderID?: string }) => void) | null;
+};
+
 /**
  * Encapsulate Paypal button logic so we don't have to deal with refs in parent
  * components.
  */
 class PayWithPaypalButton extends Component<PayWithPaypalButtonProps, { isLoading: boolean }> {
-  constructor(props) {
+  constructor(props: PayWithPaypalButtonProps) {
     super(props);
     this.paypalTarget = React.createRef();
     this.state = { isLoading: true };
@@ -79,7 +94,7 @@ class PayWithPaypalButton extends Component<PayWithPaypalButtonProps, { isLoadin
     this.initialize();
   }
 
-  componentDidUpdate(oldProps) {
+  componentDidUpdate(oldProps: PayWithPaypalButtonProps) {
     if (
       Boolean(this.props.interval) !== Boolean(oldProps.interval) ||
       Boolean(oldProps.data?.loading) !== Boolean(this.props.data?.loading) ||
@@ -89,7 +104,14 @@ class PayWithPaypalButton extends Component<PayWithPaypalButtonProps, { isLoadin
     }
   }
 
+  componentWillUnmount() {
+    this.isUnmounted = true;
+  }
+
   paypalTarget: any;
+  isUnmounted = false;
+  /** Incremented on each `initialize` call, to drop the ones that were superseded while loading the SDK */
+  lastInitializationId = 0;
   static defaultStyle = {
     color: 'blue',
     tagline: false,
@@ -99,10 +121,11 @@ class PayWithPaypalButton extends Component<PayWithPaypalButtonProps, { isLoadin
   };
 
   isRecurring = () => {
-    return ([INTERVALS.month, INTERVALS.year] as string[]).includes(this.props.interval);
+    return ([INTERVALS.month, INTERVALS.year] as Array<string | undefined>).includes(this.props.interval);
   };
 
   async initialize() {
+    const initializationId = ++this.lastInitializationId;
     if (!this.state.isLoading) {
       this.setState({ isLoading: true });
     }
@@ -121,13 +144,22 @@ class PayWithPaypalButton extends Component<PayWithPaypalButtonProps, { isLoadin
     const clientId = host.paypalClientId;
     const intent = isRecurring ? 'subscription' : 'authorize';
     const paypal = await getPaypal({ clientId, currency, intent });
+
+    // The SDK loads asynchronously: the component may have been unmounted (e.g. the user changed step) or
+    // re-initialized in the meantime. Rendering into a missing container throws "Expected element to be passed
+    // to render iframe" (OC-FRONTEND-G4M).
+    if (this.isUnmounted || initializationId !== this.lastInitializationId || !this.paypalTarget.current) {
+      return;
+    }
+
     const options = this.getOptions();
-    paypal.Buttons(options).render(this.paypalTarget.current);
+    // The SDK script was loaded just above, `Buttons` throws here (as before) if it is not available
+    paypal!.Buttons(options).render(this.paypalTarget.current);
     this.setState({ isLoading: false });
   }
 
   getOptions() {
-    const options = {
+    const options: PaypalButtonOptions = {
       env: getEnvVar('PAYPAL_ENVIRONMENT'),
       style: { ...PayWithPaypalButton.defaultStyle, ...this.props.style },
       onError: () =>

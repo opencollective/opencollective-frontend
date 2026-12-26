@@ -1,7 +1,7 @@
 import { Edit, Trash2 } from 'lucide-react';
 import { useIntl } from 'react-intl';
 
-import type { GetActions } from '../../lib/actions/types';
+import type { Action, GetActions } from '../../lib/actions/types';
 import type { Agreement } from '../../lib/graphql/types/v2/graphql';
 
 export function useAgreementActions(
@@ -11,7 +11,7 @@ export function useAgreementActions(
   const intl = useIntl();
 
   const getActions: GetActions<Agreement> = (agreement: Agreement) => {
-    const actions: ReturnType<GetActions<Agreement>> = { primary: [], secondary: [] };
+    const actions: { primary: Action[]; secondary: Action[] } = { primary: [], secondary: [] };
 
     actions.primary.push({
       key: 'edit',

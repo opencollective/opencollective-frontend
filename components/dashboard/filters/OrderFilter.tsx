@@ -9,7 +9,7 @@ import type { FilterComponentProps, FilterConfig } from '../../../lib/filters/fi
 import { Button } from '../../ui/Button';
 import { Select, SelectContent, SelectItem, SelectTrigger } from '../../ui/Select';
 
-export const parseChronologicalOrderInput = str => {
+export const parseChronologicalOrderInput = (str: string) => {
   const [field, direction] = str.split(',');
   return { field, direction };
 };
@@ -23,10 +23,10 @@ export const orderByFilter = buildOrderByFilter(
 );
 
 type OrderFilterKey = `${string},DESC` | `${string},ASC`;
-export function buildOrderByFilter<T extends [OrderFilterKey, ...OrderFilterKey[]]>(
+export function buildOrderByFilter<T extends Readonly<Record<string, OrderFilterKey>>>(
   schema: z.ZodDefault<z.ZodEnum<T>>,
-  i18nLabels: Record<z.infer<z.ZodEnum<T>>, MessageDescriptor>,
-): FilterConfig<z.infer<z.ZodEnum<T>>> {
+  i18nLabels: Record<T[keyof T], MessageDescriptor>,
+): FilterConfig<T[keyof T]> {
   return {
     schema,
     toVariables: (value, key) => ({ [key]: parseChronologicalOrderInput(value) }),
@@ -35,25 +35,27 @@ export function buildOrderByFilter<T extends [OrderFilterKey, ...OrderFilterKey[
       static: true,
       StandaloneComponent: buildOrderByFilterComponent(schema, i18nLabels),
       // The generic indexed access is deferred, which the react-intl 12 overloads cannot resolve: widen to a plain descriptor
-      valueRenderer: ({ value, intl }) => intl.formatMessage(i18nLabels[value] as MessageDescriptor),
+      // Value renderers always receive `intl`
+      valueRenderer: ({ value, intl }) => intl!.formatMessage(i18nLabels[value as T[keyof T]] as MessageDescriptor),
     },
   };
 }
 
-function buildOrderByFilterComponent<T extends [string, ...string[]]>(
+function buildOrderByFilterComponent<T extends Readonly<Record<string, string>>>(
   schema: z.ZodDefault<z.ZodEnum<T>>,
-  i18nLabels: Record<z.infer<z.ZodEnum<T>>, MessageDescriptor>,
+  i18nLabels: Record<T[keyof T], MessageDescriptor>,
 ) {
-  return function OrderFilter({ onChange, value }: FilterComponentProps<z.infer<z.ZodEnum<T>>>) {
+  return function OrderFilter({ onChange, value }: FilterComponentProps<T[keyof T]>) {
     const intl = useIntl();
     const options = schema.removeDefault().options.map(value => ({
       value,
-      label: intl.formatMessage(i18nLabels[value]),
+      // `options` are the enum's values, which are the keys of `i18nLabels`
+      label: intl.formatMessage(i18nLabels[value as T[keyof T]] as MessageDescriptor),
     }));
     const option = options.find(o => o.value === value) || options[0];
     const Icon = value.endsWith(',DESC') ? ArrowDownNarrowWide : ArrowDownWideNarrow;
     return (
-      <Select onValueChange={value => onChange(value)} value={value}>
+      <Select onValueChange={value => onChange(value as T[keyof T])} value={value}>
         <Button size="sm" variant="outline" asChild className="max-w-fit rounded-full">
           <SelectTrigger>
             <div className="flex items-center gap-2 overflow-hidden font-medium">

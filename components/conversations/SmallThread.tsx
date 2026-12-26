@@ -1,6 +1,7 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
+import type { CommentFieldsFragment } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 
 import Avatar from '../Avatar';
@@ -14,7 +15,7 @@ import SmallThreadActivity from './SmallThreadActivity';
 import type { SmallThreadProps } from './types';
 
 export default function SmallThread(props: SmallThreadProps) {
-  const [replyingToComment, setReplyingToComment] = React.useState(null);
+  const [replyingToComment, setReplyingToComment] = React.useState<CommentFieldsFragment | null>(null);
   const { LoggedInUser } = useLoggedInUser();
 
   const [loading, setLoading] = React.useState(false);
@@ -27,7 +28,8 @@ export default function SmallThread(props: SmallThreadProps) {
 
   const handleLoadMore = async () => {
     setLoading(true);
-    await props.fetchMore();
+    // Only called from the "load more" button, displayed when `fetchMore` is defined
+    await props.fetchMore!();
     setLoading(false);
   };
 
@@ -77,7 +79,7 @@ export default function SmallThread(props: SmallThreadProps) {
           <div className="relative">
             {props.items?.length > 0 && <div className="absolute -top-4 left-5 h-4 border-l" />}
 
-            <Avatar collective={LoggedInUser.collective} radius={40} />
+            <Avatar collective={LoggedInUser!.collective} radius={40} />
           </div>
           <div className="grow">
             <CommentForm

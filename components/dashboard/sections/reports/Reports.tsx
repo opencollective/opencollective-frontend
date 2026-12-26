@@ -13,18 +13,19 @@ const Reports = ({ accountSlug, subpath }: DashboardSectionProps) => {
 
   const hasHosting = account?.hasHosting;
 
-  const reportType = subpath[0];
+  // `DashboardSection` always passes the subpath, empty when the URL has none
+  const reportType = subpath![0];
 
   if (reportType === 'expenses' && hasHosting) {
-    return <HostExpensesReport accountSlug={accountSlug} subpath={subpath.slice(1)} />;
+    return <HostExpensesReport accountSlug={accountSlug} subpath={subpath!.slice(1)} />;
   } else if (reportType === 'contributions' && hasHosting) {
-    return <HostContributionsReports accountSlug={accountSlug} subpath={subpath.slice(1)} />;
+    return <HostContributionsReports accountSlug={accountSlug} subpath={subpath!.slice(1)} />;
   } else {
     if (hasHosting) {
-      return <HostTransactionsReports accountSlug={accountSlug} subpath={subpath.slice(1)} />;
+      return <HostTransactionsReports accountSlug={accountSlug} subpath={subpath!.slice(1)} />;
     }
 
-    return <AccountTransactionReports accountSlug={accountSlug} subpath={subpath.slice(1)} />;
+    return <AccountTransactionReports accountSlug={accountSlug} subpath={subpath!.slice(1)} />;
   }
 };
 

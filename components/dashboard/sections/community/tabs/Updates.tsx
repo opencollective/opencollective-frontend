@@ -1,11 +1,11 @@
 import React from 'react';
 import { useQuery } from '@apollo/client';
-import type { ColumnDef } from '@tanstack/react-table';
 import { FormattedMessage } from 'react-intl';
 import { z } from 'zod';
 
 import { integer } from '@/lib/filters/schemas';
 import { gql } from '@/lib/graphql/helpers';
+import type { AccountDetailUpdatesQuery, AccountDetailUpdatesQueryVariables } from '@/lib/graphql/types/v2/graphql';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 
 import Avatar from '@/components/Avatar';
@@ -15,6 +15,7 @@ import Link from '@/components/Link';
 import MessageBoxGraphqlError from '@/components/MessageBoxGraphqlError';
 import { DataTable } from '@/components/table/DataTable';
 
+import type { ColumnDef } from '../../../../table/tableFeatures';
 import type { AccountDetailData } from '../queries';
 
 const UPDATES_LIMIT = 25;
@@ -101,7 +102,7 @@ const columns: ColumnDef<UpdateRow>[] = [
 ];
 
 type UpdatesProps = {
-  account?: AccountDetailData;
+  account?: AccountDetailData | null;
 };
 
 export function Updates({ account }: UpdatesProps) {
@@ -111,11 +112,14 @@ export function Updates({ account }: UpdatesProps) {
     skipRouter: true,
   });
 
-  const { data, loading, error } = useQuery(accountDetailUpdatesQuery, {
-    variables: { accountId: account?.id, ...queryFilter.variables },
-    skip: !account?.id,
-    fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
-  });
+  const { data, loading, error } = useQuery<AccountDetailUpdatesQuery, Partial<AccountDetailUpdatesQueryVariables>>(
+    accountDetailUpdatesQuery,
+    {
+      variables: { accountId: account?.id, ...queryFilter.variables },
+      skip: !account?.id,
+      fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
+    },
+  );
 
   const updates = data?.account?.updates;
   const totalCount = updates?.totalCount || 0;

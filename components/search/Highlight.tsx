@@ -3,7 +3,23 @@ import { Markup } from 'interweave';
 
 import { cn } from '@/lib/utils';
 
-export function Highlight({ content, className }: { content?: string; className?: string }) {
+/**
+ * Renders a search highlight (HTML with `<mark>` tags, as returned by the API), or `fallback` as plain text when the
+ * field has no highlight.
+ */
+export function Highlight({
+  content,
+  fallback,
+  className,
+}: {
+  content?: string | null;
+  fallback?: React.ReactNode;
+  className?: string;
+}) {
+  if (!content) {
+    return <span className={className}>{fallback}</span>;
+  }
+
   return (
     <Markup
       className={cn(
@@ -12,6 +28,8 @@ export function Highlight({ content, className }: { content?: string; className?
       )}
       allowList={['mark']}
       content={content}
+      // Highlights only mark the matched text: `<mark>` keeps none of its attributes
+      transform={(node, children) => (node.tagName.toLowerCase() === 'mark' ? <mark>{children}</mark> : undefined)}
     />
   );
 }

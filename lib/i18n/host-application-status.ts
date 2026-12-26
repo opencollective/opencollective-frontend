@@ -1,4 +1,4 @@
-import { defineMessages } from 'react-intl';
+import { defineMessages, type IntlShape } from 'react-intl';
 
 import { HostApplicationStatus } from '../graphql/types/v2/graphql';
 
@@ -21,8 +21,8 @@ const MESSAGES = defineMessages({
   },
 });
 
-const i18nHostApplicationStatus = (intl, status) => {
-  const i18nMsg = MESSAGES[status];
+const i18nHostApplicationStatus = (intl: IntlShape, status: string | null | undefined) => {
+  const i18nMsg = MESSAGES[status as keyof typeof MESSAGES];
   return i18nMsg ? intl.formatMessage(i18nMsg) : status;
 };
 

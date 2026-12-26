@@ -21,7 +21,7 @@ export function UpdateResult({
 
       <div className="overflow-hidden">
         <div className="truncate font-medium">
-          <Highlight content={highlightFields.top.title?.[0] || update.title} />
+          <Highlight content={highlightFields.top.title?.[0]} fallback={update.title} />
         </div>
         <div className="truncate text-muted-foreground italic">
           <Highlight content={highlightFields.top.html?.[0] || update.html} />

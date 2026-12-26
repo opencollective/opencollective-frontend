@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { IntlProvider } from 'react-intl';
 import { ThemeProvider } from 'styled-components';
 
+import { Currency } from '../lib/graphql/types/v2/graphql';
 import theme from '../lib/theme';
 
 import InputAmount from './InputAmount';
@@ -79,7 +80,7 @@ describe('InputAmount', () => {
     resetMocks();
 
     const option = queryHelpers.queryByAttribute('data-value', renderResult.baseElement, 'EUR');
-    await userEvent.click(option);
+    await userEvent.click(option!);
 
     expect(onCurrencyChange).toHaveBeenNthCalledWith(1, 'EUR');
     expect(onChange).toHaveBeenCalledTimes(0);
@@ -95,7 +96,7 @@ describe('InputAmount', () => {
         hasCurrencyPicker
         exchangeRate={{
           fromCurrency: 'USD',
-          toCurrency: 'EUR',
+          toCurrency: Currency.EUR,
           value: 1.1,
         }}
       />,
@@ -121,8 +122,8 @@ describe('InputAmount', () => {
         hasCurrencyPicker
         exchangeRate={{
           fromCurrency: 'USD',
-          toCurrency: 'EUR',
-          value: null,
+          toCurrency: Currency.EUR,
+          value: null as never,
         }}
       />,
     );
@@ -141,7 +142,7 @@ describe('InputAmount', () => {
         hasCurrencyPicker
         exchangeRate={{
           fromCurrency: 'USD',
-          toCurrency: 'EUR',
+          toCurrency: Currency.EUR,
           value: 2,
         }}
       />,
@@ -280,7 +281,7 @@ describe('InputAmount', () => {
             onBlur={onBlur}
             id="test"
             value={undefined}
-            defaultValue={initialValue}
+            defaultValue={initialValue as never}
             currency={currency}
             {...props}
           />,
@@ -346,7 +347,7 @@ describe('InputAmount', () => {
         currency: 'USD',
         exchangeRate: {
           fromCurrency: 'USD',
-          toCurrency: 'EUR',
+          toCurrency: Currency.EUR,
           value: 1.1,
         },
         hasCurrencyPicker: true,
@@ -403,7 +404,7 @@ describe('InputAmount', () => {
         if (t.exchangeRate) {
           const exchangeRateInput = screen.getByTestId('test-converted-input');
           expect(exchangeRateInput).toHaveValue(exchangeRateInputValue);
-          expect(exchangeRateInput).toHaveDisplayValue(exchangeRateDisplayValue);
+          expect(exchangeRateInput).toHaveDisplayValue(exchangeRateDisplayValue!);
         }
       });
     });

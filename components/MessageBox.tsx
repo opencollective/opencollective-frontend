@@ -51,7 +51,8 @@ type MessageBoxProps = MessageProps & {
 
 // Style props should not be forwarded to the DOM, nor to components passed with `as`
 const FILTERED_PROPS = new Set([
-  ...compose(borders, shadow, display, layout, space, typography, color, flexbox, whiteSpace).propNames,
+  // `compose` always sets `propNames`
+  ...compose(borders, shadow, display, layout, space, typography, color, flexbox, whiteSpace).propNames!,
   'type',
 ]);
 
@@ -95,7 +96,7 @@ const Message = styled.div.withConfig({
   }
 `;
 
-const iconColors = {
+const iconColors: Partial<Record<MessageType, string>> = {
   white: 'black.600',
   info: 'blue.500',
   success: 'green.500',
@@ -103,7 +104,7 @@ const iconColors = {
   error: 'red.500',
 };
 
-const icons = {
+const icons: Partial<Record<MessageType, React.ReactNode>> = {
   info: <InfoCircle data-type="message-icon" size="1.1em" color="inherit" />,
   success: <CheckCircle data-type="message-icon" size="1.1em" />,
   warning: <ExclamationTriangle data-type="message-icon" size="1.1em" />,
@@ -127,7 +128,7 @@ const MessageBox = ({
     <Message type={type} {...props}>
       <Flex gap="16px">
         {(finalIcon || isLoading) && (
-          <Box flexShrink={0} alignSelf={alignIcon} color={!icon && iconColors[type]}>
+          <Box flexShrink={0} alignSelf={alignIcon} color={icon ? undefined : iconColors[type]}>
             {isLoading ? <Spinner size="1.2em" /> : finalIcon}
           </Box>
         )}

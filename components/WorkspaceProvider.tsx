@@ -26,5 +26,6 @@ export const WorkspaceProvider = ({ children }: WorkspaceProviderProps): ReactEl
 };
 
 export const useWorkspace = (): WorkspaceContextType => {
-  return useContext(WorkspaceContext);
+  // The provider is always mounted above consumers
+  return useContext(WorkspaceContext)!;
 };

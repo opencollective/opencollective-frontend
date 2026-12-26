@@ -18,7 +18,10 @@ export const buildAccountTypeFilter = ({
   defaultValue?: (keyof typeof CollectiveType)[];
   optional?: boolean;
 }) => {
-  const baseSchema = isMulti(z.nativeEnum(types));
+  // `types` only narrows which keys are present, their values are never `undefined`
+  const baseSchema = isMulti(
+    z.nativeEnum(types as Record<string, (typeof CollectiveType)[keyof typeof CollectiveType]>),
+  );
   const schema = defaultValue ? baseSchema.default(defaultValue) : optional ? baseSchema.optional() : baseSchema;
 
   return {
@@ -36,7 +39,8 @@ export const buildAccountTypeFilter = ({
         );
         return <ComboSelectFilter options={options} isMulti {...props} />;
       },
-      valueRenderer: ({ value, intl }) => formatCollectiveType(intl, value),
+      // Value renderers always receive `intl`
+      valueRenderer: ({ value, intl }) => formatCollectiveType(intl!, value),
     },
   } as FilterConfig<z.infer<typeof schema>>;
 };

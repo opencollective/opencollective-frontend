@@ -10,15 +10,15 @@ export enum ReportSection {
 }
 
 export type GroupFilter = {
-  kind?: TransactionKind;
-  isHost?: boolean;
-  isRefund?: boolean;
-  type?: TransactionType;
-  expenseType?: ExpenseType;
+  kind?: TransactionKind | null;
+  isHost?: boolean | null;
+  isRefund?: boolean | null;
+  type?: TransactionType | null;
+  expenseType?: ExpenseType | null;
 };
 
 export type Group = {
-  section?: string;
+  section: string;
   label?: string;
   filter: GroupFilter;
   helpLabel?: string;

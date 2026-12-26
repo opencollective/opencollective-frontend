@@ -29,7 +29,8 @@ function ExpenseTypeFilter({
     <ComboSelectFilter
       isMulti
       options={Object.values(omit(ExpenseType, [ExpenseType.FUNDING_REQUEST, ...(meta?.omitExpenseTypes ?? [])]))
-        .map(value => ({ label: valueRenderer({ value, intl }), value }))
+        // The filter config always sets `valueRenderer`
+        .map(value => ({ label: valueRenderer!({ value, intl }), value }))
         .sort(sortSelectOptions)}
       {...props}
     />
@@ -37,13 +38,18 @@ function ExpenseTypeFilter({
 }
 
 export const expenseTypeFilter: FilterConfig<ExpenseTypeFilterValue> & {
-  toVariables: (value: ExpenseTypeFilterValue, key: string, meta?: ExpenseTypeFilterMeta) => Record<string, unknown>;
+  toVariables: (
+    value: ExpenseTypeFilterValue | undefined, // `values.type` is optional in the filters that embed this one
+    key: string,
+    meta?: ExpenseTypeFilterMeta,
+  ) => Record<string, unknown> | undefined;
 } = {
   schema: expenseTypeFilterSchema,
   filter: {
     labelMsg: defineMessage({ id: 'expense.type', defaultMessage: 'Type' }),
     Component: ExpenseTypeFilter,
-    valueRenderer: ({ value, intl }) => i18nExpenseType(intl, value),
+    // Value renderers always receive `intl`, and are only called for a set filter
+    valueRenderer: ({ value, intl }) => i18nExpenseType(intl!, value!),
   },
   toVariables: (value, key, meta) => {
     // Note: Using the `types` GraphQL query variable to allow multi-selection

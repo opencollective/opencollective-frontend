@@ -5,7 +5,13 @@ import { z } from 'zod';
 
 import type { FiltersToVariables } from '@/lib/filters/filter-types';
 import { limit, offset } from '@/lib/filters/schemas';
-import type { CommunityAccountDetailQuery, TransactionsTableQueryVariables } from '@/lib/graphql/types/v2/graphql';
+import type {
+  AccountMoneyMovementsSummaryQuery,
+  AccountMoneyMovementsSummaryQueryVariables,
+  CommunityAccountDetailQuery,
+  TransactionsTableQuery,
+  TransactionsTableQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import { TransactionKind, TransactionType } from '@/lib/graphql/types/v2/graphql';
 import useQueryFilter from '@/lib/hooks/useQueryFilter';
 import { getDashboardRoute } from '@/lib/url-helpers';
@@ -20,11 +26,13 @@ import { accountingCategoryFilter } from '../../../filters/AccountingCategoryFil
 import { amountFilter } from '../../../filters/AmountFilter';
 import { dateFilter } from '../../../filters/DateFilter';
 import { Filterbar } from '../../../filters/Filterbar';
+import type { HostedAccountFilterMeta } from '../../../filters/HostedAccountFilter';
 import { hostedAccountFilter } from '../../../filters/HostedAccountFilter';
 import { searchFilter } from '../../../filters/SearchFilter';
 import { buildSortFilter } from '../../../filters/SortFilter';
 import { useTransactionActions } from '../../transactions/actions';
 import {
+  type FilterMeta,
   filters as commonFilters,
   schema as commonSchema,
   toVariables as commonToVariables,
@@ -61,7 +69,7 @@ const schema = z.object({
 
 type FilterValues = z.infer<typeof schema>;
 
-const toVariables: FiltersToVariables<FilterValues, TransactionsTableQueryVariables> = {
+const toVariables: Partial<FiltersToVariables<FilterValues, TransactionsTableQueryVariables>> = {
   date: commonToVariables.date,
   amount: commonToVariables.amount,
   account: hostedAccountFilter.toVariables,
@@ -97,7 +105,10 @@ type TransactionsProps = {
 export function Transactions({ account, hostSlug, handleTransactionTableRowClick }: TransactionsProps) {
   const intl = useIntl();
   const { account: dashboardAccount } = React.useContext(DashboardContext);
-  const { data: summaryData } = useQuery(accountMoneyMovementsSummaryQuery, {
+  const { data: summaryData } = useQuery<
+    AccountMoneyMovementsSummaryQuery,
+    Partial<AccountMoneyMovementsSummaryQueryVariables>
+  >(accountMoneyMovementsSummaryQuery, {
     variables: { accountId: account?.id, hostSlug },
     skip: !account?.id || !hostSlug,
     fetchPolicy: 'cache-and-network',
@@ -131,7 +142,11 @@ export function Transactions({ account, hostSlug, handleTransactionTableRowClick
     [intl],
   );
 
-  const queryFilter = useQueryFilter<typeof schema, TransactionsTableQueryVariables>({
+  const queryFilter = useQueryFilter<
+    typeof schema,
+    TransactionsTableQueryVariables,
+    FilterMeta & HostedAccountFilterMeta
+  >({
     schema,
     toVariables,
     filters,
@@ -142,17 +157,20 @@ export function Transactions({ account, hostSlug, handleTransactionTableRowClick
     },
   });
 
-  const { data, error, loading, refetch } = useQuery(transactionsTableQuery, {
-    variables: {
-      fromAccount: { id: account?.id },
-      hostAccount: { slug: hostSlug },
-      includeIncognitoTransactions: true,
-      includeChildrenTransactions: false,
-      ...queryFilter.variables,
+  const { data, error, loading, refetch } = useQuery<TransactionsTableQuery, Partial<TransactionsTableQueryVariables>>(
+    transactionsTableQuery,
+    {
+      variables: {
+        fromAccount: { id: account?.id },
+        hostAccount: { slug: hostSlug },
+        includeIncognitoTransactions: true,
+        includeChildrenTransactions: false,
+        ...queryFilter.variables,
+      },
+      skip: !account || !hostSlug,
+      notifyOnNetworkStatusChange: true,
     },
-    skip: !account || !hostSlug,
-    notifyOnNetworkStatusChange: true,
-  });
+  );
 
   const transactions = data?.transactions;
 
@@ -190,7 +208,7 @@ export function Transactions({ account, hostSlug, handleTransactionTableRowClick
                   <Link
                     href={getDashboardRoute(
                       dashboardAccount,
-                      `pay-disbursements?sort%5Bfield%5D=CREATED_AT&sort%5Bdirection%5D=DESC&fromAccounts=${account.slug}&status=PENDING&status=APPROVED&status=ON_HOLD&status=INCOMPLETE&status=ERROR`,
+                      `pay-disbursements?sort%5Bfield%5D=CREATED_AT&sort%5Bdirection%5D=DESC&fromAccounts=${account!.slug}&status=PENDING&status=APPROVED&status=ON_HOLD&status=INCOMPLETE&status=ERROR`,
                     )}
                     className="text-blue-600 underline"
                   >
@@ -214,7 +232,8 @@ export function Transactions({ account, hostSlug, handleTransactionTableRowClick
       ) : (
         <React.Fragment>
           <TransactionsTable
-            transactions={transactions}
+            // The table reads the `TransactionsTable` query selection
+            transactions={transactions as React.ComponentProps<typeof TransactionsTable>['transactions']}
             loading={loading}
             nbPlaceholders={queryFilter.values.limit}
             queryFilter={queryFilter}

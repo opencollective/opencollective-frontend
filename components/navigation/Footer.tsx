@@ -18,7 +18,17 @@ import Link from '../Link';
 
 import { legacyFooterItems, newFooterItems } from './menu-items';
 
-const SocialLink = ({ href, children, ...props }) => (
+const SocialLink = ({
+  href,
+  children,
+  ...props
+}: {
+  href: string;
+  children: React.ReactNode;
+  rel?: string;
+  title?: string;
+  'aria-label'?: string;
+}) => (
   <Link
     href={href}
     className={
@@ -90,6 +100,14 @@ const Footer = ({ className, isDashboard }: { className?: string; isDashboard?: 
                       alt="Open Collective"
                       height={28}
                       width={167}
+                      className="dark:hidden"
+                    />
+                    <Image
+                      src="/static/images/opencollectivelogo-footer-n-dark.svg"
+                      alt="Open Collective"
+                      height={28}
+                      width={167}
+                      className="hidden dark:block"
                     />
                   </Link>
                   <p className="text-sm text-muted-foreground">

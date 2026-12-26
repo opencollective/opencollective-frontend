@@ -1,4 +1,4 @@
-import { toIsoDateStr } from '../date-utils';
+import { getValidTimeZone, toIsoDateStr } from '../date-utils';
 
 /**
  * Tests run with TZ=UTC, so this mocks the local getters to simulate a date seen from another timezone.
@@ -28,6 +28,22 @@ describe('lib/date-utils', () => {
       // 8 PM on October 31st in UTC-5 is already November 1st in UTC
       const date = mockLocalDate('2026-11-01T01:00:00Z', { year: 2026, month: 10, day: 31 });
       expect(toIsoDateStr(date)).toBe('2026-10-31');
+    });
+  });
+
+  describe('getValidTimeZone', () => {
+    it('returns valid IANA time zones as is', () => {
+      expect(getValidTimeZone('UTC')).toBe('UTC');
+      expect(getValidTimeZone('America/Los_Angeles')).toBe('America/Los_Angeles');
+      expect(getValidTimeZone('Europe/Paris')).toBe('Europe/Paris');
+    });
+
+    it('returns undefined for invalid or empty time zones', () => {
+      expect(getValidTimeZone('America/San_Francisco')).toBeUndefined();
+      expect(getValidTimeZone('Not a timezone')).toBeUndefined();
+      expect(getValidTimeZone('')).toBeUndefined();
+      expect(getValidTimeZone(null)).toBeUndefined();
+      expect(getValidTimeZone(undefined)).toBeUndefined();
     });
   });
 });

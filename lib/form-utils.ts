@@ -1,5 +1,5 @@
 import { get, set } from 'lodash-es';
-import type { MessageValue, NoMessageValues } from 'react-intl';
+import type { IntlShape, MessageValue, NoMessageValues } from 'react-intl';
 import { defineMessages } from 'react-intl';
 import { isEmail, isURL } from 'validator';
 
@@ -74,7 +74,7 @@ export const RICH_ERROR_MESSAGES = defineMessages<{
   },
 });
 
-const isEmpty = value => {
+const isEmpty = (value: unknown) => {
   if (!value) {
     return true;
   } else if (Array.isArray(value) && value.length === 0) {
@@ -90,8 +90,12 @@ const isEmpty = value => {
  * Will return an object of errors for all fields defined in `requiredFields`
  * that are not in `data`.
  */
-export const requireFields = (data, requiredFields, { stopOnFirstError = false, allowNull = false } = {}) => {
-  const errors = {};
+export const requireFields = (
+  data: object,
+  requiredFields: string[],
+  { stopOnFirstError = false, allowNull = false } = {},
+) => {
+  const errors: Record<string, unknown> = {};
 
   for (const field of requiredFields) {
     const value = get(data, field);
@@ -106,9 +110,18 @@ export const requireFields = (data, requiredFields, { stopOnFirstError = false, 
   return errors;
 };
 
-export const verifyFieldLength = (intl, errors, data, field, min, max) => {
+type FormErrors = Record<string, unknown>;
+
+export const verifyFieldLength = <E extends object>(
+  intl: IntlShape,
+  errors: E,
+  data: object,
+  field: string,
+  min: number,
+  max: number,
+): E => {
   // Ignore if there's already an error on the field
-  if (!errors[field]) {
+  if (!(errors as FormErrors)[field]) {
     const length = get(data, field)?.length || 0;
     if (length < min) {
       const message = intl.formatMessage(RICH_ERROR_MESSAGES.minLength, { count: min });
@@ -122,11 +135,19 @@ export const verifyFieldLength = (intl, errors, data, field, min, max) => {
   return errors;
 };
 
-export const verifyValueInRange = (intl, errors, data, field, min, max, multiplier = 1) => {
+export const verifyValueInRange = <E extends object>(
+  intl: IntlShape,
+  errors: E,
+  data: object,
+  field: string,
+  min: number,
+  max: number,
+  multiplier = 1,
+): E => {
   const value = get(data, field);
 
   // Ignore if there's already an error on the field
-  if (!errors[field] && (value < min || value > max)) {
+  if (!(errors as FormErrors)[field] && (value < min || value > max)) {
     const message = intl.formatMessage(RICH_ERROR_MESSAGES.notInRange, {
       min: min * multiplier,
       max: max * multiplier,
@@ -137,27 +158,27 @@ export const verifyValueInRange = (intl, errors, data, field, min, max, multipli
   return errors;
 };
 
-export const verifyChecked = (errors, data, field) => {
+export const verifyChecked = <E extends object>(errors: E, data: object, field: string): E => {
   // Ignore if there's already an error on the field
-  if (!errors[field] && !data[field]) {
+  if (!(errors as FormErrors)[field] && !(data as Record<string, unknown>)[field]) {
     set(errors, field, createError(ERROR.FORM_FIELD_CHECK_REQUIRED));
   }
 
   return errors;
 };
 
-export const verifyEmailPattern = (errors, data, field) => {
+export const verifyEmailPattern = <E extends object>(errors: E, data: object, field: string): E => {
   const value = get(data, field);
-  if (!errors[field] && value && !isEmail(value)) {
+  if (!(errors as FormErrors)[field] && value && !isEmail(value)) {
     set(errors, field, createError(ERROR.FORM_FIELD_PATTERN));
   }
 
   return errors;
 };
 
-export const verifyURLPattern = (errors, data, field) => {
+export const verifyURLPattern = <E extends object>(errors: E, data: object, field: string): E => {
   const value = get(data, field);
-  if (!errors[field] && value && !isURL(value)) {
+  if (!(errors as FormErrors)[field] && value && !isURL(value)) {
     set(errors, field, createError(ERROR.FORM_FIELD_PATTERN));
   }
 
@@ -167,6 +188,6 @@ export const verifyURLPattern = (errors, data, field) => {
 /**
  * A superset of `formatErrorMessage` that fallsback on `FORM_FIELD_INVALID_VALUE` for unknown errors.
  */
-export const formatFormErrorMessage = (intl, error) => {
+export const formatFormErrorMessage = (intl: IntlShape, error: unknown) => {
   return formatErrorMessage(intl, error, ERROR.FORM_FIELD_INVALID_VALUE);
 };

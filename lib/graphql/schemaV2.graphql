@@ -259,6 +259,16 @@ interface Account {
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -330,6 +340,16 @@ interface Account {
     orderBy: ChronologicalOrderInput! = { field: CREATED_AT, direction: ASC }
 
     """
+    Order by the total amount each member contributed to this account. Takes precedence over `orderBy`, which is used to break ties.
+    """
+    orderByTotalContributed: OrderDirection
+
+    """
+    Only return active (true) or inactive (false) members, as defined by `Member.isActive`: members of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
+
+    """
     Type of accounts (BOT/COLLECTIVE/EVENT/ORGANIZATION/INDIVIDUAL)
     """
     accountType: [AccountType]
@@ -384,12 +404,22 @@ interface Account {
     Specific account to query the membership of.
     """
     account: AccountReferenceInput
+
+    """
+    Filter members by tier
+    """
+    tier: TierReferenceInput
     orderBy: OrderByInput! = { field: CREATED_AT, direction: DESC }
 
     """
     Order the query by requested role order
     """
     orderByRoles: Boolean
+
+    """
+    Only return active (true) or inactive (false) memberships, as defined by `Member.isActive`: memberships of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
   ): MemberOfCollection
 
   """
@@ -723,6 +753,11 @@ interface Account {
     The term to search
     """
     searchTerm: String
+
+    """
+    If set, `totalCount` stops counting at this number: it is then a lower bound and `totalCountIsCapped` is true. Much faster than an exact total when there are many orders, e.g. to paginate with `offset + <a few pages>`.
+    """
+    maxTotalCount: Int
     tierSlug: String @deprecated(reason: "2022-02-25: Should be replaced by a tier reference.")
     tier: [TierReferenceInput]
 
@@ -762,6 +797,11 @@ interface Account {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
+  """
+  paymentReceipts: [PaymentReceipt!]!
 
   """
   Webhooks registered on this account. Only available to admins. Scope: "webhooks".
@@ -1206,6 +1246,26 @@ interface Account {
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
+  A host-private note about this account, only visible to admins of the given fiscal host
+  """
+  fiscalHostNote(
+    """
+    The fiscal host the note belongs to
+    """
+    host: AccountReferenceInput!
+  ): FiscalHostNote
 
   """
   Various stats about how this account is connected to the rest of the community
@@ -1697,6 +1757,11 @@ enum Currency {
   MOP
 
   """
+  Ouguiya
+  """
+  MRU
+
+  """
   Mauritius Rupee
   """
   MUR
@@ -2137,6 +2202,11 @@ type Tier {
   """
   publicId: String!
   legacyId: Int! @deprecated(reason: "2026-02-25: use publicId")
+
+  """
+  The account this tier belongs to. Null if it was deleted or if it is private and not visible
+  """
+  account: Account
   slug: String
   name: String
   description: String
@@ -2191,6 +2261,11 @@ type Tier {
     The offset to use to fetch
     """
     offset: Int! = 0
+
+    """
+    Only return and count the contributors with this type of account
+    """
+    accountType: AccountType
   ): ContributorCollection!
   stats: TierStats
 }
@@ -2203,6 +2278,11 @@ type OrderCollection implements Collection {
   limit: Int
   totalCount: Int
   nodes: [Order]
+
+  """
+  Whether `totalCount` was capped by the `maxTotalCount` argument: there are more orders than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
 
   """
   The accounts that created the orders in this collection (only scoped to the `account`, `hostContext`, `includeChildrenAccounts`, `expectedFundsFilter` and `status` arguments), regardless of pagination. Returns a paginated and searchable collection.
@@ -2258,6 +2338,11 @@ type Order {
   nextChargeDate: DateTime
   lastChargedAt: DateTime
   tier: Tier
+
+  """
+  A tier change waiting for a payment to take effect (e.g. upgrade to a more expensive tier). Only visible to the admins of the contributor, the collective and its host.
+  """
+  pendingTierChange: OrderPendingTierChange
   fromAccount: Account
   toAccount: Account
 
@@ -2279,6 +2364,11 @@ type Order {
   totalContributed: Amount!
   paymentMethod: PaymentMethod
   manualPaymentProvider: ManualPaymentProvider
+
+  """
+  The payment reference the contributor was asked to use for a manual payment (e.g. in the bank transfer communication). Only visible to the host admins and accountants, and to the contributor.
+  """
+  paymentReference: String
   paymentProcessorUrl: String
 
   """
@@ -2406,6 +2496,17 @@ enum ContributionFrequency {
   MONTHLY
   YEARLY
   ONETIME
+}
+
+"""
+A tier change requested on a recurring contribution. It takes effect once a charge pays for the new tier, typically on the next charge date.
+"""
+type OrderPendingTierChange {
+  """
+  The tier the contribution will move to. Null if the tier was deleted.
+  """
+  tier: Tier
+  requestedAt: DateTime!
 }
 
 """
@@ -3119,6 +3220,16 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -3189,6 +3300,16 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
     Order of the results
     """
     orderBy: ChronologicalOrderInput! = { field: CREATED_AT, direction: ASC }
+
+    """
+    Order by the total amount each member contributed to this account. Takes precedence over `orderBy`, which is used to break ties.
+    """
+    orderByTotalContributed: OrderDirection
+
+    """
+    Only return active (true) or inactive (false) members, as defined by `Member.isActive`: members of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
     includeInherited: Boolean = true
 
     """
@@ -3283,6 +3404,11 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
     Filter members by tier
     """
     tier: TierReferenceInput
+
+    """
+    Only return active (true) or inactive (false) memberships, as defined by `Member.isActive`: memberships of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
   ): MemberOfCollection!
 
   """
@@ -3616,6 +3742,11 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
     The term to search
     """
     searchTerm: String
+
+    """
+    If set, `totalCount` stops counting at this number: it is then a lower bound and `totalCountIsCapped` is true. Much faster than an exact total when there are many orders, e.g. to paginate with `offset + <a few pages>`.
+    """
+    maxTotalCount: Int
     tierSlug: String @deprecated(reason: "2022-02-25: Should be replaced by a tier reference.")
     tier: [TierReferenceInput]
 
@@ -3655,6 +3786,11 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -4081,6 +4217,26 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
+  A host-private note about this account, only visible to admins of the given fiscal host
+  """
+  fiscalHostNote(
+    """
+    The fiscal host the note belongs to
+    """
+    host: AccountReferenceInput!
+  ): FiscalHostNote
+
+  """
   Various stats about how this account is connected to the rest of the community
   """
   communityStats(host: AccountReferenceInput!): CommunityStats
@@ -4155,6 +4311,11 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -4266,6 +4427,16 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   EXPERIMENTAL (this may change or be removed)
   """
   hostContributionsReport(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): HostExpensesReports
+
+  """
+  The accounts that blocking the given account would block for this host: the account (or the person behind it, if incognito) first, then its related accounts. Only for the host admins. An incognito profile can only be picked by the hosts that it contributed to. Scope: "host", and "incognito" to pick an incognito profile.
+  """
+  blockableAccounts(
+    """
+    The account to block
+    """
+    account: AccountReferenceInput!
+  ): [HostBlockableAccount!]!
 
   """
   Applications for this host. Scope: "applications".
@@ -4717,7 +4888,7 @@ type Host implements Account & AccountWithContributions & AccountWithPlatformSub
   ): VendorCollection! @deprecated(reason: "2026-04-22: This field has moved to the Organization type")
 
   """
-  Returns a list of organizations that only transacted with this host and all its admins are also admins of this host.
+  Returns the organizations that the current user can convert to vendors of this host.
   """
   potentialVendors(
     """
@@ -4874,6 +5045,11 @@ interface AccountWithContributions {
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -5534,7 +5710,6 @@ type TransactionCollection implements Collection {
 
 enum PaymentMethodType {
   default @deprecated(reason: "Please use uppercase values")
-  alipay @deprecated(reason: "Please use uppercase values")
   creditcard @deprecated(reason: "Please use uppercase values")
   prepaid @deprecated(reason: "Please use uppercase values")
   payment @deprecated(reason: "Please use uppercase values")
@@ -5555,8 +5730,8 @@ enum PaymentMethodType {
   payout @deprecated(reason: "Please use uppercase values")
   virtual_card @deprecated(reason: "Please use uppercase values")
   swish @deprecated(reason: "Please use uppercase values")
+  bitcoin @deprecated(reason: "This payment method type is not supported anymore")
   DEFAULT
-  ALIPAY
   CREDITCARD
   PREPAID
   PAYMENT
@@ -5577,6 +5752,7 @@ enum PaymentMethodType {
   PAYOUT
   VIRTUAL_CARD
   SWISH
+  BITCOIN @deprecated(reason: "This payment method type is not supported anymore")
 }
 
 enum PaymentMethodService {
@@ -5762,6 +5938,11 @@ input PaymentMethodReferenceInput {
   The id assigned to the payment method (ie: pm_xxxxxxxx)
   """
   id: String
+
+  """
+  The internal id of the payment method (ie: 4242)
+  """
+  legacyId: Int
 }
 
 input PayoutMethodReferenceInput {
@@ -5846,6 +6027,17 @@ enum OppositeAccountScope {
 }
 
 """
+A monthly payment receipt, consolidating the contributions of an account to a host
+"""
+type PaymentReceipt {
+  year: Int!
+  month: Int!
+  totalTransactions: Int!
+  fromAccount: Account!
+  host: Host!
+}
+
+"""
 A collection of webhooks
 """
 type WebhookCollection implements Collection {
@@ -5890,6 +6082,7 @@ enum ActivityType {
   COLLECTIVE_CONVERTED_TO_ORGANIZATION
   ORGANIZATION_COLLECTIVE_CREATED
   ORGANIZATION_CONVERTED_TO_COLLECTIVE
+  ORGANIZATION_CONVERTED_TO_VENDOR
   COLLECTIVE_FROZEN
   COLLECTIVE_UNFROZEN
   COLLECTIVE_CONVERSATION_CREATED
@@ -5958,6 +6151,7 @@ enum ActivityType {
   CONTRIBUTION_REJECTED
   CONTRIBUTION_REFUNDED
   CONTRIBUTOR_REMOVED_BY_HOST
+  CONTRIBUTOR_INFO_REQUESTED
   SUBSCRIPTION_ACTIVATED
   SUBSCRIPTION_CANCELED
   SUBSCRIPTION_PAUSED
@@ -6009,7 +6203,6 @@ enum ActivityType {
   USER_CARD_INVITED
   WEBHOOK_STRIPE_RECEIVED
   WEBHOOK_PAYPAL_RECEIVED
-  COLLECTIVE_MONTHLY_REPORT
   ACTIVATED_COLLECTIVE_AS_HOST
   ACTIVATED_COLLECTIVE_AS_INDEPENDENT
   DEACTIVATED_COLLECTIVE_AS_HOST
@@ -6017,12 +6210,18 @@ enum ActivityType {
   DEACTIVATED_MONEY_MANAGEMENT
   ACTIVATED_HOSTING
   DEACTIVATED_HOSTING
+  FISCAL_HOST_NOTE_SET
+  FISCAL_HOST_NOTE_REMOVED
+  FISCAL_HOST_ACCOUNT_BLOCKED
+  FISCAL_HOST_ACCOUNT_UNBLOCKED
+  FISCAL_HOST_BLOCKED_CONTRIBUTION_RECORDED
   AGREEMENT_CREATED
   AGREEMENT_EDITED
   AGREEMENT_DELETED
   PLATFORM_SUBSCRIPTION_UPDATED
   PLATFORM_BILLING_OVERDUE_REMINDER
   PLATFORM_BILLING_ADDITIONAL_CHARGES_NOTIFICATION
+  PLATFORM_SUBSCRIPTION_MISSING_ADDRESS_REMINDER
   ADDED_FUND_TO_ORG
   COLLECTIVE_TRANSACTION_PAID
   COLLECTIVE_USER_ADDED
@@ -6732,6 +6931,11 @@ type PaymentMethod {
     The term to search
     """
     searchTerm: String
+
+    """
+    If set, `totalCount` stops counting at this number: it is then a lower bound and `totalCountIsCapped` is true. Much faster than an exact total when there are many orders, e.g. to paginate with `offset + <a few pages>`.
+    """
+    maxTotalCount: Int
     tierSlug: String @deprecated(reason: "2022-02-25: Should be replaced by a tier reference.")
     tier: [TierReferenceInput]
 
@@ -6774,7 +6978,6 @@ type PaymentMethod {
 }
 
 enum PaymentMethodLegacyType {
-  ALIPAY
   CREDIT_CARD
   GIFT_CARD
   PREPAID_BUDGET
@@ -7611,6 +7814,7 @@ type CollectiveFeatures {
   PROJECTS: CollectiveFeatureStatus
   USE_EXPENSES: CollectiveFeatureStatus
   RECEIVE_EXPENSES: CollectiveFeatureStatus
+  RECEIVE_GRANTS: CollectiveFeatureStatus
   MULTI_CURRENCY_EXPENSES: CollectiveFeatureStatus
   COLLECTIVE_GOALS: CollectiveFeatureStatus
   TOP_FINANCIAL_CONTRIBUTORS: CollectiveFeatureStatus
@@ -7625,7 +7829,6 @@ type CollectiveFeatures {
   PAYPAL_DONATIONS: CollectiveFeatureStatus
   HOST_DASHBOARD: CollectiveFeatureStatus
   CONNECTED_ACCOUNTS: CollectiveFeatureStatus
-  ALIPAY: CollectiveFeatureStatus
   STRIPE_PAYMENT_INTENT: CollectiveFeatureStatus
   USE_PAYMENT_METHODS: CollectiveFeatureStatus
   EMAIL_NOTIFICATIONS_PANEL: CollectiveFeatureStatus
@@ -7885,6 +8088,11 @@ type AccountPermissions {
   Whether the current user can download this account's payment receipts
   """
   canDownloadPaymentReceipts: Permission!
+
+  """
+  Whether the current user can delete this account (same rule as the `deleteAccount` mutation)
+  """
+  delete: Permission!
 }
 
 type Permission {
@@ -7990,7 +8198,6 @@ enum ActivityClassType {
   ACTIVITIES_UPDATES
   VIRTUAL_CARDS
   FUND_EVENTS
-  REPORTS
 }
 
 """
@@ -8042,6 +8249,67 @@ type TransactionsAmountGroup {
   expenseType: ExpenseType
 }
 
+"""
+A block set by a fiscal host that applies to an account. Only visible to admins of the host.
+"""
+type HostBlock {
+  """
+  Identifies this block. Pass it to `unblockAccountForHost` to make sure that it is this block that is lifted.
+  """
+  id: ID!
+  reason: String!
+  createdAt: DateTime!
+
+  """
+  The host admin who set the block
+  """
+  createdBy: Individual
+
+  """
+  Whether the host picked the account this block is on, rather than a related one
+  """
+  isSource: Boolean!
+
+  """
+  The account the host picked. This is the one to unblock. Null if it is a private account that the user cannot see.
+  """
+  sourceAccount: Account
+}
+
+"""
+A host-private note about an account, set by a fiscal host admin
+"""
+type FiscalHostNote {
+  """
+  The gravity of the note
+  """
+  type: FiscalHostNoteType!
+
+  """
+  The note content, as sanitized HTML
+  """
+  note: String!
+
+  """
+  When the note was last updated
+  """
+  updatedAt: DateTime
+
+  """
+  The user who last updated the note
+  """
+  updatedBy: Account
+}
+
+"""
+The gravity of a fiscal host note about an account
+"""
+enum FiscalHostNoteType {
+  WARNING
+  INFO
+  POSITIVE
+}
+
 type CommunityStats {
   id: String!
   relations: [CommunityRelationType]!
@@ -8052,6 +8320,11 @@ type CommunityStats {
     """
     type: CommunityTransactionType!
   ): TimeSeriesAmount!
+
+  """
+  Legal name and address information requested by the host and not provided yet
+  """
+  pendingContributorInfoRequest: PendingContributorInfoRequest
   activities(
     """
     The number of results to fetch (default 10, max 1000)
@@ -8089,6 +8362,46 @@ enum CommunityTransactionType {
   CREDIT
   DEBIT
   REFUND_DEBIT
+}
+
+"""
+Information a fiscal host requested from an account that was not provided yet
+"""
+type PendingContributorInfoRequest {
+  """
+  Date of the latest request with pending information
+  """
+  requestedAt: DateTime!
+  fields: [ContributorInfoField!]!
+
+  """
+  The parts of the address still to correct. Empty when the whole address is pending.
+  """
+  addressFields: [ContributorInfoAddressField!]!
+}
+
+"""
+Information a fiscal host can request from a contributor
+"""
+enum ContributorInfoField {
+  LEGAL_NAME
+  ADDRESS
+}
+
+"""
+Part of an address a fiscal host can ask a contributor to correct
+"""
+enum ContributorInfoAddressField {
+  ADDRESS_LINE1
+  ADDRESS_LINE2
+  CITY
+  POSTAL_CODE
+
+  """
+  State, province or region
+  """
+  ZONE
+  COUNTRY
 }
 
 """
@@ -9246,6 +9559,23 @@ type HostExpensesReportNode {
 }
 
 """
+An account that a fiscal host can block, with what blocking it can pause. Only for the host admins.
+"""
+type HostBlockableAccount {
+  account: Account!
+
+  """
+  Active PayPal subscriptions of the account to the host, that blocking it can pause
+  """
+  activePaypalSubscriptionsCount: Int!
+
+  """
+  Virtual cards of the account issued by the host, that blocking it can freeze
+  """
+  activeVirtualCardsCount: Int!
+}
+
+"""
 A collection of "Agreement"
 """
 type AgreementCollection implements Collection {
@@ -9387,6 +9717,11 @@ type ManualPaymentProvider {
   Bank account details for BANK_TRANSFER type providers
   """
   accountDetails: JSON
+
+  """
+  Plain-text template used to build the payment reference shown as {reference} in instructions (default {contributionId})
+  """
+  referenceTemplate: String
 
   """
   The balance/clearing accounting category used to attribute payments through this provider
@@ -9667,6 +10002,11 @@ enum PlaidAccountType {
   Brokerage
   """
   brokerage
+
+  """
+  Payroll
+  """
+  payroll
 
   """
   Other
@@ -10418,6 +10758,7 @@ enum SecurityCheckScope {
   USER
   COLLECTIVE
   PAYEE
+  LEGAL_DOCUMENT
   PAYOUT_METHOD
   ATTACHMENTS
 }
@@ -10611,6 +10952,11 @@ type TierStats {
   publicId: String!
 
   """
+  Number of distinct accounts with a non-refunded contribution or added funds on this tier (same transaction kinds as `AccountStats.contributorsCount`)
+  """
+  contributorsCount: Int!
+
+  """
   Total amount donated for this tier, in cents.
   """
   totalAmountReceived: Amount!
@@ -10710,6 +11056,16 @@ type Bot implements Account {
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -10780,6 +11136,16 @@ type Bot implements Account {
     Order of the results
     """
     orderBy: ChronologicalOrderInput! = { field: CREATED_AT, direction: ASC }
+
+    """
+    Order by the total amount each member contributed to this account. Takes precedence over `orderBy`, which is used to break ties.
+    """
+    orderByTotalContributed: OrderDirection
+
+    """
+    Only return active (true) or inactive (false) members, as defined by `Member.isActive`: members of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
     includeInherited: Boolean = true
 
     """
@@ -10874,6 +11240,11 @@ type Bot implements Account {
     Filter members by tier
     """
     tier: TierReferenceInput
+
+    """
+    Only return active (true) or inactive (false) memberships, as defined by `Member.isActive`: memberships of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
   ): MemberOfCollection!
 
   """
@@ -11207,6 +11578,11 @@ type Bot implements Account {
     The term to search
     """
     searchTerm: String
+
+    """
+    If set, `totalCount` stops counting at this number: it is then a lower bound and `totalCountIsCapped` is true. Much faster than an exact total when there are many orders, e.g. to paginate with `offset + <a few pages>`.
+    """
+    maxTotalCount: Int
     tierSlug: String @deprecated(reason: "2022-02-25: Should be replaced by a tier reference.")
     tier: [TierReferenceInput]
 
@@ -11246,6 +11622,11 @@ type Bot implements Account {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -11672,6 +12053,26 @@ type Bot implements Account {
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
+  A host-private note about this account, only visible to admins of the given fiscal host
+  """
+  fiscalHostNote(
+    """
+    The fiscal host the note belongs to
+    """
+    host: AccountReferenceInput!
+  ): FiscalHostNote
 
   """
   Various stats about how this account is connected to the rest of the community
@@ -11779,6 +12180,16 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -11849,6 +12260,16 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
     Order of the results
     """
     orderBy: ChronologicalOrderInput! = { field: CREATED_AT, direction: ASC }
+
+    """
+    Order by the total amount each member contributed to this account. Takes precedence over `orderBy`, which is used to break ties.
+    """
+    orderByTotalContributed: OrderDirection
+
+    """
+    Only return active (true) or inactive (false) members, as defined by `Member.isActive`: members of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
     includeInherited: Boolean = true
 
     """
@@ -11943,6 +12364,11 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
     Filter members by tier
     """
     tier: TierReferenceInput
+
+    """
+    Only return active (true) or inactive (false) memberships, as defined by `Member.isActive`: memberships of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
   ): MemberOfCollection!
 
   """
@@ -12276,6 +12702,11 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
     The term to search
     """
     searchTerm: String
+
+    """
+    If set, `totalCount` stops counting at this number: it is then a lower bound and `totalCountIsCapped` is true. Much faster than an exact total when there are many orders, e.g. to paginate with `offset + <a few pages>`.
+    """
+    maxTotalCount: Int
     tierSlug: String @deprecated(reason: "2022-02-25: Should be replaced by a tier reference.")
     tier: [TierReferenceInput]
 
@@ -12315,6 +12746,11 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -12741,6 +13177,26 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
+  A host-private note about this account, only visible to admins of the given fiscal host
+  """
+  fiscalHostNote(
+    """
+    The fiscal host the note belongs to
+    """
+    host: AccountReferenceInput!
+  ): FiscalHostNote
 
   """
   Various stats about how this account is connected to the rest of the community
@@ -12883,6 +13339,11 @@ type Collective implements Account & AccountWithHost & AccountWithContributions 
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -13438,6 +13899,16 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -13508,6 +13979,16 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
     Order of the results
     """
     orderBy: ChronologicalOrderInput! = { field: CREATED_AT, direction: ASC }
+
+    """
+    Order by the total amount each member contributed to this account. Takes precedence over `orderBy`, which is used to break ties.
+    """
+    orderByTotalContributed: OrderDirection
+
+    """
+    Only return active (true) or inactive (false) members, as defined by `Member.isActive`: members of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
     includeInherited: Boolean = true
 
     """
@@ -13602,6 +14083,11 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
     Filter members by tier
     """
     tier: TierReferenceInput
+
+    """
+    Only return active (true) or inactive (false) memberships, as defined by `Member.isActive`: memberships of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
   ): MemberOfCollection!
 
   """
@@ -13935,6 +14421,11 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
     The term to search
     """
     searchTerm: String
+
+    """
+    If set, `totalCount` stops counting at this number: it is then a lower bound and `totalCountIsCapped` is true. Much faster than an exact total when there are many orders, e.g. to paginate with `offset + <a few pages>`.
+    """
+    maxTotalCount: Int
     tierSlug: String @deprecated(reason: "2022-02-25: Should be replaced by a tier reference.")
     tier: [TierReferenceInput]
 
@@ -13974,6 +14465,11 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -14402,6 +14898,26 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
+  A host-private note about this account, only visible to admins of the given fiscal host
+  """
+  fiscalHostNote(
+    """
+    The fiscal host the note belongs to
+    """
+    host: AccountReferenceInput!
+  ): FiscalHostNote
+
+  """
   Various stats about how this account is connected to the rest of the community
   """
   communityStats(host: AccountReferenceInput!): CommunityStats
@@ -14542,6 +15058,11 @@ type Event implements Account & AccountWithHost & AccountWithContributions & Acc
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -14806,6 +15327,16 @@ type Individual implements Account {
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -14876,6 +15407,16 @@ type Individual implements Account {
     Order of the results
     """
     orderBy: ChronologicalOrderInput! = { field: CREATED_AT, direction: ASC }
+
+    """
+    Order by the total amount each member contributed to this account. Takes precedence over `orderBy`, which is used to break ties.
+    """
+    orderByTotalContributed: OrderDirection
+
+    """
+    Only return active (true) or inactive (false) members, as defined by `Member.isActive`: members of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
     includeInherited: Boolean = true
 
     """
@@ -14970,6 +15511,11 @@ type Individual implements Account {
     Filter members by tier
     """
     tier: TierReferenceInput
+
+    """
+    Only return active (true) or inactive (false) memberships, as defined by `Member.isActive`: memberships of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
   ): MemberOfCollection!
 
   """
@@ -15303,6 +15849,11 @@ type Individual implements Account {
     The term to search
     """
     searchTerm: String
+
+    """
+    If set, `totalCount` stops counting at this number: it is then a lower bound and `totalCountIsCapped` is true. Much faster than an exact total when there are many orders, e.g. to paginate with `offset + <a few pages>`.
+    """
+    maxTotalCount: Int
     tierSlug: String @deprecated(reason: "2022-02-25: Should be replaced by a tier reference.")
     tier: [TierReferenceInput]
 
@@ -15342,6 +15893,11 @@ type Individual implements Account {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -15768,6 +16324,26 @@ type Individual implements Account {
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
+  A host-private note about this account, only visible to admins of the given fiscal host
+  """
+  fiscalHostNote(
+    """
+    The fiscal host the note belongs to
+    """
+    host: AccountReferenceInput!
+  ): FiscalHostNote
+
+  """
   Various stats about how this account is connected to the rest of the community
   """
   communityStats(host: AccountReferenceInput!): CommunityStats
@@ -15824,6 +16400,10 @@ type Individual implements Account {
   isRoot: Boolean!
   requiresProfileCompletion: Boolean
   isFollowingConversation(id: String!): Boolean!
+
+  """
+  Whether the user has two-factor authentication enabled. Only for the user and for root, null otherwise
+  """
   hasTwoFactorAuth: Boolean
   newsletterOptIn: Boolean
 
@@ -16049,6 +16629,11 @@ type Member {
   The resource public id (ie: mem_xxxxxxxx)
   """
   publicId: String!
+
+  """
+  Legacy ID as returned by API V1. Avoid relying on this field as it may be removed in the future.
+  """
+  legacyId: Int! @deprecated(reason: "2026-11-30: use publicId")
   role: MemberRole!
   tier: Tier
   createdAt: DateTime!
@@ -16092,6 +16677,11 @@ type MemberOf {
   The resource public id (ie: mem_xxxxxxxx)
   """
   publicId: String!
+
+  """
+  Legacy ID as returned by API V1. Avoid relying on this field as it may be removed in the future.
+  """
+  legacyId: Int! @deprecated(reason: "2026-11-30: use publicId")
   role: MemberRole!
   tier: Tier
   createdAt: DateTime!
@@ -16200,6 +16790,16 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -16270,6 +16870,16 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
     Order of the results
     """
     orderBy: ChronologicalOrderInput! = { field: CREATED_AT, direction: ASC }
+
+    """
+    Order by the total amount each member contributed to this account. Takes precedence over `orderBy`, which is used to break ties.
+    """
+    orderByTotalContributed: OrderDirection
+
+    """
+    Only return active (true) or inactive (false) members, as defined by `Member.isActive`: members of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
     includeInherited: Boolean = true
 
     """
@@ -16364,6 +16974,11 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
     Filter members by tier
     """
     tier: TierReferenceInput
+
+    """
+    Only return active (true) or inactive (false) memberships, as defined by `Member.isActive`: memberships of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
   ): MemberOfCollection!
 
   """
@@ -16697,6 +17312,11 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
     The term to search
     """
     searchTerm: String
+
+    """
+    If set, `totalCount` stops counting at this number: it is then a lower bound and `totalCountIsCapped` is true. Much faster than an exact total when there are many orders, e.g. to paginate with `offset + <a few pages>`.
+    """
+    maxTotalCount: Int
     tierSlug: String @deprecated(reason: "2022-02-25: Should be replaced by a tier reference.")
     tier: [TierReferenceInput]
 
@@ -16736,6 +17356,11 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -17162,6 +17787,26 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
+  A host-private note about this account, only visible to admins of the given fiscal host
+  """
+  fiscalHostNote(
+    """
+    The fiscal host the note belongs to
+    """
+    host: AccountReferenceInput!
+  ): FiscalHostNote
+
+  """
   Various stats about how this account is connected to the rest of the community
   """
   communityStats(host: AccountReferenceInput!): CommunityStats
@@ -17236,6 +17881,11 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -17301,7 +17951,7 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   hasHosting: Boolean!
 
   """
-  Returns whether this organization can be a vendor of the specified host. This checks if the organization only transacted with this host and all its admins are also admins of the host.
+  Returns whether the current user can convert this organization to a vendor of the specified host.
   """
   canBeVendorOf(
     """
@@ -17362,7 +18012,7 @@ type Organization implements Account & AccountWithContributions & AccountWithPla
   ): VendorCollection!
 
   """
-  Returns a list of organizations that only transacted with this host and all its admins are also admins of this host.
+  Returns the organizations that the current user can convert to vendors of this host.
   """
   potentialVendors(
     """
@@ -17671,6 +18321,16 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -17741,6 +18401,16 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
     Order of the results
     """
     orderBy: ChronologicalOrderInput! = { field: CREATED_AT, direction: ASC }
+
+    """
+    Order by the total amount each member contributed to this account. Takes precedence over `orderBy`, which is used to break ties.
+    """
+    orderByTotalContributed: OrderDirection
+
+    """
+    Only return active (true) or inactive (false) members, as defined by `Member.isActive`: members of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
     includeInherited: Boolean = true
 
     """
@@ -17835,6 +18505,11 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
     Filter members by tier
     """
     tier: TierReferenceInput
+
+    """
+    Only return active (true) or inactive (false) memberships, as defined by `Member.isActive`: memberships of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
   ): MemberOfCollection!
 
   """
@@ -18168,6 +18843,11 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
     The term to search
     """
     searchTerm: String
+
+    """
+    If set, `totalCount` stops counting at this number: it is then a lower bound and `totalCountIsCapped` is true. Much faster than an exact total when there are many orders, e.g. to paginate with `offset + <a few pages>`.
+    """
+    maxTotalCount: Int
     tierSlug: String @deprecated(reason: "2022-02-25: Should be replaced by a tier reference.")
     tier: [TierReferenceInput]
 
@@ -18207,6 +18887,11 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -18633,6 +19318,26 @@ type Platform implements Account & AccountWithHost & AccountWithParent {
   EXPERIMENTAL (this may change or be removed)
   """
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
+
+  """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
+  A host-private note about this account, only visible to admins of the given fiscal host
+  """
+  fiscalHostNote(
+    """
+    The fiscal host the note belongs to
+    """
+    host: AccountReferenceInput!
+  ): FiscalHostNote
 
   """
   Various stats about how this account is connected to the rest of the community
@@ -18849,6 +19554,16 @@ type Vendor implements Account & AccountWithContributions {
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -18919,6 +19634,16 @@ type Vendor implements Account & AccountWithContributions {
     Order of the results
     """
     orderBy: ChronologicalOrderInput! = { field: CREATED_AT, direction: ASC }
+
+    """
+    Order by the total amount each member contributed to this account. Takes precedence over `orderBy`, which is used to break ties.
+    """
+    orderByTotalContributed: OrderDirection
+
+    """
+    Only return active (true) or inactive (false) members, as defined by `Member.isActive`: members of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
     includeInherited: Boolean = true
 
     """
@@ -19013,6 +19738,11 @@ type Vendor implements Account & AccountWithContributions {
     Filter members by tier
     """
     tier: TierReferenceInput
+
+    """
+    Only return active (true) or inactive (false) memberships, as defined by `Member.isActive`: memberships of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
   ): MemberOfCollection!
 
   """
@@ -19346,6 +20076,11 @@ type Vendor implements Account & AccountWithContributions {
     The term to search
     """
     searchTerm: String
+
+    """
+    If set, `totalCount` stops counting at this number: it is then a lower bound and `totalCountIsCapped` is true. Much faster than an exact total when there are many orders, e.g. to paginate with `offset + <a few pages>`.
+    """
+    maxTotalCount: Int
     tierSlug: String @deprecated(reason: "2022-02-25: Should be replaced by a tier reference.")
     tier: [TierReferenceInput]
 
@@ -19385,6 +20120,11 @@ type Vendor implements Account & AccountWithContributions {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -19813,6 +20553,26 @@ type Vendor implements Account & AccountWithContributions {
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
+  A host-private note about this account, only visible to admins of the given fiscal host
+  """
+  fiscalHostNote(
+    """
+    The fiscal host the note belongs to
+    """
+    host: AccountReferenceInput!
+  ): FiscalHostNote
+
+  """
   Various stats about how this account is connected to the rest of the community
   """
   communityStats(host: AccountReferenceInput!): CommunityStats
@@ -19887,6 +20647,11 @@ type Vendor implements Account & AccountWithContributions {
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -20119,7 +20884,7 @@ type Query {
     offset: Int! = 0
 
     """
-    Search accounts related to this term based on name, description, tags, slug, and location
+    Search accounts related to this term based on name, description, tags, slug, and location. Logged-in users can also search individuals by exact email, unless a host, parent, isHost, tag, country or onlyOpenToApplications filter is set.
     """
     searchTerm: String
 
@@ -20199,7 +20964,7 @@ type Query {
     includeVendorsForHost: AccountReferenceInput
 
     """
-    Filter by the balance of the account and its children accounts (events and projects)
+    Filter by the balance of the account and its children accounts (events and projects), compared in USD: balances and bounds are converted from their currency
     """
     consolidatedBalance: AmountRangeInput
 
@@ -20363,17 +21128,27 @@ type Query {
     """
     searchTerm: String
     relation: [CommunityRelationType!]
+
+    """
+    Filter accounts missing any of the given information
+    """
+    missingInformation: [MissingInformationField!]
+
+    """
+    Only return accounts that are blocked (true) or not blocked (false) by the host
+    """
+    isBlocked: Boolean
     orderBy: OrderByInput
 
     """
-    Only return accounts that contributed within this amount range
+    Only return accounts that contributed within this amount range (optionally in a given year). Also scopes the TOTAL_CONTRIBUTED ordering.
     """
-    totalContributed: AmountRangeInput
+    totalContributed: AmountRangeWithYearInput
 
     """
-    Only return accounts that expended within this amount range
+    Only return accounts that were paid (received) within this amount range through expenses (optionally in a given year). Also scopes the TOTAL_EXPENDED ordering.
     """
-    totalExpended: AmountRangeInput
+    totalExpended: AmountRangeWithYearInput
 
     """
     The number of results to fetch (default 100, max 1000)
@@ -20949,6 +21724,11 @@ type Query {
     The term to search
     """
     searchTerm: String
+
+    """
+    If set, `totalCount` stops counting at this number: it is then a lower bound and `totalCountIsCapped` is true. Much faster than an exact total when there are many orders, e.g. to paginate with `offset + <a few pages>`.
+    """
+    maxTotalCount: Int
     tierSlug: String @deprecated(reason: "2022-02-25: Should be replaced by a tier reference.")
     tier: [TierReferenceInput]
 
@@ -21041,12 +21821,18 @@ type Query {
     searchTerm: String!
 
     """
-    Limit the scope of the search to this account and its children
+    The backend to use for this search
+    """
+    backend: SearchBackend! = POSTGRES
+      @deprecated(reason: "2026-11-13: Searches always run on PostgreSQL, this argument is ignored.")
+
+    """
+    Limit the scope of the search to this account and its children. When used with `host`, results must match both.
     """
     account: AccountReferenceInput
 
     """
-    Limit the scope of the search to this host and its hosted accounts
+    Limit the scope of the search to this host and its hosted accounts. When used with `account`, results must match both.
     """
     host: AccountReferenceInput
 
@@ -21470,79 +22256,14 @@ type Query {
   me: Individual
 
   """
-  Returns a single payment intent identified by its public id
+  Get a payment method by reference. Returns null if it does not exist or if the logged in user is not an admin of the account that owns it. Scope: "orders".
   """
-  paymentIntent(
+  paymentMethod(
     """
-    The public id identifying the payment intent (ie: pi_xxxxxxxx)
+    Identifiers to retrieve the payment method
     """
-    publicId: String!
-  ): PaymentIntent
-
-  """
-  Returns a list of payment intents
-  """
-  paymentIntents(
-    """
-    Filter payment intents involving this account
-    """
-    account: AccountReferenceInput
-
-    """
-    The number of results to fetch (default 100, max 1000)
-    """
-    limit: Int! = 100
-
-    """
-    The offset to use to fetch
-    """
-    offset: Int! = 0
-
-    """
-    Only return payment intents for this host
-    """
-    host: AccountReferenceInput
-
-    """
-    When `host` is provided, select whether to include ALL payment intents, only those involving the host organization internal accounts (INTERNAL) or only those involving hosted collectives (HOSTED)
-    """
-    hostContext: HostContext
-
-    """
-    Filter by direction relative to the account (INCOMING = payee, OUTGOING = payer)
-    """
-    direction: PaymentIntentDirection
-
-    """
-    Include payment intents for child accounts (Events, Projects)
-    """
-    includeChildrenPaymentIntents: Boolean! = false
-
-    """
-    Filter payment intents by status
-    """
-    status: [PaymentIntentStatus!]
-
-    """
-    Filter payment intents by type
-    """
-    type: [PaymentIntentType!]
-
-    """
-    Only return payment intents with an effective date after this date
-    """
-    dateFrom: DateTime
-
-    """
-    Only return payment intents with an effective date before this date
-    """
-    dateTo: DateTime
-
-    """
-    Only return payment intents involving this account as the other party
-    """
-    counterparty: AccountReferenceInput
-  ): PaymentIntentCollection!
+    paymentMethod: PaymentMethodReferenceInput!
+  ): PaymentMethod
   platformSubscriptionTiers: [PlatformSubscriptionTier]
 }
 
@@ -22823,6 +23544,7 @@ enum ActivityAndClassesType {
   COLLECTIVE_CONVERTED_TO_ORGANIZATION
   ORGANIZATION_COLLECTIVE_CREATED
   ORGANIZATION_CONVERTED_TO_COLLECTIVE
+  ORGANIZATION_CONVERTED_TO_VENDOR
   COLLECTIVE_FROZEN
   COLLECTIVE_UNFROZEN
   COLLECTIVE_CONVERSATION_CREATED
@@ -22891,6 +23613,7 @@ enum ActivityAndClassesType {
   CONTRIBUTION_REJECTED
   CONTRIBUTION_REFUNDED
   CONTRIBUTOR_REMOVED_BY_HOST
+  CONTRIBUTOR_INFO_REQUESTED
   SUBSCRIPTION_ACTIVATED
   SUBSCRIPTION_CANCELED
   SUBSCRIPTION_PAUSED
@@ -22942,7 +23665,6 @@ enum ActivityAndClassesType {
   USER_CARD_INVITED
   WEBHOOK_STRIPE_RECEIVED
   WEBHOOK_PAYPAL_RECEIVED
-  COLLECTIVE_MONTHLY_REPORT
   ACTIVATED_COLLECTIVE_AS_HOST
   ACTIVATED_COLLECTIVE_AS_INDEPENDENT
   DEACTIVATED_COLLECTIVE_AS_HOST
@@ -22950,12 +23672,18 @@ enum ActivityAndClassesType {
   DEACTIVATED_MONEY_MANAGEMENT
   ACTIVATED_HOSTING
   DEACTIVATED_HOSTING
+  FISCAL_HOST_NOTE_SET
+  FISCAL_HOST_NOTE_REMOVED
+  FISCAL_HOST_ACCOUNT_BLOCKED
+  FISCAL_HOST_ACCOUNT_UNBLOCKED
+  FISCAL_HOST_BLOCKED_CONTRIBUTION_RECORDED
   AGREEMENT_CREATED
   AGREEMENT_EDITED
   AGREEMENT_DELETED
   PLATFORM_SUBSCRIPTION_UPDATED
   PLATFORM_BILLING_OVERDUE_REMINDER
   PLATFORM_BILLING_ADDITIONAL_CHARGES_NOTIFICATION
+  PLATFORM_SUBSCRIPTION_MISSING_ADDRESS_REMINDER
   ADDED_FUND_TO_ORG
   COLLECTIVE_TRANSACTION_PAID
   COLLECTIVE_USER_ADDED
@@ -22974,7 +23702,56 @@ enum ActivityAndClassesType {
   ACTIVITIES_UPDATES
   VIRTUAL_CARDS
   FUND_EVENTS
-  REPORTS
+}
+
+"""
+Information fields that can be missing on an account
+"""
+enum MissingInformationField {
+  """
+  The account has no legal name
+  """
+  LEGAL_NAME
+
+  """
+  The account has no address
+  """
+  ADDRESS
+
+  """
+  A US tax form is required for the account for the current year (UTC) but has not been received
+  """
+  US_TAX_FORM_CURRENT_YEAR
+
+  """
+  A US tax form is required for the account for the previous year (UTC) but has not been received
+  """
+  US_TAX_FORM_PREVIOUS_YEAR
+
+  """
+  The account has no country of incorporation (country of residence for individuals)
+  """
+  COUNTRY_OF_INCORPORATION
+}
+
+"""
+Input type for an amount range, optionally restricted to a calendar year
+"""
+input AmountRangeWithYearInput {
+  """
+  The minimum amount (inclusive)
+  """
+  gte: AmountInput
+
+  """
+  The maximum amount (inclusive)
+  """
+  lte: AmountInput
+
+  """
+  Only consider the amounts of this calendar year (UTC). Defaults to all time.
+  """
+  year: Int
 }
 
 """
@@ -23218,6 +23995,16 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -23288,6 +24075,16 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
     Order of the results
     """
     orderBy: ChronologicalOrderInput! = { field: CREATED_AT, direction: ASC }
+
+    """
+    Order by the total amount each member contributed to this account. Takes precedence over `orderBy`, which is used to break ties.
+    """
+    orderByTotalContributed: OrderDirection
+
+    """
+    Only return active (true) or inactive (false) members, as defined by `Member.isActive`: members of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
     includeInherited: Boolean = true
 
     """
@@ -23382,6 +24179,11 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
     Filter members by tier
     """
     tier: TierReferenceInput
+
+    """
+    Only return active (true) or inactive (false) memberships, as defined by `Member.isActive`: memberships of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
   ): MemberOfCollection!
 
   """
@@ -23715,6 +24517,11 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
     The term to search
     """
     searchTerm: String
+
+    """
+    If set, `totalCount` stops counting at this number: it is then a lower bound and `totalCountIsCapped` is true. Much faster than an exact total when there are many orders, e.g. to paginate with `offset + <a few pages>`.
+    """
+    maxTotalCount: Int
     tierSlug: String @deprecated(reason: "2022-02-25: Should be replaced by a tier reference.")
     tier: [TierReferenceInput]
 
@@ -23754,6 +24561,11 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -24182,6 +24994,26 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
+  A host-private note about this account, only visible to admins of the given fiscal host
+  """
+  fiscalHostNote(
+    """
+    The fiscal host the note belongs to
+    """
+    host: AccountReferenceInput!
+  ): FiscalHostNote
+
+  """
   Various stats about how this account is connected to the rest of the community
   """
   communityStats(host: AccountReferenceInput!): CommunityStats
@@ -24322,6 +25154,11 @@ type Fund implements Account & AccountWithHost & AccountWithContributions {
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -24444,6 +25281,16 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   backgroundImageUrl(height: Int, format: ImageFormat): String
 
   """
+  The stored image URL. Only for the Open Collective images service.
+  """
+  rawImageUrl: String
+
+  """
+  The stored background image URL. Only for the Open Collective images service.
+  """
+  rawBackgroundImageUrl: String
+
+  """
   The time of creation
   """
   createdAt: DateTime
@@ -24514,6 +25361,16 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
     Order of the results
     """
     orderBy: ChronologicalOrderInput! = { field: CREATED_AT, direction: ASC }
+
+    """
+    Order by the total amount each member contributed to this account. Takes precedence over `orderBy`, which is used to break ties.
+    """
+    orderByTotalContributed: OrderDirection
+
+    """
+    Only return active (true) or inactive (false) members, as defined by `Member.isActive`: members of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
     includeInherited: Boolean = true
 
     """
@@ -24608,6 +25465,11 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
     Filter members by tier
     """
     tier: TierReferenceInput
+
+    """
+    Only return active (true) or inactive (false) memberships, as defined by `Member.isActive`: memberships of a monthly or yearly tier need a recent contribution.
+    """
+    isActive: Boolean
   ): MemberOfCollection!
 
   """
@@ -24941,6 +25803,11 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
     The term to search
     """
     searchTerm: String
+
+    """
+    If set, `totalCount` stops counting at this number: it is then a lower bound and `totalCountIsCapped` is true. Much faster than an exact total when there are many orders, e.g. to paginate with `offset + <a few pages>`.
+    """
+    maxTotalCount: Int
     tierSlug: String @deprecated(reason: "2022-02-25: Should be replaced by a tier reference.")
     tier: [TierReferenceInput]
 
@@ -24980,6 +25847,11 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
     """
     createdBy: [AccountReferenceInput]
   ): OrderCollection!
+
+  """
+  Monthly payment receipts (consolidated contributions per host). Only for admins and accountants of the account. Scope: "transactions" (+ "incognito" to include incognito contributions).
+  """
+  paymentReceipts: [PaymentReceipt!]!
   webhooks(
     """
     The number of results to fetch (default 10, max 1000)
@@ -25408,6 +26280,26 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
   transactionReports(timeUnit: TimeUnit = MONTH, dateFrom: DateTime, dateTo: DateTime): TransactionReports
 
   """
+  The blocks of the given fiscal host that apply to this account, only visible to its admins
+  """
+  hostBlocks(
+    """
+    The fiscal host that set the blocks
+    """
+    host: AccountReferenceInput!
+  ): [HostBlock!]
+
+  """
+  A host-private note about this account, only visible to admins of the given fiscal host
+  """
+  fiscalHostNote(
+    """
+    The fiscal host the note belongs to
+    """
+    host: AccountReferenceInput!
+  ): FiscalHostNote
+
+  """
   Various stats about how this account is connected to the rest of the community
   """
   communityStats(host: AccountReferenceInput!): CommunityStats
@@ -25548,6 +26440,11 @@ type Project implements Account & AccountWithHost & AccountWithContributions & A
     """
     offset: Int! = 0
     roles: [MemberRole]
+
+    """
+    Filter contributors by tier. Pass null to filter for contributors without any tier.
+    """
+    tier: TierReferenceInput
   ): ContributorCollection!
 
   """
@@ -25739,7 +26636,21 @@ type SearchResults {
 
 type SearchResultsAccounts {
   collection: AccountCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
@@ -25747,9 +26658,38 @@ type SearchResultsAccounts {
   highlights: JSONObject
 }
 
+"""
+The score of a search result
+"""
+type SearchResultScore {
+  """
+  The GraphQL ID of the result (same as the node ID)
+  """
+  id: String!
+
+  """
+  Relevance score. With the PostgreSQL backend, scores are comparable across entity types: band * 1000 (5: exact identifier, 4: exact name/title, 3: all words, 2: account name prefix, 1: account name typo) + 500 for accounts + a bonus below 500.
+  """
+  score: Float!
+}
+
 type SearchResultsComments {
   collection: CommentCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
@@ -25759,7 +26699,21 @@ type SearchResultsComments {
 
 type SearchResultsExpenses {
   collection: ExpenseCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
@@ -25769,7 +26723,21 @@ type SearchResultsExpenses {
 
 type SearchResultsHostApplications {
   collection: HostApplicationCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
@@ -25779,7 +26747,21 @@ type SearchResultsHostApplications {
 
 type SearchResultsOrders {
   collection: OrderCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
@@ -25789,7 +26771,21 @@ type SearchResultsOrders {
 
 type SearchResultsTiers {
   collection: TierCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
@@ -25799,7 +26795,21 @@ type SearchResultsTiers {
 
 type SearchResultsTransactions {
   collection: TransactionCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
@@ -25809,12 +26819,41 @@ type SearchResultsTransactions {
 
 type SearchResultsUpdates {
   collection: UpdateCollection!
+
+  """
+  Whether `collection.totalCount` was capped: there are more matching results than the total, which is a lower bound
+  """
+  totalCountIsCapped: Boolean!
+
+  """
+  Highest score among all the matching results, regardless of the requested page
+  """
   maxScore: Float!
+
+  """
+  Score of each result of the page, in the same order as the collection nodes
+  """
+  scores: [SearchResultScore!]!
 
   """
   Details about the matches typed as: { [id]: { score: number, fields: { [field]: [highlight] } } }
   """
   highlights: JSONObject
+}
+
+"""
+The backend used to run a search
+"""
+enum SearchBackend {
+  """
+  OpenSearch cluster. Searches now run on PostgreSQL.
+  """
+  OPENSEARCH @deprecated(reason: "2026-11-13: OpenSearch has been removed, searches run on PostgreSQL.")
+
+  """
+  PostgreSQL (default): exact totals and numbered pages (up to 50 results per page and offset 5000), search terms up to 200 characters and 12 words.
+  """
+  POSTGRES
 }
 
 input TransactionReferenceInput {
@@ -25877,133 +26916,6 @@ enum OffPlatformTransactionsProvider {
 }
 
 """
-A payment intent representing a charge, transfer, or pending payment
-"""
-type PaymentIntent {
-  id: String!
-
-  """
-  The resource public id (ie: pi_xxxxxxxx)
-  """
-  publicId: String!
-  legacyId: Int! @deprecated(reason: "2026-07-02: use publicId")
-  type: PaymentIntentType!
-  status: PaymentIntentStatus!
-  payer: Account
-  payee: Account
-  host: Account
-  description: String
-  createdAt: DateTime!
-  paidAt: DateTime
-  order: Order
-  expense: Expense
-
-  """
-  Transactions linked to this payment intent
-  """
-  transactions: [Transaction!]
-
-  """
-  Intended amount from the linked order or expense
-  """
-  amountPledged(
-    """
-    Source of the currency to express the amount. Defaults to the account currency
-    """
-    currencySource: PaymentIntentAccountRole! = HOST
-  ): Amount
-
-  """
-  Total amount sent by the payer, computed from linked transactions
-  """
-  amountSent(
-    """
-    When true, includes payment processor fees, host fees, platform fees, and taxes recorded on linked transactions
-    """
-    net: Boolean! = false
-
-    """
-    Source of the currency to express the amount. Defaults to the account currency
-    """
-    currencySource: PaymentIntentAccountRole! = HOST
-  ): Amount
-
-  """
-  Total amount received by the payee, computed from linked transactions
-  """
-  amountReceived(
-    """
-    When true, includes payment processor fees, host fees, platform fees, and taxes recorded on linked transactions
-    """
-    net: Boolean! = false
-
-    """
-    Source of the currency to express the amount. Defaults to the account currency
-    """
-    currencySource: PaymentIntentAccountRole! = HOST
-  ): Amount
-}
-
-enum PaymentIntentType {
-  PlatformBilling
-  PlatformBillingTipSettlement
-  GrantRequest
-  PaymentRequest
-  CardCharge
-  Contribution
-  AddedMoney
-  BalanceTransfer
-  InternalTransfer
-  Other
-}
-
-enum PaymentIntentStatus {
-  PENDING
-  PAID
-  REVERSED
-  ERROR
-  CANCELED
-}
-
-"""
-Role of the account in the payment intent
-"""
-enum PaymentIntentAccountRole {
-  """
-  The host in which ledger entries are recorded
-  """
-  HOST
-
-  """
-  The account that is paying
-  """
-  PAYER
-
-  """
-  The account that is receiving the money
-  """
-  PAYEE
-}
-
-"""
-A collection of Payment Intents
-"""
-type PaymentIntentCollection implements Collection {
-  offset: Int
-  limit: Int
-  totalCount: Int
-  nodes: [PaymentIntent!]!
-}
-
-"""
-Payment intent direction relative to the filtered account (INCOMING = payee, OUTGOING = payer)
-"""
-enum PaymentIntentDirection {
-  INCOMING
-  OUTGOING
-}
-
-"""
 This is the root mutation
 """
 type Mutation {
@@ -26035,11 +26947,6 @@ type Mutation {
     Further information about collective applying to host
     """
     applicationData: JSON
-
-    """
-    Additional data for the collective creation. This argument has no effect in production
-    """
-    testPayload: JSON
 
     """
     Create a Collective without a default admin (authenticated user or user)
@@ -26763,7 +27670,7 @@ type Mutation {
     expense: ExpenseUpdateInput!
 
     """
-    Edit draft without submiting it
+    When true, a draft is never submitted: its author saves changes to the draft, other users go through the regular edit permissions. The invitee or holder of the draft key cannot change the payee, payout method or payee location this way.
     """
     isDraftEdit: Boolean! = false
 
@@ -26996,6 +27903,11 @@ type Mutation {
     A message to attach as a reason for the action
     """
     message: String
+
+    """
+    Custom data to store on the host application, shallow-merged into its existing `customData` (top-level keys are overwritten). Requires `hostApplication`. Max 50kB. Server-generated keys (validatedRepositoryInfo) cannot be set. Note: admins of the applying account can also read `customData`.
+    """
+    customData: JSON
   ): ProcessHostApplicationResponse!
 
   """
@@ -27039,6 +27951,16 @@ type Mutation {
   createIncognitoProfile: Individual!
 
   """
+  Create the profile of another person from an email and a name, for example to add them as a contributor or a member. The person is not emailed and completes the profile at first sign-in. Session only (OAuth/Personal tokens are not allowed).
+  """
+  createIndividual(
+    """
+    The email and name of the person
+    """
+    individual: IndividualCreateInput!
+  ): Individual!
+
+  """
   Set password to Individual. Session only (OAuth/Personal tokens are not allowed). 2FA.
   """
   setPassword(
@@ -27052,6 +27974,16 @@ type Mutation {
     """
     currentPassword: String
   ): SetPasswordResponse!
+
+  """
+  Request a change of the email address of the logged-in user. A confirmation link is sent to the new address, and the change is applied by `confirmEmail`. The pending address is returned in `emailWaitingForValidation`. Session only (OAuth/Personal tokens are not allowed). 2FA.
+  """
+  requestEmailChange(
+    """
+    The new email address. Sending the current address cancels any pending change.
+    """
+    email: EmailAddress!
+  ): Individual!
 
   """
   Confirm email for Individual. Scope: "account".
@@ -27522,6 +28454,11 @@ type Mutation {
     If true, the orders will be moved to the incognito account of "fromAccount"
     """
     makeIncognito: Boolean
+
+    """
+    Bypass the tier amount validation when moving orders to a tier that does not match their amount (root only, for data repair)
+    """
+    force: Boolean
   ): [Order]!
 
   """
@@ -27762,16 +28699,6 @@ type Mutation {
   ): PlaidConnectAccountResponse!
 
   """
-  Manually request a sync for Plaid account
-  """
-  syncPlaidAccount(
-    """
-    The connected account to refresh
-    """
-    connectedAccount: ConnectedAccountReferenceInput!
-  ): TransactionsImport! @deprecated(reason: "2025-07-23: Use `syncTransactionsImport` instead")
-
-  """
   Refresh the list of sub-accounts & other metadata by re-fetching the account info
   """
   refreshPlaidAccount(
@@ -27860,6 +28787,56 @@ type Mutation {
     """
     state: NonEmptyString!
   ): StripeConnectAccountResponse!
+
+  """
+  Get the PayPal OAuth URL to initiate the "Log in with PayPal" payout method flow. Scope: "expenses".
+  """
+  getPaypalOAuthUrl(
+    """
+    The account to connect a PayPal payout method for
+    """
+    account: AccountReferenceInput!
+
+    """
+    Currency for the payout method (stored in OAuth state)
+    """
+    currency: Currency
+  ): URL!
+
+  """
+  Complete the PayPal OAuth flow and create or update a verified PayPal payout method. Scope: "expenses".
+  """
+  connectPaypalPayoutMethod(
+    """
+    The authorization code returned by PayPal in the OAuth callback
+    """
+    code: NonEmptyString!
+
+    """
+    The OAuth state token from the PayPal authorize URL
+    """
+    state: NonEmptyString!
+
+    """
+    The account to connect a PayPal payout method for
+    """
+    account: AccountReferenceInput!
+
+    """
+    When verifying an existing payout method, pass its reference here
+    """
+    payoutMethod: PayoutMethodReferenceInput
+
+    """
+    Currency for the payout method
+    """
+    currency: Currency!
+
+    """
+    A friendly name for the payout method
+    """
+    name: String
+  ): PaypalConnectPayoutMethodResponse!
 
   """
   Get the Wise (TransferWise) OAuth URL to initiate the account connection flow for a host. Scope: "connectedAccounts".
@@ -28559,6 +29536,63 @@ type Mutation {
   ): Agreement!
 
   """
+  Email an individual or organization to add or correct its legal name and/or address. Scope: "host".
+  """
+  requestContributorInfo(input: RequestContributorInfoInput!): Boolean!
+
+  """
+  Add or update a host-private note about an account. Scope: "host".
+  """
+  setFiscalHostNote(input: SetFiscalHostNoteInput!): FiscalHostNote!
+
+  """
+  Remove a host-private note about an account. Scope: "host".
+  """
+  removeFiscalHostNote(input: RemoveFiscalHostNoteInput!): Boolean!
+
+  """
+  Block an account for a fiscal host, with the related accounts listed. Reports what was blocked, paused and frozen, and what failed to be. Use `Host.blockableAccounts` to list those that can be blocked. Requires 2FA, if enabled. Scope: "host", plus "orders" to pause PayPal subscriptions, "virtualCards" to freeze virtual cards and "incognito" to block an incognito profile.
+  """
+  blockAccountForHost(
+    host: AccountReferenceInput!
+    account: AccountReferenceInput!
+    reason: String!
+
+    """
+    Related accounts to block as well, among those returned by `Host.blockableAccounts`. Only `account` is blocked by default.
+    """
+    relatedAccounts: [AccountReferenceInput!]
+
+    """
+    Pause the active PayPal subscriptions of the blocked accounts to this host. They are resumed on unblock.
+    """
+    pausePaypalSubscriptions: Boolean = false
+
+    """
+    Pause the virtual cards of the blocked accounts issued by this host. They are resumed on unblock.
+    """
+    freezeVirtualCards: Boolean = false
+
+    """
+    Set to email `account` that it is blocked, with this message, and again when it is unblocked. The `reason` is not shared. Blocks are silent by default.
+    """
+    notificationMessage: String
+  ): BlockAccountForHostResult!
+
+  """
+  Lift a block set with `blockAccountForHost`, resuming what it paused. Call it again to retry what could not be resumed. The account is emailed if it was told about the block. Requires 2FA, if enabled. Scope: "host", plus "orders" and "virtualCards" to resume PayPal subscriptions and virtual cards that the block paused.
+  """
+  unblockAccountForHost(
+    host: AccountReferenceInput!
+    account: AccountReferenceInput!
+
+    """
+    The `id` of the block that is lifted, as seen by the user. Refused if it changed since, e.g. if it was lifted and set again.
+    """
+    block: ID
+  ): UnblockAccountForHostResult!
+
+  """
   Create a new vendor for given host
   """
   createVendor(
@@ -28885,9 +29919,14 @@ input UserTwoFactorMethodReferenceInput {
 
 input AccountUpdateInput {
   """
-  The public id identifying the account (ie: dgm9bnk8-0437xqry-ejpvzeol-jdayw5re, acc_xxxxxxxx)
+  The public id identifying the account (ie: dgm9bnk8-0437xqry-ejpvzeol-jdayw5re, acc_xxxxxxxx). Exactly one of `id` or `legacyId` must be provided.
   """
-  id: String!
+  id: String
+
+  """
+  The legacy id of the account. Exactly one of `id` or `legacyId` must be provided.
+  """
+  legacyId: Int @deprecated(reason: "2026-12-14: use id. Only for callers still on GraphQL v1 data")
   name: String
   legalName: String
 
@@ -28898,6 +29937,8 @@ input AccountUpdateInput {
   slug: String
   description: String
   image: URL
+  backgroundImage: URL
+  contributionPolicy: String
   longDescription: String
   company: String
   tags: [String]
@@ -30137,6 +31178,11 @@ input ManualPaymentProviderCreateInput {
   accountDetails: JSON
 
   """
+  Plain-text template for the payment reference (e.g. {contributionId}). Variables: contributionId, amount, collective. Do not use {reference} here.
+  """
+  referenceTemplate: String
+
+  """
   The balance/clearing accounting category to attribute payments through this provider to
   """
   balanceAccountingCategory: AccountingCategoryReferenceInput
@@ -30162,6 +31208,11 @@ input ManualPaymentProviderUpdateInput {
   Bank account details for BANK_TRANSFER type providers
   """
   accountDetails: JSON
+
+  """
+  Plain-text template for the payment reference (e.g. {contributionId}). Variables: contributionId, amount, collective. Do not use {reference} here.
+  """
+  referenceTemplate: String
 
   """
   The balance/clearing accounting category to attribute payments through this provider to. Pass null to unset.
@@ -30713,6 +31764,11 @@ input OrganizationCreateInput {
   currency: Currency
 
   """
+  The address of the organization. If no country is set, `countryISO` will be used.
+  """
+  location: LocationInput
+
+  """
   The profile avatar image
   """
   image: Upload
@@ -30906,6 +31962,18 @@ type StripeConnectAccountResponse {
   The URL to redirect the user to once the connection is complete
   """
   redirectUrl: URL
+}
+
+type PaypalConnectPayoutMethodResponse {
+  """
+  The connected account that was created for this PayPal login
+  """
+  connectedAccount: ConnectedAccount!
+
+  """
+  The payout method that was created or updated
+  """
+  payoutMethod: PayoutMethod!
 }
 
 type TransferwiseConnectAccountResponse {
@@ -31203,9 +32271,9 @@ input OCRParsingOptionsInput {
 
 input VirtualCardInput {
   """
-  The public id identifying the virtual card (ie: vc_xxxxxxxx)
+  The public id identifying the virtual card (ie: vc_xxxxxxxx). Not used by `assignNewVirtualCard`, which creates the card.
   """
-  id: String!
+  id: String
   name: String
   last4: String
   data: JSONObject
@@ -31371,6 +32439,136 @@ input AgreementReferenceInput {
   The internal id of the agreement (ie: 580)
   """
   legacyId: Int @deprecated(reason: "2026-02-25: use id")
+}
+
+input RequestContributorInfoInput {
+  """
+  The fiscal host requesting the information
+  """
+  host: AccountReferenceInput!
+
+  """
+  The individual or organization to request the information from
+  """
+  account: AccountReferenceInput!
+
+  """
+  The information to add or correct
+  """
+  fields: [ContributorInfoField!]!
+
+  """
+  With ADDRESS only: the parts of the address to correct. Empty for the whole address.
+  """
+  addressFields: [ContributorInfoAddressField!]
+
+  """
+  An optional plain text message included in the email
+  """
+  message: String
+}
+
+input SetFiscalHostNoteInput {
+  """
+  The fiscal host the note belongs to
+  """
+  host: AccountReferenceInput!
+
+  """
+  The account the note is about
+  """
+  account: AccountReferenceInput!
+
+  """
+  The gravity of the note
+  """
+  type: FiscalHostNoteType!
+
+  """
+  The note content, as rich text with links
+  """
+  note: String!
+}
+
+input RemoveFiscalHostNoteInput {
+  """
+  The fiscal host the note belongs to
+  """
+  host: AccountReferenceInput!
+
+  """
+  The account the note is about
+  """
+  account: AccountReferenceInput!
+}
+
+"""
+The result of blocking an account for a fiscal host
+"""
+type BlockAccountForHostResult {
+  """
+  The blocked accounts that the user can see
+  """
+  accounts: [BlockedAccountOutcome!]!
+
+  """
+  PayPal subscriptions that were paused, among all the blocked accounts
+  """
+  pausedPaypalSubscriptionsCount: Int!
+
+  """
+  PayPal subscriptions that could not be paused, among all the blocked accounts. They are still active.
+  """
+  failedPaypalSubscriptionsCount: Int!
+
+  """
+  Virtual cards that were frozen, among all the blocked accounts
+  """
+  frozenVirtualCardsCount: Int!
+
+  """
+  Virtual cards that could not be frozen, among all the blocked accounts
+  """
+  failedVirtualCardsCount: Int!
+}
+
+"""
+What blocking did to the contributions and cards of one blocked account
+"""
+type BlockedAccountOutcome {
+  account: Account!
+
+  """
+  PayPal subscriptions of the account that were paused
+  """
+  pausedPaypalSubscriptionsCount: Int!
+
+  """
+  PayPal subscriptions of the account that could not be paused, still active
+  """
+  failedPaypalSubscriptionsCount: Int!
+
+  """
+  Virtual cards of the account that were frozen
+  """
+  frozenVirtualCardsCount: Int!
+
+  """
+  Virtual cards of the account that could not be frozen
+  """
+  failedVirtualCardsCount: Int!
+}
+
+type UnblockAccountForHostResult {
+  """
+  PayPal subscriptions paused by the block that are still paused. Call `unblockAccountForHost` again to retry.
+  """
+  notResumedPaypalSubscriptionsCount: Int!
+
+  """
+  Virtual cards frozen by the block that are still frozen. Call `unblockAccountForHost` again to retry.
+  """
+  notResumedVirtualCardsCount: Int!
 }
 
 input VendorCreateInput {

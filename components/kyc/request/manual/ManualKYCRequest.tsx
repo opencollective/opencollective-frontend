@@ -40,7 +40,7 @@ enum Steps {
 
 export function ManualKYCRequest(props: ManualKYCRequestProps) {
   const [step, setStep] = React.useState<Steps>(Steps.FORM);
-  const [request, setRequest] = React.useState({});
+  const [request, setRequest] = React.useState<z.infer<typeof ManualKYCRequestFormSchema>>({ legalName: '' });
 
   return (
     <React.Fragment>

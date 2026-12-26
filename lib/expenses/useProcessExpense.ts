@@ -27,7 +27,7 @@ type ProcessExpenseActionName =
 
 type UseProcessExpenseHook = {
   loading: boolean;
-  currentAction?: ProcessExpenseActionName;
+  currentAction?: ProcessExpenseActionName | null;
   approve: ProcessExpenseAction;
   reject: ProcessExpenseAction;
   pay: ProcessExpenseAction;

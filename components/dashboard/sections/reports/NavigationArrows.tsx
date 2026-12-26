@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
+import type { z } from 'zod';
 
 import dayjs from '../../../../lib/dayjs';
 
@@ -8,20 +9,28 @@ import { Button } from '../../../ui/Button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/Tooltip';
 
 import { isCurrentPeriod } from './helpers';
-import { serializeReportSlug } from './ReportPeriodSelector';
+import { serializeReportSlug, type variablesSchema } from './ReportPeriodSelector';
 
-export function ReportNavigationArrows({ variables, onChange }) {
+export function ReportNavigationArrows({
+  variables,
+  onChange,
+}: {
+  variables: z.infer<typeof variablesSchema>;
+  onChange: (reportSlug: string) => void;
+}) {
+  // dayjs accepts unit names in any case, its types only list the lowercase ones
+  const timeUnit = variables.timeUnit as string as 'month' | 'quarter' | 'year';
   const dateFrom = dayjs.utc(variables.dateFrom);
 
-  const previousDateFrom = dateFrom.subtract(1, variables.timeUnit);
+  const previousDateFrom = dateFrom.subtract(1, timeUnit);
   const previousReportSlug = serializeReportSlug({
     timeUnit: variables.timeUnit,
     dateFrom: previousDateFrom.toISOString(),
-    dateTo: previousDateFrom.endOf(variables.timeUnit).toISOString(),
+    dateTo: previousDateFrom.endOf(timeUnit).toISOString(),
   });
 
-  const nextDateFrom = dateFrom.add(1, variables.timeUnit);
-  const nextDateTo = nextDateFrom.endOf(variables.timeUnit);
+  const nextDateFrom = dateFrom.add(1, timeUnit);
+  const nextDateTo = nextDateFrom.endOf(timeUnit);
   const nextReportSlug = serializeReportSlug({
     timeUnit: variables.timeUnit,
     dateFrom: nextDateFrom.toISOString(),
@@ -31,7 +40,7 @@ export function ReportNavigationArrows({ variables, onChange }) {
     <div className="flex items-center gap-2">
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button size="icon-sm" variant="outline" onClick={() => onChange(previousReportSlug)}>
+          <Button size="icon-sm" variant="outline" onClick={() => onChange(previousReportSlug!)}>
             <ArrowLeft size={16} />
           </Button>
         </TooltipTrigger>
@@ -49,7 +58,7 @@ export function ReportNavigationArrows({ variables, onChange }) {
             disabled={isCurrentPeriod(variables)}
             size="icon-sm"
             variant="outline"
-            onClick={() => onChange(nextReportSlug)}
+            onClick={() => onChange(nextReportSlug!)}
           >
             <ArrowRight size={16} />
           </Button>

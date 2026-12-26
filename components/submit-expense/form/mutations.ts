@@ -1,18 +1,10 @@
 import { gql } from '../../../lib/graphql/helpers';
 
-export const updateAccountLegalNameMutation = gql`
-  mutation UpdateAccountLegalName($account: AccountUpdateInput!) {
+export const updatePayeeAccountMutation = gql`
+  mutation UpdatePayeeAccount($account: AccountUpdateInput!) {
     editAccount(account: $account) {
       id
       legalName
-    }
-  }
-`;
-
-export const updateAccountUSEntityMutation = gql`
-  mutation UpdateAccountUSEntity($account: AccountUpdateInput!) {
-    editAccount(account: $account) {
-      id
       isUSEntity
     }
   }

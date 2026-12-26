@@ -1,5 +1,4 @@
 import React from 'react';
-import type { useFormik } from 'formik';
 import { omit } from 'lodash-es';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
@@ -50,22 +49,13 @@ const accountingCategoryFormSchema = z.object({
   instructions: z.string().optional().nullable(),
 });
 
-type FormValues = {
-  name: string;
-  friendlyName?: string;
-  code: string;
-  appliesTo?: { value: AccountingCategoryAppliesTo; label: string };
-  kind: { value: AccountingCategoryKind; label: string };
-  expensesTypes?: { value: ExpenseType; label: string }[];
-  hostOnly?: { value: boolean; label: string };
-  instructions?: string;
-};
+type FormValues = z.infer<typeof accountingCategoryFormSchema>;
 
 export type EditableAccountingCategoryFields =
   'kind' | 'hostOnly' | 'instructions' | 'name' | 'friendlyName' | 'code' | 'expensesTypes' | 'appliesTo';
 
 type useAccountingCategoryFormikOptions = {
-  onSubmit: (values) => void | Promise<void>;
+  onSubmit: (values: FormValues) => void | Promise<void>;
   initialValues: FormValues;
 };
 
@@ -99,9 +89,13 @@ const BALANCE_SHEET_KINDS: AccountingCategoryKind[] = [
   AccountingCategoryKind.CLEARING_ACCOUNT,
 ];
 
-export const isBalanceSheetKind = (kind: AccountingCategoryKind) => BALANCE_SHEET_KINDS.includes(kind);
+// A missing kind is not found in the list
+export const isBalanceSheetKind = (kind: AccountingCategoryKind | null | undefined) =>
+  BALANCE_SHEET_KINDS.includes(kind as AccountingCategoryKind);
 
-export const getAccountingCategoryType = (kind: AccountingCategoryKind): AccountingCategoryTypeValue => {
+export const getAccountingCategoryType = (
+  kind: AccountingCategoryKind | null | undefined,
+): AccountingCategoryTypeValue => {
   switch (kind) {
     case AccountingCategoryKind.BALANCE_ACCOUNT:
       return AccountingCategoryType.BALANCE;
@@ -204,7 +198,7 @@ export function AccountingCategoryTypeLabel({
 }
 
 type AccountingCategoryFormProps = {
-  formik: ReturnType<typeof useFormik<FormValues>>;
+  formik: ReturnType<typeof useAccountingCategoryFormik>;
   hasHosting: boolean;
 };
 
@@ -269,13 +263,14 @@ export function AccountingCategoryForm(props: AccountingCategoryFormProps) {
     },
   ];
 
-  const getFieldError = field => (formik.submitCount || formik.touched[field]) && formik.errors[field];
+  const getFieldError = (field: keyof FormValues) =>
+    (formik.submitCount || formik.touched[field]) && formik.errors[field];
 
   const setKind = (kind: AccountingCategoryKind) => {
     const defaultHostOnly = kind !== AccountingCategoryKind.EXPENSE;
     formik.setValues({
       ...formik.values,
-      hostOnly: hostOnlyOptions.find(c => c.value === defaultHostOnly),
+      hostOnly: hostOnlyOptions.find(c => c.value === defaultHostOnly)!,
       kind: {
         value: kind,
         label: intl.formatMessage(AccountingCategoryKindI18n[kind]),
@@ -367,7 +362,8 @@ export function AccountingCategoryForm(props: AccountingCategoryFormProps) {
             required
             width="100%"
             maxWidth={500}
-            onChange={({ value }) => {
+            onChange={option => {
+              const value = option!.value; // The select can't be cleared
               if (value !== selectedType) {
                 setKind(KINDS_BY_TYPE[value][0]);
               }
@@ -416,7 +412,7 @@ export function AccountingCategoryForm(props: AccountingCategoryFormProps) {
               isMulti
               width="100%"
               maxWidth={500}
-              onChange={(options: { value: ExpenseType }[]) =>
+              onChange={(options: readonly { value: ExpenseType }[]) =>
                 formik.setFieldValue(
                   'expensesTypes',
                   options.map(({ value }) => expenseTypeOptions.find(c => c.value === value)),
@@ -522,7 +518,7 @@ export function AccountingCategoryForm(props: AccountingCategoryFormProps) {
           >
             <RichTextEditor
               {...formik.getFieldProps('instructions')}
-              defaultValue={formik.values.instructions}
+              defaultValue={formik.values.instructions ?? undefined}
               withBorders
               showCount
               version="simplified"

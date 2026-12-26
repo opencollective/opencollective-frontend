@@ -1,6 +1,14 @@
 import React from 'react';
 
-export function useDrawer({ open, onOpen, onClose }) {
+export function useDrawer({
+  open,
+  onOpen,
+  onClose,
+}: {
+  open: boolean;
+  onOpen: (id: string) => void;
+  onClose: () => void;
+}) {
   const onCloseFocusRef = React.useRef<HTMLElement | null>(null);
 
   const onOpenChange = React.useCallback(
@@ -20,7 +28,7 @@ export function useDrawer({ open, onOpen, onClose }) {
   }, []);
 
   const openDrawer = React.useCallback(
-    (value, ref: React.MutableRefObject<HTMLElement>) => {
+    (value: string, ref: React.MutableRefObject<HTMLElement | null>) => {
       onOpen(value);
       onCloseFocusRef.current = ref.current;
     },

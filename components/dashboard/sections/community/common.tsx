@@ -25,9 +25,10 @@ import type {
   DashboardVendorsQuery,
   KycStatusFieldsFragment,
   PeopleHostDashboardQuery,
+  TransactionKind,
   VendorFieldsFragment,
 } from '@/lib/graphql/types/v2/graphql';
-import { AccountType, KycProvider, TransactionKind } from '@/lib/graphql/types/v2/graphql';
+import { AccountType, KycProvider } from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 import { getCountryDisplayName, getFlagEmoji } from '@/lib/i18n/countries';
 import { i18nLegalDocumentStatus } from '@/lib/i18n/legal-document';
@@ -47,6 +48,8 @@ import { ALL_SECTIONS } from '../../constants';
 import { LegalDocumentServiceBadge } from '../legal-documents/LegalDocumentServiceBadge';
 import { LegalDocumentStatusBadge } from '../legal-documents/LegalDocumentStatusBadge';
 
+import { useAccountActions } from './account-actions';
+import { sortAccountActions } from './AccountActionsMenu';
 import type { AccountDetailData, HostedAccountDetailData } from './queries';
 
 type UsePersonActionsOptions = {
@@ -57,7 +60,7 @@ type UsePersonActionsOptions = {
 };
 
 export const getCollectiveTypeIcon = (
-  type: AccountType | (typeof CollectiveType)[keyof typeof CollectiveType],
+  type: AccountType | (typeof CollectiveType)[keyof typeof CollectiveType] | undefined,
   props?: LucideProps,
 ): React.ReactNode => {
   switch (type) {
@@ -74,7 +77,7 @@ export const getCollectiveTypeIcon = (
 };
 
 type TaxFormBadgeProps = {
-  taxForms: CommunityAccountDetailQuery['host']['hostedLegalDocuments'];
+  taxForms?: NonNullable<CommunityAccountDetailQuery['host']>['hostedLegalDocuments'];
   host?: CommunityAccountDetailQuery['host'];
   onClick?: () => void;
 };
@@ -137,7 +140,7 @@ export function TaxFormBadge({ taxForms, onClick }: TaxFormBadgeProps) {
 }
 
 type TaxableCountryProps = {
-  accountType: AccountType;
+  accountType?: AccountType;
   taxableCountry?: string | null;
   isUSEntity?: boolean | null;
   isLoading?: boolean;
@@ -374,24 +377,32 @@ export const getCountForView = <TView extends { filter?: { kind?: TransactionKin
   return { ...view, count };
 };
 
-type CommunityAccount =
-  PeopleHostDashboardQuery['community']['nodes'][number] | DashboardVendorsQuery['community']['nodes'][number];
+type CommunityAccount = NonNullable<
+  | NonNullable<NonNullable<PeopleHostDashboardQuery['community']>['nodes']>[number]
+  | NonNullable<NonNullable<DashboardVendorsQuery['community']>['nodes']>[number]
+>;
 
 export function usePersonActions(opts: UsePersonActionsOptions) {
   const intl = useIntl();
   const { showModal } = useModal();
   const router = useRouter();
   const { LoggedInUser } = useLoggedInUser();
+  const getAccountActions = useAccountActions({ hostSlug: opts.accountSlug });
 
   return useCallback<GetActions<CommunityAccount>>(
     contributor => {
-      const actions: ReturnType<GetActions<CommunityAccount>> = {
+      const actions: Required<ReturnType<GetActions<CommunityAccount>>> = {
         primary: [],
         secondary: [],
       };
 
       // The contributor in this context is actually an Account from the community query
-      const account = contributor as unknown as { slug?: string; type?: string };
+      const account = contributor as unknown as {
+        slug?: string;
+        name?: string;
+        type?: string;
+        fiscalHostNote?: { type: 'WARNING' | 'INFO' | 'POSITIVE'; note: string } | null;
+      };
       const contributorSlug = account.slug;
       const hostSlug = router.query.slug as string;
 
@@ -446,6 +457,14 @@ export function usePersonActions(opts: UsePersonActionsOptions) {
         },
       });
 
+      const detailsPath = router.asPath.split('?')[0];
+      const { publicId, id } = contributor as unknown as { publicId?: string; id: string };
+      actions.secondary.push(
+        ...getAccountActions(contributor as never, {
+          url: `${window.location.origin}${detailsPath}/${publicId || id}`,
+        }),
+      );
+
       if (account.type === CollectiveType.VENDOR) {
         if (opts.editVendor) {
           actions.secondary.push({
@@ -456,7 +475,8 @@ export function usePersonActions(opts: UsePersonActionsOptions) {
             }),
             Icon: Pencil,
             onClick: () => {
-              opts.editVendor(contributor as unknown as VendorFieldsFragment);
+              // Checked above, `opts` is not reassigned
+              opts.editVendor!(contributor as unknown as VendorFieldsFragment);
             },
           });
         }
@@ -474,7 +494,7 @@ export function usePersonActions(opts: UsePersonActionsOptions) {
                 }),
             Icon: Archive, // Replace with Unarchive icon if available
             onClick: () => {
-              opts.archiveVendor(contributor as unknown as VendorFieldsFragment);
+              opts.archiveVendor!(contributor as unknown as VendorFieldsFragment);
             },
           });
         }
@@ -498,8 +518,10 @@ export function usePersonActions(opts: UsePersonActionsOptions) {
         });
       }
 
+      actions.secondary = sortAccountActions(actions.secondary);
+
       return actions;
     },
-    [intl, showModal, router, opts, LoggedInUser],
+    [intl, showModal, router, opts, LoggedInUser, getAccountActions],
   );
 }

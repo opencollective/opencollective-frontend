@@ -1,12 +1,12 @@
 import { gql } from '@apollo/client';
 
-import type { CommunityAccountDetailQuery } from '@/lib/graphql/types/v2/graphql';
+import type { CommunityAccountDetailQuery, HostedAccountFinancialOverviewQuery } from '@/lib/graphql/types/v2/graphql';
 
 import { accountHoverCardFieldsFragment } from '@/components/AccountHoverCard';
 import { kycStatusFieldsFragment, kycVerificationFieldsFragment } from '@/components/kyc/graphql';
 import { vendorFieldsFragment } from '@/components/vendors/queries';
 
-import { hostedCollectiveFieldsFragment } from '../collectives/queries';
+import { hostedCollectiveChildFieldsFragment, hostedCollectiveFieldsFragment } from '../collectives/queries';
 import { legalDocumentFieldsFragment } from '../legal-documents/HostDashboardTaxForms';
 
 export const peopleHostDashboardQuery = gql`
@@ -15,15 +15,18 @@ export const peopleHostDashboardQuery = gql`
     $offset: Int
     $limit: Int
     $relation: [CommunityRelationType!]
+    $missingInformation: [MissingInformationField!]
     $searchTerm: String
     $account: AccountReferenceInput
-    $totalContributed: AmountRangeInput
-    $totalExpended: AmountRangeInput
+    $totalContributed: AmountRangeWithYearInput
+    $totalExpended: AmountRangeWithYearInput
     $orderBy: OrderByInput
+    $isBlocked: Boolean
   ) {
     community(
       host: { slug: $slug }
       relation: $relation
+      missingInformation: $missingInformation
       account: $account
       type: [INDIVIDUAL]
       searchTerm: $searchTerm
@@ -32,6 +35,7 @@ export const peopleHostDashboardQuery = gql`
       offset: $offset
       limit: $limit
       orderBy: $orderBy
+      isBlocked: $isBlocked
     ) {
       limit
       offset
@@ -45,13 +49,17 @@ export const peopleHostDashboardQuery = gql`
         type
         imageUrl
         isIncognito
+        isPrivate
+        location {
+          id
+          country
+          address
+          structured
+        }
 
         ... on Individual {
           isGuest
           email
-          location {
-            country
-          }
           kycStatus(requestedByAccount: { slug: $slug }) {
             ...KYCStatusFields
           }
@@ -70,6 +78,26 @@ export const peopleHostDashboardQuery = gql`
               currency
             }
             creditCount
+          }
+        }
+        hostBlocks(host: { slug: $slug }) {
+          reason
+          createdAt
+          createdBy {
+            id
+            name
+          }
+          id
+          isSource
+        }
+        fiscalHostNote(host: { slug: $slug }) {
+          type
+          note
+          updatedAt
+          updatedBy {
+            id
+            name
+            slug
           }
         }
       }
@@ -184,7 +212,7 @@ const communityAccountDetailActivityFieldsFragment = gql`
 `;
 
 export const communityAccountDetailQuery = gql`
-  query CommunityAccountDetail($accountId: String!, $hostSlug: String!) {
+  query CommunityAccountDetail($accountId: String!, $hostSlug: String!, $includeFiscalHostNote: Boolean! = false) {
     account(id: $accountId) {
       id
       publicId
@@ -209,6 +237,7 @@ export const communityAccountDetailQuery = gql`
         id
         country
         address
+        structured
       }
       isArchived
       spamExpenses: expenses(status: [SPAM], direction: SUBMITTED, host: { slug: $hostSlug }) {
@@ -221,7 +250,28 @@ export const communityAccountDetailQuery = gql`
         id
         relations
       }
+      hostBlocks(host: { slug: $hostSlug }) {
+        reason
+        createdAt
+        createdBy {
+          id
+          name
+        }
+        id
+        isSource
+      }
+      fiscalHostNote(host: { slug: $hostSlug }) {
+        type
+        note
+        updatedAt
+        updatedBy {
+          id
+          name
+          slug
+        }
+      }
       ... on Individual {
+        isIncognito
         email
         kycStatus(requestedByAccount: { slug: $hostSlug }) {
           manual {
@@ -233,6 +283,26 @@ export const communityAccountDetailQuery = gql`
             id
             account {
               ...AccountHoverCardFields
+              hostBlocks(host: { slug: $hostSlug }) {
+                reason
+                createdAt
+                createdBy {
+                  id
+                  name
+                }
+                id
+                isSource
+              }
+              fiscalHostNote(host: { slug: $hostSlug }) {
+                type
+                note
+                updatedAt
+                updatedBy {
+                  id
+                  name
+                  slug
+                }
+              }
             }
           }
         }
@@ -284,11 +354,12 @@ export const communityAccountDetailQuery = gql`
           ...CommunityAccountDetailTransaction
         }
       }
-      # Extra fields on children (merged with HostedCollectiveFields' childrenAccounts):
-      # the host enables the same row actions (MoreActionsMenu) as the main account.
+      # Fields of the Accounts tab (HostedCollectiveFields only has the children's type): the host enables the same
+      # row actions (MoreActionsMenu) as the main account.
       childrenAccounts {
         nodes {
           id
+          ...HostedCollectiveChildFields
           ... on AccountWithHost {
             host {
               id
@@ -318,7 +389,18 @@ export const communityAccountDetailQuery = gql`
           ...LegalDocumentFields
         }
       }
+      features {
+        id
+        MULTI_CURRENCY_EXPENSES
+      }
       requiredLegalDocuments
+      currency
+      transferwise {
+        id
+        availableCurrencies
+      }
+      supportedPayoutMethods
+      isTrustedHost
       policies {
         id
         USE_VENDOR_POLICY
@@ -353,6 +435,7 @@ export const communityAccountDetailQuery = gql`
   ${vendorFieldsFragment}
   # AccountHoverCardFields is embedded in hostedCollectiveFieldsFragment (kept once in the document)
   ${hostedCollectiveFieldsFragment}
+  ${hostedCollectiveChildFieldsFragment}
 `;
 
 export const communityAccountOverviewQuery = gql`
@@ -428,7 +511,103 @@ export const communityAccountActivitiesQuery = gql`
   ${communityAccountDetailActivityFieldsFragment}
 `;
 
+export const hostedAccountActivitiesQuery = gql`
+  query HostedAccountActivities($accountId: String!, $host: AccountReferenceInput!, $limit: Int!, $offset: Int!) {
+    activities(account: { id: $accountId }, host: $host, limit: $limit, offset: $offset) {
+      totalCount
+      limit
+      offset
+      nodes {
+        ...CommunityAccountDetailActivityFields
+      }
+    }
+  }
+  ${accountHoverCardFieldsFragment}
+  ${communityAccountDetailActivityFieldsFragment}
+`;
+
+/**
+ * Balance, totals and time series for the hosted account overview. The period filter
+ * (`dateFrom`/`dateTo`) is shared by the balance card and the received/disbursed charts.
+ */
+export const hostedAccountFinancialOverviewQuery = gql`
+  query HostedAccountFinancialOverview($accountId: String!, $dateFrom: DateTime, $dateTo: DateTime) {
+    account(id: $accountId) {
+      id
+      stats {
+        id
+        balance(dateTo: $dateTo) {
+          valueInCents
+          currency
+        }
+        consolidatedBalance: balance(includeChildren: true, dateTo: $dateTo) {
+          valueInCents
+          currency
+        }
+        consolidatedTotalNetAmountRaised: totalAmountReceived(
+          net: true
+          includeChildren: true
+          dateFrom: $dateFrom
+          dateTo: $dateTo
+        ) {
+          valueInCents
+          currency
+        }
+        consolidatedTotalAmountSpent: totalAmountSpent(includeChildren: true, dateFrom: $dateFrom, dateTo: $dateTo) {
+          valueInCents
+          currency
+        }
+        balanceTimeSeries(dateFrom: $dateFrom, dateTo: $dateTo, includeChildren: true) {
+          timeUnit
+          dateFrom
+          dateTo
+          nodes {
+            date
+            amount {
+              valueInCents
+              currency
+            }
+          }
+        }
+        receivedTimeSeries: totalAmountReceivedTimeSeries(
+          net: true
+          includeChildren: true
+          dateFrom: $dateFrom
+          dateTo: $dateTo
+        ) {
+          timeUnit
+          dateFrom
+          dateTo
+          nodes {
+            date
+            amount {
+              valueInCents
+              currency
+            }
+          }
+        }
+        disbursedTimeSeries: totalAmountSpentTimeSeries(includeChildren: true, dateFrom: $dateFrom, dateTo: $dateTo) {
+          timeUnit
+          dateFrom
+          dateTo
+          nodes {
+            date
+            amount {
+              valueInCents
+              currency
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
 export type AccountDetailData = NonNullable<CommunityAccountDetailQuery['account']>;
+
+export type HostedAccountFinancialStats = NonNullable<
+  NonNullable<HostedAccountFinancialOverviewQuery['account']>['stats']
+>;
 
 export type AccountDetailHost = NonNullable<CommunityAccountDetailQuery['host']>;
 

@@ -20,7 +20,7 @@ type PlatformPaymentsViewProps = {
 };
 
 const ROUTE_PARAMS = ['slug', 'section'];
-const getQueryParams = newParams => {
+const getQueryParams = (newParams: Record<string, string | string[] | number | null | undefined>) => {
   return omitBy({ ...newParams }, (value, key) => !value || ROUTE_PARAMS.includes(key));
 };
 
@@ -35,7 +35,7 @@ export function PlatformPaymentsView(props: PlatformPaymentsViewProps) {
 
   const openExpenseId = query.ExpenseId ? Number(query.ExpenseId) : null;
   const setOpenExpenseId = React.useCallback(
-    expenseId => {
+    (expenseId: number | null) => {
       router.push(
         {
           pathname: `/dashboard/${props.accountSlug}/platform-subscription`,

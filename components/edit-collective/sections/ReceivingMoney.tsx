@@ -6,7 +6,13 @@ import { FormattedMessage } from 'react-intl';
 
 import hasFeature, { FEATURES } from '../../../lib/allowed-features';
 import { hasAccountMoneyManagement } from '@/lib/collective';
-import type { Account, CollectiveFeatureStatus, ConnectedAccount } from '@/lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  CollectiveFeatureStatus,
+  ConnectedAccount,
+  EditCollectiveBankTransferHostQuery,
+  EditCollectiveBankTransferHostQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
 import FeatureNotSupported from '@/components/FeatureNotSupported';
 import { getI18nLink } from '@/components/I18nFormatters';
@@ -32,7 +38,10 @@ const ReceivingMoney = ({
     };
   };
 }) => {
-  const { data, loading, refetch } = useQuery(editCollectiveBankTransferHostQuery, {
+  const { data, loading, refetch } = useQuery<
+    EditCollectiveBankTransferHostQuery,
+    EditCollectiveBankTransferHostQueryVariables
+  >(editCollectiveBankTransferHostQuery, {
     variables: { slug: collective.slug },
   });
 

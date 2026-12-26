@@ -3,7 +3,7 @@ import { formatAccountDetails } from './utils';
 describe('formatAccountDetails', () => {
   describe('legacy behavior (asSafeHTML = false)', () => {
     it('returns empty string for null/undefined input', () => {
-      expect(formatAccountDetails(null)).toBe('');
+      expect(formatAccountDetails(null as unknown as undefined)).toBe('');
       expect(formatAccountDetails(undefined)).toBe('');
     });
 

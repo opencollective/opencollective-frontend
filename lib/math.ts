@@ -18,7 +18,7 @@ export function scaleValue(
   return shouldClamp ? clamp(result, targetMin, targetMax) : result;
 }
 
-export const toNegative = n => (n > 0 ? -n : n);
+export const toNegative = (n: number) => (n > 0 ? -n : n);
 
 /**
  * Generate a pseudo-random number between `min` and `max` using the seed. Providing the same seed will always return the same number.

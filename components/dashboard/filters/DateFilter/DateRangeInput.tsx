@@ -10,9 +10,17 @@ import { Calendar } from '../../../ui/Calendar';
 import { Input } from '../../../ui/Input';
 import { Popover, PopoverAnchor, PopoverContent } from '../../../ui/Popover';
 
-export function DateRangeInput({ value, onChange }) {
-  const fromInputRef = React.useRef(null);
-  const toInputRef = React.useRef(null);
+import type { DateFilterDraft } from './schema';
+
+export function DateRangeInput({
+  value,
+  onChange,
+}: {
+  value: DateFilterDraft;
+  onChange: (value: DateFilterDraft) => void;
+}) {
+  const fromInputRef = React.useRef<HTMLInputElement>(null);
+  const toInputRef = React.useRef<HTMLInputElement>(null);
   const [open, setOpen] = React.useState(false);
   const { viewport } = useWindowResize();
   const isMobile = viewport === VIEWPORTS.XSMALL;
@@ -22,7 +30,7 @@ export function DateRangeInput({ value, onChange }) {
     to: value?.lte ? dayjs(value.lte).toDate() : undefined,
   };
 
-  const calendarOnSelect = (dateRange: DateRange) =>
+  const calendarOnSelect = (dateRange: DateRange | undefined) =>
     onChange({ ...value, gte: stripTime(dateRange?.from), lte: stripTime(dateRange?.to) });
 
   return (

@@ -1,8 +1,14 @@
 import React from 'react';
+import type { FetchResult } from '@apollo/client';
+import type { FormikContextType } from 'formik';
 import { FormikProvider } from 'formik';
 import { X } from 'lucide-react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
+import type {
+  CreateExpenseFromDashboardMutation,
+  EditExpenseFromDashboardMutation,
+} from '../../lib/graphql/types/v2/graphql';
 import { ExpenseType } from '../../lib/graphql/types/v2/graphql';
 import { i18nGraphqlException } from '@/lib/errors';
 import { useNavigationWarning } from '@/lib/hooks/useNavigationWarning';
@@ -14,6 +20,7 @@ import { useToast } from '../ui/useToast';
 import { SubmitExpenseFlowForm } from './form/SubmitExpenseFlowForm';
 import { Step, SubmitExpenseFlowSteps } from './SubmitExpenseFlowSteps';
 import { SubmittedExpense } from './SubmittedExpense';
+import type { ExpenseFormValues } from './useExpenseForm';
 import { InviteeAccountType, RecurrenceFrequencyOption, useExpenseForm, YesNoOption } from './useExpenseForm';
 
 type SubmitExpenseFlowProps = {
@@ -49,7 +56,7 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
 
   const { toast } = useToast();
 
-  const [submittedExpenseId, setSubmittedExpenseId] = React.useState(null);
+  const [submittedExpenseId, setSubmittedExpenseId] = React.useState<number | null>(null);
 
   const [confirmNavigation] = useNavigationWarning({
     enabled: !submittedExpenseId,
@@ -77,8 +84,11 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
    * @see README.md - API Error Handling section for error handling patterns
    */
   const onSuccess = React.useCallback(
-    (result, type: 'edit' | 'new' | 'invite') => {
-      setSubmittedExpenseId(result.data.expense.legacyId);
+    (
+      result: FetchResult<CreateExpenseFromDashboardMutation> | FetchResult<EditExpenseFromDashboardMutation>,
+      type: 'edit' | 'new' | 'invite',
+    ) => {
+      setSubmittedExpenseId(result.data!.expense.legacyId);
       switch (type) {
         case 'edit': {
           toast({
@@ -112,7 +122,7 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
    * @see README.md - API Error Handling section for error handling patterns
    */
   const onError = React.useCallback(
-    err => {
+    (err: unknown) => {
       toast({ variant: 'error', message: i18nGraphqlException(intl, err) });
     },
     [intl, toast],
@@ -133,7 +143,7 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
           className="overflow-hidden rounded-none p-0 sm:max-w-screen sm:min-w-screen sm:rounded-none sm:p-0"
           hideCloseButton
         >
-          <div className="relative flex max-h-screen min-h-screen max-w-screen min-w-screen flex-col overflow-hidden before:absolute before:top-0 before:right-0 before:left-0 before:-z-1 before:h-44 before:rotate-180 before:[background:url('/static/images/home/fiscalhost-blue-bg-md.png')] sm:bg-[#F8FAFC]">
+          <div className="relative flex h-dvh max-w-screen min-w-screen flex-col overflow-hidden before:absolute before:top-0 before:right-0 before:left-0 before:-z-1 before:h-44 before:rotate-180 before:[background:url('/static/images/home/fiscalhost-blue-bg-md.png')] sm:bg-slate-50">
             <header className="z-30 flex min-w-screen items-center justify-between border-b border-slate-100 bg-background px-4 py-3 sm:px-10">
               <DialogTitle className="text-xl leading-7 font-bold text-slate-800">
                 <FormattedMessage
@@ -170,7 +180,7 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
                 </div>
               </div>
             </main>
-            <DialogFooter className="z-30 flex justify-center border-t bg-[#BBE0FF] p-4 text-sm leading-5 text-[#184090] sm:justify-center sm:px-0">
+            <DialogFooter className="z-30 flex justify-center border-t bg-blue-200 p-4 text-sm leading-5 text-blue-900 sm:justify-center sm:px-0">
               <Button onClick={() => handleOnClose(true)}>
                 {props.endFlowButtonLabel || (
                   <FormattedMessage
@@ -201,12 +211,11 @@ export function SubmitExpenseFlow(props: SubmitExpenseFlowProps) {
         className={'overflow-hidden rounded-none p-0 sm:max-w-screen sm:min-w-screen sm:rounded-none sm:p-0'}
         onEscapeKeyDown={e => {
           e.preventDefault();
-          if (open) {
-            handleOnClose();
-          }
+          // `open` here is the global `window.open`, so this check was always true: close unconditionally
+          handleOnClose();
         }}
       >
-        <div className="flex max-h-screen min-h-screen max-w-screen min-w-screen flex-col overflow-hidden sm:bg-[#F8FAFC]">
+        <div className="flex h-dvh max-w-screen min-w-screen flex-col overflow-hidden sm:bg-slate-50">
           <header className="flex min-w-screen items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-10">
             <DialogTitle className="text-xl leading-7 font-bold text-slate-800">
               <FormattedMessage id="ExpenseForm.Submit" defaultMessage="Submit expense" />
@@ -268,12 +277,13 @@ function ExpenseFormikContainer(props: {
   duplicateExpense?: boolean;
   expenseId?: number;
   customData?: Record<string, unknown>;
-  onError: (err) => void;
-  onSuccess: (result, type: 'edit' | 'new' | 'invite') => void;
+  onError: (err: unknown) => void;
+  onSuccess: (
+    result: FetchResult<CreateExpenseFromDashboardMutation> | FetchResult<EditExpenseFromDashboardMutation>,
+    type: 'edit' | 'new' | 'invite',
+  ) => void;
   onExpenseInviteDeclined: () => void;
 }) {
-  const formRef = React.useRef<HTMLFormElement>(undefined);
-
   const startOptions = React.useRef({
     draftKey: props.draftKey,
     duplicateExpense: props.duplicateExpense,
@@ -281,10 +291,9 @@ function ExpenseFormikContainer(props: {
   });
 
   const [activeStep, setActiveStep] = React.useState(Step.WHO_IS_PAYING);
-  const onVisibleSectionChange = React.useCallback(v => setActiveStep(v as Step), []);
+  const onVisibleSectionChange = React.useCallback((v: string) => setActiveStep(v as Step), []);
 
   const expenseForm = useExpenseForm({
-    formRef,
     initialValues: {
       accountSlug: props.submitExpenseTo,
       payeeSlug: props.payeeSlug,
@@ -312,18 +321,17 @@ function ExpenseFormikContainer(props: {
       },
     },
     startOptions: startOptions.current,
-    handleOnSubmit: true,
     customData: props.customData,
     onSuccess: props.onSuccess,
     onError: props.onError,
   });
 
   return (
-    <FormikProvider value={expenseForm}>
+    <FormikProvider value={expenseForm as FormikContextType<ExpenseFormValues>}>
       <SubmitExpenseFlowSteps className="sticky top-0 hidden w-64 min-w-44 sm:block" activeStep={activeStep} />
 
       <div className="h-max w-full pb-4 sm:max-w-3xl sm:overflow-x-hidden">
-        <form ref={formRef} onSubmit={e => e.preventDefault()}>
+        <form onSubmit={e => e.preventDefault()}>
           <SubmitExpenseFlowForm
             onNextClick={() => setActiveStep(Step.SUMMARY)}
             onVisibleSectionChange={onVisibleSectionChange}

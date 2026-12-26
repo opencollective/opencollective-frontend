@@ -1,4 +1,4 @@
-import { defineMessages } from 'react-intl';
+import { defineMessages, type IntlShape } from 'react-intl';
 
 import { AmountFilterType } from '../../components/dashboard/filters/AmountFilter/schema';
 
@@ -21,6 +21,7 @@ const i18nFilterOption = defineMessages({
   },
 });
 
-export const i18nAmountFilterLabel = (intl, type) => {
-  return i18nFilterOption[type] ? intl.formatMessage(i18nFilterOption[type]) : type;
+export const i18nAmountFilterLabel = (intl: IntlShape, type: string) => {
+  const message = i18nFilterOption[type as keyof typeof i18nFilterOption];
+  return message ? intl.formatMessage(message) : type;
 };

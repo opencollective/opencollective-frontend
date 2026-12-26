@@ -1,5 +1,4 @@
 import React from 'react';
-import { useMutation } from '@apollo/client';
 import type { FormikHelpers } from 'formik';
 import { useFormikContext } from 'formik';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -8,13 +7,7 @@ import { z } from 'zod';
 import { suggestSlug } from '@/lib/collective';
 import { getCurrencyForCountry } from '@/lib/currency-utils';
 import { formatErrorMessage, getErrorFromGraphqlException } from '@/lib/errors';
-import {
-  CountryIso,
-  type CreateOrganizationFromExpenseFlowMutation,
-  type CreateOrganizationFromExpenseFlowMutationVariables,
-  Currency,
-} from '@/lib/graphql/types/v2/graphql';
-import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
+import { CountryIso, Currency } from '@/lib/graphql/types/v2/graphql';
 import { getCountryCodeFromLocalBrowserLanguage } from '@/lib/i18n/countries';
 
 import { FormField } from '@/components/FormField';
@@ -27,19 +20,16 @@ import { useToast } from '@/components/ui/useToast';
 import { Button } from '../../ui/Button';
 import { type ExpenseForm } from '../useExpenseForm';
 
-import { createOrganizationFromExpenseFlowMutation } from './mutations';
-
 type CreateLegalEntityPayeeFormProps = {
   isSubmitting: ExpenseForm['isSubmitting'];
-  refresh: ExpenseForm['refresh'];
-  setFieldValue: ExpenseForm['setFieldValue'];
-  setFieldTouched: ExpenseForm['setFieldTouched'];
+  /** Creates the Organization and selects it as the payee */
+  createPayeeOrganization: ExpenseForm['actions']['createPayeeOrganization'];
 };
 
 const getCreateLegalEntitySchema = (requiredMessage: string) =>
   z.object({
-    countryISO: z.nativeEnum(CountryIso, { errorMap: () => ({ message: requiredMessage }) }),
-    currency: z.nativeEnum(Currency, { errorMap: () => ({ message: requiredMessage }) }),
+    countryISO: z.nativeEnum(CountryIso, { error: requiredMessage }),
+    currency: z.nativeEnum(Currency, { error: requiredMessage }),
     name: z.string().trim().min(1, requiredMessage).max(255),
     legalName: z.string().trim().min(1, requiredMessage).max(255),
     slug: z.string().trim().min(5, requiredMessage).max(255),
@@ -60,36 +50,24 @@ const initialFormValues = {
 export function CreateLegalEntityPayeeForm(props: CreateLegalEntityPayeeFormProps) {
   const intl = useIntl();
   const { toast } = useToast();
-  const { refetchLoggedInUser } = useLoggedInUser();
-  const [createOrganization, { loading }] = useMutation<
-    CreateOrganizationFromExpenseFlowMutation,
-    CreateOrganizationFromExpenseFlowMutationVariables
-  >(createOrganizationFromExpenseFlowMutation);
+  const [loading, setLoading] = React.useState(false);
 
   const requiredMessage = intl.formatMessage({ defaultMessage: 'Required', id: 'Seanpx' });
   const schema = React.useMemo(() => getCreateLegalEntitySchema(requiredMessage), [requiredMessage]);
 
-  const { refresh, setFieldValue, setFieldTouched } = props;
+  const { createPayeeOrganization } = props;
   const onSubmit = React.useCallback(
     async (values: LegalEntityFormValues, helpers: FormikHelpers<LegalEntityFormValues>) => {
       try {
-        const result = await createOrganization({
-          variables: {
-            organization: {
-              name: values.name,
-              legalName: values.legalName,
-              slug: values.slug,
-              countryISO: values.countryISO,
-              currency: values.currency,
-            },
-          },
+        setLoading(true);
+        const newOrganization = await createPayeeOrganization({
+          name: values.name,
+          legalName: values.legalName,
+          slug: values.slug,
+          countryISO: values.countryISO,
+          currency: values.currency,
         });
-        const newOrganization = result.data?.createOrganization;
         if (newOrganization?.slug) {
-          await refetchLoggedInUser();
-          await refresh();
-          setFieldValue('payeeSlug', newOrganization.slug);
-          setFieldTouched('payeeSlug', true);
           toast({
             variant: 'success',
             message: intl.formatMessage({
@@ -101,12 +79,15 @@ export function CreateLegalEntityPayeeForm(props: CreateLegalEntityPayeeFormProp
       } catch (error) {
         const gqlError = getErrorFromGraphqlException(error);
         if (gqlError?.payload?.code?.includes('SLUG')) {
-          helpers.setFieldError('slug', formatErrorMessage(intl, gqlError));
+          // `gqlError` is set here (it has a `payload.code`), so the message is never null
+          helpers.setFieldError('slug', formatErrorMessage(intl, gqlError)!);
         }
         toast({ variant: 'error', message: formatErrorMessage(intl, gqlError) });
+      } finally {
+        setLoading(false);
       }
     },
-    [createOrganization, intl, refetchLoggedInUser, refresh, setFieldValue, setFieldTouched, toast],
+    [createPayeeOrganization, intl, toast],
   );
 
   return (
@@ -125,7 +106,8 @@ function CreateLegalEntityFormFields(props: { isDisabled: boolean; mutationLoadi
   React.useEffect(() => {
     if (!form.values.countryISO) {
       const countryCode = getCountryCodeFromLocalBrowserLanguage();
-      const countryISO = countryCode && CountryIso[countryCode];
+      // An unknown code gives `undefined` at runtime, which the `if (countryISO)` check below handles
+      const countryISO = countryCode && CountryIso[countryCode as keyof typeof CountryIso];
       if (countryISO) {
         setFieldValue('countryISO', countryISO);
         setFieldValue('currency', getCurrencyForCountry(countryISO));

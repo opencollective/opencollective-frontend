@@ -75,7 +75,7 @@ export const ContributionSubjectDefinitions: Record<
 export type ContributionPredicate = {
   subject: ContributionField;
   operator: Op;
-  value: string | number | string[] | null;
+  value: string | number | string[] | null | undefined;
 };
 
 export type ContributionCategorizationRule = {

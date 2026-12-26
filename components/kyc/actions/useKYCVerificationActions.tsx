@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useIntl } from 'react-intl';
 
-import type { GetActions } from '@/lib/actions/types';
+import type { Action } from '@/lib/actions/types';
 import { type KycVerificationActionsFieldsFragment } from '@/lib/graphql/types/v2/graphql';
 
 import { useModal } from '@/components/ModalContext';
@@ -28,7 +28,7 @@ export function useKYCVerificationActions(opts: UseKYCVerificationActionsOptions
 
   const getActions = useCallback(
     (verification: KycVerificationActionsFieldsFragment) => {
-      const actions: ReturnType<GetActions<KycVerificationActionsFieldsFragment>> = { primary: [], secondary: [] };
+      const actions: { primary: Action[]; secondary: Action[] } = { primary: [], secondary: [] };
       if (verification.permissions.canRevokeKYCVerification) {
         actions.primary.push({
           key: 'revoke',

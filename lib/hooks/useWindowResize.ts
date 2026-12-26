@@ -5,9 +5,12 @@ import { BREAKPOINTS, getViewportFromMaxWidth, getViewportFromMinWidth, VIEWPORT
 
 export { BREAKPOINTS, VIEWPORTS };
 
-export const useWindowResize = (onResizeCallback?, options?: { useMinWidth?: boolean }) => {
+export const useWindowResize = (
+  onResizeCallback?: ((...args: unknown[]) => void) | null,
+  options?: { useMinWidth?: boolean },
+) => {
   const [viewport, setViewport] = useState<VIEWPORTS>(VIEWPORTS.UNKNOWN);
-  const callback = (...args) => {
+  const callback = (...args: unknown[]) => {
     const newViewport = (options?.useMinWidth ? getViewportFromMinWidth : getViewportFromMaxWidth)(window.innerWidth);
     setViewport(newViewport);
     onResizeCallback?.(...args);

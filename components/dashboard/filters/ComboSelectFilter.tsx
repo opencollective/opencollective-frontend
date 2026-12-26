@@ -31,16 +31,16 @@ function SelectItem({
 }: {
   isSelected: boolean;
   isMulti: boolean;
-  value: string;
+  value: SelectOptionValue;
   label?: React.ReactNode | string;
-  onSelect: (value: string) => void;
+  onSelect: (value: SelectOptionValue) => void;
   valueRenderer?: ({
     intl,
     value,
     meta,
   }: {
     intl: IntlShape;
-    value: string;
+    value: SelectOptionValue;
     meta: Record<string, unknown>;
   }) => React.ReactNode | string;
   keywords?: string[];
@@ -59,7 +59,8 @@ function SelectItem({
     <CommandItem
       onSelect={() => onSelect(value)}
       className="h-8 py-0"
-      value={value}
+      // cmdk also takes the numbers and booleans that some filters use, only its type says `string`
+      value={value as string}
       keywords={keywords}
       data-cy={'combo-select-option'}
     >
@@ -90,8 +91,27 @@ function SelectItem({
   );
 }
 
-function getSelectItems({ input, selected, options, creatable, isCreatableOrAsync }) {
-  let items = [];
+type SelectOption = {
+  value: SelectOptionValue;
+  label?: React.ReactNode;
+  // Account names are nullable in the schema
+  keywords?: (string | null | undefined)[];
+};
+
+function getSelectItems({
+  input,
+  selected,
+  options,
+  creatable,
+  isCreatableOrAsync,
+}: {
+  input: string;
+  selected: SelectOptionValue[];
+  options: SelectOption[];
+  creatable?: boolean;
+  isCreatableOrAsync: boolean;
+}) {
+  let items: SelectOption[] = [];
 
   // If creatable, add input unless it is already in options
   if (creatable && input) {
@@ -118,7 +138,24 @@ function getSelectItems({ input, selected, options, creatable, isCreatableOrAsyn
   return [{ label: undefined, options: uniqBy(items, 'value') }];
 }
 
-type SelectValue = string | number | string[] | number[] | boolean;
+type SelectOptionValue = string | number | boolean;
+type SelectValue = SelectOptionValue | SelectOptionValue[] | null | undefined;
+type OptionValue<V> = V extends Array<infer U> ? U : V;
+
+type ComboSelectFilterProps<V extends SelectValue> = {
+  value: V;
+  isMulti?: boolean;
+  selected?: string[];
+  options?: (SelectOption & { label: React.ReactNode })[];
+  groupedOptions?: { label?: string | null; options: (SelectOption & { label: React.ReactNode })[] }[];
+  onChange: (value: V) => void;
+  labelMsg?: MessageDescriptor;
+  loading?: boolean;
+  creatable?: boolean;
+  searchFunc?: (term: string) => void;
+  valueRenderer?: ({ value }: { value: OptionValue<NonNullable<V>> }) => React.ReactNode;
+  onInputChange?: (value: string) => void;
+};
 
 function ComboSelectFilter({
   value,
@@ -132,28 +169,15 @@ function ComboSelectFilter({
   searchFunc,
   valueRenderer,
   onInputChange,
-}: {
-  value: SelectValue;
-  isMulti?: boolean;
-  selected?: string[];
-  options?: { label: React.ReactNode; value: SelectValue; keywords?: string[] }[];
-  groupedOptions?: { label: string; options: { label: React.ReactNode; value: SelectValue }[] }[];
-  onChange: (value: SelectValue) => void;
-  labelMsg?: MessageDescriptor;
-  loading?: boolean;
-  creatable?: boolean;
-  searchFunc?: (term?: string) => void;
-  valueRenderer?: ({ value }: { value: SelectValue }) => React.ReactNode;
-  onInputChange?: (value: string) => void;
-}) {
+}: ComboSelectFilterProps<SelectValue>) {
   const intl = useIntl();
   const [input, setInput] = React.useState('');
 
-  const selected = Array.isArray(value) ? value : isNil(value) ? [] : [value];
+  const selected: SelectOptionValue[] = Array.isArray(value) ? value : isNil(value) ? [] : [value];
 
   useDebouncedSearch(searchFunc, input, { delay: 500, noDelayEmpty: true });
 
-  const onSelect = value => {
+  const onSelect = (value: SelectOptionValue) => {
     const isSelected = selected.some(v => v === value);
     if (isMulti) {
       onChange(isSelected ? selected.filter(v => v !== value) : [...selected, value]);
@@ -193,7 +217,8 @@ function ComboSelectFilter({
                   { filterLabel: intl.formatMessage(labelMsg) },
                 )
               : intl.formatMessage({ id: 'search.placeholder', defaultMessage: 'Search...' })
-            : intl.formatMessage(labelMsg)
+            : // Without options nor search, the label is the only hint: filter configs provide it
+              intl.formatMessage(labelMsg!)
         }
       />
 
@@ -218,12 +243,13 @@ function ComboSelectFilter({
                 const isSelected = selected.some(v => v === option.value);
                 return (
                   <SelectItem
-                    key={option.value}
+                    key={String(option.value)}
                     isSelected={isSelected}
                     isMulti={isMulti}
                     value={option.value}
                     label={option.label}
-                    keywords={option.keywords}
+                    // Kept as is: cmdk expects strings here
+                    keywords={option.keywords as string[] | undefined}
                     valueRenderer={valueRenderer}
                     onSelect={onSelect}
                   />
@@ -236,17 +262,23 @@ function ComboSelectFilter({
   );
 }
 
-export default React.memo(ComboSelectFilter) as typeof ComboSelectFilter;
+// The implementation handles any `SelectValue`: expose it as generic so that callers keep their own value type
+// (`onChange` gets single values or arrays depending on `isMulti`, which callers match with their value type)
+const TypedComboSelectFilter = ComboSelectFilter as <V extends SelectValue>(
+  props: ComboSelectFilterProps<V>,
+) => React.JSX.Element;
 
-type ZodDefaultOrOptional<T extends z.ZodTypeAny> = z.ZodDefault<T> | z.ZodOptional<T>;
+export default React.memo(ComboSelectFilter) as typeof TypedComboSelectFilter;
+
+type ZodDefaultOrOptional<T extends z.ZodType> = z.ZodDefault<T> | z.ZodOptional<T>;
 
 export function buildComboSelectFilter<
-  Options extends [string, ...string[]],
+  Options extends Readonly<Record<string, string | number>>,
   Schema extends ZodDefaultOrOptional<z.ZodEnum<Options> | z.ZodArray<z.ZodEnum<Options>>>,
 >(
   schema: Schema,
   labelMsg: MessageDescriptor,
-  i18nLabels: Record<z.infer<z.ZodEnum<Options>>, MessageDescriptor>,
+  i18nLabels: Record<Options[keyof Options], MessageDescriptor>,
 ): FilterConfig<z.infer<Schema>> {
   const schemaWithoutDefault = 'removeDefault' in schema ? schema.removeDefault() : schema.unwrap();
 
@@ -254,15 +286,16 @@ export function buildComboSelectFilter<
   const schemaEnum = isMulti ? schemaWithoutDefault.element : schemaWithoutDefault;
 
   return {
-    schema: isMulti ? schema.or(schemaEnum.transform(val => [val])) : schema,
+    schema: (isMulti ? schema.or(schemaEnum.transform(val => [val])) : schema) as unknown as z.ZodType<z.infer<Schema>>,
     filter: {
       labelMsg,
       Component: ({ intl, ...props }) => (
-        <ComboSelectFilter
+        <TypedComboSelectFilter
           isMulti={isMulti}
           options={schemaEnum.options
             .map(value => {
-              const label = intl.formatMessage(i18nLabels[value]);
+              // `options` are the enum's values, which are the keys of `i18nLabels`
+              const label = intl.formatMessage(i18nLabels[value as Options[keyof Options]] as MessageDescriptor);
               return {
                 value,
                 label,
@@ -274,7 +307,9 @@ export function buildComboSelectFilter<
         />
       ),
       // The generic indexed access is deferred, which the react-intl 12 overloads cannot resolve: widen to a plain descriptor
-      valueRenderer: ({ value, intl }) => intl.formatMessage(i18nLabels[value] as MessageDescriptor),
+      // Value renderers always receive `intl`
+      valueRenderer: ({ value, intl }) =>
+        intl!.formatMessage(i18nLabels[value as Options[keyof Options]] as MessageDescriptor),
     },
   };
 }

@@ -18,7 +18,7 @@ type TwoFactorAuthenticationSettingsProps = {
 };
 
 export function TwoFactorAuthenticationSettings(props: TwoFactorAuthenticationSettingsProps) {
-  const [recoveryCodes, setRecoveryCodes] = React.useState(null);
+  const [recoveryCodes, setRecoveryCodes] = React.useState<string[] | null>(null);
 
   return (
     <React.Fragment>

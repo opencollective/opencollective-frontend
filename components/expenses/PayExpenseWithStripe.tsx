@@ -1,16 +1,16 @@
 import React from 'react';
 import { gql, useQuery } from '@apollo/client';
 import { Elements } from '@stripe/react-stripe-js';
-import type { StripeElementsOptions } from '@stripe/stripe-js';
+import type { Stripe, StripeElements, StripeElementsOptions } from '@stripe/stripe-js';
 import { pick } from 'lodash-es';
 import { FormattedMessage, useIntl } from 'react-intl';
 
+import type { PAYMENT_METHOD_TYPE } from '@/lib/constants/payment-methods';
 import type {
   AccountStripePaymentMethodsQuery,
   AccountStripePaymentMethodsQueryVariables,
   Expense,
   ExpenseReferenceInput,
-  PaymentMethod,
 } from '@/lib/graphql/types/v2/graphql';
 import { ExpenseType, PaymentMethodService } from '@/lib/graphql/types/v2/graphql';
 import { getPaymentMethodName } from '@/lib/payment_method_label';
@@ -21,12 +21,22 @@ import type { StripePaymentIntent } from '@/lib/stripe/usePaymentIntent';
 import usePaymentIntent from '@/lib/stripe/usePaymentIntent';
 
 import { PayWithStripeForm } from '../contribution-flow/PayWithStripe';
+import type { ContributionFlowStepPayment } from '../contribution-flow/types';
 import MessageBoxGraphqlError from '../MessageBoxGraphqlError';
 import { Button } from '../ui/Button';
 import { Checkbox } from '../ui/Checkbox';
 import { RadioGroup, RadioGroupCard } from '../ui/RadioGroup';
 import { Skeleton } from '../ui/Skeleton';
 import { toast } from '../ui/useToast';
+
+type PaymentTypeKey = keyof typeof PAYMENT_METHOD_TYPE;
+
+type StripePaymentMethod = NonNullable<
+  NonNullable<NonNullable<AccountStripePaymentMethodsQuery['account']>['paymentMethods']>[number]
+>;
+
+/** A saved payment method that has everything needed to select it and match it with the payment intent */
+type SavedPaymentMethod = StripePaymentMethod & { id: string; type: NonNullable<StripePaymentMethod['type']> };
 
 type PayExpenseWithStripeProps = {
   expense: ExpenseReferenceInput & { type: Expense['type']; account: Pick<Expense['account'], 'slug'> };
@@ -35,10 +45,10 @@ type PayExpenseWithStripeProps = {
 
 export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
   const intl = useIntl();
-  const [selectedPaymentMethodId, setSelectedPaymentMethodId] = React.useState(null);
+  const [selectedPaymentMethodId, setSelectedPaymentMethodId] = React.useState<string | null>(null);
   const [isConfirmingPayment, setIsConfirmingPayment] = React.useState(false);
   const [isConfirmingExpenseStatus, setIsConfirmingExpenseStatus] = React.useState(false);
-  const [paymentElementData, setPaymentElementData] = React.useState(null);
+  const [paymentElementData, setPaymentElementData] = React.useState<ContributionFlowStepPayment | null>(null);
   const [paymentIntent, stripe, loadingPaymentIntent, paymentIntentCreateError] = usePaymentIntent({
     expense: pick(props.expense, ['id', 'legacyId']),
   });
@@ -56,12 +66,16 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
     },
   });
 
-  const loading = !paymentIntent || loadingPaymentIntent || loadingSavedPaymentMethods;
+  // Stripe.js can still be loading when the payment intent is there
+  const loading = !paymentIntent || !stripe || loadingPaymentIntent || loadingSavedPaymentMethods;
   const error = paymentIntentCreateError || paymentMethodsQueryError;
 
   const savedPaymentMethods = React.useMemo(() => {
     const filter = allowedPaymentMethodFilter(paymentIntent);
-    return (paymentMethodsData?.account?.paymentMethods ?? []).filter(filter);
+    // Payment methods without an id or a type can't be selected nor matched with the payment intent
+    return (paymentMethodsData?.account?.paymentMethods ?? []).filter(
+      (pm): pm is SavedPaymentMethod => Boolean(pm?.id && pm.type) && filter(pm as SavedPaymentMethod),
+    );
   }, [paymentIntent, paymentMethodsData?.account?.paymentMethods]);
 
   React.useEffect(() => {
@@ -73,7 +87,8 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
   }, [savedPaymentMethods, selectedPaymentMethodId, loading]);
 
   const options: StripeElementsOptions = {
-    clientSecret: paymentIntent?.client_secret,
+    // The payment intent is loaded before the elements are rendered (see the `loading` check)
+    clientSecret: paymentIntent?.client_secret as string | undefined,
     appearance: {
       theme: 'stripe',
       variables: {
@@ -120,19 +135,26 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
       `${window.location.origin}/${props.expense.account.slug}/expenses/${props.expense.legacyId}`,
     );
 
+    if (!stripe) {
+      return; // The pay button is only displayed once Stripe.js is loaded
+    }
+
     const selectedPaymentMethod = savedPaymentMethods.find(pm => pm.id === selectedPaymentMethodId);
     try {
       setIsConfirmingPayment(true);
       await confirmPayment(
         stripe,
-        paymentIntent?.client_secret,
+        paymentIntent?.client_secret as string,
         {
           returnUrl: returnUrl.href,
-          elements: paymentElementData?.stripeData?.elements,
+          // `null` (no elements) is read like a missing value: `confirmPayment` only passes them for payment intents
+          elements: paymentElementData?.stripeData?.elements as StripeElements | undefined,
           type:
             selectedPaymentMethodId === 'new-payment-method'
-              ? paymentElementData?.paymentMethod?.type
-              : selectedPaymentMethod.type,
+              ? // The type is set once the payment element is completed, which the pay button requires (see the guard list)
+                (paymentElementData?.paymentMethod?.type as PaymentTypeKey)
+              : // Stripe payment methods of the account: their type comes from the API enum
+                (selectedPaymentMethod!.type as PaymentTypeKey),
           paymentMethodId:
             selectedPaymentMethodId !== 'new-payment-method'
               ? selectedPaymentMethod?.data?.stripePaymentMethodId
@@ -145,7 +167,7 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
       setIsConfirmingExpenseStatus(true);
       await onSuccess();
     } catch (err) {
-      toast({ variant: 'error', message: err.message });
+      toast({ variant: 'error', message: (err as Error).message });
     } finally {
       setIsConfirmingPayment(false);
       setIsConfirmingExpenseStatus(false);
@@ -171,7 +193,8 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
     <PayWithStripeForm
       hasSaveCheckBox={false}
       defaultIsSaved={false}
-      onChange={e => setPaymentElementData(e.stepPayment)}
+      // Only the object form is used here: the updater form comes from the save checkbox, hidden with `hasSaveCheckBox`
+      onChange={e => setPaymentElementData((e as { stepPayment: ContributionFlowStepPayment }).stepPayment)}
       bilingDetails={{
         name: '',
         email: '',
@@ -182,7 +205,7 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
   );
 
   return (
-    <Elements key={stripe['_stripeObjId']} options={options} stripe={stripe}>
+    <Elements key={(stripe as Stripe & { _stripeObjId?: string })._stripeObjId} options={options} stripe={stripe}>
       {isConfirmingExpenseStatus ? (
         <Skeleton className="h-6 w-full" />
       ) : savedPaymentMethods?.length ? (
@@ -266,7 +289,9 @@ export function PayExpenseWithStripe(props: PayExpenseWithStripeProps) {
   );
 }
 
-function allowedPaymentMethodFilter(paymentIntent?: StripePaymentIntent): (pm: PaymentMethod) => boolean {
+function allowedPaymentMethodFilter(
+  paymentIntent?: StripePaymentIntent | null,
+): (pm: Pick<SavedPaymentMethod, 'service' | 'type' | 'data'>) => boolean {
   if (!paymentIntent) {
     return () => false;
   }

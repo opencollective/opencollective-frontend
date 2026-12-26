@@ -97,7 +97,8 @@ export function CreateFundModal(props: { open: boolean; setOpen: (open: boolean)
         });
         setOpen(false);
         await refetchLoggedInUser();
-        router.push(`/dashboard/${result.data.createFund.slug}`);
+        // Apollo rejects on errors, so a resolved mutation returns the new fund
+        router.push(`/dashboard/${result.data!.createFund!.slug}`);
       } catch (err) {
         toast({
           variant: 'error',

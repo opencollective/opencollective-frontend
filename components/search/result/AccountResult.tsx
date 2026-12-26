@@ -27,14 +27,18 @@ export function AccountResult({
 
       <div className="flex-1 overflow-hidden">
         <div className="flex items-center gap-2">
-          <Highlight content={highlightFields.top.name?.[0] ?? account.name} className="block truncate font-medium" />
+          <Highlight
+            content={highlightFields.top.name?.[0]}
+            fallback={account.name}
+            className="block truncate font-medium"
+          />
 
           <Badge type="outline" size="xs" className="flex-shrink-0">
             {formatCollectiveType(intl, account.type)}
           </Badge>
         </div>
         <div className="mt-1 truncate text-muted-foreground">
-          @<Highlight content={highlightFields.top.slug?.[0] ?? account.slug} />
+          @<Highlight content={highlightFields.top.slug?.[0]} fallback={account.slug} />
           {otherHighlight && (
             <React.Fragment>
               {' · '}

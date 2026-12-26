@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 
 const generateLanguageOptions = () => {
   return Object.keys(languages).map(key => {
-    const language = languages[key];
+    const language = languages[key as keyof typeof languages];
     const languageLabel =
       language.name === language.nativeName ? language.name : `${language.name} - ${language.nativeName}`;
     return {

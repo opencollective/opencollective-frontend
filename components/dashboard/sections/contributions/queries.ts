@@ -102,6 +102,7 @@ export const dashboardOrdersQuery = gql`
     $hostedAccounts: [AccountReferenceInput!]
     $createdBy: [AccountReferenceInput]
     $oppositeAccountScope: OppositeAccountScope
+    $maxTotalCount: Int
   ) {
     account(slug: $slug) {
       id
@@ -133,11 +134,79 @@ export const dashboardOrdersQuery = gql`
         hostedAccounts: $hostedAccounts
         createdBy: $createdBy
         oppositeAccountScope: $oppositeAccountScope
+        maxTotalCount: $maxTotalCount
       ) {
         totalCount
+        totalCountIsCapped
         nodes {
           id
           ...ManagedOrderFields
+          fromAccount {
+            hostBlocks(host: { slug: $slug }) {
+              reason
+              createdAt
+              createdBy {
+                id
+                name
+              }
+              id
+              isSource
+            }
+            fiscalHostNote(host: { slug: $slug }) {
+              type
+              note
+              updatedAt
+              updatedBy {
+                id
+                name
+                slug
+              }
+            }
+          }
+          toAccount {
+            hostBlocks(host: { slug: $slug }) {
+              reason
+              createdAt
+              createdBy {
+                id
+                name
+              }
+              id
+              isSource
+            }
+            fiscalHostNote(host: { slug: $slug }) {
+              type
+              note
+              updatedAt
+              updatedBy {
+                id
+                name
+                slug
+              }
+            }
+          }
+          createdByAccount {
+            hostBlocks(host: { slug: $slug }) {
+              reason
+              createdAt
+              createdBy {
+                id
+                name
+              }
+              id
+              isSource
+            }
+            fiscalHostNote(host: { slug: $slug }) {
+              type
+              note
+              updatedAt
+              updatedBy {
+                id
+                name
+                slug
+              }
+            }
+          }
         }
       }
     }

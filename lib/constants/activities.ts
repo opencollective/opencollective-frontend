@@ -5,7 +5,6 @@ export const ActivityClasses = {
   ACTIVITIES_UPDATES: 'activitiesUpdates',
   VIRTUAL_CARDS: 'virtualCards',
   FUND_EVENTS: 'fundsEvents',
-  REPORTS: 'reports',
 } as const;
 
 export const ActivityTypes = {
@@ -51,7 +50,6 @@ export const ActivityTypes = {
   COLLECTIVE_FROZEN: 'collective.frozen',
   COLLECTIVE_MEMBER_CREATED: 'collective.member.created',
   COLLECTIVE_MEMBER_INVITED: 'collective.member.invited',
-  COLLECTIVE_MONTHLY_REPORT: 'collective.monthlyreport',
   COLLECTIVE_REJECTED: 'collective.rejected',
   COLLECTIVE_TRANSACTION_CREATED: 'collective.transaction.created',
   COLLECTIVE_UNFROZEN: 'collective.unfrozen',
@@ -63,11 +61,17 @@ export const ActivityTypes = {
   COLLECTIVE_VIRTUAL_CARD_SUSPENDED: 'collective.virtualcard.suspended',
   CONNECTED_ACCOUNT_CREATED: 'connected_account.created',
   CONTRIBUTION_REJECTED: 'contribution.rejected',
+  CONTRIBUTOR_INFO_REQUESTED: 'contributor.info.requested',
   CONVERSATION_COMMENT_CREATED: 'conversation.comment.created',
   DEACTIVATED_COLLECTIVE_AS_HOST: 'deactivated.collective.as.host',
   DEACTIVATED_HOSTING: 'deactivated.hosting',
   DEACTIVATED_MONEY_MANAGEMENT: 'deactivated.moneyManagement',
   EXPENSE_COMMENT_CREATED: 'expense.comment.created',
+  FISCAL_HOST_NOTE_SET: 'fiscal.host.note.set',
+  FISCAL_HOST_NOTE_REMOVED: 'fiscal.host.note.removed',
+  FISCAL_HOST_ACCOUNT_BLOCKED: 'fiscal.host.account.blocked',
+  FISCAL_HOST_ACCOUNT_UNBLOCKED: 'fiscal.host.account.unblocked',
+  FISCAL_HOST_BLOCKED_CONTRIBUTION_RECORDED: 'fiscal.host.blockedContribution.recorded',
   ORDER_CANCELED_ARCHIVED_COLLECTIVE: 'order.canceled.archived.collective',
   ORDER_PENDING_CONTRIBUTION_NEW: 'order.new.pendingFinancialContribution',
   ORDER_PENDING_CONTRIBUTION_REMINDER: 'order.reminder.pendingFinancialContribution',

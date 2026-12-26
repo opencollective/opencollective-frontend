@@ -3,7 +3,6 @@ import { ArrowLeftRight, Coins, Ellipsis, Receipt } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { FormattedMessage } from 'react-intl';
 
-import type { ManagePaymentMethodsQuery } from '@/lib/graphql/types/v2/graphql';
 import { getDashboardRoute } from '@/lib/url-helpers';
 import { cn } from '@/lib/utils';
 
@@ -39,11 +38,8 @@ export const MethodCard = ({ children, showSubcontent, subContent, ...props }: M
   );
 };
 
-export const moreActionsThunk = (account: ManagePaymentMethodsQuery['account']) =>
-  function MoreActions(
-    paymentInfo:
-      ManagePaymentMethodsQuery['account']['payoutMethods'][0] | ManagePaymentMethodsQuery['account']['paymentMethods'],
-  ) {
+export const moreActionsThunk = (account: { slug: string }) =>
+  function MoreActions(paymentInfo: { publicId: string } | { publicId: string }[]) {
     const isPaymentMethodList = Array.isArray(paymentInfo);
     const transactionsLink = getDashboardRoute(
       account,

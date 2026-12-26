@@ -98,10 +98,10 @@ describe('contributions filters', () => {
   describe('toVariables', () => {
     describe('paymentMethod (real PaymentMethodFilter.toVariables)', () => {
       it('returns paymentMethodService and paymentMethodType when no manualPaymentProviderIds', () => {
-        const out = toVariables.paymentMethod(
+        const out = toVariables.paymentMethod!(
           { service: PaymentMethodService.OPENCOLLECTIVE, type: PaymentMethodType.MANUAL },
           'paymentMethod',
-          undefined,
+          undefined as never,
           {},
         );
         expect(out).toEqual({
@@ -111,14 +111,14 @@ describe('contributions filters', () => {
       });
 
       it('returns manualPaymentProvider array when manualPaymentProviderIds has length', () => {
-        const out = toVariables.paymentMethod(
+        const out = toVariables.paymentMethod!(
           {
             service: PaymentMethodService.OPENCOLLECTIVE,
             type: PaymentMethodType.MANUAL,
             manualPaymentProviderIds: ['mp_1', 'mp_2'],
           },
           'paymentMethod',
-          undefined,
+          undefined as never,
           {},
         );
         expect(out).toEqual({
@@ -129,7 +129,7 @@ describe('contributions filters', () => {
       });
 
       it('returns only base fields when value is undefined', () => {
-        const out = toVariables.paymentMethod(undefined, 'paymentMethod', undefined, {});
+        const out = toVariables.paymentMethod!(undefined, 'paymentMethod', undefined as never, {});
         expect(out).toEqual({
           paymentMethodService: undefined,
           paymentMethodType: undefined,
@@ -139,7 +139,7 @@ describe('contributions filters', () => {
 
     describe('paymentMethodId', () => {
       it('maps ids to paymentMethod array of { id }', () => {
-        const out = toVariables.paymentMethodId(['id_1', 'id_2'], 'paymentMethodId', undefined, {});
+        const out = toVariables.paymentMethodId!(['id_1', 'id_2'], 'paymentMethodId', undefined as never, {});
         expect(out).toEqual({
           paymentMethod: [{ id: 'id_1' }, { id: 'id_2' }],
         });
@@ -148,14 +148,14 @@ describe('contributions filters', () => {
 
     describe('accountingCategory', () => {
       it('passes value through as accountingCategory', () => {
-        const out = toVariables.accountingCategory(['cat_1', 'cat_2'], 'accountingCategory', undefined, {});
+        const out = toVariables.accountingCategory!(['cat_1', 'cat_2'], 'accountingCategory', undefined as never, {});
         expect(out).toEqual({ accountingCategory: ['cat_1', 'cat_2'] });
       });
     });
 
     describe('chargeDate', () => {
       it('produces chargedDateFrom/chargedDateTo from date filter value', () => {
-        const out = toVariables.chargeDate(
+        const out = toVariables.chargeDate!(
           {
             type: DateFilterType.EQUAL_TO,
             gte: '2024-01-15',
@@ -163,19 +163,19 @@ describe('contributions filters', () => {
             tz: 'local',
           },
           'chargeDate',
-          undefined,
+          undefined as never,
           {},
         );
         expect(out).toHaveProperty('chargedDateFrom');
         expect(out).toHaveProperty('chargedDateTo');
-        expect(out.chargedDateFrom).toContain('2024-01-15');
-        expect(out.chargedDateTo).toContain('2024-01-15');
+        expect(out!.chargedDateFrom).toContain('2024-01-15');
+        expect(out!.chargedDateTo).toContain('2024-01-15');
       });
     });
 
     describe('date', () => {
       it('produces dateFrom/dateTo from date filter value', () => {
-        const out = toVariables.date(
+        const out = toVariables.date!(
           {
             type: DateFilterType.EQUAL_TO,
             gte: '2024-06-01',
@@ -183,19 +183,19 @@ describe('contributions filters', () => {
             tz: 'local',
           },
           'date',
-          undefined,
+          undefined as never,
           {},
         );
         expect(out).toHaveProperty('dateFrom');
         expect(out).toHaveProperty('dateTo');
-        expect(out.dateFrom).toContain('2024-06-01');
-        expect(out.dateTo).toContain('2024-06-01');
+        expect(out!.dateFrom).toContain('2024-06-01');
+        expect(out!.dateTo).toContain('2024-06-01');
       });
     });
 
     describe('amount', () => {
       it('produces amount.gte/lte from amount filter value', () => {
-        const out = toVariables.amount(
+        const out = toVariables.amount!(
           {
             type: AmountFilterType.IS_EQUAL_TO,
             gte: 1000,
@@ -203,7 +203,7 @@ describe('contributions filters', () => {
             currency: 'USD',
           },
           'amount',
-          undefined,
+          undefined as never,
           {},
         );
         expect(out).toEqual({

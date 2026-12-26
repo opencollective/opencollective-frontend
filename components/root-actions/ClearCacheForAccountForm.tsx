@@ -17,6 +17,8 @@ import StyledInputField from '../StyledInputField';
 import { P } from '../Text';
 import { useToast } from '../ui/useToast';
 
+import type { PickerAccount, PickerOption } from './types';
+
 const CACHE_TYPES = Object.values(AccountCacheType);
 
 const clearCacheMutation = gql`
@@ -30,7 +32,7 @@ const clearCacheMutation = gql`
 `;
 
 const ClearCacheForAccountForm = () => {
-  const [account, setAccount] = React.useState(null);
+  const [account, setAccount] = React.useState<PickerAccount | null | undefined>(null);
   const [cacheTypes, setCacheTypes] = React.useState<AccountCacheType[]>(() => [...CACHE_TYPES]);
   const [clearCache, { loading }] = useMutation<ClearCacheMutation, ClearCacheMutationVariables>(clearCacheMutation);
   const { toast } = useToast();
@@ -41,7 +43,11 @@ const ClearCacheForAccountForm = () => {
       <DashboardHeader title="Clear Cache" description="Clear cache for account" className="mb-10" />
       <StyledInputField htmlFor="clear-cache-account" label="Account" flex="1 1">
         {({ id }) => (
-          <CollectivePickerAsync inputId={id} onChange={({ value }) => setAccount(value)} skipGuests={false} />
+          <CollectivePickerAsync
+            inputId={id}
+            onChange={({ value }: PickerOption) => setAccount(value)}
+            skipGuests={false}
+          />
         )}
       </StyledInputField>
 
@@ -86,8 +92,11 @@ const ClearCacheForAccountForm = () => {
         loading={loading}
         onClick={async () => {
           try {
-            const result = await clearCache({ variables: { account: { legacyId: account.id }, cacheTypes } });
-            const resultAccount = result.data.clearCacheForAccount;
+            // The button is disabled until an account is selected. Picker accounts come from the v1 search, where id is the numeric legacy id
+            const result = await clearCache({
+              variables: { account: { legacyId: account!.id as number }, cacheTypes },
+            });
+            const resultAccount = result.data!.clearCacheForAccount;
             toast({
               variant: 'success',
               message: `Cache cleared for ${resultAccount.name} (@${resultAccount.slug})`,

@@ -44,7 +44,8 @@ export type StyledButtonProps = BackgroundProps &
 
 // Style props should not be forwarded to the DOM, nor to components passed with `as`
 const FILTERED_PROPS = new Set([
-  ...compose(border, color, background, flexbox, space, layout, typography, textTransform, whiteSpace).propNames,
+  // `compose` always sets `propNames`
+  ...compose(border, color, background, flexbox, space, layout, typography, textTransform, whiteSpace).propNames!,
   'buttonStyle',
   'buttonSize',
   'loading',
@@ -103,7 +104,7 @@ const StyledButtonContent = styled.button.withConfig({
   /** Special prop to render borderless */
   ${props => {
     if (props.asLink || props.isBorderless) {
-      const baseActiveStyles = props.theme.buttons[props.buttonStyle]?.['&:active'] || {};
+      const baseActiveStyles = (props.buttonStyle && props.theme.buttons[props.buttonStyle])?.['&:active'] || {};
 
       return css`
         background: transparent;

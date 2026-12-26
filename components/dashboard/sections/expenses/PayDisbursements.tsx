@@ -2,13 +2,17 @@ import React, { useCallback, useMemo } from 'react';
 import { useApolloClient, useQuery } from '@apollo/client';
 import { omit, omitBy } from 'lodash-es';
 import { useRouter } from 'next/router';
+import type { ParsedUrlQueryInput } from 'querystring';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { z } from 'zod';
 
 import type { FilterComponentConfigs, FiltersToVariables, Views } from '../../../../lib/filters/filter-types';
 import {
   type AccountHoverCardFieldsFragment,
+  type HostDashboardExpensesQuery,
   type HostDashboardExpensesQueryVariables,
+  type HostDashboardMetadataQuery,
+  type HostDashboardMetadataQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatusFilter, LastCommentBy, PayoutMethodType } from '../../../../lib/graphql/types/v2/graphql';
 import {
@@ -68,7 +72,7 @@ type FilterMeta = CommonFilterMeta & {
   includeUncategorized?: boolean;
 };
 
-const toVariables: FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta> = {
+const toVariables: Partial<FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta>> = {
   ...commonToVariables,
   limit: (value, key) => ({ [key]: value * 2 }), // Times two for the lazy pagination
   account: hostedAccountFilter.toVariables,
@@ -87,7 +91,17 @@ const filters: FilterComponentConfigs<FilterValues, FilterMeta> = {
  * the status filter can contain meta statuses (e.g. READY_TO_PAY, ON_HOLD) that can't be reliably
  * evaluated client-side against the expense's new status.
  */
-const onExpenseUpdate = ({ refetchMetaData, refetchPipeline, refetchList, action }) => {
+const onExpenseUpdate = ({
+  refetchMetaData,
+  refetchPipeline,
+  refetchList,
+  action,
+}: {
+  refetchMetaData: () => void;
+  refetchPipeline?: () => void;
+  refetchList?: () => void;
+  action?: string;
+}) => {
   refetchMetaData(); // Refetch the metadata to update the view counts
   if (shouldRefetchExpensePipeline(action)) {
     refetchPipeline?.();
@@ -198,7 +212,10 @@ const PayDisbursements = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
     skipFiltersOnReset: ['hostContext'],
   });
 
-  const { data: metaData, refetch: refetchMetaData } = useQuery(hostDashboardMetadataQuery, {
+  const { data: metaData, refetch: refetchMetaData } = useQuery<
+    HostDashboardMetadataQuery,
+    HostDashboardMetadataQueryVariables
+  >(hostDashboardMetadataQuery, {
     variables: {
       hostSlug,
       hostContext: queryFilter.values.hostContext,
@@ -210,7 +227,9 @@ const PayDisbursements = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
     () =>
       views.map(view => ({
         ...view,
-        count: metaData?.[view.id]?.totalCount,
+        // The view ids are aliases of the metadata query (there's no `all` one), and the API never returns a null count
+        count: metaData?.[view.id as Exclude<keyof HostDashboardMetadataQuery, '__typename'>]?.totalCount as
+          number | undefined,
       })),
     [views, metaData],
   );
@@ -219,15 +238,20 @@ const PayDisbursements = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
     hostSlug,
     ...queryFilter.variables,
     fetchGrantHistory: false,
-  };
+  } as HostDashboardExpensesQueryVariables; // The filters schema has defaults for `limit` and `offset`
 
-  const expenses = useQuery(hostDashboardExpensesQuery, {
-    variables,
-    // Revalidate on mount so newly submitted expenses appear without a manual refresh
-    fetchPolicy: 'cache-and-network',
-  });
+  const expenses = useQuery<HostDashboardExpensesQuery, HostDashboardExpensesQueryVariables>(
+    hostDashboardExpensesQuery,
+    {
+      variables,
+      // Revalidate on mount so newly submitted expenses appear without a manual refresh
+      fetchPolicy: 'cache-and-network',
+    },
+  );
 
-  const paginatedExpenses = useLazyGraphQLPaginatedResults(expenses, 'expenses');
+  const paginatedExpenses = useLazyGraphQLPaginatedResults<
+    NonNullable<NonNullable<HostDashboardExpensesQuery['expenses']['nodes']>[number]>
+  >(expenses, 'expenses');
   const { data, error, loading } = expenses;
 
   const refetchPipeline = useCallback(() => {
@@ -240,7 +264,7 @@ const PayDisbursements = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
     refetchPipeline();
   }, [expenses, refetchMetaData, refetchPipeline]);
 
-  const getQueryParams = newParams => {
+  const getQueryParams = (newParams: ParsedUrlQueryInput) => {
     return omitBy({ ...query, ...newParams }, (value, key) => !value || ROUTE_PARAMS.includes(key));
   };
 
@@ -311,7 +335,7 @@ const PayDisbursements = ({ accountSlug: hostSlug }: DashboardSectionProps) => {
 
       {error ? (
         <MessageBoxGraphqlError error={error} />
-      ) : !loading && !data.expenses?.nodes.length ? (
+      ) : !loading && !data!.expenses?.nodes!.length ? (
         <EmptyResults
           entityType="EXPENSES"
           onResetFilters={() => queryFilter.resetFilters({})}

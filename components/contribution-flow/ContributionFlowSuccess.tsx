@@ -1,5 +1,5 @@
 import React, { Fragment } from 'react';
-import type { QueryResult } from '@apollo/client';
+import type { DataProps } from '@apollo/client/react/hoc';
 import { graphql } from '@apollo/client/react/hoc';
 import type { PaymentIntentResult } from '@stripe/stripe-js';
 import { get, uniqBy } from 'lodash-es';
@@ -19,6 +19,10 @@ import { SocialLinkType } from '../../lib/graphql/types/v2/graphql';
 import { iconForSocialLinkType } from '../../lib/social-links';
 import { getStripe } from '../../lib/stripe';
 import {
+  getMicrodepositVerificationUrl,
+  isPaymentIntentAwaitingMicrodepositVerification,
+} from '../../lib/stripe/microdeposits';
+import {
   blueskyShareURL,
   followOrderRedirectUrl,
   getCollectivePageRoute,
@@ -28,7 +32,11 @@ import {
   tweetURL,
 } from '../../lib/url-helpers';
 import { getWebsiteUrl, parseToBoolean } from '../../lib/utils';
-import type { NewContributionFlowOrderSuccessQuery } from '@/lib/graphql/types/v2/graphql';
+import type {
+  NewContributionFlowOrderSuccessQuery,
+  NewContributionFlowOrderSuccessQueryVariables,
+  OrderSuccessFragment,
+} from '@/lib/graphql/types/v2/graphql';
 import injectIntl from '@/lib/injectIntl';
 import type LoggedInUser from '@/lib/LoggedInUser';
 
@@ -46,6 +54,7 @@ import { CustomPaymentMethodInstructions } from '../manual-payment-provider/Cust
 import { getManualPaymentProviderIconComponent } from '../manual-payment-provider/ManualPaymentProviderIcon';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
+import { toast } from '../ui/useToast';
 
 import { orderSuccessFragment } from './graphql/fragments';
 import PublicMessageForm from './ContributionFlowPublicMessage';
@@ -81,12 +90,18 @@ const successMsgs = defineMessages<{
   },
 });
 
-const isAccountFediverse = account => {
+type QueriedToAccount = NonNullable<OrderSuccessFragment['toAccount']>;
+/** `Event` has all the fields that the query only selects on some account types */
+type QueriedEvent = Extract<QueriedToAccount, { __typename?: 'Event' }>;
+type SuccessToAccount = QueriedToAccount & Partial<Pick<QueriedEvent, 'parent' | 'host'>>;
+type ShareableAccount = Pick<NonNullable<QueriedEvent['parent']>, 'tags' | 'socialLinks'>;
+
+const isAccountFediverse = (account: ShareableAccount | null | undefined) => {
   return (
     account &&
     (account.tags?.includes('mastodon') ||
       account.tags?.includes('fediverse') ||
-      (account.socialLinks || []).map(el => el.type).includes('MASTODON'))
+      (account.socialLinks || []).map(el => el.type).includes(SocialLinkType.MASTODON))
   );
 };
 
@@ -95,7 +110,7 @@ const isAccountFediverse = account => {
  *  - url: A URL to share in the tweet
  *  - Icon: A React component to display the icon
  */
-const getShareProperties = (service, url, text) => {
+const getShareProperties = (service: SocialLinkType, url: string, text: string | null) => {
   switch (service) {
     case SocialLinkType.TWITTER:
       return {
@@ -139,7 +154,11 @@ const getShareProperties = (service, url, text) => {
   }
 };
 
-const getSocialLinksForAccount = (account, shareURL, shareSuccessMessage) => {
+const getSocialLinksForAccount = (
+  account: SuccessToAccount | null | undefined,
+  shareURL: string,
+  shareSuccessMessage: string | null,
+) => {
   const allSocialLinks = [...(account?.socialLinks || []), ...(account?.parent?.socialLinks || [])];
   if (isAccountFediverse(account) || isAccountFediverse(account?.parent)) {
     allSocialLinks.push({ type: SocialLinkType.MASTODON });
@@ -148,10 +167,10 @@ const getSocialLinksForAccount = (account, shareURL, shareSuccessMessage) => {
   const uniqueSocialLinks = uniqBy(allSocialLinks, 'type');
   return uniqueSocialLinks
     .map(socialLink => getShareProperties(socialLink.type, shareURL, shareSuccessMessage))
-    .filter(Boolean);
+    .filter((shareProperties): shareProperties is NonNullable<typeof shareProperties> => Boolean(shareProperties));
 };
 
-const getMainTag = collective => {
+const getMainTag = (collective: SuccessToAccount) => {
   if (collective.host?.slug === 'opensource' || collective.tags?.includes('open source')) {
     return 'open source';
   } else if (collective.tags?.includes('covid-19')) {
@@ -161,8 +180,8 @@ const getMainTag = collective => {
 
 class ContributionFlowSuccess extends React.Component<
   {
-    data: QueryResult<NewContributionFlowOrderSuccessQuery>['data'] & { loading: boolean };
-    collective: { slug: string };
+    data: DataProps<NewContributionFlowOrderSuccessQuery, NewContributionFlowOrderSuccessQueryVariables>['data'];
+    collective: { id: string; slug: string };
     router: NextRouter;
     LoggedInUser: LoggedInUser;
     intl: IntlShape;
@@ -170,12 +189,14 @@ class ContributionFlowSuccess extends React.Component<
   },
   {
     paymentIntentResult: PaymentIntentResult | null;
+    paymentIntentError: string | null;
     loaded: boolean;
     successTracked: boolean;
   }
 > {
   state = {
-    paymentIntentResult: null,
+    paymentIntentResult: null as PaymentIntentResult | null,
+    paymentIntentError: null as string | null,
     loaded: false,
     successTracked: false,
   };
@@ -183,24 +204,38 @@ class ContributionFlowSuccess extends React.Component<
   async componentDidMount() {
     this.trackSuccess();
 
-    const isStripeRedirect = this.props.router.query.payment_intent_client_secret;
+    // Next.js can return a `string[]` when a query param is repeated.
+    const queryClientSecret = this.props.router.query.payment_intent_client_secret;
+    const paymentIntentClientSecret = Array.isArray(queryClientSecret) ? queryClientSecret[0] : queryClientSecret;
 
-    if (isStripeRedirect) {
-      const stripe = await getStripe(null, this.props.router.query.stripeAccount);
-      const paymentIntentResult = await stripe.retrievePaymentIntent(
-        this.props.router.query.payment_intent_client_secret,
-      );
-      this.setState({
-        paymentIntentResult,
-      });
+    if (paymentIntentClientSecret) {
+      try {
+        const stripe = await getStripe(undefined, this.props.router.query.stripeAccount);
+        const paymentIntentResult = await stripe.retrievePaymentIntent(paymentIntentClientSecret);
+        this.setState({
+          paymentIntentResult,
+        });
+      } catch (error) {
+        // The payment intent could not be verified: never fall through to the success view.
+        this.setState({
+          paymentIntentError:
+            (error instanceof Error && error.message) ||
+            this.props.intl.formatMessage({ id: 'UZEPLR', defaultMessage: 'An unknown error has occurred' }),
+        });
+      } finally {
+        this.setState({ loaded: true });
+      }
+    } else {
+      this.setState({ loaded: true });
     }
-
-    this.setState({
-      loaded: true,
-    });
   }
 
   componentDidUpdate() {
+    if (this.state?.paymentIntentError || this.isOrderForAnotherAccount()) {
+      // Never follow the success redirect when the payment intent could not be verified,
+      // or for an order made to another account than the page's one.
+      return;
+    }
     const {
       router: { query: queryParams },
       data: { order },
@@ -209,27 +244,42 @@ class ContributionFlowSuccess extends React.Component<
 
     this.trackSuccess();
 
+    if (!this.state?.loaded) {
+      // Wait until the payment intent has been retrieved: redirecting earlier would ignore its status.
+      return;
+    }
+
     const paymentIntentResult = this.state?.paymentIntentResult;
-    if (order && paymentIntentResult) {
+    // A bank account waiting for microdeposit verification is pending, not failed: stay on this page
+    // so the contributor sees the instructions instead of being sent back to the payment step.
+    const isAwaitingMicrodepositVerification = isPaymentIntentAwaitingMicrodepositVerification(
+      paymentIntentResult?.paymentIntent,
+    );
+    if (order && paymentIntentResult && !isAwaitingMicrodepositVerification) {
       const stripeErrorMessage = paymentIntentResult.error
         ? paymentIntentResult.error.message
-        : !['succeeded', 'processing'].includes(paymentIntentResult.paymentIntent.status)
+        : !['succeeded', 'processing'].includes(paymentIntentResult.paymentIntent!.status)
           ? (paymentIntentResult.paymentIntent.last_payment_error?.message ??
             intl.formatMessage({ defaultMessage: 'An unknown error has occurred', id: 'UZEPLR' }))
           : null;
 
       if (stripeErrorMessage) {
+        if (this.hasPaymentFailed) {
+          return;
+        }
+
+        this.hasPaymentFailed = true;
         const tierSlug = order.tier?.slug;
 
         const path = tierSlug
-          ? `/${order.toAccount.slug}/contribute/${tierSlug}-${order.tier.legacyId}/checkout/payment`
-          : `/${order.toAccount.slug}/donate/payment`;
+          ? `/${order.toAccount!.slug}/contribute/${tierSlug}-${order.tier!.legacyId}/checkout/payment`
+          : `/${order.toAccount!.slug}/donate/payment`;
 
         const url = new URL(path, window.location.origin);
-        url.searchParams.set('error', stripeErrorMessage);
-        url.searchParams.set('interval', getIntervalFromGQLV2Frequency(order.frequency));
-        url.searchParams.set('amount', order.amount.value.toString());
-        url.searchParams.set('contributeAs', order.fromAccount.slug);
+        url.searchParams.set('error', 'payment_failed');
+        url.searchParams.set('interval', getIntervalFromGQLV2Frequency(order.frequency!));
+        url.searchParams.set('amount', order.amount.value!.toString());
+        url.searchParams.set('contributeAs', order.fromAccount!.slug);
 
         if (queryParams.redirect && !Array.isArray(queryParams.redirect)) {
           url.searchParams.set('redirect', queryParams.redirect);
@@ -239,12 +289,14 @@ class ContributionFlowSuccess extends React.Component<
           );
         }
 
+        toast({ variant: 'error', message: stripeErrorMessage, duration: 30_000 }); // The page only has a generic message
         this.props.router.push(url.toString());
         return;
       }
     }
 
-    if (order && queryParams.redirect) {
+    // Keep the contributor on this page while the bank account awaits verification, so they see the instructions.
+    if (order && queryParams.redirect && !isAwaitingMicrodepositVerification) {
       if (isValidExternalRedirect(queryParams.redirect)) {
         followOrderRedirectUrl(this.props.router, this.props.collective, order, queryParams.redirect, {
           shouldRedirectParent: parseToBoolean(queryParams.shouldRedirectParent),
@@ -253,12 +305,21 @@ class ContributionFlowSuccess extends React.Component<
     }
   }
 
+  /** Set when leaving the page, which can still update after that */
+  hasPaymentFailed = false;
+
+  /** The success page only handles orders made to the page's account */
+  isOrderForAnotherAccount() {
+    const order = this.props.data?.order;
+    return Boolean(order && order.toAccount?.id !== this.props.collective?.id);
+  }
+
   trackSuccess() {
     if (this.state?.successTracked) {
       return;
     }
     const order = this.props.data?.order;
-    if (!order) {
+    if (!order || this.isOrderForAnotherAccount()) {
       return;
     }
     track(AnalyticsEvent.CONTRIBUTION_SUCCESS, {
@@ -279,7 +340,7 @@ class ContributionFlowSuccess extends React.Component<
 
   renderCallsToAction = () => {
     const { LoggedInUser, data, isEmbed } = this.props;
-    const callsToAction = [];
+    const callsToAction: string[] = [];
     const isGuest = get(data, 'order.fromAccount.isGuest');
     const email = this.getEmailFromQueryParams();
 
@@ -308,7 +369,7 @@ class ContributionFlowSuccess extends React.Component<
             key={type}
             type={type}
             email={email}
-            account={get(data, 'order.toAccount')}
+            account={get(data, 'order.toAccount')!} // Only rendered once the order is loaded
             isPrimary={idx === 0}
           />
         ))}
@@ -329,13 +390,15 @@ class ContributionFlowSuccess extends React.Component<
 
   renderPendingView() {
     const { data } = this.props;
-    const { order } = data;
+    // Only rendered for a pending order
+    const order = data.order!;
     const manualPaymentProvider = order.manualPaymentProvider;
-    const amount = order.amount.valueInCents;
-    const platformTipAmount = order.platformTipAmount.valueInCents;
+    const amount = order.amount.valueInCents!;
+    const platformTipAmount = order.platformTipAmount!.valueInCents!;
     const totalAmount = amount + platformTipAmount;
     const currency = order.amount.currency;
-    const IconComponent = manualPaymentProvider && getManualPaymentProviderIconComponent(manualPaymentProvider);
+    // Never null, as there is a default fallback icon
+    const IconComponent = manualPaymentProvider && getManualPaymentProviderIconComponent(manualPaymentProvider)!;
 
     return (
       <div
@@ -354,7 +417,7 @@ class ContributionFlowSuccess extends React.Component<
                 <FormattedMessage
                   defaultMessage="Please follow the instructions below to complete your payment. These instructions have also been sent to your email. We’ll notify you once your contribution has been received, processed, and credited to {collective}."
                   id="n5a/81"
-                  values={{ collective: <strong>{order.toAccount.name}</strong> }}
+                  values={{ collective: <strong>{order.toAccount!.name}</strong> }}
                 />
               </p>
             </div>
@@ -370,12 +433,15 @@ class ContributionFlowSuccess extends React.Component<
                     />
                   </h2>
                   <Badge>
-                    <IconComponent className="mr-1 h-4 w-4" /> <span>{manualPaymentProvider.name}</span>
+                    {IconComponent && <IconComponent className="mr-1 h-4 w-4" />}{' '}
+                    <span>{manualPaymentProvider.name}</span>
                   </Badge>
                 </div>
                 <div>
                   <CustomPaymentMethodInstructions
-                    instructions={manualPaymentProvider.instructions}
+                    instructions={manualPaymentProvider.instructions!}
+                    referenceTemplate={manualPaymentProvider.referenceTemplate ?? undefined}
+                    paymentReference={order.paymentReference}
                     values={{
                       amount: { valueInCents: totalAmount, currency },
                       collectiveSlug: get(data, 'order.toAccount.slug', ''),
@@ -394,7 +460,7 @@ class ContributionFlowSuccess extends React.Component<
                 <FormattedMessage
                   id="NewContributionFlow.Pending.VisitCollective"
                   defaultMessage="Visit {collective}'s page"
-                  values={{ collective: order.toAccount.name }}
+                  values={{ collective: order.toAccount!.name }}
                 />
                 <span>&rarr;</span>
               </Button>
@@ -411,14 +477,30 @@ class ContributionFlowSuccess extends React.Component<
     const shareURL = `${getWebsiteUrl()}/${collective.slug}`;
     const isProcessing = order?.status === ORDER_STATUS.PROCESSING;
     const isPendingManualContribution = order?.status === ORDER_STATUS.PENDING && !order.paymentMethod;
+    const paymentIntentResult = this.state?.paymentIntentResult;
+    const isAwaitingMicrodepositVerification = isPaymentIntentAwaitingMicrodepositVerification(
+      paymentIntentResult?.paymentIntent,
+    );
+    const microdepositVerificationUrl = getMicrodepositVerificationUrl(paymentIntentResult);
 
     const loading = data.loading || !this.state?.loaded;
 
-    if (!data.loading && !order) {
+    if (!data.loading && (!order || this.isOrderForAnotherAccount())) {
       return (
         <div className="flex justify-center py-5 sm:py-6">
           <MessageBox type="warning" withIcon>
             <FormattedMessage id="Order.NotFound" defaultMessage="This contribution doesn't exist" />
+          </MessageBox>
+        </div>
+      );
+    }
+
+    // The payment intent could not be verified: do not pretend the contribution succeeded.
+    if (!loading && this.state?.paymentIntentError) {
+      return (
+        <div className="flex justify-center py-5 sm:py-6">
+          <MessageBox type="warning" withIcon>
+            {this.state.paymentIntentError}
           </MessageBox>
         </div>
       );
@@ -431,7 +513,40 @@ class ContributionFlowSuccess extends React.Component<
 
     return (
       <React.Fragment>
-        {!isEmbed && isProcessing && (
+        {!loading && isAwaitingMicrodepositVerification && (
+          <div
+            className="flex flex-col items-center justify-center bg-[#FFFFC2] px-4 py-6 text-[#0C2D66]"
+            data-cy="order-success-verify-microdeposits"
+          >
+            <p className="text-center text-sm leading-5 font-bold">
+              <FormattedMessage
+                defaultMessage="Check your email to verify your bank account"
+                id="ContributionFlow.Success.VerifyMicrodeposits.Title"
+              />
+            </p>
+            <div className="mt-1 max-w-[672px]">
+              <p className="text-center text-sm leading-5 font-normal">
+                <FormattedMessage
+                  defaultMessage="Your bank account could not be verified instantly. Stripe will send one or two small deposits to your bank account, which should arrive in 1-2 business days, and email you a link to verify them. Your contribution will be processed once your bank account is verified. If it is not verified within 10 days, the payment will be canceled."
+                  id="ContributionFlow.Success.VerifyMicrodeposits.Description"
+                />
+              </p>
+            </div>
+            {microdepositVerificationUrl && (
+              <StyledLink
+                href={microdepositVerificationUrl}
+                openInNewTab
+                className="mt-1 text-sm leading-5 font-bold text-[#0C2D66] underline"
+              >
+                <FormattedMessage
+                  defaultMessage="Verify bank account"
+                  id="ContributionFlow.Success.VerifyMicrodeposits.Link"
+                />
+              </StyledLink>
+            )}
+          </div>
+        )}
+        {!isEmbed && isProcessing && !isAwaitingMicrodepositVerification && (
           <div className="flex h-[120px] flex-col items-center justify-center bg-[#FFFFC2] text-[#0C2D66]">
             <p className="text-sm leading-5 font-bold">
               <FormattedMessage defaultMessage="Your Contribution is processing!" id="RTyy4V" />
@@ -445,7 +560,7 @@ class ContributionFlowSuccess extends React.Component<
               </p>
             </div>
             <StyledLink
-              href={`${getCollectivePageRoute(order.fromAccount)}/transactions`}
+              href={`${getCollectivePageRoute(order!.fromAccount!)}/transactions`}
               className="mt-1 text-sm leading-5 font-bold text-[#0C2D66] underline"
             >
               <FormattedMessage defaultMessage="View Contribution!" id="zG2d9i" />
@@ -456,7 +571,7 @@ class ContributionFlowSuccess extends React.Component<
           className="flex h-full min-h-[calc(100vh-64px)] w-full flex-col md:justify-center lg:flex-row"
           data-cy="order-success"
         >
-          {loading ? (
+          {loading || !order ? (
             <div className="flex items-center justify-center">
               <Loading />
             </div>
@@ -477,7 +592,7 @@ class ContributionFlowSuccess extends React.Component<
                         id="NewContributionFlow.Success.NowSupporting"
                         defaultMessage="You are now supporting <link>{collective}</link>."
                         values={{
-                          collective: order.toAccount.name,
+                          collective: order.toAccount!.name,
                           link: isEmbed
                             ? I18nBold
                             : getI18nLink({ href: getCollectivePageRoute(order.toAccount), as: Link }),
@@ -494,12 +609,12 @@ class ContributionFlowSuccess extends React.Component<
                   )}
                   {!isEmbed && (
                     <div className="my-4">
-                      <Link href={{ pathname: '/search', query: { show: getMainTag(order.toAccount) } }}>
+                      <Link href={{ pathname: '/search', query: { show: getMainTag(order.toAccount!) } }}>
                         <p className="text-center font-medium text-gray-800">
                           <FormattedMessage
                             id="NewContributionFlow.Success.DiscoverMore"
                             defaultMessage="Discover more Collectives like {collective}"
-                            values={{ collective: order.toAccount.name }}
+                            values={{ collective: order.toAccount!.name }}
                           />
                           &nbsp;&rarr;
                         </p>
@@ -539,7 +654,7 @@ class ContributionFlowSuccess extends React.Component<
 }
 
 // GraphQL
-const orderSuccessQuery = gql`
+export const orderSuccessQuery = gql`
   query NewContributionFlowOrderSuccess($order: OrderReferenceInput!) {
     order(order: $order) {
       id
@@ -549,11 +664,14 @@ const orderSuccessQuery = gql`
   ${orderSuccessFragment}
 `;
 
-const addOrderSuccessQuery = graphql<{
-  router: NextRouter;
-}>(orderSuccessQuery, {
+const addOrderSuccessQuery = graphql<
+  { router: NextRouter },
+  NewContributionFlowOrderSuccessQuery,
+  NewContributionFlowOrderSuccessQueryVariables
+>(orderSuccessQuery, {
   options: props => ({
-    variables: { order: { id: props.router.query.OrderId } },
+    // `OrderId` is given once in the success page URL
+    variables: { order: { id: props.router.query.OrderId as string } },
   }),
 });
 

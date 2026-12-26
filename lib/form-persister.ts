@@ -5,16 +5,16 @@ import { getFromLocalStorage, removeFromLocalStorage, setLocalStorage } from './
 export default class FormPersister {
   formId: string | null;
 
-  constructor(formId = null, throttlePeriod = 1000) {
+  constructor(formId: string | null = null, throttlePeriod = 1000) {
     this.formId = formId;
     this.saveValues = throttle(this.saveValues, throttlePeriod);
   }
 
-  setFormId(formId) {
+  setFormId(formId: string | number) {
     this.formId = `formState-${formId}`;
   }
 
-  saveValues(values) {
+  saveValues(values: unknown) {
     if (this.formId) {
       setLocalStorage(this.formId, JSON.stringify(values));
     }

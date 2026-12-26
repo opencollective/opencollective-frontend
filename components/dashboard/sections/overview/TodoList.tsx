@@ -7,6 +7,12 @@ import { FormattedMessage, useIntl } from 'react-intl';
 import { hasAccountMoneyManagement } from '../../../../lib/collective';
 import { getDashboardRoute } from '../../../../lib/url-helpers';
 import { gql } from '@/lib/graphql/helpers';
+import type {
+  HostTodoQuery,
+  HostTodoQueryVariables,
+  MoneyManagingOrgTodoQuery,
+  MoneyManagingOrgTodoQueryVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 
 import { Badge } from '@/components/ui/Badge';
@@ -77,7 +83,7 @@ export const HostTodoList = () => {
   const { LoggedInUser } = useLoggedInUser();
   const intl = useIntl();
 
-  const { data, loading } = useQuery(hostTodoQuery, {
+  const { data, loading } = useQuery<HostTodoQuery, HostTodoQueryVariables>(hostTodoQuery, {
     variables: {
       hostSlug: account.slug,
     },
@@ -98,7 +104,7 @@ export const HostTodoList = () => {
           subItems: [
             {
               id: 'unreplied',
-              show: data?.unrepliedExpenses.totalCount > 0,
+              show: (data?.unrepliedExpenses.totalCount ?? 0) > 0,
               Icon: MailOpen,
               label: intl.formatMessage(
                 { defaultMessage: '{count} unreplied', id: 'TodoList.Unreplied' },
@@ -109,7 +115,7 @@ export const HostTodoList = () => {
             },
             {
               id: 'to-pay',
-              show: data?.toPayExpenses.totalCount > 0,
+              show: (data?.toPayExpenses.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 { defaultMessage: '{count} to pay', id: 'TodoList.Expenses.ToPay' },
                 { count: data?.toPayExpenses.totalCount },
@@ -118,7 +124,7 @@ export const HostTodoList = () => {
             },
             {
               id: 'missing-receipts',
-              show: data?.missingReceiptExpenses.totalCount > 0,
+              show: (data?.missingReceiptExpenses.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 {
                   defaultMessage: '{count, plural, one {# missing receipt} other {# missing receipts}}',
@@ -132,7 +138,7 @@ export const HostTodoList = () => {
 
             {
               id: 'on-hold',
-              show: data?.onHoldExpenses.totalCount > 0,
+              show: (data?.onHoldExpenses.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 { defaultMessage: '{count} on hold', id: 'TodoList.Expenses.OnHold' },
                 { count: data?.onHoldExpenses.totalCount },
@@ -141,7 +147,7 @@ export const HostTodoList = () => {
             },
             {
               id: 'incomplete',
-              show: data?.incompleteExpenses.totalCount > 0,
+              show: (data?.incompleteExpenses.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 { defaultMessage: '{count} incomplete', id: 'TodoList.Expenses.Incomplete' },
                 { count: data?.incompleteExpenses.totalCount },
@@ -150,7 +156,7 @@ export const HostTodoList = () => {
             },
             {
               id: 'error',
-              show: data?.errorExpenses.totalCount > 0,
+              show: (data?.errorExpenses.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 { defaultMessage: '{count, plural, one {# error} other {# errors}}', id: 'TodoList.Expenses.Errored' },
                 { count: data?.errorExpenses.totalCount },
@@ -169,19 +175,19 @@ export const HostTodoList = () => {
           subItems: [
             {
               id: 'disputed',
-              show: data?.host.disputedOrders.totalCount > 0,
+              show: (data?.host!.disputedOrders.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 { defaultMessage: '{count} disputed', id: 'TodoList.Contributions.Disputed' },
-                { count: data?.host.disputedOrders.totalCount },
+                { count: data?.host!.disputedOrders.totalCount },
               ),
               queryParams: '?status=DISPUTED',
             },
             {
               id: 'in-review',
-              show: data?.host.inReviewOrders.totalCount > 0,
+              show: (data?.host!.inReviewOrders.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 { defaultMessage: '{count} in review', id: 'TodoList.Contributions.InReview' },
-                { count: data?.host.inReviewOrders.totalCount },
+                { count: data?.host!.inReviewOrders.totalCount },
               ),
               queryParams: '?status=IN_REVIEW',
             },
@@ -197,20 +203,20 @@ export const HostTodoList = () => {
           subItems: [
             {
               id: 'unreplied',
-              show: data?.host.unrepliedApplications.totalCount > 0,
+              show: (data?.host!.unrepliedApplications.totalCount ?? 0) > 0,
               Icon: MailOpen,
               label: intl.formatMessage(
                 { defaultMessage: '{count} unreplied', id: 'TodoList.Unreplied' },
-                { count: data?.host.unrepliedApplications.totalCount },
+                { count: data?.host!.unrepliedApplications.totalCount },
               ),
               queryParams: '?lastCommentBy=COLLECTIVE_ADMIN',
             },
             {
               id: 'pending',
-              show: data?.host.pendingApplications.totalCount > 0,
+              show: (data?.host!.pendingApplications.totalCount ?? 0) > 0,
               label: intl.formatMessage(
                 { defaultMessage: '{count} pending', id: 'TodoList.Pending' },
-                { count: data?.host.pendingApplications.totalCount },
+                { count: data?.host!.pendingApplications.totalCount },
               ),
               queryParams: '?status=PENDING&lastCommentBy=ALL',
             },
@@ -312,7 +318,7 @@ export const AccountTodoList = () => {
   const isOrgWithMoneyManagment = account?.type === 'ORGANIZATION' && hasAccountMoneyManagement(account);
 
   // Additional query for orgs with money management
-  const { data } = useQuery(moneyManagingOrgTodoQuery, {
+  const { data } = useQuery<MoneyManagingOrgTodoQuery, MoneyManagingOrgTodoQueryVariables>(moneyManagingOrgTodoQuery, {
     variables: { slug: account?.slug },
     skip: !isOrgWithMoneyManagment,
     // Revalidate on mount so todo counts reflect recent actions (e.g. paid expenses)

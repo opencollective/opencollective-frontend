@@ -21,7 +21,7 @@ type AccountSummary = AccountHoverCardFieldsFragment & {
 
 export type TopListRow = {
   account: AccountSummary | null;
-  amount: { valueInCents?: number; currency?: string } | null;
+  amount: { valueInCents?: number | null; currency?: string | null } | null;
 };
 
 type TopListProps = {
@@ -76,7 +76,8 @@ export function TopList({ hostSlug, category, title, rows, loading }: TopListPro
               return null;
             }
             const drawerHref = hostedAccountDrawerRoute(hostSlug, category, accountId);
-            const ratio = topAmount > 0 ? amount.valueInCents / topAmount : 0;
+            // The metrics API always returns valueInCents
+            const ratio = topAmount > 0 ? amount.valueInCents! / topAmount : 0;
             return (
               <li key={a.id ?? index} className="relative">
                 <div

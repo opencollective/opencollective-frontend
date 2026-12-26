@@ -94,10 +94,10 @@ export const serializeReportSlug = (variables: z.infer<typeof variablesSchema>) 
 };
 
 // Get an array of all years from earliestDate to now
-function getAvailableYears(hostCreatedAt: string) {
+function getAvailableYears(hostCreatedAt?: string) {
   const now = dayjs.utc();
   const earliestDate = dayjs.utc(hostCreatedAt);
-  const availableYears = [];
+  const availableYears: number[] = [];
   let currentYear = now.year();
 
   while (currentYear >= earliestDate.year()) {
@@ -107,7 +107,7 @@ function getAvailableYears(hostCreatedAt: string) {
   return availableYears;
 }
 
-export const renderReportPeriodLabel = variables => {
+export const renderReportPeriodLabel = (variables: Pick<z.infer<typeof variablesSchema>, 'dateFrom' | 'timeUnit'>) => {
   const dayjsIsoUnit = getDayjsIsoUnit(variables.timeUnit as TimeUnit);
 
   if (variables.timeUnit === 'MONTH') {
@@ -120,7 +120,8 @@ export const renderReportPeriodLabel = variables => {
 };
 
 type FilterMeta = {
-  hostCreatedAt: Host['createdAt'];
+  // Not available while the host is loading
+  hostCreatedAt?: Host['createdAt'];
 };
 
 export const ReportPeriodSelector = ({
@@ -128,12 +129,13 @@ export const ReportPeriodSelector = ({
   value,
   meta,
 }: FilterComponentProps<z.infer<typeof reportSlugSchema>, FilterMeta>) => {
-  const variables = deserializeReportSlug(value);
+  // The filter value is a valid period slug
+  const variables = deserializeReportSlug(value)!;
   const currentYear = dayjs.utc().year();
   const [selectedYear, setSelectedYear] = React.useState(dayjs.utc(variables.dateTo).year());
   const [selectedTimeUnit, setSelectedTimeUnit] = React.useState(variables.timeUnit);
 
-  const availableYears = getAvailableYears(meta.hostCreatedAt);
+  const availableYears = getAvailableYears(meta!.hostCreatedAt);
   const now = dayjs.utc();
   const dateFrom = dayjs.utc(variables.dateFrom);
   const dateTo = dayjs.utc(variables.dateTo);

@@ -1,9 +1,10 @@
 import React from 'react';
-import type { ColumnDef, Row } from '@tanstack/react-table';
-import { createColumnHelper } from '@tanstack/react-table';
+import type { ColumnVisibilityState } from '@tanstack/react-table';
 import { clsx } from 'clsx';
 import { AlertTriangle, ArrowLeft, ArrowRight, Undo } from 'lucide-react';
+import type { IntlShape } from 'react-intl';
 import { defineMessage, FormattedMessage } from 'react-intl';
+import type { z } from 'zod';
 
 import type { GetActions } from '../../../../lib/actions/types';
 import type { TransactionsTableQueryVariables } from '../../../../lib/graphql/types/v2/graphql';
@@ -20,6 +21,8 @@ import DateTime from '../../../DateTime';
 import FormattedMoneyAmount from '../../../FormattedMoneyAmount';
 import { ColumnHeader } from '../../../table/ColumnHeader';
 import { actionsColumn, DataTable } from '../../../table/DataTable';
+import type { ColumnDef, Row, TableMeta } from '../../../table/tableFeatures';
+import { createColumnHelper } from '../../../table/tableFeatures';
 import { Badge } from '../../../ui/Badge';
 import { Pagination } from '../../filters/Pagination';
 
@@ -30,9 +33,13 @@ import type { TransactionsTableQueryNode } from './types';
 
 const columnHelper = createColumnHelper<TransactionsTableQueryNode>();
 
-const RefundLabel = ({ transaction }) => {
+// `DataTable` adds `intl` to the table meta
+type TransactionsTableMeta = TableMeta<TransactionsTableQueryNode> & { intl: IntlShape };
+
+const RefundLabel = ({ transaction }: { transaction: TransactionsTableQueryNode }) => {
   const { isRefund, isOrderRejected, refundKind, paymentMethod } = transaction;
-  const wasActuallyRefunded = ['STRIPE', 'PAYPAL'].includes(paymentMethod?.service);
+  // A missing service is simply not found in the list
+  const wasActuallyRefunded = ['STRIPE', 'PAYPAL'].includes(paymentMethod?.service as string);
 
   if (isRefund) {
     return wasActuallyRefunded ? (
@@ -60,7 +67,7 @@ const RefundLabel = ({ transaction }) => {
   }
 };
 
-const RefundBadge = ({ transaction }) => {
+const RefundBadge = ({ transaction }: { transaction: TransactionsTableQueryNode }) => {
   const { isRefund, isRefunded, isDisputed, isOrderRejected } = transaction;
   return (
     <React.Fragment>
@@ -91,7 +98,7 @@ const RefundBadge = ({ transaction }) => {
   );
 };
 
-export const columns: ColumnDef<TransactionsTableQueryNode>[] = [
+export const columns: ColumnDef<TransactionsTableQueryNode>[] = columnHelper.columns([
   columnHelper.accessor('createdAt', {
     id: 'date',
     meta: { className: 'w-48', labelMsg: defineMessage({ defaultMessage: 'Date', id: 'expense.incurredAt' }) },
@@ -178,9 +185,9 @@ export const columns: ColumnDef<TransactionsTableQueryNode>[] = [
     meta: { className: 'w-32 2xl:w-auto', labelMsg: defineMessage({ defaultMessage: 'Kind', id: 'Transaction.Kind' }) },
     header: ctx => <ColumnHeader {...ctx} />,
     cell: ({ cell, table, row }) => {
-      const { intl } = table.options.meta;
+      const { intl } = table.options.meta as TransactionsTableMeta;
       const kind = cell.getValue();
-      const kindLabel = i18nTransactionKind(intl, kind);
+      const kindLabel = i18nTransactionKind(intl, kind!); // Transactions always have a kind
       const isExpense = kind === 'EXPENSE';
       const { isInReview, expense } = row.original;
 
@@ -217,7 +224,7 @@ export const columns: ColumnDef<TransactionsTableQueryNode>[] = [
         return (
           <div className="flex items-center justify-end gap-2 truncate font-semibold text-slate-700 antialiased">
             <FormattedMoneyAmount
-              amount={Math.abs(amount.valueInCents)}
+              amount={Math.abs(amount.valueInCents!)}
               currency={amount.currency}
               precision={2}
               showCurrencyCode={false}
@@ -242,7 +249,7 @@ export const columns: ColumnDef<TransactionsTableQueryNode>[] = [
         return (
           <div className="truncate font-semibold text-slate-700 antialiased">
             <FormattedMoneyAmount
-              amount={Math.abs(amount.valueInCents)}
+              amount={Math.abs(amount.valueInCents!)}
               currency={amount.currency}
               precision={2}
               showCurrencyCode={false}
@@ -285,7 +292,7 @@ export const columns: ColumnDef<TransactionsTableQueryNode>[] = [
 
   columnHelper.accessor('netAmount.currency', {
     id: 'currency',
-    header: null,
+    header: '',
     meta: { className: 'w-12', labelMsg: defineMessage({ defaultMessage: 'Currency', id: 'Currency' }) },
     cell: ({ cell }) => {
       const value = cell.getValue();
@@ -294,14 +301,19 @@ export const columns: ColumnDef<TransactionsTableQueryNode>[] = [
     },
   }),
   actionsColumn,
-];
+]);
 
 export type TransactionsTableProps = {
-  transactions: { nodes: TransactionsTableQueryNode[]; totalCount: number };
+  /** `undefined` while loading */
+  transactions: { nodes?: Array<TransactionsTableQueryNode | null> | null; totalCount?: number | null } | undefined;
   loading?: boolean;
   nbPlaceholders?: number;
   useAltTestLayout?: boolean;
-  queryFilter: useQueryFilterReturnType<typeof schema, TransactionsTableQueryVariables>;
+  /** Callers may pass the filters of a larger schema: the table only needs the pagination and drawer filters */
+  queryFilter: useQueryFilterReturnType<
+    z.ZodObject<Pick<typeof schema.shape, 'limit' | 'offset' | 'openTransactionId'>>,
+    TransactionsTableQueryVariables
+  >;
   refetchList?: () => void;
   columns?: string[];
   hideHeader?: boolean;
@@ -339,10 +351,14 @@ export default function TransactionsTable({
     debit: false,
     credit: false,
   };
-  const [columnVisibility, setColumnVisibility] = useLocalStorage('transactions-cols', defaultColumnVisibility);
+  const [columnVisibility, setColumnVisibility] = useLocalStorage<ColumnVisibilityState>(
+    'transactions-cols',
+    defaultColumnVisibility,
+  );
   const displayedColumns = React.useMemo(() => {
     if (displayedColumnsIds?.length) {
-      return columns.filter(column => displayedColumnsIds.includes(column.id));
+      // Columns without an ID are never in the list
+      return columns.filter(column => displayedColumnsIds.includes(column.id as string));
     }
     return columns;
   }, [displayedColumnsIds]);
@@ -366,11 +382,12 @@ export default function TransactionsTable({
         data-cy="transactions-table"
         innerClassName="table-fixed text-muted-foreground"
         columns={displayedColumns}
-        data={transactions?.nodes || []}
+        // The queries select the nodes, and the API returns no `null` entries in this collection
+        data={(transactions?.nodes as TransactionsTableQueryNode[] | undefined) || []}
         loading={loading}
         nbPlaceholders={nbPlaceholders}
         onClickRow={(row, menuRef) => {
-          return onClickRow?.(row) || openDrawer(row.id, menuRef);
+          return onClickRow?.(row) || openDrawer(row.id, menuRef!);
         }}
         onHoverRow={row => setHoveredGroup(row?.original?.group ?? null)}
         rowHasIndicator={row => row.original.group === hoveredGroup}
@@ -387,11 +404,12 @@ export default function TransactionsTable({
         compact
       />
 
-      {!hidePagination && <Pagination queryFilter={queryFilter} total={transactions?.totalCount} />}
+      {!hidePagination && <Pagination queryFilter={queryFilter} total={transactions?.totalCount as number} />}
       <TransactionDrawer
         {...drawerProps}
         transactionId={queryFilter.values.openTransactionId}
-        getActions={getActions}
+        // The actions only read fields that the drawer query selects too
+        getActions={getActions as React.ComponentProps<typeof TransactionDrawer>['getActions']}
       />
     </React.Fragment>
   );

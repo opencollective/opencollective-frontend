@@ -1,12 +1,15 @@
 import React from 'react';
 import { useMutation } from '@apollo/client';
-import type { CellContext, ColumnDef } from '@tanstack/react-table';
 import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
-import { gql } from '../../lib/graphql/helpers';
-import type { Account, VirtualCardRequest } from '../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  RejectVirtualCardRequestMutation,
+  RejectVirtualCardRequestMutationVariables,
+  VirtualCardRequest,
+} from '../../lib/graphql/types/v2/graphql';
 import { VirtualCardRequestStatus } from '../../lib/graphql/types/v2/graphql';
 import { useWindowResize } from '../../lib/hooks/useWindowResize';
 import { i18nVirtualCardRequestStatus } from '../../lib/i18n/virtual-card-request';
@@ -20,6 +23,8 @@ import { Box, Flex } from '../Grid';
 import Loading from '../Loading';
 import StyledTag from '../StyledTag';
 import { DataTable } from '../table/DataTable';
+import type { CellContext, ColumnDef } from '../table/tableFeatures';
+import { createColumnHelper } from '../table/tableFeatures';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,15 +36,7 @@ import { TableActionsButton } from '../ui/Table';
 import { useToast } from '../ui/useToast';
 
 import VirtualCardRequestCard from './VirtualCardRequestCard';
-
-const rejectVirtualCardRequestMutation = gql`
-  mutation RejectVirtualCardRequest($virtualCardRequest: VirtualCardRequestReferenceInput!) {
-    rejectVirtualCardRequest(virtualCardRequest: $virtualCardRequest) {
-      id
-      status
-    }
-  }
-`;
+import { rejectVirtualCardRequestMutation } from './VirtualCardRequestDrawer';
 
 function VirtualCardRequestTableActions({
   virtualCardRequest,
@@ -53,7 +50,10 @@ function VirtualCardRequestTableActions({
 
   const [isVirtualCardModalOpen, setIsVirtualCardModalOpen] = React.useState(false);
 
-  const [rejectRequestMutation, rejectRequestMutationResult] = useMutation(rejectVirtualCardRequestMutation, {
+  const [rejectRequestMutation, rejectRequestMutationResult] = useMutation<
+    RejectVirtualCardRequestMutation,
+    RejectVirtualCardRequestMutationVariables
+  >(rejectVirtualCardRequestMutation, {
     variables: {
       virtualCardRequest: {
         id: virtualCardRequest.id,
@@ -106,13 +106,13 @@ function VirtualCardRequestTableActions({
 
       {isVirtualCardModalOpen && (
         <EditVirtualCardModal
-          host={virtualCardRequest.host}
-          collective={virtualCardRequest.account}
+          host={virtualCardRequest.host!}
+          collective={virtualCardRequest.account!}
           onClose={() => setIsVirtualCardModalOpen(false)}
           onSuccess={() => setIsVirtualCardModalOpen(false)}
           virtualCardRequest={virtualCardRequest}
           virtualCard={{
-            spendingLimitAmount: virtualCardRequest.spendingLimitAmount.valueInCents,
+            spendingLimitAmount: virtualCardRequest.spendingLimitAmount!.valueInCents,
             spendingLimitInterval: virtualCardRequest.spendingLimitInterval,
             name: virtualCardRequest.purpose,
             assignee: virtualCardRequest.assignee,
@@ -128,7 +128,11 @@ type VirtualCardRequestsTableMeta = {
   intl: IntlShape;
 };
 
-const tableColumns: ColumnDef<VirtualCardRequest>[] = [
+type HoverCardAccount = React.ComponentProps<typeof AccountHoverCard>['account'];
+
+const columnHelper = createColumnHelper<VirtualCardRequest>();
+
+const tableColumns: ColumnDef<VirtualCardRequest>[] = columnHelper.columns([
   {
     accessorKey: 'account',
     header: () => <FormattedMessage defaultMessage="Account" id="TwyMau" />,
@@ -138,7 +142,8 @@ const tableColumns: ColumnDef<VirtualCardRequest>[] = [
       const account = cell.getValue();
       return (
         <AccountHoverCard
-          account={account}
+          // The query selects the AccountHoverCardFields fragment on the request account
+          account={account as HoverCardAccount}
           trigger={
             <div className="flex items-center gap-2 truncate">
               <Avatar collective={account} radius={24} />
@@ -159,8 +164,9 @@ const tableColumns: ColumnDef<VirtualCardRequest>[] = [
       const virtualCardRequest = row.original;
       return (
         <AccountHoverCard
-          account={assignee}
-          includeAdminMembership={{ accountSlug: virtualCardRequest.account.slug }}
+          // The query selects the AccountHoverCardFields fragment on the request assignee
+          account={assignee as HoverCardAccount}
+          includeAdminMembership={{ accountSlug: virtualCardRequest.account!.slug }}
           trigger={
             <div className="flex items-center gap-2 truncate">
               <Avatar collective={assignee} radius={24} />
@@ -195,13 +201,19 @@ const tableColumns: ColumnDef<VirtualCardRequest>[] = [
     accessorKey: 'spendingLimitAmount',
     meta: { className: 'w-32' },
     header: () => <FormattedMessage id="VirtualCards.SpendingLimit" defaultMessage="Spending Limit" />,
-    cell: ({ row, table }) => {
+    cell: ({ row, table }: CellContext<VirtualCardRequest>) => {
       const vcr = row.original;
       const meta = table.options.meta as VirtualCardRequestsTableMeta;
-      return getSpendingLimitShortString(meta.intl, vcr.currency, vcr.spendingLimitAmount, vcr.spendingLimitInterval, {
-        LimitAmount: v => <span className="text-slate-600 italic">{v}</span>,
-        LimitInterval: v => <span className="text-slate-600 italic">{v}</span>,
-      });
+      return getSpendingLimitShortString(
+        meta.intl,
+        vcr.currency!,
+        vcr.spendingLimitAmount!,
+        vcr.spendingLimitInterval!,
+        {
+          LimitAmount: v => <span className="text-slate-600 italic">{v}</span>,
+          LimitInterval: v => <span className="text-slate-600 italic">{v}</span>,
+        },
+      );
     },
   },
   {
@@ -234,7 +246,7 @@ const tableColumns: ColumnDef<VirtualCardRequest>[] = [
     header: () => '',
     meta: { className: 'w-14' },
 
-    cell: ({ row, table }: CellContext<VirtualCardRequest, string>) => {
+    cell: ({ row, table }: CellContext<VirtualCardRequest>) => {
       const { onSelectedVirtualCardRequest } = table.options.meta as VirtualCardRequestsTableMeta;
       return (
         // Stop click propagation to prevent the row from being clicked
@@ -248,7 +260,7 @@ const tableColumns: ColumnDef<VirtualCardRequest>[] = [
       );
     },
   },
-];
+]);
 
 type VirtualCardRequestsTableProps = {
   virtualCardRequests: VirtualCardRequest[];

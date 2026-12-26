@@ -15,10 +15,10 @@ export enum PREVIEW_FEATURE_KEYS {
   SEARCH_COMMAND = 'SEARCH_COMMAND',
   SEARCH_RESULTS_PAGE = 'SEARCH_RESULTS_PAGE',
   SIDEBAR_REORG_INCOMING_OUTGOING = 'SIDEBAR_REORG_INCOMING_OUTGOING',
-  ASYNC_EXPORTS = 'ASYNC_EXPORTS',
   TABLE_QUICK_ACTIONS = 'TABLE_QUICK_ACTIONS',
   HOSTED_ACCOUNT_OVERVIEW = 'HOSTED_ACCOUNT_OVERVIEW',
   BALANCE_ACCOUNTING_CATEGORIES = 'BALANCE_ACCOUNTING_CATEGORIES',
+  DARK_MODE = 'DARK_MODE',
 }
 
 enum Categories {
@@ -258,19 +258,6 @@ export const previewFeatures: PreviewFeature[] = [
     enabledByDefaultFor: ['*'],
   },
   {
-    key: PREVIEW_FEATURE_KEYS.ASYNC_EXPORTS,
-    title: <FormattedMessage defaultMessage="Async Exports" id="PreviewFeatures.asyncExportsTitle" />,
-    description: (
-      <FormattedMessage
-        defaultMessage="Enable background processing for large data exports. Exports will be processed asynchronously and you'll be notified when they're ready to download."
-        id="PreviewFeatures.asyncExportsDescription"
-      />
-    ),
-    publicBeta: false,
-    closedBetaAccessFor: [...PLATFORM_ACCOUNTS, ...OFICO_MEMBER_ORGANIZATIONS],
-    category: Categories.HOSTING,
-  },
-  {
     key: PREVIEW_FEATURE_KEYS.TABLE_QUICK_ACTIONS,
     title: <FormattedMessage defaultMessage="Table Quick Actions" id="PreviewFeatures.tableQuickActionsTitle" />,
     description: (
@@ -291,5 +278,18 @@ export const previewFeatures: PreviewFeature[] = [
     closedBetaAccessFor: [...PLATFORM_ACCOUNTS, ...OFICO_MEMBER_ORGANIZATIONS],
     alwaysEnableInDev: true,
     category: Categories.HOSTING,
+  },
+  {
+    key: PREVIEW_FEATURE_KEYS.DARK_MODE,
+    title: <FormattedMessage defaultMessage="Dark mode" id="PreviewFeatures.darkModeTitle" />,
+    description: (
+      <FormattedMessage
+        defaultMessage="Use the dashboard with a dark theme. Once enabled, pick Auto (follows your system settings), Light or Dark below or from your profile menu."
+        id="PreviewFeatures.darkModeDescription"
+      />
+    ),
+    publicBeta: false,
+    closedBetaAccessFor: [...PLATFORM_ACCOUNTS, ...ENGINEERS],
+    category: Categories.GENERAL,
   },
 ];

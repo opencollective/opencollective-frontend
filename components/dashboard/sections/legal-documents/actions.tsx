@@ -15,7 +15,7 @@ import { InvalidateTaxFormModal } from './InvalidateTaxFormModal';
 import { UploadTaxFormModal } from './UploadTaxFormModal';
 
 export function useLegalDocumentActions(
-  host: { id: string },
+  host: { id: string } | null | undefined,
   refetch: () => void,
   isUpgradeRequired: boolean,
 ): GetActions<LegalDocumentFieldsFragment> {
@@ -25,7 +25,7 @@ export function useLegalDocumentActions(
   const prompt2fa = useTwoFactorAuthenticationPrompt();
 
   const getActions: GetActions<LegalDocumentFieldsFragment> = (legalDocument: LegalDocumentFieldsFragment) => {
-    const actions: ReturnType<GetActions<LegalDocumentFieldsFragment>> = { primary: [], secondary: [] };
+    const actions: Required<ReturnType<GetActions<LegalDocumentFieldsFragment>>> = { primary: [], secondary: [] };
 
     if (legalDocument.documentLink) {
       actions.primary.push({
@@ -56,7 +56,8 @@ export function useLegalDocumentActions(
         onClick: () => {
           showModal(
             InvalidateTaxFormModal,
-            { legalDocument, host, onSuccess: refetch },
+            // Documents are listed from the host, so it is loaded when an action is clicked
+            { legalDocument, host: host!, onSuccess: refetch },
             `invalidate-tax-form-${legalDocument.id}`,
           );
         },
@@ -68,7 +69,7 @@ export function useLegalDocumentActions(
         Icon: Upload,
         disabled: isUpgradeRequired,
         onClick: () => {
-          showModal(UploadTaxFormModal, { legalDocument, host }, `upload-tax-form-${legalDocument.id}`);
+          showModal(UploadTaxFormModal, { legalDocument, host: host! }, `upload-tax-form-${legalDocument.id}`);
         },
       });
     }

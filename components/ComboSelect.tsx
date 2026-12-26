@@ -47,6 +47,7 @@ type ComboSelectProps = {
   isSearchable?: boolean;
   noOptions?: React.ReactNode;
   'data-cy'?: string;
+  'data-testid'?: string;
   name?: string;
   'aria-label'?: string;
 };

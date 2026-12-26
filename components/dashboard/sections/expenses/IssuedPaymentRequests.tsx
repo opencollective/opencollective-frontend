@@ -1,7 +1,5 @@
 import React, { useContext, useMemo } from 'react';
 import { useQuery } from '@apollo/client';
-import type { ColumnDef } from '@tanstack/react-table';
-import { createColumnHelper } from '@tanstack/react-table';
 import { useRouter } from 'next/router';
 import type { IntlShape } from 'react-intl';
 import { defineMessage, FormattedMessage, useIntl } from 'react-intl';
@@ -10,8 +8,13 @@ import { z } from 'zod';
 import type { FilterComponentConfigs, FiltersToVariables, Views } from '../../../../lib/filters/filter-types';
 import type {
   AccountHoverCardFieldsFragment,
-  HostDashboardExpensesQuery,
+  DashboardExpensesQuery,
+  DashboardExpensesQueryVariables,
+  ExpenseHostQuery,
+  ExpenseHostQueryVariables,
   HostDashboardExpensesQueryVariables,
+  IssuedPaymentRequestsMetadataQuery,
+  IssuedPaymentRequestsMetadataQueryVariables,
 } from '../../../../lib/graphql/types/v2/graphql';
 import { ExpenseStatusFilter, ExpenseType, LastCommentBy } from '../../../../lib/graphql/types/v2/graphql';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
@@ -33,6 +36,8 @@ import MessageBoxGraphqlError from '../../../MessageBoxGraphqlError';
 import { SubmitExpenseFlow } from '../../../submit-expense/SubmitExpenseFlow';
 import { ColumnHeader } from '../../../table/ColumnHeader';
 import { actionsColumn, DataTable } from '../../../table/DataTable';
+import type { ColumnDef } from '../../../table/tableFeatures';
+import { createColumnHelper } from '../../../table/tableFeatures';
 import { Button } from '../../../ui/Button';
 import { DashboardContext } from '../../DashboardContext';
 import DashboardHeader from '../../DashboardHeader';
@@ -55,12 +60,12 @@ import {
 } from './filters';
 import { dashboardExpensesQuery, expenseHostQuery, issuedPaymentRequestsMetadataQuery } from './queries';
 
-type HostExpensesQueryNode = NonNullable<HostDashboardExpensesQuery['expenses']['nodes']>[number];
+type HostExpensesQueryNode = NonNullable<NonNullable<DashboardExpensesQuery['expenses']['nodes']>[number]>;
 
 const columnHelper = createColumnHelper<HostExpensesQueryNode>();
 
 function getExpenseColumns(intl: IntlShape): ColumnDef<HostExpensesQueryNode, unknown>[] {
-  return [
+  return columnHelper.columns([
     columnHelper.accessor('createdAt', {
       meta: { className: 'max-w-32', labelMsg: defineMessage({ defaultMessage: 'Date Submitted', id: 'jS+tfC' }) },
       header: ctx => <ColumnHeader {...ctx} filterKey="date" />,
@@ -201,14 +206,15 @@ function getExpenseColumns(intl: IntlShape): ColumnDef<HostExpensesQueryNode, un
               <FormattedMoneyAmount amount={Math.abs(expense.amount)} currency={expense.currency} />
             </span>
             <span className="text-xs text-muted-foreground">
-              {i18nPayoutMethodType(intl, expense.payoutMethod?.type)}
+              {/* A missing type is labelled "Other" */}
+              {i18nPayoutMethodType(intl, expense.payoutMethod?.type as string) /* handles a missing type */}
             </span>
           </div>
         );
       },
     }),
     actionsColumn,
-  ];
+  ]);
 }
 
 const filterSchema = commonSchema.extend({
@@ -227,7 +233,7 @@ type FilterMeta = CommonFilterMeta & {
   hideExpensesMetaStatuses: boolean;
 };
 
-const toVariables: FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta> = {
+const toVariables: Partial<FiltersToVariables<FilterValues, HostDashboardExpensesQueryVariables, FilterMeta>> = {
   ...commonToVariables,
   fromAccount: hostedAccountFilter.toVariables,
 };
@@ -242,7 +248,7 @@ const IssuedPaymentRequests = ({ accountSlug, subpath }: DashboardSectionProps) 
   const router = useRouter();
   const intl = useIntl();
   const [isExpenseFlowOpen, setIsExpenseFlowOpen] = React.useState(false);
-  const [duplicateExpenseId, setDuplicateExpenseId] = React.useState(null);
+  const [duplicateExpenseId, setDuplicateExpenseId] = React.useState<number | null>(null);
   const { account } = useContext(DashboardContext);
 
   const omitExpenseTypes = [ExpenseType.GRANT];
@@ -314,18 +320,22 @@ const IssuedPaymentRequests = ({ accountSlug, subpath }: DashboardSectionProps) 
         fromAccount: { slug: accountSlug },
         includeChildrenExpenses: true,
       };
+  const noteHostSlug = account?.hasHosting ? account.slug : account?.host?.slug;
+  // The filters schema has defaults for `limit` and `offset`
   const variables = {
     ...accountVariables,
+    hostSlug: noteHostSlug,
+    includeFiscalHostNote: Boolean(noteHostSlug),
     fetchGrantHistory: false,
     ...queryFilter.variables,
-  };
+  } as DashboardExpensesQueryVariables;
 
   const {
     data,
     loading,
     error,
     refetch: refetchExpenses,
-  } = useQuery(dashboardExpensesQuery, {
+  } = useQuery<DashboardExpensesQuery, DashboardExpensesQueryVariables>(dashboardExpensesQuery, {
     variables,
     // Revalidate on mount so newly submitted expenses appear without a manual refresh
     fetchPolicy: 'cache-and-network',
@@ -333,23 +343,27 @@ const IssuedPaymentRequests = ({ accountSlug, subpath }: DashboardSectionProps) 
 
   const expenses = data?.expenses;
 
-  const { data: hostData } = useQuery(expenseHostQuery, {
+  const { data: hostData } = useQuery<ExpenseHostQuery, ExpenseHostQueryVariables>(expenseHostQuery, {
     variables: {
       slug: accountSlug,
     },
     skip: account?.type !== 'ORGANIZATION',
   });
 
-  const { data: metaData } = useQuery(issuedPaymentRequestsMetadataQuery, {
-    variables: { ...accountVariables, unrepliedStatuses: unrepliedStatuses },
-    fetchPolicy: 'cache-and-network',
-  });
+  const { data: metaData } = useQuery<IssuedPaymentRequestsMetadataQuery, IssuedPaymentRequestsMetadataQueryVariables>(
+    issuedPaymentRequestsMetadataQuery,
+    {
+      variables: { ...accountVariables, unrepliedStatuses: unrepliedStatuses },
+      fetchPolicy: 'cache-and-network',
+    },
+  );
 
   const viewsWithCount: Views<FilterValues> = useMemo(
     () =>
       views.map(view => ({
         ...view,
-        count: metaData?.[view.id]?.totalCount,
+        // The view ids are aliases of the metadata query, and the API never returns a null count
+        count: metaData?.[view.id as 'all' | 'issued' | 'unreplied' | 'paid']?.totalCount as number | undefined,
       })),
     [views, metaData],
   );
@@ -409,7 +423,7 @@ const IssuedPaymentRequests = ({ accountSlug, subpath }: DashboardSectionProps) 
 
         {error ? (
           <MessageBoxGraphqlError error={error} />
-        ) : !loading && !expenses?.nodes.length ? (
+        ) : !loading && !expenses?.nodes!.length ? (
           <EmptyResults
             entityType="EXPENSES"
             onResetFilters={() => queryFilter.resetFilters({})}
@@ -419,9 +433,10 @@ const IssuedPaymentRequests = ({ accountSlug, subpath }: DashboardSectionProps) 
           <React.Fragment>
             <DataTable
               mobileTableView
-              data={expenses?.nodes ?? []}
+              // The API doesn't return null entries in the list
+              data={(expenses?.nodes ?? []) as HostExpensesQueryNode[]}
               columns={expenseColumns}
-              onClickRow={(row, menuRef) => openDrawer(row.id, menuRef)}
+              onClickRow={(row, menuRef) => openDrawer(row.id, menuRef!)}
               getRowId={row => String(row.legacyId)}
               queryFilter={queryFilter}
               loading={loading && !data}
@@ -442,7 +457,8 @@ const IssuedPaymentRequests = ({ accountSlug, subpath }: DashboardSectionProps) 
               refetchExpenses();
             }
           }}
-          expenseId={duplicateExpenseId}
+          // `null` when no expense is being duplicated, which the flow treats like a missing id
+          expenseId={duplicateExpenseId as number | undefined}
           duplicateExpense={!!duplicateExpenseId}
           payeeSlug={accountSlug}
         />

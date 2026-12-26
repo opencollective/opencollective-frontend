@@ -13,7 +13,11 @@ import { getCollectiveTypeForUrl } from '../../lib/collective';
 import CommentType from '../../lib/constants/commentTypes';
 import expenseTypes from '../../lib/constants/expenseTypes';
 import { getFilesFromExpense } from '../../lib/expenses';
-import type { Account, AccountWithHost, Expense as ExpenseType } from '../../lib/graphql/types/v2/graphql';
+import type {
+  CommentFieldsFragment,
+  ExpensePageQuery,
+  ExpensePageQueryVariables,
+} from '../../lib/graphql/types/v2/graphql';
 import { ExpenseStatus } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { useWindowResize, VIEWPORTS } from '../../lib/hooks/useWindowResize';
@@ -22,6 +26,7 @@ import { getCollectivePageRoute } from '@/lib/url-helpers';
 
 import CommentForm from '../conversations/CommentForm';
 import Thread from '../conversations/Thread';
+import type { ThreadProps } from '../conversations/types';
 import { CopyID } from '../CopyId';
 import { useDrawerActionsContainer } from '../Drawer';
 import FilesViewerModal from '../FilesViewerModal';
@@ -41,12 +46,13 @@ import ExpenseSummary from './ExpenseSummary';
 import PrivateCommentsMessage from './PrivateCommentsMessage';
 import TaxFormMessage from './TaxFormMessage';
 
-const getVariableFromProps = props => {
+const getVariableFromProps = (props: { legacyExpenseId?: number | null; draftKey?: string }) => {
   const firstOfCurrentYear = dayjs(new Date(new Date().getFullYear(), 0, 1))
     .utc(true)
     .toISOString();
   return {
-    legacyExpenseId: props.legacyExpenseId,
+    // The expense page always sets the id. The drawer can render without one (see the guard list)
+    legacyExpenseId: props.legacyExpenseId!,
     draftKey: props.draftKey || null,
     totalPaidExpensesDateFrom: firstOfCurrentYear,
   };
@@ -80,43 +86,19 @@ const ExpenseHeader = styled(H1)<{ inDrawer?: boolean }>`
 interface ExpenseProps {
   collectiveSlug?: string;
   parentCollectiveSlug?: string;
-  legacyExpenseId?: number;
+  legacyExpenseId?: number | null;
   draftKey?: string;
   client?: ApolloClient<object>;
   loading?: boolean;
   error?: any;
   refetch?: () => void;
-  fetchMore?: FetchMoreFunction<unknown, unknown>;
+  fetchMore?: FetchMoreFunction<ExpensePageQuery, ExpensePageQueryVariables>;
   onClose?: () => void;
   isRefetchingDataForUser?: boolean;
   drawerActionsContainer?: object;
   isDrawer?: boolean;
   enableKeyboardShortcuts?: boolean;
-  data?: {
-    loggedInAccount: Pick<Account, 'id' | 'slug' | 'type'>;
-    expense: React.ComponentProps<typeof ExpenseInviteWelcome> &
-      React.ComponentProps<typeof ExpenseInviteNotificationBanner> &
-      React.ComponentProps<typeof ExpenseInviteWelcome> &
-      Pick<
-        ExpenseType,
-        | 'id'
-        | 'legacyId'
-        | 'type'
-        | 'account'
-        | 'status'
-        | 'permissions'
-        | 'items'
-        | 'comments'
-        | 'activities'
-        | 'privateMessage'
-        | 'onHold'
-        | 'recurringExpense'
-        | 'requiredLegalDocuments'
-        | 'draft'
-      > & {
-        account: Pick<AccountWithHost, 'host'>;
-      };
-  };
+  data?: ExpensePageQuery;
 }
 
 function Expense(props: ExpenseProps) {
@@ -141,7 +123,7 @@ function Expense(props: ExpenseProps) {
   const [isSubmissionFlowOpen, setIsSubmissionFlowOpen] = React.useState(false);
 
   const onContinueSubmissionClick = React.useCallback(() => {
-    if (([expenseTypes.GRANT] as string[]).includes(data?.expense?.type)) {
+    if (data?.expense?.type === expenseTypes.GRANT) {
       router.push({
         pathname: `${getCollectivePageRoute(data?.expense?.account)}/grants/new`,
         query: {
@@ -155,11 +137,11 @@ function Expense(props: ExpenseProps) {
     setIsSubmissionFlowOpen(true);
   }, [data?.expense?.account, data?.expense?.legacyId, data?.expense?.type, draftKey, router]);
 
-  const [state, setState] = useState({
+  const [state, setState] = useState<{ showFilesViewerModal: boolean | undefined; error?: unknown }>({
     showFilesViewerModal: false,
   });
-  const [openUrl, setOpenUrl] = useState(router.query.attachmentUrl as string);
-  const [replyingToComment, setReplyingToComment] = useState(null);
+  const [openUrl, setOpenUrl] = useState<string | null>(router.query.attachmentUrl as string);
+  const [replyingToComment, setReplyingToComment] = useState<CommentFieldsFragment | null>(null);
 
   const drawerActionsContainer = useDrawerActionsContainer();
 
@@ -174,10 +156,11 @@ function Expense(props: ExpenseProps) {
 
   const expense = data?.expense;
   const collective = expense?.account;
-  const host = expense?.host ?? collective?.host;
+  // `host` is only selected on some account types of the union
+  const host = expense?.host ?? (collective && 'host' in collective ? collective.host : undefined);
   const isDraft = expense?.status === ExpenseStatus.DRAFT;
   const isMissingReceipt =
-    [ExpenseStatus.PAID, ExpenseStatus.PROCESSING].includes(expense?.status) &&
+    (expense?.status === ExpenseStatus.PAID || expense?.status === ExpenseStatus.PROCESSING) &&
     expense?.type === expenseTypes.CHARGE &&
     expense?.permissions?.canEdit &&
     expense?.items?.every(item => !item.url);
@@ -187,7 +170,8 @@ function Expense(props: ExpenseProps) {
   const threadItems = React.useMemo(() => {
     const comments = expense?.comments?.nodes || [];
     const activities = expense?.activities || [];
-    return orderBy([...comments, ...activities], 'createdAt', 'asc');
+    // The comments and activities lists never contain null entries, although the generated types allow them
+    return orderBy([...comments, ...activities], 'createdAt', 'asc') as ThreadProps['items'];
   }, [expense]);
 
   const showTaxFormMsg =
@@ -197,50 +181,60 @@ function Expense(props: ExpenseProps) {
     const { client } = props;
     const query = expensePageQuery;
     const variables = getVariableFromProps(props);
-    const data = cloneDeep(client.readQuery({ query, variables }));
-    return [data, query, variables];
+    const data = cloneDeep(client!.readQuery<ExpensePageQuery, ExpensePageQueryVariables>({ query, variables }))!;
+    return [data, query, variables] as const;
   };
 
-  const onDelete = async expense => {
-    const collective = expense.account;
+  const onDelete = async (expense: {
+    id: string;
+    account?: { slug: string; type?: string | null; parent?: { slug: string } | null } | null;
+  }) => {
+    // The expense that is deleted comes with its account
+    const collective = expense.account!;
     const parentCollectiveSlugRoute = collective.parent?.slug ? `${collective.parent?.slug}/` : '';
     const collectiveType = collective.parent ? getCollectiveTypeForUrl(collective) : undefined;
     const collectiveTypeRoute = collectiveType ? `${collectiveType}/` : '';
     return router.replace(`${parentCollectiveSlugRoute}${collectiveTypeRoute}${collective.slug}/expenses`);
   };
 
-  const onCommentAdded = comment => {
+  const onCommentAdded = (comment: CommentFieldsFragment) => {
     //  Add comment to cache if not already fetched
     const [data, query, variables] = clonePageQueryCacheData();
     update(data, 'expense.comments.nodes', comments => uniqBy([...comments, comment], 'id'));
     update(data, 'expense.comments.totalCount', totalCount => totalCount + 1);
-    client.writeQuery({ query, variables, data });
+    client!.writeQuery({ query, variables, data });
   };
 
-  const onCommentDeleted = comment => {
+  const onCommentDeleted = (comment: CommentFieldsFragment) => {
     const [data, query, variables] = clonePageQueryCacheData();
-    update(data, 'expense.comments.nodes', comments => comments.filter(c => c.id !== comment.id));
+    update(data, 'expense.comments.nodes', (comments: CommentFieldsFragment[]) =>
+      comments.filter(c => c.id !== comment.id),
+    );
     update(data, 'expense.comments.totalCount', totalCount => totalCount - 1);
-    client.writeQuery({ query, variables, data });
+    client!.writeQuery({ query, variables, data });
   };
 
   const fetchMoreComments = async () => {
     // refetch before fetching more as comments added to the cache can change the offset
-    await refetch();
-    await fetchMore({
-      variables: { legacyExpenseId, draftKey, offset: get(data, 'expense.comments.nodes', []).length },
-      updateQuery: (prev: unknown, { fetchMoreResult }) => {
+    await refetch!();
+    await fetchMore!({
+      variables: {
+        legacyExpenseId: legacyExpenseId!,
+        draftKey,
+        offset: get(data, 'expense.comments.nodes', []).length,
+      },
+      updateQuery: (prev, { fetchMoreResult }) => {
         if (!fetchMoreResult) {
           return prev;
         }
 
-        const resultExpense = fetchMoreResult['expense'] as { comments: { nodes: Comment[] } };
+        const resultExpense = fetchMoreResult.expense!;
         const newValues = {
           expense: {
-            ...prev['expense'],
+            ...prev.expense,
             comments: {
               ...resultExpense.comments,
-              nodes: [...prev['expense'].comments.nodes, ...resultExpense.comments.nodes],
+              nodes: [...prev.expense!.comments!.nodes!, ...resultExpense.comments!.nodes!],
             },
           },
         };
@@ -249,7 +243,7 @@ function Expense(props: ExpenseProps) {
     });
   };
 
-  const openFileViewer = url => {
+  const openFileViewer = (url: string) => {
     setOpenUrl(url);
     setState({ ...state, showFilesViewerModal: true });
   };
@@ -298,7 +292,8 @@ function Expense(props: ExpenseProps) {
         )}
       </ExpenseHeader>
 
-      {showTaxFormMsg && <TaxFormMessage expense={expense} refetch={refetch} />}
+      {/* `showTaxFormMsg` is only true once the expense is loaded */}
+      {showTaxFormMsg && <TaxFormMessage expense={expense!} refetch={refetch!} />}
       {/* Inviter-only "invite is on its way" banner. Hidden for the invited recipient (who can decline
           the invite), so a logged-in invitee viewing the draft without a draftKey only sees the welcome banner. */}
       {isDraft && !isRecurring && !draftKey && !expense?.permissions?.canDeclineExpenseInvite && (
@@ -349,7 +344,7 @@ function Expense(props: ExpenseProps) {
               ) : expense ? (
                 <Thread
                   collective={collective}
-                  hasMore={expense.comments?.totalCount > threadItems.length}
+                  hasMore={(expense.comments?.totalCount ?? 0) > threadItems.length}
                   items={threadItems}
                   fetchMore={fetchMoreComments}
                   onCommentDeleted={onCommentDeleted}
@@ -369,7 +364,6 @@ function Expense(props: ExpenseProps) {
                     replyingToComment={replyingToComment}
                     id="new-comment-on-expense"
                     ExpenseId={expense && expense.id}
-                    disabled={!expense}
                     onSuccess={onCommentAdded}
                     canUsePrivateNote={expense.permissions.canUsePrivateNote}
                     defaultType={expense.onHold ? CommentType.PRIVATE_NOTE : CommentType.COMMENT}
@@ -383,7 +377,7 @@ function Expense(props: ExpenseProps) {
             variant="small"
             items={threadItems}
             collective={host}
-            hasMore={expense?.comments?.totalCount > threadItems.length}
+            hasMore={(expense?.comments?.totalCount ?? 0) > threadItems.length}
             fetchMore={fetchMoreComments}
             onCommentDeleted={onCommentDeleted}
             loading={loading}
@@ -403,10 +397,11 @@ function Expense(props: ExpenseProps) {
           onClose={submitted => {
             setIsSubmissionFlowOpen(false);
             if (submitted) {
-              refetch();
+              refetch!();
             }
           }}
-          expenseId={legacyExpenseId}
+          // `null` (no id) is read as missing by the flow, which only tests it for truthiness
+          expenseId={legacyExpenseId as number | undefined}
           draftKey={draftKey}
           submitExpenseTo={collective?.slug}
           endFlowButtonLabel={<FormattedMessage defaultMessage="View expense" id="CaE5Oi" />}
@@ -426,10 +421,11 @@ function Expense(props: ExpenseProps) {
               },
               { expenseId: expense.legacyId },
             )}
-            openFileUrl={openUrl}
+            // `null` (no file opened) is handled like a missing url by the viewer: it only tests it for truthiness
+            openFileUrl={openUrl as string | undefined}
             setOpenFileUrl={setOpenUrl}
             onClose={
-              isDrawer && isDesktop ? onClose : () => setState(state => ({ ...state, showFilesViewerModal: false }))
+              isDrawer && isDesktop ? onClose! : () => setState(state => ({ ...state, showFilesViewerModal: false }))
             }
             hideCloseButton={isDrawer && isDesktop}
           />,

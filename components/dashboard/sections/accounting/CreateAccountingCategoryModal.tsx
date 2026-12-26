@@ -54,6 +54,7 @@ export function CreateAccountingCategoryModal(props: CreateAccountingCategoryMod
       },
     },
     async onSubmit(values) {
+      // The schema requires `name` and `code`, which zod infers as optional without strict mode
       await createAccountingCategory({
         ...values,
         hostOnly: values.hostOnly.value,
@@ -65,7 +66,7 @@ export function CreateAccountingCategoryModal(props: CreateAccountingCategoryMod
           : !props.hasHosting
             ? AccountingCategoryAppliesTo.HOST
             : AccountingCategoryAppliesTo.HOSTED_COLLECTIVES,
-      });
+      } as Pick<AccountingCategory, EditableAccountingCategoryFields>);
     },
   });
 

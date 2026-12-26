@@ -8,8 +8,6 @@ out/
 
 # Coverage and test artifacts
 coverage/
-test/cypress/screenshots/
-test/cypress/videos/
 .nyc_output/
 
 # Auto-generated files

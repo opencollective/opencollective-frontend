@@ -70,7 +70,7 @@ const COMMON_DIRECTIVES = {
     'https://js.hcaptcha.com',
     'https://*.hcaptcha.com',
     'https://challenges.cloudflare.com',
-    'https://www.google.com', // For reCAPTCHA
+    'https://www.google.com/recaptcha/', // For reCAPTCHA
     'https://plausible.io',
     'https://cdn.plaid.com/link/v2/stable/link-initialize.js',
   ],
@@ -98,7 +98,7 @@ const COMMON_DIRECTIVES = {
 };
 
 const generateDirectives = (customValues?: Record<string, unknown>) => {
-  const toRemove = [];
+  const toRemove: string[] = [];
 
   const result = mergeWith(COMMON_DIRECTIVES, customValues, (objValue, srcValue, key) => {
     if (typeof srcValue === 'boolean') {
@@ -118,7 +118,7 @@ const generateDirectives = (customValues?: Record<string, unknown>) => {
  * A adapter inspired by  https://github.com/helmetjs/helmet/blob/master/middlewares/content-security-policy/index.ts
  * to generate the header string. Useful for plugging to Vercel.
  */
-const getHeaderValueFromDirectives = directives => {
+const getHeaderValueFromDirectives = (directives: Record<string, unknown>) => {
   return Object.entries(directives)
     .map(([rawDirectiveName, rawDirectiveValue]) => {
       const directiveName = kebabCase(rawDirectiveName);

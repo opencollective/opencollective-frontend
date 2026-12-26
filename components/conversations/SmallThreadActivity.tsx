@@ -2,16 +2,15 @@ import React from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useTheme } from 'styled-components';
 
-import type { Activity } from '../../lib/graphql/types/v2/graphql';
-
 import { AccountHoverCard } from '../AccountHoverCard';
 import Avatar from '../Avatar';
 import DateTime from '../DateTime';
 
-import { ACTIVITIES_INFO, getActivityColors, getActivityIcon } from './activity-helpers';
+import { ACTIVITIES_INFO, getActivityColors, getActivityIcon, getActivityMessage } from './activity-helpers';
+import type { ThreadActivityData } from './ThreadActivity';
 
 type SmallThreadActivityProps = {
-  activity: Partial<Activity>;
+  activity: ThreadActivityData;
 };
 
 export default function SmallThreadActivity(props: SmallThreadActivityProps) {
@@ -23,12 +22,13 @@ export default function SmallThreadActivity(props: SmallThreadActivityProps) {
   }
 
   const activityColors = getActivityColors(props.activity.type, theme);
-  const message = ACTIVITIES_INFO[props.activity.type]?.message;
+  const message = getActivityMessage(props.activity);
+  const activityInfo = props.activity.type ? ACTIVITIES_INFO[props.activity.type] : undefined;
   const details =
-    ACTIVITIES_INFO[props.activity.type]?.renderDetails?.(props.activity.data) ||
+    activityInfo?.renderDetails?.(props.activity.data) ||
     props.activity.data?.message ||
     props.activity.data?.error?.message;
-  const DataRenderer = ACTIVITIES_INFO[props.activity.type]?.DataRenderer;
+  const DataRenderer = activityInfo?.DataRenderer;
 
   return (
     <div

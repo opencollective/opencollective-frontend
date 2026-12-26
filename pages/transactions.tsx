@@ -1,14 +1,15 @@
 import React from 'react';
 import type { InferGetServerSidePropsType } from 'next';
+import { useRouter } from 'next/router';
+import type { ParsedUrlQuery } from 'querystring';
 import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
-import type { z } from 'zod';
 
 import { APOLLO_ERROR_PROP_NAME, APOLLO_QUERY_DATA_PROP_NAME, getSSRQueryHelpers } from '../lib/apollo-client';
 import { isHiddenAccount, isIndividualAccount, loggedInUserCanAccessFinancialData } from '../lib/collective';
 import useLoggedInUser from '../lib/hooks/useLoggedInUser';
-import { getCollectivePageCanonicalURL } from '../lib/url-helpers';
-import type { TransactionsPageQuery } from '@/lib/graphql/types/v2/graphql';
+import { addParentToURLIfMissing, getCollectivePageCanonicalURL, getWrongParentRedirect } from '../lib/url-helpers';
+import type { TransactionsPageQuery, TransactionsPageQueryVariables } from '@/lib/graphql/types/v2/graphql';
 import { getSSRVariablesFromQuery } from '@/lib/hooks/useQueryFilter';
 
 import Body from '../components/Body';
@@ -24,6 +25,7 @@ import Transactions, {
   toVariables,
   transactionsPageQuery,
 } from '../components/transactions/TransactionsPageContent';
+import type { FilterMeta } from '@/components/dashboard/sections/transactions/filters';
 
 import Custom404 from './404';
 
@@ -37,23 +39,32 @@ const TransactionPageWrapper = styled.div`
 `;
 
 type TransactionsPageProps = {
-  query: {
-    collectiveSlug?: string;
-  } & z.infer<typeof schema>;
+  // The raw URL query: the filters are only parsed (with `schema`) to build the query variables
+  query: ParsedUrlQuery;
 };
 
 const transactionsPageQueryHelper = getSSRQueryHelpers<
-  z.infer<typeof schema>,
+  TransactionsPageQueryVariables,
   TransactionsPageProps,
   TransactionsPageQuery
 >({
   query: transactionsPageQuery,
-  getPropsFromContext: ctx => ({ query: ctx.query as TransactionsPageProps['query'] }),
+  getPropsFromContext: ctx => ({ query: ctx.query }),
   getVariablesFromContext: ctx => ({
-    ...getSSRVariablesFromQuery({ query: ctx.query, schema, toVariables, defaultFilterValues }),
-    slug: ctx.query.collectiveSlug,
+    // `limit` always has a value, from the default of the filters schema
+    ...(getSSRVariablesFromQuery<
+      typeof schema,
+      TransactionsPageQueryVariables,
+      FilterMeta & { childrenAccounts?: unknown[] }
+    >({
+      query: ctx.query,
+      schema,
+      toVariables,
+      defaultFilterValues,
+    }) as Omit<TransactionsPageQueryVariables, 'slug'>),
+    slug: ctx.query.collectiveSlug as string, // A route parameter
   }),
-
+  getRedirectFromContext: (ctx, data) => getWrongParentRedirect(ctx.query, data.account, '/transactions'),
   skipClientIfSSRThrows404: true,
 });
 
@@ -69,6 +80,11 @@ export default function TransactionsPage(props: InferGetServerSidePropsType<type
   const error = props[APOLLO_ERROR_PROP_NAME];
   const account = data?.account;
   const transactions = data?.transactions;
+  const router = useRouter();
+
+  React.useEffect(() => {
+    addParentToURLIfMissing(router, account, '/transactions');
+  }, [router, account]);
 
   if (!account) {
     return <ErrorPage data={data} error={error || transactionsPageQueryHelper.getSSRErrorFromPageProps(props)} />;
@@ -85,7 +101,7 @@ export default function TransactionsPage(props: InferGetServerSidePropsType<type
         collective={account}
         LoggedInUser={LoggedInUser}
         canonicalURL={`${getCollectivePageCanonicalURL(account)}/transactions`}
-        noRobots={(isIndividualAccount(account) && !account['isHost']) || !account.isActive}
+        noRobots={(isIndividualAccount(account) && !('isHost' in account && account.isHost)) || !account.isActive}
       />
       <Body>
         <CollectiveNavbar

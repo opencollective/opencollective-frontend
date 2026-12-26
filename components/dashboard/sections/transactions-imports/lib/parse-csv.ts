@@ -193,7 +193,7 @@ export const getDefaultCSVConfig = (currency: Currency): CSVConfig => ({
   columns: guessCSVColumnsConfig([], currency),
 });
 
-const cleanDescription = str => {
+const cleanDescription = (str: string | undefined) => {
   if (!str) {
     return '';
   } else {
@@ -201,28 +201,34 @@ const cleanDescription = str => {
   }
 };
 
-export const applyCSVConfig = (row: Record<string, string>, csvConfig: CSVConfig): TransactionsImportRowCreateInput => {
+// A row as parsed from the file: the amount can be missing and the currency unknown until the rows are validated
+type ParsedCSVRow = Omit<TransactionsImportRowCreateInput, 'amount'> & {
+  amount: { valueInCents: number; currency: string } | null | undefined;
+};
+
+export const applyCSVConfig = (row: Record<string, string>, csvConfig: CSVConfig): ParsedCSVRow => {
   const columnsConfig = csvConfig.columns;
   const amountColumns = uniq([columnsConfig.credit.target, columnsConfig.debit.target]).filter(Boolean);
 
   // Parse amount
-  let amount;
+  // Note: a `target!` below can be unset, in which case reading the row returns `undefined`
+  let amount: ReturnType<typeof parseAmount> | undefined;
   if (amountColumns.length === 1) {
     // Credit/debit point to the same column, we'll use the sign to determine the amount
-    const rawValue = row[amountColumns[0]].trim();
+    const rawValue = row[amountColumns[0]!].trim();
     const isNegative = rawValue.startsWith('-');
     const amountConfig = isNegative ? columnsConfig.debit : columnsConfig.credit;
     amount = parseAmount(rawValue, amountConfig.format, amountConfig.currency);
   } else {
     // Split Debit/Credit columns
-    const rawCredit = row[columnsConfig.credit.target]?.trim();
-    if (row[columnsConfig.credit.target]) {
+    const rawCredit = row[columnsConfig.credit.target!]?.trim();
+    if (row[columnsConfig.credit.target!]) {
       amount = parseAmount(rawCredit, columnsConfig.credit.format, columnsConfig.credit.currency);
       if (amount) {
         amount.valueInCents = Math.abs(amount.valueInCents);
       }
-    } else if (row[columnsConfig.debit.target]) {
-      const rawDebit = row[columnsConfig.debit.target].trim();
+    } else if (row[columnsConfig.debit.target!]) {
+      const rawDebit = row[columnsConfig.debit.target!].trim();
       amount = parseAmount(rawDebit, columnsConfig.debit.format, columnsConfig.debit.currency);
       if (amount) {
         amount.valueInCents = toNegative(amount.valueInCents);
@@ -232,9 +238,9 @@ export const applyCSVConfig = (row: Record<string, string>, csvConfig: CSVConfig
 
   return {
     rawValue: row,
-    sourceId: `${row[columnsConfig.date.target]}|${amount?.valueInCents}|${amount?.currency}`,
-    description: cleanDescription(row[columnsConfig.description.target]),
-    date: dayjs(row[columnsConfig.date.target], columnsConfig.date.format),
+    sourceId: `${row[columnsConfig.date.target!]}|${amount?.valueInCents}|${amount?.currency}`,
+    description: cleanDescription(row[columnsConfig.description.target!]),
+    date: dayjs(row[columnsConfig.date.target!], columnsConfig.date.format),
     amount,
   };
 };

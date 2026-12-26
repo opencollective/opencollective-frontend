@@ -55,7 +55,7 @@ function getStickyDraw(
 ): boolean {
   let draws: StoredDraws;
   try {
-    const parsed = JSON.parse(getFromLocalStorage(storageKey));
+    const parsed = JSON.parse(getFromLocalStorage(storageKey)!); // `JSON.parse(null)` returns `null`
     // Guard against stored values that parse but aren't a plain object (true, 42, "foo", []):
     // assigning a property to a primitive throws in strict mode, and arrays don't stringify
     // their named properties, so either would break or silently disable the stickiness.
@@ -91,7 +91,7 @@ function getOverride(experiment: Experiment): boolean | undefined {
 const experiments: Record<Experiment, ExperimentConfig> = {
   [Experiment.NEW_PLATFORM_TIP_FLOW]: {
     enabled(_user, context): boolean {
-      if (typeof window === 'undefined' || NON_RANDOMIZED_ENVS.includes(process.env.OC_ENV)) {
+      if (typeof window === 'undefined' || NON_RANDOMIZED_ENVS.includes(process.env.OC_ENV!)) {
         return false;
       }
 

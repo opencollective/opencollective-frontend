@@ -1,5 +1,7 @@
 import React from 'react';
 
+import type { Agreement } from '../../lib/graphql/types/v2/graphql';
+
 import StyledModal, { ModalBody } from '../StyledModal';
 
 import type { AgreementFormProps } from './AgreementForm';
@@ -8,7 +10,7 @@ import AgreementForm from './AgreementForm';
 type AddAgreementModalProps = {
   account?: AgreementFormProps['account'];
   onClose: () => void;
-  onCreate: (GraphQLAgreement) => void;
+  onCreate: (agreement: Agreement) => void;
   hostLegacyId: number;
 };
 

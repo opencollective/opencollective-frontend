@@ -4,9 +4,10 @@ import { ChevronDown } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
-import type { Account, AccountingCategory, Expense, Host } from '../../lib/graphql/types/v2/graphql';
+import type { AccountingCategory, Expense, Host } from '../../lib/graphql/types/v2/graphql';
 import { cn } from '../../lib/utils';
 
+import type { AccountingCategorySelectProps, ValuesByRole } from '../AccountingCategorySelect';
 import AccountingCategorySelect from '../AccountingCategorySelect';
 import Spinner from '../Spinner';
 import { Button } from '../ui/Button';
@@ -15,11 +16,16 @@ import { useToast } from '../ui/useToast';
 
 import { editExpenseCategoryMutation } from './graphql/mutations';
 
+type PillHost = AccountingCategorySelectProps['host'] & Partial<Pick<Host, 'name' | 'slug'>>;
+
 type ExpenseAccountingCategoryPillProps = {
-  expense: Expense;
+  expense: Pick<Expense, 'id' | 'type'> & {
+    valuesByRole?: ValuesByRole;
+    accountingCategory?: Pick<AccountingCategory, 'friendlyName' | 'name' | 'code' | 'id'> | null;
+  };
   canEdit: boolean;
-  account: Account;
-  host: Host;
+  account: NonNullable<AccountingCategorySelectProps['account']>;
+  host?: PillHost | null;
   /** Extended permission with reason, for showing tooltips when edit is disabled */
   editPermission?: { allowed: boolean; reason?: string | null };
   /** Whether to allow the user to select "I don't know" */
@@ -30,7 +36,7 @@ type ExpenseAccountingCategoryPillProps = {
 
 const BADGE_CLASS = cn('red rounded-lg bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-800');
 
-const getCategoryLabel = (category: AccountingCategory) => {
+const getCategoryLabel = (category: Pick<AccountingCategory, 'friendlyName' | 'name'> | null | undefined) => {
   if (!category) {
     return <FormattedMessage id="accountingCategory.doNotKnow" defaultMessage="Unknown category" />;
   } else if (category) {
@@ -44,7 +50,10 @@ const ExpenseAdminAccountingCategoryPill = ({
   host,
   allowNone,
   showCodeInSelect,
-}: Omit<ExpenseAccountingCategoryPillProps, 'canEdit'>) => {
+}: Omit<ExpenseAccountingCategoryPillProps, 'canEdit' | 'showCodeInSelect' | 'host'> & {
+  showCodeInSelect: boolean;
+  host: PillHost;
+}) => {
   const intl = useIntl();
   const [editExpense, { loading }] = useMutation(editExpenseCategoryMutation);
   const { toast } = useToast();
@@ -55,7 +64,8 @@ const ExpenseAdminAccountingCategoryPill = ({
       host={host}
       account={account}
       expenseType={expense.type}
-      expenseValues={expense}
+      // `getCleanInputData` handles the null descriptions that the hand-written prop type does not allow
+      expenseValues={expense as AccountingCategorySelectProps['expenseValues']}
       allowNone={allowNone}
       selectedCategory={expense.accountingCategory}
       valuesByRole={expense.valuesByRole}
@@ -67,6 +77,8 @@ const ExpenseAdminAccountingCategoryPill = ({
             variables: {
               expenseId: expense.id,
               category: selectedCategory ? { id: selectedCategory.id } : null,
+              // Asks the API not to submit a draft when changing its category. It ignores this flag for other statuses.
+              isDraftEdit: true,
             },
           });
         } catch (e) {

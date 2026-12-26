@@ -1,15 +1,12 @@
 import React from 'react';
 import type {
-  CellContext as TanCellContext,
-  ColumnDef,
+  ColumnVisibilityState,
   OnChangeFn,
-  Row,
+  RowData,
   RowSelectionState,
   SortingState,
-  TableMeta,
-  VisibilityState,
 } from '@tanstack/react-table';
-import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table';
+import { flexRender, useTable } from '@tanstack/react-table';
 import { cva } from 'class-variance-authority';
 import { clsx } from 'clsx';
 import { isEqual, omitBy } from 'lodash-es';
@@ -24,10 +21,18 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 
 import { ColumnToggleDropdown } from './ColumnToggleDropdown';
 import { RowActionsMenu } from './RowActionsMenu';
+import type {
+  CellContext as TanCellContext,
+  ColumnDef,
+  Row,
+  Table as DataTableInstance,
+  TableMeta,
+} from './tableFeatures';
+import { dataTableFeatures } from './tableFeatures';
 
-interface DataTableProps<TData, TValue> {
-  columns: ColumnDef<TData, TValue>[];
-  data: TData[];
+interface DataTableProps<TData extends RowData> {
+  columns: ColumnDef<TData>[];
+  data: TData[] | null | undefined; // Rendered as an empty table when missing
   loading?: boolean;
   meta?: TableMeta<TData>;
   hideHeader?: boolean;
@@ -39,7 +44,7 @@ interface DataTableProps<TData, TValue> {
     event?: React.MouseEvent,
   ) => void;
   openDrawer?: (row: Row<TData>, actionsMenuTriggerRef?: React.RefObject<HTMLElement>) => void;
-  onHoverRow?: (row: Row<TData>) => void;
+  onHoverRow?: (row: Row<TData> | null) => void;
   rowHasIndicator?: (row: Row<TData>) => boolean;
   className?: string;
   innerClassName?: string;
@@ -52,12 +57,12 @@ interface DataTableProps<TData, TValue> {
   getRowDataCy?: (row: Row<TData>) => string;
   getRowClassName?: (row: Row<TData>) => string;
   getRowId?: (data: TData) => string;
-  columnVisibility?: VisibilityState;
-  setColumnVisibility?: OnChangeFn<VisibilityState>;
-  defaultColumnVisibility?: VisibilityState;
+  columnVisibility?: ColumnVisibilityState;
+  setColumnVisibility?: OnChangeFn<ColumnVisibilityState>;
+  defaultColumnVisibility?: ColumnVisibilityState;
   queryFilter?: useQueryFilterReturnType<any, any>;
   getActions?: GetActions<TData>;
-  rowSelection?: Record<string, boolean>;
+  rowSelection?: RowSelectionState;
   setRowSelection?: OnChangeFn<RowSelectionState>;
   enableMultiRowSelection?: boolean;
   showQuickActions?: boolean;
@@ -65,7 +70,7 @@ interface DataTableProps<TData, TValue> {
 
 const defaultGetRowId = (data: any) => data.id;
 
-export function DataTable<TData, TValue>({
+export function DataTable<TData extends RowData>({
   columns,
   data,
   loading,
@@ -94,7 +99,7 @@ export function DataTable<TData, TValue>({
   showQuickActions,
   meta, // TODO: Possibly remove this prop once the getActions pattern is implemented fully
   ...tableProps
-}: DataTableProps<TData, TValue>) {
+}: DataTableProps<TData>) {
   const intl = useIntl();
   const [sorting, setSorting] = React.useState<SortingState>(initialSort ?? []);
   const [rowSelection, setRowSelection] = React.useState({});
@@ -104,12 +109,11 @@ export function DataTable<TData, TValue>({
     omitBy(defaultColumnVisibility, v => v),
   );
 
-  const table = useReactTable<TData>({
+  const table = useTable({
+    features: dataTableFeatures,
     data: data || [],
     columns,
-    getCoreRowModel: getCoreRowModel(),
     onSortingChange: setSorting,
-    getSortedRowModel: getSortedRowModel(),
     onRowSelectionChange: setRowSelectionFromProps ?? setRowSelection,
     enableMultiRowSelection,
     getRowId,
@@ -219,7 +223,7 @@ export function DataTable<TData, TValue>({
   );
 }
 
-function DataTableRow({
+function DataTableRow<TData extends RowData>({
   row,
   getRowClassName,
   onClickRow,
@@ -228,9 +232,18 @@ function DataTableRow({
   tableProps,
   compact,
   onHoverRow,
+}: {
+  row: Row<TData>;
+  getRowClassName?: DataTableProps<TData>['getRowClassName'];
+  onClickRow?: DataTableProps<TData>['onClickRow'];
+  getRowDataCy?: DataTableProps<TData>['getRowDataCy'];
+  rowHasIndicator?: DataTableProps<TData>['rowHasIndicator'];
+  tableProps: { fullWidth?: boolean };
+  compact?: boolean;
+  onHoverRow?: DataTableProps<TData>['onHoverRow'];
 }) {
   // Reference that can be picked up by the actions column, to enable returning focus when closing a drawer or modal opened from actions menu
-  const actionsMenuTriggerRef = React.useRef(null);
+  const actionsMenuTriggerRef = React.useRef<HTMLElement>(null);
   return (
     <TableRow
       data-cy={getRowDataCy?.(row) || `datatable-row-${row.id}`}
@@ -241,7 +254,8 @@ function DataTableRow({
         rowHasIndicator?.(row) && 'overflow-hidden',
       )}
       {...(onClickRow && {
-        onClick: e => onClickRow(row, actionsMenuTriggerRef, e),
+        // The ref is attached to the actions menu trigger before any row click can happen
+        onClick: e => onClickRow(row, actionsMenuTriggerRef as React.RefObject<HTMLElement>, e),
       })}
       {...(onHoverRow && {
         onMouseEnter: () => onHoverRow(row),
@@ -272,7 +286,7 @@ function DataTableRow({
   );
 }
 
-type CellContext<TData, TValue> = TanCellContext<TData, TValue> & {
+type CellContext<TData extends RowData, TValue> = TanCellContext<TData, TValue> & {
   actionsMenuTriggerRef?: React.MutableRefObject<any>;
 };
 
@@ -293,8 +307,10 @@ export const stickyColumnVariants = cva(
 // Sticky actions column
 export const actionsColumn = {
   id: 'actions',
-  header: ({ table }) => {
-    const { defaultColumnVisibility } = table.options.meta;
+  header: (ctx: unknown) => {
+    // Narrow cast: TanStack calls header with a header context, which always has the table
+    const { table } = ctx as { table: DataTableInstance<RowData> };
+    const { defaultColumnVisibility } = table.options.meta!; // DataTable always sets the table meta
     if (defaultColumnVisibility) {
       return (
         <div className="flex justify-end">

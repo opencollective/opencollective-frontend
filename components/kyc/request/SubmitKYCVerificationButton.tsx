@@ -19,7 +19,7 @@ import { KYCRequestModal } from './KYCRequestModal';
 
 type SubmitKYCVerificationButtonProps = {
   requestedByAccount: AccountReferenceInput;
-  verifyAccount?: AccountReferenceInput;
+  verifyAccount?: AccountReferenceInput | null;
   refetchQueries?: string[];
   className?: string;
 };
@@ -47,7 +47,8 @@ export function SubmitKYCVerificationButton(props: SubmitKYCVerificationButtonPr
     {
       skip: !hasRequestedByAccountSlug,
       variables: {
-        slug: props.requestedByAccount?.slug,
+        // The query is skipped when there is no slug
+        slug: props.requestedByAccount?.slug as string,
       },
     },
   );

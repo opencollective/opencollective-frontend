@@ -27,7 +27,13 @@ export const InputAmountWithDynamicFxRate = ({
   value,
   onChange,
   ...props
-}: Omit<React.ComponentProps<typeof InputAmount>, 'currency' | 'loadingExchangeRate' | 'hasCurrencyPicker'>) => {
+}: Omit<React.ComponentProps<typeof InputAmount>, 'currency' | 'loadingExchangeRate' | 'hasCurrencyPicker'> & {
+  /** The currency of the amount */
+  fromCurrency?: string;
+  toCurrency?: string;
+  /** The date of the exchange rate */
+  date?: string;
+}) => {
   const intl = useIntl();
   const { toast } = useToast();
   const { loading } = useQuery(currencyExchangeRateQuery, {

@@ -7,11 +7,13 @@ import { Op } from '../rules';
 
 import type { PredicateInputProps } from './types';
 
+type PickerOption = { value?: { __typename?: string; slug: string } | null };
+
 export function PredicateValueInputAccount({ value, onChange, operator, host, className, error }: PredicateInputProps) {
   const onSelectChange = React.useCallback(
-    value => {
+    (value: PickerOption | PickerOption[]) => {
       if (Array.isArray(value)) {
-        onChange(value.map(v => v.value.slug));
+        onChange(value.map(v => v.value!.slug));
       } else {
         onChange(value?.value?.slug);
       }
@@ -30,16 +32,16 @@ export function PredicateValueInputAccount({ value, onChange, operator, host, cl
   return (
     <div>
       <CollectivePickerAsync
-        formatOptionLabel={(option, context) => {
-          if (option.value.__typename) {
+        formatOptionLabel={(option: PickerOption, context?: Parameters<typeof DefaultCollectiveLabel>[1]) => {
+          if (option.value!.__typename) {
             return DefaultCollectiveLabel(option, context);
           }
 
-          return `@${option.value.slug}`;
+          return `@${option.value!.slug}`;
         }}
         className={className}
         inputId="predicate-value-account"
-        hostCollectiveIds={[host.legacyId]}
+        hostCollectiveIds={[host!.legacyId]}
         collective={selectValue}
         onChange={onSelectChange}
         isMulti={operator === Op.in}

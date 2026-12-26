@@ -1,4 +1,4 @@
-import { defineMessages } from 'react-intl';
+import { defineMessages, type IntlShape } from 'react-intl';
 
 import { DateFilterType, Period } from '../../components/dashboard/filters/DateFilter/schema';
 
@@ -52,10 +52,12 @@ const i18nDatePeriod = defineMessages({
   },
 });
 
-export const i18nDateFilterLabel = (intl, type) => {
-  return i18nFilterOption[type] ? intl.formatMessage(i18nFilterOption[type]) : type;
+export const i18nDateFilterLabel = (intl: IntlShape, type: string) => {
+  const message = i18nFilterOption[type as keyof typeof i18nFilterOption];
+  return message ? intl.formatMessage(message) : type;
 };
 
-export const i18nDatePeriodLabel = (intl, period) => {
-  return i18nDatePeriod[period] ? intl.formatMessage(i18nDatePeriod[period]) : period;
+export const i18nDatePeriodLabel = (intl: IntlShape, period: string) => {
+  const message = i18nDatePeriod[period as keyof typeof i18nDatePeriod];
+  return message ? intl.formatMessage(message) : period;
 };

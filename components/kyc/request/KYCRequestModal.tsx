@@ -34,7 +34,7 @@ export type KYCRequestModalProviderOptions = object;
 
 type KYCRequestModalProps = {
   requestedByAccount: AccountReferenceInput;
-  verifyAccount: AccountReferenceInput;
+  verifyAccount?: AccountReferenceInput | null;
   refetchQueries?: string[];
   provider: KycProvider;
   providerOptions?: KYCRequestModalProviderOptions;
@@ -67,7 +67,8 @@ export function KYCRequestModal(props: KYCRequestModalProps) {
     `,
     {
       variables: {
-        requestedByAccountSlug: props.requestedByAccount.slug,
+        // The callers identify the requesting account by its slug
+        requestedByAccountSlug: props.requestedByAccount.slug!,
         verifyAccountId: props.verifyAccount?.id,
         isAccountSelected,
       },
@@ -111,7 +112,7 @@ export function KYCRequestModal(props: KYCRequestModalProps) {
 
 type KYCRequestModalContentProps = {
   requestedByAccount: AccountReferenceInput;
-  verifyAccount: AccountReferenceInput;
+  verifyAccount?: AccountReferenceInput | null;
   refetchQueries?: string[];
   skipIntroductionSet: boolean;
   data: KycRequestModalQuery;
@@ -121,7 +122,7 @@ type KYCRequestModalContentProps = {
 };
 
 function KYCRequestModalContent(props: KYCRequestModalContentProps) {
-  const [selectedAccount, setSelectedAccount] = React.useState<Account>(null);
+  const [selectedAccount, setSelectedAccount] = React.useState<Account | null>(null);
   const hasPickUserStep = !props.verifyAccount;
 
   const [step, setStep] = React.useState<Steps>(
@@ -142,7 +143,7 @@ function KYCRequestModalContent(props: KYCRequestModalContentProps) {
       {step === Steps.INTRODUCTION && (
         <KYCRequestIntroduction
           skipIntroductionSet={
-            get(props.data.requestedByAccount.settings, 'kyc.skipRequestIntroduction', false) === true
+            get(props.data.requestedByAccount!.settings, 'kyc.skipRequestIntroduction', false) === true
           }
           onNext={() => setStep(hasPickUserStep ? Steps.PICK_USER : Steps.PROVIDER_FORM)}
           requestedByAccount={props.requestedByAccount}
@@ -169,7 +170,8 @@ function KYCRequestModalContent(props: KYCRequestModalContentProps) {
             onNext={() => props.setOpen(false)}
             onBack={() => setStep(hasPickUserStep ? Steps.PICK_USER : Steps.INTRODUCTION)}
             requestedByAccount={props.requestedByAccount}
-            verifyAccount={verifyAccountReferenceInput}
+            // Either given by the caller or selected in the pick user step, which comes before the provider form
+            verifyAccount={verifyAccountReferenceInput!}
             refetchQueries={props.refetchQueries}
           />
         ) : null)}

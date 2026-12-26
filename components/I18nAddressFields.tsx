@@ -135,6 +135,9 @@ type ZoneSelectProps = {
   id?: string;
   error?: string;
   useLegacyComponent?: boolean;
+  onBlur?: React.FocusEventHandler;
+  'aria-invalid'?: boolean;
+  'aria-describedby'?: string;
 };
 
 const ZoneSelect: React.FC<ZoneSelectProps> = ({
@@ -147,6 +150,7 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
   id,
   error,
   useLegacyComponent = true,
+  onBlur,
   ...props
 }) => {
   const intl = useIntl();
@@ -173,7 +177,7 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
     if (useLegacyComponent) {
       return (
         <StyledInput
-          {...{ name, required, ...props }}
+          {...{ name, required, onBlur, ...props }}
           id={id}
           value={inputValue}
           onChange={onChange}
@@ -184,7 +188,7 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
     }
     return (
       <Input
-        {...{ name, required, ...props }}
+        {...{ name, required, onBlur, ...props }}
         id={id}
         value={inputValue}
         onChange={e => onChange({ target: { name: e.target.name, value: e.target.value } })}
@@ -196,8 +200,8 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
   const placeholder = intl.formatMessage({ defaultMessage: 'Please select your {label}', id: 'WOyn1N' }, { label });
   if (useLegacyComponent) {
     return (
-      <StyledSelect
-        {...{ name, required, ...props }}
+      <StyledSelect<ZoneOption>
+        {...{ name, required, onBlur, ...props }}
         inputId={id}
         minWidth={150}
         options={zoneOptions}
@@ -205,8 +209,9 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
         placeholder={placeholder}
         data-cy={`address-${name}`}
         value={selectedZoneOption || null}
-        onChange={(v: ZoneOption) => {
-          onChange({ target: { name: name, value: v.value } });
+        onChange={v => {
+          // The select is not clearable
+          onChange({ target: { name: name, value: v!.value } });
         }}
       />
     );
@@ -218,7 +223,15 @@ const ZoneSelect: React.FC<ZoneSelectProps> = ({
         }}
         value={selectedZoneOption?.value || undefined}
       >
-        <SelectTrigger data-cy={`address-${name}`}>
+        <SelectTrigger
+          id={id}
+          name={name}
+          onBlur={onBlur}
+          aria-required={required || undefined}
+          aria-invalid={props['aria-invalid']}
+          aria-describedby={props['aria-describedby']}
+          data-cy={`address-${name}`}
+        >
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent className="relative max-h-80 max-w-full">
@@ -362,6 +375,7 @@ export const NewSimpleLocationFieldRenderer: React.FC<FieldRendererProps> = ({
   const intl = useIntl();
   const htmlFor = prefix ? `${prefix}.${name}` : name;
   const error = errorProp || (required && isTouched && isNil(value) ? `${label} is required` : undefined);
+  const errorId = `${htmlFor}-error`;
   const dispatchOnChange = (e: ChangeEvent) => {
     onChange?.(e);
     if (!isTouched) {
@@ -380,6 +394,8 @@ export const NewSimpleLocationFieldRenderer: React.FC<FieldRendererProps> = ({
         info,
         label,
         onChange: dispatchOnChange,
+        'aria-invalid': error ? true : undefined,
+        'aria-describedby': error ? errorId : undefined,
       },
       val => val !== undefined,
     ),
@@ -388,7 +404,7 @@ export const NewSimpleLocationFieldRenderer: React.FC<FieldRendererProps> = ({
   return (
     <div className={'flex w-full flex-col gap-1'}>
       {label && (
-        <Label className="leading-normal">
+        <Label htmlFor={htmlFor} className="leading-normal">
           {label}{' '}
           {!required && (
             <span className="font-normal text-muted-foreground">
@@ -398,12 +414,14 @@ export const NewSimpleLocationFieldRenderer: React.FC<FieldRendererProps> = ({
         </Label>
       )}
       {name === 'zone' ? (
-        <ZoneSelect {...(fieldAttributes as ZoneSelectProps)} useLegacyComponent={false} />
+        <ZoneSelect {...(fieldAttributes as unknown as ZoneSelectProps)} useLegacyComponent={false} />
       ) : (
         <Input {...fieldAttributes} />
       )}
       {error && (
-        <p className="text-sm text-red-600">{isOCError(error) ? formatFormErrorMessage(intl, error) : error}</p>
+        <p id={errorId} className="text-sm text-red-600">
+          {isOCError(error) ? formatFormErrorMessage(intl, error) : error}
+        </p>
       )}
     </div>
   );
@@ -411,13 +429,15 @@ export const NewSimpleLocationFieldRenderer: React.FC<FieldRendererProps> = ({
 
 type I18nAddressFieldsProps = {
   /** The selected country code (ISO 3166-1 alpha-2) */
-  selectedCountry: string;
+  selectedCountry: string | null | undefined;
   /** The current address values */
   value?: StructuredAddress;
   /** Callback when address values change */
   onCountryChange: (address: StructuredAddress) => void;
   /** Whether all fields are required */
   required?: boolean;
+  /** Names of the required fields, to override the ones required by the country's address format */
+  requiredFields?: string[];
   /** Prefix for field names (e.g., 'payeeLocation.structured') */
   prefix?: string;
   /** Callback when country data fails to load */
@@ -441,6 +461,7 @@ const I18nAddressFields: React.FC<I18nAddressFieldsProps> = ({
   value,
   onCountryChange,
   required,
+  requiredFields,
   prefix,
   onLoadError,
   onLoadSuccess,
@@ -534,7 +555,13 @@ const I18nAddressFields: React.FC<I18nAddressFieldsProps> = ({
           label={fieldLabel}
           info={fieldInfo}
           value={structuredValues[fieldName as keyof StructuredAddress]}
-          required={required === false ? false : !addressFormFields.optionalFields.includes(fieldName)}
+          required={
+            required === false
+              ? false
+              : requiredFields
+                ? requiredFields.includes(fieldName)
+                : !addressFormFields.optionalFields.includes(fieldName)
+          }
           error={errors?.[fieldName]}
           fieldProps={fieldProps}
           onChange={({ target: { name, value: fieldValue } }) =>

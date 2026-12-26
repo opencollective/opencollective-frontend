@@ -93,7 +93,7 @@ const StyledTagBase = styled.div.withConfig({
     variants: {
       squared: {
         color: 'black.700',
-        background: '#F0F2F5',
+        backgroundColor: 'black.100',
         borderRadius: '4px',
         padding: '6px 8px',
         fontSize: '9px',
@@ -169,7 +169,7 @@ const CloseButton = styled.button.attrs<{
 `;
 
 export type StyledTagProps = React.ComponentProps<typeof StyledTagBase> & {
-  closeButtonProps?: React.ComponentProps<typeof CloseButton> | boolean;
+  closeButtonProps?: React.ComponentProps<typeof CloseButton> | boolean | null;
   /** If defined, a close button will be displayed on the tag */
   onClose?: (...args: unknown[]) => unknown;
   backgroundColor?: string;

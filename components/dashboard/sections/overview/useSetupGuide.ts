@@ -1,6 +1,10 @@
 import React from 'react';
 import { useMutation } from '@apollo/client';
 
+import type {
+  UpdateSetupGuideStateMutation,
+  UpdateSetupGuideStateMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 
 import { DashboardContext } from '../../DashboardContext';
@@ -11,7 +15,9 @@ export function useSetupGuide(): [boolean | undefined, (open: boolean) => Promis
   const { account } = React.useContext(DashboardContext);
   const { LoggedInUser, refetchLoggedInUser } = useLoggedInUser();
   const [showSetupGuide, setShowSetupGuide] = React.useState<boolean | undefined>(undefined);
-  const [editAccountSetting] = useMutation(editAccountSettingMutation);
+  const [editAccountSetting] = useMutation<UpdateSetupGuideStateMutation, UpdateSetupGuideStateMutationVariables>(
+    editAccountSettingMutation,
+  );
 
   React.useEffect(() => {
     if (showSetupGuide === undefined && LoggedInUser && account) {
@@ -25,7 +31,7 @@ export function useSetupGuide(): [boolean | undefined, (open: boolean) => Promis
       setShowSetupGuide(open);
       await editAccountSetting({
         variables: {
-          account: { legacyId: LoggedInUser.collective.id },
+          account: { legacyId: LoggedInUser!.collective.id },
           key: `showSetupGuide.id${account.legacyId}`,
           value: open,
         },

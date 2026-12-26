@@ -4,14 +4,30 @@ import { getCollectivePageRoute } from '../lib/url-helpers';
 
 import Link from './Link';
 
-const getSubmitExpenseRoute = collective => `${getCollectivePageRoute(collective)}/expenses/new`;
+type SubmitExpenseCollective = Parameters<typeof getCollectivePageRoute>[0];
+
+const getSubmitExpenseRoute = (collective: SubmitExpenseCollective) =>
+  `${getCollectivePageRoute(collective)}/expenses/new`;
 
 /**
  * Handles the submit expense CTA for both authenticated and unauthenticated users.
  * Logged-in users open the expense flow modal; logged-out users are redirected to the
  * create expense page, which displays the sign-in overlay.
  */
-const SubmitExpenseBtn = ({ collective, LoggedInUser, onOpenSubmitExpenseModalClick, children }) => {
+type SubmitExpenseBtnProps = {
+  collective: SubmitExpenseCollective;
+  /** Only checked for being logged in */
+  LoggedInUser?: unknown;
+  onOpenSubmitExpenseModalClick: () => void;
+  children: (props: { href?: string; onClick?: () => void }) => React.ReactNode;
+};
+
+const SubmitExpenseBtn = ({
+  collective,
+  LoggedInUser,
+  onOpenSubmitExpenseModalClick,
+  children,
+}: SubmitExpenseBtnProps) => {
   const expenseUrl = getSubmitExpenseRoute(collective);
 
   if (!LoggedInUser) {
@@ -27,7 +43,7 @@ export const SubmitExpenseLink = ({
   onOpenSubmitExpenseModalClick,
   linkComponent: LinkComponent,
   children,
-}) => {
+}: Omit<SubmitExpenseBtnProps, 'children'> & { linkComponent: React.ElementType; children: React.ReactNode }) => {
   const expenseUrl = getSubmitExpenseRoute(collective);
 
   if (!LoggedInUser) {

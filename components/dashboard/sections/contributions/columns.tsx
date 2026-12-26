@@ -1,6 +1,6 @@
 import React from 'react';
-import type { ColumnDef } from '@tanstack/react-table';
-import { createColumnHelper } from '@tanstack/react-table';
+import { Clock } from 'lucide-react';
+import type { IntlShape } from 'react-intl';
 import { defineMessage, FormattedMessage } from 'react-intl';
 
 import dayjs from '@/lib/dayjs';
@@ -21,9 +21,15 @@ import { ColumnHeader } from '@/components/table/ColumnHeader';
 import { actionsColumn } from '@/components/table/DataTable';
 import { Badge } from '@/components/ui/Badge';
 
+import type { ColumnDef, TableMeta } from '../../../table/tableFeatures';
+import { createColumnHelper } from '../../../table/tableFeatures';
+
 const columnHelper = createColumnHelper<ManagedOrderFieldsFragment>();
 
-export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = [
+// `DataTable` adds `intl` to the table meta
+type ContributionsTableMeta = TableMeta<ManagedOrderFieldsFragment> & { intl: IntlShape };
+
+export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = columnHelper.columns([
   columnHelper.accessor('legacyId', {
     meta: { labelMsg: defineMessage({ defaultMessage: '#', id: 'contributions.id' }) },
     header: ctx => <ColumnHeader {...ctx} />,
@@ -44,8 +50,8 @@ export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = [
     },
     header: ctx => <ColumnHeader {...ctx} />,
     cell: ({ row, table }) => {
-      const { intl } = table.options.meta;
-      const fromAccount = row.original.fromAccount;
+      const { intl } = table.options.meta as ContributionsTableMeta;
+      const fromAccount = row.original.fromAccount!;
       const displayAccount = fromAccount.mainProfile ?? fromAccount;
       const createdBy = fromAccount.type !== AccountType.INDIVIDUAL && row.original.createdByAccount;
       const legalName = displayAccount.legalName !== displayAccount.name && displayAccount.legalName;
@@ -105,11 +111,11 @@ export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = [
     },
     header: ctx => <ColumnHeader {...ctx} />,
     cell: ({ row }) => {
-      let beneficiaryAccount = row.original.toAccount;
+      let beneficiaryAccount = row.original.toAccount!;
       let account: string | React.ReactElement = (
         <FormattedMessage id="AccountType.MainAccount" defaultMessage="Main account" />
       );
-      if ('parent' in row.original.toAccount) {
+      if ('parent' in row.original.toAccount!) {
         beneficiaryAccount = row.original.toAccount.parent as Account;
         account = row.original.toAccount.name || row.original.toAccount.slug;
       }
@@ -147,8 +153,9 @@ export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = [
           labelClassName="whitespace-nowrap"
           buttonClassName="w-full"
           order={order}
-          account={order.toAccount}
-          host={order.toAccount && 'host' in order.toAccount ? order.toAccount.host : undefined}
+          account={order.toAccount!}
+          // The select reads the host with optional chaining, so it copes with a missing one
+          host={(order.toAccount && 'host' in order.toAccount ? order.toAccount.host : undefined)!}
         />
       );
     },
@@ -157,7 +164,7 @@ export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = [
     meta: { labelMsg: defineMessage({ defaultMessage: 'Amount', id: 'Fields.amount' }) },
     header: ctx => <ColumnHeader {...ctx} />,
     cell: ({ row, table }) => {
-      const { intl } = table.options.meta;
+      const { intl } = table.options.meta as ContributionsTableMeta;
       const amountValue = row.original.totalAmount;
       const frequency = row.original.frequency;
       return (
@@ -167,9 +174,22 @@ export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = [
             currency={amountValue.currency}
             showCurrencyCode={false}
           />
-          {['MONTHLY', 'YEARLY'].includes(frequency) && (
+          {['MONTHLY', 'YEARLY'].includes(frequency!) && (
             <div className="overflow-hidden text-xs leading-4 font-normal text-ellipsis whitespace-nowrap text-slate-700">
-              {i18nFrequency(intl, frequency)}
+              {i18nFrequency(intl, frequency!)}
+            </div>
+          )}
+          {row.original.pendingTierChange?.tier && row.original.status !== 'CANCELLED' && (
+            <div
+              className="flex items-center gap-1 overflow-hidden text-xs leading-4 font-normal text-ellipsis whitespace-nowrap text-slate-700"
+              data-cy="pending-tier-change-cell"
+            >
+              <Clock size={12} className="shrink-0" />
+              <FormattedMessage
+                defaultMessage="{tierName} after next payment"
+                id="PendingTierChange.Short"
+                values={{ tierName: row.original.pendingTierChange.tier.name }}
+              />
             </div>
           )}
         </div>
@@ -222,7 +242,7 @@ export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = [
         <AccountHoverCard
           account={account}
           includeAdminMembership={{
-            hostSlug: order.toAccount && 'host' in order.toAccount ? order.toAccount.host.slug : undefined,
+            hostSlug: order.toAccount && 'host' in order.toAccount ? order.toAccount.host!.slug : undefined,
             accountSlug: order.toAccount?.slug,
           }}
           trigger={
@@ -250,7 +270,7 @@ export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = [
     },
     header: ctx => <ColumnHeader {...ctx} />,
     cell: ({ row, table }) => {
-      const { intl } = table.options.meta;
+      const { intl } = table.options.meta as ContributionsTableMeta;
       const pm = row.original.paymentMethod;
       if (row.original.manualPaymentProvider) {
         return (
@@ -313,4 +333,4 @@ export const columns: ColumnDef<ManagedOrderFieldsFragment>[] = [
     },
   }),
   actionsColumn,
-];
+]);

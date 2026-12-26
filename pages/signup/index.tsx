@@ -1,10 +1,13 @@
 import React from 'react';
 import { gql, useQuery } from '@apollo/client';
 import { findKey, omit, pick } from 'lodash-es';
+import type { GetServerSidePropsContext } from 'next';
 import type { NextRouter } from 'next/router';
 import { useRouter } from 'next/router';
+import type { ParsedUrlQuery } from 'querystring';
 import { FormattedMessage } from 'react-intl';
 
+import type { SignupPageQuery, SignupPageQueryVariables } from '@/lib/graphql/types/v2/graphql';
 import { getDashboardRoute, isRelativeHref } from '@/lib/url-helpers';
 
 import Body from '@/components/Body';
@@ -12,6 +15,7 @@ import Header from '@/components/Header';
 import Image from '@/components/Image';
 import Link from '@/components/Link';
 import { CollectiveForm } from '@/components/signup/CollectiveForm';
+import type { SignupStepProps } from '@/components/signup/common';
 import { InviteAdminForm, SignupSteps } from '@/components/signup/common';
 import { CompleteProfileSteps, EmailVerificationSteps } from '@/components/signup/IndividualForm';
 import { OrganizationForm } from '@/components/signup/OrganizationForm';
@@ -29,7 +33,7 @@ const signupPageQuery = gql`
   }
 `;
 
-const STEP_URLS = {
+const STEP_URLS: Partial<Record<SignupSteps, string>> = {
   [SignupSteps.EMAIL_INPUT]: '/signup',
   [SignupSteps.VERIFY_OTP]: '/signup/verify',
   [SignupSteps.COMPLETE_PROFILE]: '/signup/profile',
@@ -51,16 +55,16 @@ enum NEXT_ACTION_FLOWS {
 }
 
 // ts-unused-exports:disable-next-line
-export const getServerSideProps = async ({ query }) => {
+export const getServerSideProps = async ({ query }: GetServerSidePropsContext) => {
   return {
     props: { query: pick(query, ['next']) },
   };
 };
 
 // ts-unused-exports:disable-next-line
-export default function SignupPage(props) {
+export default function SignupPage(props: { query?: ParsedUrlQuery }) {
   const router = useRouter();
-  const [nextActionFlow, setNextActionFlow] = React.useState<NEXT_ACTION_FLOWS>(
+  const [nextActionFlow, setNextActionFlow] = React.useState<NEXT_ACTION_FLOWS | null>(
     findKey(NEXT_ACTION_FLOWS, f => f === router.query?.step) || router.query?.organization === 'true'
       ? NEXT_ACTION_FLOWS.ORGANIZATION
       : router.query?.collective === 'true'
@@ -76,13 +80,24 @@ export default function SignupPage(props) {
           : DEFAULT_STEPS,
     [nextActionFlow],
   );
-  const { data, loading } = useQuery(signupPageQuery, { fetchPolicy: 'network-only' });
-  const [createdAccount, setCreatedAccount] = React.useState(null);
+  const { data, loading } = useQuery<SignupPageQuery, SignupPageQueryVariables>(signupPageQuery, {
+    fetchPolicy: 'network-only',
+  });
+  const [createdAccount, setCreatedAccount] = React.useState<SignupStepProps['createdAccount'] | null>(null);
   const [step, setStep] = React.useState<SignupSteps>(
     STEP_URLS[router.query?.step as SignupSteps] ? (router.query?.step as SignupSteps) : steps[0],
   );
+  // `router.query` only settles once Next.js has applied a navigation, so an effect that reads it
+  // right after `nextStep()` still sees the query of the step we just left. This flag is set while
+  // we drive the step ourselves, and cleared again as soon as the route has actually changed, so
+  // the URL-restore effect below cannot undo our own navigation - while a later URL change (the
+  // browser's back/forward, a link to a verification URL) still restores the step.
+  const isNavigatingToStep = React.useRef(false);
+  const previousAsPath = React.useRef(router.asPath);
+
   const nextStep = React.useCallback(
-    (requestedStep?: SignupSteps, query?: Record<string, string | string[]>) => {
+    (requestedStep?: SignupSteps, query?: ParsedUrlQuery) => {
+      isNavigatingToStep.current = true;
       setStep(prev => {
         const nextStep = steps[steps.indexOf(prev) + 1];
         if (!requestedStep && !nextStep) {
@@ -95,7 +110,9 @@ export default function SignupPage(props) {
           const step = requestedStep || nextStep;
           const newQuery = omit(
             { ...props.query, ...pick(router.query, ['next', 'session', 'active', 'host']), ...query },
-            ['step'],
+            // `session` identifies one specific OTP challenge: it is meaningless on the email step
+            // and must not outlive the challenge that created it (dead session, or "Go Back").
+            step === SignupSteps.EMAIL_INPUT ? ['step', 'session'] : ['step'],
           );
           if (
             nextActionFlow &&
@@ -121,6 +138,14 @@ export default function SignupPage(props) {
 
   const me = data?.me;
   React.useLayoutEffect(() => {
+    // Drop our own-navigation marker once the route has settled. This runs *before* the restore
+    // check below on purpose: the pass that still sees the pending navigation stays suppressed,
+    // while every later pass (back/forward, a link to a verification URL) restores again.
+    if (previousAsPath.current !== router.asPath) {
+      previousAsPath.current = router.asPath;
+      isNavigatingToStep.current = false;
+    }
+
     if (router.query.step === 'organization' || router.query.organization === 'true') {
       setNextActionFlow(NEXT_ACTION_FLOWS.ORGANIZATION);
     } else if (router.query.step === 'collective' || router.query.collective === 'true') {
@@ -141,13 +166,17 @@ export default function SignupPage(props) {
     } else if (
       !me &&
       !loading &&
+      !isNavigatingToStep.current &&
       step === SignupSteps.EMAIL_INPUT &&
       router.query?.email &&
       router.query?.step === 'verify'
     ) {
+      // Restore the step after a direct load of the verify URL. Skipped while we are the ones
+      // navigating: `router.query` is still the query of the step we just left, so acting on it
+      // here would undo the navigation and put the user back on a challenge that is over.
       nextStep(SignupSteps.VERIFY_OTP);
     }
-  }, [me, router, step, steps, nextActionFlow, loading, nextStep]);
+  }, [me, router, router.asPath, step, steps, nextActionFlow, loading, nextStep]);
 
   const progress = React.useMemo(() => (steps.indexOf(step) + 1) / steps.length, [step, steps]);
 
@@ -183,7 +212,7 @@ export default function SignupPage(props) {
           ) : (
             <React.Fragment>
               {[SignupSteps.EMAIL_INPUT, SignupSteps.VERIFY_OTP].includes(step) && (
-                <EmailVerificationSteps step={step} nextStep={nextStep} nextActionFlow={nextActionFlow} />
+                <EmailVerificationSteps step={step} nextStep={nextStep} nextActionFlow={nextActionFlow ?? undefined} />
               )}
               {step === SignupSteps.COMPLETE_PROFILE && <CompleteProfileSteps step={step} nextStep={nextStep} />}
               {step === SignupSteps.CREATE_ORG && (

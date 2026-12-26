@@ -1,8 +1,10 @@
 import React from 'react';
 import { Banknote } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
+import type { z } from 'zod';
 
-import type { Account, Amount, Order, OrderStatus } from '../../../../lib/graphql/types/v2/graphql';
+import type { Account, Amount, OrderStatus } from '../../../../lib/graphql/types/v2/graphql';
+import type { useQueryFilterReturnType } from '../../../../lib/hooks/useQueryFilter';
 
 import Avatar from '../../../Avatar';
 import DateTime from '../../../DateTime';
@@ -14,7 +16,7 @@ import { Button } from '../../../ui/Button';
 import { RadioGroup, RadioGroupItem } from '../../../ui/RadioGroup';
 import { EmptyResults } from '../../EmptyResults';
 
-export const SuggestedContributionsTable = ({
+export const SuggestedContributionsTable = <ContributionType extends { id: string }>({
   loading,
   selectedContribution,
   setSelectedContribution,
@@ -22,10 +24,18 @@ export const SuggestedContributionsTable = ({
   totalContributions,
   queryFilter,
   onAddFundsClick,
+}: {
+  loading: boolean;
+  selectedContribution: ContributionType | null;
+  setSelectedContribution: (contribution: ContributionType) => void;
+  contributions: ContributionType[];
+  totalContributions: number;
+  queryFilter: Pick<useQueryFilterReturnType<z.ZodObject<z.ZodRawShape>, unknown>, 'hasFilters' | 'resetFilters'>;
+  onAddFundsClick: () => void;
 }) => {
   return (
     <RadioGroup value={selectedContribution?.id}>
-      <DataTable<Order, unknown>
+      <DataTable<ContributionType>
         loading={loading}
         nbPlaceholders={3}
         onClickRow={({ original }) => setSelectedContribution(original)}

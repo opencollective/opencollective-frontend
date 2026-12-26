@@ -49,7 +49,7 @@ export default function AgreementDetails({ agreement, openFileViewer = undefined
               hoverCardProps={{ includeAdminMembership: { accountSlug: agreement.account.slug } }}
             >
               <Avatar collective={agreement.createdBy} radius={24} />
-              {agreement.createdBy.name}
+              {agreement.createdBy?.name}
             </LinkCollective>
           }
         />

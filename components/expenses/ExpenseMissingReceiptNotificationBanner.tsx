@@ -6,7 +6,13 @@ import { Button } from '../ui/Button';
 
 import EditExpenseDialog from './EditExpenseDialog';
 
-const ExpenseMissingReceiptNotificationBanner = props => {
+type ExpenseMissingReceiptNotificationBannerProps = {
+  expense: React.ComponentProps<typeof EditExpenseDialog>['expense'] & {
+    permissions?: { canAttachReceipts?: boolean | null };
+  };
+};
+
+const ExpenseMissingReceiptNotificationBanner = (props: ExpenseMissingReceiptNotificationBannerProps) => {
   const intl = useIntl();
   const { canAttachReceipts } = props.expense?.permissions || {};
 

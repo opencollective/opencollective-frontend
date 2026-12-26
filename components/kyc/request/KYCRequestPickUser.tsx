@@ -13,7 +13,7 @@ type KYCRequestPickUserProps = {
   onBack: () => void;
   onNext: () => void;
   onSelectedAccountChange: (selectedAccount: Account) => void;
-  selectedAccount: Account;
+  selectedAccount: Account | null;
 };
 
 export function KYCRequestPickUser(props: KYCRequestPickUserProps) {
@@ -40,7 +40,7 @@ export function KYCRequestPickUser(props: KYCRequestPickUserProps) {
           types={[CollectiveType.USER]}
           noCache
           limit={20}
-          onChange={({ value }) => {
+          onChange={({ value }: { value: Account }) => {
             props.onSelectedAccountChange(value);
           }}
         />

@@ -9,10 +9,13 @@ export interface BaseModalProps {
   onCloseFocusRef?: React.MutableRefObject<any>;
 }
 
-type ShowModalReturnType = {
-  id: string;
-  closeModal: () => void;
-};
+// `undefined` for the default context, when there is no provider
+type ShowModalReturnType =
+  | {
+      id: string;
+      closeModal: () => void;
+    }
+  | undefined;
 
 interface ModalContextValues {
   showModal: <P extends BaseModalProps>(
@@ -32,7 +35,7 @@ type BaseModal = {
   id: string;
   type: ModalType;
   open: boolean;
-  component?: React.FC<any>;
+  component?: React.ComponentType<any>;
   modalProps?: any;
 };
 
@@ -69,7 +72,7 @@ type OpenModalAction = BaseModalAction & {
   payload: {
     id: string;
     type: ModalType;
-    component?: React.FC<any>;
+    component?: React.ComponentType<any>;
     modalProps?: unknown;
   };
 };
@@ -123,15 +126,23 @@ const ModalRoot = () => {
   return modals.map(({ component: Component, modalProps, type, id, open }) => {
     if (type === ModalType.CONFIRMATION) {
       return (
-        <ConfirmationModal key={id} {...modalProps} open={open} setOpen={open => (!open ? hideModal(id) : null)} />
+        <ConfirmationModal
+          key={id}
+          {...modalProps}
+          open={open}
+          setOpen={(open: boolean) => (!open ? hideModal(id) : null)}
+        />
       );
+    }
+    if (!Component) {
+      return null;
     }
     return (
       <Component
         key={id}
         {...modalProps}
         open={open}
-        setOpen={open => {
+        setOpen={(open: boolean) => {
           if (!open) {
             hideModal(id);
             modalProps.onClose?.();
@@ -142,15 +153,20 @@ const ModalRoot = () => {
   });
 };
 
-export const ModalProvider = ({ children }) => {
-  const initialState = {
+export const ModalProvider = ({ children }: { children: React.ReactNode }) => {
+  const initialState: ModalContextValues = {
     modals: [],
-    showModal: (component, modalProps = {}, modalId) => {
+    // The default props are empty: the component is in charge of rendering without them
+    showModal: <P extends BaseModalProps>(
+      component: React.ComponentType<P>,
+      modalProps = {} as Omit<P, 'open' | 'setOpen'>,
+      modalId?: string,
+    ) => {
       const id = modalId || genId();
       dispatch({ type: 'openModal', payload: { id, component, type: ModalType.COMPONENT, modalProps } });
       return { id, closeModal: () => dispatch({ type: 'hideModal', payload: { id } }) };
     },
-    showConfirmationModal: (modalProps = {}, modalId) => {
+    showConfirmationModal: (modalProps = {} as Omit<ConfirmationModalProps, 'open' | 'setOpen'>, modalId) => {
       const id = modalId || genId();
       dispatch({ type: 'openModal', payload: { id, type: ModalType.CONFIRMATION, modalProps } });
       return { id, closeModal: () => dispatch({ type: 'hideModal', payload: { id } }) };

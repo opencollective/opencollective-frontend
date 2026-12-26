@@ -1,9 +1,11 @@
+import type { IntlShape } from 'react-intl';
+
 import type { CommunityRelationType } from '../graphql/types/v2/graphql';
 import { MemberRole } from '../graphql/types/v2/graphql';
 
 import formatMemberRole from './member-role';
 
-export const formatCommunityRelation = (intl, role: CommunityRelationType | MemberRole | 'VENDOR') => {
+export const formatCommunityRelation = (intl: IntlShape, role: CommunityRelationType | MemberRole | 'VENDOR') => {
   if (role in MemberRole) {
     return formatMemberRole(intl, role as MemberRole);
   } else {

@@ -1,5 +1,5 @@
 /* eslint-disable camelcase */
-import type { PaymentIntentConfirmParams, PaymentIntentResult, Stripe, StripeElements } from '@stripe/stripe-js';
+import type { PaymentIntentResult, Stripe, StripeElements } from '@stripe/stripe-js';
 
 import { PAYMENT_METHOD_TYPE } from '../constants/payment-methods';
 
@@ -10,7 +10,7 @@ type PaymentData = {
   returnUrl?: string;
 };
 
-type ConfirmParams = PaymentIntentConfirmParams | { payment_method?: string };
+type ConfirmParams = { payment_method: string };
 
 export async function confirmPayment(
   stripe: Stripe,
@@ -18,7 +18,7 @@ export async function confirmPayment(
   paymentData: PaymentData,
   { redirect }: { redirect?: 'if_required' } = {},
 ) {
-  const confirmParams: ConfirmParams = paymentData?.paymentMethodId
+  const confirmParams: ConfirmParams | undefined = paymentData?.paymentMethodId
     ? {
         payment_method: paymentData.paymentMethodId,
       }
@@ -36,11 +36,12 @@ export async function confirmPayment(
     }
     case PAYMENT_METHOD_TYPE.PAYMENT_INTENT: {
       paymentIntentResult = await stripe.confirmPayment({
-        elements: paymentData.elements,
+        // Payment intent confirmations come with the elements and a return URL
+        elements: paymentData.elements!,
         confirmParams: {
-          return_url: paymentData.returnUrl,
+          return_url: paymentData.returnUrl!,
         },
-        redirect,
+        redirect: redirect as 'if_required', // The overloads don't accept an optional value
       });
       break;
     }

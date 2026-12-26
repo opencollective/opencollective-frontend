@@ -3,6 +3,7 @@ import type { ApolloClient, ApolloQueryResult, QueryOptions } from '@apollo/clie
 import { Query } from '@apollo/client/react/components';
 import { getDataFromTree } from '@apollo/client/react/ssr';
 import { cloneDeep, isUndefined, omitBy, pick } from 'lodash-es';
+import type { AppContext } from 'next/app';
 
 import { APOLLO_STATE_PROP_NAME, APOLLO_VARIABLES_PROP_NAME, initClient } from '../apollo-client';
 
@@ -16,6 +17,15 @@ type QueryParams = QueryOptions & {
   preload?: (client: ApolloClient<unknown>, mainQueryResult: ApolloQueryResult<unknown>) => Promise<void>;
 };
 
+type SSRContext = AppContext['ctx'] & {
+  Component?: AppContext['Component'];
+  req?: { apolloClient?: ApolloClient<unknown> };
+};
+
+type SSRComponent<P = Record<string, unknown>> = React.ComponentType<P> & {
+  getInitialProps?: (context: SSRContext) => Record<string, unknown> | Promise<Record<string, unknown>>;
+};
+
 export const ssrGraphQLQuery = ({
   getVariablesFromProps,
   fetchDataFromTree,
@@ -23,15 +33,17 @@ export const ssrGraphQLQuery = ({
   useLegacyDataStructure,
   ...queryParams
 }: QueryParams) => {
-  return ComposedComponent => {
-    return class WithSSRQuery extends React.Component {
-      static async getInitialProps(context) {
+  return <P,>(WrappedComponent: SSRComponent<P>) => {
+    // The wrapped component receives the page props and the query result
+    const ComposedComponent = WrappedComponent as SSRComponent;
+    return class WithSSRQuery extends React.Component<Record<string, unknown>> {
+      static async getInitialProps(context: SSRContext) {
         const client: ApolloClient<unknown> =
           context.req?.apolloClient ||
           initClient({
             initialState: window?.__NEXT_DATA__?.props?.[APOLLO_STATE_PROP_NAME],
           });
-        let composedInitialProps = {};
+        let composedInitialProps: Record<string, unknown> = {};
         if (ComposedComponent.getInitialProps) {
           composedInitialProps = await ComposedComponent.getInitialProps(context);
         }
@@ -72,7 +84,7 @@ export const ssrGraphQLQuery = ({
       static displayName = `WithData(${ComposedComponent.displayName || ComposedComponent.name || 'Unknown'})`;
 
       render() {
-        const variables = this.props[APOLLO_VARIABLES_PROP_NAME];
+        const variables = this.props[APOLLO_VARIABLES_PROP_NAME] as QueryOptions['variables'];
         return (
           <Query {...queryParams} variables={variables}>
             {queryProps => {

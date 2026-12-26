@@ -1,10 +1,11 @@
-import React, { Fragment, useMemo, useRef } from 'react';
+import React, { Fragment, useRef } from 'react';
 import type { Fixture } from '@ubilabs/react-geosuggest';
 import Geosuggest from '@ubilabs/react-geosuggest';
-import { get, isNil, omitBy, pick } from 'lodash-es';
+import { isNil, omitBy, pick } from 'lodash-es';
 import { X } from 'lucide-react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
+import { useGoogleMaps } from '@/lib/google-maps';
 import { cn } from '@/lib/utils';
 
 import I18nAddressFields, { NewSimpleLocationFieldRenderer } from '@/components/I18nAddressFields';
@@ -17,33 +18,60 @@ import { Button } from './Button';
 import { BASE_INPUT_CLASS, Input } from './Input';
 import { Label } from './Label';
 import { Location } from './Location';
+import { Skeleton } from './Skeleton';
 import { Textarea } from './Textarea';
 
-const removeCountryFromAddress = address => address.split(', ').slice(0, -1).join(', ');
+const removeCountryFromAddress = (address: string) => address.split(', ').slice(0, -1).join(', ');
 
 const messages = defineMessages({
   online: { id: 'Location.online', defaultMessage: 'Online' },
 });
 
-const LocationInput = ({ value, onChange, placeholder }) => {
-  const intl = useIntl();
-  const geoSuggestRef = useRef(undefined);
-  const isAutocompleteServiceAvailable = useMemo(
-    () => typeof window !== 'undefined' && Boolean(get(window, 'google.maps.places.AutocompleteService')),
-    [],
-  );
+type LocationInputValue = {
+  name?: string | null;
+  address?: string | null;
+  country?: string | null;
+  lat?: number | null;
+  long?: number | null;
+  structured?: Record<string, string> | null;
+} | null;
 
-  const handleChange = value => {
+// What Geosuggest gives on selection, or the online address: only the former has `gmaps` and `location`
+type GeosuggestSelection = {
+  isOnline?: boolean;
+  address?: string;
+  label?: string;
+  gmaps?: {
+    address_components: Array<{ types: string[]; short_name: string }>;
+    adr_address: string;
+    formatted_address: string;
+  };
+  location?: { lat: number; lng: number };
+};
+
+type LocationInputProps = {
+  value: LocationInputValue | undefined;
+  onChange: (location: LocationInputValue) => void;
+  placeholder?: string;
+  className?: string;
+};
+
+const LocationInput = ({ value, onChange, placeholder }: LocationInputProps) => {
+  const intl = useIntl();
+  const geoSuggestRef = useRef<Geosuggest>(null);
+  const { loading: isLoadingGoogleMaps, isAvailable: isGoogleMapsAvailable } = useGoogleMaps();
+
+  const handleChange = (value: GeosuggestSelection | null | undefined) => {
     if (!value) {
       return onChange(null);
     } else if (value.isOnline) {
       return onChange({ name: 'Online', address: value.address });
     }
 
-    const country = value.gmaps['address_components'].find(c => c.types.includes('country'))?.['short_name'];
+    const country = value.gmaps!['address_components'].find(c => c.types.includes('country'))?.['short_name'];
     /* Use ADR microformat field `adr_address` because of more consistent formatting and since
        it also includes a single field for street address (with house number in the correct place depending on locality) */
-    const adrAddress = value.gmaps['adr_address'];
+    const adrAddress = value.gmaps!['adr_address'];
     const parser = new DOMParser();
     const adrAddressDoc = parser.parseFromString(adrAddress, 'text/html');
     const structured = {
@@ -56,21 +84,26 @@ const LocationInput = ({ value, onChange, placeholder }) => {
 
     const location = {
       // Remove country from address
-      address: removeCountryFromAddress(value.gmaps.formatted_address),
+      address: removeCountryFromAddress(value.gmaps!.formatted_address),
       // Keep only the first part for location name
       name: value.label && value.label.replace(/,.+/, ''),
       country,
-      lat: value.location.lat,
-      long: value.location.lng,
-      structured: omitBy(structured, isNil),
+      lat: value.location!.lat,
+      long: value.location!.lng,
+      // `omitBy(isNil)` leaves no `undefined` value
+      structured: omitBy(structured, isNil) as Record<string, string>,
     };
 
     return onChange(location);
   };
 
+  if (isLoadingGoogleMaps) {
+    return <Skeleton className="h-10 w-full" />;
+  }
+
   return (
     <div className="flex flex-col gap-2">
-      {!isAutocompleteServiceAvailable ? (
+      {!isGoogleMapsAvailable ? (
         <MessageBox withIcon type="warning">
           <FormattedMessage
             id="location.googleAutocompleteService.unavailable"
@@ -113,7 +146,7 @@ const LocationInput = ({ value, onChange, placeholder }) => {
               className={cn(BASE_INPUT_CLASS, 'flex flex-col [&_input]:w-full [&_input]:border-0 [&_input]:outline-0')}
               onSuggestSelect={event => handleChange(event)}
               placeholder={placeholder}
-              initialValue={value?.name}
+              initialValue={value?.name ?? undefined}
               fixtures={
                 [
                   {
@@ -131,7 +164,7 @@ const LocationInput = ({ value, onChange, placeholder }) => {
                 variant="outline"
                 size="icon"
                 onClick={() => {
-                  geoSuggestRef.current.clear();
+                  geoSuggestRef.current!.clear();
                   handleChange(null);
                 }}
               >
@@ -149,7 +182,7 @@ const LocationInput = ({ value, onChange, placeholder }) => {
                 type="url"
                 width="100%"
                 placeholder="https://meet.jit.si/opencollective"
-                defaultValue={value.address}
+                defaultValue={value.address ?? undefined}
                 onChange={({ target: { value } }) => {
                   handleChange({ isOnline: true, address: value });
                 }}
@@ -174,6 +207,19 @@ const DEFAULT_LOCATION = {
  * A component to input a location. It tries to use the structured address if available,
  * and fallbacks on the raw address if not.
  */
+type UserLocation = NonNullable<LocationInputValue>;
+
+type UserLocationInputProps = {
+  location: UserLocation | null | undefined;
+  labelFontSize?: string;
+  labelFontWeight?: string | number;
+  onChange: (location: UserLocation) => void;
+  errors?: { structured?: Record<string, string> };
+  required?: boolean;
+  onLoadSuccess?: () => void;
+  useStructuredForFallback?: boolean;
+};
+
 export const UserLocationInput = ({
   location,
   labelFontSize = undefined,
@@ -183,13 +229,13 @@ export const UserLocationInput = ({
   required = true,
   onLoadSuccess = undefined,
   useStructuredForFallback = false,
-}) => {
+}: UserLocationInputProps) => {
   const [useFallback, setUseFallback] = React.useState(false);
   const locationRef = React.useRef(location);
   locationRef.current = location;
 
   const updateLocation = React.useCallback(
-    patch => {
+    (patch: UserLocation | ((currentLocation: UserLocation) => UserLocation)) => {
       const currentLocation = locationRef.current || DEFAULT_LOCATION;
       onChange(typeof patch === 'function' ? patch(currentLocation) : patch);
     },
@@ -238,7 +284,7 @@ export const UserLocationInput = ({
             <FormattedMessage id="collective.address.label" defaultMessage="Address" />
           </Label>
           <Textarea
-            value={location?.address}
+            value={location?.address ?? undefined}
             onChange={e => {
               const address = e.target.value;
               if (!useStructuredForFallback) {

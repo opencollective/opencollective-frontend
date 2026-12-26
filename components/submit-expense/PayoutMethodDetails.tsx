@@ -17,17 +17,21 @@ import { Skeleton } from '../ui/Skeleton';
 
 import type { ExpenseForm } from './useExpenseForm';
 
-function flattenDetailsObject(details: any) {
-  return Object.entries(details).reduce((acc, [key, value]) => {
-    if (typeof value === 'object') {
-      return [...acc, ...flattenDetailsObject(value)];
+function flattenDetailsObject(details: any, parentKey?: string): (DataListItemProps & { id: string })[] {
+  return Object.entries(details).reduce<(DataListItemProps & { id: string })[]>((acc, [key, value]) => {
+    const id = parentKey ? `${parentKey}.${key}` : key;
+    if (value === null || value === undefined) {
+      return acc;
+    } else if (typeof value === 'object') {
+      return [...acc, ...flattenDetailsObject(value, id)];
     }
     return [
       ...acc,
       {
-        id: key,
+        id,
         label: startCase(key),
-        value: value,
+        // Nested objects are flattened above: what is left is a scalar
+        value: value as React.ReactNode,
       },
     ];
   }, []);
@@ -139,7 +143,7 @@ function getPayoutMethodDetailItems(props: PayoutMethodDetailsProps) {
 }
 
 export function PayoutMethodDetailsContainer(props: {
-  payoutMethod: ExpenseForm['options']['payoutMethod'];
+  payoutMethod: NonNullable<ExpenseForm['options']['payoutMethod']>;
   maxItems?: number;
   className?: string;
   privateMessage?: React.ReactNode;

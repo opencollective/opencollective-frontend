@@ -4,8 +4,8 @@ import type { Expense, Order, TransactionsImportRow } from '@/lib/graphql/types/
 
 export const getMatchInfo = (
   row: Pick<TransactionsImportRow, 'date' | 'amount'>,
-  selectedExpense: Pick<Expense, 'incurredAt' | 'amountV2'> | undefined,
-  selectedContribution: Pick<Order, 'createdAt' | 'totalAmount'> | undefined,
+  selectedExpense: Pick<Expense, 'incurredAt' | 'amountV2'> | null | undefined,
+  selectedContribution: Pick<Order, 'createdAt' | 'totalAmount'> | null | undefined,
 ):
   | {
       amount?: boolean;
@@ -16,14 +16,14 @@ export const getMatchInfo = (
     return {
       date: dayjs(row.date).isSame(selectedExpense.incurredAt, 'day'),
       amount:
-        Math.abs(row.amount.valueInCents) === Math.abs(selectedExpense.amountV2.valueInCents) &&
-        row.amount.currency === selectedExpense.amountV2.currency,
+        Math.abs(row.amount.valueInCents!) === Math.abs(selectedExpense.amountV2!.valueInCents!) &&
+        row.amount.currency === selectedExpense.amountV2!.currency,
     };
   } else if (selectedContribution) {
     return {
       date: dayjs(row.date).isSame(selectedContribution.createdAt, 'day'),
       amount:
-        Math.abs(row.amount.valueInCents) === Math.abs(selectedContribution.totalAmount.valueInCents) &&
+        Math.abs(row.amount.valueInCents!) === Math.abs(selectedContribution.totalAmount.valueInCents!) &&
         row.amount.currency === selectedContribution.totalAmount.currency,
     };
   } else {

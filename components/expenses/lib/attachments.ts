@@ -9,7 +9,7 @@ export const attachmentDropzoneParams = {
   limit: 15, // Max 15 files per upload
 };
 
-export const expenseTypeSupportsAttachments = (type: ExpenseType) => {
+export const expenseTypeSupportsAttachments = (type: ExpenseType | null | undefined) => {
   return (
     type === ExpenseType.INVOICE ||
     type === ExpenseType.GRANT ||

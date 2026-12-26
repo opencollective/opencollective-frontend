@@ -4,7 +4,14 @@ import { ChevronDown } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../lib/errors';
-import type { Account, AccountingCategory, Host, Order } from '../../lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  AccountingCategory,
+  EditOrderAccountingCategoryMutation,
+  EditOrderAccountingCategoryMutationVariables,
+  Host,
+  Order,
+} from '../../lib/graphql/types/v2/graphql';
 import { cn } from '../../lib/utils';
 
 import AccountingCategorySelect from '../AccountingCategorySelect';
@@ -27,7 +34,9 @@ const updateOrderAccountingCategoryMutation = gql /* GraphQL */ `
 `;
 
 type AccountingCategoryPillProps = {
-  order: Pick<Order, 'id'> & { accountingCategory?: Pick<AccountingCategory, 'friendlyName' | 'name' | 'code' | 'id'> };
+  order: Pick<Order, 'id'> & {
+    accountingCategory?: Pick<AccountingCategory, 'friendlyName' | 'name' | 'code' | 'id'> | null;
+  };
   canEdit: boolean;
   account: Pick<Account, 'id' | 'slug'>;
   host: Pick<Host, 'id' | 'slug' | 'type'> & {
@@ -43,7 +52,7 @@ type AccountingCategoryPillProps = {
 
 const BADGE_CLASS = cn('red rounded-lg bg-neutral-100 px-3 py-1 text-xs font-medium text-neutral-800');
 
-const getCategoryLabel = (category: Pick<AccountingCategory, 'friendlyName' | 'name'>) => {
+const getCategoryLabel = (category: Pick<AccountingCategory, 'friendlyName' | 'name'> | null | undefined) => {
   if (!category) {
     return <FormattedMessage id="accountingCategory.doNotKnow" defaultMessage="Unknown category" />;
   } else if (category) {
@@ -59,7 +68,10 @@ export const OrderAdminAccountingCategoryPill = ({
   buttonClassName,
 }: Omit<AccountingCategoryPillProps, 'canEdit'>) => {
   const intl = useIntl();
-  const [updateOrder, { loading }] = useMutation(updateOrderAccountingCategoryMutation);
+  const [updateOrder, { loading }] = useMutation<
+    EditOrderAccountingCategoryMutation,
+    EditOrderAccountingCategoryMutationVariables
+  >(updateOrderAccountingCategoryMutation);
   const { toast } = useToast();
   return (
     <AccountingCategorySelect

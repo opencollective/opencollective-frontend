@@ -8,14 +8,14 @@ import type {
 
 export interface ExpenseItemFormValues {
   id?: string;
-  incurredAt: Date;
+  incurredAt: Date | string | null;
   description: string;
   amountV2: AmountInput;
   url?: string;
   __isNew?: boolean;
-  __parsingResult?: UploadFileResult['parsingResult']['expense'];
+  __parsingResult?: NonNullable<UploadFileResult['parsingResult']>['expense'];
   __isUploading?: boolean;
-  __file?: { name?: string; path?: string };
+  __file?: { name?: string | null; path?: string | null };
   __fromInput?: 'multi';
 }
 

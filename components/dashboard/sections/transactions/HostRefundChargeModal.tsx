@@ -279,7 +279,7 @@ type AllocationGroupData = {
 type PrincipalAccount = NonNullable<TransactionData['account'] | TransactionData['oppositeAccount']>;
 
 type RefundAllocation = {
-  currency?: string;
+  currency?: string | null;
   principalAccount?: PrincipalAccount | null;
   principalOutflowAmount: number;
   refundAmount: number;
@@ -461,7 +461,8 @@ const buildRefundAllocation = (transaction: TransactionData, intl: IntlShape): R
     groups.set(key, group);
   };
 
-  const entries: AllocationEntry[] = [transaction, ...(transaction.relatedTransactions ?? [])];
+  // The API returns no `null` related transactions
+  const entries = [transaction, ...(transaction.relatedTransactions ?? [])] as AllocationEntry[];
 
   entries
     .filter(entry => entry.type === TransactionType.CREDIT)
@@ -545,7 +546,7 @@ const AccountSummary: React.FC<{ account: AllocationAccount | null | undefined }
   return account ? <AccountHoverCard account={account} trigger={accountTrigger} /> : accountTrigger;
 };
 
-const ContributionDetail: React.FC<{ transaction: TransactionData; amount: number; currency?: string }> = ({
+const ContributionDetail: React.FC<{ transaction: TransactionData; amount: number; currency?: string | null }> = ({
   transaction,
   amount,
   currency,

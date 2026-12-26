@@ -22,16 +22,15 @@ export const FullscreenFlowLoadingPlaceholder = ({ handleOnClose }: { handleOnCl
         className="overflow-hidden rounded-none bg-[#F8FAFC]/90 p-0 sm:max-w-screen sm:min-w-screen sm:rounded-none sm:p-0"
         onEscapeKeyDown={e => {
           e.preventDefault();
-          if (open) {
-            handleOnClose?.();
-          }
+          // Always close on Escape (the dialog's own close is prevented above, so this is the only call)
+          handleOnClose?.();
         }}
       >
-        <div className="flex max-h-screen min-h-screen max-w-screen min-w-screen flex-col overflow-hidden">
+        <div className="flex h-dvh max-w-screen min-w-screen flex-col overflow-hidden">
           {Boolean(handleOnClose) && (
             <header className="flex min-w-screen items-center justify-end px-4 py-3">
               <Button
-                onClick={() => handleOnClose()}
+                onClick={() => handleOnClose?.()}
                 variant="ghost"
                 className="flex cursor-pointer items-center gap-2 px-4 py-3 text-base leading-5 font-medium text-slate-800"
                 asChild

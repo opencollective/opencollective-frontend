@@ -7,10 +7,13 @@ import { Eye } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '../../../../lib/errors';
-import { editCollectiveSettingsMutation } from '../../../../lib/graphql/v1/mutations';
-import { API_V1_CONTEXT } from '@/lib/graphql/helpers';
-import type { Account } from '@/lib/graphql/types/v2/graphql';
+import type {
+  Account,
+  EditAccountSettingMutation,
+  EditAccountSettingMutationVariables,
+} from '@/lib/graphql/types/v2/graphql';
 
+import { editAccountSettingsMutation } from '../../../edit-collective/mutations';
 import SettingsSectionTitle from '../../../edit-collective/sections/SettingsSectionTitle';
 import MessageBox from '../../../MessageBox';
 import { Button } from '../../../ui/Button';
@@ -45,9 +48,10 @@ const InvoicesReceipts = ({
   const { toast } = useToast();
   const defaultReceipt = useReceipt({ template: ReceiptTemplate.Default, settings: account.settings });
   const alternativeReceipt = useReceipt({ template: ReceiptTemplate.Alternative, settings: account.settings });
-  const [setSettings, { loading, error, data }] = useMutation(editCollectiveSettingsMutation, {
-    context: API_V1_CONTEXT,
-  });
+  const [setSettings, { loading, error, data }] = useMutation<
+    EditAccountSettingMutation,
+    EditAccountSettingMutationVariables
+  >(editAccountSettingsMutation);
   const [hasAlternativeReceipt, setHasAlternativeReceipt] = React.useState(
     alternativeReceipt.values.title !== undefined,
   );
@@ -55,19 +59,19 @@ const InvoicesReceipts = ({
   const [previewDialogOpen, setPreviewDialogOpen] = React.useState(false);
   const [previewTemplate, setPreviewTemplate] = React.useState<ReceiptTemplate>(ReceiptTemplate.Default);
   const isSaved =
-    get(data, 'editCollective.settings.invoice.templates.default.title') === defaultReceipt.values.title &&
-    get(data, 'editCollective.settings.invoice.templates.alternative.title') === alternativeReceipt.values.title;
+    get(data, 'editAccountSetting.settings.invoice.templates.default.title') === defaultReceipt.values.title &&
+    get(data, 'editAccountSetting.settings.invoice.templates.alternative.title') === alternativeReceipt.values.title;
   const infoIsSaved =
-    get(data, 'editCollective.settings.invoice.templates.default.info') === defaultReceipt.values.info &&
-    get(data, 'editCollective.settings.invoice.templates.alternative.info') === alternativeReceipt.values.info;
+    get(data, 'editAccountSetting.settings.invoice.templates.default.info') === defaultReceipt.values.info &&
+    get(data, 'editAccountSetting.settings.invoice.templates.alternative.info') === alternativeReceipt.values.info;
   const embeddedImageIsSaved =
-    get(data, 'editCollective.settings.invoice.templates.default.embeddedImage') ===
+    get(data, 'editAccountSetting.settings.invoice.templates.default.embeddedImage') ===
       defaultReceipt.values.embeddedImage &&
-    get(data, 'editCollective.settings.invoice.templates.alternative.embeddedImage') ===
+    get(data, 'editAccountSetting.settings.invoice.templates.alternative.embeddedImage') ===
       alternativeReceipt.values.embeddedImage;
 
   // For Bill To
-  const getInExpenseTemplate = (account, field: string) =>
+  const getInExpenseTemplate = (account: Pick<Account, 'settings'>, field: string) =>
     get(account, `settings.invoice.expenseTemplates.default.${field}`);
   const [billTo, setBillTo] = React.useState<string | undefined>(getInExpenseTemplate(account, 'billTo'));
   const billToIsSaved = getInExpenseTemplate(account, 'billTo') === billTo;
@@ -243,11 +247,9 @@ const InvoicesReceipts = ({
           onClick={() => {
             setSettings({
               variables: {
-                id: account.legacyId,
-                settings: {
-                  ...account.settings,
-                  invoice: getInvoiceTemplatesObj(),
-                },
+                account: { legacyId: account.legacyId },
+                key: 'invoice',
+                value: getInvoiceTemplatesObj(),
               },
             });
             setIsFieldChanged(false);

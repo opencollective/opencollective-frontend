@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Column, Table } from '@tanstack/react-table';
+import type { RowData } from '@tanstack/react-table';
 import { clsx } from 'clsx';
 import { ArrowDown10, ArrowDownZA, ArrowUp10, ArrowUpDown, ArrowUpZA, CheckIcon, EyeOff, Filter } from 'lucide-react';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -16,7 +16,9 @@ import {
   DropdownMenuTrigger,
 } from '../ui/DropdownMenu';
 
-interface ColumnHeaderProps<TData, TValue> {
+import type { Column, Table } from './tableFeatures';
+
+interface ColumnHeaderProps<TData extends RowData, TValue> {
   table: Table<TData>;
   column: Column<TData, TValue>;
   sortField?: string;
@@ -24,7 +26,7 @@ interface ColumnHeaderProps<TData, TValue> {
   sortType?: 'alphabetic' | 'numerical';
 }
 
-export function ColumnHeader<TData, TValue>({
+export function ColumnHeader<TData extends RowData, TValue>({
   table,
   column,
   sortField,
@@ -33,8 +35,9 @@ export function ColumnHeader<TData, TValue>({
 }: ColumnHeaderProps<TData, TValue>) {
   const intl = useIntl();
   const [open, setOpen] = React.useState(false);
-  const { queryFilter } = table.options.meta;
-  const { labelMsg, align } = column.columnDef.meta;
+  // DataTable always sets the table meta; the column meta was already destructured unconditionally
+  const { queryFilter } = table.options.meta!;
+  const { labelMsg, align } = column.columnDef.meta!;
   filterKey = filterKey ?? column.id;
   const [addingFilter, setAddingFilter] = React.useState(false);
   const [tmpFilterValue, setTmpFilterValue] = React.useState(queryFilter?.values[filterKey]);

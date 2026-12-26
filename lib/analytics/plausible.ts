@@ -54,6 +54,13 @@ export function normalizeLocation(href: string): string {
     );
   }
 
+  // Only keep the parameters that are used in the reports
+  for (const param of [...url.searchParams.keys()]) {
+    if (!/^(utm_\w+|gclid|msclkid|ref|source|status)$/.test(param)) {
+      url.searchParams.delete(param);
+    }
+  }
+
   return url.href;
 }
 
@@ -64,11 +71,11 @@ export function normalizeLocation(href: string): string {
     window.plausible =
       window.plausible ||
       function (...args) {
-        (window.plausible.q = window.plausible.q || []).push(args);
+        (window.plausible!.q = window.plausible!.q || []).push(args); // Only callable once set
       };
   }
 
-  let lastLocationPathName;
+  let lastLocationPathName: string | undefined;
 
   function trackPageView() {
     if (lastLocationPathName === location.pathname) {

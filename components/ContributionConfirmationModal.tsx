@@ -48,7 +48,8 @@ const ContributionConfirmationModal = ({
           </DialogTitle>
         </DialogHeader>
         <ConfirmContributionForm
-          order={order}
+          // The dialog content is only rendered once there is an order to confirm
+          order={order!}
           onSubmit={() => setSubmitting(true)}
           onFailure={() => setSubmitting(false)}
           onSuccess={() => {

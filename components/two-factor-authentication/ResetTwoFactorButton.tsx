@@ -46,9 +46,10 @@ export function ResetTwoFactorButton(props: ResetTwoFactorButtonProps) {
   const prompt = useTwoFactorAuthenticationPrompt();
 
   const onRemoveConfirmation = React.useCallback(async () => {
-    let twoFactorResult: { code: string; type: string };
+    let twoFactorResult: NonNullable<Awaited<ReturnType<typeof prompt.open>>>;
     try {
-      twoFactorResult = await prompt.open({ supportedMethods: ['recovery_code'], allowRecovery: true });
+      // The prompt only returns nothing when it is already open
+      twoFactorResult = (await prompt.open({ supportedMethods: ['recovery_code'], allowRecovery: true }))!;
     } catch {
       return;
     }

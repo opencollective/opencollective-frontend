@@ -3,7 +3,13 @@ import type { IntlShape } from 'react-intl';
 
 import type { Views } from '../../../../lib/filters/filter-types';
 import { gql } from '../../../../lib/graphql/helpers';
-import type { AccountOrdersFilter, HostContext, OppositeAccountScope } from '../../../../lib/graphql/types/v2/graphql';
+import type {
+  AccountOrdersFilter,
+  HostContext,
+  IncomingOutgoingContributionViewCountsQuery,
+  IncomingOutgoingContributionViewCountsQueryVariables,
+  OppositeAccountScope,
+} from '../../../../lib/graphql/types/v2/graphql';
 import { ContributionFrequency, OrderStatus } from '../../../../lib/graphql/types/v2/graphql';
 
 import type { FilterValues } from './filters';
@@ -156,19 +162,23 @@ export function useFetchContributionViewCounts({
   filter: AccountOrdersFilter;
   oppositeAccountScope?: OppositeAccountScope;
 }): UseIncomingOutgoingContributionViewCountsResult {
-  const { data, loading, refetch } = useQuery(incomingOutgoingContributionViewCountsQuery, {
+  const { data, loading, refetch } = useQuery<
+    IncomingOutgoingContributionViewCountsQuery,
+    IncomingOutgoingContributionViewCountsQueryVariables
+  >(incomingOutgoingContributionViewCountsQuery, {
     variables: { slug, hostContext, filter, oppositeAccountScope },
 
     fetchPolicy: typeof window !== 'undefined' ? 'cache-and-network' : 'cache-first',
   });
 
   const account = data?.account;
+  // The API always counts these collections
   const viewCounts: IncomingOutgoingContributionViewCounts = {
-    [IncomingOutgoingContributionTabs.ALL]: account?.ALL?.totalCount,
-    [IncomingOutgoingContributionTabs.RECURRING]: account?.RECURRING?.totalCount,
-    [IncomingOutgoingContributionTabs.ONETIME]: account?.ONETIME?.totalCount,
-    [IncomingOutgoingContributionTabs.PAUSED]: account?.PAUSED?.totalCount,
-    [IncomingOutgoingContributionTabs.CANCELED]: account?.CANCELED?.totalCount,
+    [IncomingOutgoingContributionTabs.ALL]: account?.ALL?.totalCount as number | undefined,
+    [IncomingOutgoingContributionTabs.RECURRING]: account?.RECURRING?.totalCount as number | undefined,
+    [IncomingOutgoingContributionTabs.ONETIME]: account?.ONETIME?.totalCount as number | undefined,
+    [IncomingOutgoingContributionTabs.PAUSED]: account?.PAUSED?.totalCount as number | undefined,
+    [IncomingOutgoingContributionTabs.CANCELED]: account?.CANCELED?.totalCount as number | undefined,
   };
 
   return {
