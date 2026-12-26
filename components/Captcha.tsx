@@ -93,6 +93,29 @@ export const resetCaptcha = () => {
   }
 };
 
+/** Width of the normal hCaptcha widget, in pixels. Turnstile's is slightly smaller. */
+const NORMAL_WIDGET_WIDTH = 303;
+
+/**
+ * hCaptcha and Turnstile widgets have a fixed width: picks the one that fits in the parent of the returned ref.
+ * It's only measured once, because changing the size of a widget resets it.
+ */
+const useWidgetSize = () => {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [size, setSize] = React.useState<'normal' | 'compact' | null>(null);
+
+  React.useLayoutEffect(() => {
+    const parent = ref.current?.parentElement;
+    if (parent) {
+      const { paddingLeft, paddingRight } = window.getComputedStyle(parent);
+      const width = parent.clientWidth - (parseFloat(paddingLeft) || 0) - (parseFloat(paddingRight) || 0);
+      setSize(width > 0 && width < NORMAL_WIDGET_WIDTH ? 'compact' : 'normal');
+    }
+  }, []);
+
+  return { ref, size };
+};
+
 /**
  * @type {React.ForwardRefExoticComponent<{ onVerify: (result) => void;}>}
  */
@@ -104,6 +127,7 @@ const Captcha = React.forwardRef<HCaptcha, CaptchaProps>(
     const handleVerify = (obj: CaptchaResult) => {
       onVerify({ ...obj, provider });
     };
+    const { ref: containerRef, size } = useWidgetSize();
     const reportedTurnstileErrorCodes = React.useRef(new Set<string>());
     const handleError = (err: unknown) => {
       Sentry.captureException(err);
@@ -141,10 +165,11 @@ const Captcha = React.forwardRef<HCaptcha, CaptchaProps>(
     let captcha = null;
 
     if (provider === PROVIDERS.HCAPTCHA && HCAPTCHA_SITEKEY) {
-      captcha = (
+      captcha = size && (
         <HCaptcha
           ref={captchaRef}
           sitekey={HCAPTCHA_SITEKEY}
+          size={size}
           onVerify={token => handleVerify({ provider, token })}
           onError={handleError}
         />
@@ -152,7 +177,7 @@ const Captcha = React.forwardRef<HCaptcha, CaptchaProps>(
     } else if (provider === PROVIDERS.RECAPTCHA && RECAPTCHA_SITE_KEY) {
       captcha = <ReCaptcha onVerify={handleVerify} onError={handleError} {...props} />;
     } else if (provider === PROVIDERS.TURNSTILE) {
-      captcha = (
+      captcha = size && (
         <Turnstile
           sitekey={TURNSTILE_SITE_KEY!} // Required when the Turnstile provider is used
           onVerify={token => handleVerify({ provider, token })}
@@ -160,12 +185,17 @@ const Captcha = React.forwardRef<HCaptcha, CaptchaProps>(
           appearance="execute"
           refreshExpired="auto"
           theme="light"
+          size={size}
           {...props}
         />
       );
     }
 
-    return <Box data-cy="captcha">{captcha}</Box>;
+    return (
+      <Box ref={containerRef} data-cy="captcha">
+        {captcha}
+      </Box>
+    );
   },
 );
 
