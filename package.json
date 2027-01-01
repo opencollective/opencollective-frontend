@@ -205,7 +205,7 @@
     "@formatjs/cli": "^6.2.12",
     "@graphql-codegen/cli": "7.4.6",
     "@graphql-codegen/client-preset": "5.3.0",
-    "@graphql-eslint/eslint-plugin": "^4.4.0",
+    "@graphql-eslint/eslint-plugin": "^5.0.0",
     "@next/bundle-analyzer": "16.5.3",
     "@playwright/test": "1.66.1",
     "@tailwindcss/typography": "^0.5.13",
