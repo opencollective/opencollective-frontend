@@ -38,6 +38,7 @@ export const accountExpensesQuery = gql`
     $fetchGrantHistory: Boolean!
     $hostSlug: String
     $includeFiscalHostNote: Boolean! = false
+    $includeSecurityChecks: Boolean! = false
   ) {
     expenses(
       account: $account
@@ -71,6 +72,12 @@ export const accountExpensesQuery = gql`
       nodes {
         id
         ...ExpensesListFields
+        securityChecks @include(if: $includeSecurityChecks) {
+          level
+          message
+          scope
+          details
+        }
         account {
           hostBlocks(host: { slug: $hostSlug }) @include(if: $includeFiscalHostNote) {
             reason

@@ -53,6 +53,7 @@ export const expensesPageQuery = gql`
     $sort: ChronologicalOrderInput
     $chargeHasReceipts: Boolean
     $virtualCards: [VirtualCardReferenceInput]
+    $includeSecurityChecks: Boolean! = false
   ) {
     account(slug: $accountSlug) {
       id
@@ -159,6 +160,12 @@ export const expensesPageQuery = gql`
       nodes {
         id
         ...ExpensesListFields
+        securityChecks @include(if: $includeSecurityChecks) {
+          level
+          message
+          scope
+          details
+        }
       }
     }
     # limit: 1 as current best practice to avoid the API fetching entries it doesn't need
@@ -230,6 +237,7 @@ const Expenses = ({ account, expenses: _expenses, direction }: ExpensesProps) =>
       },
     },
     accountSlug: account?.slug,
+    includeSecurityChecks: Boolean(LoggedInUser?.isHostAdmin(account)),
     ...queryFilter.variables,
   };
 

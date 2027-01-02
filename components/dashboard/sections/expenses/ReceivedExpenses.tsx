@@ -16,6 +16,7 @@ import {
   ExpenseType,
   PayoutMethodType,
 } from '../../../../lib/graphql/types/v2/graphql';
+import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 
 import MessageBoxGraphqlError from '@/components/MessageBoxGraphqlError';
@@ -24,6 +25,7 @@ import ExpensesList from '../../../expenses/ExpensesList';
 import StyledButton from '../../../StyledButton';
 import { SubmitExpenseFlow } from '../../../submit-expense/SubmitExpenseFlow';
 import { Button } from '../../../ui/Button';
+import { DashboardContext } from '../../DashboardContext';
 import DashboardHeader from '../../DashboardHeader';
 import { EmptyResults } from '../../EmptyResults';
 import ComboSelectFilter from '../../filters/ComboSelectFilter';
@@ -105,6 +107,8 @@ const ROUTE_PARAMS = ['slug', 'section', 'subpath'];
 
 const ReceivedExpenses = ({ accountSlug }: DashboardSectionProps) => {
   const router = useRouter();
+  const { account } = React.useContext(DashboardContext);
+  const { LoggedInUser } = useLoggedInUser();
   const [isExpenseFlowOpen, setIsExpenseFlowOpen] = React.useState(false);
 
   const {
@@ -154,6 +158,7 @@ const ReceivedExpenses = ({ accountSlug }: DashboardSectionProps) => {
         fetchHostForExpenses: false, // Already fetched at the root level
         hasAmountInCreatedByAccountCurrency: false,
         fetchGrantHistory: false,
+        includeSecurityChecks: Boolean(LoggedInUser?.isHostAdmin(account)),
         ...queryFilter.variables,
       } as AccountExpensesQueryVariables,
       // Revalidate on mount so newly submitted expenses appear without a manual refresh

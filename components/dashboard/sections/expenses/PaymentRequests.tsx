@@ -16,6 +16,7 @@ import {
   type PaymentRequestsMetadataQueryVariables,
   PayoutMethodType,
 } from '../../../../lib/graphql/types/v2/graphql';
+import useLoggedInUser from '../../../../lib/hooks/useLoggedInUser';
 import useQueryFilter from '../../../../lib/hooks/useQueryFilter';
 import { FEATURES, isFeatureEnabled } from '@/lib/allowed-features';
 import { hasAccountMoneyManagement } from '@/lib/collective';
@@ -118,6 +119,7 @@ const PaymentRequests = ({ accountSlug }: DashboardSectionProps) => {
   const client = useApolloClient();
   const [isExpenseFlowOpen, setIsExpenseFlowOpen] = React.useState(false);
   const { account } = useContext(DashboardContext);
+  const { LoggedInUser } = useLoggedInUser();
 
   const views: Views<FilterValues> = useMemo(
     () => [
@@ -223,6 +225,7 @@ const PaymentRequests = ({ accountSlug }: DashboardSectionProps) => {
         fetchHostForExpenses: false, // Already fetched at the root level
         hasAmountInCreatedByAccountCurrency: false,
         fetchGrantHistory: false,
+        includeSecurityChecks: Boolean(LoggedInUser?.isHostAdmin(account)),
         ...queryFilter.variables,
       } as AccountExpensesQueryVariables,
       // Revalidate on mount so newly submitted expenses appear without a manual refresh
