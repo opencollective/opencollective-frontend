@@ -42,7 +42,7 @@ export const getNextChargeDate = (
 export const toIsoDateStr = (date: Date) => {
   const year = date.getFullYear();
   const month = date.getMonth() + 1;
-  const day = date.getUTCDate();
+  const day = date.getDate();
   return `${year}-${padStart(month.toString(), 2, '0')}-${padStart(day.toString(), 2, '0')}`;
 };
 
