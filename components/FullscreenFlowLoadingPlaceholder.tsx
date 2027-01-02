@@ -19,7 +19,7 @@ export const FullscreenFlowLoadingPlaceholder = ({ handleOnClose }: { handleOnCl
       <DialogContent
         hideCloseButton
         overlayClassName="p-0 sm:p-0"
-        className="overflow-hidden rounded-none bg-[#F8FAFC]/90 p-0 sm:max-w-screen sm:min-w-screen sm:rounded-none sm:p-0"
+        className="overflow-hidden rounded-none bg-slate-50/90 p-0 sm:max-w-screen sm:min-w-screen sm:rounded-none sm:p-0"
         onEscapeKeyDown={e => {
           e.preventDefault();
           // Always close on Escape (the dialog's own close is prevented above, so this is the only call)

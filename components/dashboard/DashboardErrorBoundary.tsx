@@ -61,9 +61,7 @@ function DashboardErrorFallback({ error }: { error: unknown }) {
         {errorMessage && isDevelopment && (
           <Alert variant="destructive" className="mt-4 w-full">
             <AlertTitle className="flex items-center gap-2">
-              <span className="rounded bg-yellow-100 px-2 py-1 text-xs font-normal text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200">
-                Dev Only
-              </span>
+              <span className="rounded bg-yellow-100 px-2 py-1 text-xs font-normal text-yellow-800">Dev Only</span>
               Error Details
             </AlertTitle>
             <Separator className="mt-2 mb-3 bg-red-200" />

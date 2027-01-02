@@ -12,7 +12,7 @@ import CollectiveSettings from './CollectiveSettings';
 import type { NotificationsAccount } from './types';
 
 const CollectiveContainer = styled(Flex)`
-  border: 1px solid rgba(50, 51, 52, 0.1);
+  border: 1px solid ${props => props.theme.colors.black[200]};
 `;
 
 const GroupView = ({

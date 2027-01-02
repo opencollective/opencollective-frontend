@@ -110,8 +110,8 @@ const ItemContainer = styled.div<{ isDragging?: boolean; isDragOverlay?: boolean
   ${props =>
     props.isDragging &&
     css`
-      border-color: #99c9ff;
-      background: #f0f8ff;
+      border-color: ${props.theme.colors.primary[300]};
+      background: ${props.theme.colors.primary[50]};
       & > * {
         opacity: 0;
       }
@@ -119,12 +119,12 @@ const ItemContainer = styled.div<{ isDragging?: boolean; isDragOverlay?: boolean
 
   background: ${props =>
     props.isDragging
-      ? '#f0f8ff'
+      ? props.theme.colors.primary[50]
       : !props.isDragOverlay
         ? 'transparent'
         : props.isSubSection
           ? props.theme.colors.black[100]
-          : 'white'};
+          : props.theme.colors.white.full};
 
   ${props =>
     props.isDragOverlay &&

@@ -23,7 +23,7 @@ const FilterLabel = styled.label`
   line-height: 14px;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: #9d9fa3;
+  color: ${props => props.theme.colors.black[500]};
 `;
 
 type ActivityFiltersProps = {

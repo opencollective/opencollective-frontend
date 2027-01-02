@@ -213,7 +213,7 @@ const Indicator = styled.div`
   border-radius: 50%;
   color: #fff;
   padding: 9px;
-  border: 1px solid #fff;
+  border: 1px solid ${themeGet('colors.white.full')};
   background-color: ${themeGet('colors.red.500')};
   font-size: 10px;
   font-weight: 700;

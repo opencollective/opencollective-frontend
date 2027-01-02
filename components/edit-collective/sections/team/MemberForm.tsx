@@ -23,7 +23,7 @@ import { P } from '../../../Text';
 import { Textarea } from '../../../ui/Textarea';
 
 const MemberContainer = styled(Container)`
-  border: 1px solid #dcdee0;
+  border: 1px solid ${props => props.theme.colors.black[300]};
   border-radius: 10px;
   max-width: 250px;
   padding: 16px;
@@ -130,14 +130,14 @@ const MemberForm = (props: MemberFormProps) => {
               {/* `Avatar` falls back when there's no image */}
               <Avatar src={get(memberCollective, 'imageUrl')!} radius={48} />
               <Container mt={13} position="absolute" bottom="-10%" right="-10%">
-                <Avatar type={CollectiveType.COLLECTIVE} backgroundColor="#ffffff" src={collectiveImg} radius={20} />
+                <Avatar type={CollectiveType.COLLECTIVE} backgroundColor="white.full" src={collectiveImg} radius={20} />
               </Container>
             </Container>
             <Box mx={10}>
               <P fontSize="16px" lineHeight="24px" fontWeight={500}>
                 {get(memberCollective, 'name')}
               </P>
-              <P fontSize="13px" lineHeight="20px" color="#4E5052" fontWeight={400}>
+              <P fontSize="13px" lineHeight="20px" color="black.700" fontWeight={400}>
                 {formatMemberRole(intl, get(member, 'role'))}
               </P>
             </Box>

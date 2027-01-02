@@ -39,7 +39,7 @@ const MaskSVG = (props: React.SVGProps<SVGSVGElement>) => (
     </defs>
     <g>
       <path
-        fill="#fff"
+        fill="var(--color-white)"
         fillOpacity="1"
         strokeWidth="1.019"
         d="M-29.076-51.033V94.016h350.922v-145.05zm7.889 10.678h320.992v122.23l-30.217.016C148.917 81.89 42.4 33.48-21.188-40.355z"
@@ -199,7 +199,7 @@ const StyledCollectiveCard = ({
       </Container>
       <Container position="relative">
         <Container height={74} px={3} pt={26}>
-          <Container borderRadius={borderRadius} background="white" width={48} border="3px solid white">
+          <Container borderRadius={borderRadius} bg="white.full" width={48} border="3px solid" borderColor="white.full">
             <CollectiveContainer useLink={useLink} collective={collective}>
               <Avatar data-cy="collective-avatar" collective={collective} radius={48} />
             </CollectiveContainer>

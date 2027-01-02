@@ -10,7 +10,7 @@ import { Sheet, SheetContent } from '../ui/Sheet';
 const StyledCloseButton = styled(StyledRoundButton)`
   width: 32px;
   height: 32px;
-  color: #4b5563;
+  color: ${props => props.theme.colors.black[700]};
   display: flex;
   align-items: center;
   justify-content: center;

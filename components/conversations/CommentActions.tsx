@@ -35,7 +35,7 @@ import { CommentMetadata } from './CommentMetadata';
 const AdminActionsPopupContainer = styled(Flex)`
   flex-direction: column;
   background: ${props => props.theme.colors.white.full};
-  border: 1px solid rgba(49, 50, 51, 0.1);
+  border: 1px solid ${props => props.theme.colors.black[200]};
   border-radius: 8px;
   box-shadow: 0px 4px 8px rgba(20, 20, 20, 0.16);
   width: 184px;
@@ -279,7 +279,7 @@ const CommentActions = ({
             )
           }
         >
-          <StyledHr mb={4} borderColor="#e1e4e6" />
+          <StyledHr mb={4} borderColor="black.300" />
           {isConversationRoot && (
             <MessageBox type="warning" withIcon mb={3}>
               <FormattedMessage
@@ -288,7 +288,7 @@ const CommentActions = ({
               />
             </MessageBox>
           )}
-          <Container padding={2} borderRadius={8} border="1px solid #e1e4e6">
+          <Container padding={2} borderRadius={8} border="1px solid" borderColor="black.300">
             <CommentMetadata comment={comment} />
             <Container mt={3} maxHeight={150} overflowY="auto">
               <HTMLContent content={comment.html ?? undefined} fontSize="12px" data-cy="comment-body" />

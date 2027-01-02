@@ -40,7 +40,13 @@ const TopBarIcon = ({
             <Image width={32} height={32} src="/static/images/oc-logo-watercolor-256.png" alt="Open Collective" />{' '}
             {!provider && (
               <div className="mx-2 hidden lg:block">
-                <Image height={21} width={141} src="/static/images/logotype.svg" alt="Open Collective" />
+                <Image
+                  height={21}
+                  width={141}
+                  src="/static/images/logotype.svg"
+                  alt="Open Collective"
+                  className="dark:hue-rotate-180 dark:invert"
+                />
               </div>
             )}
           </React.Fragment>
@@ -198,7 +204,7 @@ const TopBar = ({ showSearch = true, showMenuItems = true, showProfileAndChangel
 
               {showSearch && (
                 <React.Fragment>
-                  <div className="h-5 border-r border-[#DCDDE0]" />
+                  <div className="h-5 border-r border-slate-200" />
                   <NavButton onClick={() => setShowSearchModal(true)}>
                     <div className="flex items-center">
                       <SearchIcon fill="#75777A" size={18} />

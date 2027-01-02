@@ -346,7 +346,7 @@ const Label = styled(Span)`
   margin-right: 8px;
   line-height: 18px;
   word-break: break-word;
-  color: #4e5052;
+  color: ${props => props.theme.colors.black[700]};
   ${color}
   ${typography}
   font-size: 12px;
@@ -367,7 +367,7 @@ const Amount = styled.span`
 const SectionLabel = styled.p`
   font-size: 9px;
   font-weight: 500;
-  color: #4e5052;
+  color: ${props => props.theme.colors.black[700]};
   margin: 5px 0;
   text-transform: uppercase;
 `;
@@ -875,7 +875,7 @@ const PayExpenseModal = ({
                 </AmountLine>
               ))}
               {amounts.paymentProcessorFee && (
-                <AmountLine borderTop="0.8px dashed #9D9FA3">
+                <AmountLine borderTop="0.8px dashed" borderColor="black.500">
                   <Label>
                     <FormattedMessage id="PayExpense.ProcessorFeesInput" defaultMessage="Payment processor fees" />
                   </Label>
@@ -893,7 +893,7 @@ const PayExpenseModal = ({
                   </Amount>
                 </AmountLine>
               )}
-              <AmountLine borderTop="1px solid #4E5052" pt={11}>
+              <AmountLine borderTop="1px solid" borderColor="black.700" pt={11}>
                 <Label color="black.900" fontWeight="600">
                   {amounts.paymentProcessorFee !== null ? (
                     <FormattedMessage id="TotalAmount" defaultMessage="Total amount" />

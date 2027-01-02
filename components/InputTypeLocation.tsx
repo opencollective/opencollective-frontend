@@ -35,10 +35,9 @@ const GeoSuggestItem = styled(Geosuggest)`
   }
   .geosuggest__input {
     min-height: 36px;
-    border: 1px solid #dcdee0;
-    border-color: #dcdee0;
+    border: 1px solid ${themeGet('colors.black.300')};
     border-radius: 4px;
-    color: #313233;
+    color: ${themeGet('colors.black.800')};
     overflow: scroll;
     max-height: 100%;
     min-width: 0;
@@ -53,7 +52,7 @@ const GeoSuggestItem = styled(Geosuggest)`
     padding-right: 8px;
     box-sizing: border-box;
     outline: none;
-    background-color: #ffffff;
+    background-color: ${themeGet('colors.white.full')};
     border-color: ${themeGet('colors.black.300')};
     box-sizing: border-box;
     &:disabled {
@@ -80,8 +79,8 @@ const GeoSuggestItem = styled(Geosuggest)`
     max-height: 25em;
     padding: 0;
     margin-top: -2px;
-    background: #fff;
-    border: 1px solid #cccccc;
+    background: ${themeGet('colors.white.full')};
+    border: 1px solid ${themeGet('colors.black.300')};
     border-radius: 4px;
     border-top-width: 0;
     overflow-x: hidden;
@@ -272,7 +271,7 @@ class InputTypeLocation extends React.Component<InputTypeLocationProps, InputTyp
               <StyledInputField
                 mt={3}
                 labelProps={{ fontWeight: '700', fontSize: '16px' }}
-                labelColor="#333333"
+                labelColor="black.800"
                 label="URL (public)"
                 error={this.state.eventUrlError}
               >

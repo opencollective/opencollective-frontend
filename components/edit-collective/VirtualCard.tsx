@@ -5,7 +5,7 @@ import { EllipsisVertical } from 'lucide-react';
 import type { IntlShape } from 'react-intl';
 import { FormattedMessage, useIntl } from 'react-intl';
 import type { DefaultTheme } from 'styled-components';
-import { styled } from 'styled-components';
+import { styled, ThemeProvider } from 'styled-components';
 import type { SpaceProps } from 'styled-system';
 import { margin } from 'styled-system';
 
@@ -25,6 +25,7 @@ import { VirtualCardLimitInterval } from '../../lib/graphql/types/v2/graphql';
 import useLoggedInUser from '../../lib/hooks/useLoggedInUser';
 import { getAvailableLimitString } from '../../lib/i18n/virtual-card-spending-limit';
 import { getDashboardObjectIdURL } from '../../lib/stripe/dashboard';
+import lightTheme from '../../lib/theme';
 
 import Avatar from '../Avatar';
 import ConfirmationModal from '../ConfirmationModal';
@@ -47,7 +48,7 @@ import DeleteVirtualCardModal from './DeleteVirtualCardModal';
 import EditVirtualCardModal from './EditVirtualCardModal';
 
 export const CardContainer = styled(Flex)`
-  border: 1px solid #dcdee0;
+  border: 1px solid ${props => props.theme.colors.black[300]};
   border-radius: 12px;
   background: #050505;
   position: relative;
@@ -465,66 +466,73 @@ const VirtualCard = (props: VirtualCardProps) => {
   return (
     <CardContainer flexDirection="column">
       <div />
-      <Box flexGrow={1} m="24px 24px 12px 24px">
-        <Flex fontSize="16px" lineHeight="24px" fontWeight="500" justifyContent="space-between">
-          <div className="truncate">{name}</div>
-          <StateLabel isActive={isActive}>
-            {(virtualCard.data.state || virtualCard.data.status).toUpperCase()}
-          </StateLabel>
-        </Flex>
-        {displayDetails ? (
-          <CardDetails virtualCard={virtualCard} />
-        ) : (
-          <React.Fragment>
-            <P mt="18px" fontSize="18px" fontWeight="700" lineHeight="26px" letterSpacing="0">
-              {cardNumber}
-            </P>
-            <Box mt="8px" fontSize="13px" fontWeight="500" lineHeight="20px" letterSpacing="0">
-              <StyledLink href={`/${virtualCard.account!.slug}`} color="white.full" $hoverColor="white.transparent.72">
-                <Avatar
-                  collective={virtualCard.account}
-                  radius="20px"
-                  display="inline-block"
-                  mr={2}
-                  verticalAlign="middle"
-                />{' '}
-                {virtualCard.account!.name}
-              </StyledLink>
-            </Box>
-            <P mt="16px" fontSize="11px" fontWeight="400" lineHeight="16px" letterSpacing="0">
-              {getLimitString({
-                ...virtualCard,
-                intl,
-              })}
-            </P>
-            <P mt="8px" fontSize="11px" fontWeight="400" lineHeight="16px" letterSpacing="0">
-              <FormattedMessage
-                id="VirtualCards.AssignedOnDateTo"
-                defaultMessage="Assigned on {createdAt, date, medium} to {assignedTo}"
-                values={{
-                  createdAt: new Date(virtualCard.createdAt),
-                  assignedTo: (
-                    <StyledLink
-                      href={`/${virtualCard.assignee!.slug}`}
-                      color="white.full"
-                      $hoverColor="white.transparent.72"
-                      fontWeight="700"
-                    >
-                      {virtualCard.assignee!.name}
-                    </StyledLink>
-                  ),
-                }}
-              />
-            </P>
-          </React.Fragment>
-        )}
-      </Box>
+      {/* The card is black in both light and dark mode, its content always uses the light theme */}
+      <ThemeProvider theme={lightTheme}>
+        <Box flexGrow={1} m="24px 24px 12px 24px">
+          <Flex fontSize="16px" lineHeight="24px" fontWeight="500" justifyContent="space-between">
+            <div className="truncate">{name}</div>
+            <StateLabel isActive={isActive}>
+              {(virtualCard.data.state || virtualCard.data.status).toUpperCase()}
+            </StateLabel>
+          </Flex>
+          {displayDetails ? (
+            <CardDetails virtualCard={virtualCard} />
+          ) : (
+            <React.Fragment>
+              <P mt="18px" fontSize="18px" fontWeight="700" lineHeight="26px" letterSpacing="0">
+                {cardNumber}
+              </P>
+              <Box mt="8px" fontSize="13px" fontWeight="500" lineHeight="20px" letterSpacing="0">
+                <StyledLink
+                  href={`/${virtualCard.account!.slug}`}
+                  color="white.full"
+                  $hoverColor="white.transparent.72"
+                >
+                  <Avatar
+                    collective={virtualCard.account}
+                    radius="20px"
+                    display="inline-block"
+                    mr={2}
+                    verticalAlign="middle"
+                  />{' '}
+                  {virtualCard.account!.name}
+                </StyledLink>
+              </Box>
+              <P mt="16px" fontSize="11px" fontWeight="400" lineHeight="16px" letterSpacing="0">
+                {getLimitString({
+                  ...virtualCard,
+                  intl,
+                })}
+              </P>
+              <P mt="8px" fontSize="11px" fontWeight="400" lineHeight="16px" letterSpacing="0">
+                <FormattedMessage
+                  id="VirtualCards.AssignedOnDateTo"
+                  defaultMessage="Assigned on {createdAt, date, medium} to {assignedTo}"
+                  values={{
+                    createdAt: new Date(virtualCard.createdAt),
+                    assignedTo: (
+                      <StyledLink
+                        href={`/${virtualCard.assignee!.slug}`}
+                        color="white.full"
+                        $hoverColor="white.transparent.72"
+                        fontWeight="700"
+                      >
+                        {virtualCard.assignee!.name}
+                      </StyledLink>
+                    ),
+                  }}
+                />
+              </P>
+            </React.Fragment>
+          )}
+        </Box>
+      </ThemeProvider>
       <Flex
         style={{
           borderBottomLeftRadius: '12px',
           borderBottomRightRadius: '12px',
         }}
-        backgroundColor="#fff"
+        backgroundColor="white.full"
         color="black.900"
         minHeight="48px"
         px="24px"

@@ -4,7 +4,6 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 
 import { formatCurrency, roundCentsAmount } from '../../lib/currency-utils';
 import type { Currency } from '../../lib/graphql/types/v2/graphql';
-import theme from '../../lib/theme';
 
 import { Box, Flex } from '../Grid';
 import { I18nBold } from '../I18nFormatters';
@@ -188,12 +187,18 @@ export function PlatformTipContainer(props: PlatformTipContainerProps) {
         p={[16, 32]}
         mx={[16, 'none']}
         style={{ borderRadius: '15px' }}
-        backgroundColor={theme.colors.black[50]}
+        backgroundColor="black.50"
         data-cy="platform-tip-container"
         display={props.amount === 0 ? 'none' : 'block'}
       >
         <Flex alignItems="center" gap={10}>
-          <Image alt="Platform Tip" src="/static/images/platform-tip-jar.png" height={64} width={64} />
+          <Image
+            alt="Platform Tip"
+            src="/static/images/platform-tip-jar.png"
+            height={64}
+            width={64}
+            className="dark:invert"
+          />
           <Box flexGrow={1} fontWeight="500" fontSize="20px">
             <FormattedMessage defaultMessage="Help us keep Open Collective sustainable" id="15EPUo" />
           </Box>

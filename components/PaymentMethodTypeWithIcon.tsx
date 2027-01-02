@@ -24,11 +24,16 @@ type PaymentMethodTypeWithIconProps = {
 
 type PaymentMethodIconProps = { color?: string; size?: string | number };
 
+/** PayPal's brand color is too dark for dark surfaces */
+const PaypalMethodIcon = ({ color, ...props }: PaymentMethodIconProps) => (
+  <PaypalIcon color={color} className={color ? undefined : 'text-[#192f86] dark:text-blue-400'} {...props} />
+);
+
 const ICONS: Record<string, (props: PaymentMethodIconProps) => React.ReactElement> = {
   [PAYMENT_METHOD_TYPE.GIFTCARD]: ({ color, ...props }) => <GiftCard color={color || '#9D9FA3'} {...props} />,
   [PAYMENT_METHOD_TYPE.CREDITCARD]: ({ color, ...props }) => <CreditCard color={color || '#9D9FA3'} {...props} />,
-  [PAYMENT_METHOD_TYPE.PAYMENT]: ({ color, ...props }) => <PaypalIcon color={color || '#192f86'} {...props} />,
-  [PAYMENT_METHOD_TYPE.SUBSCRIPTION]: ({ color, ...props }) => <PaypalIcon color={color || '#192f86'} {...props} />,
+  [PAYMENT_METHOD_TYPE.PAYMENT]: PaypalMethodIcon,
+  [PAYMENT_METHOD_TYPE.SUBSCRIPTION]: PaypalMethodIcon,
   [PAYMENT_METHOD_TYPE.PAYMENT_INTENT]: ({ color, ...props }) => <StripeIcon color={color || '#6772e5'} {...props} />,
   OTHER: ({ color, ...props }) => <OtherIcon color={color || '#9D9FA3'} {...props} />,
 };

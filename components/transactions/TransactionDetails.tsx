@@ -37,7 +37,7 @@ const isInternalTransfer = (fromAccount: TransactionAccount, toAccount: Transact
 
 const DetailTitle = styled.p`
   margin: 8px 8px 4px 8px;
-  color: #76777a;
+  color: ${props => props.theme.colors.black[600]};
   font-weight: 500;
   letter-spacing: 0.6px;
   text-transform: uppercase;
@@ -48,12 +48,12 @@ const DetailTitle = styled.p`
 const DetailDescription = styled.div`
   margin: 0 8px 12px 8px;
   font-size: 12px;
-  color: #4e5052;
+  color: ${props => props.theme.colors.black[700]};
   letter-spacing: -0.04px;
 `;
 
 const DetailsContainer = styled(Flex)<{ isCompact?: boolean }>`
-  background: #f7f8fa;
+  background: ${props => props.theme.colors.black[50]};
   font-size: 12px;
   padding: 16px 24px;
 

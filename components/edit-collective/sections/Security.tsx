@@ -71,7 +71,7 @@ const CheckboxContainer = styled.label`
   align-items: center;
   cursor: pointer;
   padding: 16px;
-  border: 1px solid #dcdee0;
+  border: 1px solid ${props => props.theme.colors.black[300]};
   font-weight: normal;
   transition: box-shadow 0.3s;
   border-radius: 8px;

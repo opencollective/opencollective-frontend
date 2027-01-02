@@ -17,7 +17,13 @@ type NotFoundProps = {
 const NotFound = ({ searchTerm, showAltLinks = true }: NotFoundProps) => {
   return (
     <Flex data-cy="not-found" flexDirection="column" alignItems="center" p={2}>
-      <Image src="/static/images/not-found-illustration.png" alt="404" width={302} height={302} />
+      <Image
+        src="/static/images/not-found-illustration.png"
+        alt="404"
+        width={302}
+        height={302}
+        className="dark:hue-rotate-180 dark:invert"
+      />
       <H1 textAlign="center" mt={3} fontSize="40px" fontWeight="700">
         <FormattedMessage defaultMessage="Oops! Page not found" id="N7DKaT" />
       </H1>

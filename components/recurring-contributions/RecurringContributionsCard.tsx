@@ -89,7 +89,7 @@ const RecurringContributionsCard = ({
               />
             )}
           >
-            <Container borderRadius="100%" css={{ filter: 'drop-shadow(-1px 1px 2px #dcdcdc)' }}>
+            <Container borderRadius="100%" css={{ filter: 'drop-shadow(-1px 1px 2px rgba(20, 20, 20, 0.15))' }}>
               <Avatar collective={contribution.fromAccount} radius={36} />
             </Container>
           </StyledTooltip>

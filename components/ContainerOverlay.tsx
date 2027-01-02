@@ -13,7 +13,6 @@ const ContainerOverlay = ({ backgroundType = 'white', backgroundOpacity = undefi
   const isDark = backgroundType === 'dark';
   const defaultOpacity = isDark ? 0.5 : 0.75;
   const opacity = !isNil(backgroundOpacity) ? backgroundOpacity : defaultOpacity;
-  const lightness = isDark ? '30' : '255';
   return (
     <Container
       position="absolute"
@@ -21,7 +20,7 @@ const ContainerOverlay = ({ backgroundType = 'white', backgroundOpacity = undefi
       flexDirection="column"
       justifyContent="center"
       alignItems="center"
-      background={`rgba(${lightness}, ${lightness}, ${lightness}, ${opacity})`}
+      background={`color-mix(in srgb, ${isDark ? 'rgb(30 30 30)' : 'var(--color-white)'} ${opacity * 100}%, transparent)`}
       width="100%"
       height="100%"
       zIndex={9999}

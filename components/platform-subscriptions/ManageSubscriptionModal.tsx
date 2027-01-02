@@ -432,7 +432,7 @@ export function PlatformSubscriptionTierCard(props: PlatformSubscriptionTierCard
         <PlatformSubscriptionFeatureList features={features} />
       </div>
       {props.isCurrent && (
-        <div className="absolute top-4 right-0 rounded-l-md bg-oc-blue-tints-050 px-2 py-1 text-center font-semibold text-oc-blue-tints-700">
+        <div className="absolute top-4 right-0 rounded-l-md bg-blue-50 px-2 py-1 text-center font-semibold text-blue-700">
           Current
         </div>
       )}
@@ -571,7 +571,7 @@ function PlanStep(props: PlanStepProps) {
                   <div className="font-bold text-slate-800">
                     <FormattedMessage defaultMessage="Selected Plan" id="Hk2ZEF" />
                   </div>
-                  <div className="bg-oc-blue-tints-050 p-2 font-bold text-slate-800">
+                  <div className="bg-blue-50 p-2 font-bold text-slate-800">
                     <FormattedMessage
                       defaultMessage="{perMonth} / month"
                       id="Dlu3sp"
@@ -621,7 +621,7 @@ function SummaryStep(props: SummaryStepProps) {
                 }}
               />
             </div>
-            <div className="bg-oc-blue-tints-050 p-2 font-bold text-slate-800">
+            <div className="bg-blue-50 p-2 font-bold text-slate-800">
               <FormattedMessage
                 defaultMessage="{perMonth} / month"
                 id="Dlu3sp"
@@ -652,7 +652,7 @@ function SummaryStep(props: SummaryStepProps) {
               }}
             />
           </div>
-          <div className="bg-oc-blue-tints-050 p-2 font-bold text-slate-800">
+          <div className="bg-blue-50 p-2 font-bold text-slate-800">
             <FormattedMessage
               defaultMessage="{perMonth} / month"
               id="Dlu3sp"
@@ -724,8 +724,8 @@ function ManagePlatformSubscriptionSteps(props: ManagePlatformSubscriptionStepsP
           'flex w-full text-sm leading-4 font-medium tracking-wide uppercase [counter-reset:li]',
           '[&>li]:relative [&>li]:flex [&>li]:shrink [&>li]:grow [&>li]:basis-0 [&>li]:flex-col [&>li]:items-center [&>li]:gap-2',
           '[&>li]:[counter-increment:li] [&>li]:before:flex [&>li]:before:h-8 [&>li]:before:w-8 [&>li]:before:items-center [&>li]:before:justify-center [&>li]:before:self-center [&>li]:before:rounded-full [&>li]:before:border [&>li]:before:border-neutral-400 [&>li]:before:bg-white [&>li]:before:text-center [&>li]:before:text-neutral-500 [&>li]:before:content-[counter(li)]',
-          "[&>li[data-state='active']]:text-oc-blue [&>li[data-state='active']]:before:border-2 [&>li[data-state='active']]:before:border-oc-blue [&>li[data-state='active']]:before:text-oc-blue [&>li[data-state='active']]:before:ring-4 [&>li[data-state='active']]:before:ring-oc-primary-100",
-          "[&>li[data-state='complete']]:before:border-oc-blue [&>li[data-state='complete']]:before:bg-oc-blue [&>li[data-state='complete']]:before:text-lg [&>li[data-state='complete']]:before:text-white [&>li[data-state='complete']]:before:content-['✓']",
+          "[&>li[data-state='active']]:text-oc-blue [&>li[data-state='active']]:before:border-2 [&>li[data-state='active']]:before:border-oc-blue [&>li[data-state='active']]:before:text-oc-blue [&>li[data-state='active']]:before:ring-4 [&>li[data-state='active']]:before:ring-blue-100",
+          "[&>li[data-state='complete']]:before:border-oc-blue [&>li[data-state='complete']]:before:bg-oc-blue [&>li[data-state='complete']]:before:text-lg [&>li[data-state='complete']]:before:text-primary-foreground [&>li[data-state='complete']]:before:content-['✓']",
           '[&>li]:after:absolute [&>li]:after:top-4 [&>li]:after:left-1/2 [&>li]:after:-z-10 [&>li]:after:w-full [&>li]:after:border [&>li]:after:border-dashed [&>li]:last:after:hidden',
           "[&>li[data-state='complete']]:after:border-solid [&>li[data-state='complete']]:after:border-oc-blue",
         )}

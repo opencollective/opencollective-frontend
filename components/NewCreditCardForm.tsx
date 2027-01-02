@@ -5,7 +5,7 @@ import type { Stripe, StripeElements } from '@stripe/stripe-js';
 import { isUndefined } from 'lodash-es';
 import { HelpCircle } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
-import { styled } from 'styled-components';
+import { styled, useTheme } from 'styled-components';
 
 import { PAYMENT_METHOD_SERVICE, PAYMENT_METHOD_TYPE } from '../lib/constants/payment-methods';
 
@@ -22,11 +22,25 @@ const StyledCardElement = styled(CardElement)`
   margin: 0px;
   border-width: 1px;
   border-style: solid;
-  border-color: rgb(204, 204, 204);
+  border-color: ${props => props.theme.colors.black[300]};
   border-image: initial;
   padding: 0.65rem;
   border-radius: 3px;
 `;
+
+/** Stripe renders the input in an iframe: colors must be passed explicitly */
+const ThemedCardElement = ({
+  hidePostalCode,
+  ...props
+}: { hidePostalCode?: boolean } & Omit<React.ComponentProps<typeof CardElement>, 'options'>) => {
+  const theme = useTheme();
+  return (
+    <StyledCardElement
+      options={{ hidePostalCode, style: { base: { fontSize: '14px', color: theme.colors.black[800] } } }}
+      {...props}
+    />
+  );
+};
 
 type CreditCardValue = {
   isSavedForLater?: boolean;
@@ -136,8 +150,8 @@ class NewCreditCardFormWithoutStripe extends React.Component<NewCreditCardFormPr
     const error = this.getError();
     return (
       <Flex flexDirection="column">
-        <StyledCardElement
-          options={{ hidePostalCode, style: { base: { fontSize: '14px', color: '#313233' } } }}
+        <ThemedCardElement
+          hidePostalCode={hidePostalCode}
           onReady={input => input.focus()}
           onChange={this.onCardChange}
           onBlur={() => this.setState({ showAllErrors: true })}

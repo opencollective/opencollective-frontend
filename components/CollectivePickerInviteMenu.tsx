@@ -21,7 +21,7 @@ export const InviteCollectiveDropdownOption = ({
   <Flex flexDirection="column">
     {isSearching && (
       <Flex mb="16px">
-        <Image alt="" width={48} height={48} src="/static/images/magnifier.png" />
+        <Image alt="" width={48} height={48} src="/static/images/magnifier.png" className="dark:invert" />
         <Box ml="16px">
           <Span fontSize="12px" fontWeight="700" color="black.800">
             <FormattedMessage

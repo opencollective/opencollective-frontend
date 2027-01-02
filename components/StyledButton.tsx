@@ -1,4 +1,5 @@
 import React from 'react';
+import { themeGet } from '@styled-system/theme-get';
 import type { ForwardRefExoticComponent } from 'react';
 import { css, styled } from 'styled-components';
 import type {
@@ -77,7 +78,7 @@ const StyledButtonContent = styled.button.withConfig({
   }
 
   &:focus {
-    box-shadow: 0px 0px 0px 2px #050505;
+    box-shadow: 0px 0px 0px 2px ${themeGet('colors.black.900')};
   }
 
   /** Align button icons in the middle */

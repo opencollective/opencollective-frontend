@@ -19,8 +19,8 @@ const FilterButton = styled(StyledButton).attrs({
   font-weight: 400;
   height: ${props => props.height};
   padding: ${(props: { padding: string | number }) => props.padding};
-  background: #f9fafb;
-  border-color: white;
+  background: ${props => props.theme.colors.black[50]};
+  border-color: ${props => props.theme.colors.white.full};
   color: ${props => props.theme.colors.black[800]};
 
   ${props =>
@@ -41,7 +41,7 @@ const FilterButton = styled(StyledButton).attrs({
     color: ${props => props.theme.colors.primary[800]};
   }
   &:focus {
-    border: 2px solid #050505;
+    border: 2px solid ${props => props.theme.colors.black[900]};
   }
 `;
 

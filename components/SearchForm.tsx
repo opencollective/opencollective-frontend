@@ -26,7 +26,7 @@ const SearchInputContainer = styled(Flex)<SearchInputContainerProps>`
   ${borderColor};
   ${borderRadius};
   ${height};
-  background-color: white;
+  background-color: ${props => props.theme.colors.white.full};
 
   input[type='search']::-webkit-search-cancel-button,
   input[type='search']::-webkit-search-clear-button {
@@ -44,7 +44,7 @@ const SearchInput = styled(Box)`
     margin-right: 1.5rem;
     ${typography}
     &::placeholder {
-      color: #9d9fa3;
+      color: ${props => props.theme.colors.black[500]};
     }
   }
 `;
@@ -125,7 +125,7 @@ class SearchForm extends React.Component<SearchFormProps, SearchFormState> {
       value,
       onChange,
       borderRadius = '20px',
-      borderColor = '#e1e4e6',
+      borderColor = 'black.300',
       height = '48px',
       disabled,
       onFocus,
@@ -188,7 +188,11 @@ class SearchForm extends React.Component<SearchFormProps, SearchFormState> {
           )}
           {this.props.showSearchButton && (
             <StyledRoundButton
-              style={{ backgroundColor: '#F9FAFB', color: '#323334', ...this.props.searchButtonStyles }}
+              style={{
+                backgroundColor: 'var(--color-gray-50)',
+                color: 'var(--color-gray-800)',
+                ...this.props.searchButtonStyles,
+              }}
               isBorderless
               mr="6px"
             >

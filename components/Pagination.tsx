@@ -208,7 +208,7 @@ const ListPaginationPage = styled(Box)<{ selected?: boolean }>`
   border-width: 1px;
   border-radius: 5px;
   font-weight: 400;
-  color: ${({ selected }) => (selected ? '#1153D6' : '#4D4F51')};
+  color: ${({ selected, theme }) => (selected ? theme.colors.primary[700] : theme.colors.black[700])};
   padding: ${({ selected }) => (selected ? '2px' : '3px')};
   line-height: 14px;
   font-size: 14px;

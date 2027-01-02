@@ -446,25 +446,25 @@ function ContributionTimeline(props: OrderTimelineProps) {
         return (
           <React.Fragment key={t.id}>
             <li
-              className={clsx('relative border-l border-[#E1E7EF] pb-10 pl-9 last:border-none last:pb-0', {
+              className={clsx('relative border-l border-slate-200 pb-10 pl-9 last:border-none last:pb-0', {
                 'border-dashed': t.expected,
               })}
             >
               <div
                 className={clsx('absolute -left-3 flex h-6 w-6 items-center justify-center rounded-full ring-8', {
-                  'bg-[#FFF0F1] text-[#FF3053] ring-[#FFF0F1]': t.type === 'error',
-                  'bg-[#FEFEE8] text-[#A27006] ring-[#FEFEE8]': t.type === 'warning',
-                  'bg-[#EAFFE9] text-[#098605] ring-[#EAFFE9]': t.type === 'success',
-                  'bg-[#EEF7FF] text-[#308EFF] ring-[#EEF7FF]': t.type === 'info',
+                  'bg-red-50 text-red-500 ring-red-50': t.type === 'error',
+                  'bg-yellow-50 text-yellow-700 ring-yellow-50': t.type === 'warning',
+                  'bg-green-50 text-green-700 ring-green-50': t.type === 'success',
+                  'bg-blue-50 text-blue-500 ring-blue-50': t.type === 'info',
                 })}
               >
                 {t.icon}
               </div>
               <div className="relative flex items-center">
-                {itemIndex !== 0 && <div className="absolute -top-5 w-full border-t border-[#E1E7EF]"></div>}
+                {itemIndex !== 0 && <div className="absolute -top-5 w-full border-t border-slate-200"></div>}
                 <div>
                   <div>{t.title}</div>
-                  <div className="text-xs leading-5 text-[#75777A]">
+                  <div className="text-xs leading-5 text-muted-foreground">
                     {t.dateOnly ? (
                       <DateTime value={t.date} dateStyle="medium" timeStyle={undefined} timeZone="UTC" />
                     ) : (

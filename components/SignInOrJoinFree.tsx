@@ -36,7 +36,7 @@ import { Span } from './Text';
 import { withUser } from './UserProvider';
 
 const SignInFooterLink = styled(Link)`
-  color: #323334;
+  color: ${props => props.theme.colors.black[800]};
   font-size: 13px;
   font-weight: 400;
   &:hover {
@@ -46,9 +46,9 @@ const SignInFooterLink = styled(Link)`
 
 export const SignInOverlayBackground = styled(Container)`
   padding: 25px;
-  background: white;
+  background: ${props => props.theme.colors.white.full};
   border-radius: 10px;
-  box-shadow: 0px 9px 14px 1px #dedede;
+  box-shadow: 0px 9px 14px 1px rgba(20, 20, 20, 0.14);
 `;
 
 type SignInOrJoinFreeForm = 'signin' | 'create-account';

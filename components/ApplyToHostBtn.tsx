@@ -77,7 +77,7 @@ class ApplyToHostBtn extends React.Component<Props, State> {
         data-cy="host-apply-btn"
         {...buttonProps}
       >
-        {!withoutIcon && <CheckCircle size="20px" color="#304CDC" />}
+        {!withoutIcon && <CheckCircle size="20px" />}
         <FormattedMessage id="ApplyToHost" defaultMessage="Apply" />
       </StyledButton>
     );

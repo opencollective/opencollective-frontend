@@ -43,7 +43,7 @@ const PayoutMethodTypeWithIcon = ({
     case PayoutMethodType.PAYPAL:
       return (
         <Flex alignItems="center">
-          <PaypalIcon size={iconSize} color="#192f86" />
+          <PaypalIcon size={iconSize} className="text-[#192f86] dark:text-blue-400" />
           <Span ml={2} fontWeight={fontWeight} fontSize={fontSize} color={color}>
             PayPal
           </Span>

@@ -28,7 +28,7 @@ const ListItem = styled.li`
   padding-top: 10px;
   cursor: pointer;
   a:not(:hover) {
-    color: #313233;
+    color: ${props => props.theme.colors.black[800]};
   }
 `;
 

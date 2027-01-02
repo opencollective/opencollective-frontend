@@ -20,14 +20,14 @@ import WarnIfUnsavedChanges from './WarnIfUnsavedChanges';
 /** Container used to show the description to users than can edit it */
 const EditIcon = styled(PencilAlt)`
   cursor: pointer;
-  background-color: white;
-  border: 1px solid #aaaeb3;
+  background-color: ${props => props.theme.colors.white.full};
+  border: 1px solid ${props => props.theme.colors.black[500]};
   border-radius: 25%;
   padding: 15%;
-  color: #aaaeb3;
+  color: ${props => props.theme.colors.black[500]};
 
   &:hover {
-    color: #8697ad;
+    color: ${props => props.theme.colors.black[600]};
   }
 `;
 

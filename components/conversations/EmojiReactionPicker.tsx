@@ -225,7 +225,7 @@ const EmojiReactionPicker = ({
           <Popper placement="bottom">
             {({ placement, ref, style }) => (
               <StyledCard
-                boxShadow="-2px -1px 3px 0px #e8e8e8"
+                boxShadow="-2px -1px 3px 0px rgba(20, 20, 20, 0.1)"
                 zIndex={9999}
                 data-placement={placement}
                 ref={ref}

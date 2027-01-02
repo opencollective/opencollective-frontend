@@ -83,7 +83,8 @@ const AddFundsModalContainer = styled(StyledModal)<{ $showSuccessModal?: boolean
   ${props =>
     props.$showSuccessModal &&
     css`
-      background-image: url('/static/images/platform-tip-background.png');
+      background-image: ${props.theme.isDark && 'linear-gradient(rgba(30, 31, 34, 0.75), rgba(30, 31, 34, 0.75)),'}
+        url('/static/images/platform-tip-background.png');
       background-repeat: no-repeat;
       background-size: 100%;
       background-position: left 0 top 0;

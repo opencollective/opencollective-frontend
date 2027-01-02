@@ -23,13 +23,13 @@ const ExpenseContainer = styled.div<{ isFirst?: boolean }>`
   ${props =>
     !props.isFirst &&
     css`
-      border-top: 1px solid #e6e8eb;
+      border-top: 1px solid ${props => props.theme.colors.black[200]};
     `}
 `;
 
 const FooterContainer = styled.div`
   padding: 16px 27px;
-  border-top: 1px solid #e6e8eb;
+  border-top: 1px solid ${props => props.theme.colors.black[200]};
 `;
 
 const FooterLabel = styled.span`

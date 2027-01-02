@@ -75,7 +75,7 @@ const Thread = ({
                     <CommentIcon />
                   )}
                 </Box>
-                <Container width="1px" height="100%" background="#E8E9EB" />
+                <Container width="1px" height="100%" bg="black.200" />
               </Flex>
               <div className="grow p-4 pl-0">
                 <Comment
@@ -97,7 +97,7 @@ const Thread = ({
               <Flex>
                 <Flex flexDirection="column" alignItems="center" width="40px">
                   <Box my={2}>{getActivityIcon(item, theme)}</Box>
-                  <Container width="1px" height="100%" background="#E8E9EB" />
+                  <Container width="1px" height="100%" bg="black.200" />
                 </Flex>
                 <div className="p-4 pl-0">
                   <ThreadActivity key={item.id} activity={item} />
