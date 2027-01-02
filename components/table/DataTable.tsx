@@ -98,8 +98,10 @@ export function DataTable<TData extends RowData>({
   enableMultiRowSelection,
   showQuickActions,
   meta, // TODO: Possibly remove this prop once the getActions pattern is implemented fully
+  fullWidth, // Not left in `tableProps`, a new object on every render, so the compiled rows don't depend on it
   ...tableProps
 }: DataTableProps<TData>) {
+  'use memo';
   const intl = useIntl();
   const [sorting, setSorting] = React.useState<SortingState>(initialSort ?? []);
   const [rowSelection, setRowSelection] = React.useState({});
@@ -109,6 +111,9 @@ export function DataTable<TData extends RowData>({
     omitBy(defaultColumnVisibility, v => v),
   );
 
+  // The compiled header and rows are cached on `table`. That is correct because useTable (TanStack v9, no
+  // selector) returns a new wrapper on every option or state change. Keep it that way: no narrowing selector,
+  // no in-place mutation of data/columns/meta, and re-check after a TanStack upgrade.
   const table = useTable({
     features: dataTableFeatures,
     data: data || [],
@@ -137,7 +142,7 @@ export function DataTable<TData extends RowData>({
   });
 
   return (
-    <Table {...tableProps} ref={tableRef}>
+    <Table {...tableProps} fullWidth={fullWidth} ref={tableRef}>
       {!hideHeader && (
         <TableHeader className="relative">
           {table.getHeaderGroups().map(headerGroup => (
@@ -148,7 +153,7 @@ export function DataTable<TData extends RowData>({
                   <TableHead
                     key={header.id}
                     className={clsx(align === 'right' && 'text-right', className)}
-                    fullWidth={tableProps.fullWidth}
+                    fullWidth={fullWidth}
                   >
                     {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                   </TableHead>
@@ -171,7 +176,7 @@ export function DataTable<TData extends RowData>({
                 return (
                   <TableCell
                     key={column.id}
-                    fullWidth={tableProps.fullWidth}
+                    fullWidth={fullWidth}
                     compact={compact}
                     className={clsx(align === 'right' && 'text-right', className)}
                   >
@@ -195,7 +200,7 @@ export function DataTable<TData extends RowData>({
                 onClickRow={onClickRow}
                 getRowDataCy={getRowDataCy}
                 rowHasIndicator={rowHasIndicator}
-                tableProps={tableProps}
+                fullWidth={fullWidth}
                 compact={compact}
                 onHoverRow={onHoverRow}
                 getRowClassName={getRowClassName}
@@ -229,7 +234,7 @@ function DataTableRow<TData extends RowData>({
   onClickRow,
   getRowDataCy,
   rowHasIndicator,
-  tableProps,
+  fullWidth,
   compact,
   onHoverRow,
 }: {
@@ -238,7 +243,7 @@ function DataTableRow<TData extends RowData>({
   onClickRow?: DataTableProps<TData>['onClickRow'];
   getRowDataCy?: DataTableProps<TData>['getRowDataCy'];
   rowHasIndicator?: DataTableProps<TData>['rowHasIndicator'];
-  tableProps: { fullWidth?: boolean };
+  fullWidth?: boolean;
   compact?: boolean;
   onHoverRow?: DataTableProps<TData>['onHoverRow'];
 }) {
@@ -268,7 +273,7 @@ function DataTableRow<TData extends RowData>({
           <TableCell
             key={cell.id}
             className={clsx(align === 'right' && 'text-right', className)}
-            fullWidth={tableProps.fullWidth}
+            fullWidth={fullWidth}
             compact={compact}
             {...(rowHasIndicator && {
               withIndicator: true,

@@ -25,6 +25,24 @@ export default defineConfig([
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
+      // React Compiler rules (same set as the plugin's `recommended-latest` config). They flag code that the
+      // compiler skips or could break. Rules that existing code already violates are warnings until that code
+      // is fixed; see opencollective/opencollective#9201.
+      'react-hooks/config': 'error',
+      'react-hooks/error-boundaries': 'error',
+      'react-hooks/gating': 'error',
+      'react-hooks/globals': 'error',
+      'react-hooks/incompatible-library': 'warn',
+      'react-hooks/purity': 'error',
+      'react-hooks/set-state-in-render': 'error',
+      'react-hooks/unsupported-syntax': 'warn',
+      'react-hooks/void-use-memo': 'error',
+      'react-hooks/immutability': 'warn',
+      'react-hooks/preserve-manual-memoization': 'warn',
+      'react-hooks/refs': 'warn',
+      'react-hooks/set-state-in-effect': 'warn',
+      'react-hooks/static-components': 'warn',
+      'react-hooks/use-memo': 'warn',
     },
   },
   includeIgnoreFile(gitignorePath),
