@@ -4,7 +4,6 @@ import { useRouter } from 'next/router';
 import { FormattedMessage, useIntl } from 'react-intl';
 
 import { i18nGraphqlException } from '@/lib/errors';
-import { API_V1_CONTEXT } from '@/lib/graphql/helpers';
 import type {
   Account,
   ConnectedAccount,
@@ -17,7 +16,6 @@ import type {
   TransferwiseOAuthUrlMutation,
   TransferwiseOAuthUrlMutationVariables,
 } from '@/lib/graphql/types/v2/graphql';
-import { editCollectivePageQuery } from '@/lib/graphql/v1/queries';
 import useLoggedInUser from '@/lib/hooks/useLoggedInUser';
 
 import { ConnectedAccountBalanceCategoryPicker } from '../accounting/BalanceAccountingCategoryPicker';
@@ -30,6 +28,7 @@ import { Skeleton } from '../ui/Skeleton';
 import { useToast } from '../ui/useToast';
 
 import { editAccountSettingsMutation } from './mutations';
+import { accountSettingsQuery } from './queries';
 
 const editTransferWiseAccountQuery = gql`
   query EditTransferWiseAccount($slug: String!) {
@@ -79,7 +78,7 @@ const deleteTransferWiseAccountMutation = gql`
   }
 `;
 
-const EditTransferWiseAccount = ({ collective }: { collective: Account }) => {
+const EditTransferWiseAccount = ({ collective }: { collective: Pick<Account, 'slug' | 'name' | 'settings'> }) => {
   const router = useRouter();
   const intl = useIntl();
   const { showConfirmationModal } = useModal();
@@ -102,8 +101,8 @@ const EditTransferWiseAccount = ({ collective }: { collective: Account }) => {
     EditAccountSettingMutation,
     EditAccountSettingMutationVariables
   >(editAccountSettingsMutation, {
-    // The collective prop comes from the v1 `EditCollectivePage` query
-    refetchQueries: [{ query: editCollectivePageQuery, variables: { slug: collective.slug }, context: API_V1_CONTEXT }],
+    // The collective prop comes from `accountSettingsQuery`
+    refetchQueries: [{ query: accountSettingsQuery, variables: { slug: collective.slug } }],
     awaitRefetchQueries: true,
   });
   const connectedAccounts = data?.account?.connectedAccounts;

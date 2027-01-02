@@ -4,12 +4,10 @@ import { Paypal } from '@styled-icons/fa-brands/Paypal';
 import { get } from 'lodash-es';
 import { FormattedMessage } from 'react-intl';
 
-import hasFeature, { FEATURES } from '../../../lib/allowed-features';
+import hasFeature, { FEATURES, isFeatureSupported } from '../../../lib/allowed-features';
 import { hasAccountMoneyManagement } from '@/lib/collective';
 import type {
-  Account,
-  CollectiveFeatureStatus,
-  ConnectedAccount,
+  DashboardAccountSettingsQuery,
   EditCollectiveBankTransferHostQuery,
   EditCollectiveBankTransferHostQueryVariables,
 } from '@/lib/graphql/types/v2/graphql';
@@ -28,16 +26,7 @@ import CustomPaymentMethods from './receive-money/CustomPaymentMethods';
 import { editCollectiveBankTransferHostQuery } from './receive-money/gql';
 import SettingsSectionTitle from './SettingsSectionTitle';
 
-const ReceivingMoney = ({
-  collective,
-}: {
-  collective: Pick<Account, 'type' | 'slug' | 'isHost' | 'currency'> & {
-    connectedAccounts: Pick<ConnectedAccount, 'service'>[];
-    features: {
-      [FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS]: CollectiveFeatureStatus;
-    };
-  };
-}) => {
+const ReceivingMoney = ({ collective }: { collective: NonNullable<DashboardAccountSettingsQuery['account']> }) => {
   const { data, loading, refetch } = useQuery<
     EditCollectiveBankTransferHostQuery,
     EditCollectiveBankTransferHostQueryVariables
@@ -53,7 +42,7 @@ const ReceivingMoney = ({
     return <Loading />;
   } else if (
     !hasAccountMoneyManagement(collective) ||
-    collective.features[FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS] === 'UNSUPPORTED'
+    !isFeatureSupported(collective, FEATURES.RECEIVE_FINANCIAL_CONTRIBUTIONS)
   ) {
     return <FeatureNotSupported />;
   }
@@ -88,7 +77,7 @@ const ReceivingMoney = ({
               <CardContent>
                 <EditPayPalAccount
                   collective={collective}
-                  connectedAccount={collective.connectedAccounts?.find(c => c.service === 'paypal')}
+                  connectedAccount={collective.connectedAccounts?.find(c => c?.service === 'paypal') ?? undefined}
                   variation="RECEIVING"
                 />
               </CardContent>

@@ -6,7 +6,7 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { hasAccountMoneyManagement } from '@/lib/collective';
 import { i18nGraphqlException } from '@/lib/errors';
-import { API_V1_CONTEXT, gql } from '@/lib/graphql/helpers';
+import { gql } from '@/lib/graphql/helpers';
 import type {
   DashboardQuery,
   DashboardQueryVariables,
@@ -15,7 +15,6 @@ import type {
   FiscalHostingQuery,
   FiscalHostingQueryVariables,
 } from '@/lib/graphql/types/v2/graphql';
-import { editCollectivePageQuery } from '@/lib/graphql/v1/queries';
 
 import { adminPanelQuery } from '@/components/dashboard/queries';
 import I18nFormatters from '@/components/I18nFormatters';
@@ -25,6 +24,7 @@ import { useModal } from '../../ModalContext';
 import type { ButtonProps } from '../../ui/Button';
 import { Button } from '../../ui/Button';
 import { useToast } from '../../ui/useToast';
+import { accountSettingsQuery } from '../queries';
 
 import SettingsSectionTitle from './SettingsSectionTitle';
 
@@ -324,8 +324,7 @@ const FiscalHosting = ({ collective, account }: FiscalHostingProps) => {
   const hasMoneyManagement = hasAccountMoneyManagement(account);
   const refetchQueries = [
     {
-      query: editCollectivePageQuery,
-      context: API_V1_CONTEXT,
+      query: accountSettingsQuery,
       variables: {
         slug: collective.slug,
       },

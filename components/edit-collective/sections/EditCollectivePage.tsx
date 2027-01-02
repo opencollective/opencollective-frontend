@@ -13,18 +13,17 @@ import styled, { css } from 'styled-components';
 import { getCollectiveSections, getSectionPath } from '../../../lib/collective-sections';
 import { CollectiveType } from '../../../lib/constants/collectives';
 import { formatErrorMessage, getErrorFromGraphqlException } from '../../../lib/errors';
-import { API_V1_CONTEXT, gql } from '../../../lib/graphql/helpers';
-import { collectiveSettingsQuery } from '../../../lib/graphql/v1/queries';
+import { gql } from '../../../lib/graphql/helpers';
 import i18nNavbarCategory from '../../../lib/i18n/navbar-categories';
 import i18nCollectivePageSection from '../../../lib/i18n-collective-page-section';
-import { FEATURES } from '@/lib/allowed-features';
+import { FEATURES, isFeatureSupported } from '@/lib/allowed-features';
 import type {
   CollectiveSettingsEditQuery,
   CollectiveSettingsEditQueryVariables,
+  DashboardAccountSettingsQuery,
   EditAccountSettingMutation,
   EditAccountSettingMutationVariables,
 } from '@/lib/graphql/types/v2/graphql';
-import { CollectiveFeatureStatus } from '@/lib/graphql/types/v2/graphql';
 
 import FeatureNotSupported from '@/components/FeatureNotSupported';
 
@@ -42,6 +41,7 @@ import { P, Span } from '../../Text';
 import { Button } from '../../ui/Button';
 import { Skeleton } from '../../ui/Skeleton';
 import { editAccountSettingsMutation } from '../mutations';
+import { accountSettingsQuery } from '../queries';
 import SettingsSubtitle from '../SettingsSubtitle';
 
 export const collectiveSettingsEditQuery = gql`
@@ -210,7 +210,7 @@ const CollectiveSectionEntry = ({
       options = options.filter(({ value }) => value !== 'ADMIN' && value !== 'DISABLED');
     }
     // New budget version not available for
-    if (collectiveType !== CollectiveType.USER) {
+    if (collectiveType !== CollectiveType.INDIVIDUAL) {
       options.push({
         label: (
           <FormattedMessage id="EditCollectivePage.ShowSection.AlwaysVisibleV2" defaultMessage="New version visible" />
@@ -451,11 +451,7 @@ const DraggableItem = (props: { id: string } & ItemProps) => {
   );
 };
 
-const EditCollectivePage = ({
-  collective,
-}: {
-  collective: { slug: string; type: string; features: Record<string, string>; [key: string]: unknown };
-}) => {
+const EditCollectivePage = ({ collective }: { collective: NonNullable<DashboardAccountSettingsQuery['account']> }) => {
   const intl = useIntl();
   const [isDirty, setDirty] = React.useState(false);
   const [sections, setSections] = React.useState<SectionNode[]>([]);
@@ -472,8 +468,8 @@ const EditCollectivePage = ({
     EditAccountSettingMutation,
     EditAccountSettingMutationVariables
   >(editAccountSettingsMutation, {
-    // Refresh the settings for GQLV1 cache, to refresh the navbar
-    refetchQueries: [{ query: collectiveSettingsQuery, variables: { slug: collective.slug }, context: API_V1_CONTEXT }],
+    // Refresh the features of the account, which depend on the settings
+    refetchQueries: [{ query: accountSettingsQuery, variables: { slug: collective.slug } }],
   });
 
   // Load sections from fetched collective
@@ -512,7 +508,7 @@ const EditCollectivePage = ({
 
   const draggingSection = sections.find(section => section.name === draggingId);
 
-  if (collective.features[FEATURES.PUBLIC_PROFILE] === CollectiveFeatureStatus.UNSUPPORTED) {
+  if (!isFeatureSupported(collective, FEATURES.PUBLIC_PROFILE)) {
     return <FeatureNotSupported />;
   }
 

@@ -4,7 +4,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { useRouter } from 'next/router';
 
-import type { GraphQLV1Collective } from '@/lib/custom_typings/GraphQLV1';
+import type { DashboardAccountSettingsQuery } from '@/lib/graphql/types/v2/graphql';
 import { withRequiredProviders } from '../../test/providers';
 
 import { ConvertToOrganization } from './ConvertToOrganization';
@@ -52,20 +52,24 @@ const mockRouter = (query: Record<string, string> = {}) =>
     replace: jest.fn(),
   });
 
-const renderComponent = (collective: Partial<GraphQLV1Collective> = {}) =>
+type SettingsAccount = NonNullable<DashboardAccountSettingsQuery['account']>;
+
+const renderComponent = (collective: Record<string, unknown> = {}) =>
   render(
     withRequiredProviders(
       <ConvertToOrganization
-        collective={{
-          id: 1,
-          slug: 'my-collective',
-          name: 'My Collective',
-          legalName: 'My Collective',
-          imageUrl: '',
-          type: 'COLLECTIVE',
-          policies: { publicId: 'pol-1' },
-          ...collective,
-        }}
+        collective={
+          {
+            id: 'account-1',
+            legacyId: 1,
+            slug: 'my-collective',
+            name: 'My Collective',
+            type: 'COLLECTIVE',
+            isArchived: false,
+            stats: { id: 'stats-1', balance: { valueInCents: 0 } },
+            ...collective,
+          } as SettingsAccount
+        }
       />,
     ),
   );
@@ -89,7 +93,7 @@ describe('ConvertToOrganization', () => {
   });
 
   it('gives priority to the archived block reason', async () => {
-    renderComponent({ isArchived: true, host: { id: 2, slug: 'my-host', name: 'My Host' } as GraphQLV1Collective });
+    renderComponent({ isArchived: true, host: { id: 'host-2', slug: 'my-host', name: 'My Host' } });
 
     expect(
       await screen.findByText(
@@ -99,6 +103,24 @@ describe('ConvertToOrganization', () => {
     expect(
       screen.queryByText('You must leave your Fiscal Host before converting to an Organization.'),
     ).not.toBeInTheDocument();
+  });
+
+  it('blocks the conversion when the account has a host', async () => {
+    renderComponent({ host: { id: 'host-2', slug: 'my-host', name: 'My Host' } });
+
+    expect(
+      await screen.findByText('You must leave your Fiscal Host before converting to an Organization.'),
+    ).toBeInTheDocument();
+    expect(getConvertButton()).toBeDisabled();
+  });
+
+  it('blocks the conversion when the account has a balance', async () => {
+    renderComponent({ stats: { id: 'stats-1', balance: { valueInCents: 100 } } });
+
+    expect(
+      await screen.findByText('This account has a balance. Please empty it before converting to an Organization.'),
+    ).toBeInTheDocument();
+    expect(getConvertButton()).toBeDisabled();
   });
 
   it('allows the conversion for an account that is not archived', () => {

@@ -859,7 +859,6 @@
   "collective.archive.subscriptions": "Recurring financial contributions will be automatically canceled, and all pending expenses will be marked as canceled.",
   "collective.archive.title": "Архівувати {type, select, EVENT {цей захід} PROJECT {цей проєкт} FUND {цей фонд} COLLECTIVE {цей колектив} ORGANIZATION {цю організацію} other {цей обліковий запис}}",
   "collective.balance.description": "Перерахуйте залишок коштів на {type, select, PROJECT {колектив} EVENT {колектив} other {фіскальний хост}}. Баланс {type, select, EVENT {події} PROJECT {проєкту} FUND {фонду} COLLECTIVE {колективу} other {рахунку}} має бути нульовим для архівування {type, select, EVENT {події} PROJECT {проєкту} other {або зміни хосту}}. {type, select, EVENT {} PROJECT {} other {Альтернативно, ви можете подати витрати або пожертвувати іншому Колективу, щоб обнулити баланс.}}",
-  "collective.balance.notAvailable": "Фіскальний агент не підтримує цієї функції. Надішліть витрати, внески іншим колективам або зверніться в службу підтримки, якщо вас заблоковано.",
   "collective.balance.title": "Порожній баланс {type, select, EVENT {події} PROJECT {проекту} FUND {фонду} COLLECTIVE {колективу} other {акаунта}}",
   "collective.card.memberOf.count": "Учасник {n, plural, one {# колективу} few {# колективів} many {# колективів} other {# колективів}}",
   "collective.card.stats.backers": "{n, plural, one {меценат} other {меценатів}}",

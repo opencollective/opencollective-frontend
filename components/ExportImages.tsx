@@ -18,7 +18,7 @@ const ParameterColumnHeader = styled.th`
 `;
 
 type ExportImagesTier = {
-  id: number;
+  id: number | string;
   name: string;
   slug: string;
 };

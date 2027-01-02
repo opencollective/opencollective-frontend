@@ -8,6 +8,7 @@ import { styled } from 'styled-components';
 
 import { formatCurrency } from '../../../lib/currency-utils';
 import type { GraphQLV1Collective } from '../../../lib/custom_typings/GraphQLV1';
+import type { DashboardAccountSettingsQuery } from '@/lib/graphql/types/v2/graphql';
 import injectIntl from '@/lib/injectIntl';
 
 import { Separator } from '@/components/ui/Separator';
@@ -43,27 +44,17 @@ const EditCollectiveHostSection = styled.div`
   }
 `;
 
-type HostCollective = {
-  id: number;
-  slug: string;
-  name: string;
-  legalName: string;
-  imageUrl: string;
-  policies: Record<string, unknown>;
-  type?: string;
-  currency?: string;
-  isActive?: boolean;
-  host?: { id?: number; slug?: string; legalName?: string };
-  stats?: { balance?: number };
-  [key: string]: unknown;
-};
+type HostCollective = NonNullable<DashboardAccountSettingsQuery['account']>;
+
+/** The host, which only some account types have */
+const getHost = (collective: HostCollective) => ('host' in collective ? collective.host : null);
 
 type HostProps = {
   collective: HostCollective;
   LoggedInUser: object;
-  /** Used to pick one of the user's own fiscal hosts */
+  /** Used to pick one of the user's own fiscal hosts, with the GraphQL v1 numeric ids */
   editCollectiveMutation: (collective: { id: number; HostCollectiveId: number }) => Promise<void>;
-  /** Removes the current host, or withdraws the pending application (GraphQL v2 `removeHost`) */
+  /** Removes the current host, or withdraws the pending application (GraphQL v2 `removeHost`), from the legacy id */
   removeHost: (accountLegacyId: number) => Promise<void>;
   router: { push: (options: unknown) => void };
   intl: IntlShape;
@@ -98,16 +89,17 @@ class Host extends React.Component<HostProps, HostState> {
   async changeHost(newHost: { id: number | null } = { id: null }) {
     const { collective } = this.props;
 
-    if (newHost.id === get(collective, 'host.id')) {
+    // The own hosts come from GraphQL v1, with numeric ids
+    if (newHost.id === getHost(collective)?.legacyId) {
       return;
     }
 
     this.setState({ isSubmitting: true });
     try {
       if (newHost.id) {
-        await this.props.editCollectiveMutation({ id: collective.id, HostCollectiveId: newHost.id });
+        await this.props.editCollectiveMutation({ id: collective.legacyId, HostCollectiveId: newHost.id });
       } else {
-        await this.props.removeHost(collective.id);
+        await this.props.removeHost(collective.legacyId);
         this.updateSelectedOption('noHost');
       }
     } catch {
@@ -119,7 +111,7 @@ class Host extends React.Component<HostProps, HostState> {
 
   /** Rejects if it fails, so the confirmation modal stays open */
   async withdrawApplication() {
-    await this.props.removeHost(this.props.collective.id);
+    await this.props.removeHost(this.props.collective.legacyId);
     this.updateSelectedOption('noHost'); // Also closes the application drawer
   }
 
@@ -130,8 +122,8 @@ class Host extends React.Component<HostProps, HostState> {
           id="collective.edit.host.legalName.info"
           defaultMessage="Please set the legal name {isSelfHosted, select, false {of the host} other {}} in the Info section of <SettingsLink>the settings</SettingsLink>. This is required if the legal name is different than the display name for tax and accounting purposes."
           values={{
-            SettingsLink: getI18nLink({ as: Link, href: `/dashboard/${collective.host?.slug}` }),
-            isSelfHosted: collective.id === collective.host?.id,
+            SettingsLink: getI18nLink({ as: Link, href: `/dashboard/${getHost(collective)?.slug}` }),
+            isSelfHosted: collective.id === getHost(collective)?.id,
           }}
         />
       </MessageBox>
@@ -161,10 +153,12 @@ class Host extends React.Component<HostProps, HostState> {
 
     const selectedOption = get(router, 'query.selectedOption', 'noHost') as string;
 
-    const showLegalNameInfoBox = LoggedInUser?.isHostAdmin(collective) && !collective.host?.legalName;
+    const host = getHost(collective);
+    const balance = collective.stats?.balance.valueInCents ?? 0;
+    const showLegalNameInfoBox = LoggedInUser?.isHostAdmin(collective) && !host?.legalName;
     const administratedHosts = this.getAdministratedHosts(LoggedInUser);
 
-    if (get(collective, 'host.id') === collective.id) {
+    if (host?.id === collective.id) {
       return (
         <div className="flex flex-col space-y-4">
           <p>
@@ -176,18 +170,14 @@ class Host extends React.Component<HostProps, HostState> {
               }}
             />
           </p>
-          {collective.stats!.balance! > 0 && (
+          {balance > 0 && (
             <Fragment>
               <p>
                 <FormattedMessage
                   id="editCollective.selfHost.balance"
                   defaultMessage="Current balance: {balance}."
                   values={{
-                    balance: formatCurrency(
-                      collective.stats!.balance!,
-                      collective.currency as Parameters<typeof formatCurrency>[1],
-                      { locale },
-                    ),
+                    balance: formatCurrency(balance, collective.currency, { locale }),
                     type: collective.type,
                   }}
                 />{' '}
@@ -202,7 +192,7 @@ class Host extends React.Component<HostProps, HostState> {
             </Fragment>
           )}
           {showLegalNameInfoBox && <Container>{this.renderLegalNameSetInfoMessage(collective)}</Container>}
-          {collective.stats!.balance === 0 && (
+          {balance === 0 && (
             <Fragment>
               <p>
                 <Button onClick={() => this.changeHost()} loading={this.state.isSubmitting}>
@@ -215,7 +205,7 @@ class Host extends React.Component<HostProps, HostState> {
       );
     }
 
-    if (get(collective, 'host.id')) {
+    if (host) {
       return (
         <Fragment>
           {!collective.isActive ? (

@@ -859,7 +859,6 @@
   "collective.archive.subscriptions": "Opakujúce sa finančné príspevky budú automaticky zrušené a všetky čakajúce výdavky budú označené ako zrušené.",
   "collective.archive.title": "Archivovať {type, select, EVENT {toto Podujatie} PROJECT {tento Projekt} FUND {tento Fond} COLLECTIVE {tento Kolektív} ORGANIZATION {túto Organizáciu} other {tento účet}}",
   "collective.balance.description": "Prevod zostatku na {type, select, PROJECT {Kolektív} EVENT {Kolektív} other {Fiškálneho Hostiteľa}}. Zostatok {type, select, EVENT {Podujatia} PROJECT {Projektu} FUND {Fondu} COLLECTIVE {Kolektívu} other {účtu}} musí byť nulový, aby bolo možné archivovať {type, select, EVENT {Podujatie} PROJECT {Projekt} other {alebo zmeniť Hostiteľov}}. {type, select, EVENT {} PROJEKT {} other {Alternatívne môžete predložiť výdavok alebo prispieť inému Kolektívu, aby ste vynulovali zostatok.}}",
-  "collective.balance.notAvailable": "Hostiteľ túto možnosť nepodporuje. Ak ste zablokovaní, odošlite výdavok, prispejte inému kolektívu alebo kontaktujte podporu.",
   "collective.balance.title": "Nulový zostatok {type, select, EVENT {Podujatia} PROJECT {Projektu} FUND {Fondu} COLLECTIVE {Kolektívu} other {účtu}}",
   "collective.card.memberOf.count": "Prispievateľ do {n, plural, one {kolektívu} other {kolektívov}}",
   "collective.card.stats.backers": "{n, plural, one {podporovateľ} few {podporovatelia} other {podporovateľov}}",

@@ -859,7 +859,6 @@
   "collective.archive.subscriptions": "Opakující se finanční příspěvky budou automaticky zrušeny a všechny nevyřízené výdaje budou označeny jako zrušené.",
   "collective.archive.title": "Archivujte {type, select, EVENT {Tato událost} PROJECT {Tento projekt} FUND {Tento fond} COLLECTIVE {Sbírka} ORGANIZATION {Tato organizace} other {tento účet}}",
   "collective.balance.description": "Převod zbývajícího zůstatku do {type, select, PROJECT {Kolektivní} EVENT {Kolektivní} other {Fiskální hostitel}} {type, select, EVENT {Událost} PROJECT {Projekt} FUND {Fond} COLLECTIVE {Kolektivní} other {Účet}} zůstatek musí být nulový pro archivování {type, select, EVENT {Událost} PROJECT {Projekt} other {nebo změňte Hostitele}}. {type, select, EVENT {} PROJECT {} other {Případně můžete odeslat výdaj nebo darovat jinému kolektivu pro vynulování zůstatku.}}",
-  "collective.balance.notAvailable": "Hostitel tuto funkci nepodporuje. Pošlete výdaje, přispějte na jinou kolekci, nebo pokud jste zablokováni, kontaktujte podporu.",
   "collective.balance.title": "Prázdný {type, select, EVENT {Událost} PROJECT {Projekt} FUND {Financujte} COLLECTIVE {Kolektivní} other {Účet}} zůstatek",
   "collective.card.memberOf.count": "Přispěvatel {n, plural, one {Kolektivní} few {Kolekce} many {Kolekce} other {Kolekce}}",
   "collective.card.stats.backers": "{n, plural, one {podporovatel} few {podporovatelé} many {podporovatelů} other {podpororvatel}}",

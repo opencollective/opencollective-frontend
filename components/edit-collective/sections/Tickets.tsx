@@ -12,6 +12,7 @@ import { EMPTY_ARRAY } from '@/lib/constants/utils';
 import type {
   AccountTiersQuery,
   AccountTiersQueryVariables,
+  DashboardAccountSettingsQuery,
   EditAccountSettingMutation,
   EditAccountSettingMutationVariables,
   EditTiersFieldsFragment,
@@ -26,12 +27,7 @@ import MessageBoxGraphqlError from '../../MessageBoxGraphqlError';
 import { editAccountSettingsMutation } from '../mutations';
 import { listTierQuery } from '../tiers/EditTierModal';
 
-type TicketsCollective = {
-  id: number;
-  slug: string;
-  settings?: Record<string, unknown>;
-  supportedTierTypes?: string[];
-};
+type TicketsCollective = NonNullable<DashboardAccountSettingsQuery['account']>;
 
 const getSortedContributeCards = (collective: TicketsCollective, sortedTiers: EditTiersFieldsFragment[]) => {
   return sortedTiers.map(tier => {
@@ -88,9 +84,7 @@ const Tickets = ({ collective }: { collective: TicketsCollective }) => {
   const tickets = React.useMemo(() => tiers.filter(tier => tier.type === TierTypes.TICKET), [tiers]);
   const sortedTickets = React.useMemo(() => sortTickets(tickets, orderKeys), [tickets, orderKeys]);
   const supportedTierTypes: string[] =
-    (data?.account && 'supportedTierTypes' in data.account ? data.account.supportedTierTypes : undefined) ??
-    collective?.supportedTierTypes ??
-    [];
+    (data?.account && 'supportedTierTypes' in data.account ? data.account.supportedTierTypes : undefined) ?? [];
   const canCreateTickets = supportedTierTypes.includes(TierTypes.TICKET);
 
   const onTicketsReorder = async (cards: { key: React.Key }[]) => {
@@ -100,7 +94,7 @@ const Tickets = ({ collective }: { collective: TicketsCollective }) => {
     try {
       await editAccountSettings({
         variables: {
-          account: { legacyId: collective.id },
+          account: { id: collective.id },
           key: TICKETS_ORDER_KEY,
           value: cardKeys,
         },

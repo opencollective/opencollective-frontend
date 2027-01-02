@@ -18,7 +18,9 @@ async function createTicket(page: Page, ticket: { name: string; description?: st
     await page.locator('input[data-cy=maxQuantity]').fill(ticket.max);
   }
   await page.getByTestId('confirm-btn').click();
-  await expect(toast(page, 'Ticket created.')).toBeVisible();
+  // The toast of the previous ticket can still be there: the list tells that this one was created
+  await expect(toast(page, 'Ticket created.').first()).toBeVisible();
+  await expect(page.getByTestId('contribute-card-tier').filter({ hasText: ticket.name })).toHaveCount(1);
 }
 
 test('admin creates an event with a location and tickets, edits it, then deletes it', async ({

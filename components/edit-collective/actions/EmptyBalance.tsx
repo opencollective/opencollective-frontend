@@ -2,6 +2,7 @@ import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
 import { CollectiveType } from '../../../lib/constants/collectives';
+import type { DashboardAccountSettingsQuery } from '../../../lib/graphql/types/v2/graphql';
 import type LoggedInUserType from '../../../lib/LoggedInUser';
 
 import Container from '../../Container';
@@ -9,20 +10,15 @@ import { P } from '../../Text';
 import SettingsSectionTitle from '../sections/SettingsSectionTitle';
 import SendFundsToCollectiveSection from '../SendFundsToCollectiveSection';
 
-type SendFundsProps = React.ComponentProps<typeof SendFundsToCollectiveSection>;
-
 type EmptyBalanceProps = {
-  collective: SendFundsProps['collective'] & {
-    id: number;
-    type: string;
-    host?: { id?: number; hostCollective?: SendFundsProps['toCollective'] | null };
-    parentCollective?: SendFundsProps['toCollective'];
-  };
+  collective: NonNullable<DashboardAccountSettingsQuery['account']>;
   LoggedInUser: LoggedInUserType;
 };
 
 const EmptyBalance = ({ collective, LoggedInUser }: EmptyBalanceProps) => {
-  if (!collective.host || collective.host.id === collective.id) {
+  const host = 'host' in collective ? collective.host : null;
+  const parent = 'parent' in collective ? collective.parent : null;
+  if (!host || host.id === collective.id) {
     return null;
   }
 
@@ -42,31 +38,12 @@ const EmptyBalance = ({ collective, LoggedInUser }: EmptyBalanceProps) => {
           values={{ type: collective.type }}
         />
       </P>
-      {([CollectiveType.FUND, CollectiveType.COLLECTIVE] as string[]).includes(collective.type) &&
-        !collective.host.hostCollective && (
-          <P color="rgb(224, 183, 0)" my={2}>
-            <FormattedMessage
-              id="collective.balance.notAvailable"
-              defaultMessage="The Host doesn't support this feature. Submit an expense, donate to another Collective, or contact support if you're blocked."
-            />
-          </P>
-        )}
-      {([CollectiveType.FUND, CollectiveType.COLLECTIVE] as string[]).includes(collective.type) &&
-        collective.host.hostCollective && (
-          <SendFundsToCollectiveSection
-            LoggedInUser={LoggedInUser}
-            collective={collective}
-            toCollective={collective.host.hostCollective}
-          />
-        )}
-      {([CollectiveType.PROJECT, CollectiveType.EVENT] as string[]).includes(collective.type) &&
-        collective.parentCollective && (
-          <SendFundsToCollectiveSection
-            LoggedInUser={LoggedInUser}
-            collective={collective}
-            toCollective={collective.parentCollective}
-          />
-        )}
+      {([CollectiveType.FUND, CollectiveType.COLLECTIVE] as string[]).includes(collective.type) && (
+        <SendFundsToCollectiveSection LoggedInUser={LoggedInUser} collective={collective} toCollective={host} />
+      )}
+      {([CollectiveType.PROJECT, CollectiveType.EVENT] as string[]).includes(collective.type) && parent && (
+        <SendFundsToCollectiveSection LoggedInUser={LoggedInUser} collective={collective} toCollective={parent} />
+      )}
     </Container>
   );
 };

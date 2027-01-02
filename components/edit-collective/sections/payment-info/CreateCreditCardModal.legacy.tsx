@@ -36,8 +36,7 @@ export default function CreateCreditCardModal({
   onOpenChange,
   onUpdate,
 }: {
-  /** `id` is the numeric id of GraphQL v1 collectives */
-  account: { slug: string; id?: number };
+  account: { slug: string };
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onUpdate: () => void | Promise<unknown>;
@@ -80,7 +79,7 @@ export default function CreateCreditCardModal({
         variables: {
           creditCardInfo: newCreditCardInfo,
           name: get(newStripePaymentMethod, 'name')!,
-          account: { legacyId: account.id },
+          account: { slug: account.slug },
         },
       });
 

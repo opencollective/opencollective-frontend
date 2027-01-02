@@ -3,7 +3,7 @@ import { omit } from 'lodash-es';
 import { useRouter } from 'next/router';
 import { FormattedMessage } from 'react-intl';
 
-import type { GraphQLV1Collective } from '@/lib/custom_typings/GraphQLV1';
+import type { DashboardAccountSettingsQuery } from '@/lib/graphql/types/v2/graphql';
 import { parseToBoolean } from '@/lib/utils';
 
 import { DashboardContext } from '../dashboard/DashboardContext';
@@ -13,19 +13,20 @@ import { Button } from '../ui/Button';
 import SettingsSectionTitle from './sections/SettingsSectionTitle';
 import { ConvertToOrganizationModal } from './ConvertToOrganizationModal';
 
-// The `balance` cast keeps the comparison as it is: `undefined > 0` is false
-const getBlockReason = (collective: GraphQLV1Collective): 'ARCHIVED' | 'HOSTED' | 'BALANCE_NOT_EMPTY' | null => {
+type SettingsAccount = NonNullable<DashboardAccountSettingsQuery['account']>;
+
+const getBlockReason = (collective: SettingsAccount): 'ARCHIVED' | 'HOSTED' | 'BALANCE_NOT_EMPTY' | null => {
   if (collective.isArchived) {
     return 'ARCHIVED';
-  } else if (collective.host) {
+  } else if ('host' in collective && collective.host) {
     return 'HOSTED';
-  } else if ((collective.stats?.balance as number) > 0) {
+  } else if ((collective.stats?.balance.valueInCents ?? 0) > 0) {
     return 'BALANCE_NOT_EMPTY';
   }
   return null;
 };
 
-export function ConvertToOrganization({ collective }: { collective: GraphQLV1Collective }) {
+export function ConvertToOrganization({ collective }: { collective: SettingsAccount }) {
   const router = useRouter();
   const [isModalOpen, setIsModalOpen] = React.useState(false);
   const { account } = React.useContext(DashboardContext); // The convert to organization modal needs an Account from GraphQL V2
