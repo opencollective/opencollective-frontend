@@ -137,7 +137,7 @@ jobs:
         # (localhost:1025). The scratch-built mailpit image has no
         # curl/wget, so no container healthcheck: the launcher verifies
         # Mailpit/API readiness with its own five-minute deadlines.
-        image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+        image: axllent/mailpit:v1.35.2@sha256:6193f8a6c9c055a0534a217790bfd6249f03d8ae08c3a12b92f6816c66459b88
         ports:
           - 8025:8025
           - 1025:1025
