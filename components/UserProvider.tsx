@@ -11,8 +11,7 @@ import type { IntlShape } from 'react-intl';
 import * as auth from '../lib/auth';
 import type { ApiError } from '../lib/errors';
 import { createError, ERROR, formatErrorMessage } from '../lib/errors';
-import { API_V1_CONTEXT } from '../lib/graphql/helpers';
-import { loggedInUserQuery } from '../lib/graphql/v1/queries';
+import { loggedInUserQuery } from '../lib/hooks/logged-in-user-query';
 import withLoggedInUser from '../lib/hooks/withLoggedInUser';
 import { getFromLocalStorage, LOCAL_STORAGE_KEYS, removeFromLocalStorage } from '../lib/local-storage';
 import UserClass from '../lib/LoggedInUser';
@@ -126,7 +125,6 @@ class UserProvider extends React.Component<Props, State> {
       // Send any request to API to clear rootRedirectDashboard cookie
       await this.props.client!.query({
         query: loggedInUserQuery,
-        context: API_V1_CONTEXT,
         fetchPolicy: 'network-only',
       });
     }

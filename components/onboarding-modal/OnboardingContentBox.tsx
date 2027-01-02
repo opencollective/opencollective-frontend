@@ -17,7 +17,7 @@ import OnboardingProfileCard from './OnboardingProfileCard';
 import OnboardingSkipButton from './OnboardingSkipButton';
 
 type OnboardingAdmin = {
-  id?: number;
+  id?: number | string;
   role: string;
   member: { id: number; name?: string; imageUrl?: string; slug?: string };
 };
@@ -32,7 +32,7 @@ type OnboardingContentBoxProps = {
   }>;
   LoggedInUser: {
     collective: OnboardingAdmin['member'];
-    memberOf: Array<{ id: number; role?: string; collective: { id: number } }>;
+    memberOf: Array<{ id: number | string; role?: string; collective: { id: number } }>;
   };
   updateAdmins: (admins: OnboardingAdmin[]) => void;
   /** @ignore from injectIntl */

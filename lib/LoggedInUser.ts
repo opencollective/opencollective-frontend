@@ -35,10 +35,11 @@ class LoggedInUser {
   public isRoot!: boolean;
   public isLimited!: boolean;
   public requiresProfileCompletion!: boolean;
+  /** Same as `CollectiveId`: the id of the user is not exposed by GraphQL v2 */
   public id!: number;
   public hasTwoFactorAuth!: boolean;
   public email!: string;
-  public memberOf!: Array<{ id: number; role: ReverseCompatibleMemberRole; collective: GraphQLV1Collective }>;
+  public memberOf!: Array<{ id: string; role: ReverseCompatibleMemberRole; collective: GraphQLV1Collective }>;
 
   constructor(data: object) {
     Object.assign(this, data);

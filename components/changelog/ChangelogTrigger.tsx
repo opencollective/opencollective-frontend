@@ -2,12 +2,11 @@ import React from 'react';
 import type { MutationFunction } from '@apollo/client';
 import { useQuery } from '@apollo/client';
 import { graphql, withApollo } from '@apollo/client/react/hoc';
-import { cloneDeep } from 'lodash-es';
 import { Megaphone } from 'lucide-react';
 import { FormattedMessage } from 'react-intl';
 
-import { API_V1_CONTEXT, gql } from '../../lib/graphql/helpers';
-import { changelogTriggerLoggedInUserQuery } from '../../lib/graphql/v1/queries';
+import { gql } from '../../lib/graphql/helpers';
+import type { ChangelogTriggerLoggedInUserQuery } from '../../lib/graphql/types/v2/graphql';
 
 import { WebsiteName } from '../I18nFormatters';
 import { withNewsAndUpdates } from '../NewsAndUpdatesProvider';
@@ -19,25 +18,16 @@ type ChangelogTriggerProps = {
 };
 
 const ChangelogTrigger = ({ setShowNewsAndUpdates, setChangelogViewDate }: ChangelogTriggerProps) => {
-  const { data } = useQuery(changelogTriggerLoggedInUserQuery, { fetchPolicy: 'cache-only', context: API_V1_CONTEXT });
-  const LoggedInUser = data?.LoggedInUser;
+  const { data } = useQuery<ChangelogTriggerLoggedInUserQuery>(changelogTriggerLoggedInUserQuery, {
+    fetchPolicy: 'cache-only',
+  });
+  const LoggedInUser = data?.loggedInAccount;
   const hasSeenNewUpdates = LoggedInUser?.hasSeenLatestChangelogEntry;
 
   const handleShowNewUpdates = () => {
     setShowNewsAndUpdates(true);
-    setChangelogViewDate({
-      variables: { changelogViewDate: new Date() },
-      update: store => {
-        const data = cloneDeep(
-          store.readQuery<{ LoggedInUser: { hasSeenLatestChangelogEntry: boolean } }>({
-            query: changelogTriggerLoggedInUserQuery,
-          }),
-        );
-        // The query is read from the cache, as the trigger only renders for a logged in user
-        data!.LoggedInUser.hasSeenLatestChangelogEntry = true;
-        store.writeQuery({ query: changelogTriggerLoggedInUserQuery, data });
-      },
-    });
+    // The mutation returns `hasSeenLatestChangelogEntry` for the same account: Apollo updates the cached query
+    setChangelogViewDate({ variables: { changelogViewDate: new Date() } });
   };
 
   if (!LoggedInUser) {
@@ -63,6 +53,15 @@ const ChangelogTrigger = ({ setShowNewsAndUpdates, setChangelogViewDate }: Chang
     </Tooltip>
   );
 };
+
+const changelogTriggerLoggedInUserQuery = gql`
+  query ChangelogTriggerLoggedInUser {
+    loggedInAccount {
+      id
+      hasSeenLatestChangelogEntry
+    }
+  }
+`;
 
 const setChangelogViewDateMutation = gql`
   mutation SetChangelogViewDate($changelogViewDate: DateTime!) {

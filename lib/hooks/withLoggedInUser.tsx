@@ -5,10 +5,10 @@ import dayjs from 'dayjs';
 import { decodeJwt } from 'jose';
 
 import { exchangeLoginToken, refreshToken, refreshTokenWithTwoFactorCode } from '../api';
-import { API_V1_CONTEXT } from '../graphql/helpers';
-import { loggedInUserQuery } from '../graphql/v1/queries';
 import { getFromLocalStorage, LOCAL_STORAGE_KEYS, setLocalStorage } from '../local-storage';
 import LoggedInUser from '../LoggedInUser';
+
+import { fetchLoggedInUserData, readLoggedInUserDataFromCache } from './logged-in-user-query';
 
 type WithLoggedInUserProps = {
   client?: ApolloClient<NormalizedCacheObject>;
@@ -68,24 +68,20 @@ const withLoggedInUser = <P extends WithLoggedInUserProps = WithLoggedInUserProp
     static displayName = `withLoggedInUser(${WrappedComponent.displayName})`;
 
     getLoggedInUserFromServer = () => {
-      return this.props
-        .client!.query({ query: loggedInUserQuery, context: API_V1_CONTEXT, fetchPolicy: 'network-only' })
-        .then(result => {
-          const scope = Sentry.getCurrentScope();
-          if (result.data?.LoggedInUser) {
-            const user = result.data.LoggedInUser;
-            scope.setUser({
-              id: user.id,
-              email: user.email,
-              slug: user.collective?.slug,
-              CollectiveId: user.collective?.id,
-            });
-            return new LoggedInUser(user);
-          } else {
-            scope.setUser(null);
-            return null;
-          }
-        });
+      return fetchLoggedInUserData(this.props.client!).then(user => {
+        const scope = Sentry.getCurrentScope();
+        if (user) {
+          scope.setUser({
+            email: user.email ?? undefined,
+            slug: user.collective.slug,
+            CollectiveId: user.collective.id,
+          });
+          return new LoggedInUser(user);
+        } else {
+          scope.setUser(null);
+          return null;
+        }
+      });
     };
 
     /**
@@ -171,8 +167,8 @@ const withLoggedInUser = <P extends WithLoggedInUserProps = WithLoggedInUserProp
 
     getLoggedInUserFromCache = () => {
       // `client` is always provided by `withApollo`
-      const result = this.props.client!.readQuery({ query: loggedInUserQuery });
-      return !result.LoggedInUser ? null : new LoggedInUser(result.LoggedInUser);
+      const user = readLoggedInUserDataFromCache(this.props.client!);
+      return user ? new LoggedInUser(user) : null;
     };
 
     render() {
