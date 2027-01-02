@@ -1,6 +1,9 @@
+import type React from 'react';
 import { defineMessages } from 'react-intl';
 
 import type { PlatformSubscriptionFeatures as PlatformSubscriptionFeaturesSchema } from '@/lib/graphql/types/v2/graphql';
+
+import { SquareStretchingPlants, StretchingGreenhouse, StretchingPlant } from '../illustrations/StretchingPlants';
 
 type PlatformSubscriptionFeaturesType = keyof Omit<PlatformSubscriptionFeaturesSchema, '__typename'>;
 
@@ -67,10 +70,13 @@ export const PlatformSubscriptionTierDescription = defineMessages<(typeof Platfo
   },
 });
 
-export const PlatformSubscriptionTierImage: Record<(typeof PlatformSubscriptionTiers)[number], string> = {
-  Discover: '/static/images/illustrations/plant-512.png',
-  Basic: '/static/images/illustrations/plants-512.png',
-  Pro: '/static/images/illustrations/greenhouse-512.png',
+export const PlatformSubscriptionTierIllustration: Record<
+  (typeof PlatformSubscriptionTiers)[number],
+  React.ComponentType<{ className?: string; autoPlay?: boolean }>
+> = {
+  Discover: StretchingPlant,
+  Basic: SquareStretchingPlants,
+  Pro: StretchingGreenhouse,
 };
 
 export const PlatformSubscriptionTierFeatures: Record<

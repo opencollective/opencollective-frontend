@@ -5,6 +5,7 @@ import { defineMessages, FormattedMessage } from 'react-intl';
 
 import { Button } from '@/components/ui/Button';
 
+import { PaintIn } from '../illustrations/PaintIn';
 import Link from '../Link';
 
 const messages = defineMessages({
@@ -66,7 +67,7 @@ const Solutions = () => {
   return (
     <div className="relative mt-10 flex min-h-[600px] items-center justify-center px-4 py-24">
       {/* Background Image */}
-      <div className="absolute inset-0 z-0 flex items-center justify-center overflow-hidden">
+      <PaintIn duration={2000} className="absolute inset-0 z-0 flex items-center justify-center overflow-hidden">
         <NextImage
           width={1853}
           height={820}
@@ -74,7 +75,7 @@ const Solutions = () => {
           alt=""
           className="h-full w-auto object-cover opacity-80"
         />
-      </div>
+      </PaintIn>
 
       <div className="relative z-10 flex max-w-6xl flex-col items-center">
         <h2 className="mb-10 text-center text-[2rem] font-bold text-oc">
@@ -84,7 +85,7 @@ const Solutions = () => {
         <div className="flex w-full max-w-[64rem] flex-col items-center gap-3 md:flex-row">
           <div className="flex flex-1 flex-col rounded-xl border border-gray-200 bg-white p-8 shadow-lg">
             <div className="relative mb-6">
-              <div className="absolute right-0 -bottom-1 left-0 w-full">
+              <PaintIn delay={900} className="absolute right-0 -bottom-1 left-0 w-full">
                 <NextImage
                   src="/static/images/subtitle-green.png"
                   alt=""
@@ -93,7 +94,7 @@ const Solutions = () => {
                   className="h-6 w-full object-fill opacity-80"
                   aria-hidden
                 />
-              </div>
+              </PaintIn>
               <h3 className="relative mb-2 text-[2.5rem] font-bold text-oc">
                 <FormattedMessage {...messages['home.solutions.legallyIncorporated.title']} />
               </h3>
@@ -149,7 +150,7 @@ const Solutions = () => {
 
           <div className="flex flex-1 flex-col rounded-xl border border-gray-200 bg-white p-8 shadow-lg">
             <div className="relative mb-6">
-              <div className="absolute right-0 -bottom-1 left-0 w-3/4">
+              <PaintIn delay={1300} className="absolute right-0 -bottom-1 left-0 w-3/4">
                 <NextImage
                   src="/static/images/subtitle-pink.png"
                   alt=""
@@ -158,7 +159,7 @@ const Solutions = () => {
                   className="w-full object-contain opacity-80"
                   aria-hidden
                 />
-              </div>
+              </PaintIn>
               <h3 className="relative mb-2 text-[2.5rem] font-bold text-oc">
                 <FormattedMessage {...messages['home.solutions.unincorporated.title']} />
               </h3>

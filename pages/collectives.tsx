@@ -9,6 +9,8 @@ import Features from '@/components/home/solutions/Features';
 import { JoinCTAButtons } from '@/components/home/solutions/JoinCTAButtons';
 import type { Testimonial } from '@/components/home/solutions/Testimonials';
 import Testimonials from '@/components/home/solutions/Testimonials';
+import { GrowingPlant } from '@/components/illustrations/GrowingPlant';
+import { LoopingBird } from '@/components/illustrations/LoopingBird';
 import Image from '@/components/Image';
 import Link from '@/components/Link';
 import { Button } from '@/components/ui/Button';
@@ -480,14 +482,7 @@ const Collectives = () => {
           <JoinCTAButtons onPage="collectives" />
 
           <div className="my-12">
-            <Image
-              width={1024}
-              height={731}
-              className="w-full max-w-[500px]"
-              alt=""
-              src="/static/images/home/nurturing-illustration.png"
-              loading="eager"
-            />
+            <GrowingPlant alt="" loading="eager" />
           </div>
         </div>
       </div>
@@ -524,13 +519,7 @@ const Collectives = () => {
         <div className="mx-auto max-w-5xl rounded-2xl bg-[hsl(113,53%,97%)] px-8 py-10 md:px-12 md:py-12">
           <div className="flex flex-col items-center gap-8 md:flex-row md:items-start md:gap-12">
             <div className="w-full max-w-[220px] shrink-0">
-              <Image
-                width={676}
-                height={432}
-                className="w-full"
-                src="/static/images/become-a-host/whoAreFiscalHost-illustration.png"
-                alt=""
-              />
+              <LoopingBird />
             </div>
 
             <div className="flex-1">

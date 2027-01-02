@@ -2,6 +2,8 @@ import React from 'react';
 import Image from 'next/image';
 import { defineMessages, useIntl } from 'react-intl';
 
+import { PaintIn } from '../illustrations/PaintIn';
+
 // Hardcoded stats from 2025-09-03, based on host's with "isTrustedHost"=true
 // `plus` marks lower bounds ("10K+"). Values are formatted with the page locale.
 const stats = {
@@ -59,7 +61,7 @@ const Stats = () => {
       <div className="mx-auto max-w-6xl">
         <div className="relative overflow-hidden rounded-2xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
           {/* Background Image with 40% opacity */}
-          <div className="absolute -inset-20 z-0">
+          <PaintIn duration={2000} className="absolute -inset-20 z-0">
             <Image
               src="/static/images/green-watercolor-bg.png"
               alt=""
@@ -67,7 +69,7 @@ const Stats = () => {
               className="object-cover opacity-40"
               priority
             />
-          </div>
+          </PaintIn>
 
           {/* Content with relative positioning to appear above background */}
           <div className="relative z-10">

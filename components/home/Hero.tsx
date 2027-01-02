@@ -1,7 +1,7 @@
 import React from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import Image from '../Image';
+import { ExpenseReview } from '../illustrations/ExpenseReview';
 
 const Hero = () => {
   const intl = useIntl();
@@ -20,10 +20,7 @@ const Hero = () => {
               defaultMessage="We provide the infrastructure for effective financial coordination. Enabling organizations, groups and communities to build trust around money."
             />
           </p>
-          <Image
-            src="/static/images/hero-illustration.png"
-            width={2586}
-            height={1597}
+          <ExpenseReview
             priority
             alt={intl.formatMessage({
               defaultMessage: 'Collaborative Money Management',

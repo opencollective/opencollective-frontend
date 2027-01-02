@@ -1,8 +1,8 @@
 import React from 'react';
 import { FormattedMessage } from 'react-intl';
 
-import NextIllustration from '../collectives/HomeNextIllustration';
 import { Box, Flex } from '../Grid';
+import { MailBird } from '../illustrations/MailBird';
 import { P } from '../Text';
 
 type NeedHelpProps = {
@@ -24,12 +24,7 @@ const NeedHelp = ({ title, description, actions }: NeedHelpProps) => {
       px="16px"
     >
       <Box {...({ position: [null, 'absolute'], top: '-19px' } as Record<string, unknown>)}>
-        <NextIllustration
-          width={70}
-          height={75}
-          src="/static/images/help-and-support/needHelp-illustration.png"
-          alt={`Need help illustration`}
-        />
+        <MailBird className="w-[70px]" />
       </Box>
       <Box {...({ width: ['288px', '100%'] } as Record<string, unknown>)} my={3}>
         <P fontSize="24px" lineHeight="32px" letterSpacing="-0.008em" color="black.900" textAlign="center">

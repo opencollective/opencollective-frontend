@@ -6,6 +6,8 @@ import { styled } from 'styled-components';
 
 import Container from '../Container';
 import { Box, Flex } from '../Grid';
+import { JugglingStars } from '../illustrations/JugglingStars';
+import { OpeningPadlock } from '../illustrations/OpeningPadlock';
 import Link from '../Link';
 import StyledButton from '../StyledButton';
 import StyledLink from '../StyledLink';
@@ -20,20 +22,7 @@ const ExamplesLink = styled(StyledLink)`
   }
 `;
 
-const Image = styled.img`
-  @media screen and (min-width: 52em) {
-    height: 256px;
-    width: 256px;
-  }
-  @media screen and (max-width: 40em) {
-    height: 192px;
-    width: 192px;
-  }
-  @media screen and (min-width: 40em) and (max-width: 52em) {
-    height: 208px;
-    width: 208px;
-  }
-`;
+const ILLUSTRATION_CLASS = 'w-48 sm:w-52 min-[52rem]:w-64 [&_img]:aspect-square';
 
 const messages = defineMessages({
   community: {
@@ -69,10 +58,7 @@ const CollectiveCategoryPicker = () => {
       <Flex justifyContent="center" alignItems="center" flexDirection={['column', 'row']} mb={[5, 6]}>
         <Container alignItems="center" {...({ width: [null, 280, 312] } as Record<string, unknown>)} mb={[4, 0]}>
           <Flex flexDirection="column" justifyContent="center" alignItems="center">
-            <Image
-              src="/static/images/create-collective/openSourceIllustration.png"
-              alt={formatMessage(messages.opensource)}
-            />
+            <OpeningPadlock alt={formatMessage(messages.opensource)} className={ILLUSTRATION_CLASS} />
             <Link href={`/opensource/apply/intro`}>
               <StyledButton fontSize="13px" buttonStyle="primary" minHeight="36px" mt={[2, 3]} mb={3} px={3}>
                 {formatMessage(messages.opensource)}
@@ -90,10 +76,7 @@ const CollectiveCategoryPicker = () => {
           {...({ width: [null, 280, 312] } as Record<string, unknown>)}
         >
           <Flex flexDirection="column" justifyContent="center" alignItems="center">
-            <Image
-              src="/static/images/create-collective/communityIllustration.png"
-              alt={formatMessage(messages.community)}
-            />
+            <JugglingStars alt={formatMessage(messages.community)} className={ILLUSTRATION_CLASS} />
             <Link href={`${baseRoute}/community`}>
               <StyledButton
                 fontSize="13px"

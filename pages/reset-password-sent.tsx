@@ -4,7 +4,7 @@ import { isEmail } from 'validator';
 
 import { Box } from '../components/Grid';
 import { getI18nLink } from '../components/I18nFormatters';
-import Image from '../components/Image';
+import { SingingChoir } from '../components/illustrations/SingingChoir';
 import OpenEmailProviderButton from '../components/OpenEmailProviderButton';
 import Page from '../components/Page';
 import { P } from '../components/Text';
@@ -39,7 +39,7 @@ class ResetPasswordSent extends Component<{ email?: string }> {
     return (
       <Page noRobots showFooter={false}>
         <div className="flex flex-col items-center px-4 pt-8 pb-32 text-center sm:pt-16">
-          <Image src="/static/images/sign-in-illustration.png" width={624} height={372} />
+          <SingingChoir className="w-full max-w-[624px]" />
           <P fontSize="32px" lineHeight="40px" color="black.900" fontWeight={700}>
             <FormattedMessage defaultMessage="Your reset password email is on its way." id="tSQ2Fc" />
           </P>

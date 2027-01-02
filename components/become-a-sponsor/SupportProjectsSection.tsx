@@ -2,9 +2,9 @@ import React from 'react';
 import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
-import Illustration from '../collectives/HomeIllustration';
 import Container from '../Container';
 import { Box, Flex } from '../Grid';
+import { WaterCascade } from '../illustrations/WaterCascade';
 import Link from '../Link';
 import { MainDescription, MainTitle } from '../marketing/Text';
 import StyledButton from '../StyledButton';
@@ -19,6 +19,7 @@ const Sponsor = styled(Box)`
 
 const SponsorWrapper = styled(Container)`
   position: absolute;
+  z-index: 1;
   &:hover {
     transform: scale(1.3, 1.3);
     background-color: transparent;
@@ -52,6 +53,7 @@ const SupportProjects = () => (
     </Box>
     <Container
       position="relative"
+      className="isolate"
       {...({ width: ['304px', '342px', '518px', null, '558px'] } as Record<string, unknown>)}
       {...({ height: [null, '363px', '488px', null, '414px'] } as Record<string, unknown>)}
       ml={[null, null, null, null, '36px']}
@@ -132,32 +134,14 @@ const SupportProjects = () => (
         </SponsorBoxShadowWrapper>
       </Link>
       <Box
+        className="flex justify-center overflow-x-clip"
         {...({ width: [1, '324px', '478px', null, 1] } as Record<string, unknown>)}
         {...({ height: ['229px', '311px', '423px', null, '100%'] } as Record<string, unknown>)}
         mb="24px"
         mt={[null, '52px', '51px', null, 0]}
         ml={[null, '37px', '40px', null, 0]}
       >
-        <Illustration
-          {...({ display: [null, 'none'] } as Record<string, unknown>)}
-          src="/static/images/become-a-sponsor/folk-illustration-xs.png"
-          alt="Folks Illustration"
-        />
-        <Illustration
-          {...({ display: ['none', 'block', 'none'] } as Record<string, unknown>)}
-          src="/static/images/become-a-sponsor/folk-illustration-sm.png"
-          alt="Folks Illustration"
-        />
-        <Illustration
-          {...({ display: ['none', null, 'block', null, 'none'] } as Record<string, unknown>)}
-          src="/static/images/become-a-sponsor/folk-illustration-md.png"
-          alt="Folks Illustration"
-        />
-        <Illustration
-          {...({ display: ['none', null, null, null, 'block'] } as Record<string, unknown>)}
-          src="/static/images/become-a-sponsor/folk-illustration-lg.png"
-          alt="Folks Illustration"
-        />
+        <WaterCascade className="aspect-[558/414] h-full shrink-0" />
       </Box>
     </Container>
 

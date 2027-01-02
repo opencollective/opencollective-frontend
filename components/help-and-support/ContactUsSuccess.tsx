@@ -3,10 +3,10 @@ import { ArrowRight2 } from '@styled-icons/icomoon/ArrowRight2';
 import { FormattedMessage } from 'react-intl';
 import { styled } from 'styled-components';
 
-import NextIllustration from '../collectives/HomeNextIllustration';
 import Newsletter from '../collectives/Newsletter';
 import Container from '../Container';
 import { Box, Flex } from '../Grid';
+import { SignalingBird } from '../illustrations/SignalingBird';
 import StyledLink from '../StyledLink';
 import { H2, H3, P } from '../Text';
 
@@ -32,14 +32,8 @@ const Wrapper = styled(Container)`
 const ContactUsSuccess = () => (
   <Flex flexDirection="column" alignItems="center" justifyContent="center" px="16px" mt={['32px', '48px']} mb="120px">
     <Flex alignItems="center" width={['288px', '404px']}>
-      <Box width={[null, '96px']} height={[null, '96px']}>
-        <NextIllustration
-          alt="How Open Collective works"
-          src="/static/images/help-and-support/success-illustration.png"
-          width={96}
-          height={96}
-          loading="eager"
-        />
+      <Box width={[null, '96px']} height={[null, '96px']} minWidth={0}>
+        <SignalingBird isCelebrating className="w-[96px] max-w-full" />
       </Box>
       <Box ml={['4px', 3]}>
         <H2 fontSize={['24px', '32px']} lineHeight={['32px', '40px']} letterSpacing="-0.008em" color="primary.900">

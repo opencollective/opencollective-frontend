@@ -14,7 +14,7 @@ import { useAsyncCall } from '../../lib/hooks/useAsyncCall';
 import { getWebsiteUrl } from '../../lib/utils';
 
 import { Flex } from '../Grid';
-import Image from '../Image';
+import { CarrierPigeon } from '../illustrations/CarrierPigeon';
 import StyledButton from '../StyledButton';
 import StyledCard from '../StyledCard';
 import StyledLink from '../StyledLink';
@@ -118,7 +118,7 @@ const ExpenseInviteNotificationBanner = (props: ExpenseInviteNotificationBannerP
   return (
     <StyledCard py={3} px="26px" mb={4} borderStyle={'solid'} data-cy="expense-draft-banner">
       <Flex flexDirection={['column', null, 'row']} alignItems="center">
-        <Image alt="" src="/static/images/pidgeon.png" width={132} height={132} />
+        <CarrierPigeon format="square" alt="" className="w-[132px] shrink-0" />
         <Flex ml={[0, 2]} maxWidth="448px" flexDirection="column">
           <H4 mb="10px" fontWeight="500">
             <FormattedMessage id="InviteOnItsWay" defaultMessage="Your invite is on its way" />

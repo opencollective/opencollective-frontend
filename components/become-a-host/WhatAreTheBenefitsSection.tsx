@@ -6,6 +6,8 @@ import Illustration from '../collectives/HomeIllustration';
 import NextIllustration from '../collectives/HomeNextIllustration';
 import Container from '../Container';
 import { Box, Flex } from '../Grid';
+import { HoppingBird, NoddingBird, PeckingBird, SwimmingBird, TakingOffBird } from '../illustrations/LittleBirds';
+import { ToeTappingBird } from '../illustrations/ToeTappingBird';
 import { SectionDescription, SectionTitle } from '../marketing/Text';
 import { H2, H3, P } from '../Text';
 
@@ -129,12 +131,7 @@ const WhatAreTheBenefits = () => {
             mb={[2, null, '17px', null, '51px']}
             mr={[null, 4, 0]}
           >
-            <NextIllustration
-              src="/static/images/become-a-host/ABetterExperience-icon.png"
-              alt="A Better Experience Icon"
-              width={208}
-              height={208}
-            />
+            <ToeTappingBird />
           </Box>
           <Box width={['288px', '472px', '250px', null, '289px']}>
             <H3
@@ -170,12 +167,7 @@ const WhatAreTheBenefits = () => {
             {...({ top: [null, 0, '265px', null, '290px'] } as Record<string, unknown>)}
             {...({ left: ['0', '215px', '330px', null, '350px'] } as Record<string, unknown>)}
           >
-            <NextIllustration
-              src="/static/images/become-a-host/keepTrackBird.png"
-              alt="Bird illustration"
-              width={147}
-              height={120}
-            />
+            <TakingOffBird />
           </Container>
           <Box width="304px" mb="24px" display={[null, 'none']} mt="27px">
             <H2 fontSize="24px" lineHeight="32px" letterSpacing="-0.008em" color="primary.900" textAlign="center">
@@ -259,12 +251,7 @@ const WhatAreTheBenefits = () => {
             {...({ right: ['0', null, '124px', null, '28px'] } as Record<string, unknown>)}
             {...({ top: [null, null, '65px'] } as Record<string, unknown>)}
           >
-            <NextIllustration
-              src="/static/images/become-a-host/easyExpenseBird.png"
-              alt="Bird illustration"
-              width={126}
-              height={78}
-            />
+            <PeckingBird />
           </Container>
           <Box width="304px" mb="24px" display={[null, 'none']} mr={['10px', 0]}>
             <H2 fontSize="24px" lineHeight="32px" letterSpacing="-0.008em" color="primary.900" textAlign="center">
@@ -349,12 +336,7 @@ const WhatAreTheBenefits = () => {
             {...({ left: ['0', '150px', '200px'] } as Record<string, unknown>)}
             {...({ top: [null, '-10px', '35px'] } as Record<string, unknown>)}
           >
-            <NextIllustration
-              src="/static/images/become-a-host/combineFundingBird.png"
-              alt="Bird illustration"
-              width={156}
-              height={78}
-            />
+            <SwimmingBird />
           </Container>
           <Box width="304px" mb="24px" display={[null, 'none']} mt={['27px', 0]}>
             <H2 fontSize="24px" lineHeight="32px" letterSpacing="-0.008em" color="primary.900" textAlign="center">
@@ -438,12 +420,7 @@ const WhatAreTheBenefits = () => {
             {...({ left: ['49px', '380px', '550px', null, '660px'] } as Record<string, unknown>)}
             bottom="0"
           >
-            <NextIllustration
-              src="/static/images/become-a-host/indepthReportBird1.png"
-              alt="Bird illustration"
-              width={136}
-              height={55}
-            />
+            <NoddingBird />
           </Container>
           <Container
             {...({ width: ['78px', '93px', '108px', null, '138px'] } as Record<string, unknown>)}
@@ -452,12 +429,7 @@ const WhatAreTheBenefits = () => {
             {...({ right: ['42px', 0, '98px', null, 0] } as Record<string, unknown>)}
             bottom="0"
           >
-            <NextIllustration
-              src="/static/images/become-a-host/indepthReportBird2.png"
-              alt="Bird illustration"
-              width={138}
-              height={68}
-            />
+            <HoppingBird />
           </Container>
           <Box width="304px" mb="24px" display={[null, 'none']}>
             <H2 fontSize="24px" lineHeight="32px" letterSpacing="-0.008em" color="primary.900" textAlign="center">

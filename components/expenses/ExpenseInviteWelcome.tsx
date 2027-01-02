@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { AccountHoverCard } from '../AccountHoverCard';
 import Avatar from '../Avatar';
 import DateTime from '../DateTime';
-import Image from '../Image';
+import { CarrierPigeon } from '../illustrations/CarrierPigeon';
 import Link from '../Link';
 import { Alert, AlertDescription } from '../ui/Alert';
 import { Button } from '../ui/Button';
@@ -147,13 +147,7 @@ export default function ExpenseInviteWelcome(props: ExpenseInviteWelcomeProps) {
       data-cy="expense-invite-welcome"
       className={clsx('items-start gap-4 border-l-4 border-blue-400 bg-blue-50 px-6 py-6 md:flex', props.className)}
     >
-      <Image
-        className="hidden object-contain md:block"
-        alt=""
-        src="/static/images/pidgeon.png"
-        width={132}
-        height={132}
-      />
+      <CarrierPigeon format="square" alt="" className="hidden w-[132px] shrink-0 md:block" />
       <div className="grow">
         <div className="mb-2 text-lg font-bold">
           <FormattedMessage defaultMessage="You have been invited to submit an expense" id="wyn788" />

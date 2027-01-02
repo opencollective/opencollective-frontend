@@ -30,7 +30,7 @@ import ErrorPage from '../components/ErrorPage';
 import { Box, Flex, Grid } from '../components/Grid';
 import Hide from '../components/Hide';
 import { getI18nLink, I18nSupportLink } from '../components/I18nFormatters';
-import Image from '../components/Image';
+import { SearchingEye } from '../components/illustrations/SearchingEye';
 import InputTypeCountry from '../components/InputTypeCountry';
 import LoadingPlaceholder from '../components/LoadingPlaceholder';
 import Page from '../components/Page';
@@ -565,7 +565,7 @@ class SearchPage extends React.Component<SearchPageProps, SearchPageState> {
                   <FormattedMessage defaultMessage="No results match your search" id="qqqV4d" />
                 </H1>
                 <Container py={32}>
-                  <Image src="/static/images/empty-search.png" alt="No Search Results" width={101.98} height={87.47} />
+                  <SearchingEye isCropped alt="No Search Results" className="w-[101.98px]" />
                 </Container>
                 <Container color="black.800" fontWeight={400}>
                   <Container fontSize="18px" lineHeight="26px" textAlign="center">

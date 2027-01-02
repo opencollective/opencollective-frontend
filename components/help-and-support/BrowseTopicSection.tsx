@@ -116,7 +116,7 @@ const BrowseTopics = () => {
           gridGap={['30px', null, '24px']}
         >
           {topics.map(({ id, iconSrc, link }) => (
-            <StyledLink key={id} href={link} openInNewTab>
+            <StyledLink key={id} href={link} openInNewTab className="group">
               <TopicCard
                 width={['288px', null, '272px', null, '320px']}
                 padding="24px"
@@ -135,7 +135,14 @@ const BrowseTopics = () => {
                   {formatMessage(messages[id])}
                 </P>
                 <Box>
-                  <NextIllustration width={64} height={64} src={iconSrc} alt={`${id} illustration`} />
+                  <NextIllustration
+                    width={64}
+                    height={64}
+                    src={iconSrc}
+                    alt={`${id} illustration`}
+                    // The easing goes past the final pose, then comes back: a little wiggle
+                    className="transition-transform duration-500 ease-[cubic-bezier(0.3,2.5,0.5,1)] motion-safe:group-hover:scale-110 motion-safe:group-hover:-rotate-6 motion-safe:group-focus-visible:scale-110 motion-safe:group-focus-visible:-rotate-6"
+                  />
                 </Box>
               </TopicCard>
             </StyledLink>

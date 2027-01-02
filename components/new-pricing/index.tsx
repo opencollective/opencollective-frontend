@@ -203,7 +203,7 @@ export default function Pricing({ data }: { data: PlatformSubscriptionTiersQuery
           {PlatformSubscriptionTiers.map(tier => (
             <Card key={tier}>
               <CardContent>
-                <PlatformSubscriptionTierCard key={tier} tier={tier}>
+                <PlatformSubscriptionTierCard key={tier} tier={tier} autoPlayIllustration>
                   <TierPricePlansDisplay
                     packages={data?.platformSubscriptionTiers?.filter(plan => plan!.type === tier)}
                   />
