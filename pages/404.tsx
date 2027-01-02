@@ -1,7 +1,6 @@
 import React from 'react';
 import { useRouter } from 'next/router';
 
-import Container from '../components/Container';
 import NotFound from '../components/NotFound';
 import Page from '../components/Page';
 
@@ -12,9 +11,9 @@ export default function Custom404() {
 
   return (
     <Page data-cy="error-page">
-      <Container py={[5, 6]}>
+      <div className="py-12 md:py-16">
         <NotFound searchTerm={[router.query?.slug].flat()[0]} />
-      </Container>
+      </div>
     </Page>
   );
 }

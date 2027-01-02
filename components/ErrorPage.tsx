@@ -12,8 +12,8 @@ import type LoggedInUser from '../lib/LoggedInUser';
 import Footer from './navigation/Footer';
 import { Button } from './ui/Button';
 import Body from './Body';
+import { UnexpectedErrorIllustration } from './ErrorIllustrations';
 import Header from './Header';
-import Image from './Image';
 import Link from './Link';
 import Loading from './Loading';
 import MessageBox from './MessageBox';
@@ -130,37 +130,31 @@ class ErrorPage extends React.Component<ErrorPageProps, ErrorPageState> {
 
   networkError() {
     return (
-      <div className="flex w-full flex-col items-center justify-center px-4 py-8" data-cy="not-found">
-        <div className="flex w-full max-w-md flex-col items-center gap-6">
-          <Image
-            src="/static/images/unexpected-error.png"
-            alt=""
-            width={312}
-            height={202}
-            className="h-auto w-auto dark:hue-rotate-180 dark:invert"
-          />
-          <div className="space-y-2 text-center">
-            <h2 className="text-xl font-semibold">
+      <div className="flex w-full flex-col items-center justify-center overflow-x-clip px-4 py-2" data-cy="not-found">
+        <div className="flex w-full max-w-lg flex-col items-center gap-6 sm:gap-8">
+          <UnexpectedErrorIllustration />
+          <div className="space-y-3 text-center">
+            <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
               <FormattedMessage defaultMessage="Network error" id="BrdgZE" />
-            </h2>
-            <p className="text-muted-foreground">
+            </h1>
+            <p className="text-balance text-muted-foreground sm:text-lg">
               <FormattedMessage
                 id="Error.Network"
                 defaultMessage="A network error occurred, please check your connectivity or try again later"
               />
             </p>
           </div>
-          <div className="flex flex-wrap justify-center gap-2">
-            <Button size="sm" onClick={() => location.reload()}>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Button onClick={() => location.reload()}>
               <RefreshCw className="mr-1 h-4 w-4" />
               <FormattedMessage id="error.reload" defaultMessage="Reload the page" />
             </Button>
-            <Link href="/help">
-              <Button size="sm" variant="outline">
+            <Button variant="outline" asChild>
+              <Link href="/help">
                 <CircleHelp className="mr-1 h-4 w-4" />
                 <FormattedMessage defaultMessage="Check Help & Support" id="DashboardErrorBoundary.HelpSupport" />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         </div>
       </div>
@@ -175,20 +169,14 @@ class ErrorPage extends React.Component<ErrorPageProps, ErrorPageState> {
     const toBase64 = (str: string) => Buffer.from(str).toString('base64');
     const formatStacktrace = () => (process.env.OC_ENV === 'production' ? toBase64(stackTrace!) : stackTrace);
     return (
-      <div className="flex w-full flex-col items-center justify-center px-4 py-8" data-cy="not-found">
-        <div className="flex w-full max-w-md flex-col items-center gap-6">
-          <Image
-            src="/static/images/unexpected-error.png"
-            alt=""
-            width={312}
-            height={202}
-            className="h-auto w-auto dark:hue-rotate-180 dark:invert"
-          />
-          <div className="space-y-2 text-center">
-            <h2 className="text-xl font-semibold">
+      <div className="flex w-full flex-col items-center justify-center overflow-x-clip px-4 py-2" data-cy="not-found">
+        <div className="flex w-full max-w-lg flex-col items-center gap-6 sm:gap-8">
+          <UnexpectedErrorIllustration />
+          <div className="space-y-3 text-center">
+            <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
               <FormattedMessage defaultMessage="Something went wrong" id="SectionError.Title" />
-            </h2>
-            <p className="text-muted-foreground">
+            </h1>
+            <p className="text-balance text-muted-foreground sm:text-lg">
               <FormattedMessage
                 defaultMessage="We encountered an issue loading this {type,select,section{section}other{page}}. Please reload the page or contact support if the problem persists."
                 id="+SSp9V"
@@ -197,16 +185,16 @@ class ErrorPage extends React.Component<ErrorPageProps, ErrorPageState> {
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-3">
-            <Button size="sm" onClick={() => location.reload()}>
+            <Button onClick={() => location.reload()}>
               <RefreshCw className="mr-1 h-4 w-4" />
               <FormattedMessage id="error.reload" defaultMessage="Reload the page" />
             </Button>
-            <Link href="/help">
-              <Button size="sm" variant="outline">
+            <Button variant="outline" asChild>
+              <Link href="/help">
                 <CircleHelp className="mr-1 h-4 w-4" />
                 <FormattedMessage defaultMessage="Check Help & Support" id="DashboardErrorBoundary.HelpSupport" />
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
           {(stackTrace || message) && (
             <div className="mt-4 w-full max-w-2xl">

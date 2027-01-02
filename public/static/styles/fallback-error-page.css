@@ -13,6 +13,7 @@ header {
   text-align: center;
   padding: 32px 16px;
   color: #323334;
+  overflow-x: clip;
 }
 
 .content img {
