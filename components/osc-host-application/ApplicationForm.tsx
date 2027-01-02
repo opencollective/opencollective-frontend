@@ -588,9 +588,6 @@ const ApplicationForm = ({
                       (values.message || '').trim() ||
                       (values.collective?.description || '').trim() ||
                       touched.message ||
-                      // Not a form field (the field is `collective.description`), so this is never set.
-                      // See https://github.com/opencollective/opencollective/issues/9196
-                      (touched as { description?: boolean }).description ||
                       formik.submitCount > 0,
                     ),
                     repositoryInfoState,
