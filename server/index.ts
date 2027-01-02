@@ -1,9 +1,9 @@
 import '../env.ts';
 
+import { duplicateHandler, serviceLimiter } from '@hyperwatch/middlewares';
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
-import isEmpty from 'lodash-es/isEmpty.js';
 import next from 'next';
 import { EventEmitter } from 'node:events';
 import type { IncomingMessage } from 'node:http';
@@ -12,13 +12,11 @@ import type { Duplex } from 'node:stream';
 import throng from 'throng';
 
 import cloudflareIps from './cloudflare-ips.json' with { type: 'json' };
-import duplicateHandler from './duplicate-handler.ts';
 import hyperwatch from './hyperwatch.ts';
 import logger from './logger.ts';
 import loggerMiddleware from './logger-middleware.ts';
 import rateLimiter from './rate-limiter.ts';
 import routes from './routes.ts';
-import { increaseServiceLevel, serviceLimiterMiddleware } from './service-limiter.ts';
 import { parseToBooleanDefaultFalse } from './utils.ts';
 
 const app = express();
@@ -41,7 +39,17 @@ const nextRequestHandler = nextApp.getRequestHandler();
 
 const workers = Number(process.env.WEB_CONCURRENCY) || 1;
 
+// SERVICE_LEVEL kept for compatibility: under 100 the low priority stays limited, under 50 the normal one too
 const desiredServiceLevel = Number(process.env.SERVICE_LEVEL) || 100;
+const desiredServing = desiredServiceLevel >= 100 ? 'low' : desiredServiceLevel >= 50 ? 'normal' : 'high';
+
+const limiter = serviceLimiter({
+  message: 'Service Limited. Try again later. Please contact support@opencollective.com if it persists.',
+  onLimited: (req, limited) =>
+    logger.info(
+      `Service limited for '${(req as express.Request).ip}' '${limited.identity}' (${limited.priority}, ${limited.category})`,
+    ),
+});
 
 const start = (id: number) =>
   nextApp.prepare().then(async () => {
@@ -61,7 +69,7 @@ const start = (id: number) =>
     await rateLimiter(app);
 
     if (parseToBooleanDefaultFalse(process.env.SERVICE_LIMITER)) {
-      app.use(serviceLimiterMiddleware);
+      app.use(limiter);
     }
 
     app.use(
@@ -79,15 +87,8 @@ const start = (id: number) =>
     if (parseToBooleanDefaultFalse(process.env.DUPLICATE_HANDLER)) {
       app.use(
         duplicateHandler({
-          skip: req =>
-            !isEmpty(req.cookies) ||
-            req.headers.authorization ||
-            req.headers.cookie ||
-            req.url.match(/^\/_/) ||
-            req.url.match(/^\/static/) ||
-            req.url.match(/^\/dashboard/) ||
-            req.url.match(/^\/api/) ||
-            req.url.match(/^\/favicon\.ico/),
+          // Requests with a cookie or an Authorization header are never shared
+          skip: req => /^\/(_|static|dashboard|api|favicon\.ico)/.test(req.url),
         }),
       );
     }
@@ -103,15 +104,16 @@ const start = (id: number) =>
     server.listen(port, () => {
       logger.info(`Ready on http://localhost:${port}, Worker #${id}`);
 
-      // Wait 30 seconds before reaching service level 50 or desiredServiceLevel
-      setTimeout(() => {
-        increaseServiceLevel(Math.min(50, desiredServiceLevel));
-      }, 30000);
-
-      // Wait 3 minutes before reaching desiredServiceLevel
-      setTimeout(() => {
-        increaseServiceLevel(desiredServiceLevel);
-      }, 180000);
+      // High priority only at first, normal after 30 seconds, low after 3 minutes, as far as SERVICE_LEVEL allows
+      const steps = {
+        high: [],
+        normal: [{ after: 30, serve: 'normal' }],
+        low: [
+          { after: 30, serve: 'normal' },
+          { after: 180, serve: 'low' },
+        ],
+      };
+      limiter.warmUp(steps[desiredServing]);
     });
   });
 
