@@ -253,7 +253,7 @@ export function OrganizationForm({ nextStep, setCreatedAccount }: SignupStepProp
     >
       {({ touched, errors, submitCount, values, setFieldValue, setFieldTouched }) => (
         <Form
-          className="mb-6 flex max-w-xl grow flex-col items-center gap-8 px-6 sm:mb-20 sm:px-0"
+          className="mb-6 flex w-full max-w-xl grow flex-col items-center gap-8 px-6 sm:mb-20 sm:px-0"
           data-cy="create-organization-form"
           noValidate
         >

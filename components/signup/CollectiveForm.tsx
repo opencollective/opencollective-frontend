@@ -126,7 +126,7 @@ export function CollectiveForm({ nextStep, setCreatedAccount }: SignupStepProps)
     >
       {({ touched, setFieldValue, isValid }) => (
         <Form
-          className="mb-6 flex max-w-xl grow flex-col items-center gap-8 px-6 sm:mb-20 sm:w-xl sm:px-0"
+          className="mb-6 flex w-full max-w-xl grow flex-col items-center gap-8 px-6 sm:mb-20 sm:px-0"
           data-cy="create-collective-form"
         >
           <Image width={100} height={104} src="/static/images/signup/org.png" alt="Collective" />
